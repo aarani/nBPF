@@ -8,6 +8,7 @@ namespace Nbpf.Core;
 /// (<see cref="Load"/>) or from a compiled object (<see cref="ObjectFile.BpfObject"/>).
 /// Tracepoint programs attach with <see cref="AttachTracepoint(PerfEventAttachMechanism)"/>,
 /// kprobe programs with <see cref="AttachKprobe(PerfEventAttachMechanism)"/>,
+/// cgroup_skb programs with <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>,
 /// XDP programs with <see cref="AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
 public sealed class BpfProgram : IDisposable
@@ -125,6 +126,37 @@ public sealed class BpfProgram : IDisposable
     public KprobeAttachment AttachKretprobe(
         string function, PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
         => KprobeAttachment.Attach(this, function, offset: 0, isReturnProbe: true, mechanism);
+
+    /// <summary>
+    /// Attaches this cgroup_skb program to the cgroup v2 directory
+    /// <paramref name="cgroupPath"/>, on the traffic its section names:
+    /// <c>SEC("cgroup_skb/ingress")</c> or <c>SEC("cgroup_skb/egress")</c>. The program
+    /// then sees the packets of every socket created by a process in that cgroup or
+    /// below it. Dispose the result to detach.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The program has no cgroup_skb section
+    /// name, e.g. it was hand-assembled; use the overload that takes the attach type.</exception>
+    public CgroupAttachment AttachCgroup(
+        string cgroupPath, CgroupAttachMechanism mechanism = CgroupAttachMechanism.Auto)
+    {
+        if (SectionName is null)
+            throw new InvalidOperationException(
+                "This program has no section name to take the attach type from; " +
+                "pass the attach type to AttachCgroup.");
+        return CgroupAttachment.Attach(this, cgroupPath, CgroupAttachment.ParseSection(SectionName), mechanism);
+    }
+
+    /// <summary>
+    /// Attaches this cgroup_skb program to the cgroup v2 directory <paramref name="cgroupPath"/>
+    /// on <paramref name="attachType"/>. With <see cref="CgroupAttachMechanism.Auto"/> it is
+    /// a bpf_link where the kernel has cgroup links (5.7+), and BPF_PROG_ATTACH (with
+    /// BPF_F_ALLOW_MULTI, so other programs on the cgroup stay) otherwise;
+    /// <see cref="CgroupAttachment.DetachesOnProcessExit"/> says which happened.
+    /// </summary>
+    public CgroupAttachment AttachCgroup(
+        string cgroupPath, CgroupAttachType attachType,
+        CgroupAttachMechanism mechanism = CgroupAttachMechanism.Auto)
+        => CgroupAttachment.Attach(this, cgroupPath, attachType, mechanism);
 
     public void Dispose() => Handle.Dispose();
 }

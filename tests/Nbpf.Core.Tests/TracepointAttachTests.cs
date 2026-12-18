@@ -18,8 +18,10 @@ public class TracepointAttachTests
 {
     private const int Calls = 5;
 
-    /// <summary>"nBPF" as a pid: above any pid_max, so getpgid just fails with ESRCH.</summary>
-    internal const int MagicPid = 0x6E425046;
+    /// <summary>"nBPT" as a pid: above any pid_max, so getpgid just fails with ESRCH. It
+    /// differs from the kprobe tests' magic pid on purpose: those tests run in parallel
+    /// with these and call getpgid too, and this fixture counts every caller's calls.</summary>
+    internal const int MagicPid = 0x6E425054;
 
     private static readonly byte[] CountObject =
         File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tracepoint-count.bpf.o"));

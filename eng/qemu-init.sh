@@ -21,6 +21,9 @@ mount -t tmpfs tmpfs /run
 # /sys/kernel/tracing mount point; nothing mounts it for us.
 mount -t tracefs nodev /sys/kernel/tracing
 
+# cgroup v2, for the cgroup attach tests: they make a child cgroup to attach to.
+mount -t cgroup2 none /sys/fs/cgroup
+
 # The writable checkout, over the read-only copy the root share shows at that path.
 mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 nbpf "$NBPF_ROOT"
 

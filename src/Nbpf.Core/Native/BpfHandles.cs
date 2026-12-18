@@ -26,3 +26,6 @@ public abstract partial class BpfFdHandle : SafeHandle
 public sealed class BpfMapHandle : BpfFdHandle { }
 public sealed class BpfProgHandle : BpfFdHandle { }
 public sealed class BpfLinkHandle : BpfFdHandle { }
+
+/// <summary>An open cgroup directory, the target BPF_PROG_ATTACH and cgroup links name.</summary>
+internal sealed class CgroupDirHandle : BpfFdHandle { }
