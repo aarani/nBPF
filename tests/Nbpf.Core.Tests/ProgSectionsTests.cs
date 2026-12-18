@@ -20,6 +20,8 @@ public class ProgSectionsTests
     [InlineData("xdp", BpfProgType.Xdp)]
     [InlineData("xdp/", BpfProgType.Xdp)]
     [InlineData("xdp/drop_udp", BpfProgType.Xdp)]
+    [InlineData("cgroup_skb/ingress", BpfProgType.CgroupSkb)]
+    [InlineData("cgroup_skb/egress", BpfProgType.CgroupSkb)]
     public void Known_section_names_resolve_to_their_program_type(string section, BpfProgType expected)
     {
         Assert.True(ProgSections.TryResolve(section, out var type));
@@ -43,6 +45,8 @@ public class ProgSectionsTests
     // Families nBPF doesn't load yet.
     [InlineData("uprobe/usr/lib/libc.so.6:malloc")]
     [InlineData("kprobe")]
+    [InlineData("cgroup_skb")]
+    [InlineData("cgroup_skb/forward")]
     [InlineData("tc")]
     [InlineData("")]
     public void Unknown_section_names_are_rejected(string section)
@@ -54,6 +58,6 @@ public class ProgSectionsTests
     public void Supported_name_lists_name_every_entry_once()
     {
         Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'xdp/'", ProgSections.SupportedPrefixes);
-        Assert.Equal("'xdp'", ProgSections.SupportedFixedNames);
+        Assert.Equal("'xdp', 'cgroup_skb/ingress', 'cgroup_skb/egress'", ProgSections.SupportedFixedNames);
     }
 }

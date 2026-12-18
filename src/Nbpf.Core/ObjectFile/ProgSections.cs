@@ -23,6 +23,8 @@ internal static class ProgSections
     private static readonly (string Name, BpfProgType Type)[] Fixed =
     [
         ("xdp", BpfProgType.Xdp),
+        ("cgroup_skb/ingress", BpfProgType.CgroupSkb),
+        ("cgroup_skb/egress", BpfProgType.CgroupSkb),
     ];
 
     internal static bool TryResolve(string sectionName, out BpfProgType type)

@@ -87,6 +87,14 @@ internal static unsafe partial class Libc
     [LibraryImport("libc", SetLastError = true)]
     internal static partial nint recv(int fd, void* buf, nuint length, int flags);
 
+    // open(2) flags; O_RDONLY and O_CLOEXEC are the same on x86-64 and arm64.
+    internal const int O_RDONLY = 0, O_CLOEXEC = 0x80000;
+
+    /// <summary>Opens a path; for a directory, O_RDONLY is enough (O_DIRECTORY's value
+    /// differs per architecture, so it isn't used).</summary>
+    [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int open(string path, int flags);
+
     internal static void* Mmap(nuint length, int prot, int fd, long offset)
     {
         void* p = mmap(null, length, prot, MAP_SHARED, fd, offset);

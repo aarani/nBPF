@@ -67,6 +67,12 @@ public enum BpfProgType : uint
 /// attaches with are listed.</summary>
 internal enum BpfAttachType : uint
 {
+    /// <summary>BPF_CGROUP_INET_INGRESS — a cgroup_skb program on packets a cgroup's sockets receive.</summary>
+    CgroupInetIngress = 0,
+
+    /// <summary>BPF_CGROUP_INET_EGRESS — a cgroup_skb program on packets a cgroup's sockets send.</summary>
+    CgroupInetEgress = 1,
+
     /// <summary>BPF_XDP — an XDP program on a network interface, via a bpf_link (5.9+).</summary>
     Xdp = 37,
 

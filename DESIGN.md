@@ -17,15 +17,17 @@ suite, including CO-RE against the running kernel's own BTF, passes on 6.8.12
 under Apple `container` and on 5.4.302 in QEMU in CI (§8.4). That completes
 phase 2. Carried over, by decision rather than oversight: the probes of §4.5 that
 wait on attachment land with phase 3, and the extern steps of §4.4 are
-unscheduled. Phase 3 has started, and three attach targets of §4.6 are built:
+unscheduled. Phase 3 has started, and four attach targets of §4.6 are built:
 - **XDP.** Programs load from objects, and their packet logic is tested through
   `BPF_PROG_TEST_RUN` (§8.1). They attach through a bpf_link where the kernel has
   one, and through netlink `IFLA_XDP` where it doesn't. The drop counter works on a
   live interface (loopback, generic mode), on 6.18 and 5.4.
 - **Tracepoints and kprobes.** They attach through a perf-event bpf_link (5.15+),
   or else `PERF_EVENT_IOC_SET_BPF`. kprobes are created through the kprobe PMU.
+- **cgroup_skb.** It attaches through a cgroup bpf_link (5.7+), or else
+  `BPF_PROG_ATTACH` with `BPF_F_ALLOW_MULTI`.
 
-uprobes, tc, cgroup and fentry are still design, and so is everything past phase 3. See the README for what actually works today.
+uprobes, tc, the other cgroup program types and fentry are still design, and so is everything past phase 3. See the README for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime).
 
 ---
@@ -363,7 +365,27 @@ Tracepoint attach details, as built:
 - **Testing in containers.** Tests can't filter on the caller's thread id:
   `bpf_get_current_pid_tgid()` reports root-namespace ids, the test sees its
   container's, and the namespace-aware helper is 5.7+. They filter on a syscall
-  argument instead.
+  argument instead. Each test class that counts system-wide calls uses its own
+  magic value, because xunit runs the classes in parallel.
+
+cgroup attach details, as built:
+
+- **Mechanism.** `Auto` tries `BPF_LINK_CREATE` on the cgroup directory's fd and
+  falls back to `BPF_PROG_ATTACH` on `EINVAL`, which is how 5.4–5.6 answer. The
+  fallback uses `BPF_F_ALLOW_MULTI`, so it neither replaces nor is blocked by
+  other tools' programs, systemd's among them.
+- **Lifetime.** As with netlink XDP, a `BPF_PROG_ATTACH` attachment belongs to the
+  cgroup and outlives the process. Detaching it needs `BPF_PROG_DETACH` with the
+  program's fd, because more than one program may be attached, so the attachment
+  holds a reference on the program's handle until it's disposed.
+- **Duplicates.** The same program may ride two links on one cgroup;
+  `BPF_PROG_ATTACH` refuses it the second time with `EINVAL`, not `EEXIST`.
+- **Testing.** A socket belongs to the cgroup of the process that created it, for
+  life. So tests create a throwaway child cgroup, move the test process in just
+  long enough to create one socket, and move it back. Sockets created elsewhere
+  are the control. Only cgroup_skb (ingress and egress) is built so far; sock,
+  sock_addr, device and sysctl programs would reuse the same attach code with
+  their own attach types.
 
 **Prefer `bpf_link` everywhere it exists.** Links are refcounted and auto-detach on
 process death, which eliminates an entire class of "my program is stuck attached after
@@ -806,7 +828,7 @@ use — **resist the temptation to start there.**
 | **0** | Syscall layer, map CRUD, hand-assembled program, ringbuf | A hand-written instruction array loads and emits events | ✅ done |
 | **1** | ELF + BTF parse; map / global / subprog relocations | Real clang output for a tracepoint loads on the build kernel | ✅ done — `BpfObject.Load` passes the exit criterion in the container tests |
 | **2** | CO-RE field relos, vmlinux BTF, feature probes | Same binary runs on 5.4 and 6.8 unmodified | ✅ done — the suite passes on booted 6.8.12 (Apple `container`) and 5.4.302 (QEMU in CI); the attachment-dependent probes move to phase 3 |
-| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | in progress. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, plus through `PROG_TEST_RUN`. Tracepoints and kprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. uprobe, TC/TCX, cgroup and fentry are not started |
+| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | in progress. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, plus through `PROG_TEST_RUN`. Tracepoints and kprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. cgroup_skb attaches by cgroup bpf_link (5.7+) or `BPF_PROG_ATTACH`. uprobe, TC/TCX, the other cgroup program types and fentry are not started |
 | **4** | **P1** skeleton generator + MSBuild + templates | The [§3](#3-target-ux) snippet is the complete program | — |
 | **5** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |
 | **6** | **P2** attach surface, demand-driven | Typo'd tracepoint name is a compile error | — |

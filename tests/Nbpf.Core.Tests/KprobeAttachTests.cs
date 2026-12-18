@@ -17,6 +17,11 @@ public class KprobeAttachTests
 {
     private const int Calls = 5;
 
+    /// <summary>Mirrors MAGIC_PID in kprobe-count.bpf.c ("nBPF"), which is compiled in.
+    /// The tracepoint tests use another value so that the two classes, which run in
+    /// parallel, can't count each other's calls.</summary>
+    private const int MagicPid = 0x6E425046;
+
     private static readonly byte[] CountObject =
         File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "kprobe-count.bpf.o"));
 
@@ -102,13 +107,13 @@ public class KprobeAttachTests
 
             // The probe fires synchronously in the syscall, so no waiting is needed.
             for (int i = 0; i < Calls; i++)
-                TracepointAttachTests.getpgid(TracepointAttachTests.MagicPid);
+                TracepointAttachTests.getpgid(MagicPid);
             Assert.Equal((ulong)Calls, Hits(obj, 0));
         }
 
         // Detached, and the probe itself is gone: the same calls go uncounted.
         for (int i = 0; i < Calls; i++)
-            TracepointAttachTests.getpgid(TracepointAttachTests.MagicPid);
+            TracepointAttachTests.getpgid(MagicPid);
         Assert.Equal((ulong)Calls, Hits(obj, 0));
     }
 
@@ -128,14 +133,14 @@ public class KprobeAttachTests
             Assert.Equal(0ul, attachment.Offset);
 
             for (int i = 0; i < Calls; i++)
-                Assert.Equal(-1, TracepointAttachTests.getpgid(TracepointAttachTests.MagicPid));
+                Assert.Equal(-1, TracepointAttachTests.getpgid(MagicPid));
             // Every -ESRCH return on the machine counts, so ours are a lower bound.
             whileAttached = Hits(obj, 1);
             Assert.True(whileAttached >= Calls, $"Expected at least {Calls} returns, counted {whileAttached}.");
         }
 
         for (int i = 0; i < Calls; i++)
-            TracepointAttachTests.getpgid(TracepointAttachTests.MagicPid);
+            TracepointAttachTests.getpgid(MagicPid);
         Assert.Equal(whileAttached, Hits(obj, 1));
     }
 

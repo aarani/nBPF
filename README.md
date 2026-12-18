@@ -180,8 +180,8 @@ with memcg accounting in 5.11. If the limit can't be raised, an `EPERM` says so
 instead of blaming capabilities. Set `MemlockLimit.AutoRaise = false` first to
 manage it yourself.
 
-Phase 3 (attachment) has started. XDP, tracepoint and kprobe programs load and
-attach. XDP:
+Phase 3 (attachment) has started. XDP, tracepoint, kprobe and cgroup_skb
+programs load and attach. XDP:
 
 - `BpfObject.Load` recognizes XDP programs: `SEC("xdp")` exactly, or any
   `SEC("xdp/...")`. Look-alikes such as `xdp.frags`, which needs a load flag
@@ -294,15 +294,57 @@ Kprobes:
   - `Auto` picks a link exactly when a forced link works.
   - Section-name parsing has its own cases, offsets included.
 
-  On 6.18 under Apple `container`, the whole Linux suite passes, 182 of 182,
-  through the link path.
+  Both kernels pass: 6.18 through the link and the ioctl, and 5.4.302 in QEMU
+  through the ioctl, where the `bpf_probe_read` rewrite also runs.
+
+cgroups:
+
+- **Attaching:** `BpfProgram.AttachCgroup(path)` attaches a cgroup_skb program
+  to a cgroup v2 directory. The direction comes from its `SEC()` name:
+  `cgroup_skb/ingress` or `cgroup_skb/egress`. `AttachCgroup(path, attachType)`
+  names it explicitly. The program sees the traffic of every socket created by a
+  process in that cgroup or below it, and returns 1 to pass a packet or 0 to
+  drop it.
+- **Two mechanisms**, as with XDP:
+  - a **bpf_link** (`BPF_LINK_CREATE` on the cgroup's fd, 5.7+), the default
+    where it exists. It goes away with the process.
+  - **`BPF_PROG_ATTACH`** with `BPF_F_ALLOW_MULTI`, used automatically before
+    5.7. It belongs to the cgroup, so it stays after the process exits until
+    it's detached or the cgroup is removed.
+
+  `CgroupAttachment.DetachesOnProcessExit` says which one you got.
+  `BPF_F_ALLOW_MULTI` keeps programs other tools attached, such as systemd's.
+  To detach, `BPF_PROG_DETACH` needs the program's fd, so the attachment keeps
+  the program's handle open until it's disposed.
+- **Duplicates differ by mechanism:** two links may carry the same program, but
+  `BPF_PROG_ATTACH` refuses it a second time (`EINVAL`), and the error says so.
+- **Tests** (`CgroupAttachTests`):
+  - The `cgroup-drop.bpf.o` fixture drops and counts UDP to port 13133. It
+    reads the headers with `bpf_skb_load_bytes`, which works on 5.4.
+  - Each test makes a throwaway child cgroup and moves the test process into
+    it just long enough to create one socket. Sockets belong to their
+    creator's cgroup for life, so that socket stays in the test cgroup, and
+    sockets created elsewhere are the control.
+  - Egress: the cgroup's socket is dropped and counted exactly, while the
+    control socket's datagram arrives.
+  - Ingress: a receiver in the cgroup gets nothing.
+  - Both work again after detaching, through `Auto` and the forced
+    `BPF_PROG_ATTACH`.
+  - `Auto` picks a link exactly when a forced link works.
+  - `BPF_PROG_ATTACH` refuses a duplicate.
+
+  The kernels need `CONFIG_CGROUP_BPF`. Kata's config has it, but 5.4's x86
+  defconfig doesn't, so `eng/kernel/nbpf.config` now turns it on. On 6.18
+  under Apple `container`, the whole Linux suite passes, 200 of 200, through
+  the link path.
 
 Carried over from phase 2: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once attachment
 and kernel BTF loading exist (`bpf_link`, TCX, `kprobe_multi`, BTF kinds,
 batch map ops), which land with that code. Extern resolution (kconfig, kfuncs)
 from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
-uprobes, `kprobe_multi`, tc, cgroup and fentry, native-mode XDP
+uprobes, `kprobe_multi`, tc, the other cgroup program types (sock, sock_addr,
+device, sysctl) and fentry, native-mode XDP
 tested on real hardware or a veth pair, and all of the source-generator and design-time tooling described in
 DESIGN.md. There is no BPF program compiler here — programs are either
 hand-assembled or loaded from an already-compiled object.
@@ -413,7 +455,7 @@ rebuilt when they change.
 `eng/qemu-test.sh <bzImage>` boots it with no disk image. The guest's root
 filesystem is the runner's own, shared read-only over 9p, so the same .NET SDK
 and paths are there. The checkout is shared writable at its own path.
-`eng/qemu-init.sh`, the guest's init, mounts `/proc`, `/sys`, `/dev`, tracefs and tmpfs,
+`eng/qemu-init.sh`, the guest's init, mounts `/proc`, `/sys`, `/dev`, tracefs, cgroup v2 and tmpfs,
 brings up loopback (`dotnet test` talks to its test host over localhost), runs
 the prebuilt tests with `--no-build`, and powers off. The output is written to
 `artifacts/qemu/output.log`, which the script prints, and the test exit code

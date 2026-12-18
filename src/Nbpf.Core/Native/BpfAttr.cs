@@ -84,3 +84,14 @@ internal struct LinkCreateAttr
     public uint AttachType;
     public uint Flags;
 }
+
+/// <summary>Attr for BPF_PROG_ATTACH and BPF_PROG_DETACH: the pre-bpf_link way to put
+/// a program on a cgroup (and a few other targets). replace_bpf_fd (5.6) is left zero.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct ProgAttachAttr
+{
+    public uint TargetFd;     // the cgroup directory's fd
+    public uint AttachBpfFd;  // the program (detach: which one, with BPF_F_ALLOW_MULTI)
+    public uint AttachType;
+    public uint AttachFlags;  // BPF_F_ALLOW_OVERRIDE / BPF_F_ALLOW_MULTI
+}

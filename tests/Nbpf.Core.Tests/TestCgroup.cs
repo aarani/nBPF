@@ -1,0 +1,86 @@
+namespace Nbpf.Core.Tests;
+
+/// <summary>
+/// A throwaway cgroup v2 child of the test process's own cgroup, for the cgroup attach
+/// tests. A socket belongs to the cgroup of the process that created it, for life, so
+/// <see cref="Inside{T}"/> moves this process into the test cgroup just long enough to
+/// create one, then moves it back. Sockets created anywhere else are the control group.
+/// </summary>
+internal sealed class TestCgroup : IDisposable
+{
+    /// <summary>Where cgroup v2 is mounted, or null if it isn't (or this isn't Linux).</summary>
+    internal static string? Root
+    {
+        get
+        {
+            if (!OperatingSystem.IsLinux() || !File.Exists("/proc/self/mounts"))
+                return null;
+            foreach (var line in File.ReadLines("/proc/self/mounts"))
+            {
+                var fields = line.Split(' ');
+                if (fields.Length > 2 && fields[2] == "cgroup2")
+                    return fields[1];
+            }
+            return null;
+        }
+    }
+
+    /// <summary>The test cgroup's directory.</summary>
+    public string Path { get; }
+
+    private readonly string _home;
+
+    private TestCgroup(string path, string home)
+    {
+        Path = path;
+        _home = home;
+    }
+
+    public static TestCgroup Create()
+    {
+        string root = Root ?? throw new InvalidOperationException("cgroup v2 is not mounted.");
+
+        // /proc/self/cgroup on a v2-only system is the single line "0::<path>", the path
+        // relative to the mount (and to this process's cgroup namespace).
+        string relative = File.ReadAllLines("/proc/self/cgroup")
+            .Single(l => l.StartsWith("0::", StringComparison.Ordinal))["0::".Length..]
+            .TrimStart('/');
+        string home = System.IO.Path.Combine(root, relative);
+
+        string path = System.IO.Path.Combine(home, $"nbpf-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(path);
+        return new TestCgroup(path, home);
+    }
+
+    /// <summary>Runs <paramref name="create"/> with this process in the test cgroup, so
+    /// that the sockets it creates belong to it.</summary>
+    public T Inside<T>(Func<T> create)
+    {
+        MoveThisProcessTo(Path);
+        try
+        {
+            return create();
+        }
+        finally
+        {
+            MoveThisProcessTo(_home);
+        }
+    }
+
+    /// <summary>Removes the cgroup. The process is back home by now; sockets still
+    /// pointing at the cgroup don't stop the removal.</summary>
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(Path);
+        }
+        catch (IOException)
+        {
+            // Best effort: a leftover empty cgroup is harmless to later runs.
+        }
+    }
+
+    private static void MoveThisProcessTo(string cgroup)
+        => File.WriteAllText(System.IO.Path.Combine(cgroup, "cgroup.procs"), Environment.ProcessId.ToString());
+}

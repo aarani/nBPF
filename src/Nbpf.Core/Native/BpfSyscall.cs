@@ -251,6 +251,31 @@ internal static unsafe partial class BpfSyscall
         return Invoke(BpfCmd.LinkCreate, ref attr);
     }
 
+    /// <summary>BPF_PROG_ATTACH without error interpretation: 0, or the negated errno.</summary>
+    internal static int TryProgAttach(int targetFd, BpfProgHandle prog, BpfAttachType attachType, uint flags)
+    {
+        var attr = new ProgAttachAttr
+        {
+            TargetFd = (uint)targetFd,
+            AttachBpfFd = (uint)prog.Fd,
+            AttachType = (uint)attachType,
+            AttachFlags = flags,
+        };
+        return Invoke(BpfCmd.ProgAttach, ref attr);
+    }
+
+    /// <summary>BPF_PROG_DETACH of one specific program: 0, or the negated errno.</summary>
+    internal static int TryProgDetach(int targetFd, BpfProgHandle prog, BpfAttachType attachType)
+    {
+        var attr = new ProgAttachAttr
+        {
+            TargetFd = (uint)targetFd,
+            AttachBpfFd = (uint)prog.Fd,
+            AttachType = (uint)attachType,
+        };
+        return Invoke(BpfCmd.ProgDetach, ref attr);
+    }
+
     internal static BpfException TranslateError(int errno, string operation) => errno switch
     {
         EPERM => new BpfPermissionException(operation, errno, MemlockLimit.EpermHint()),
