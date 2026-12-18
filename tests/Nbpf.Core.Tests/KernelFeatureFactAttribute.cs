@@ -8,16 +8,18 @@ namespace Nbpf.Core.Tests;
 /// program type, found by the feature probes; skipped (not failed) otherwise. This is
 /// what lets one suite run unchanged across kernels: on 5.4 the ring buffer tests
 /// skip, and under Apple container's default kernel (no tracepoint programs) the
-/// object-load tests do.
+/// object-load tests do. <see cref="Tracefs"/> also requires tracefs to be mounted,
+/// for tests that attach to tracepoints (eng/test-linux.sh and the QEMU guest mount it).
 /// </summary>
 public sealed class KernelFeatureFactAttribute : FactAttribute
 {
     public BpfMapType MapType { get; set; }
     public BpfProgType ProgType { get; set; }
+    public bool Tracefs { get; set; }
 
     public override string? Skip
     {
-        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType);
+        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs);
         set => base.Skip = value;
     }
 }
@@ -27,10 +29,11 @@ public sealed class KernelFeatureTheoryAttribute : TheoryAttribute
 {
     public BpfMapType MapType { get; set; }
     public BpfProgType ProgType { get; set; }
+    public bool Tracefs { get; set; }
 
     public override string? Skip
     {
-        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType);
+        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs);
         set => base.Skip = value;
     }
 }
@@ -38,7 +41,7 @@ public sealed class KernelFeatureTheoryAttribute : TheoryAttribute
 internal static class KernelFeatureRequirement
 {
     /// <summary>Unspec means "no requirement" for either kind.</summary>
-    internal static string? SkipReason(BpfMapType mapType, BpfProgType progType)
+    internal static string? SkipReason(BpfMapType mapType, BpfProgType progType, bool tracefs = false)
     {
         if (!OperatingSystem.IsLinux())
             return LinuxOnly.Reason;
@@ -53,6 +56,8 @@ internal static class KernelFeatureRequirement
         {
             return $"Can't probe kernel features without BPF privileges: {e.Message}";
         }
+        if (tracefs && Native.Tracefs.Root is null)
+            return "tracefs is not mounted (mount -t tracefs nodev /sys/kernel/tracing).";
         return null;
     }
 }

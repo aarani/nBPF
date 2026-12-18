@@ -11,6 +11,7 @@ namespace Nbpf.Core.ObjectFile;
 /// every global-data section materialized, every program accepted by the
 /// verifier. Owns all the resulting fds. Externs are not handled yet.
 /// Programs are not attached on load; attach them yourself, e.g. with
+/// <see cref="BpfProgram.AttachTracepoint(TracepointAttachMechanism)"/> or
 /// <see cref="BpfProgram.AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
 public sealed class BpfObject : IDisposable
@@ -55,7 +56,7 @@ public sealed class BpfObject : IDisposable
                 HelperFallbacks.Apply(linked.Type, linked.Insns, features);
                 var handle = BpfSyscall.LoadProgram(
                     linked.Type, linked.Insns, license, KernelName(linked.Name));
-                programs.Add(linked.Name, new BpfProgram(handle, linked.Type));
+                programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName));
             }
         }
         catch

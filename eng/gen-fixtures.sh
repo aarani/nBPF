@@ -9,6 +9,7 @@
 #   tests/Nbpf.Btf.Tests/Fixtures/elf-sample.btf.ext  .BTF.ext of the ELF sample (string offsets point into elf-sample.btf)
 #   tests/Nbpf.Elf.Tests/Fixtures/sample.bpf.o        the whole relocatable object
 #   tests/Nbpf.Elf.Tests/Fixtures/xdp-drop.bpf.o      XDP program for the XDP tests
+#   tests/Nbpf.Elf.Tests/Fixtures/tracepoint-count.bpf.o  tracepoint program for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/core-sample.bpf.o   object carrying CO-RE relocations
 #   tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf     .BTF of the CO-RE sample
 #   tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf.ext .BTF.ext of the CO-RE sample
@@ -74,6 +75,10 @@ compile "$core_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/core-sample.bpf.o"
 xdp_src="$root/tests/Nbpf.Elf.Tests/Fixtures/xdp-drop.bpf.c"
 compile "$xdp_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/xdp-drop.bpf.o" -mcpu=v2
 
+# The tracepoint fixture, -mcpu=v2 for the same reason: it must load on 5.4.
+tp_src="$root/tests/Nbpf.Elf.Tests/Fixtures/tracepoint-count.bpf.c"
+compile "$tp_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/tracepoint-count.bpf.o" -mcpu=v2
+
 # The cross-kernel fixture: relocations whose answers differ between 5.4 and 6.8.
 kernels_src="$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.c"
 compile "$kernels_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o"
@@ -89,6 +94,7 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf.ext" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/xdp-drop.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/tracepoint-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf.ext"; do
