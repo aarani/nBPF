@@ -180,7 +180,8 @@ with memcg accounting in 5.11. If the limit can't be raised, an `EPERM` says so
 instead of blaming capabilities. Set `MemlockLimit.AutoRaise = false` first to
 manage it yourself.
 
-Phase 3 (attachment) has started, with XDP, which loads and attaches:
+Phase 3 (attachment) has started. XDP programs load and attach, and so do
+tracepoint programs. XDP:
 
 - `BpfObject.Load` recognizes XDP programs: `SEC("xdp")` exactly, or any
   `SEC("xdp/...")`. Look-alikes such as `xdp.frags`, which needs a load flag
@@ -215,18 +216,57 @@ Phase 3 (attachment) has started, with XDP, which loads and attaches:
   - other ports still get through
   - after detaching, the same traffic arrives again
 
-  It runs once through each attach mechanism. On 6.18 under Apple `container`,
-  the whole Linux suite passes, 138 of 138.
+  It runs once through each attach mechanism. Both kernels pass it:
+  - 6.18 under Apple `container`, through the link and through netlink
+  - 5.4.302 in QEMU (the **Live kernels** run), where netlink is the only path
 
 The fixture is compiled with `-mcpu=v2`, because clang 20 defaults to v3. On v3
 the counter increment becomes an `atomic_fetch_add`, which only 5.12+ accepts.
+
+Tracepoints:
+
+- **Attaching:** `BpfProgram.AttachTracepoint()` takes the tracepoint from the
+  program's `SEC()` name, as libbpf's auto-attach does:
+  `SEC("tracepoint/syscalls/sys_enter_execve")` or `SEC("tp/sched/sched_switch")`.
+  `AttachTracepoint(category, name)` names it explicitly, e.g. for hand-assembled
+  programs. `BpfProgram.SectionName` holds the `SEC()` name for programs loaded
+  from an object.
+- **Under the hood:** the tracepoint's id comes from tracefs, and a perf event is
+  opened on it with `perf_event_open`. The program then goes on that event in one
+  of two ways:
+  - a **bpf_link** (`BPF_LINK_CREATE` with `BPF_PERF_EVENT`, 5.15+), the default
+    where it exists
+  - `PERF_EVENT_IOC_SET_BPF` and `PERF_EVENT_IOC_ENABLE`, the fallback before 5.15
+
+  Both are owned by file descriptors, so a tracepoint program is detached when
+  the process exits, even by crashing. Disposing the `TracepointAttachment`
+  detaches it sooner.
+- **tracefs:** nBPF reads tracefs (`/sys/kernel/tracing`, or
+  `/sys/kernel/debug/tracing`) but never mounts it. Containers usually start
+  without it, and attaching then fails with the `mount` command to run.
+- **Tests** (`TracepointAttachTests`):
+  - The `tracepoint-count.bpf.o` fixture counts `getpgid(pid)` calls that pass
+    a magic pid no process has, so every count is exact. The test checks that
+    the count matches the calls while attached and stops after detaching,
+    through `Auto` and through the forced ioctl.
+  - Two programs share one tracepoint.
+  - `Auto` picks a link exactly when a forced link works.
+  - The phase 1 clang sample attaches by its section name alone, and a real
+    `execve` runs it.
+  - Bad section names, unknown tracepoints and path-like names are refused
+    before anything reaches the kernel.
+
+  Filtering on the caller's thread id instead doesn't work: containers have
+  their own PID namespace, and `bpf_get_current_pid_tgid()` reports the
+  root-namespace id. On 6.18 under Apple `container`, the whole Linux suite
+  passes, 157 of 157.
 
 Carried over from phase 2: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once attachment
 and kernel BTF loading exist (`bpf_link`, TCX, `kprobe_multi`, BTF kinds,
 batch map ops), which land with that code. Extern resolution (kconfig, kfuncs)
 from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
-anything but XDP (tracepoints, kprobes, tc, cgroup, fentry), native-mode XDP
+kprobes/uprobes, tc, cgroup and fentry, native-mode XDP
 tested on real hardware or a veth pair, and all of the source-generator and design-time tooling described in
 DESIGN.md. There is no BPF program compiler here — programs are either
 hand-assembled or loaded from an already-compiled object.
@@ -266,7 +306,10 @@ This runs `dotnet test` inside `mcr.microsoft.com/dotnet/sdk:10.0`, with NuGet
 packages cached in a named volume. On macOS it uses Apple's `container` CLI
 (`--cap-add ALL`; every container is its own VM, and `container system start`
 must have run). Elsewhere, including CI, it uses `docker run --privileged`. Set
-`CONTAINER_RUNTIME=docker|container` to choose.
+`CONTAINER_RUNTIME=docker|container` to choose. Containers start without
+tracefs, so the script mounts it at `/sys/kernel/tracing` before running the
+tests. Where that isn't possible, the tracepoint attach tests skip with the
+reason.
 
 Apple's default kernel has `bpf(2)` but no `CONFIG_FTRACE`/`KPROBES` and no
 `CONFIG_DEBUG_INFO_BTF`, so tracepoint programs fail to load with `EINVAL` and
@@ -334,7 +377,7 @@ rebuilt when they change.
 `eng/qemu-test.sh <bzImage>` boots it with no disk image. The guest's root
 filesystem is the runner's own, shared read-only over 9p, so the same .NET SDK
 and paths are there. The checkout is shared writable at its own path.
-`eng/qemu-init.sh`, the guest's init, mounts `/proc`, `/sys`, `/dev` and tmpfs,
+`eng/qemu-init.sh`, the guest's init, mounts `/proc`, `/sys`, `/dev`, tracefs and tmpfs,
 brings up loopback (`dotnet test` talks to its test host over localhost), runs
 the prebuilt tests with `--no-build`, and powers off. The output is written to
 `artifacts/qemu/output.log`, which the script prints, and the test exit code

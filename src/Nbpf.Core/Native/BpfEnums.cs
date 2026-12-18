@@ -69,6 +69,10 @@ internal enum BpfAttachType : uint
 {
     /// <summary>BPF_XDP — an XDP program on a network interface, via a bpf_link (5.9+).</summary>
     Xdp = 37,
+
+    /// <summary>BPF_PERF_EVENT — a program on a perf event (a tracepoint, kprobe,
+    /// uprobe…), via a bpf_link (5.15+).</summary>
+    PerfEvent = 41,
 }
 
 public enum MapUpdateFlags : ulong

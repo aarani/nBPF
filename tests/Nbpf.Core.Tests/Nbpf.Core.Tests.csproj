@@ -25,6 +25,8 @@
           Link="Fixtures/core-kernels.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/xdp-drop.bpf.o"
           Link="Fixtures/xdp-drop.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/tracepoint-count.bpf.o"
+          Link="Fixtures/tracepoint-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <!-- Minimized 5.4/6.8 vmlinux BTF (eng/gen-kernel-btf.sh), shared with Nbpf.Btf.Tests. -->
     <None Include="../Nbpf.Btf.Tests/Fixtures/vmlinux-*.min.btf"
           LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />

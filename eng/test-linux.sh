@@ -11,9 +11,12 @@ if [ "$CONTAINER_RUNTIME" = container ]; then
     container volume inspect nbpf-nuget >/dev/null 2>&1 || container volume create nbpf-nuget >/dev/null
 fi
 
+# Containers start without tracefs, which the tracepoint tests read tracepoint ids
+# from. Mount it if the kernel has it; if it can't be mounted, those tests skip.
 exec "$CONTAINER_RUNTIME" run --rm "${BPF_PRIVILEGE[@]}" \
   -v "$PWD":/src -w /src \
   -v nbpf-nuget:/root/.nuget/packages \
   -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
   mcr.microsoft.com/dotnet/sdk:10.0 \
+  sh -c 'mount -t tracefs nodev /sys/kernel/tracing 2>/dev/null || true; exec "$@"' sh \
   dotnet test tests/Nbpf.Core.Tests -l "console;verbosity=normal" "$@"

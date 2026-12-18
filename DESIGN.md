@@ -17,12 +17,15 @@ suite, including CO-RE against the running kernel's own BTF, passes on 6.8.12
 under Apple `container` and on 5.4.302 in QEMU in CI (§8.4). That completes
 phase 2. Carried over, by decision rather than oversight: the probes of §4.5 that
 wait on attachment land with phase 3, and the extern steps of §4.4 are
-unscheduled. Phase 3 has started with XDP. Programs load from objects, their
-packet logic is tested through `BPF_PROG_TEST_RUN` (§8.1), and they attach
-(§4.6): through a bpf_link where the kernel has one, and through netlink
-`IFLA_XDP` where it doesn't. The drop counter works on a live interface,
-loopback in generic mode. The other attach targets are still design, and so
-is everything past phase 3. See the README for what actually works today.
+unscheduled. Phase 3 has started, and two attach targets of §4.6 are built:
+- **XDP.** Programs load from objects, and their packet logic is tested through
+  `BPF_PROG_TEST_RUN` (§8.1). They attach through a bpf_link where the kernel has
+  one, and through netlink `IFLA_XDP` where it doesn't. The drop counter works on a
+  live interface (loopback, generic mode), on 6.18 and 5.4.
+- **Tracepoints.** They attach through a perf-event bpf_link (5.15+), or else
+  `PERF_EVENT_IOC_SET_BPF`.
+
+kprobes, tc, cgroup and fentry are still design, and so is everything past phase 3. See the README for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime).
 
 ---
@@ -335,6 +338,25 @@ XDP attach details, as built:
   can't check whose program it removes: `IFLA_XDP_EXPECTED_FD` only arrived in 5.7.
 - **Lifetime.** A link attachment is finalized like any other handle, so one that
   becomes unreachable detaches. A netlink attachment detaches only on `Dispose`.
+
+Tracepoint attach details, as built:
+
+- **The event.** The tracepoint id comes from tracefs
+  (`events/<category>/<name>/id`, under `/sys/kernel/tracing` or
+  `/sys/kernel/debug/tracing`). nBPF reads tracefs but never mounts it. A perf event
+  is opened on it with pid -1 and cpu 0, as libbpf does: for a BPF tracepoint, that
+  one event runs the program on every CPU.
+- **Mechanism.** The program goes on the event through a `BPF_PERF_EVENT` link
+  where it exists (5.15+); `Auto` falls back to `PERF_EVENT_IOC_SET_BPF` plus
+  `ENABLE` on `EINVAL`. Unlike XDP, both are owned by file descriptors, so either
+  way the program detaches when the process exits.
+- **The section name picks the tracepoint.** `AttachTracepoint()` reads it from
+  `SEC("tracepoint/<category>/<name>")` (or `tp/`), as libbpf's auto-attach does,
+  so `BpfProgram` keeps its section name.
+- **Testing in containers.** Tests can't filter on the caller's thread id:
+  `bpf_get_current_pid_tgid()` reports root-namespace ids, the test sees its
+  container's, and the namespace-aware helper is 5.7+. They filter on a syscall
+  argument instead.
 
 **Prefer `bpf_link` everywhere it exists.** Links are refcounted and auto-detach on
 process death, which eliminates an entire class of "my program is stuck attached after
@@ -777,7 +799,7 @@ use — **resist the temptation to start there.**
 | **0** | Syscall layer, map CRUD, hand-assembled program, ringbuf | A hand-written instruction array loads and emits events | ✅ done |
 | **1** | ELF + BTF parse; map / global / subprog relocations | Real clang output for a tracepoint loads on the build kernel | ✅ done — `BpfObject.Load` passes the exit criterion in the container tests |
 | **2** | CO-RE field relos, vmlinux BTF, feature probes | Same binary runs on 5.4 and 6.8 unmodified | ✅ done — the suite passes on booted 6.8.12 (Apple `container`) and 5.4.302 (QEMU in CI); the attachment-dependent probes move to phase 3 |
-| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | in progress. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode, plus through `PROG_TEST_RUN`. TC/TCX, cgroup and fentry are not started |
+| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | in progress. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, plus through `PROG_TEST_RUN`. Tracepoints attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. kprobe, TC/TCX, cgroup and fentry are not started |
 | **4** | **P1** skeleton generator + MSBuild + templates | The [§3](#3-target-ux) snippet is the complete program | — |
 | **5** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |
 | **6** | **P2** attach surface, demand-driven | Typo'd tracepoint name is a compile error | — |
