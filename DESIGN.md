@@ -17,9 +17,12 @@ suite, including CO-RE against the running kernel's own BTF, passes on 6.8.12
 under Apple `container` and on 5.4.302 in QEMU in CI (§8.4). That completes
 phase 2. Carried over, by decision rather than oversight: the probes of §4.5 that
 wait on attachment land with phase 3, and the extern steps of §4.4 are
-unscheduled. Phase 3 has started. XDP programs load from objects, and their
-packet logic is tested through `BPF_PROG_TEST_RUN` (§8.1). Attaching them
-(§4.6) is next. Everything past that is still design. See the README for what actually works today.
+unscheduled. Phase 3 has started with XDP. Programs load from objects, their
+packet logic is tested through `BPF_PROG_TEST_RUN` (§8.1), and they attach
+(§4.6): through a bpf_link where the kernel has one, and through netlink
+`IFLA_XDP` where it doesn't. The drop counter works on a live interface,
+loopback in generic mode. The other attach targets are still design, and so
+is everything past phase 3. See the README for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime).
 
 ---
@@ -307,9 +310,31 @@ EPERM is never read as "unsupported": a probe that can't run says so.
 | cgroup | `BPF_LINK_CREATE` with cgroup dirfd | `BPF_PROG_ATTACH` |
 
 The netlink fallbacks are the unpleasant part. Get an `AF_NETLINK` socket by
-P/Invoking `socket()` and wrapping the fd in `new Socket(SafeSocketHandle)` — .NET then
-handles async I/O. **Budget real time for the tc/clsact message construction**; it is
-fiddly and under-documented.
+P/Invoking `socket()`. The plan was to wrap the fd in `new Socket(SafeSocketHandle)` so
+.NET handles async I/O. The XDP fallback (`RtNetlink`) uses plain `send`/`recv`
+P/Invokes instead: each attach is one synchronous request and its ack, so there is no
+async I/O to gain. Revisit this if tc needs dumps or event subscriptions.
+
+Two choices in it are worth keeping for tc:
+
+- The message encoder and the ack parser are pure functions, tested byte for byte
+  with no socket.
+- The socket asks for `NETLINK_EXT_ACK`, so errors carry the kernel's own reason
+  ("XDP program already attached") and not just an errno.
+
+**Budget real time for the tc/clsact message construction**; it is fiddly and
+under-documented.
+
+XDP attach details, as built:
+
+- **Mechanism.** `Auto` tries `BPF_LINK_CREATE` and falls back to netlink only on
+  `EINVAL`, which is how 5.4–5.8 answer an XDP link. The interface index is checked
+  first, so that `EINVAL` can't mean a bad index. Callers can force either mechanism.
+- **Not replacing other programs.** Netlink attaches with `XDP_FLAGS_UPDATE_IF_NOEXIST`,
+  so neither mechanism replaces a program it didn't attach. On 5.4 a netlink detach
+  can't check whose program it removes: `IFLA_XDP_EXPECTED_FD` only arrived in 5.7.
+- **Lifetime.** A link attachment is finalized like any other handle, so one that
+  becomes unreachable detaches. A netlink attachment detaches only on `Dispose`.
 
 **Prefer `bpf_link` everywhere it exists.** Links are refcounted and auto-detach on
 process death, which eliminates an entire class of "my program is stuck attached after
@@ -752,7 +777,7 @@ use — **resist the temptation to start there.**
 | **0** | Syscall layer, map CRUD, hand-assembled program, ringbuf | A hand-written instruction array loads and emits events | ✅ done |
 | **1** | ELF + BTF parse; map / global / subprog relocations | Real clang output for a tracepoint loads on the build kernel | ✅ done — `BpfObject.Load` passes the exit criterion in the container tests |
 | **2** | CO-RE field relos, vmlinux BTF, feature probes | Same binary runs on 5.4 and 6.8 unmodified | ✅ done — the suite passes on booted 6.8.12 (Apple `container`) and 5.4.302 (QEMU in CI); the attachment-dependent probes move to phase 3 |
-| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | in progress — XDP sections load and the drop counter is verified through `PROG_TEST_RUN`; attaching is not built yet |
+| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | in progress. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode, plus through `PROG_TEST_RUN`. TC/TCX, cgroup and fentry are not started |
 | **4** | **P1** skeleton generator + MSBuild + templates | The [§3](#3-target-ux) snippet is the complete program | — |
 | **5** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |
 | **6** | **P2** attach surface, demand-driven | Typo'd tracepoint name is a compile error | — |

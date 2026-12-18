@@ -55,6 +55,38 @@ internal static unsafe partial class Libc
     [LibraryImport("libc", SetLastError = true)]
     internal static partial int setrlimit(int resource, in RLimit rlim);
 
+    /// <summary>IF_NAMESIZE: interface names are at most 15 bytes plus a NUL.</summary>
+    internal const int IF_NAMESIZE = 16;
+
+    /// <summary>The index of the named interface, or 0 if there is none.</summary>
+    [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial uint if_nametoindex(string name);
+
+    /// <summary>Writes the name of interface <paramref name="index"/> into
+    /// <paramref name="name"/> (IF_NAMESIZE bytes); returns null if there is none.</summary>
+    [LibraryImport("libc", SetLastError = true)]
+    internal static partial byte* if_indextoname(uint index, byte* name);
+
+    // Sockets, for rtnetlink (see RtNetlink). Values are the same on x86-64 and arm64.
+    internal const int AF_NETLINK = 16, SOCK_RAW = 3, SOCK_CLOEXEC = 0x80000, NETLINK_ROUTE = 0;
+    internal const int SOL_SOCKET = 1, SO_RCVTIMEO = 20;
+    internal const int SOL_NETLINK = 270, NETLINK_CAP_ACK = 10, NETLINK_EXT_ACK = 11;
+
+    [LibraryImport("libc", SetLastError = true)]
+    internal static partial int socket(int domain, int type, int protocol);
+
+    [LibraryImport("libc", SetLastError = true)]
+    internal static partial int bind(int fd, void* addr, uint addrLength);
+
+    [LibraryImport("libc", SetLastError = true)]
+    internal static partial int setsockopt(int fd, int level, int name, void* value, uint valueLength);
+
+    [LibraryImport("libc", SetLastError = true)]
+    internal static partial nint send(int fd, void* buf, nuint length, int flags);
+
+    [LibraryImport("libc", SetLastError = true)]
+    internal static partial nint recv(int fd, void* buf, nuint length, int flags);
+
     internal static void* Mmap(nuint length, int prot, int fd, long offset)
     {
         void* p = mmap(null, length, prot, MAP_SHARED, fd, offset);

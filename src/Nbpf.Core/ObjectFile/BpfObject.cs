@@ -9,9 +9,9 @@ namespace Nbpf.Core.ObjectFile;
 /// A relocated and loaded compiled BPF object (a clang `.bpf.o`): CO-RE
 /// relocations applied against the target kernel's BTF, every map created,
 /// every global-data section materialized, every program accepted by the
-/// verifier. Owns all the resulting fds. Externs and attachment are not
-/// handled yet — programs load but must be attached by the caller once
-/// attachment exists.
+/// verifier. Owns all the resulting fds. Externs are not handled yet.
+/// Programs are not attached on load; attach them yourself, e.g. with
+/// <see cref="BpfProgram.AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
 public sealed class BpfObject : IDisposable
 {

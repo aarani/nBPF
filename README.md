@@ -180,20 +180,43 @@ with memcg accounting in 5.11. If the limit can't be raised, an `EPERM` says so
 instead of blaming capabilities. Set `MemlockLimit.AutoRaise = false` first to
 manage it yourself.
 
-Phase 3 (attachment) has started, with XDP. So far only loading is done, not
-attaching:
+Phase 3 (attachment) has started, with XDP, which loads and attaches:
 
 - `BpfObject.Load` recognizes XDP programs: `SEC("xdp")` exactly, or any
   `SEC("xdp/...")`. Look-alikes such as `xdp.frags`, which needs a load flag
   nBPF doesn't set yet, are rejected rather than loaded as plain XDP.
+- `BpfProgram.AttachXdp("eth0")` (or an interface index) attaches the program
+  and returns an `XdpAttachment`; disposing it detaches. The mode is `Default`
+  (the kernel picks), `Generic`, `Native` or `Offload`. There are two ways to
+  attach, as DESIGN.md §4.6 plans:
+  - a **bpf_link** (`BPF_LINK_CREATE`, 5.9+), the default where it exists. It
+    belongs to the process: if the process exits, even by crashing, the program
+    is detached.
+  - **netlink** (`RTM_SETLINK` with `IFLA_XDP`), used automatically when the
+    kernel has no XDP links, as on 5.4. It belongs to the interface and stays
+    until it's detached, even after the process exits.
+    `XdpAttachment.DetachesOnProcessExit` says which one you got. You can also
+    ask for netlink on purpose, when the program should outlive the process.
+
+  Netlink is spoken directly, with no libmnl or iproute2, and nBPF never
+  replaces a program it didn't attach. Errors say what happened: an unknown
+  interface, a program already attached, a driver without native XDP, or links
+  missing (5.9). On kernels from 4.12, they also include the kernel's own reason.
 - The `xdp-drop.bpf.o` fixture drops and counts UDP traffic to one port. Its
   packet logic is checked through `BPF_PROG_TEST_RUN` with hand-built frames:
   - VLAN and QinQ tags
   - IPv4 options
   - fragments
   - truncated packets
+- **The live test** (`XdpAttachTests`) is the exit criterion, run on loopback
+  rather than a real NIC. It attaches the fixture to `lo` in generic mode,
+  sends real UDP to the blocked port, and checks:
+  - nothing arrives, and the drop counter matches what was sent
+  - other ports still get through
+  - after detaching, the same traffic arrives again
 
-  These tests pass on the 6.18 kernel under Apple `container`.
+  It runs once through each attach mechanism. On 6.18 under Apple `container`,
+  the whole Linux suite passes, 138 of 138.
 
 The fixture is compiled with `-mcpu=v2`, because clang 20 defaults to v3. On v3
 the counter increment becomes an `atomic_fetch_add`, which only 5.12+ accepts.
@@ -202,8 +225,9 @@ Carried over from phase 2: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once attachment
 and kernel BTF loading exist (`bpf_link`, TCX, `kprobe_multi`, BTF kinds,
 batch map ops), which land with that code. Extern resolution (kconfig, kfuncs)
-from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment beyond
-test-run, and all of the source-generator and design-time tooling described in
+from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
+anything but XDP (tracepoints, kprobes, tc, cgroup, fentry), native-mode XDP
+tested on real hardware or a veth pair, and all of the source-generator and design-time tooling described in
 DESIGN.md. There is no BPF program compiler here — programs are either
 hand-assembled or loaded from an already-compiled object.
 

@@ -73,3 +73,14 @@ internal unsafe struct ProgLoadAttr
     public uint ProgIfIndex;
     public uint ExpectedAttachType;
 }
+
+/// <summary>Attr for BPF_LINK_CREATE, as far as XDP needs it. Later fields (a union of
+/// per-attach-type extras) are left out, so the kernel reads them as zero.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct LinkCreateAttr
+{
+    public uint ProgFd;
+    public uint TargetIfindex; // shares its slot with target_fd for other attach types
+    public uint AttachType;
+    public uint Flags;
+}
