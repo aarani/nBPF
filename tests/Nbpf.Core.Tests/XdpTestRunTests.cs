@@ -15,8 +15,8 @@ namespace Nbpf.Core.Tests;
 public class XdpTestRunTests
 {
     // Mirrors PORT_TO_BLOCK in xdp-drop.bpf.c.
-    private const ushort BlockedPort = 13131;
-    private const ushort OtherPort = 13132;
+    internal const ushort BlockedPort = 13131;
+    internal const ushort OtherPort = 13132;
 
     private const uint XdpDrop = 1;
     private const uint XdpPass = 2;
@@ -33,7 +33,7 @@ public class XdpTestRunTests
     private const int UdpHeaderLength = 8;
     private const int PayloadLength = 4;
 
-    private static readonly byte[] XdpObject =
+    internal static readonly byte[] XdpObject =
         File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "xdp-drop.bpf.o"));
 
     public static TheoryData<string, byte[], uint> Cases => new()
@@ -109,7 +109,7 @@ public class XdpTestRunTests
         Assert.Equal(6ul, Drops(obj));
     }
 
-    private static ulong Drops(BpfObject obj) => obj.Maps["output_map"].AsTyped<uint, ulong>()[0u];
+    internal static ulong Drops(BpfObject obj) => obj.Maps["output_map"].AsTyped<uint, ulong>()[0u];
 
     private static string ActionName(uint action) => action switch
     {

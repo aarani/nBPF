@@ -63,6 +63,14 @@ public enum BpfProgType : uint
     Tracing = 26,
 }
 
+/// <summary>enum bpf_attach_type values, from linux/bpf.h. Only the ones nBPF
+/// attaches with are listed.</summary>
+internal enum BpfAttachType : uint
+{
+    /// <summary>BPF_XDP — an XDP program on a network interface, via a bpf_link (5.9+).</summary>
+    Xdp = 37,
+}
+
 public enum MapUpdateFlags : ulong
 {
     /// <summary>BPF_ANY — create or update.</summary>

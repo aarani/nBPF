@@ -233,7 +233,25 @@ internal static unsafe partial class BpfSyscall
         }
     }
 
-    private static BpfException TranslateError(int errno, string operation) => errno switch
+    /// <summary>
+    /// BPF_LINK_CREATE without any error interpretation: the new link fd, or the
+    /// negated errno. Attachment decides what an error means, because the same
+    /// EINVAL is how a kernel without the attach type answers (DESIGN §4.6).
+    /// </summary>
+    internal static int TryCreateLink(
+        BpfProgHandle prog, uint targetIfindex, BpfAttachType attachType, uint flags)
+    {
+        var attr = new LinkCreateAttr
+        {
+            ProgFd = (uint)prog.Fd,
+            TargetIfindex = targetIfindex,
+            AttachType = (uint)attachType,
+            Flags = flags,
+        };
+        return Invoke(BpfCmd.LinkCreate, ref attr);
+    }
+
+    internal static BpfException TranslateError(int errno, string operation) => errno switch
     {
         EPERM => new BpfPermissionException(operation, errno, MemlockLimit.EpermHint()),
         ENOTSUPP or EOPNOTSUPP => new BpfFeatureUnsupportedException(operation, errno),

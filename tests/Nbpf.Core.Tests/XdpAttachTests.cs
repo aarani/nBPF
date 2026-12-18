@@ -1,0 +1,167 @@
+using System.Net;
+using System.Net.Sockets;
+using Nbpf.Core.Native;
+using Nbpf.Core.ObjectFile;
+using Xunit;
+
+namespace Nbpf.Core.Tests;
+
+/// <summary>
+/// XDP attached to a live interface: the phase 3 exit criterion. The xdp-drop fixture
+/// goes on loopback in generic mode, which every kernel and container has, and real
+/// UDP traffic shows whether it is dropping and counting, then whether detaching
+/// stops it. Each test runs once per mechanism: on 5.9+ <c>Auto</c> is a bpf_link and
+/// the forced netlink run covers the fallback; on 5.4 both are netlink.
+/// </summary>
+/// <remarks>
+/// Only UDP to one port is dropped. The test host talks to the runner over loopback
+/// TCP, so a program that dropped more would take the test run down with it. All
+/// tests that attach to loopback live in this class, so xunit runs them one at a
+/// time instead of racing for the interface.
+/// </remarks>
+public class XdpAttachTests
+{
+    private const string Loopback = "lo";
+    private const int Datagrams = 10;
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+
+    [Fact]
+    public void Non_xdp_program_is_refused()
+    {
+        // Checked before any syscall, so an empty handle does.
+        var tracepoint = new BpfProgram(new BpfProgHandle(), BpfProgType.Tracepoint);
+
+        var ex = Assert.Throws<ArgumentException>(() => tracepoint.AttachXdp(1));
+        Assert.Contains("Tracepoint", ex.Message);
+    }
+
+    [LinuxFact]
+    public void Unknown_interface_is_refused_by_name_and_by_index()
+    {
+        // Also checked before anything reaches the kernel.
+        var xdp = new BpfProgram(new BpfProgHandle(), BpfProgType.Xdp);
+
+        var byName = Assert.Throws<ArgumentException>(() => xdp.AttachXdp("nbpf-missing0"));
+        Assert.Contains("nbpf-missing0", byName.Message);
+
+        var byIndex = Assert.Throws<ArgumentException>(() => xdp.AttachXdp(int.MaxValue));
+        Assert.Contains(int.MaxValue.ToString(), byIndex.Message);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => xdp.AttachXdp(0));
+    }
+
+    [KernelFeatureTheory(ProgType = BpfProgType.Xdp)]
+    [InlineData(XdpAttachMechanism.Auto)]
+    [InlineData(XdpAttachMechanism.Netlink)]
+    public void Drops_udp_to_the_blocked_port_on_loopback_until_detached(XdpAttachMechanism mechanism)
+    {
+        using var obj = BpfObject.Load(XdpTestRunTests.XdpObject);
+        var program = obj.Programs["xdp_bad_udp"];
+
+        using var blocked = Receiver(XdpTestRunTests.BlockedPort);
+        using var other = Receiver(XdpTestRunTests.OtherPort);
+        using var sender = new UdpClient(AddressFamily.InterNetwork);
+        byte[] payload = [0x6E, 0x42, 0x50, 0x46]; // "nBPF"
+
+        using (var attachment = program.AttachXdp(Loopback, XdpAttachMode.Generic, mechanism))
+        {
+            Assert.Equal(Loopback, attachment.InterfaceName);
+            Assert.NotEqual(XdpAttachMechanism.Auto, attachment.Mechanism);
+            if (mechanism == XdpAttachMechanism.Netlink)
+                Assert.Equal(XdpAttachMechanism.Netlink, attachment.Mechanism);
+            Assert.Equal(attachment.Mechanism == XdpAttachMechanism.Link, attachment.DetachesOnProcessExit);
+
+            for (int i = 0; i < Datagrams; i++)
+                Send(sender, payload, XdpTestRunTests.BlockedPort);
+
+            // Loopback delivers from a softirq, so the counter may trail the sends.
+            Assert.True(WaitFor(() => XdpTestRunTests.Drops(obj) >= Datagrams),
+                $"Expected {Datagrams} drops, counted {XdpTestRunTests.Drops(obj)}.");
+            Assert.Equal((ulong)Datagrams, XdpTestRunTests.Drops(obj));
+            Assert.Equal(0, blocked.Available);
+
+            // Everything else still flows while it is attached.
+            Send(sender, payload, XdpTestRunTests.OtherPort);
+            Assert.Equal(payload, Receive(other));
+        }
+
+        // Detached: the same traffic gets through, and nothing more is counted.
+        Send(sender, payload, XdpTestRunTests.BlockedPort);
+        Assert.Equal(payload, Receive(blocked));
+        Assert.Equal((ulong)Datagrams, XdpTestRunTests.Drops(obj));
+    }
+
+    [KernelFeatureTheory(ProgType = BpfProgType.Xdp)]
+    [InlineData(XdpAttachMechanism.Auto)]
+    [InlineData(XdpAttachMechanism.Netlink)]
+    public void Second_attach_to_the_same_interface_is_refused_until_the_first_detaches(
+        XdpAttachMechanism mechanism)
+    {
+        using var obj = BpfObject.Load(XdpTestRunTests.XdpObject);
+        var program = obj.Programs["xdp_bad_udp"];
+
+        using (program.AttachXdp(Loopback, XdpAttachMode.Generic, mechanism))
+        {
+            var ex = Assert.Throws<BpfException>(
+                () => program.AttachXdp(Loopback, XdpAttachMode.Generic, mechanism));
+            Assert.Equal(16, ex.Errno); // EBUSY
+            Assert.Contains("already attached", ex.Message);
+        }
+
+        // Detaching really freed the interface.
+        using var again = program.AttachXdp(Loopback, XdpAttachMode.Generic, mechanism);
+        Assert.Equal(Loopback, again.InterfaceName);
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
+    public void Auto_uses_a_link_exactly_when_the_kernel_has_xdp_links()
+    {
+        using var obj = BpfObject.Load(XdpTestRunTests.XdpObject);
+        var program = obj.Programs["xdp_bad_udp"];
+
+        // Forcing a link either works (5.9+) or says what it needs, never a bare errno.
+        bool hasLinks;
+        try
+        {
+            using var link = program.AttachXdp(Loopback, XdpAttachMode.Generic, XdpAttachMechanism.Link);
+            Assert.Equal(XdpAttachMechanism.Link, link.Mechanism);
+            Assert.True(link.DetachesOnProcessExit);
+            hasLinks = true;
+        }
+        catch (BpfFeatureUnsupportedException e)
+        {
+            Assert.Equal("5.9", e.MinimumKernel);
+            hasLinks = false;
+        }
+
+        using var auto = program.AttachXdp(Loopback, XdpAttachMode.Generic);
+        Assert.Equal(hasLinks ? XdpAttachMechanism.Link : XdpAttachMechanism.Netlink, auto.Mechanism);
+    }
+
+    private static UdpClient Receiver(ushort port)
+    {
+        var client = new UdpClient(new IPEndPoint(IPAddress.Loopback, port));
+        client.Client.ReceiveTimeout = (int)Timeout.TotalMilliseconds;
+        return client;
+    }
+
+    private static void Send(UdpClient sender, byte[] payload, ushort port)
+        => sender.Send(payload, payload.Length, new IPEndPoint(IPAddress.Loopback, port));
+
+    private static byte[] Receive(UdpClient receiver)
+    {
+        var from = new IPEndPoint(IPAddress.Any, 0);
+        return receiver.Receive(ref from);
+    }
+
+    private static bool WaitFor(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + Timeout;
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) return false;
+            Thread.Sleep(10);
+        }
+        return true;
+    }
+}
