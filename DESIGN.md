@@ -17,15 +17,15 @@ suite, including CO-RE against the running kernel's own BTF, passes on 6.8.12
 under Apple `container` and on 5.4.302 in QEMU in CI (§8.4). That completes
 phase 2. Carried over, by decision rather than oversight: the probes of §4.5 that
 wait on attachment land with phase 3, and the extern steps of §4.4 are
-unscheduled. Phase 3 has started, and two attach targets of §4.6 are built:
+unscheduled. Phase 3 has started, and three attach targets of §4.6 are built:
 - **XDP.** Programs load from objects, and their packet logic is tested through
   `BPF_PROG_TEST_RUN` (§8.1). They attach through a bpf_link where the kernel has
   one, and through netlink `IFLA_XDP` where it doesn't. The drop counter works on a
   live interface (loopback, generic mode), on 6.18 and 5.4.
-- **Tracepoints.** They attach through a perf-event bpf_link (5.15+), or else
-  `PERF_EVENT_IOC_SET_BPF`.
+- **Tracepoints and kprobes.** They attach through a perf-event bpf_link (5.15+),
+  or else `PERF_EVENT_IOC_SET_BPF`. kprobes are created through the kprobe PMU.
 
-kprobes, tc, cgroup and fentry are still design, and so is everything past phase 3. See the README for what actually works today.
+uprobes, tc, cgroup and fentry are still design, and so is everything past phase 3. See the README for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime).
 
 ---
@@ -353,6 +353,13 @@ Tracepoint attach details, as built:
 - **The section name picks the tracepoint.** `AttachTracepoint()` reads it from
   `SEC("tracepoint/<category>/<name>")` (or `tp/`), as libbpf's auto-attach does,
   so `BpfProgram` keeps its section name.
+- **kprobes share all of this.** Only how the event is opened differs: through the
+  kprobe perf PMU (4.17+), with `config1` pointing at the function name, `config2`
+  holding the offset, and the PMU's `retprobe` format bit set for a kretprobe. That
+  needs the 72-byte `perf_event_attr` (`PERF_ATTR_SIZE_VER1`). The legacy route of
+  writing probes into tracefs's `kprobe_events` is not built: every kernel nBPF
+  targets has the PMU, and PMU probes vanish with their fd instead of outliving a
+  crashed process.
 - **Testing in containers.** Tests can't filter on the caller's thread id:
   `bpf_get_current_pid_tgid()` reports root-namespace ids, the test sees its
   container's, and the namespace-aware helper is 5.7+. They filter on a syscall
@@ -799,7 +806,7 @@ use — **resist the temptation to start there.**
 | **0** | Syscall layer, map CRUD, hand-assembled program, ringbuf | A hand-written instruction array loads and emits events | ✅ done |
 | **1** | ELF + BTF parse; map / global / subprog relocations | Real clang output for a tracepoint loads on the build kernel | ✅ done — `BpfObject.Load` passes the exit criterion in the container tests |
 | **2** | CO-RE field relos, vmlinux BTF, feature probes | Same binary runs on 5.4 and 6.8 unmodified | ✅ done — the suite passes on booted 6.8.12 (Apple `container`) and 5.4.302 (QEMU in CI); the attachment-dependent probes move to phase 3 |
-| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | in progress. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, plus through `PROG_TEST_RUN`. Tracepoints attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. kprobe, TC/TCX, cgroup and fentry are not started |
+| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | in progress. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, plus through `PROG_TEST_RUN`. Tracepoints and kprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. uprobe, TC/TCX, cgroup and fentry are not started |
 | **4** | **P1** skeleton generator + MSBuild + templates | The [§3](#3-target-ux) snippet is the complete program | — |
 | **5** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |
 | **6** | **P2** attach surface, demand-driven | Typo'd tracepoint name is a compile error | — |

@@ -15,6 +15,8 @@ internal static class ProgSections
     [
         ("tracepoint/", BpfProgType.Tracepoint),
         ("tp/", BpfProgType.Tracepoint),
+        ("kprobe/", BpfProgType.Kprobe),
+        ("kretprobe/", BpfProgType.Kprobe),
         ("xdp/", BpfProgType.Xdp),
     ];
 

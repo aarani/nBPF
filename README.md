@@ -180,8 +180,8 @@ with memcg accounting in 5.11. If the limit can't be raised, an `EPERM` says so
 instead of blaming capabilities. Set `MemlockLimit.AutoRaise = false` first to
 manage it yourself.
 
-Phase 3 (attachment) has started. XDP programs load and attach, and so do
-tracepoint programs. XDP:
+Phase 3 (attachment) has started. XDP, tracepoint and kprobe programs load and
+attach. XDP:
 
 - `BpfObject.Load` recognizes XDP programs: `SEC("xdp")` exactly, or any
   `SEC("xdp/...")`. Look-alikes such as `xdp.frags`, which needs a load flag
@@ -258,15 +258,51 @@ Tracepoints:
 
   Filtering on the caller's thread id instead doesn't work: containers have
   their own PID namespace, and `bpf_get_current_pid_tgid()` reports the
-  root-namespace id. On 6.18 under Apple `container`, the whole Linux suite
-  passes, 157 of 157.
+  root-namespace id. Both kernels pass: 6.18 through the link and the ioctl,
+  and 5.4.302 in QEMU, where the ioctl is the only path.
+
+Kprobes:
+
+- **Attaching:** `BpfProgram.AttachKprobe()` takes the probe from the `SEC()`
+  name, as libbpf does:
+  - `SEC("kprobe/do_sys_openat2")` probes the function's entry
+  - `SEC("kprobe/do_sys_openat2+0x10")` probes an offset into it
+  - `SEC("kretprobe/do_sys_openat2")` probes its return
+
+  `AttachKprobe(function, offset)` and `AttachKretprobe(function)` name one
+  explicitly.
+- **Under the hood:** the probe is created through the kernel's kprobe perf PMU
+  (4.17+; its type is read from `/sys/bus/event_source/devices/kprobe`), not by
+  writing to tracefs, so kprobes need no tracefs. The program goes on the
+  resulting perf event exactly as a tracepoint program does: a `BPF_PERF_EVENT`
+  link on 5.15+, the two ioctls before. Both share `PerfEventAttachMechanism`
+  (`Auto`, `Link`, `Ioctl`). The probe exists only as long as its perf event, so
+  it disappears with the process.
+- **Errors:** an unknown, inlined or blacklisted function is refused by the
+  kernel. The error names the function and points at
+  `available_filter_functions`.
+- **Tests** (`KprobeAttachTests`):
+  - The `kprobe-count.bpf.o` fixture probes the `getpgid` syscall wrapper
+    (`__x64_sys_getpgid` / `__arm64_sys_getpgid`). That wrapper only gets a
+    pointer to the caller's saved registers, so the program reads the real
+    argument through it with `bpf_probe_read_kernel`. On 5.4 that helper is
+    rewritten to `bpf_probe_read`.
+  - The entry probe counts the magic-pid calls exactly. The return probe sees
+    them fail with `-ESRCH`. Both stop counting after detaching, through `Auto`
+    and through the forced ioctl.
+  - An unknown function names itself in the error.
+  - `Auto` picks a link exactly when a forced link works.
+  - Section-name parsing has its own cases, offsets included.
+
+  On 6.18 under Apple `container`, the whole Linux suite passes, 182 of 182,
+  through the link path.
 
 Carried over from phase 2: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once attachment
 and kernel BTF loading exist (`bpf_link`, TCX, `kprobe_multi`, BTF kinds,
 batch map ops), which land with that code. Extern resolution (kconfig, kfuncs)
 from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
-kprobes/uprobes, tc, cgroup and fentry, native-mode XDP
+uprobes, `kprobe_multi`, tc, cgroup and fentry, native-mode XDP
 tested on real hardware or a veth pair, and all of the source-generator and design-time tooling described in
 DESIGN.md. There is no BPF program compiler here — programs are either
 hand-assembled or loaded from an already-compiled object.
