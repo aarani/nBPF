@@ -19,13 +19,13 @@ public class TracepointAttachTests
     private const int Calls = 5;
 
     /// <summary>"nBPF" as a pid: above any pid_max, so getpgid just fails with ESRCH.</summary>
-    private const int MagicPid = 0x6E425046;
+    internal const int MagicPid = 0x6E425046;
 
     private static readonly byte[] CountObject =
         File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tracepoint-count.bpf.o"));
 
     [DllImport("libc")]
-    private static extern int getpgid(int pid);
+    internal static extern int getpgid(int pid);
 
     [Theory]
     [InlineData("tracepoint/syscalls/sys_enter_execve", "syscalls", "sys_enter_execve")]
@@ -89,9 +89,9 @@ public class TracepointAttachTests
     }
 
     [KernelFeatureTheory(ProgType = BpfProgType.Tracepoint, Tracefs = true)]
-    [InlineData(TracepointAttachMechanism.Auto)]
-    [InlineData(TracepointAttachMechanism.PerfEventIoctl)]
-    public void Counts_getpgid_calls_with_the_magic_pid_until_detached(TracepointAttachMechanism mechanism)
+    [InlineData(PerfEventAttachMechanism.Auto)]
+    [InlineData(PerfEventAttachMechanism.Ioctl)]
+    public void Counts_getpgid_calls_with_the_magic_pid_until_detached(PerfEventAttachMechanism mechanism)
     {
         using var obj = BpfObject.Load(CountObject);
         var program = obj.Programs["count_getpgid"];
@@ -101,9 +101,9 @@ public class TracepointAttachTests
         using (var attachment = program.AttachTracepoint(mechanism))
         {
             Assert.Equal(("syscalls", "sys_enter_getpgid"), (attachment.Category, attachment.Name));
-            Assert.NotEqual(TracepointAttachMechanism.Auto, attachment.Mechanism);
-            if (mechanism == TracepointAttachMechanism.PerfEventIoctl)
-                Assert.Equal(TracepointAttachMechanism.PerfEventIoctl, attachment.Mechanism);
+            Assert.NotEqual(PerfEventAttachMechanism.Auto, attachment.Mechanism);
+            if (mechanism == PerfEventAttachMechanism.Ioctl)
+                Assert.Equal(PerfEventAttachMechanism.Ioctl, attachment.Mechanism);
 
             // The program runs synchronously on the syscall's entry, so the count is
             // already there when getpgid returns; no waiting needed.
@@ -148,8 +148,8 @@ public class TracepointAttachTests
         bool hasLinks;
         try
         {
-            using var link = program.AttachTracepoint(TracepointAttachMechanism.Link);
-            Assert.Equal(TracepointAttachMechanism.Link, link.Mechanism);
+            using var link = program.AttachTracepoint(PerfEventAttachMechanism.Link);
+            Assert.Equal(PerfEventAttachMechanism.Link, link.Mechanism);
             hasLinks = true;
         }
         catch (BpfFeatureUnsupportedException e)
@@ -160,7 +160,7 @@ public class TracepointAttachTests
 
         using var auto = program.AttachTracepoint();
         Assert.Equal(
-            hasLinks ? TracepointAttachMechanism.Link : TracepointAttachMechanism.PerfEventIoctl,
+            hasLinks ? PerfEventAttachMechanism.Link : PerfEventAttachMechanism.Ioctl,
             auto.Mechanism);
     }
 

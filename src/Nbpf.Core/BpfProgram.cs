@@ -6,7 +6,8 @@ namespace Nbpf.Core;
 /// <summary>
 /// A loaded BPF program: from a hand-assembled instruction array
 /// (<see cref="Load"/>) or from a compiled object (<see cref="ObjectFile.BpfObject"/>).
-/// Tracepoint programs attach with <see cref="AttachTracepoint(TracepointAttachMechanism)"/>,
+/// Tracepoint programs attach with <see cref="AttachTracepoint(PerfEventAttachMechanism)"/>,
+/// kprobe programs with <see cref="AttachKprobe(PerfEventAttachMechanism)"/>,
 /// XDP programs with <see cref="AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
 public sealed class BpfProgram : IDisposable
@@ -68,7 +69,7 @@ public sealed class BpfProgram : IDisposable
     /// <exception cref="InvalidOperationException">The program has no tracepoint section
     /// name, e.g. it was hand-assembled; use the overload that takes one.</exception>
     public TracepointAttachment AttachTracepoint(
-        TracepointAttachMechanism mechanism = TracepointAttachMechanism.Auto)
+        PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
     {
         if (SectionName is null)
             throw new InvalidOperationException(
@@ -81,14 +82,49 @@ public sealed class BpfProgram : IDisposable
     /// <summary>
     /// Attaches this tracepoint program to tracepoint <c>category/name</c>, e.g.
     /// ("sched", "sched_process_exec"); the list is under tracefs's events directory.
-    /// With <see cref="TracepointAttachMechanism.Auto"/> it is a bpf_link where the kernel
+    /// With <see cref="PerfEventAttachMechanism.Auto"/> it is a bpf_link where the kernel
     /// has perf-event links (5.15+) and PERF_EVENT_IOC_SET_BPF otherwise. Either way it
     /// is detached when this process exits. Needs tracefs mounted.
     /// </summary>
     public TracepointAttachment AttachTracepoint(
         string category, string name,
-        TracepointAttachMechanism mechanism = TracepointAttachMechanism.Auto)
+        PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
         => TracepointAttachment.Attach(this, category, name, mechanism);
+
+    /// <summary>
+    /// Attaches this kprobe program to the probe its section names, as libbpf's
+    /// auto-attach does: <c>SEC("kprobe/do_sys_openat2")</c> probes the function's entry,
+    /// <c>SEC("kprobe/do_sys_openat2+0x10")</c> an offset into it, and
+    /// <c>SEC("kretprobe/do_sys_openat2")</c> its return. Dispose the result to detach.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The program has no kprobe section
+    /// name, e.g. it was hand-assembled; use AttachKprobe or AttachKretprobe with a function.</exception>
+    public KprobeAttachment AttachKprobe(PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
+    {
+        if (SectionName is null)
+            throw new InvalidOperationException(
+                "This program has no section name to take the probe from; " +
+                "pass the function to AttachKprobe or AttachKretprobe.");
+        var (function, offset, isReturnProbe) = KprobeAttachment.ParseSection(SectionName);
+        return KprobeAttachment.Attach(this, function, offset, isReturnProbe, mechanism);
+    }
+
+    /// <summary>
+    /// Attaches this kprobe program to kernel function <paramref name="function"/>'s entry,
+    /// or <paramref name="offset"/> bytes into it. The probe is created through the kprobe
+    /// perf PMU (4.17+) and held by a bpf_link (5.15+) or PERF_EVENT_IOC_SET_BPF; either
+    /// way it is removed when this process exits.
+    /// </summary>
+    public KprobeAttachment AttachKprobe(
+        string function, ulong offset = 0,
+        PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
+        => KprobeAttachment.Attach(this, function, offset, isReturnProbe: false, mechanism);
+
+    /// <summary>Attaches this kprobe program to kernel function <paramref name="function"/>'s
+    /// return (a kretprobe); see <see cref="AttachKprobe(string, ulong, PerfEventAttachMechanism)"/>.</summary>
+    public KprobeAttachment AttachKretprobe(
+        string function, PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
+        => KprobeAttachment.Attach(this, function, offset: 0, isReturnProbe: true, mechanism);
 
     public void Dispose() => Handle.Dispose();
 }

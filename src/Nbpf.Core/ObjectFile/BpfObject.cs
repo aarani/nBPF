@@ -11,7 +11,8 @@ namespace Nbpf.Core.ObjectFile;
 /// every global-data section materialized, every program accepted by the
 /// verifier. Owns all the resulting fds. Externs are not handled yet.
 /// Programs are not attached on load; attach them yourself, e.g. with
-/// <see cref="BpfProgram.AttachTracepoint(TracepointAttachMechanism)"/> or
+/// <see cref="BpfProgram.AttachTracepoint(PerfEventAttachMechanism)"/>,
+/// <see cref="BpfProgram.AttachKprobe(PerfEventAttachMechanism)"/> or
 /// <see cref="BpfProgram.AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
 public sealed class BpfObject : IDisposable
