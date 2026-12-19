@@ -7,7 +7,8 @@ namespace Nbpf.Core;
 /// A loaded BPF program: from a hand-assembled instruction array
 /// (<see cref="Load"/>) or from a compiled object (<see cref="ObjectFile.BpfObject"/>).
 /// Tracepoint programs attach with <see cref="AttachTracepoint(PerfEventAttachMechanism)"/>,
-/// kprobe programs with <see cref="AttachKprobe(PerfEventAttachMechanism)"/>,
+/// kprobe programs with <see cref="AttachKprobe(PerfEventAttachMechanism)"/> or, on user-space
+/// code, <see cref="AttachUprobe(PerfEventAttachMechanism)"/>,
 /// cgroup_skb programs with <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>,
 /// tc programs with <see cref="AttachTc(string, TcAttachMechanism)"/>,
 /// fentry/fexit programs with <see cref="AttachTracing"/>,
@@ -168,6 +169,58 @@ public sealed class BpfProgram : IDisposable
     public KprobeAttachment AttachKretprobe(
         string function, PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
         => KprobeAttachment.Attach(this, function, offset: 0, isReturnProbe: true, mechanism);
+
+    /// <summary>
+    /// Attaches this kprobe-type program as the uprobe its section names, as libbpf's
+    /// auto-attach does: <c>SEC("uprobe/usr/lib/libc.so.6:malloc")</c> probes that
+    /// function's entry, <c>…:malloc+0x10</c> an offset into it, and
+    /// <c>SEC("uretprobe/…:malloc")</c> its return. It fires in every process that maps the
+    /// binary. Dispose the result to detach.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The section names no binary and
+    /// function (plain <c>SEC("uprobe")</c>, or a hand-assembled program); use AttachUprobe
+    /// or AttachUretprobe with them.</exception>
+    public UprobeAttachment AttachUprobe(PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
+    {
+        if (SectionName is null)
+            throw new InvalidOperationException(
+                "This program has no section name to take the probe from; " +
+                "pass the binary and function to AttachUprobe or AttachUretprobe.");
+        var (path, function, offset, isReturnProbe) = UprobeAttachment.ParseSection(SectionName);
+        return UprobeAttachment.Attach(this, path, function, offset, isReturnProbe, processId: null, mechanism);
+    }
+
+    /// <summary>
+    /// Attaches this kprobe-type program as a uprobe on <paramref name="function"/> in the
+    /// executable or shared library <paramref name="binaryPath"/> (looked up in its symbol
+    /// tables), <paramref name="offset"/> bytes in. It fires in every process that maps the
+    /// binary, or only in <paramref name="processId"/>. The probe is created through the
+    /// uprobe perf PMU (4.17+) and removed when this process exits.
+    /// </summary>
+    public UprobeAttachment AttachUprobe(
+        string binaryPath, string function, ulong offset = 0, int? processId = null,
+        PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(function);
+        return UprobeAttachment.Attach(this, binaryPath, function, offset, isReturnProbe: false, processId, mechanism);
+    }
+
+    /// <summary>Attaches this kprobe-type program as a uretprobe on <paramref name="function"/>'s
+    /// return; see <see cref="AttachUprobe(string, string, ulong, int?, PerfEventAttachMechanism)"/>.</summary>
+    public UprobeAttachment AttachUretprobe(
+        string binaryPath, string function, int? processId = null,
+        PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(function);
+        return UprobeAttachment.Attach(this, binaryPath, function, offset: 0, isReturnProbe: true, processId, mechanism);
+    }
+
+    /// <summary>Attaches this kprobe-type program as a uprobe (or uretprobe) at a raw file
+    /// offset in <paramref name="binaryPath"/>, for binaries without symbols.</summary>
+    public UprobeAttachment AttachUprobeAtOffset(
+        string binaryPath, ulong fileOffset, bool returnProbe = false, int? processId = null,
+        PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
+        => UprobeAttachment.Attach(this, binaryPath, function: null, fileOffset, returnProbe, processId, mechanism);
 
     /// <summary>
     /// Attaches this cgroup_skb program to the cgroup v2 directory

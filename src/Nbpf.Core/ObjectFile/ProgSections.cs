@@ -17,6 +17,8 @@ internal static class ProgSections
         ("tp/", BpfProgType.Tracepoint),
         ("kprobe/", BpfProgType.Kprobe),
         ("kretprobe/", BpfProgType.Kprobe),
+        ("uprobe/", BpfProgType.Kprobe),
+        ("uretprobe/", BpfProgType.Kprobe),
         ("fentry/", BpfProgType.Tracing),
         ("fexit/", BpfProgType.Tracing),
         ("xdp/", BpfProgType.Xdp),
@@ -33,6 +35,8 @@ internal static class ProgSections
         ("tcx/egress", BpfProgType.SchedCls),
         ("tc", BpfProgType.SchedCls),
         ("classifier", BpfProgType.SchedCls),
+        ("uprobe", BpfProgType.Kprobe),
+        ("uretprobe", BpfProgType.Kprobe),
     ];
 
     internal static bool TryResolve(string sectionName, out BpfProgType type)

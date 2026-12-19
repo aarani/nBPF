@@ -16,6 +16,10 @@ public class ProgSectionsTests
     [InlineData("tp/sched/sched_switch", BpfProgType.Tracepoint)]
     [InlineData("kprobe/do_sys_openat2", BpfProgType.Kprobe)]
     [InlineData("kretprobe/do_sys_openat2", BpfProgType.Kprobe)]
+    [InlineData("uprobe/usr/lib/libc.so.6:malloc", BpfProgType.Kprobe)]
+    [InlineData("uretprobe/usr/lib/libc.so.6:malloc", BpfProgType.Kprobe)]
+    [InlineData("uprobe", BpfProgType.Kprobe)]
+    [InlineData("uretprobe", BpfProgType.Kprobe)]
     [InlineData("fentry/do_unlinkat", BpfProgType.Tracing)]
     [InlineData("fexit/do_unlinkat", BpfProgType.Tracing)]
     // A bare SEC("xdp") is an exact name; "xdp/<anything>" is the prefix form.
@@ -49,7 +53,7 @@ public class ProgSectionsTests
     [InlineData("XDP")]
     [InlineData("Tracepoint/syscalls/sys_enter_execve")]
     // Families nBPF doesn't load yet.
-    [InlineData("uprobe/usr/lib/libc.so.6:malloc")]
+    [InlineData("usdt/usr/lib/libc.so.6:libc:setjmp")]
     [InlineData("kprobe")]
     [InlineData("cgroup_skb")]
     [InlineData("cgroup_skb/forward")]
@@ -66,11 +70,11 @@ public class ProgSectionsTests
     [Fact]
     public void Supported_name_lists_name_every_entry_once()
     {
-        Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'fentry/', 'fexit/', 'xdp/'",
+        Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'uprobe/', 'uretprobe/', 'fentry/', 'fexit/', 'xdp/'",
             ProgSections.SupportedPrefixes);
         Assert.Equal(
             "'xdp', 'cgroup_skb/ingress', 'cgroup_skb/egress', 'tc/ingress', 'tc/egress', " +
-            "'tcx/ingress', 'tcx/egress', 'tc', 'classifier'",
+            "'tcx/ingress', 'tcx/egress', 'tc', 'classifier', 'uprobe', 'uretprobe'",
             ProgSections.SupportedFixedNames);
     }
 }

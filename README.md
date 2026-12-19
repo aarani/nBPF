@@ -183,8 +183,8 @@ with memcg accounting in 5.11. If the limit can't be raised, an `EPERM` says so
 instead of blaming capabilities. Set `MemlockLimit.AutoRaise = false` first to
 manage it yourself.
 
-Phase 3 (attachment) has started. XDP, tracepoint, kprobe, cgroup_skb, tc and
-fentry/fexit programs load and attach. XDP:
+Phase 3 (attachment) has started. XDP, tracepoint, kprobe, uprobe, cgroup_skb,
+tc and fentry/fexit programs load and attach. XDP:
 
 - `BpfObject.Load` recognizes XDP programs: `SEC("xdp")` exactly, or any
   `SEC("xdp/...")`. Look-alikes such as `xdp.frags`, which needs a load flag
@@ -278,8 +278,8 @@ Kprobes:
   (4.17+; its type is read from `/sys/bus/event_source/devices/kprobe`), not by
   writing to tracefs, so kprobes need no tracefs. The program goes on the
   resulting perf event exactly as a tracepoint program does: a `BPF_PERF_EVENT`
-  link on 5.15+, the two ioctls before. Both share `PerfEventAttachMechanism`
-  (`Auto`, `Link`, `Ioctl`). The probe exists only as long as its perf event, so
+  link on 5.15+, the two ioctls before. Tracepoints, kprobes and uprobes share
+  `PerfEventAttachMechanism` (`Auto`, `Link`, `Ioctl`). The probe exists only as long as its perf event, so
   it disappears with the process.
 - **Errors:** an unknown, inlined or blacklisted function is refused by the
   kernel. The error names the function and points at
@@ -299,6 +299,39 @@ Kprobes:
 
   Both kernels pass: 6.18 through the link and the ioctl, and 5.4.302 in QEMU
   through the ioctl, where the `bpf_probe_read` rewrite also runs.
+
+Uprobes:
+
+- **Attaching:** `BpfProgram.AttachUprobe(binary, function)` probes a function
+  in an executable or shared library, optionally at an offset into it.
+  `AttachUretprobe(binary, function)` probes its return, and
+  `AttachUprobeAtOffset` takes a raw file offset for binaries without symbols.
+  `AttachUprobe()` takes the probe from libbpf's section names:
+  `uprobe/<path>:<function>[+<offset>]` or `uretprobe/<path>:<function>`. Plain
+  `SEC("uprobe")` and `SEC("uretprobe")` load too, for programs attached by
+  hand.
+- **Which processes:** a probe fires in every process that maps the binary,
+  unless `processId` limits it to one.
+- **Under the hood:** it's the kprobe route with the uprobe perf PMU (4.17+):
+  the binary's path and a file offset instead of a function name. The function
+  is found by nBPF's own small ELF symbol resolver. It reads `.symtab`, or
+  `.dynsym` in stripped libraries like libc, and computes
+  `st_value − sh_addr + sh_offset`, as libbpf does. It reads only the headers
+  and symbol tables, not the whole file. IFUNCs are refused with an
+  explanation, since the symbol is the resolver, not the code that runs.
+- **Lifetime:** the probe disappears with the process, like a kprobe.
+- **Tests:**
+  - `ElfSymbolsTests` checks the resolver against the checked-in BPF fixture,
+    cross-checked with Nbpf.Elf's own reading of it.
+  - `UprobeAttachTests` probes `getpgid` in the libc the test process has
+    mapped, and calls it with yet another magic pid. The entry count is exact,
+    and the uretprobe sees `-1`, through `Auto` and the forced ioctl.
+  - A probe filtered to another process never sees this one's calls, and one
+    filtered to this process counts them all.
+  - An unknown function is refused before the kernel is involved.
+
+  On 6.18 under Apple `container`, the whole Linux suite passes, 270 of 270,
+  through the link path.
 
 cgroups:
 
@@ -406,14 +439,15 @@ fentry/fexit:
   - An unknown function is refused.
   - On a kernel without fentry, the load reports what's missing.
 
-  On 6.18 under Apple `container`, the whole Linux suite passes, 240 of 240.
+  On 6.18 the fentry tests run for real. On 5.4.302 in QEMU the probe says no,
+  they skip, and the load reports "needs 5.5".
 
 Carried over from phase 2: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once attachment
 and kernel BTF loading exist (`bpf_link`, TCX, `kprobe_multi`, BTF kinds,
 batch map ops), which land with that code. Extern resolution (kconfig, kfuncs)
 from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
-uprobes, `kprobe_multi`, the other cgroup program types (sock, sock_addr,
+`kprobe_multi` and `uprobe_multi`, USDT probes, the other cgroup program types (sock, sock_addr,
 device, sysctl), fmod_ret/LSM/iter tracing programs, native-mode XDP
 tested on real hardware or a veth pair, and all of the source-generator and design-time tooling described in
 DESIGN.md. There is no BPF program compiler here — programs are either
