@@ -107,6 +107,58 @@ public static class ControlFlow
         return r;
     }
 
+    /// <summary>Many values live across a call: more than the four registers a callee preserves.</summary>
+    public static int Pressure(int a, int b, int c, int d)
+    {
+        int e = a * 3, f = b * 5, g = c * 7, h = d * 11;
+        int i = e ^ f, j = g + h, k = i - j, l = e + h, m = f - g;
+        var r = Repeat(a & 7, 2);
+        return e + f + g + h + i + j + k + l + m + r + a + b + c + d;
+    }
+
+    public static int CallsInLoop(int n)
+    {
+        int x1 = n + 1, x2 = n + 2, x3 = n + 3, x4 = n + 4, x5 = n + 5, x6 = n + 6;
+        var total = 0;
+        for (var i = 0; i < (n & 7); i++)
+            total += Repeat(i, 2) + x1 * x2 + x3 * x4 + x5 * x6;
+        return total + x1 + x2 + x3 + x4 + x5 + x6;
+    }
+
+    private static int Five(int a, int b, int c, int d, int e) => a + b * 2 + c * 3 + d * 4 + e * 5;
+
+    /// <summary>All five argument registers, twice, with the arguments in different orders.</summary>
+    public static int UsesFive(int a, int b) => Five(a, b, a ^ b, a - b, a + b) + Five(b, a, 1, 2, 3);
+
+    public static int Fibonacci(int n)
+    {
+        var a = 0;
+        var b = 1;
+        for (var i = 0; i < n; i++)
+        {
+            var t = a + b;
+            a = b;
+            b = t;
+        }
+
+        return a;
+    }
+
+    /// <summary>Each iteration swaps two values: a cycle of phis, where a naive copy loses one.</summary>
+    public static int SwapLoop(int a, int b, int n)
+    {
+        for (var i = 0; i < n; i++)
+        {
+            var t = a;
+            a = b;
+            b = t;
+        }
+
+        return a * 31 + b;
+    }
+
+    public static long LongMath(long a, long b, int c) => (a << (c & 15)) + (b >> 3) - (long)((ulong)a >> 5);
+
     public static int EarlyExits(int a)
     {
         for (var i = 0; i < 10; i++)

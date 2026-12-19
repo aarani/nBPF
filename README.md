@@ -12,12 +12,13 @@ for the full plan, rationale, and phasing. A compiler from a restricted subset o
 C# straight to BPF, with no clang, is planned as a parallel track; see
 [COMPILER.md](COMPILER.md). Its first two milestones exist, the authoring surface
 and an IL reader with a `dump` command, then a front end that compiles C# programs to
-SSA IR (`ir` command); there is no BPF output yet.
+SSA IR (`ir` command), then a backend that compiles that to BPF instructions (`asm` command);
+there is no ELF output yet, so nothing loads these programs.
 
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
 > code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M3).
+> (milestones M0 to M4).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -53,7 +54,8 @@ src/Nbpf.Btf/         BTF parser and type graph (netstandard2.0)
 src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
 src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
                       helper stubs, XDP context, packet cursor, header types (net10.0)
-src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR front end (Frontend/, Ir/, Analysis/) (net10.0)
+src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR front end (Frontend/, Ir/, Analysis/),
+                      backend to BPF instructions (Backend/) (net10.0)
 src/Shared/           Small source files linked into the netstandard2.0 projects
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
@@ -549,7 +551,7 @@ hand-assembled or loaded from an already-compiled object.
 A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
 [COMPILER.md](COMPILER.md) and
 [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
-milestones M0 to M3 are done:
+milestones M0 to M4 are done:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
@@ -613,9 +615,26 @@ milestones M0 to M3 are done:
   ```
 
   The stack check adds up struct locals and map-call scratch along the deepest call chain
-  (`ir` prints each function's frame; register spills come in M4). Every rule has a
+  (`ir` prints each function's frame; the backend, below, adds register spills). Every rule has a
   negative fixture in `tests/Nbpf.Compiler.NegativeFixtures` that marks the line it must be
   reported on, and a test fails if any diagnostic code lacks one.
+
+  The backend (M4) compiles the IR to BPF instructions: instruction selection for ISA v3, phi copies,
+  linear-scan register allocation with spills (R1 to R4 for short-lived values, R6 to R9 for those that
+  live across a call), stack layout, and the verifier-shaped bounds check for a packet read.
+  `asm` prints the result in `llvm-objdump` style, with the relocations that M5 will turn into an object:
+
+  ```bash
+  dotnet run --project src/Nbpf.Compiler -c Release -- asm <assembly.dll> [--type <text>] [--method <text>] [--lines]
+  ```
+
+  For the XDP fixture it prints 69 instruction slots (clang's version is 38) beginning
+  `w2 = *(u32 *)(r1 + 0x0)` / `w1 = *(u32 *)(r1 + 0x4)`, loading `data` and `data_end`, and counting
+  the drop with `lock *(u64 *)(r1 + 0x0) += r2`. There is no kernel on a Mac, so the tests run the code on an eBPF
+  interpreter that is as strict as the verifier about registers, stack alignment and packet bounds:
+  the compiled `Filter` and clang's agree on every truncation of three frames and on 4,000 random ones;
+  23 integer functions give the CLR's answers; and the disassembler matches `llvm-objdump`
+  on 231 real instructions. Whether a kernel accepts the code is milestone M6.
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the

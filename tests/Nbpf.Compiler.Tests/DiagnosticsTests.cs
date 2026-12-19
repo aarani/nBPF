@@ -22,7 +22,7 @@ public partial class DiagnosticsTests
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits");
 
     [Theory]
     [MemberData(nameof(Objects))]
@@ -32,7 +32,9 @@ public partial class DiagnosticsTests
         var assembly = set.Open(NegativePath);
         var diagnostics = new DiagnosticBag();
         var model = ReadOne(assembly, diagnostics, name);
-        new IlToIr(model, diagnostics).BuildModule();
+        var module = new IlToIr(model, diagnostics).BuildModule();
+        if (!diagnostics.HasErrors)
+            Backend.BackendCompiler.Compile(module, diagnostics); // only an object the front end accepted is lowered
 
         var file = diagnostics.First(d => d.Location is not null).Location!.Value.File;
         var expected = File.ReadAllLines(file)
@@ -143,12 +145,40 @@ public partial class DiagnosticsTests
             .Select(m => m.Groups[1].Value)
             .ToHashSet();
         // The declaration rules have no line to mark; BadDeclarations_report_each_declaration_rule_once covers them.
-        var declarationRules = new[] { DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal };
+        // BackendLimit is defensive: no C# program gets past the checker to it (a struct map key is a struct copy),
+        // so BackendLimit_is_reported_for_a_map_key_the_backend_cannot_store builds the IR by hand.
+        var declarationRules = new[]
+        {
+            DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal,
+            DiagnosticCodes.BackendLimit,
+        };
 
         var all = typeof(DiagnosticCodes).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToList();
 
         Assert.True(all.Count >= 17);
         Assert.Equal(all.Except(declarationRules).Order(), marked.Order());
+    }
+
+    [Fact]
+    public void BackendLimit_is_reported_for_a_map_key_the_backend_cannot_store()
+    {
+        // Take the fixture's IR and give its map a 14-byte struct key, which no C# program can reach.
+        var diagnostics = new DiagnosticBag();
+        var model = Assert.Single(ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics, t => t.FullName.EndsWith("XdpDrop", StringComparison.Ordinal)));
+        var filter = new IlToIr(model, diagnostics).BuildModule().Functions.Single();
+        var real = model.Maps.Single();
+        var structKey = new MapInfo(real.Field, MapKind.Hash,
+            IlCorpus.Kernel.Types.Single(t => t.FullName == "Nbpf.Kernel.EthHdr") is { } eth
+                ? new NamedSig("Nbpf.Kernel", eth.FullName, true, new TypeDefinitionRef(IlCorpus.Kernel, eth.Handle))
+                : throw new InvalidOperationException(),
+            real.Value, 4);
+        foreach (var inst in filter.Instructions.Where(i => i.Op is Op.MapRef or Op.MapLookup))
+            inst.Aux = structKey;
+
+        Assert.Null(Backend.BackendCompiler.Compile(filter, diagnostics));
+        var error = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticCodes.BackendLimit, error.Code);
+        Assert.Contains("1, 2, 4 and 8 byte integer keys", error.Message);
     }
 
     [Fact]

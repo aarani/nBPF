@@ -13,4 +13,7 @@ public static class Bpf
 
     /// <summary><c>bpf_get_current_pid_tgid</c>: tgid in the high 32 bits, pid in the low 32.</summary>
     public static ulong GetCurrentPidTgid() => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_get_smp_processor_id</c>: the CPU the program runs on.</summary>
+    public static uint GetSmpProcessorId() => throw KernelOnly.Exception();
 }

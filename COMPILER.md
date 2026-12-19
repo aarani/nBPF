@@ -3,7 +3,8 @@
 **Status:** M0 (the authoring surface, a skeleton compiler project, the first
 fixture and its oracle), M1 (the IL reader and `dump`) and M2 (the CFG, SSA IR and
 pointer-kind analysis, with the `ir` command) and M3 (the restriction checker and stack
-accounting) are done; M4 onward not started. Written after phase 3 of the
+accounting) and M4 (the backend: instruction selection, register allocation, frame layout, with the
+`asm` command) are done; M5 onward not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -205,7 +206,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M1** | IL reader: decode, resolve tokens across assemblies, signatures, PDB sequence points, `dump` command | Decoded bodies, signatures and tokens agree with the runtime's reflection over the fixtures and four larger assemblies. **Done**; see "What M1 settled" |
 | **M2** | CFG, stack-to-SSA, locals split, type and pointer-kind tracking | IR dumps are readable; unchecked map-value dereference is a compile error at the C# line. **Done**; see "What M2 settled" |
 | **M3** | Restriction checker: forbidden IL (allocation, virtual/indirect calls, floats, exceptions), allowlisted calls, parameter limits, recursion, stack accounting | One negative test per rule, with the right diagnostic and location. **Done**; see "What M3 settled" |
-| **M4** | Backend core: instruction selection, SSA destruction, linear-scan allocation with spills, call-site argument sequencing, frame layout and zero-init | Output matches the oracle's behavior on straight-line fixtures |
+| **M4** | Backend core: instruction selection, SSA destruction, linear-scan allocation with spills, call-site argument sequencing, frame layout and zero-init | Output matches the oracle's behavior on straight-line fixtures. **Done**; see "What M4 settled" |
 | **M5** | Object output: ELF writer, BTF writer, BTF.ext (`func_info`, `line_info`), map and global-data relocations, section naming | Round-trips through the phase 1 reader; matches clang's structure |
 | **M6** | Load and attach on 6.8 and the new 5.15 CI kernel; differential `PROG_TEST_RUN` against oracles | Counter and a few more programs pass on both |
 | **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed |
@@ -371,7 +372,7 @@ the real shape of the verifier problems is known.
   scratch its map calls need for their key and value (the largest one, reused); a program's
   need is its frame plus the deepest chain of callees below it. Over 512 is NBPF2009, naming the
   functions on the worst chain and the biggest slot. Register spills are not counted, so
-  this is a lower bound; M4 adds them. The `ir` command prints each function's frame.
+  this is a lower bound; M4 adds them (see "What M4 settled"). The `ir` command prints each function's frame.
 - **Program signatures.** An `[Xdp]` program takes exactly one `XdpContext` and returns an
   `XdpAction` (or an `int`). Other attributes (`[Tracepoint]`, `[Kprobe]`, `[Fentry]`,
   `[Fexit]`) are accepted by the surface but give NBPF3004 until their context types exist.
@@ -381,6 +382,63 @@ the real shape of the verifier problems is known.
   stands for NBPF2012). Division by zero is not flagged: the CLR throws, BPF yields zero.
   Mutable statics of the object are allowed; they become `.data`/`.bss` in M11. Unbounded
   loops are not checked until M9.
+
+### What M4 settled
+
+- **Where it is.** `src/Nbpf.Compiler/Backend`: `Selector` (IR to machine instructions on virtual
+  registers), `SlotInitialization` and `DeadCode`, `RegisterAllocator` (which also expands calls, entry
+  and return), `Emitter` (jump tidying, offsets, encoding), `BackendCompiler`, and `Disassembler`.
+  `nbpf-compiler asm <assembly> [--lines]` compiles an object to instructions and prints them in
+  `llvm-objdump` style, with the relocations and, with `--lines`, the C# line of each.
+- **Value conventions.** A 32-bit value lives in the low half of a register and is operated on by the
+  32-bit ALU (which zeroes the upper half) and compared by `JMP32`, so its upper half is never trusted:
+  the tests pass 32-bit arguments with garbage above them. Sign extension is `lsh`/`arsh` (v3 has no
+  `movsx`). A `Packet` is two registers. Byte swaps are `be16`/`be32`.
+- **ISA v3.** Signed division and remainder have no v3 encoding, as in clang, and are NBPF4001 with the fix
+  (divide unsigned values, or use v4, which the compiler does not offer yet). Atomics use the
+  `BPF_ATOMIC` encoding; `Atomic.Add` is a plain `lock ... +=` and `FetchAdd` the fetching form. Helper ids
+  are a small table (map lookup/update/delete, ktime, pid_tgid); anything else is NBPF4002 until M7.
+- **Registers.** R1 to R4 for values that do not live across a call, R6 to R9 for those that do, R0 and
+  R5 never allocated: they are the scratch that spilled values are reloaded into and where a parallel
+  move parks a value. Linear scan over one live range per value (from block liveness, so loops extend
+  it); a value that does not get a register is spilled for its whole life, to an 8-byte slot below the
+  rest of the frame. Call arguments, entry parameters and phi copies are *parallel moves*, sequenced
+  with a temporary only for a cycle (`ParallelCopy`, tested on 5,000 random permutations).
+  *Assumed, not yet checked on a kernel:* the kernel preserves R6 to R9 across a BPF-to-BPF call
+  (clang's code relies on it); M6/M8 confirm it.
+- **Frame.** From R10 downward: struct slots, each rounded up to 8 bytes (the verifier needs aligned stack
+  accesses); then the scratch a map call stores its key in; then spills. A slot that something reads
+  before anything wrote all of it is zeroed at entry (`SlotInitialization`); one filled whole by a
+  packet read costs nothing. A struct field at an odd offset is read as smaller aligned pieces.
+- **Packet reads** compile to the shape the verifier proves: `ptr = data + off`, `if ptr + size > data_end
+  goto fail`, then the copy in aligned 8/4/2/1-byte chunks. A variable offset is first checked
+  `<= 0xFFFF` (unsigned, so a negative one fails), because the verifier rejects packet arithmetic with an
+  unbounded register. A read whose result only feeds the next branch jumps straight to the branch's
+  targets. *Unverified until M6:* whether the verifier accepts the variable-offset sequence as written.
+- **Patterns the selector applies** (selection, not optimization): compare feeding a branch becomes one
+  jump; packet check feeding a branch becomes direct jumps; constant conversions and returns become
+  immediates; constants and stack addresses fold into immediates and `r10 + offset`; self-moves and jumps
+  to the next block go; instructions whose result nothing needs go (`DeadCode`).
+- **Stack, exactly.** After lowering, NBPF2009 is checked again with spills included, and with the
+  verifier's own rule: each frame counts rounded up to 32 bytes, and at least 32.
+- **Output.** `CompiledFunction`: the instructions (`BpfInsn`), relocations (`MapFd`, `GlobalData`, `Call`,
+  by target), a C# line for every slot, and the frame size. M5 turns these into an ELF object.
+- **How it is checked.** There is no kernel here, so the tests carry an eBPF interpreter written from the
+  specification, as strict as the verifier on what a register allocator can get wrong: a register must
+  be written before it is read, R1 to R5 are gone after a call, stack accesses must be aligned and read
+  bytes that were written, packets may be read only inside their bounds, and the context only through
+  its 32-bit fields. On it:
+  the C# `Filter` and clang's `Filter` agree on 12 hand-built frames, on every truncation of three frames,
+  and on 4,000 random ones (and the oracle itself is checked first, so the interpreter is trusted);
+  23 integer functions run against the CLR (loops, switches, calls, phi swaps, five arguments, values
+  live across calls that spill); a program with odd-offset fields, 32- and 64-bit fetch-add, and a struct
+  assembled field by field runs against a C# model. The disassembler is checked against `llvm-objdump`'s
+  text for 231 real encodings. Mutations that make a test fail: a loose bounds check, call-crossing values
+  in volatile registers, no parallel-copy sequencing, no alignment handling, a 64-bit 32-bit atomic, no
+  zeroing.
+- **Not claimed.** The interpreter is not the verifier: that the kernel accepts this code is M6. The code is
+  not as tight as clang's (it copies a header into the stack and reads fields from there, where clang
+  reads the packet in place; `w1 = w1`-style moves are rare but not gone).
 
 ## 8. Design rules to hold throughout
 
