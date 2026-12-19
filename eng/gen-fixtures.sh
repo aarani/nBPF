@@ -12,6 +12,7 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/tracepoint-count.bpf.o  tracepoint program for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/kprobe-count.bpf.o      kprobe programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/cgroup-drop.bpf.o       cgroup_skb programs for the attach tests
+#   tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o           tc programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/core-sample.bpf.o   object carrying CO-RE relocations
 #   tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf     .BTF of the CO-RE sample
 #   tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf.ext .BTF.ext of the CO-RE sample
@@ -89,6 +90,10 @@ compile "$kp_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/kprobe-count.bpf.o" -mcpu
 cg_src="$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-drop.bpf.c"
 compile "$cg_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-drop.bpf.o" -mcpu=v2
 
+# The tc fixture, likewise.
+tc_src="$root/tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.c"
+compile "$tc_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o" -mcpu=v2
+
 # The cross-kernel fixture: relocations whose answers differ between 5.4 and 6.8.
 kernels_src="$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.c"
 compile "$kernels_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o"
@@ -107,6 +112,7 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/tracepoint-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/kprobe-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-drop.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf.ext"; do

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Nbpf.Core.Native;
 
 namespace Nbpf.Core;
@@ -98,7 +97,7 @@ public sealed class XdpAttachment : IDisposable
 
         // Checked up front, so that an EINVAL from BPF_LINK_CREATE below can only mean
         // the kernel has no XDP links, not that the interface doesn't exist.
-        string name = NetworkInterfaceName(interfaceIndex);
+        string name = NetworkInterfaces.NameOf(interfaceIndex);
 
         string? linkFailure = null;
         if (mechanism != XdpAttachMechanism.Netlink)
@@ -185,30 +184,5 @@ public sealed class XdpAttachment : IDisposable
                 $"{prefix}{operation} failed with errno {errno} attaching XDP to {interfaceName}{modeText}.{kernel}",
                 errno),
         };
-    }
-
-    /// <summary>The index of the named interface.</summary>
-    internal static int NetworkInterfaceIndex(string interfaceName)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(interfaceName);
-        uint index = Libc.if_nametoindex(interfaceName);
-        if (index == 0)
-            throw new ArgumentException($"There is no network interface named '{interfaceName}'.",
-                nameof(interfaceName));
-        return (int)index;
-    }
-
-    /// <summary>The name of interface <paramref name="interfaceIndex"/>, which must exist.</summary>
-    internal static unsafe string NetworkInterfaceName(int interfaceIndex)
-    {
-        if (interfaceIndex <= 0)
-            throw new ArgumentOutOfRangeException(nameof(interfaceIndex), interfaceIndex,
-                "Interface indexes start at 1.");
-
-        byte* name = stackalloc byte[Libc.IF_NAMESIZE];
-        if (Libc.if_indextoname((uint)interfaceIndex, name) is null)
-            throw new ArgumentException($"There is no network interface with index {interfaceIndex}.",
-                nameof(interfaceIndex));
-        return Marshal.PtrToStringUTF8((nint)name) ?? "";
     }
 }

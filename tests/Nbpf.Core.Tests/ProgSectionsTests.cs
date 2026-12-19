@@ -22,6 +22,10 @@ public class ProgSectionsTests
     [InlineData("xdp/drop_udp", BpfProgType.Xdp)]
     [InlineData("cgroup_skb/ingress", BpfProgType.CgroupSkb)]
     [InlineData("cgroup_skb/egress", BpfProgType.CgroupSkb)]
+    [InlineData("tc/ingress", BpfProgType.SchedCls)]
+    [InlineData("tcx/egress", BpfProgType.SchedCls)]
+    [InlineData("tc", BpfProgType.SchedCls)]
+    [InlineData("classifier", BpfProgType.SchedCls)]
     public void Known_section_names_resolve_to_their_program_type(string section, BpfProgType expected)
     {
         Assert.True(ProgSections.TryResolve(section, out var type));
@@ -47,7 +51,8 @@ public class ProgSectionsTests
     [InlineData("kprobe")]
     [InlineData("cgroup_skb")]
     [InlineData("cgroup_skb/forward")]
-    [InlineData("tc")]
+    [InlineData("tc/forward")]
+    [InlineData("tcx")]
     [InlineData("")]
     public void Unknown_section_names_are_rejected(string section)
     {
@@ -58,6 +63,9 @@ public class ProgSectionsTests
     public void Supported_name_lists_name_every_entry_once()
     {
         Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'xdp/'", ProgSections.SupportedPrefixes);
-        Assert.Equal("'xdp', 'cgroup_skb/ingress', 'cgroup_skb/egress'", ProgSections.SupportedFixedNames);
+        Assert.Equal(
+            "'xdp', 'cgroup_skb/ingress', 'cgroup_skb/egress', 'tc/ingress', 'tc/egress', " +
+            "'tcx/ingress', 'tcx/egress', 'tc', 'classifier'",
+            ProgSections.SupportedFixedNames);
     }
 }

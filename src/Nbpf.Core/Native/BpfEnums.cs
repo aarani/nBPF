@@ -79,6 +79,12 @@ internal enum BpfAttachType : uint
     /// <summary>BPF_PERF_EVENT — a program on a perf event (a tracepoint, kprobe,
     /// uprobe…), via a bpf_link (5.15+).</summary>
     PerfEvent = 41,
+
+    /// <summary>BPF_TCX_INGRESS — a tc program on an interface's ingress, via a TCX link (6.6+).</summary>
+    TcxIngress = 46,
+
+    /// <summary>BPF_TCX_EGRESS — a tc program on an interface's egress, via a TCX link (6.6+).</summary>
+    TcxEgress = 47,
 }
 
 public enum MapUpdateFlags : ulong

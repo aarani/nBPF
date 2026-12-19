@@ -25,6 +25,12 @@ internal static class ProgSections
         ("xdp", BpfProgType.Xdp),
         ("cgroup_skb/ingress", BpfProgType.CgroupSkb),
         ("cgroup_skb/egress", BpfProgType.CgroupSkb),
+        ("tc/ingress", BpfProgType.SchedCls),
+        ("tc/egress", BpfProgType.SchedCls),
+        ("tcx/ingress", BpfProgType.SchedCls),
+        ("tcx/egress", BpfProgType.SchedCls),
+        ("tc", BpfProgType.SchedCls),
+        ("classifier", BpfProgType.SchedCls),
     ];
 
     internal static bool TryResolve(string sectionName, out BpfProgType type)
