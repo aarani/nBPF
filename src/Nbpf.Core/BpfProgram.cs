@@ -57,7 +57,8 @@ public sealed class BpfProgram : IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(function);
         var target = new TracingTarget(attachType, function);
-        var (expectedAttachType, attachBtfId) = TracingAttachment.Resolve(target, TracingAttachment.LoadKernelBtf());
+        var (expectedAttachType, attachBtfId) = TracingAttachment.ResolveForLoad(
+            target, TracingAttachment.LoadKernelBtf, KernelFeatures.Running);
         var handle = BpfSyscall.LoadProgram(BpfProgType.Tracing, insns, license, name, expectedAttachType, attachBtfId);
         return new BpfProgram(handle, BpfProgType.Tracing, tracingTarget: target);
     }

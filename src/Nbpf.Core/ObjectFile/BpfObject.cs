@@ -68,7 +68,7 @@ public sealed class BpfObject : IDisposable
                     : null;
                 var (expectedAttachType, attachBtfId) = tracing is null
                     ? (0u, 0u)
-                    : TracingAttachment.Resolve(tracing, kernelBtf.Value);
+                    : TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features);
 
                 var handle = BpfSyscall.LoadProgram(
                     linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId);
