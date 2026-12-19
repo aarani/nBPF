@@ -1,0 +1,416 @@
+using System.Reflection;
+using Nbpf.Compiler.Frontend;
+using Nbpf.Compiler.IL;
+using Nbpf.Compiler.Ir;
+
+namespace Nbpf.Compiler.Analysis;
+
+/// <summary>
+/// Reads the IL of every program and of everything it can call, and reports each construct
+/// BPF cannot express, as a named rule at the C# line, with the fix. It runs before any IR is
+/// built, so a program with three problems gets three diagnostics, not the first of them;
+/// the kernel verifier is the last line of defence, not the first (COMPILER.md §8, rule 2).
+/// The rules are NBPF2001 to NBPF2008, 2010, 2011 and 2012; 2009 (stack) needs the IR and is
+/// <see cref="StackAccounting"/>.
+/// </summary>
+public static class RestrictionChecker
+{
+    /// <summary>The most arguments a BPF-to-BPF call passes in registers (R1 to R5).</summary>
+    public const int MaxRegisterArguments = 5;
+
+    /// <summary>
+    /// Checks the roots and their callees. <paramref name="obj"/> is the object the roots belong to
+    /// (null for loose methods, which may then touch no static state).
+    /// </summary>
+    /// <returns>The roots with a problem in themselves or in anything they call; those are not compiled.</returns>
+    public static HashSet<ClrMethod> Check(
+        IEnumerable<(ClrMethod Method, ProgramInfo? Program)> roots,
+        BpfObjectModel? obj,
+        DiagnosticBag diagnostics)
+    {
+        var checker = new Checker(obj, diagnostics);
+        var list = roots.ToList();
+        foreach (var (method, program) in list)
+            checker.Visit(method, program);
+        return checker.FailedRoots(list.Select(r => r.Method));
+    }
+
+    private sealed class Checker(BpfObjectModel? obj, DiagnosticBag diagnostics)
+    {
+        private readonly HashSet<ClrMethod> _visited = [];
+        private readonly List<ClrMethod> _active = [];
+        private readonly Dictionary<ClrMethod, List<ClrMethod>> _calls = [];
+        private readonly Dictionary<ClrMethod, int> _errors = [];
+        private readonly HashSet<(string Code, string? File, int Line)> _reported = [];
+
+        internal HashSet<ClrMethod> FailedRoots(IEnumerable<ClrMethod> roots)
+        {
+            var failed = new HashSet<ClrMethod>();
+            foreach (var root in roots)
+            {
+                var seen = new HashSet<ClrMethod>();
+                var work = new Stack<ClrMethod>([root]);
+                while (work.Count > 0)
+                {
+                    var method = work.Pop();
+                    if (!seen.Add(method))
+                        continue;
+                    if (_errors.GetValueOrDefault(method) > 0)
+                        failed.Add(root);
+                    foreach (var callee in _calls.GetValueOrDefault(method) ?? [])
+                        work.Push(callee);
+                }
+            }
+
+            return failed;
+        }
+
+        internal void Visit(ClrMethod method, ProgramInfo? program)
+        {
+            if (!_visited.Add(method))
+                return;
+
+            _active.Add(method);
+            try
+            {
+                var body = method.Body;
+                if (body is null)
+                {
+                    Report(method, -1, DiagnosticCodes.DisallowedCall, $"'{method.Name}' has no body to compile (abstract, extern or runtime-implemented).");
+                    return;
+                }
+
+                CheckSignature(method, program);
+                foreach (var region in body.Regions)
+                {
+                    Report(method, region.TryOffset, DiagnosticCodes.ExceptionHandling,
+                        "try/catch/finally (also 'using', 'lock', and 'foreach' over a disposable) is not supported: BPF cannot unwind. Return an error code instead.");
+                }
+
+                for (var i = 0; i < body.Instructions.Count; i++)
+                    CheckInstruction(method, body, body.Instructions[i], i + 1 < body.Instructions.Count ? body.Instructions[i + 1] : null);
+            }
+            finally
+            {
+                _active.RemoveAt(_active.Count - 1);
+            }
+        }
+
+        private void Report(ClrMethod method, int offset, string code, string message)
+        {
+            var location = method.Body is { } body ? SourceLocations.At(body, Math.Max(0, offset)) : null;
+            // One report per rule per line: a statement that breaks a rule twice (two floating-point
+            // operations in one expression) is one problem to fix.
+            if (!_reported.Add((code, location?.File, location?.Line ?? 0)))
+                return;
+
+            _errors[method] = _errors.GetValueOrDefault(method) + 1;
+            diagnostics.Error(code, message, location);
+        }
+
+        // ------------------------------------------------------------ signatures
+
+        private void CheckSignature(ClrMethod method, ProgramInfo? program)
+        {
+            var signature = method.Signature;
+            for (var i = 0; i < signature.Parameters.Length; i++)
+            {
+                var type = signature.Parameters[i];
+                var name = method.ParameterNames[i];
+                switch (TypeClass.Classify(type))
+                {
+                    case { Kind: ClassKind.Aggregate }:
+                        Report(method, -1, DiagnosticCodes.StructCopy,
+                            $"parameter '{name}' is the struct '{type}' passed by value; pass it by reference ('ref' or 'in'), or keep it in a local and read it in place.");
+                        break;
+                    case { Kind: ClassKind.Unsupported or ClassKind.Map } cls:
+                        var (code, reason) = TypeProblem(type, cls);
+                        Report(method, -1, code, $"parameter '{name}': {reason}");
+                        break;
+                }
+            }
+
+            var returned = TypeClass.Classify(signature.ReturnType);
+            switch (returned.Kind)
+            {
+                case ClassKind.Aggregate:
+                    Report(method, -1, DiagnosticCodes.StructCopy,
+                        $"'{method.Name}' returns the struct '{signature.ReturnType}' by value; return a scalar, or write through a 'ref' parameter.");
+                    break;
+                case ClassKind.Wrapper or ClassKind.Map:
+                    Report(method, -1, DiagnosticCodes.UnsupportedType,
+                        $"'{method.Name}' returns '{signature.ReturnType}', which cannot leave the function that made it.");
+                    break;
+                case ClassKind.Unsupported:
+                    var (code, reason) = TypeProblem(signature.ReturnType, returned);
+                    Report(method, -1, code, $"return type: {reason}");
+                    break;
+            }
+
+            if (program is not null)
+                CheckProgramSignature(method, program);
+            else if (method.IsStatic)
+                CheckRegisterArguments(method);
+        }
+
+        private void CheckProgramSignature(ClrMethod method, ProgramInfo program)
+        {
+            if (program.Kind != ProgramKind.Xdp)
+            {
+                Report(method, -1, DiagnosticCodes.UnsupportedProgramType,
+                    $"{program.Kind} programs are not supported yet: the compiler has no context type for them (milestones M7 and M10). Only [Xdp] programs compile today.");
+                return;
+            }
+
+            var parameters = method.Signature.Parameters;
+            if (parameters.Length != 1 || parameters[0] is not NamedSig { FullName: "Nbpf.Kernel.XdpContext" })
+            {
+                Report(method, -1, DiagnosticCodes.Signature,
+                    $"an [Xdp] program takes exactly one parameter, an XdpContext; '{method.Name}' takes ({string.Join(", ", parameters)}).");
+            }
+
+            var returns = method.Signature.ReturnType;
+            if (returns is not (NamedSig { FullName: "Nbpf.Kernel.XdpAction" } or PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 }))
+            {
+                Report(method, -1, DiagnosticCodes.Signature,
+                    $"an [Xdp] program returns an XdpAction; '{method.Name}' returns '{returns}'.");
+            }
+        }
+
+        private void CheckRegisterArguments(ClrMethod method)
+        {
+            // A Packet is two registers (data and data_end); everything else one.
+            var registers = method.Signature.Parameters.Sum(p => p is NamedSig { FullName: "Nbpf.Kernel.Packet" } ? 2 : 1);
+            if (registers > MaxRegisterArguments)
+            {
+                Report(method, -1, DiagnosticCodes.Signature,
+                    $"'{method.Name}' takes {registers} register arguments; a BPF function takes at most {MaxRegisterArguments} (a Packet counts as two). Pass a struct by reference, or split the function.");
+            }
+        }
+
+        /// <summary>Which rule a type with no BPF representation breaks, and why, in words.</summary>
+        private static (string Code, string Reason) TypeProblem(TypeSig type, TypeClass cls)
+        {
+            if (IsFloat(type))
+                return (DiagnosticCodes.FloatingPoint, $"'{type}' is floating point; BPF has no floating-point instructions. Use integers (fixed-point arithmetic).");
+            if (cls.Kind == ClassKind.Map)
+                return (DiagnosticCodes.UnsupportedType, $"'{type}' is a map object; a map is named by its static field, not passed around.");
+            return (DiagnosticCodes.UnsupportedType, $"{cls.Reason}.");
+        }
+
+        private static bool IsFloat(TypeSig type) => type switch
+        {
+            ModifiedSig m => IsFloat(m.Unmodified),
+            PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Single or System.Reflection.Metadata.PrimitiveTypeCode.Double } => true,
+            _ => false,
+        };
+
+        // ------------------------------------------------------------ instructions
+
+        private void CheckInstruction(ClrMethod method, MethodBodyIL body, Instruction ins, Instruction? next)
+        {
+            var name = ins.OpCode.Name!;
+            var offset = ins.Offset;
+
+            if (name.Contains(".ovf", StringComparison.Ordinal))
+            {
+                Report(method, offset, DiagnosticCodes.ExceptionHandling,
+                    "checked arithmetic ('checked', or a checked cast) throws OverflowException, which BPF cannot do; use unchecked arithmetic.");
+                return;
+            }
+
+            if (name.StartsWith("conv.r", StringComparison.Ordinal) || name is "ldc.r4" or "ldc.r8" or "ckfinite"
+                or "ldind.r4" or "ldind.r8" or "stind.r4" or "stind.r8" or "ldelem.r4" or "ldelem.r8" or "stelem.r4" or "stelem.r8")
+            {
+                Report(method, offset, DiagnosticCodes.FloatingPoint,
+                    "floating point is not supported: BPF has no floating-point instructions. Use integers (fixed-point arithmetic).");
+                return;
+            }
+
+            var stem = IlNames.Stem(ins.OpCode, out var implicitValue);
+            switch (stem)
+            {
+                case "newobj":
+                    var owner = (ins.Operand as MethodRef)?.DeclaringType;
+                    if (owner is NamedSig { IsValueType: true } or GenericInstSig { Generic.IsValueType: true })
+                        Report(method, offset, DiagnosticCodes.UnsupportedInstruction, $"constructors of the struct '{owner}' are not supported; declare the local and assign its fields, or read it from the packet.");
+                    else
+                        Report(method, offset, DiagnosticCodes.Allocation, $"'new {owner}' allocates, and a BPF program has no heap. Use a struct (a value type) in a local, or a map for state that must outlive the program.");
+                    break;
+                case "newarr":
+                    Report(method, offset, DiagnosticCodes.Allocation, "arrays allocate, and a BPF program has no heap. Use a struct with fields, or a map.");
+                    break;
+                case "box" or "unbox" or "unbox.any":
+                    Report(method, offset, DiagnosticCodes.Allocation, "boxing allocates, and a BPF program has no heap. Avoid converting a value to object or an interface (this includes string interpolation and 'params object[]').");
+                    break;
+                case "ldstr":
+                    Report(method, offset, DiagnosticCodes.UnsupportedType, "strings are not supported: BPF programs have no string type. Use integer codes, or a struct of bytes.");
+                    break;
+                case "throw" or "rethrow":
+                    Report(method, offset, DiagnosticCodes.ExceptionHandling, "exceptions are not supported ('throw'): BPF cannot unwind. Return an error code, such as XdpAction.Aborted, instead.");
+                    break;
+                case "calli" or "ldftn" or "ldvirtftn":
+                    Report(method, offset, DiagnosticCodes.IndirectCall, "delegates and function pointers are not supported: a BPF call needs its target known at compile time.");
+                    break;
+                case "call" or "callvirt":
+                    CheckCall(method, ins, isVirtual: stem == "callvirt");
+                    break;
+                case "ldsfld" or "ldsflda" or "stsfld":
+                    CheckStatic(method, ins, stem);
+                    break;
+                case "ldloc" or "stloc" or "ldloca":
+                    CheckLocal(method, body, ins, next, stem, implicitValue ?? (int)ins.Operand!);
+                    break;
+                case "ldfld" or "stfld":
+                    CheckFieldType(method, ins, next);
+                    break;
+                case "ldobj" or "stobj" or "cpobj":
+                    Report(method, offset, DiagnosticCodes.StructCopy, "copying a struct by value is not supported; read it in place through its fields, or through the Packet cursor.");
+                    break;
+                case "ldlen" or "ldelem" or "stelem" or "ldelema" or "ldelem.i" or "ldelem.i1" or "ldelem.i2" or "ldelem.i4" or "ldelem.i8"
+                    or "ldelem.u1" or "ldelem.u2" or "ldelem.u4" or "ldelem.ref" or "stelem.i" or "stelem.i1" or "stelem.i2" or "stelem.i4" or "stelem.i8" or "stelem.ref":
+                    Report(method, offset, DiagnosticCodes.UnsupportedType, "arrays are not supported: BPF programs have no array type. Use a struct with fields, or a map.");
+                    break;
+                case "localloc":
+                    Report(method, offset, DiagnosticCodes.UnsupportedInstruction, "'stackalloc' is not supported; declare a struct local for fixed-size scratch space.");
+                    break;
+                case "ldtoken":
+                    Report(method, offset, DiagnosticCodes.UnsupportedInstruction, "'typeof', 'nameof' on generics and other reflection tokens are not supported in BPF programs.");
+                    break;
+                case "castclass" or "isinst":
+                    Report(method, offset, DiagnosticCodes.UnsupportedInstruction, "type tests and casts of objects ('is', 'as', pattern matching on a type) are not supported: BPF programs have no objects.");
+                    break;
+                case "jmp" or "cpblk" or "initblk" or "mkrefany" or "refanyval" or "refanytype" or "arglist":
+                    Report(method, offset, DiagnosticCodes.UnsupportedInstruction, $"the IL instruction '{name}' has no BPF equivalent.");
+                    break;
+            }
+        }
+
+        private void CheckLocal(ClrMethod method, MethodBodyIL body, Instruction ins, Instruction? next, string stem, int index)
+        {
+            var type = body.Locals[index];
+            var cls = TypeClass.Classify(type);
+            switch (cls.Kind)
+            {
+                // `ldloc; ldfld` is a field read in place, not a copy.
+                case ClassKind.Aggregate when stem != "ldloca" && !(stem == "ldloc" && next?.OpCode.Name == "ldfld"):
+                    Report(method, ins.Offset, DiagnosticCodes.StructCopy,
+                        $"copying the struct '{type}' by value is not supported; read it in place through its fields, or through the Packet cursor.");
+                    break;
+                case ClassKind.Unsupported:
+                    var (code, reason) = TypeProblem(type, cls);
+                    Report(method, ins.Offset, code, $"local variable: {reason}");
+                    break;
+            }
+        }
+
+        private void CheckFieldType(ClrMethod method, Instruction ins, Instruction? next)
+        {
+            if (ins.Operand is not FieldRef field)
+                return;
+
+            var cls = TypeClass.Classify(field.FieldType);
+            switch (cls.Kind)
+            {
+                case ClassKind.Aggregate when !(ins.OpCode.Name == "ldfld" && next?.OpCode.Name == "ldfld"):
+                    Report(method, ins.Offset, DiagnosticCodes.StructCopy,
+                        $"field '{field.Name}' is the struct '{field.FieldType}'; copying it by value is not supported. Take its address ('ref'), or read its fields.");
+                    break;
+                case ClassKind.Unsupported:
+                    var (code, reason) = TypeProblem(field.FieldType, cls);
+                    Report(method, ins.Offset, code, $"field '{field.Name}': {reason}");
+                    break;
+            }
+        }
+
+        private void CheckStatic(ClrMethod method, Instruction ins, string stem)
+        {
+            if (ins.Operand is not FieldRef field)
+                return;
+
+            var ours = obj is not null && field.DeclaringType is NamedSig named && named.FullName == obj.Type.FullName;
+            if (!ours)
+            {
+                Report(method, ins.Offset, DiagnosticCodes.StaticState,
+                    $"static field '{field.DeclaringType}.{field.Name}' is not part of this BPF object. A program may only use the maps and globals its [BpfObject] class declares.");
+                return;
+            }
+
+            if (obj!.FindMap(field.Name) is not null)
+            {
+                if (stem != "ldsfld")
+                    Report(method, ins.Offset, DiagnosticCodes.StaticState, $"map '{field.Name}' cannot be assigned or have its address taken; call its methods.");
+            }
+            else if (obj.FindGlobal(field.Name) is { ReadOnly: true } && stem != "ldsfld" && method.Name != ".cctor")
+            {
+                Report(method, ins.Offset, DiagnosticCodes.StaticState,
+                    $"'{field.Name}' is readonly: its value is fixed when the program loads (it lives in .rodata). Remove 'readonly' if the program must change it.");
+            }
+        }
+
+        // ------------------------------------------------------------ calls
+
+        private void CheckCall(ClrMethod caller, Instruction ins, bool isVirtual)
+        {
+            if (ins.Operand is not MethodRef call || KernelSurface.IsIntrinsic(call))
+                return;
+
+            var target = call.Definition is { } def && def.Handle.Kind == System.Reflection.Metadata.HandleKind.MethodDefinition
+                ? def.Assembly.GetMethod((System.Reflection.Metadata.MethodDefinitionHandle)def.Handle)
+                : null;
+            var display = $"{call.DeclaringType}.{call.Name}";
+            const string Allowed = "Callable from BPF code: members of Nbpf.Kernel (Bpf.*, Atomic.*, maps, Packet, the header types), and static methods in your own code that follow the same rules.";
+
+            if (target is null || KernelSurface.IsFrameworkAssembly(target.DeclaringType.Assembly.Name))
+            {
+                Report(caller, ins.Offset, DiagnosticCodes.DisallowedCall,
+                    $"calls to '{display}' are not allowed: the framework is not compiled to BPF. {Allowed}");
+                return;
+            }
+
+            if (target.DeclaringType.Assembly.Name == KernelSurface.Assembly)
+            {
+                // A member of the surface with a body (a header getter) is inlined; a stub with none is an unlisted helper.
+                if (target.Body is null)
+                    Report(caller, ins.Offset, DiagnosticCodes.DisallowedCall, $"'{display}' has no BPF implementation yet.");
+                return;
+            }
+
+            if (!call.GenericArguments.IsDefaultOrEmpty || call.Signature.GenericParameterCount > 0)
+            {
+                Report(caller, ins.Offset, DiagnosticCodes.DisallowedCall, $"calls to the generic method '{display}' are not allowed; write it for the types you need. {Allowed}");
+                return;
+            }
+
+            if ((target.Attributes & MethodAttributes.Virtual) != 0 || (target.DeclaringType.Attributes & TypeAttributes.Interface) != 0)
+            {
+                Report(caller, ins.Offset, DiagnosticCodes.IndirectCall,
+                    $"'{display}' is a virtual or interface method; BPF calls must be resolved at compile time. Make it a static method.");
+                return;
+            }
+
+            if (call.Signature.HasThis && !IsStruct(target.DeclaringType))
+            {
+                Report(caller, ins.Offset, DiagnosticCodes.DisallowedCall,
+                    $"'{display}' is an instance method of a class; there are no objects in a BPF program. Make it a static method, or a method of a struct. {Allowed}");
+                return;
+            }
+
+            // Compiled code: check it as well, and watch for a way back to something already on the call stack.
+            if (_active.Contains(target))
+            {
+                var cycle = _active.SkipWhile(m => m != target).Select(m => m.Name).Append(target.Name);
+                Report(caller, ins.Offset, DiagnosticCodes.Recursion,
+                    $"recursion is not supported ({string.Join(" calls ", cycle)}): the verifier must bound the stack. Use a bounded loop.");
+                return;
+            }
+
+            if (!_calls.TryGetValue(caller, out var edges))
+                _calls[caller] = edges = [];
+            edges.Add(target);
+            Visit(target, null);
+        }
+
+        private static bool IsStruct(ClrType type) => type.BaseType is NamedSig { FullName: "System.ValueType" };
+    }
+}

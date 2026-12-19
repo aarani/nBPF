@@ -134,7 +134,7 @@ internal sealed partial class FunctionBuilder
         if (body.Regions.Length > 0)
         {
             _loc = Location(body, body.Regions[0].TryOffset) ?? Location(body, 0);
-            throw Unsupported(DiagnosticCodes.UnsupportedInstruction, $"'{method.Name}' uses exception handling (try/catch/finally, using, lock, foreach over a disposable), which BPF has no equivalent for.");
+            throw Unsupported(DiagnosticCodes.ExceptionHandling, $"'{method.Name}' uses exception handling (try/catch/finally, using, lock, foreach over a disposable), which BPF has no equivalent for.");
         }
 
         var signature = method.Signature;

@@ -13,28 +13,28 @@ internal sealed partial class FunctionBuilder
         ["blt.un"] = CmpOp.Ult, ["ble.un"] = CmpOp.Ule, ["bgt.un"] = CmpOp.Ugt, ["bge.un"] = CmpOp.Uge,
     };
 
-    private static readonly Dictionary<string, string> Rejected = new()
+    private static readonly Dictionary<string, (string Code, string Message)> Rejected = new()
     {
-        ["newobj"] = "allocating objects with 'new' is not supported in BPF programs",
-        ["newarr"] = "arrays are not supported in BPF programs",
-        ["ldstr"] = "strings are not supported in BPF programs",
-        ["ldc.r4"] = "floating point is not supported in BPF programs",
-        ["ldc.r8"] = "floating point is not supported in BPF programs",
-        ["throw"] = "throwing exceptions is not supported in BPF programs",
-        ["rethrow"] = "exceptions are not supported in BPF programs",
-        ["leave"] = "exception handling is not supported in BPF programs",
-        ["box"] = "boxing is not supported in BPF programs",
-        ["unbox"] = "boxing is not supported in BPF programs",
-        ["unbox.any"] = "boxing is not supported in BPF programs",
-        ["castclass"] = "type tests and casts of objects are not supported in BPF programs",
-        ["isinst"] = "type tests and casts of objects are not supported in BPF programs",
-        ["ldftn"] = "delegates and function pointers are not supported in BPF programs",
-        ["ldvirtftn"] = "delegates and function pointers are not supported in BPF programs",
-        ["calli"] = "indirect calls are not supported in BPF programs",
-        ["ldtoken"] = "reflection tokens are not supported in BPF programs",
-        ["localloc"] = "stackalloc is not supported in BPF programs",
-        ["ldlen"] = "arrays are not supported in BPF programs",
-        ["jmp"] = "'jmp' is not supported in BPF programs",
+        ["newobj"] = (DiagnosticCodes.Allocation, "allocating objects with 'new' is not supported in BPF programs"),
+        ["newarr"] = (DiagnosticCodes.Allocation, "arrays are not supported in BPF programs"),
+        ["ldstr"] = (DiagnosticCodes.UnsupportedType, "strings are not supported in BPF programs"),
+        ["ldc.r4"] = (DiagnosticCodes.FloatingPoint, "floating point is not supported in BPF programs"),
+        ["ldc.r8"] = (DiagnosticCodes.FloatingPoint, "floating point is not supported in BPF programs"),
+        ["throw"] = (DiagnosticCodes.ExceptionHandling, "throwing exceptions is not supported in BPF programs"),
+        ["rethrow"] = (DiagnosticCodes.ExceptionHandling, "exceptions are not supported in BPF programs"),
+        ["leave"] = (DiagnosticCodes.ExceptionHandling, "exception handling is not supported in BPF programs"),
+        ["box"] = (DiagnosticCodes.Allocation, "boxing is not supported in BPF programs"),
+        ["unbox"] = (DiagnosticCodes.Allocation, "boxing is not supported in BPF programs"),
+        ["unbox.any"] = (DiagnosticCodes.Allocation, "boxing is not supported in BPF programs"),
+        ["castclass"] = (DiagnosticCodes.UnsupportedInstruction, "type tests and casts of objects are not supported in BPF programs"),
+        ["isinst"] = (DiagnosticCodes.UnsupportedInstruction, "type tests and casts of objects are not supported in BPF programs"),
+        ["ldftn"] = (DiagnosticCodes.IndirectCall, "delegates and function pointers are not supported in BPF programs"),
+        ["ldvirtftn"] = (DiagnosticCodes.IndirectCall, "delegates and function pointers are not supported in BPF programs"),
+        ["calli"] = (DiagnosticCodes.IndirectCall, "indirect calls are not supported in BPF programs"),
+        ["ldtoken"] = (DiagnosticCodes.UnsupportedInstruction, "reflection tokens are not supported in BPF programs"),
+        ["localloc"] = (DiagnosticCodes.UnsupportedInstruction, "stackalloc is not supported in BPF programs"),
+        ["ldlen"] = (DiagnosticCodes.UnsupportedType, "arrays are not supported in BPF programs"),
+        ["jmp"] = (DiagnosticCodes.UnsupportedInstruction, "'jmp' is not supported in BPF programs"),
     };
 
     // ------------------------------------------------------------------ blocks
@@ -54,10 +54,11 @@ internal sealed partial class FunctionBuilder
             ApplyFacts(f, ir);
 
         var terminated = false;
-        foreach (var instruction in il.Instructions)
+        for (var i = 0; i < il.Instructions.Count; i++)
         {
+            var instruction = il.Instructions[i];
             _loc = f.OuterLoc ?? Location(f.Body, instruction.Offset);
-            terminated = Translate(f, il, instruction, stack);
+            terminated = Translate(f, il, instruction, i + 1 < il.Instructions.Count ? il.Instructions[i + 1] : null, stack);
         }
 
         if (!terminated)
@@ -131,28 +132,6 @@ internal sealed partial class FunctionBuilder
 
     // ------------------------------------------------------------------ instructions
 
-    private static string Stem(OpCode op, out int? implicitValue)
-    {
-        var name = op.Name!;
-        implicitValue = null;
-        if (name.StartsWith("ldc.i4.", StringComparison.Ordinal) && name != "ldc.i4.s")
-        {
-            implicitValue = name == "ldc.i4.m1" ? -1 : int.Parse(name[7..], System.Globalization.CultureInfo.InvariantCulture);
-            return "ldc.i4";
-        }
-
-        if (name.EndsWith(".s", StringComparison.Ordinal))
-            return name[..^2];
-        if (name.Length > 2 && name[^2] == '.' && char.IsDigit(name[^1])
-            && (name.StartsWith("ldarg", StringComparison.Ordinal) || name.StartsWith("ldloc", StringComparison.Ordinal) || name.StartsWith("stloc", StringComparison.Ordinal)))
-        {
-            implicitValue = name[^1] - '0';
-            return name[..^2];
-        }
-
-        return name;
-    }
-
     private Entry Pop(List<Entry> stack)
     {
         if (stack.Count == 0)
@@ -174,9 +153,9 @@ internal sealed partial class FunctionBuilder
         entry.Value is { } value ? Canon(value) : ReadVar(entry.Addr!.Value, _cur);
 
     /// <returns>True when the instruction ended the block.</returns>
-    private bool Translate(Frame f, IlBlock il, Instruction ins, List<Entry> st)
+    private bool Translate(Frame f, IlBlock il, Instruction ins, Instruction? next, List<Entry> st)
     {
-        var stem = Stem(ins.OpCode, out var implicitValue);
+        var stem = IlNames.Stem(ins.OpCode, out var implicitValue);
         int Index() => implicitValue ?? (int)ins.Operand!;
 
         switch (stem)
@@ -195,7 +174,11 @@ internal sealed partial class FunctionBuilder
                 WriteArg(f, Index(), PopValue(st));
                 return false;
             case "ldloc":
-                st.Add(Entry.Of(ReadLocal(f, Index())));
+                // C# reads a field of a struct local as `ldloc; ldfld`. Nothing is copied: that is the
+                // field read in place, so the struct's address stands in for its value.
+                st.Add(Entry.Of(f.LocalClass[Index()].Kind == ClassKind.Aggregate && next?.OpCode.Name == "ldfld"
+                    ? StackAddr(f.LocalSlots[Index()]!, 0)
+                    : ReadLocal(f, Index())));
                 return false;
             case "ldloca":
                 st.Add(AddressOfLocal(f, Index()));
@@ -302,7 +285,7 @@ internal sealed partial class FunctionBuilder
 
             // ---- fields and memory
             case "ldfld" or "ldflda" or "stfld":
-                FieldAccess(stem, (FieldRef)ins.Operand!, st);
+                FieldAccess(stem, (FieldRef)ins.Operand!, next, st);
                 return false;
             case "ldsfld" or "ldsflda" or "stsfld":
                 StaticFieldAccess(stem, (FieldRef)ins.Operand!, st);
@@ -339,10 +322,10 @@ internal sealed partial class FunctionBuilder
                 return false;
 
             default:
-                var reason = Rejected.TryGetValue(stem, out var message)
-                    ? message
-                    : $"the IL instruction '{ins.OpCode.Name}' is not supported";
-                throw Unsupported(DiagnosticCodes.UnsupportedInstruction, reason + ".");
+                var (code, reason) = Rejected.TryGetValue(stem, out var rejected)
+                    ? rejected
+                    : (DiagnosticCodes.UnsupportedInstruction, $"the IL instruction '{ins.OpCode.Name}' is not supported");
+                throw Unsupported(code, reason + ".");
         }
     }
 
@@ -404,7 +387,7 @@ internal sealed partial class FunctionBuilder
         if (cls.Kind == ClassKind.Unsupported)
             throw Unsupported(DiagnosticCodes.UnsupportedType, $"{what} has type {cls.Reason}.");
         if (cls.Kind == ClassKind.Aggregate)
-            throw Unsupported(DiagnosticCodes.UnsupportedType, $"{what} is a struct ('{type}'); structs can only be read in place, through their fields or the Packet cursor, not copied by value.");
+            throw Unsupported(DiagnosticCodes.StructCopy, $"{what} is a struct ('{type}'); structs can only be read in place, through their fields or the Packet cursor, not copied by value.");
     }
 
     private IrInst ReadArg(Frame f, int index)
@@ -618,14 +601,19 @@ internal sealed partial class FunctionBuilder
             : throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{field.DeclaringType}' has no instance field '{field.Name}'.");
     }
 
-    private void FieldAccess(string stem, FieldRef field, List<Entry> st)
+    private void FieldAccess(string stem, FieldRef field, Instruction? next, List<Entry> st)
     {
         var value = stem == "stfld" ? PopValue(st) : null;
         var receiver = Pop(st);
         if (receiver.Value is not { } pointer || pointer.Shape != IrShape.Ptr)
-            throw Unsupported(DiagnosticCodes.UnsupportedInstruction, $"field '{field.Name}' is accessed on a value, not through a reference; copying a struct by value is not supported.");
+            throw Unsupported(DiagnosticCodes.StructCopy, $"field '{field.Name}' is accessed on a value, not through a reference; copying a struct by value is not supported.");
 
         var (offset, type) = FieldOffset(field);
+
+        // `outer.inner.x` loads the inner struct only to read a field of it: keep the address.
+        if (stem == "ldfld" && next?.OpCode.Name == "ldfld" && TypeClass.Classify(type).Kind == ClassKind.Aggregate)
+            stem = "ldflda";
+
         if (stem == "ldflda")
         {
             st.Add(Entry.Of(offset == 0 ? pointer : Offset(pointer, offset)));
@@ -653,13 +641,13 @@ internal sealed partial class FunctionBuilder
     private void StaticFieldAccess(string stem, FieldRef field, List<Entry> st)
     {
         if (!IsObjectField(field))
-            throw Unsupported(DiagnosticCodes.UnsupportedInstruction, $"static field '{field.DeclaringType}.{field.Name}' is not part of this BPF object; only the object's own maps and globals can be used.");
+            throw Unsupported(DiagnosticCodes.StaticState, $"static field '{field.DeclaringType}.{field.Name}' is not part of this BPF object; only the object's own maps and globals can be used.");
 
         var obj = Object!;
         if (obj.FindMap(field.Name) is { } map)
         {
             if (stem != "ldsfld")
-                throw Unsupported(DiagnosticCodes.UnsupportedInstruction, $"map '{field.Name}' cannot be assigned or have its address taken.");
+                throw Unsupported(DiagnosticCodes.StaticState, $"map '{field.Name}' cannot be assigned or have its address taken.");
             var mapRef = Emit(Op.MapRef, IrShape.Map);
             mapRef.Aux = map;
             st.Add(Entry.Of(mapRef));
@@ -667,7 +655,7 @@ internal sealed partial class FunctionBuilder
         }
 
         var global = obj.FindGlobal(field.Name)
-            ?? throw Unsupported(DiagnosticCodes.InvalidObject, $"'{field.Name}' is not a map or global of '{obj.Name}'.");
+            ?? throw Unsupported(DiagnosticCodes.StaticState, $"'{field.Name}' is not a map or global of '{obj.Name}'.");
         var mem = MemOf(global.Type, out var shape)
             ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"global '{global.Name}' has type '{global.Type}', which BPF global data cannot hold.");
         var value = stem == "stsfld" ? PopValue(st) : null;

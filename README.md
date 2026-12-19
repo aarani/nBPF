@@ -17,7 +17,7 @@ SSA IR (`ir` command); there is no BPF output yet.
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
 > code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M2).
+> (milestones M0 to M3).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -549,7 +549,7 @@ hand-assembled or loaded from an already-compiled object.
 A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
 [COMPILER.md](COMPILER.md) and
 [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
-milestones M0 to M2 are done:
+milestones M0 to M3 are done:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
@@ -594,11 +594,28 @@ milestones M0 to M2 are done:
   NullChecks.cs(87,9): error NBPF1001: possible null dereference: reading Value of the result of counts.Lookup() on a path where it may be null; add a null check after the lookup (if (!value.IsNull) ...).
   ```
 
-  Floats, strings, `new`, exceptions and calls into the framework are rejected the
-  same way (NBPF2001 to 2004); M3 will turn those into one named rule each. Its tests
-  run the compiled IR of 18 control-flow functions in an IR interpreter against the
-  real C# methods, and check the null-check rule against C# programs that mark their
+  Its tests run the compiled IR of 18 control-flow functions in an IR interpreter against
+  the real C# methods, and check the null-check rule against C# programs that mark their
   own expected error lines.
+
+  The restriction checker (M3) runs first, over each program and everything it calls,
+  and reports every construct BPF cannot express as one named rule with the fix:
+  allocation (NBPF2001), floating point (2002), exceptions and checked arithmetic
+  (2003), virtual calls, delegates and function pointers (2004), calls that are not
+  allowed, which is anything outside `Nbpf.Kernel` and your own static methods (2005),
+  strings, objects, arrays (2006), a bad signature or more than five register
+  arguments (2007), recursion (2008), a stack over 512 bytes (2009), static state that
+  is not the object's own (2010), copying a struct by value (2011), and `stackalloc`,
+  `typeof` and the like (2012). Declaration mistakes are NBPF3001 to 3004. For example:
+
+  ```
+  Restrictions.cs(165,9): error NBPF2008: recursion is not supported (Factorial calls Factorial): the verifier must bound the stack. Use a bounded loop.
+  ```
+
+  The stack check adds up struct locals and map-call scratch along the deepest call chain
+  (`ir` prints each function's frame; register spills come in M4). Every rule has a
+  negative fixture in `tests/Nbpf.Compiler.NegativeFixtures` that marks the line it must be
+  reported on, and a test fails if any diagnostic code lacks one.
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the

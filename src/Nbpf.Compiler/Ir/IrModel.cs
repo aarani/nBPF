@@ -203,6 +203,19 @@ public sealed class IrFunction(string name, ClrMethod method)
     public IrShape ReturnShape { get; internal set; }
     public List<IrSlot> Slots { get; } = [];
 
+    /// <summary>
+    /// What this function itself needs on the stack, in bytes, before register spills: its slots (each
+    /// rounded up to 8) plus the scratch the map calls need for their key and value. -1 until
+    /// <c>StackAccounting</c> has run.
+    /// </summary>
+    public int FrameBytes { get; internal set; } = -1;
+
+    /// <summary>The part of <see cref="FrameBytes"/> that is map-call scratch.</summary>
+    public int TemporaryBytes { get; internal set; }
+
+    /// <summary>This function's frame plus the deepest chain of calls below it. -1 until accounted.</summary>
+    public int ChainBytes { get; internal set; } = -1;
+
     /// <summary>Reachable blocks in reverse postorder; the first is the entry.</summary>
     public List<IrBlock> Blocks { get; internal set; } = [];
 

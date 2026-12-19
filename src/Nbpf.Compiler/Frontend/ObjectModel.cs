@@ -74,11 +74,15 @@ public static class ObjectModelReader
 {
     private const string BpfObjectAttribute = "Nbpf.Kernel.BpfObjectAttribute";
 
-    public static List<BpfObjectModel> Read(LoadedAssembly assembly, DiagnosticBag diagnostics)
+    /// <summary>Reads the BPF objects of an assembly, or only those whose type satisfies <paramref name="filter"/>.</summary>
+    public static List<BpfObjectModel> Read(LoadedAssembly assembly, DiagnosticBag diagnostics, Func<ClrType, bool>? filter = null)
     {
         var result = new List<BpfObjectModel>();
         foreach (var type in assembly.Types)
         {
+            if (filter is not null && !filter(type))
+                continue;
+
             var marker = type.CustomAttributes.FirstOrDefault(a => a.TypeName == BpfObjectAttribute);
             if (marker is null)
                 continue;
@@ -102,14 +106,22 @@ public static class ObjectModelReader
                 var max = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MaxEntriesAttribute");
                 if (max is null || max.FixedArguments.Length != 1 || max.FixedArguments[0].Value is not int entries)
                 {
-                    diagnostics.Error(DiagnosticCodes.InvalidObject,
-                        $"map '{type.FullName}.{field.Name}' needs [MaxEntries(n)].", null);
+                    diagnostics.Error(DiagnosticCodes.MapNeedsMaxEntries,
+                        $"map '{type.FullName}.{field.Name}' needs [MaxEntries(n)]: a BPF map has a fixed size.", null);
                     continue;
                 }
 
                 model.Maps.Add(new MapInfo(field,
                     map.Generic.FullName.StartsWith("Nbpf.Kernel.ArrayMap", StringComparison.Ordinal) ? MapKind.Array : MapKind.Hash,
                     map.Arguments[0], map.Arguments[1], entries));
+                continue;
+            }
+
+            var fieldClass = TypeClass.Classify(field.FieldType);
+            if (fieldClass.Kind != ClassKind.Scalar || fieldClass.Shape == Ir.IrShape.Ptr)
+            {
+                diagnostics.Error(DiagnosticCodes.UnsupportedGlobal,
+                    $"global '{type.FullName}.{field.Name}' has type '{field.FieldType}'; BPF global data holds integers, bools and enums.", null);
                 continue;
             }
 
@@ -183,8 +195,8 @@ public static class ObjectModelReader
             }
             else
             {
-                diagnostics.Error(DiagnosticCodes.InvalidObject,
-                    $"the static constructor of '{type.FullName}' may only assign constants to fields; found '{op.Name}'.",
+                diagnostics.Error(DiagnosticCodes.BadStaticConstructor,
+                    $"the static constructor of '{type.FullName}' may only assign constants to fields (it becomes the initial value of .rodata/.data); found '{op.Name}'.",
                     body.SourceAt(instruction.Offset) is { } point ? new SourceLocation(point.Document, point.StartLine, point.StartColumn) : null);
                 break;
             }

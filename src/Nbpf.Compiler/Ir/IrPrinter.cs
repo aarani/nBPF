@@ -47,6 +47,12 @@ public static class IrPrinter
                              (slot.ZeroInit ? ", zeroed" : "") + (slot.Type is { } t ? $"  ; {t}" : ""));
         }
 
+        if (function.FrameBytes >= 0)
+        {
+            output.WriteLine($"  ; stack: {function.FrameBytes} bytes ({function.FrameBytes - function.TemporaryBytes} in slots, {function.TemporaryBytes} map scratch)" +
+                             (function.ChainBytes > function.FrameBytes ? $", {function.ChainBytes} with its callees" : "") + "; spills not counted");
+        }
+
         foreach (var block in function.Blocks)
         {
             var preds = block.Preds.Count == 0 ? "" : $"  ; preds: {string.Join(", ", block.Preds.Select(b => b.Name))}";

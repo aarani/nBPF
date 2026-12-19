@@ -27,7 +27,9 @@ public class TypeLayoutTests
 
     public static TheoryData<Type> Types => new(
         typeof(EthHdr), typeof(Ipv4Hdr), typeof(UdpHdr), typeof(MacAddress),
-        typeof(Natural), typeof(Packed), typeof(PackedTwo), typeof(Nested));
+        typeof(Natural), typeof(Packed), typeof(PackedTwo), typeof(Nested),
+        typeof(Nbpf.Compiler.NegativeFixtures.FlowKey), typeof(Nbpf.Compiler.NegativeFixtures.FlagBits),
+        typeof(Nbpf.Compiler.NegativeFixtures.BigScratch), typeof(Nbpf.Compiler.NegativeFixtures.HalfScratch));
 
     [Theory]
     [MemberData(nameof(Types))]

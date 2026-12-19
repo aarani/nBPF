@@ -29,26 +29,62 @@ public sealed record Diagnostic(DiagnosticSeverity Severity, string Code, string
 }
 
 /// <summary>
-/// The diagnostic codes. NBPF1xxx are type and pointer-kind errors found by analysis,
-/// NBPF2xxx are constructs the compiler does not accept. Milestone M3 splits the
-/// latter into one code per restriction.
+/// The diagnostic codes. NBPF1xxx are errors found by analysing what a value is, NBPF2xxx are
+/// restrictions on the code of a program (one named rule each), and NBPF3xxx are problems
+/// with how a <c>[BpfObject]</c> class is declared.
 /// </summary>
 public static class DiagnosticCodes
 {
     /// <summary>A map lookup result is dereferenced on a path that has not checked it for null.</summary>
     public const string PossibleNullDereference = "NBPF1001";
 
-    /// <summary>An IL instruction the compiler has no lowering for.</summary>
-    public const string UnsupportedInstruction = "NBPF2001";
+    /// <summary><c>new</c> of a class, an array, or boxing: BPF has no heap.</summary>
+    public const string Allocation = "NBPF2001";
 
-    /// <summary>A call to a method that is neither an intrinsic, nor inlinable, nor compiled code.</summary>
-    public const string UnsupportedCall = "NBPF2002";
+    /// <summary>Floating-point types and operations: BPF has no floating-point instructions.</summary>
+    public const string FloatingPoint = "NBPF2002";
 
-    /// <summary>A type with no BPF representation (floats, strings, classes, generics).</summary>
-    public const string UnsupportedType = "NBPF2003";
+    /// <summary><c>throw</c>, <c>try</c>, and checked arithmetic: BPF cannot unwind.</summary>
+    public const string ExceptionHandling = "NBPF2003";
 
-    /// <summary>A construct that is valid C# but has no meaning in a BPF object (a missing PDB, a malformed object).</summary>
-    public const string InvalidObject = "NBPF2004";
+    /// <summary>Virtual and interface calls, delegates and function pointers: the callee must be known at compile time.</summary>
+    public const string IndirectCall = "NBPF2004";
+
+    /// <summary>A call to a method that is not on the allowlist (the framework, or generic or instance methods of user types).</summary>
+    public const string DisallowedCall = "NBPF2005";
+
+    /// <summary>A type with no BPF representation: strings, objects, arrays, classes.</summary>
+    public const string UnsupportedType = "NBPF2006";
+
+    /// <summary>Too many parameters, or a program whose signature does not fit its type.</summary>
+    public const string Signature = "NBPF2007";
+
+    /// <summary>A function that calls itself, directly or through others.</summary>
+    public const string Recursion = "NBPF2008";
+
+    /// <summary>The estimated stack use of a call chain is over BPF's 512 bytes.</summary>
+    public const string StackLimit = "NBPF2009";
+
+    /// <summary>Static state that is not one of the object's own maps and globals, or a global assigned where it may not be.</summary>
+    public const string StaticState = "NBPF2010";
+
+    /// <summary>A struct copied by value (assigned, passed, returned) rather than used in place.</summary>
+    public const string StructCopy = "NBPF2011";
+
+    /// <summary>Any other IL instruction with no BPF meaning: <c>stackalloc</c>, <c>typeof</c>, type tests.</summary>
+    public const string UnsupportedInstruction = "NBPF2012";
+
+    /// <summary>A map declared without <c>[MaxEntries]</c>.</summary>
+    public const string MapNeedsMaxEntries = "NBPF3001";
+
+    /// <summary>A static constructor that does more than assign constants to fields.</summary>
+    public const string BadStaticConstructor = "NBPF3002";
+
+    /// <summary>A global of a type BPF global data cannot hold.</summary>
+    public const string UnsupportedGlobal = "NBPF3003";
+
+    /// <summary>A program attribute for a program type the compiler cannot compile yet.</summary>
+    public const string UnsupportedProgramType = "NBPF3004";
 }
 
 /// <summary>Collects diagnostics for one compilation.</summary>
@@ -76,4 +112,12 @@ public sealed class DiagnosticBag : IEnumerable<Diagnostic>
     public IEnumerator<Diagnostic> GetEnumerator() => _items.GetEnumerator();
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
+/// <summary>Source positions from the PDB.</summary>
+internal static class SourceLocations
+{
+    /// <summary>The statement containing the IL at <paramref name="offset"/>, or null with no PDB.</summary>
+    internal static SourceLocation? At(IL.MethodBodyIL body, int offset) =>
+        body.SourceAt(offset) is { } point ? new SourceLocation(point.Document, point.StartLine, point.StartColumn) : null;
 }

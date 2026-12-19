@@ -1,3 +1,4 @@
+using Nbpf.Compiler.Analysis;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
 
@@ -27,17 +28,26 @@ public sealed class IlToIr
     public IrModule BuildModule()
     {
         var module = new IrModule(_object ?? throw new InvalidOperationException("BuildModule needs an object model."));
-        foreach (var program in _object.Programs)
+
+        // Every restriction is reported first, for every program, so a program with three problems
+        // gets three diagnostics. A program with any is not compiled further.
+        var failed = RestrictionChecker.Check(_object.Programs.Select(p => (p.Method, (ProgramInfo?)p)), _object, Diagnostics);
+        foreach (var program in _object.Programs.Where(p => !failed.Contains(p.Method)))
             Build(program.Method, program);
 
         module.Functions.AddRange(_functions.Values.Where(f => f is not null).Select(f => f!));
         foreach (var function in module.Functions)
-            Analysis.KindAnalysis.Run(function, Diagnostics);
+            KindAnalysis.Run(function, Diagnostics);
+        StackAccounting.Run(module, Diagnostics);
         return module;
     }
 
-    /// <summary>Compiles one method (and what it calls) without running the pointer-kind analysis. For tests and tools.</summary>
-    public IrFunction? BuildFunction(ClrMethod method) => Build(method, null);
+    /// <summary>
+    /// Compiles one method (and what it calls) without running the pointer-kind analysis or the
+    /// stack check. The restrictions are still checked. For tests and tools.
+    /// </summary>
+    public IrFunction? BuildFunction(ClrMethod method) =>
+        RestrictionChecker.Check([(method, null)], _object, Diagnostics).Contains(method) ? null : Build(method, null);
 
     internal IrFunction? Callee(ClrMethod method) => Build(method, null, isCallee: true);
 
