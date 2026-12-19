@@ -425,6 +425,11 @@ tc attach details, as built:
   the created filter back, and `RTM_DELTFILTER` later deletes exactly that one.
 - **Lifetime.** Like netlink XDP, a cls_bpf filter outlives the process. The `clsact`
   qdisc is never removed, since other filters may hang off it.
+- **Testing.** Grafting a `clsact` qdisc deactivates the device for an RCU grace
+  period: `qdisc_graft()` swaps its transmit queue for `noop_qdisc`, which drops
+  everything. On `lo` that loses any datagram another test sends right then (CI
+  caught it once, as a cgroup sendmsg4 redirect that never arrived). So the tc
+  attach tests run in their own xunit collection with parallelization disabled.
 - **Verdicts.** `TC_ACT_OK` (0) and `TC_ACT_SHOT` (2) mean `TCX_PASS` and `TCX_DROP`
   under TCX, so one program serves both mechanisms.
 

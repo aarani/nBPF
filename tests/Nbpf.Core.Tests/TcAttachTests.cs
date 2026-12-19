@@ -13,8 +13,20 @@ namespace Nbpf.Core.Tests;
 /// cls_bpf fallback; before 6.6 both are netlink. A netlink run leaves a clsact qdisc on
 /// lo (only nBPF's filter is deleted), which later runs reuse.
 /// </summary>
+/// <remarks>
+/// Adding that clsact qdisc briefly takes lo down for every test, not just these: the
+/// kernel's qdisc_graft() deactivates the device, swapping its transmit queue for
+/// noop_qdisc, which drops every packet, until an RCU grace period has passed. A
+/// datagram another test sends over loopback in that window is silently lost. So these
+/// tests run in a collection with parallelization disabled, which xunit runs on its
+/// own, after the parallel collections finish.
+/// </remarks>
+[Collection(Collection)]
 public class TcAttachTests
 {
+    /// <summary>The xunit collection that runs these tests with nothing else alongside.</summary>
+    internal const string Collection = "Grafts a qdisc onto loopback";
+
     private const string Loopback = "lo";
 
     // Mirrors PORT_TO_BLOCK in tc-drop.bpf.c; neither port is used by the other attach tests.
@@ -195,3 +207,6 @@ public class TcAttachTests
 
     private static ulong Hits(BpfObject obj, uint slot) => obj.Maps["hits"].AsTyped<uint, ulong>()[slot];
 }
+
+[CollectionDefinition(TcAttachTests.Collection, DisableParallelization = true)]
+public sealed class TcAttachCollection;
