@@ -127,7 +127,7 @@ public class XdpTestRunTests
     /// never looks at them, and BPF_PROG_TEST_RUN doesn't either. <paramref name="ihl"/>
     /// below 5 is written into the header as-is, over a normal 20-byte header.
     /// </summary>
-    private static byte[] Packet(
+    internal static byte[] Packet(
         ushort destPort = BlockedPort,
         byte protocol = IpProtoUdp,
         int ihl = 5,
