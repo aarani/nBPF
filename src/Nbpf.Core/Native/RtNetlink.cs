@@ -160,11 +160,27 @@ internal static unsafe class RtNetlink
         return null;
     }
 
+    /// <summary>The next request sequence number; acks and echoes carry it back.</summary>
+    internal static uint NextSequence() => unchecked((uint)Interlocked.Increment(ref _sequence));
+
     /// <summary>
     /// Sends one RTM_SETLINK IFLA_XDP request to the kernel and waits for its ack.
     /// <paramref name="progFd"/> is the program to attach, or <see cref="DetachFd"/>.
     /// </summary>
     internal static Ack SetXdp(int ifindex, int progFd, uint xdpFlags)
+    {
+        uint sequence = NextSequence();
+        return Request(EncodeSetXdp(sequence, ifindex, progFd, xdpFlags), sequence, "RTM_SETLINK").Ack;
+    }
+
+    /// <summary>
+    /// Sends <paramref name="request"/> (sequence number <paramref name="sequence"/>) on a
+    /// fresh rtnetlink socket and waits for its ack. With <paramref name="echoType"/> set,
+    /// the first message of that type with the same sequence number that arrives before
+    /// the ack is returned too: the kernel's echo of what it created, for requests sent
+    /// with NLM_F_ECHO.
+    /// </summary>
+    internal static (Ack Ack, byte[]? Echo) Request(byte[] request, uint sequence, string what, ushort echoType = 0)
     {
         int fd = Libc.socket(Libc.AF_NETLINK, Libc.SOCK_RAW | Libc.SOCK_CLOEXEC, Libc.NETLINK_ROUTE);
         if (fd < 0)
@@ -173,15 +189,13 @@ internal static unsafe class RtNetlink
         {
             Configure(fd);
 
-            uint sequence = unchecked((uint)Interlocked.Increment(ref _sequence));
-            var request = EncodeSetXdp(sequence, ifindex, progFd, xdpFlags);
             fixed (byte* p = request)
             {
                 if (Libc.send(fd, p, (nuint)request.Length, 0) < 0)
-                    throw new IOException(
-                        $"send(RTM_SETLINK) failed with errno {Marshal.GetLastPInvokeError()}.");
+                    throw new IOException($"send({what}) failed with errno {Marshal.GetLastPInvokeError()}.");
             }
 
+            byte[]? echo = null;
             var reply = new byte[8192];
             while (true)
             {
@@ -193,18 +207,43 @@ internal static unsafe class RtNetlink
                     int errno = Marshal.GetLastPInvokeError();
                     if (errno == EINTR) continue;
                     throw new IOException(errno == EAGAIN
-                        ? "Timed out waiting for the kernel to acknowledge RTM_SETLINK."
+                        ? $"Timed out waiting for the kernel to acknowledge {what}."
                         : $"recv(netlink) failed with errno {errno}.");
                 }
 
-                if (ParseAck(reply.AsSpan(0, (int)received), sequence) is { } ack)
-                    return ack;
+                var datagram = reply.AsSpan(0, (int)received);
+                if (echoType != 0 && echo is null && FindMessage(datagram, sequence, echoType) is { } found)
+                    echo = datagram[found].ToArray();
+                if (ParseAck(datagram, sequence) is { } ack)
+                    return (ack, echo);
             }
         }
         finally
         {
             Libc.close(fd);
         }
+    }
+
+    /// <summary>The first message of <paramref name="type"/> with sequence number
+    /// <paramref name="sequence"/> in a datagram, header included, or null.</summary>
+    internal static ReadOnlySpan<byte> FindMessageOrEmpty(ReadOnlySpan<byte> datagram, uint sequence, ushort type)
+        => FindMessage(datagram, sequence, type) is { } range ? datagram[range] : default;
+
+    private static Range? FindMessage(ReadOnlySpan<byte> datagram, uint sequence, ushort type)
+    {
+        int offset = 0;
+        while (datagram.Length - offset >= NlMsgHdrLength)
+        {
+            var header = datagram[offset..];
+            uint length = BinaryPrimitives.ReadUInt32LittleEndian(header);
+            if (length < NlMsgHdrLength || length > datagram.Length - offset)
+                return null;
+            if (BinaryPrimitives.ReadUInt16LittleEndian(header[4..]) == type &&
+                BinaryPrimitives.ReadUInt32LittleEndian(header[8..]) == sequence)
+                return offset..(offset + (int)length);
+            offset += Align4((int)length);
+        }
+        return null;
     }
 
     /// <summary>Binds the socket to the kernel and asks for the acks to carry the
@@ -236,5 +275,5 @@ internal static unsafe class RtNetlink
         BinaryPrimitives.WriteUInt16LittleEndian(destination[2..], (ushort)type);
     }
 
-    private static int Align4(int length) => (length + 3) & ~3;
+    internal static int Align4(int length) => (length + 3) & ~3;
 }

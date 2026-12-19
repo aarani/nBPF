@@ -31,6 +31,8 @@
           Link="Fixtures/kprobe-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/cgroup-drop.bpf.o"
           Link="Fixtures/cgroup-drop.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o"
+          Link="Fixtures/tc-drop.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <!-- Minimized 5.4/6.8 vmlinux BTF (eng/gen-kernel-btf.sh), shared with Nbpf.Btf.Tests. -->
     <None Include="../Nbpf.Btf.Tests/Fixtures/vmlinux-*.min.btf"
           LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />

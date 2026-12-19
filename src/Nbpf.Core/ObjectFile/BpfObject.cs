@@ -13,7 +13,8 @@ namespace Nbpf.Core.ObjectFile;
 /// Programs are not attached on load; attach them yourself, e.g. with
 /// <see cref="BpfProgram.AttachTracepoint(PerfEventAttachMechanism)"/>,
 /// <see cref="BpfProgram.AttachKprobe(PerfEventAttachMechanism)"/>,
-/// <see cref="BpfProgram.AttachCgroup(string, CgroupAttachMechanism)"/> or
+/// <see cref="BpfProgram.AttachCgroup(string, CgroupAttachMechanism)"/>,
+/// <see cref="BpfProgram.AttachTc(string, TcAttachMechanism)"/> or
 /// <see cref="BpfProgram.AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
 public sealed class BpfObject : IDisposable

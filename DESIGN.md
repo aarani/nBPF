@@ -17,7 +17,7 @@ suite, including CO-RE against the running kernel's own BTF, passes on 6.8.12
 under Apple `container` and on 5.4.302 in QEMU in CI (§8.4). That completes
 phase 2. Carried over, by decision rather than oversight: the probes of §4.5 that
 wait on attachment land with phase 3, and the extern steps of §4.4 are
-unscheduled. Phase 3 has started, and four attach targets of §4.6 are built:
+unscheduled. Phase 3 has started, and five attach targets of §4.6 are built:
 - **XDP.** Programs load from objects, and their packet logic is tested through
   `BPF_PROG_TEST_RUN` (§8.1). They attach through a bpf_link where the kernel has
   one, and through netlink `IFLA_XDP` where it doesn't. The drop counter works on a
@@ -26,8 +26,10 @@ unscheduled. Phase 3 has started, and four attach targets of §4.6 are built:
   or else `PERF_EVENT_IOC_SET_BPF`. kprobes are created through the kprobe PMU.
 - **cgroup_skb.** It attaches through a cgroup bpf_link (5.7+), or else
   `BPF_PROG_ATTACH` with `BPF_F_ALLOW_MULTI`.
+- **tc.** It attaches through a TCX link (6.6+), or else a netlink `clsact` qdisc
+  plus a direct-action `cls_bpf` filter.
 
-uprobes, tc, the other cgroup program types and fentry are still design, and so is everything past phase 3. See the README for what actually works today.
+uprobes, the other cgroup program types and fentry are still design, and so is everything past phase 3. See the README for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime).
 
 ---
@@ -316,19 +318,20 @@ EPERM is never read as "unsupported": a probe that can't run says so.
 
 The netlink fallbacks are the unpleasant part. Get an `AF_NETLINK` socket by
 P/Invoking `socket()`. The plan was to wrap the fd in `new Socket(SafeSocketHandle)` so
-.NET handles async I/O. The XDP fallback (`RtNetlink`) uses plain `send`/`recv`
-P/Invokes instead: each attach is one synchronous request and its ack, so there is no
-async I/O to gain. Revisit this if tc needs dumps or event subscriptions.
+.NET handles async I/O. `RtNetlink` uses plain `send`/`recv` P/Invokes instead: each
+request is synchronous, a message and its ack (plus, for tc, the kernel's echo of the
+created filter), so there is no async I/O to gain.
 
-Two choices in it are worth keeping for tc:
+Two choices kept for both XDP and tc:
 
-- The message encoder and the ack parser are pure functions, tested byte for byte
-  with no socket.
+- The message encoders and the reply parsers are pure functions, tested byte for byte
+  with no socket. Messages are built with a small `NetlinkMessageBuilder`: a family
+  header, attributes, and nested attributes, all 4-byte aligned.
 - The socket asks for `NETLINK_EXT_ACK`, so errors carry the kernel's own reason
   ("XDP program already attached") and not just an errno.
 
-**Budget real time for the tc/clsact message construction**; it is fiddly and
-under-documented.
+The tc/clsact messages were planned as the fiddliest part. Built this way they weren't:
+the byte-exact tests caught the layout before any kernel saw it.
 
 XDP attach details, as built:
 
@@ -367,6 +370,21 @@ Tracepoint attach details, as built:
   container's, and the namespace-aware helper is 5.7+. They filter on a syscall
   argument instead. Each test class that counts system-wide calls uses its own
   magic value, because xunit runs the classes in parallel.
+
+tc attach details, as built:
+
+- **Mechanism.** `Auto` tries a TCX link (`BPF_TCX_INGRESS`/`EGRESS`) and falls back on
+  `EINVAL` to netlink. Netlink first adds a `clsact` qdisc (`RTM_NEWQDISC`, handle
+  `ffff:`, parent `TC_H_CLSACT`); an existing one (`EEXIST`) is fine. Then it adds a
+  `cls_bpf` filter in direct-action mode (`RTM_NEWTFILTER`, parent `ffff:fff2` or
+  `ffff:fff3`, protocol `ETH_P_ALL`).
+- **Finding the filter again.** Handle and priority are left 0, so the kernel picks
+  free ones and never collides with filters others added. `NLM_F_ECHO` makes it send
+  the created filter back, and `RTM_DELTFILTER` later deletes exactly that one.
+- **Lifetime.** Like netlink XDP, a cls_bpf filter outlives the process. The `clsact`
+  qdisc is never removed, since other filters may hang off it.
+- **Verdicts.** `TC_ACT_OK` (0) and `TC_ACT_SHOT` (2) mean `TCX_PASS` and `TCX_DROP`
+  under TCX, so one program serves both mechanisms.
 
 cgroup attach details, as built:
 
@@ -828,7 +846,7 @@ use — **resist the temptation to start there.**
 | **0** | Syscall layer, map CRUD, hand-assembled program, ringbuf | A hand-written instruction array loads and emits events | ✅ done |
 | **1** | ELF + BTF parse; map / global / subprog relocations | Real clang output for a tracepoint loads on the build kernel | ✅ done — `BpfObject.Load` passes the exit criterion in the container tests |
 | **2** | CO-RE field relos, vmlinux BTF, feature probes | Same binary runs on 5.4 and 6.8 unmodified | ✅ done — the suite passes on booted 6.8.12 (Apple `container`) and 5.4.302 (QEMU in CI); the attachment-dependent probes move to phase 3 |
-| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | in progress. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, plus through `PROG_TEST_RUN`. Tracepoints and kprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. cgroup_skb attaches by cgroup bpf_link (5.7+) or `BPF_PROG_ATTACH`. uprobe, TC/TCX, the other cgroup program types and fentry are not started |
+| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | in progress. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, plus through `PROG_TEST_RUN`. Tracepoints and kprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. cgroup_skb attaches by cgroup bpf_link (5.7+) or `BPF_PROG_ATTACH`. tc attaches by TCX (6.6+) or netlink clsact + cls_bpf. uprobe, the other cgroup program types and fentry are not started |
 | **4** | **P1** skeleton generator + MSBuild + templates | The [§3](#3-target-ux) snippet is the complete program | — |
 | **5** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |
 | **6** | **P2** attach surface, demand-driven | Typo'd tracepoint name is a compile error | — |

@@ -9,6 +9,7 @@ namespace Nbpf.Core;
 /// Tracepoint programs attach with <see cref="AttachTracepoint(PerfEventAttachMechanism)"/>,
 /// kprobe programs with <see cref="AttachKprobe(PerfEventAttachMechanism)"/>,
 /// cgroup_skb programs with <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>,
+/// tc programs with <see cref="AttachTc(string, TcAttachMechanism)"/>,
 /// XDP programs with <see cref="AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
 public sealed class BpfProgram : IDisposable
@@ -52,7 +53,7 @@ public sealed class BpfProgram : IDisposable
         string interfaceName,
         XdpAttachMode mode = XdpAttachMode.Default,
         XdpAttachMechanism mechanism = XdpAttachMechanism.Auto)
-        => XdpAttachment.Attach(this, XdpAttachment.NetworkInterfaceIndex(interfaceName), mode, mechanism);
+        => XdpAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), mode, mechanism);
 
     /// <summary>Attaches this XDP program to the interface with the given index;
     /// see <see cref="AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.</summary>
@@ -157,6 +158,39 @@ public sealed class BpfProgram : IDisposable
         string cgroupPath, CgroupAttachType attachType,
         CgroupAttachMechanism mechanism = CgroupAttachMechanism.Auto)
         => CgroupAttachment.Attach(this, cgroupPath, attachType, mechanism);
+
+    /// <summary>
+    /// Attaches this tc program to the named interface's tc hook its section names:
+    /// <c>SEC("tc/ingress")</c>, <c>SEC("tc/egress")</c>, or the <c>tcx/</c> spellings.
+    /// Dispose the result to detach.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The section names no direction (plain
+    /// <c>tc</c> or <c>classifier</c>, or a hand-assembled program); use the overload
+    /// that takes the attach type.</exception>
+    public TcAttachment AttachTc(string interfaceName, TcAttachMechanism mechanism = TcAttachMechanism.Auto)
+    {
+        if (SectionName is null)
+            throw new InvalidOperationException(
+                "This program has no section name to take the direction from; pass the attach type to AttachTc.");
+        var attachType = TcAttachment.ParseSection(SectionName);
+        return TcAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, mechanism);
+    }
+
+    /// <summary>
+    /// Attaches this tc program to the named interface's ingress or egress. With
+    /// <see cref="TcAttachMechanism.Auto"/> it is a TCX link where the kernel has one
+    /// (6.6+) and a direct-action cls_bpf filter on a clsact qdisc otherwise;
+    /// <see cref="TcAttachment.DetachesOnProcessExit"/> says which happened.
+    /// </summary>
+    public TcAttachment AttachTc(
+        string interfaceName, TcAttachType attachType, TcAttachMechanism mechanism = TcAttachMechanism.Auto)
+        => TcAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, mechanism);
+
+    /// <summary>Attaches this tc program to the interface with the given index; see
+    /// <see cref="AttachTc(string, TcAttachType, TcAttachMechanism)"/>.</summary>
+    public TcAttachment AttachTc(
+        int interfaceIndex, TcAttachType attachType, TcAttachMechanism mechanism = TcAttachMechanism.Auto)
+        => TcAttachment.Attach(this, interfaceIndex, attachType, mechanism);
 
     public void Dispose() => Handle.Dispose();
 }

@@ -1,0 +1,201 @@
+using Nbpf.Core.Native;
+
+namespace Nbpf.Core;
+
+/// <summary>Which of an interface's traffic a tc program sees.</summary>
+public enum TcAttachType
+{
+    /// <summary>Packets the interface receives, after XDP and before the IP stack.</summary>
+    Ingress,
+
+    /// <summary>Packets the interface sends, after the IP stack.</summary>
+    Egress,
+}
+
+/// <summary>How a tc program is attached (DESIGN §4.6).</summary>
+public enum TcAttachMechanism
+{
+    /// <summary>A TCX link where the kernel has one (6.6+), a netlink cls_bpf filter otherwise.</summary>
+    Auto = 0,
+
+    /// <summary>A TCX link (BPF_LINK_CREATE with BPF_TCX_INGRESS/EGRESS, 6.6+). Owned by a
+    /// file descriptor: closing it, or the process exiting, detaches the program.</summary>
+    Tcx,
+
+    /// <summary>A direct-action cls_bpf filter on the interface's clsact qdisc, added over
+    /// rtnetlink, the only way before 6.6. It belongs to the interface, not the process:
+    /// it stays after the process exits, even if it crashes, until it is deleted.</summary>
+    Netlink,
+}
+
+/// <summary>
+/// A tc (BPF_PROG_TYPE_SCHED_CLS) program attached to a network interface's ingress or
+/// egress. <see cref="Dispose"/> detaches it. The program returns a TC_ACT_* verdict:
+/// TC_ACT_OK (0) to pass the packet, TC_ACT_SHOT (2) to drop it.
+/// </summary>
+/// <remarks>
+/// Keep a reference for as long as the program should stay attached. A
+/// <see cref="TcAttachMechanism.Tcx"/> attachment that becomes unreachable is detached
+/// when the garbage collector finalizes its handle. A <see cref="TcAttachMechanism.Netlink"/>
+/// one is the opposite: if it is never disposed, the filter stays on the interface.
+/// Disposing deletes only nBPF's filter; the clsact qdisc stays, since other filters may
+/// hang off it.
+/// </remarks>
+public sealed class TcAttachment : IDisposable
+{
+    private const int EPERM = 1, ENOENT = 2, ENODEV = 19, EEXIST = 17, EINVAL = 22, EOPNOTSUPP = 95;
+
+    private readonly BpfLinkHandle? _link;
+    private readonly TcNetlink.Filter _filter;
+    private bool _detached;
+
+    /// <summary>The interface's index.</summary>
+    public int InterfaceIndex { get; }
+
+    /// <summary>The interface's name, e.g. "eth0".</summary>
+    public string InterfaceName { get; }
+
+    /// <summary>Which of the interface's traffic the program sees.</summary>
+    public TcAttachType AttachType { get; }
+
+    /// <summary>How the program was attached: never <see cref="TcAttachMechanism.Auto"/>.</summary>
+    public TcAttachMechanism Mechanism { get; }
+
+    /// <summary>True for a TCX link, which the kernel detaches when this process exits;
+    /// false for a netlink filter, which outlives it.</summary>
+    public bool DetachesOnProcessExit => Mechanism == TcAttachMechanism.Tcx;
+
+    private TcAttachment(
+        int interfaceIndex, string interfaceName, TcAttachType attachType, TcAttachMechanism mechanism,
+        BpfLinkHandle? link, TcNetlink.Filter filter)
+    {
+        InterfaceIndex = interfaceIndex;
+        InterfaceName = interfaceName;
+        AttachType = attachType;
+        Mechanism = mechanism;
+        _link = link;
+        _filter = filter;
+    }
+
+    internal static TcAttachment Attach(
+        BpfProgram program, int interfaceIndex, TcAttachType attachType, TcAttachMechanism mechanism)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        if (program.Type != BpfProgType.SchedCls)
+            throw new ArgumentException(
+                $"Only tc (SchedCls) programs can be attached to an interface's tc hook; this one is {program.Type}.",
+                nameof(program));
+        if (!Enum.IsDefined(attachType))
+            throw new ArgumentOutOfRangeException(nameof(attachType), attachType, "Not a tc attach type.");
+        if (!Enum.IsDefined(mechanism))
+            throw new ArgumentOutOfRangeException(nameof(mechanism), mechanism, "Not a tc attach mechanism.");
+
+        // Checked first, so that an EINVAL from BPF_LINK_CREATE below can only mean the
+        // kernel has no TCX, not that the interface doesn't exist.
+        string name = NetworkInterfaces.NameOf(interfaceIndex);
+        string target = $"{name} {attachType.ToString().ToLowerInvariant()}";
+
+        if (mechanism != TcAttachMechanism.Netlink)
+        {
+            var tcxType = attachType == TcAttachType.Ingress ? BpfAttachType.TcxIngress : BpfAttachType.TcxEgress;
+            int result = BpfSyscall.TryCreateLink(program.Handle, (uint)interfaceIndex, tcxType, flags: 0);
+            if (result >= 0)
+            {
+                var link = new BpfLinkHandle();
+                link.SetFd(result);
+                return new TcAttachment(interfaceIndex, name, attachType, TcAttachMechanism.Tcx, link, default);
+            }
+
+            int errno = -result;
+            if (errno == EINVAL && mechanism == TcAttachMechanism.Tcx)
+                throw new BpfFeatureUnsupportedException("TCX (BPF_LINK_CREATE with BPF_TCX_INGRESS/EGRESS)", "6.6", errno);
+            if (errno != EINVAL)
+                throw AttachError("BPF_LINK_CREATE", errno, null, target);
+            // Before 6.6 (and before 5.7, with no BPF_LINK_CREATE at all) the kernel
+            // answers EINVAL. Fall back to clsact + cls_bpf.
+        }
+
+        // The hook: a clsact qdisc. Already there (EEXIST) is as good as created.
+        uint sequence = RtNetlink.NextSequence();
+        var (qdiscAck, _) = RtNetlink.Request(TcNetlink.EncodeAddClsact(sequence, interfaceIndex), sequence, "RTM_NEWQDISC");
+        if (qdiscAck.Errno != 0 && qdiscAck.Errno != EEXIST)
+            throw AttachError("RTM_NEWQDISC (clsact)", qdiscAck.Errno, qdiscAck.Message, target,
+                ENOENT, "the clsact qdisc (CONFIG_NET_SCH_INGRESS)");
+
+        uint parent = Parent(attachType);
+        sequence = RtNetlink.NextSequence();
+        var (filterAck, echo) = RtNetlink.Request(
+            TcNetlink.EncodeAddBpfFilter(sequence, interfaceIndex, parent, program.Handle.Fd),
+            sequence, "RTM_NEWTFILTER", echoType: TcNetlink.RTM_NEWTFILTER);
+        if (filterAck.Errno != 0)
+            throw AttachError("RTM_NEWTFILTER (cls_bpf)", filterAck.Errno, filterAck.Message, target,
+                ENOENT, "the cls_bpf classifier (CONFIG_NET_CLS_BPF)");
+        if (echo is null)
+            throw new BpfException(
+                $"The kernel added the tc filter on {target} but didn't echo it back, so its handle " +
+                "is unknown and it can't be deleted later. Remove it with `tc filter del`.", errno: 0);
+
+        return new TcAttachment(interfaceIndex, name, attachType, TcAttachMechanism.Netlink, null,
+            TcNetlink.ParseFilter(echo));
+    }
+
+    /// <summary>The direction a tc section names, as libbpf reads them: <c>tc/ingress</c>,
+    /// <c>tc/egress</c>, <c>tcx/ingress</c> or <c>tcx/egress</c>. Plain <c>tc</c> and
+    /// <c>classifier</c> sections name none.</summary>
+    internal static TcAttachType ParseSection(string sectionName) => sectionName switch
+    {
+        "tc/ingress" or "tcx/ingress" => TcAttachType.Ingress,
+        "tc/egress" or "tcx/egress" => TcAttachType.Egress,
+        _ => throw new InvalidOperationException(
+            $"Section '{sectionName}' doesn't name a tc direction; expected 'tc/ingress', 'tc/egress', " +
+            "'tcx/ingress' or 'tcx/egress'. Pass the attach type to AttachTc instead."),
+    };
+
+    /// <summary>Detaches the program: closes the TCX link, or deletes nBPF's filter.
+    /// A filter that is already gone (the interface disappeared, or someone deleted it)
+    /// is not an error.</summary>
+    public void Dispose()
+    {
+        if (_detached)
+            return;
+        _detached = true;
+
+        if (_link is not null)
+        {
+            _link.Dispose();
+            return;
+        }
+
+        uint sequence = RtNetlink.NextSequence();
+        var (ack, _) = RtNetlink.Request(
+            TcNetlink.EncodeDeleteFilter(sequence, InterfaceIndex, Parent(AttachType), _filter),
+            sequence, "RTM_DELTFILTER");
+        if (ack.Errno != 0 && ack.Errno is not (ENOENT or ENODEV or EINVAL))
+            throw new BpfException(
+                $"Deleting nBPF's tc filter from {InterfaceName} failed with errno {ack.Errno}" +
+                (ack.Message is null ? "." : $": {ack.Message}.") +
+                " It is still attached; netlink tc filters outlive the process.",
+                ack.Errno);
+    }
+
+    private static uint Parent(TcAttachType attachType)
+        => attachType == TcAttachType.Ingress ? TcNetlink.IngressParent : TcNetlink.EgressParent;
+
+    private static BpfException AttachError(
+        string operation, int errno, string? kernelMessage, string target,
+        int missingErrno = -1, string? missingFeature = null)
+    {
+        string kernel = kernelMessage is null ? "" : $" The kernel says: {kernelMessage}.";
+        if (errno == missingErrno && missingFeature is not null)
+            return new BpfFeatureUnsupportedException($"{missingFeature}, needed for the netlink tc fallback", errno);
+        return errno switch
+        {
+            EPERM => new BpfPermissionException(
+                operation, errno, $"Attaching tc programs needs CAP_NET_ADMIN, plus CAP_BPF (5.8+) or CAP_SYS_ADMIN.{kernel}"),
+            EOPNOTSUPP => new BpfException(
+                $"{operation} failed: {target} doesn't support tc programs.{kernel}", errno),
+            ENODEV => new BpfException($"{operation} failed: interface {target} went away.{kernel}", errno),
+            _ => new BpfException($"{operation} on {target} failed with errno {errno}.{kernel}", errno),
+        };
+    }
+}

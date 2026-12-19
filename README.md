@@ -180,7 +180,7 @@ with memcg accounting in 5.11. If the limit can't be raised, an `EPERM` says so
 instead of blaming capabilities. Set `MemlockLimit.AutoRaise = false` first to
 manage it yourself.
 
-Phase 3 (attachment) has started. XDP, tracepoint, kprobe and cgroup_skb
+Phase 3 (attachment) has started. XDP, tracepoint, kprobe, cgroup_skb and tc
 programs load and attach. XDP:
 
 - `BpfObject.Load` recognizes XDP programs: `SEC("xdp")` exactly, or any
@@ -334,16 +334,50 @@ cgroups:
   - `BPF_PROG_ATTACH` refuses a duplicate.
 
   The kernels need `CONFIG_CGROUP_BPF`. Kata's config has it, but 5.4's x86
-  defconfig doesn't, so `eng/kernel/nbpf.config` now turns it on. On 6.18
-  under Apple `container`, the whole Linux suite passes, 200 of 200, through
-  the link path.
+  defconfig doesn't, so `eng/kernel/nbpf.config` now turns it on. Both kernels
+  pass: 6.18 through the link and `BPF_PROG_ATTACH`, and 5.4.302 in QEMU
+  through `BPF_PROG_ATTACH`.
+
+tc:
+
+- **Attaching:** `BpfProgram.AttachTc("eth0")` attaches a tc (`SchedCls`)
+  program to the interface's ingress or egress, whichever its `SEC()` name gives
+  (`tc/ingress`, `tc/egress`, or the `tcx/` spellings). Plain `SEC("tc")` and
+  `SEC("classifier")` also load as tc programs, but name no direction, so they
+  need `AttachTc(name, TcAttachType)`. There's also an interface-index overload.
+  The program returns `TC_ACT_OK` (0) to pass a packet or `TC_ACT_SHOT` (2) to
+  drop it, which means the same under both mechanisms.
+- **Two mechanisms**, as with XDP:
+  - a **TCX link** (`BPF_LINK_CREATE` with `BPF_TCX_INGRESS`/`EGRESS`, 6.6+),
+    the default where it exists. It goes away with the process.
+  - **netlink**, used automatically before 6.6: make sure the interface has a
+    `clsact` qdisc, then add a direct-action `cls_bpf` filter, as `tc qdisc add
+    … clsact` and `tc filter add … bpf da` do. The filter belongs to the
+    interface and stays after the process exits, until it's deleted.
+
+  `TcAttachment.DetachesOnProcessExit` says which one you got.
+- **Detaching a netlink filter:** the kernel chooses the filter's handle and
+  priority, and echoes them back (`NLM_F_ECHO`), so disposing deletes exactly
+  that filter. The `clsact` qdisc stays, since other filters may hang off it. A
+  kernel without `clsact` or `cls_bpf` gets an error naming the missing config
+  option.
+- **Tests:**
+  - `TcNetlinkTests` checks the `clsact`, filter and delete messages byte for
+    byte, and the parsing of the echo.
+  - `TcAttachTests` uses the `tc-drop.bpf.o` fixture, which drops UDP to port
+    13134 on `lo`. Egress and ingress are each dropped with an exact count
+    while another port flows, then work again after detaching, through `Auto`
+    and forced netlink. `Auto` picks TCX exactly when a forced TCX attach works.
+
+  On 6.18 under Apple `container`, the whole Linux suite passes, 225 of 225,
+  through TCX.
 
 Carried over from phase 2: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once attachment
 and kernel BTF loading exist (`bpf_link`, TCX, `kprobe_multi`, BTF kinds,
 batch map ops), which land with that code. Extern resolution (kconfig, kfuncs)
 from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
-uprobes, `kprobe_multi`, tc, the other cgroup program types (sock, sock_addr,
+uprobes, `kprobe_multi`, the other cgroup program types (sock, sock_addr,
 device, sysctl) and fentry, native-mode XDP
 tested on real hardware or a veth pair, and all of the source-generator and design-time tooling described in
 DESIGN.md. There is no BPF program compiler here — programs are either
