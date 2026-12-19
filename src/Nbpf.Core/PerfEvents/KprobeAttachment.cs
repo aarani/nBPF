@@ -63,13 +63,13 @@ public sealed class KprobeAttachment : IDisposable
         if (!Enum.IsDefined(mechanism))
             throw new ArgumentOutOfRangeException(nameof(mechanism), mechanism, "Not a perf-event attach mechanism.");
 
-        var (pmuType, retprobeBit) = PerfEvent.KprobePmu();
+        var (pmuType, retprobeBit) = PerfEvent.ProbePmu("kprobe");
         ulong config = isReturnProbe ? 1UL << retprobeBit : 0;
         string target = isReturnProbe ? $"kretprobe {function}"
             : offset == 0 ? $"kprobe {function}"
             : $"kprobe {function}+0x{offset:x}";
 
-        int fd = PerfEvent.TryOpenKprobe(pmuType, config, function, offset);
+        int fd = PerfEvent.TryOpenProbe(pmuType, config, function, offset);
         if (fd < 0)
             throw PerfEventAttach.OpenError(-fd, target, -fd is ENOENT or EINVAL
                 ? $"Check that '{function}' is a kernel function that isn't inlined, static " +

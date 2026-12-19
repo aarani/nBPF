@@ -4,8 +4,8 @@ namespace Nbpf.Core.Native;
 
 /// <summary>
 /// perf_event_open(2) and the two ioctls that put a BPF program on a perf event, the
-/// pre-bpf_link way to attach tracepoint and kprobe programs (DESIGN §4.6). Tracepoint
-/// and kprobe events are opened here.
+/// pre-bpf_link way to attach tracepoint, kprobe and uprobe programs (DESIGN §4.6).
+/// Their perf events are opened here.
 /// </summary>
 internal static unsafe partial class PerfEvent
 {
@@ -44,8 +44,8 @@ internal static unsafe partial class PerfEvent
         public ulong Flags;         // disabled, inherit, ... bitfield; all clear
         public uint WakeupEvents;
         public uint BpType;
-        public ulong Config1;       // kprobe: pointer to the function name
-        public ulong Config2;       // kprobe: offset into the function
+        public ulong Config1;       // kprobe/uprobe: pointer to the function name / binary path
+        public ulong Config2;       // kprobe/uprobe: offset into the function / file
     }
 
     [LibraryImport("libc", EntryPoint = "syscall", SetLastError = true)]
@@ -76,50 +76,52 @@ internal static unsafe partial class PerfEvent
         return result >= 0 ? (int)result : -Marshal.GetLastPInvokeError();
     }
 
-    /// <summary>The kprobe PMU's sysfs directory (4.17+); its "type" file holds the
-    /// perf event type to open kprobes with.</summary>
-    private const string KprobePmuDirectory = "/sys/bus/event_source/devices/kprobe";
-
     /// <summary>
-    /// The kprobe PMU's perf event type, and the config bit that makes a probe a return
-    /// probe (its format/retprobe file reads "config:&lt;bit&gt;", 0 on every kernel so far).
+    /// A dynamic-probe PMU's perf event type, and the config bit that makes a probe a
+    /// return probe. <paramref name="pmu"/> is "kprobe" or "uprobe" (4.17+): its sysfs
+    /// directory's "type" file holds the type, and format/retprobe reads "config:&lt;bit&gt;"
+    /// (bit 0 on every kernel so far).
     /// </summary>
-    internal static (uint Type, int RetprobeBit) KprobePmu()
+    internal static (uint Type, int RetprobeBit) ProbePmu(string pmu)
     {
-        string typePath = Path.Combine(KprobePmuDirectory, "type");
+        string directory = $"/sys/bus/event_source/devices/{pmu}";
+        string typePath = Path.Combine(directory, "type");
         if (!File.Exists(typePath))
             throw new BpfFeatureUnsupportedException(
-                $"the perf kprobe PMU ({KprobePmuDirectory}; needs CONFIG_KPROBE_EVENTS)", "4.17", errno: 2);
+                $"the perf {pmu} PMU ({directory}; needs CONFIG_{pmu.ToUpperInvariant()}_EVENTS)", "4.17", errno: 2);
 
         uint type = uint.Parse(File.ReadAllText(typePath).Trim(), System.Globalization.CultureInfo.InvariantCulture);
 
         int bit = 0;
-        string retprobePath = Path.Combine(KprobePmuDirectory, "format", "retprobe");
+        string retprobePath = Path.Combine(directory, "format", "retprobe");
         if (File.Exists(retprobePath))
         {
             string format = File.ReadAllText(retprobePath).Trim(); // "config:0"
             if (!format.StartsWith("config:", StringComparison.Ordinal) ||
                 !int.TryParse(format["config:".Length..], out bit) || bit is < 0 or > 63)
-                throw new InvalidDataException($"Unexpected kprobe retprobe format '{format}' in {retprobePath}.");
+                throw new InvalidDataException($"Unexpected {pmu} retprobe format '{format}' in {retprobePath}.");
         }
         return (type, bit);
     }
 
     /// <summary>
-    /// Opens a kprobe (or, with <paramref name="config"/> carrying the retprobe bit, a
-    /// kretprobe) perf event on <paramref name="function"/> + <paramref name="offset"/>
-    /// through the kprobe PMU: the new fd, or the negated errno. The kernel creates the
-    /// probe itself; nothing is written to tracefs's kprobe_events.
+    /// Opens a probe perf event through a dynamic-probe PMU: the new fd, or the negated
+    /// errno. For kprobes, <paramref name="target"/> is the kernel function and
+    /// <paramref name="offset"/> the offset into it; for uprobes, the binary's path and the
+    /// file offset of the probed instruction. <paramref name="config"/> carries the retprobe
+    /// bit for a return probe. The kernel creates the probe itself; nothing is written to
+    /// tracefs. <paramref name="pid"/> -1 means every process (and, as for tracepoints,
+    /// cpu 0); otherwise only that process, on any cpu.
     /// </summary>
-    internal static int TryOpenKprobe(uint pmuType, ulong config, string function, ulong offset)
+    internal static int TryOpenProbe(uint pmuType, ulong config, string target, ulong offset, int pid = -1)
     {
         if (PerfEventOpenNr < 0)
             throw new PlatformNotSupportedException(
                 $"No __NR_perf_event_open known for {RuntimeInformation.ProcessArchitecture}.");
 
-        int length = System.Text.Encoding.UTF8.GetByteCount(function);
+        int length = System.Text.Encoding.UTF8.GetByteCount(target);
         Span<byte> name = stackalloc byte[length + 1];
-        System.Text.Encoding.UTF8.GetBytes(function, name);
+        System.Text.Encoding.UTF8.GetBytes(target, name);
         name[length] = 0;
 
         fixed (byte* namePtr = name)
@@ -132,7 +134,7 @@ internal static unsafe partial class PerfEvent
                 Config1 = (ulong)namePtr,
                 Config2 = offset,
             };
-            long result = Syscall(PerfEventOpenNr, &attr, pid: -1, cpu: 0, groupFd: -1, PERF_FLAG_FD_CLOEXEC);
+            long result = Syscall(PerfEventOpenNr, &attr, pid, cpu: pid == -1 ? 0 : -1, groupFd: -1, PERF_FLAG_FD_CLOEXEC);
             return result >= 0 ? (int)result : -Marshal.GetLastPInvokeError();
         }
     }
