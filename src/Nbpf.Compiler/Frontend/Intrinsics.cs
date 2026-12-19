@@ -6,8 +6,6 @@ namespace Nbpf.Compiler.Frontend;
 
 internal sealed partial class FunctionBuilder
 {
-    private const string KernelAssembly = "Nbpf.Kernel";
-
     private void EmitCall(Frame f, Instruction ins, List<Entry> st)
     {
         var method = (MethodRef)ins.Operand!;
@@ -27,16 +25,17 @@ internal sealed partial class FunctionBuilder
             ? def.Assembly.GetMethod((System.Reflection.Metadata.MethodDefinitionHandle)def.Handle)
             : null;
         if (callee?.Body is null || !method.GenericArguments.IsDefaultOrEmpty)
-            throw Unsupported(DiagnosticCodes.UnsupportedCall, $"calls to '{Display(method)}' are not supported in BPF programs.");
+            throw Unsupported(DiagnosticCodes.DisallowedCall, $"calls to '{Display(method)}' are not supported in BPF programs.");
 
         var returnsValue = !callee.Signature.ReturnType.IsVoid();
         var values = args.Select(a => a.Value is { } v
             ? v
-            : throw Unsupported(DiagnosticCodes.UnsupportedCall, $"the address of a MapValue, Packet or XdpContext local cannot be passed to '{Display(method)}'.")).ToList();
+            : throw Unsupported(DiagnosticCodes.DisallowedCall, $"the address of a MapValue, Packet or XdpContext local cannot be passed to '{Display(method)}'.")).ToList();
 
-        if (callee.DeclaringType.Assembly.Name == KernelAssembly)
+        if (callee.DeclaringType.Assembly.Name == KernelSurface.Assembly || callee.Signature.HasThis)
         {
-            // Kernel-surface members with a body (the header getters) are part of the language: inline them.
+            // Kernel-surface members with a body (the header getters) and methods of structs (this is a
+            // pointer to the struct) are part of the language: inline them.
             var inlined = InlineCall(f, callee, values);
             if (inlined is { } value)
                 st.Add(value);
@@ -44,7 +43,7 @@ internal sealed partial class FunctionBuilder
         }
 
         var function = _owner.Callee(callee)
-            ?? throw Unsupported(DiagnosticCodes.UnsupportedCall, $"'{Display(method)}' could not be compiled; see the errors reported for it.");
+            ?? throw Unsupported(DiagnosticCodes.DisallowedCall, $"'{Display(method)}' could not be compiled; see the errors reported for it.");
         var call = Emit(Op.Call, function.ReturnShape, [.. values]);
         call.Aux = function;
         if (returnsValue)
@@ -60,9 +59,9 @@ internal sealed partial class FunctionBuilder
     private Entry? InlineCall(Frame caller, ClrMethod callee, List<IrInst> args)
     {
         if (_inlining.Contains(callee))
-            throw Unsupported(DiagnosticCodes.UnsupportedCall, $"'{callee.Name}' calls itself; recursion is not supported in BPF programs.");
+            throw Unsupported(DiagnosticCodes.DisallowedCall, $"'{callee.Name}' calls itself; recursion is not supported in BPF programs.");
         if (_inlining.Count >= MaxInlineDepth)
-            throw Unsupported(DiagnosticCodes.UnsupportedCall, $"calls nest more than {MaxInlineDepth} deep at '{callee.Name}'.");
+            throw Unsupported(DiagnosticCodes.DisallowedCall, $"calls nest more than {MaxInlineDepth} deep at '{callee.Name}'.");
 
         var callSite = _loc;
         var returnBlock = NewBlock();
@@ -89,14 +88,9 @@ internal sealed partial class FunctionBuilder
     private bool TryIntrinsic(MethodRef method, Entry[] args, out Entry? result)
     {
         result = null;
-        var owner = method.DeclaringType switch
-        {
-            NamedSig n => n,
-            GenericInstSig g => g.Generic,
-            _ => null,
-        };
-        if (owner?.Assembly != KernelAssembly)
+        if (!KernelSurface.IsIntrinsic(method))
             return false;
+        var owner = KernelSurface.OwnerOf(method)!;
 
         switch ($"{owner.FullName}::{method.Name}")
         {
@@ -203,7 +197,7 @@ internal sealed partial class FunctionBuilder
 
     /// <summary>The value of an argument, which for an intrinsic is never the address of a variable.</summary>
     private IrInst PopLike(Entry entry) =>
-        entry.Value is { } value ? Canon(value) : throw Unsupported(DiagnosticCodes.UnsupportedCall, "the address of a MapValue, Packet or XdpContext local cannot be used as an argument.");
+        entry.Value is { } value ? Canon(value) : throw Unsupported(DiagnosticCodes.DisallowedCall, "the address of a MapValue, Packet or XdpContext local cannot be used as an argument.");
 
     private int SizeOfGeneric(MethodRef method)
     {

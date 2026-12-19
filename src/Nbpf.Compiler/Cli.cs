@@ -138,11 +138,9 @@ internal static class Cli
 
             var assembly = set.Open(assemblyPath);
             var diagnostics = new DiagnosticBag();
-            foreach (var model in ObjectModelReader.Read(assembly, diagnostics))
+            var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
+            foreach (var model in ObjectModelReader.Read(assembly, diagnostics, wanted))
             {
-                if (typeFilter is not null && !model.Name.Contains(typeFilter, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
                 var module = new IlToIr(model, diagnostics).BuildModule();
                 if (methodFilter is not null)
                     module.Functions.RemoveAll(fn => !fn.Method.Name.Contains(methodFilter, StringComparison.OrdinalIgnoreCase));

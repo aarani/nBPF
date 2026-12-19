@@ -2,7 +2,8 @@
 
 **Status:** M0 (the authoring surface, a skeleton compiler project, the first
 fixture and its oracle), M1 (the IL reader and `dump`) and M2 (the CFG, SSA IR and
-pointer-kind analysis, with the `ir` command) are done; M3 onward not started. Written after phase 3 of the
+pointer-kind analysis, with the `ir` command) and M3 (the restriction checker and stack
+accounting) are done; M4 onward not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -203,7 +204,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M0** | Assemblies, authoring surface, fixtures: target programs in C# plus clang-built C oracles | Oracles build in CI; surface compiles. **Done** |
 | **M1** | IL reader: decode, resolve tokens across assemblies, signatures, PDB sequence points, `dump` command | Decoded bodies, signatures and tokens agree with the runtime's reflection over the fixtures and four larger assemblies. **Done**; see "What M1 settled" |
 | **M2** | CFG, stack-to-SSA, locals split, type and pointer-kind tracking | IR dumps are readable; unchecked map-value dereference is a compile error at the C# line. **Done**; see "What M2 settled" |
-| **M3** | Restriction checker: forbidden IL (allocation, virtual/indirect calls, floats, exceptions), allowlisted calls, parameter limits, recursion, stack accounting | One negative test per rule, with the right diagnostic and location |
+| **M3** | Restriction checker: forbidden IL (allocation, virtual/indirect calls, floats, exceptions), allowlisted calls, parameter limits, recursion, stack accounting | One negative test per rule, with the right diagnostic and location. **Done**; see "What M3 settled" |
 | **M4** | Backend core: instruction selection, SSA destruction, linear-scan allocation with spills, call-site argument sequencing, frame layout and zero-init | Output matches the oracle's behavior on straight-line fixtures |
 | **M5** | Object output: ELF writer, BTF writer, BTF.ext (`func_info`, `line_info`), map and global-data relocations, section naming | Round-trips through the phase 1 reader; matches clang's structure |
 | **M6** | Load and attach on 6.8 and the new 5.15 CI kernel; differential `PROG_TEST_RUN` against oracles | Counter and a few more programs pass on both |
@@ -301,10 +302,9 @@ the real shape of the verifier problems is known.
   `Global`, `MapValue`, `MapValueOrNull`, `Null`, `Mixed`. Nothing consumes packet kinds yet;
   M3/M4 will, for the bounds-check rule.
 - **Diagnostics.** `file(line,col): error NBPFnnnn: message`, the MSBuild format. Line and
-  column are the statement's, from the PDB. NBPF1001 is the null dereference; NBPF2001 to 2004 are
-  unsupported instruction, call, type, and object declaration. An unsupported construct
-  aborts that one function, so a program has one such error at a time until M3's checker
-  scans ahead; other programs in the object still compile.
+  column are the statement's, from the PDB. NBPF1001 is the null dereference. The builder's
+  own "unsupported" errors (an abort of one function) are now a backstop behind M3's checker,
+  which finds every violation first and has a code per rule.
 - **Layouts** (`TypeLayouts`) follow `StructLayout` packing, and equal `Unsafe.SizeOf` and
   `Marshal.OffsetOf` for the header types and for test structs with natural, `Pack = 1` and
   `Pack = 2` layout, nesting and enums. Explicit field offsets are refused.
@@ -323,6 +323,64 @@ the real shape of the verifier problems is known.
   lowered yet; `Packet.RefAt` is not yet required to follow a `Has`; no bounds or loop-bound
   analysis (M9); the lookup key and `Update` value are IR operands, and M4 puts them in stack
   memory.
+
+### What M3 settled
+
+- **Where it is.** `Analysis/RestrictionChecker` (the rules on code), `Analysis/StackAccounting`
+  (NBPF2009, on the IR), `Frontend/KernelSurface` (the table the checker and the builder
+  share), and the declaration rules in `Frontend/ObjectModel`.
+- **It runs first, over everything a program can reach.** The checker reads the IL of each program
+  and of every method it calls, so a program with three problems gets three diagnostics, and a
+  problem in a callee is reported at the callee's line. A program with any problem in its
+  reachable code is not compiled further (its null-check diagnostics appear once the
+  restrictions are fixed); other programs in the object, and the whole object's declarations, are
+  unaffected. One report per rule per source line.
+- **The rules.** Each has a code, a message that says what to do instead, and a negative
+  fixture that marks the line it must be reported on (`Restrictions.cs`, `StackUse.cs`,
+  `BadDeclarations.cs`):
+
+  | Code | Rule | Examples |
+  |---|---|---|
+  | NBPF1001 | possible null dereference (M2) | `Value` on an unchecked lookup |
+  | NBPF2001 | allocation | `new object()`, `new int[4]`, boxing |
+  | NBPF2002 | floating point | `double`, `float`, `conv.r8` |
+  | NBPF2003 | exceptions | `throw`, `try`/`finally`/`using`/`lock`, `checked` arithmetic |
+  | NBPF2004 | indirect calls | function pointers and delegates, virtual and interface methods |
+  | NBPF2005 | disallowed call | the framework, generic methods, instance methods of classes |
+  | NBPF2006 | unsupported type | strings, objects, arrays, a map or `MapValue` passed or returned |
+  | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction` |
+  | NBPF2008 | recursion | a function that reaches itself, with the cycle named |
+  | NBPF2009 | stack | a call chain needing more than 512 bytes, with where they go |
+  | NBPF2010 | static state | a static field outside the object, a map assigned, a readonly global written |
+  | NBPF2011 | struct copy | `var copy = header`, a struct passed or returned by value |
+  | NBPF2012 | other | `stackalloc`, `typeof`, `is`/`as` on objects |
+  | NBPF3001 to 3004 | declarations | a map without `[MaxEntries]`; a static constructor that is not constants; a global of an unfit type; a program type not supported yet |
+
+- **What may be called.** Intrinsics (`KernelSurface.Intrinsics`, plus `Bpf.*`); members of
+  `Nbpf.Kernel` that have a body (inlined); static methods of the user's own code, which are
+  then checked themselves; and methods of the user's structs (inlined with `this` as a
+  pointer). The framework is never compiled, even when its assemblies are on the search path.
+  Two tests keep the table honest: every entry must be a real member of the surface, and
+  every stub in the surface must be an entry, so a new stub that the compiler cannot lower
+  fails a test instead of confusing a user.
+- **Struct fields read in place.** The C# compiler reads `s.Field` of a struct local as
+  `ldloc; ldfld`, which looks like a copy and is not. Found by the stack fixture, now handled:
+  a struct local or field consumed at once by `ldfld` is the same as its address (nested
+  `a.b.c` too). Any other use of a struct value is NBPF2011.
+- **Stack accounting.** Each function's frame is its slots, each rounded up to 8, plus the
+  scratch its map calls need for their key and value (the largest one, reused); a program's
+  need is its frame plus the deepest chain of callees below it. Over 512 is NBPF2009, naming the
+  functions on the worst chain and the biggest slot. Register spills are not counted, so
+  this is a lower bound; M4 adds them. The `ir` command prints each function's frame.
+- **Program signatures.** An `[Xdp]` program takes exactly one `XdpContext` and returns an
+  `XdpAction` (or an `int`). Other attributes (`[Tracepoint]`, `[Kprobe]`, `[Fentry]`,
+  `[Fexit]`) are accepted by the surface but give NBPF3004 until their context types exist.
+- **Known limits.** The virtual-call half of NBPF2004 can only be provoked through function
+  pointers in a fixture, since a virtual call to user code needs an object, which NBPF2001
+  already forbids; `castclass`/`isinst`/`ldtoken` have no dedicated fixture line (`stackalloc`
+  stands for NBPF2012). Division by zero is not flagged: the CLR throws, BPF yields zero.
+  Mutable statics of the object are allowed; they become `.data`/`.bss` in M11. Unbounded
+  loops are not checked until M9.
 
 ## 8. Design rules to hold throughout
 
@@ -384,7 +442,7 @@ Done with this plan:
 - README.md: the status says the compiler is planned and not built, and the
   requirements state the two kernel floors.
 
-Done with M0 to M2: README.md has the projects in the layout, the status, how to run
+Done with M0 to M3: README.md has the projects in the layout, the status, how to run
 their tests and the `dump` and `ir` commands; DESIGN.md's package table, §11.1 and status say
 what is built.
 
@@ -398,7 +456,7 @@ Still to do, as work lands:
 |---|---|---|
 | Verifier shape problems without clang's tuning | Correct programs get rejected | Rules in §8, selftest-derived shape tests, every rejection becomes a regression test |
 | BTF writer fiddliness | Gates M5 onward | Build against the reader's round trip first; compare with clang output on fixtures |
-| Allocator and the 512-byte stack | Spills plus call chains can overflow | Frame accounting in M3/M4, breakdown diagnostics |
+| Allocator and the 512-byte stack | Spills plus call chains can overflow | Frame accounting (slots and scratch in M3, spills in M4), breakdown diagnostics |
 | Scope growth | Breadth milestones are open-ended | Fixed milestone list, each with an observable exit criterion |
 | IL variance (Debug vs Release, Roslyn versions) | Fragile pattern recognition | Require Release; pin and record the compiler version; golden-test relied-on IL shapes |
 | Kernel-version drift | Helper and verifier behavior changes | Generated tables with version metadata; CI matrix |

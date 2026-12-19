@@ -13,12 +13,16 @@ namespace Nbpf.Compiler.Tests;
 /// </summary>
 public partial class DiagnosticsTests
 {
+    /// <summary>One object of the negative assembly, read alone, so another object's declaration errors don't leak into the bag.</summary>
+    private static BpfObjectModel ReadOne(LoadedAssembly assembly, DiagnosticBag diagnostics, string name) =>
+        Assert.Single(ObjectModelReader.Read(assembly, diagnostics, t => t.FullName.EndsWith("." + name, StringComparison.Ordinal)));
+
     private static readonly string NegativePath = typeof(Nbpf.Compiler.NegativeFixtures.NullChecks).Assembly.Location;
 
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Unsupported");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse");
 
     [Theory]
     [MemberData(nameof(Objects))]
@@ -27,7 +31,7 @@ public partial class DiagnosticsTests
         using var set = new AssemblySet();
         var assembly = set.Open(NegativePath);
         var diagnostics = new DiagnosticBag();
-        var model = ObjectModelReader.Read(assembly, diagnostics).Single(m => m.Name.EndsWith("." + name, StringComparison.Ordinal));
+        var model = ReadOne(assembly, diagnostics, name);
         new IlToIr(model, diagnostics).BuildModule();
 
         var file = diagnostics.First(d => d.Location is not null).Location!.Value.File;
@@ -50,7 +54,7 @@ public partial class DiagnosticsTests
         using var set = new AssemblySet();
         var assembly = set.Open(NegativePath);
         var diagnostics = new DiagnosticBag();
-        var model = ObjectModelReader.Read(assembly, diagnostics).Single(m => m.Name.EndsWith(".NullChecks", StringComparison.Ordinal));
+        var model = ReadOne(assembly, diagnostics, "NullChecks");
         var module = new IlToIr(model, diagnostics).BuildModule();
 
         Assert.Equal(model.Programs.Count, module.Functions.Count);
@@ -63,7 +67,7 @@ public partial class DiagnosticsTests
         using var set = new AssemblySet();
         var assembly = set.Open(NegativePath);
         var diagnostics = new DiagnosticBag();
-        var model = ObjectModelReader.Read(assembly, diagnostics).Single(m => m.Name.EndsWith(".NullChecks", StringComparison.Ordinal));
+        var model = ReadOne(assembly, diagnostics, "NullChecks");
         new IlToIr(model, diagnostics).BuildModule();
 
         var unchecked1 = diagnostics.First(d => d.Location!.Value.Line == FindLine(diagnostics, "Atomic.Add(ref n.Value, 1); // error", 1));
@@ -114,5 +118,105 @@ public partial class DiagnosticsTests
         bag.Error("NBPF1001", "m", location);
 
         Assert.Equal(1, bag.Count);
+    }
+
+    private static readonly string FixtureDirectory = Path.GetDirectoryName(NegativeSource("NullChecks.cs"))!;
+
+    private static string NegativeSource(string file)
+    {
+        // The PDB records where each fixture was compiled from; one of its methods leads back to the directory.
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var type = assembly.Types.First(t => t.FullName.EndsWith(".NullChecks", StringComparison.Ordinal));
+        var document = type.Methods.First(m => m.Body?.SequencePoints.Length > 0).Body!.SequencePoints.First().Document;
+        return Path.Combine(Path.GetDirectoryName(document)!, file);
+    }
+
+    [Fact]
+    public void Every_diagnostic_code_has_a_negative_fixture_that_provokes_it()
+    {
+        // One negative test per rule: the codes marked across the fixtures must be all the codes there are.
+        var marked = Directory.GetFiles(FixtureDirectory, "*.cs")
+            .SelectMany(File.ReadAllLines)
+            .Select(line => Marker().Match(line))
+            .Where(m => m.Success)
+            .Select(m => m.Groups[1].Value)
+            .ToHashSet();
+        // The declaration rules have no line to mark; BadDeclarations_report_each_declaration_rule_once covers them.
+        var declarationRules = new[] { DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal };
+
+        var all = typeof(DiagnosticCodes).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToList();
+
+        Assert.True(all.Count >= 17);
+        Assert.Equal(all.Except(declarationRules).Order(), marked.Order());
+    }
+
+    [Fact]
+    public void BadDeclarations_report_each_declaration_rule_once()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, "BadDeclarations");
+        new IlToIr(model, diagnostics).BuildModule();
+
+        Assert.Equal(
+            [DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal],
+            diagnostics.Select(d => d.Code).Order());
+        // The static constructor is code, so it has a line; a missing size and a bad type are declarations, so they have none.
+        Assert.Equal(1, diagnostics.Count(d => d.Location is not null));
+        Assert.Contains("needs [MaxEntries(n)]", diagnostics.Single(d => d.Code == DiagnosticCodes.MapNeedsMaxEntries).Message);
+    }
+
+    [Fact]
+    public void A_program_with_several_problems_gets_all_of_them_not_just_the_first()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, "Restrictions");
+        new IlToIr(model, diagnostics).BuildModule();
+
+        var allocation = IlCorpusMethodLines(model, "Allocation");
+        var found = diagnostics.Where(d => d.Location!.Value.Line >= allocation.First && d.Location!.Value.Line <= allocation.Last).ToList();
+        Assert.Equal(3, found.Count(d => d.Code == DiagnosticCodes.Allocation));
+    }
+
+    private static (int First, int Last) IlCorpusMethodLines(BpfObjectModel model, string method)
+    {
+        var points = model.Type.Methods.Single(m => m.Name == method).Body!.SequencePoints.Where(p => !p.IsHidden).ToList();
+        return (points.Min(p => p.StartLine), points.Max(p => p.EndLine));
+    }
+
+    [Fact]
+    public void Programs_that_break_a_rule_are_not_compiled_and_clean_ones_still_are()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, "Restrictions");
+        var module = new IlToIr(model, diagnostics).BuildModule();
+
+        var programs = module.Functions.Where(f => f.Program is not null).Select(f => f.Method.Name).Order();
+        Assert.Equal(["CleanProgram", "ReadsFields", "ReturnsAnInt"], programs);
+        // CleanProgram's callees were compiled with it.
+        Assert.Contains(module.Functions, f => f.Method.Name == "Checksum");
+        Assert.Contains(module.Functions, f => f.Method.Name == "Add");
+    }
+
+    [Fact]
+    public void A_program_fails_when_something_it_calls_breaks_a_rule()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, "Restrictions");
+
+        var failed = Nbpf.Compiler.Analysis.RestrictionChecker.Check(model.Programs.Select(p => (p.Method, (ProgramInfo?)p)), model, new DiagnosticBag());
+
+        Assert.Contains(failed, m => m.Name == "CallsTheCallees"); // its own lines are clean; its callees are not
+        Assert.Contains(failed, m => m.Name == "Recursive");
+        Assert.DoesNotContain(failed, m => m.Name == "CleanProgram");
+        Assert.DoesNotContain(failed, m => m.Name == "ReturnsAnInt");
     }
 }
