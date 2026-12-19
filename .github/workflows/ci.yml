@@ -17,12 +17,20 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      # The C# to BPF compiler's clang oracles (COMPILER.md §10) are rebuilt here, before
+      # the build copies them next to the tests, so a clang or oracle regression fails CI
+      # rather than hiding behind the checked-in .o files. clang is used nowhere else.
+      - name: Build compiler oracles
+        run: |
+          command -v clang >/dev/null || sudo apt-get install -y --no-install-recommends clang
+          eng/gen-oracles.sh
       - name: Build
         run: dotnet build nBPF.sln -c Release
       - name: Test (no kernel required)
         run: |
           dotnet test tests/Nbpf.Btf.Tests -c Release --no-build
           dotnet test tests/Nbpf.Elf.Tests -c Release --no-build
+          dotnet test tests/Nbpf.Compiler.Tests -c Release --no-build
 
   # The real test run. bpf(2) needs CAP_BPF/CAP_SYS_ADMIN, so this goes through
   # the same privileged-container script used for local development; the

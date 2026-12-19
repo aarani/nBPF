@@ -10,11 +10,12 @@ from kernel BTF, so map names, program names, tracepoints, and event struct
 layouts are all real C# types instead of strings. See [DESIGN.md](DESIGN.md)
 for the full plan, rationale, and phasing. A compiler from a restricted subset of
 C# straight to BPF, with no clang, is planned as a parallel track; see
-[COMPILER.md](COMPILER.md).
+[COMPILER.md](COMPILER.md). Its first milestone, the authoring surface, exists;
+the compiler itself does not.
 
 > **Status:** early. Phases 0–3 are done — see
-> [Current status](#current-status) below. Everything past that, the C#
-> compiler included, is design, not code.
+> [Current status](#current-status) below. Everything past that is design, not
+> code, apart from the C# compiler's authoring surface (milestone M0).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -31,7 +32,7 @@ C# straight to BPF, with no clang, is planned as a parallel track; see
 
 - .NET 10 SDK
 - Linux 5.4+ at runtime (the loader talks to the kernel via `bpf(2)`).
-  Programs compiled from C#, once the planned compiler exists, will need 5.15+;
+  Programs compiled from C#, once the compiler exists, will need 5.15+;
   the loader's own floor stays at 5.4.
 - `CAP_BPF`/`CAP_SYS_ADMIN` (and `CAP_PERFMON` on 5.8+) to load and run
   programs
@@ -48,13 +49,20 @@ src/Nbpf.Core/        Core library: syscalls, program/map wrappers, ring buffer
   Features/              Kernel feature probes and the fallbacks built on them
 src/Nbpf.Btf/         BTF parser and type graph (netstandard2.0)
 src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
+src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
+                      helper stubs, XDP context, packet cursor, header types (net10.0)
+src/Nbpf.Compiler/    The C# to BPF compiler's command line: a skeleton, no commands yet (net10.0)
 src/Shared/           Small source files linked into the netstandard2.0 projects
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
+tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler, each with a
+                      clang-built C twin (its oracle) in Oracles/
+tests/Nbpf.Compiler.Tests/     xUnit tests for the authoring surface, the fixtures and the oracles (run on any host)
 eng/test-linux.sh      Runs the Linux-only tests in a privileged container
 eng/container-runtime.sh  Picks Apple `container` (macOS) or docker for the above
 eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
+eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
 eng/gen-kernel-btf.sh  Regenerates the minimized 5.4/6.8 kernel BTF fixtures
 eng/build-kernel.sh    Builds BPF-capable kernels: arm64 for Apple `container`, x86_64 for QEMU
 eng/kernel/            Their base config (Apple's default kernel) and config fragments
@@ -530,11 +538,30 @@ from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet sta
 and the sockopt/sock_ops program types, fmod_ret/LSM/iter tracing programs,
 and all of the source-generator and design-time tooling described in
 DESIGN.md. There is no BPF program compiler here yet — programs are either
-hand-assembled or loaded from an already-compiled object. A C# → BPF compiler
-(`Nbpf.Kernel` and `Nbpf.Compiler`) is planned as a parallel track alongside
-phase 4 and later, in [COMPILER.md](COMPILER.md) and
-[DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf); none of it
-exists yet.
+hand-assembled or loaded from an already-compiled object.
+
+### C# → BPF compiler (parallel track)
+
+A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
+[COMPILER.md](COMPILER.md) and
+[DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
+milestone M0 is done:
+
+- **`Nbpf.Kernel`**, the authoring surface programs are written against:
+  `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
+  `[MaxEntries]`; typed `ArrayMap<K,V>` and `HashMap<K,V>` whose lookups return a
+  `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (two, as
+  samples); `Atomic.*`; `XdpContext`, `XdpAction`, and a bounds-checked `Packet`
+  cursor over `EthHdr`, `Ipv4Hdr` and `UdpHdr`. The maps and helpers are stubs that
+  throw on the host. The packet cursor, headers and atomics run on the host, which
+  is how their layouts are tested.
+- **`Nbpf.Compiler`**, a skeleton: a console program that prints that nothing is
+  implemented. The IL reader and its `dump` command are M1.
+- **A fixture and its oracle:** `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
+  counter in C# (`XdpDrop.cs`) next to its clang-built twin
+  (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the
+  compiler will read and the oracle's sections, symbols and constants. Nothing
+  compiles the C# to BPF yet, so nothing is compared.
 
 ## Building
 
@@ -549,6 +576,17 @@ The BTF and ELF tests are pure parsing with no syscalls, so they run anywhere:
 ```bash
 dotnet test tests/Nbpf.Btf.Tests tests/Nbpf.Elf.Tests
 ```
+
+The C# compiler track's tests also run anywhere:
+
+```bash
+dotnet test tests/Nbpf.Compiler.Tests
+```
+
+Its oracles (`tests/Nbpf.Compiler.Fixtures/Oracles/*.bpf.o`) are checked in too.
+After changing a `.bpf.c` there, run `eng/gen-oracles.sh` (needs clang with a BPF
+target) and commit the result. CI rebuilds them with its own clang before it runs
+those tests, so the oracles are always exercised fresh there.
 
 Their fixtures are checked in, so clang is not needed to run them. If you
 change any of the `*.bpf.c` sources, regenerate them with `eng/gen-fixtures.sh` (needs
