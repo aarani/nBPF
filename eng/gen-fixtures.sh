@@ -12,6 +12,7 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/tracepoint-count.bpf.o  tracepoint program for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/kprobe-count.bpf.o      kprobe programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/cgroup-drop.bpf.o       cgroup_skb programs for the attach tests
+#   tests/Nbpf.Elf.Tests/Fixtures/cgroup-hooks.bpf.o      the other cgroup programs (sock, sock_addr, dev, sysctl)
 #   tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o           tc programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o      fentry/fexit programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o      uprobe programs for the attach tests
@@ -91,6 +92,8 @@ compile "$kp_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/kprobe-count.bpf.o" -mcpu
 # The cgroup fixture, likewise.
 cg_src="$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-drop.bpf.c"
 compile "$cg_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-drop.bpf.o" -mcpu=v2
+cg_hooks_src="$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-hooks.bpf.c"
+compile "$cg_hooks_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-hooks.bpf.o" -mcpu=v2
 
 # The tc fixture, likewise.
 tc_src="$root/tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.c"
@@ -122,6 +125,7 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/tracepoint-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/kprobe-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-drop.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-hooks.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" \

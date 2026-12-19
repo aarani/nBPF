@@ -10,7 +10,9 @@ namespace Nbpf.Core.Tests;
 /// skip, and under Apple container's default kernel (no tracepoint programs) the
 /// object-load tests do. <see cref="Tracefs"/> also requires tracefs to be mounted,
 /// for tests that attach to tracepoints (eng/test-linux.sh and the QEMU guest mount it),
-/// and <see cref="Cgroup2"/> a cgroup v2 mount, for tests that attach to a cgroup.
+/// <see cref="Cgroup2"/> a cgroup v2 mount, for tests that attach to a cgroup, and
+/// <see cref="Ipv6Loopback"/> a usable ::1, for tests that need IPv6 traffic (containers
+/// often run without it).
 /// </summary>
 public sealed class KernelFeatureFactAttribute : FactAttribute
 {
@@ -18,10 +20,11 @@ public sealed class KernelFeatureFactAttribute : FactAttribute
     public BpfProgType ProgType { get; set; }
     public bool Tracefs { get; set; }
     public bool Cgroup2 { get; set; }
+    public bool Ipv6Loopback { get; set; }
 
     public override string? Skip
     {
-        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2);
+        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback);
         set => base.Skip = value;
     }
 }
@@ -33,10 +36,11 @@ public sealed class KernelFeatureTheoryAttribute : TheoryAttribute
     public BpfProgType ProgType { get; set; }
     public bool Tracefs { get; set; }
     public bool Cgroup2 { get; set; }
+    public bool Ipv6Loopback { get; set; }
 
     public override string? Skip
     {
-        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2);
+        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback);
         set => base.Skip = value;
     }
 }
@@ -44,7 +48,8 @@ public sealed class KernelFeatureTheoryAttribute : TheoryAttribute
 internal static class KernelFeatureRequirement
 {
     /// <summary>Unspec means "no requirement" for either kind.</summary>
-    internal static string? SkipReason(BpfMapType mapType, BpfProgType progType, bool tracefs = false, bool cgroup2 = false)
+    internal static string? SkipReason(
+        BpfMapType mapType, BpfProgType progType, bool tracefs = false, bool cgroup2 = false, bool ipv6Loopback = false)
     {
         if (!OperatingSystem.IsLinux())
             return LinuxOnly.Reason;
@@ -63,6 +68,24 @@ internal static class KernelFeatureRequirement
             return "tracefs is not mounted (mount -t tracefs nodev /sys/kernel/tracing).";
         if (cgroup2 && TestCgroup.Root is null)
             return "cgroup v2 is not mounted (mount -t cgroup2 none /sys/fs/cgroup).";
+        if (ipv6Loopback && !HasIpv6Loopback.Value)
+            return "IPv6 loopback (::1) is unavailable.";
         return null;
     }
+
+    private static readonly Lazy<bool> HasIpv6Loopback = new(() =>
+    {
+        try
+        {
+            using var socket = new System.Net.Sockets.Socket(
+                System.Net.Sockets.AddressFamily.InterNetworkV6, System.Net.Sockets.SocketType.Dgram,
+                System.Net.Sockets.ProtocolType.Udp);
+            socket.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.IPv6Loopback, 0));
+            return true;
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            return false;
+        }
+    });
 }

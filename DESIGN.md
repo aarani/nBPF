@@ -16,8 +16,8 @@ module is built (§4.5), and the exit criterion holds on booted kernels: the Lin
 suite, including CO-RE against the running kernel's own BTF, passes on 6.8.12
 under Apple `container` and on 5.4.302 in QEMU in CI (§8.4). That completes
 phase 2. Carried over, by decision rather than oversight: the probes of §4.5 that
-wait on attachment land with phase 3, and the extern steps of §4.4 are
-unscheduled. Phase 3 has started, and seven attach targets of §4.6 are built:
+wait on attachment went to phase 3, which deferred them again (below), and the
+extern steps of §4.4 are unscheduled. Phase 3 is done, and these attach targets of §4.6 are built:
 - **XDP.** Programs load from objects, and their packet logic is tested through
   `BPF_PROG_TEST_RUN` (§8.1). They attach through a bpf_link where the kernel has
   one, and through netlink `IFLA_XDP` where it doesn't. The drop counter works on
@@ -26,14 +26,21 @@ unscheduled. Phase 3 has started, and seven attach targets of §4.6 are built:
 - **Tracepoints, kprobes and uprobes.** They attach through a perf-event bpf_link
   (5.15+), or else `PERF_EVENT_IOC_SET_BPF`. kprobes and uprobes are created through
   their PMUs.
-- **cgroup_skb.** It attaches through a cgroup bpf_link (5.7+), or else
-  `BPF_PROG_ATTACH` with `BPF_F_ALLOW_MULTI`.
+- **cgroup.** Every cgroup hook Linux 5.4 has: cgroup_skb (ingress, egress),
+  cgroup_sock (sock_create, post_bind4/6), cgroup_sock_addr (bind, connect,
+  sendmsg and recvmsg, v4 and v6), cgroup_device and cgroup_sysctl. They attach
+  through a cgroup bpf_link (5.7+), or else `BPF_PROG_ATTACH` with
+  `BPF_F_ALLOW_MULTI`.
 - **tc.** It attaches through a TCX link (6.6+), or else a netlink `clsact` qdisc
   plus a direct-action `cls_bpf` filter.
 - **fentry/fexit.** Loaded against the running kernel's BTF and attached with
   `BPF_RAW_TRACEPOINT_OPEN` (5.5+); 5.4 gets a clear "needs 5.5".
 
-The other cgroup program types are still design, and so is everything past phase 3. See the README for what actually works today.
+That completes phase 3. Two items were deferred on purpose: the attach-related
+probes of §4.5 (`bpf_link`, TCX, `kprobe_multi`), whose `EINVAL` fallbacks
+already work, and XDP on a physical NIC, which neither CI nor the dev
+container has. Everything past phase 3 is still design. See the README for
+what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime).
 
 ---
@@ -436,9 +443,29 @@ cgroup attach details, as built:
 - **Testing.** A socket belongs to the cgroup of the process that created it, for
   life. So tests create a throwaway child cgroup, move the test process in just
   long enough to create one socket, and move it back. Sockets created elsewhere
-  are the control. Only cgroup_skb (ingress and egress) is built so far; sock,
-  sock_addr, device and sysctl programs would reuse the same attach code with
-  their own attach types.
+  are the control. Moving the process moves all its threads, so every test that
+  does it runs in one xunit collection, one test at a time. Programs attached
+  in tests act only on things nothing else in the suite does (their own ports,
+  `/dev/full`, `kernel.domainname`), because tests in other collections can
+  still create sockets while the process is inside a test cgroup.
+- **Hooks and program types.** `CgroupAttachType` lists the hooks 5.4 has.
+  Each takes one program type: cgroup_skb (ingress, egress), cgroup_sock
+  (sock_create, post_bind4/6), cgroup_sock_addr (bind, connect, sendmsg, recvmsg,
+  v4 and v6), cgroup_device and cgroup_sysctl. All of them share the attach
+  code above. One kernel difference the tests ran into: when post_bind denies a
+  bind, 5.4 leaves the port held by the denied socket until that socket closes,
+  while newer kernels release it immediately.
+- **Expected attach type.** A cgroup program is loaded with its hook as
+  `expected_attach_type`, taken from its section name (libbpf's spellings,
+  e.g. `cgroup/connect4`) or given to `BpfProgram.LoadCgroup`.
+  cgroup_sock_addr programs don't load without it. cgroup_sock and
+  cgroup_sock_addr programs attach only at the hook they were loaded for, so
+  `AttachCgroup` refuses any other hook before the kernel would answer
+  `EINVAL`. The sock_addr feature probe loads with `connect4` for the same
+  reason.
+- **Not built:** hooks newer than 5.4 (sock_release 5.9,
+  getpeername/getsockname 5.8, the unix sock_addr hooks 6.7), and the cgroup
+  types nobody has asked for yet (sockopt, sock_ops).
 
 **Prefer `bpf_link` everywhere it exists.** Links are refcounted and auto-detach on
 process death, which eliminates an entire class of "my program is stuck attached after
@@ -881,7 +908,7 @@ use — **resist the temptation to start there.**
 | **0** | Syscall layer, map CRUD, hand-assembled program, ringbuf | A hand-written instruction array loads and emits events | ✅ done |
 | **1** | ELF + BTF parse; map / global / subprog relocations | Real clang output for a tracepoint loads on the build kernel | ✅ done — `BpfObject.Load` passes the exit criterion in the container tests |
 | **2** | CO-RE field relos, vmlinux BTF, feature probes | Same binary runs on 5.4 and 6.8 unmodified | ✅ done — the suite passes on booted 6.8.12 (Apple `container`) and 5.4.302 (QEMU in CI); the attachment-dependent probes move to phase 3 |
-| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | in progress. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, through `PROG_TEST_RUN`, and in native mode on a veth pair, which meets the exit criterion. Tracepoints, kprobes and uprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. cgroup_skb attaches by cgroup bpf_link (5.7+) or `BPF_PROG_ATTACH`. tc attaches by TCX (6.6+) or netlink clsact + cls_bpf. fentry/fexit load against kernel BTF and attach by `BPF_RAW_TRACEPOINT_OPEN` (5.5+). The other cgroup program types are not started |
+| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | ✅ done. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, through `PROG_TEST_RUN`, and in native mode on a veth pair, which meets the exit criterion. Tracepoints, kprobes and uprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. Every cgroup hook 5.4 has (cgroup_skb, sock, sock_addr, device, sysctl) attaches by cgroup bpf_link (5.7+) or `BPF_PROG_ATTACH`. tc attaches by TCX (6.6+) or netlink clsact + cls_bpf. fentry/fexit load against kernel BTF and attach by `BPF_RAW_TRACEPOINT_OPEN` (5.5+). Deferred: the attach feature probes and XDP on a physical NIC |
 | **4** | **P1** skeleton generator + MSBuild + templates | The [§3](#3-target-ux) snippet is the complete program | — |
 | **5** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |
 | **6** | **P2** attach surface, demand-driven | Typo'd tracepoint name is a compile error | — |

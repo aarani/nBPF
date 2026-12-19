@@ -66,13 +66,16 @@ public sealed class BpfObject : IDisposable
                 var tracing = linked.Type == BpfProgType.Tracing
                     ? TracingAttachment.ParseSection(linked.SectionName)
                     : null;
-                var (expectedAttachType, attachBtfId) = tracing is null
-                    ? (0u, 0u)
-                    : TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features);
+                // cgroup programs are verified for the hook their section names, and
+                // cgroup_sock_addr ones don't load at all without it.
+                var cgroupHook = CgroupAttachment.ParseSection(linked.SectionName);
+                var (expectedAttachType, attachBtfId) = tracing is not null
+                    ? TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features)
+                    : ((uint)(cgroupHook ?? 0), 0u);
 
                 var handle = BpfSyscall.LoadProgram(
                     linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId);
-                programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing));
+                programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing, cgroupHook));
             }
         }
         catch

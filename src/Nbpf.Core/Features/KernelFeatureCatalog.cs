@@ -37,7 +37,10 @@ internal static partial class KernelFeatureCatalog
         [BpfProgType.PerfEvent] = ("BPF_PROG_TYPE_PERF_EVENT", "4.9"),
         [BpfProgType.CgroupSkb] = ("BPF_PROG_TYPE_CGROUP_SKB", "4.10"),
         [BpfProgType.CgroupSock] = ("BPF_PROG_TYPE_CGROUP_SOCK", "4.10"),
+        [BpfProgType.CgroupDevice] = ("BPF_PROG_TYPE_CGROUP_DEVICE", "4.15"),
         [BpfProgType.RawTracepoint] = ("BPF_PROG_TYPE_RAW_TRACEPOINT", "4.17"),
+        [BpfProgType.CgroupSockAddr] = ("BPF_PROG_TYPE_CGROUP_SOCK_ADDR", "4.17"),
+        [BpfProgType.CgroupSysctl] = ("BPF_PROG_TYPE_CGROUP_SYSCTL", "5.2"),
         [BpfProgType.Tracing] = ("BPF_PROG_TYPE_TRACING", "5.5"),
     };
 

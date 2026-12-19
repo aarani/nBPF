@@ -31,6 +31,8 @@
           Link="Fixtures/kprobe-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/cgroup-drop.bpf.o"
           Link="Fixtures/cgroup-drop.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/cgroup-hooks.bpf.o"
+          Link="Fixtures/cgroup-hooks.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o"
           Link="Fixtures/tc-drop.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o"

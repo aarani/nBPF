@@ -1,3 +1,5 @@
+using Xunit;
+
 namespace Nbpf.Core.Tests;
 
 /// <summary>
@@ -6,8 +8,18 @@ namespace Nbpf.Core.Tests;
 /// <see cref="Inside{T}"/> moves this process into the test cgroup just long enough to
 /// create one, then moves it back. Sockets created anywhere else are the control group.
 /// </summary>
+/// <remarks>
+/// Moving the process moves every thread, so two tests doing it at once would create
+/// sockets in each other's cgroups. Every test class that uses this belongs to the
+/// <see cref="Collection"/> xunit collection, which runs its tests one at a time.
+/// Programs attached to a test cgroup should still act only on what their own test does:
+/// tests of other collections may create sockets while the process is inside.
+/// </remarks>
 internal sealed class TestCgroup : IDisposable
 {
+    /// <summary>The xunit collection of the tests that move the process between cgroups.</summary>
+    internal const string Collection = "Moves the test process between cgroups";
+
     /// <summary>Where cgroup v2 is mounted, or null if it isn't (or this isn't Linux).</summary>
     internal static string? Root
     {
@@ -84,3 +96,6 @@ internal sealed class TestCgroup : IDisposable
     private static void MoveThisProcessTo(string cgroup)
         => File.WriteAllText(System.IO.Path.Combine(cgroup, "cgroup.procs"), Environment.ProcessId.ToString());
 }
+
+[CollectionDefinition(TestCgroup.Collection)]
+public sealed class TestCgroupCollection;

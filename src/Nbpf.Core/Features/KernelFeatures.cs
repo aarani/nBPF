@@ -69,9 +69,16 @@ public sealed class KernelFeatures : IKernelFeatures
         ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
         if (type == BpfProgType.Tracing)
             return ProbeTracing(insns);
-        return Succeeded(BpfSyscall.TryLoadProgram(type, insns, "GPL", name: null, out _, withLog: false),
+        return Succeeded(BpfSyscall.TryLoadProgram(type, insns, "GPL", name: null, out _, withLog: false,
+                                                   ProbeExpectedAttachType(type)),
                          $"probing {KernelFeatureCatalog.Describe(type)}");
     }
+
+    /// <summary>The expected_attach_type a probe of <paramref name="type"/> loads with.
+    /// cgroup sock_addr programs don't load without one (any of their hooks will do);
+    /// every other probeable type takes 0.</summary>
+    private static uint ProbeExpectedAttachType(BpfProgType type)
+        => type == BpfProgType.CgroupSockAddr ? (uint)BpfAttachType.CgroupInet4Connect : 0;
 
     /// <summary>
     /// Tracing programs can't load without an attach target, so, like libbpf, this loads
@@ -108,7 +115,8 @@ public sealed class KernelFeatures : IKernelFeatures
             return false;
 
         ReadOnlySpan<BpfInsn> insns = [Asm.CallHelper(helperId), Asm.Exit()];
-        int result = BpfSyscall.TryLoadProgram(programType, insns, "GPL", name: null, out string log, withLog: true);
+        int result = BpfSyscall.TryLoadProgram(programType, insns, "GPL", name: null, out string log, withLog: true,
+                                               ProbeExpectedAttachType(programType));
         if (result >= 0)
         {
             BpfFdHandle.CloseFd(result);

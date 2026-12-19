@@ -60,7 +60,10 @@ public enum BpfProgType : uint
     PerfEvent = 7,
     CgroupSkb = 8,
     CgroupSock = 9,
+    CgroupDevice = 15,
     RawTracepoint = 17,
+    CgroupSockAddr = 18,
+    CgroupSysctl = 23,
     Tracing = 26,
 }
 
@@ -73,6 +76,10 @@ internal enum BpfAttachType : uint
 
     /// <summary>BPF_CGROUP_INET_EGRESS — a cgroup_skb program on packets a cgroup's sockets send.</summary>
     CgroupInetEgress = 1,
+
+    /// <summary>BPF_CGROUP_INET4_CONNECT — a cgroup sock_addr program on IPv4 connect(2).
+    /// The other cgroup attach types are the values of <see cref="CgroupAttachType"/>.</summary>
+    CgroupInet4Connect = 10,
 
     /// <summary>BPF_TRACE_FENTRY — a tracing program on a kernel function's entry (5.5+).</summary>
     TraceFentry = 24,

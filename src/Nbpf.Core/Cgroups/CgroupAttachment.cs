@@ -3,14 +3,65 @@ using Nbpf.Core.Native;
 
 namespace Nbpf.Core;
 
-/// <summary>Where on a cgroup's traffic a cgroup_skb program runs (enum bpf_attach_type).</summary>
+/// <summary>
+/// The cgroup hook a program runs at (enum bpf_attach_type). Each one takes one program
+/// type: <see cref="CgroupAttachment.ProgramTypeFor"/> says which. Only hooks that Linux
+/// 5.4 already has are listed.
+/// </summary>
 public enum CgroupAttachType : uint
 {
-    /// <summary>BPF_CGROUP_INET_INGRESS: packets the cgroup's sockets receive.</summary>
+    /// <summary>BPF_CGROUP_INET_INGRESS (cgroup_skb): packets the cgroup's sockets receive.</summary>
     InetIngress = 0,
 
-    /// <summary>BPF_CGROUP_INET_EGRESS: packets the cgroup's sockets send.</summary>
+    /// <summary>BPF_CGROUP_INET_EGRESS (cgroup_skb): packets the cgroup's sockets send.</summary>
     InetEgress = 1,
+
+    /// <summary>BPF_CGROUP_INET_SOCK_CREATE (cgroup_sock): an IPv4 or IPv6 socket being
+    /// created. Returning 0 fails socket(2) with EPERM.</summary>
+    InetSockCreate = 2,
+
+    /// <summary>BPF_CGROUP_DEVICE (cgroup_device): a device node being opened or created
+    /// (mknod). Returning 0 denies it with EPERM.</summary>
+    Device = 6,
+
+    /// <summary>BPF_CGROUP_INET4_BIND (cgroup_sock_addr): bind(2) of an IPv4 socket, before
+    /// the kernel binds it. The program may rewrite the address or deny with EPERM.</summary>
+    Inet4Bind = 8,
+
+    /// <summary>BPF_CGROUP_INET6_BIND (cgroup_sock_addr): bind(2) of an IPv6 socket.</summary>
+    Inet6Bind = 9,
+
+    /// <summary>BPF_CGROUP_INET4_CONNECT (cgroup_sock_addr): connect(2) of an IPv4 socket. The
+    /// program may rewrite the destination or deny with EPERM.</summary>
+    Inet4Connect = 10,
+
+    /// <summary>BPF_CGROUP_INET6_CONNECT (cgroup_sock_addr): connect(2) of an IPv6 socket.</summary>
+    Inet6Connect = 11,
+
+    /// <summary>BPF_CGROUP_INET4_POST_BIND (cgroup_sock): an IPv4 socket that has just been
+    /// bound. Returning 0 fails bind(2) with EPERM.</summary>
+    Inet4PostBind = 12,
+
+    /// <summary>BPF_CGROUP_INET6_POST_BIND (cgroup_sock): an IPv6 socket that has just been bound.</summary>
+    Inet6PostBind = 13,
+
+    /// <summary>BPF_CGROUP_UDP4_SENDMSG (cgroup_sock_addr): sendmsg(2) on an unconnected IPv4
+    /// UDP socket. The program may rewrite the destination or deny with EPERM.</summary>
+    Udp4Sendmsg = 14,
+
+    /// <summary>BPF_CGROUP_UDP6_SENDMSG (cgroup_sock_addr): sendmsg(2) on an unconnected IPv6 UDP socket.</summary>
+    Udp6Sendmsg = 15,
+
+    /// <summary>BPF_CGROUP_SYSCTL (cgroup_sysctl): a read or write of a file under
+    /// /proc/sys. Returning 0 fails it with EPERM.</summary>
+    Sysctl = 18,
+
+    /// <summary>BPF_CGROUP_UDP4_RECVMSG (cgroup_sock_addr): recvmsg(2) on an IPv4 UDP socket.
+    /// The program may rewrite the source address the caller sees, and must allow.</summary>
+    Udp4Recvmsg = 19,
+
+    /// <summary>BPF_CGROUP_UDP6_RECVMSG (cgroup_sock_addr): recvmsg(2) on an IPv6 UDP socket.</summary>
+    Udp6Recvmsg = 20,
 }
 
 /// <summary>How a program is attached to a cgroup (DESIGN §4.6).</summary>
@@ -30,8 +81,9 @@ public enum CgroupAttachMechanism
 }
 
 /// <summary>
-/// A cgroup program attached to a cgroup v2 directory: it runs on traffic of every
-/// socket created by a process in that cgroup or below it. <see cref="Dispose"/> detaches it.
+/// A cgroup program attached to a cgroup v2 directory: it runs for every process in that
+/// cgroup or below it (for socket hooks, every socket such a process created).
+/// <see cref="Dispose"/> detaches it.
 /// </summary>
 /// <remarks>
 /// The two mechanisms differ on duplicates: one program can be on a cgroup through two
@@ -59,7 +111,7 @@ public sealed class CgroupAttachment : IDisposable
     /// <summary>The cgroup directory, as given, e.g. "/sys/fs/cgroup/my.slice".</summary>
     public string CgroupPath { get; }
 
-    /// <summary>Which of the cgroup's traffic the program sees.</summary>
+    /// <summary>The hook the program runs at.</summary>
     public CgroupAttachType AttachType { get; }
 
     /// <summary>How the program was attached: never <see cref="CgroupAttachMechanism.Auto"/>.</summary>
@@ -86,12 +138,21 @@ public sealed class CgroupAttachment : IDisposable
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentException.ThrowIfNullOrEmpty(cgroupPath);
-        if (program.Type != BpfProgType.CgroupSkb)
-            throw new ArgumentException(
-                $"Only cgroup_skb programs can be attached to a cgroup's traffic; this one is {program.Type}.",
-                nameof(program));
         if (!Enum.IsDefined(attachType))
             throw new ArgumentOutOfRangeException(nameof(attachType), attachType, "Not a cgroup attach type.");
+        var required = ProgramTypeFor(attachType);
+        if (program.Type != required)
+            throw new ArgumentException(
+                $"The {attachType} cgroup hook takes {required} programs; this one is {program.Type}.",
+                nameof(program));
+        // cgroup_sock and cgroup_sock_addr programs are verified for the one hook they
+        // were loaded for, and the kernel attaches them nowhere else (EINVAL).
+        if (program.CgroupAttachType is { } loadedFor && loadedFor != attachType &&
+            required is BpfProgType.CgroupSock or BpfProgType.CgroupSockAddr)
+            throw new ArgumentException(
+                $"This program was loaded for the {loadedFor} hook; the kernel attaches " +
+                $"{required} programs only at the hook they were loaded for, not {attachType}.",
+                nameof(program));
         if (!Enum.IsDefined(mechanism))
             throw new ArgumentOutOfRangeException(nameof(mechanism), mechanism, "Not a cgroup attach mechanism.");
         if (!File.Exists(Path.Combine(cgroupPath, "cgroup.procs")))
@@ -140,16 +201,51 @@ public sealed class CgroupAttachment : IDisposable
         }
     }
 
-    /// <summary>The attach type a cgroup_skb section names: <c>cgroup_skb/ingress</c> or
-    /// <c>cgroup_skb/egress</c>, as libbpf reads them.</summary>
-    internal static CgroupAttachType ParseSection(string sectionName) => sectionName switch
+    /// <summary>The program type each hook takes.</summary>
+    public static BpfProgType ProgramTypeFor(CgroupAttachType attachType) => attachType switch
     {
-        "cgroup_skb/ingress" => CgroupAttachType.InetIngress,
-        "cgroup_skb/egress" => CgroupAttachType.InetEgress,
-        _ => throw new InvalidOperationException(
-            $"Section '{sectionName}' doesn't name a cgroup attach type; expected " +
-            "'cgroup_skb/ingress' or 'cgroup_skb/egress'. Pass the attach type to AttachCgroup instead."),
+        CgroupAttachType.InetIngress or CgroupAttachType.InetEgress => BpfProgType.CgroupSkb,
+        CgroupAttachType.InetSockCreate or CgroupAttachType.Inet4PostBind or CgroupAttachType.Inet6PostBind
+            => BpfProgType.CgroupSock,
+        CgroupAttachType.Device => BpfProgType.CgroupDevice,
+        CgroupAttachType.Sysctl => BpfProgType.CgroupSysctl,
+        CgroupAttachType.Inet4Bind or CgroupAttachType.Inet6Bind or
+        CgroupAttachType.Inet4Connect or CgroupAttachType.Inet6Connect or
+        CgroupAttachType.Udp4Sendmsg or CgroupAttachType.Udp6Sendmsg or
+        CgroupAttachType.Udp4Recvmsg or CgroupAttachType.Udp6Recvmsg => BpfProgType.CgroupSockAddr,
+        _ => throw new ArgumentOutOfRangeException(nameof(attachType), attachType, "Not a cgroup attach type."),
     };
+
+    /// <summary>The cgroup section names, as libbpf spells them, and the hook each names.
+    /// "cgroup/sock" is libbpf's older spelling of "cgroup/sock_create".</summary>
+    internal static readonly (string Section, CgroupAttachType AttachType)[] Sections =
+    [
+        ("cgroup_skb/ingress", CgroupAttachType.InetIngress),
+        ("cgroup_skb/egress", CgroupAttachType.InetEgress),
+        ("cgroup/sock_create", CgroupAttachType.InetSockCreate),
+        ("cgroup/sock", CgroupAttachType.InetSockCreate),
+        ("cgroup/post_bind4", CgroupAttachType.Inet4PostBind),
+        ("cgroup/post_bind6", CgroupAttachType.Inet6PostBind),
+        ("cgroup/dev", CgroupAttachType.Device),
+        ("cgroup/sysctl", CgroupAttachType.Sysctl),
+        ("cgroup/bind4", CgroupAttachType.Inet4Bind),
+        ("cgroup/bind6", CgroupAttachType.Inet6Bind),
+        ("cgroup/connect4", CgroupAttachType.Inet4Connect),
+        ("cgroup/connect6", CgroupAttachType.Inet6Connect),
+        ("cgroup/sendmsg4", CgroupAttachType.Udp4Sendmsg),
+        ("cgroup/sendmsg6", CgroupAttachType.Udp6Sendmsg),
+        ("cgroup/recvmsg4", CgroupAttachType.Udp4Recvmsg),
+        ("cgroup/recvmsg6", CgroupAttachType.Udp6Recvmsg),
+    ];
+
+    /// <summary>The hook a cgroup section names, or null if it names none.</summary>
+    internal static CgroupAttachType? ParseSection(string sectionName)
+    {
+        foreach (var (section, attachType) in Sections)
+            if (section == sectionName)
+                return attachType;
+        return null;
+    }
 
     /// <summary>Detaches the program: closes the link, or issues BPF_PROG_DETACH. A
     /// program the kernel no longer has attached (e.g. its cgroup was removed) is not

@@ -14,6 +14,7 @@ namespace Nbpf.Core.Tests;
 /// is a bpf_link and the forced BPF_PROG_ATTACH run covers the fallback; on 5.4 both
 /// are BPF_PROG_ATTACH.
 /// </summary>
+[Collection(TestCgroup.Collection)]
 public class CgroupAttachTests
 {
     // Mirrors PORT_TO_BLOCK in cgroup-drop.bpf.c, deliberately not xdp-drop's port.
@@ -37,10 +38,9 @@ public class CgroupAttachTests
     [InlineData("cgroup_skb")]
     [InlineData("cgroup_skb/forward")]
     [InlineData("xdp")]
-    public void Section_name_that_is_not_a_cgroup_skb_one_is_refused(string section)
+    public void Section_name_that_is_not_a_cgroup_one_names_no_hook(string section)
     {
-        var ex = Assert.Throws<InvalidOperationException>(() => CgroupAttachment.ParseSection(section));
-        Assert.Contains(section, ex.Message);
+        Assert.Null(CgroupAttachment.ParseSection(section));
     }
 
     [Fact]
@@ -60,6 +60,15 @@ public class CgroupAttachTests
         var handLoaded = new BpfProgram(new BpfProgHandle(), BpfProgType.CgroupSkb);
 
         Assert.Throws<InvalidOperationException>(() => handLoaded.AttachCgroup("/sys/fs/cgroup"));
+    }
+
+    [Fact]
+    public void Program_whose_section_names_no_cgroup_hook_needs_the_attach_type_spelled_out()
+    {
+        var program = new BpfProgram(new BpfProgHandle(), BpfProgType.CgroupSkb, "cgroup_skb");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => program.AttachCgroup("/sys/fs/cgroup"));
+        Assert.Contains("'cgroup_skb'", ex.Message);
     }
 
     [Fact]
