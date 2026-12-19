@@ -616,8 +616,8 @@ Two techniques partially recover it, and both are load-bearing in this design:
 Four provided surfaces follow. Note that the weakest one is the most obvious one —
 "provide all of vmlinux" — because kernel struct field access happens in the **C**
 program, not in C#. (Programs written in C# through the compiler track of
-[§11.1](#111-parallel-track-compiling-c-to-bpf) will change that; how they share
-kernel types with these surfaces is not yet decided.)
+[§11.1](#111-parallel-track-compiling-c-to-bpf) changes that: they read kernel
+structs through P3's generated types, which is why P3 moved up to phase 5.)
 
 ### 6.1 P1 — Skeleton from `.bpf.o`
 
@@ -678,6 +678,14 @@ For something closer to true erasure: make the provided type an empty
 `readonly ref struct` and put every field on generated **extension members** (C# 14
 extension blocks), so the metadata cost is one near-empty type plus only the accessors
 actually touched.
+
+**Compiled C# programs use these types too** ([§11.1](#111-parallel-track-compiling-c-to-bpf)),
+which is why P3 is phase 5. That adds a requirement the two ideas above don't meet:
+inside a BPF program a kernel pointer must be followable (a CO-RE-relocated load, or
+a direct load from a BTF pointer in fentry), while `KPtr<T>` is deliberately not
+dereferenceable and a `ref struct` can't be pointed to. How one generated type serves
+host code and BPF programs is decided as part of phase 5
+([COMPILER.md §14](COMPILER.md#14-open-items)).
 
 ### 6.4 P4 — The verifier as a design-time oracle
 
@@ -917,8 +925,8 @@ kernel here, built like 5.4, before its milestone M6. Compiled programs require
 | `Nbpf.Testing` | `PROG_TEST_RUN`, packet builders, xunit helpers | net10.0+ |
 | `Nbpf.Tool` | `dotnet nbpf` global tool | net10.0+ |
 | `Nbpf.LibBpf` | libbpf P/Invoke backend — bootstrap, then permanent test oracle | net10.0+ |
-| `Nbpf.Kernel` | authoring surface for BPF programs in C#: attributes, typed maps, helper stubs, context types; no logic ([§11.1](#111-parallel-track-compiling-c-to-bpf)). Planned. | settled at M0 |
-| `Nbpf.Compiler` | build-time C# → BPF compiler: IL reader, IR, backend, ELF/BTF/BTF.ext writers ([§11.1](#111-parallel-track-compiling-c-to-bpf)). Planned. | settled at M0 |
+| `Nbpf.Kernel` | authoring surface for BPF programs in C#: attributes, typed maps, helper stubs, context types; no logic ([§11.1](#111-parallel-track-compiling-c-to-bpf)). Planned. | net10.0 |
+| `Nbpf.Compiler` | build-time C# → BPF compiler: IL reader, IR, backend, ELF/BTF/BTF.ext writers; run by `dotnet build` as its own process ([§11.1](#111-parallel-track-compiling-c-to-bpf)). Planned. | net10.0 |
 
 ---
 
@@ -935,13 +943,17 @@ use — **resist the temptation to start there.**
 | **2** | CO-RE field relos, vmlinux BTF, feature probes | Same binary runs on 5.4 and 6.8 unmodified | ✅ done — the suite passes on booted 6.8.12 (Apple `container`) and 5.4.302 (QEMU in CI); the attachment-dependent probes move to phase 3 |
 | **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | ✅ done. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, through `PROG_TEST_RUN`, and in native mode on a veth pair, which meets the exit criterion. Tracepoints, kprobes and uprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. Every cgroup hook 5.4 has (cgroup_skb, sock, sock_addr, device, sysctl) attaches by cgroup bpf_link (5.7+) or `BPF_PROG_ATTACH`. tc attaches by TCX (6.6+) or netlink clsact + cls_bpf. fentry/fexit load against kernel BTF and attach by `BPF_RAW_TRACEPOINT_OPEN` (5.5+). Deferred: the attach feature probes and XDP on a physical NIC |
 | **4** | **P1** skeleton generator + MSBuild + templates | The [§3](#3-target-ux) snippet is the complete program | — |
-| **5** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |
-| **6** | **P2** attach surface, demand-driven | Typo'd tracepoint name is a compile error | — |
-| **7** | **P3** kernel types + `PROG_TEST_RUN` contexts | `Vmlinux.xdp_md` test input; closure stays under 50 types | — |
+| **5** | **P3** kernel types + `PROG_TEST_RUN` contexts | `Vmlinux.xdp_md` test input; closure stays under 50 types; the compiler track's CO-RE (M10) uses the same types | — |
+| **6** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |
+| **7** | **P2** attach surface, demand-driven | Typo'd tracepoint name is a compile error | — |
 | **8** | NativeAOT, perf hardening, BTFHub matrix, benchmarks | Single static binary; ringbuf throughput within 15% of `cilium/ebpf` | — |
 
 **P4 is deliberately ahead of P2** — it is a smaller build and it changes day-to-day
 experience more.
+
+**P3 moved ahead of both** when the compiler track was planned. It used to be
+phase 7; it is now phase 5, because C# programs read kernel structs through the
+types it generates, and the compiler's CO-RE milestone (M10) needs them.
 
 Running alongside phase 4 and later, without blocking them: the C# → BPF compiler
 of [§11.1](#111-parallel-track-compiling-c-to-bpf).
@@ -966,9 +978,20 @@ verifier errors reported at the C# line.
   is build-time only: IL reader, IR, restriction checker, backend, ELF, BTF and
   BTF.ext writers. `Nbpf.Core` is untouched; the compiler reuses its instruction
   model, BTF reader, feature probes and loader.
+- **net10.0 and `dotnet build` only.** Visual Studio's .NET Framework MSBuild is
+  not a target, so neither assembly needs netstandard2.0, and the compiler can
+  reference `Nbpf.Core`. Its optional kernel-verify step runs locally through
+  the container/QEMU harness ([§8.4](#84-live-kernel-integration-tests)) as well
+  as in CI.
 - **Kernel floor: 5.15** for compiled programs, while the loader stays at 5.4.
   Bounded loops are native there, so no unrolling. CI needs a 5.15 kernel before
   M6 ([§8.4](#84-live-kernel-integration-tests)).
+- **Authoring surface.** One `[BpfObject]` class per object, maps as attributed
+  fields, lookups that must be checked with `IsNull`, a bounds-checked packet
+  cursor with raw pointers as an `unsafe` escape hatch, `Bpf.*` helpers and
+  `Atomic.*` operations ([COMPILER.md §4](COMPILER.md#4-assemblies) has samples).
+  Kernel types come from P3 ([§6.3](#63-p3--kernel-types-demand-driven)), which
+  is why P3 is phase 5. Emitted code defaults to ISA v3.
 - **Out by decision:** optimization passes and heap abstractions (`new`,
   `Dictionary`, `bpf_obj_new`). The IR must not preclude either.
 

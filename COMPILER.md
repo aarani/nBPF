@@ -38,7 +38,7 @@ supported kernels, with verifier errors reported against the C# source line.
 The design must not preclude either. In practice: keep the IR clean and the
 pass pipeline shaped so passes can be added later.
 
-**Non-goals:** Windows eBPF backend, an IDE analyzer (that stays DESIGN phase 5),
+**Non-goals:** Windows eBPF backend, an IDE analyzer (that stays DESIGN phase 6, P4),
 a generic .NET-to-BPF translator (this is a restricted subset, by design).
 
 ## 3. Decisions made
@@ -49,6 +49,10 @@ a generic .NET-to-BPF translator (this is a restricted subset, by design).
 | 2 | Placement | Parallel track alongside phase 4 and later; does not block them |
 | 3 | Authoring names | Idiomatic C#: `[Xdp]`, `[Tracepoint("sched", "sched_switch")]`, typed map classes (`ArrayMap<K,V>`) |
 | 4 | Minimum kernel for compiled programs | **5.15** (the runtime loader still supports 5.4) |
+| 5 | Target frameworks | **net10.0** for both `Nbpf.Kernel` and `Nbpf.Compiler`, so the compiler can reference `Nbpf.Core` directly |
+| 6 | Build host | **`dotnet build` only.** Visual Studio's .NET Framework MSBuild is not supported, so nothing needs netstandard2.0. The build target runs the compiler as its own process rather than as an in-process task, because MSBuild's reused nodes keep task assemblies loaded and locked while the compiler itself is being developed (final call at M13) |
+| 7 | Kernel verify | The optional verify step runs **locally too**, through the existing container/QEMU harness (`eng/test-linux.sh`, `CONTAINER_KERNEL`), not only in CI |
+| 8 | Kernel types | Generated from the repository's pinned BTF by DESIGN.md's P3 generator (`Vmlinux.*`), not hand-declared. P3 moves up to DESIGN phase 5 so it lands before M10 |
 
 Consequence of decision 4: compiled-program tests cannot run on the existing
 5.4 QEMU job, since it would reject them. CI needs a 5.15 kernel built the same
@@ -64,6 +68,73 @@ loader suite unchanged. README and DESIGN must state that the two floors differ.
   BTF writer. Build-time only, so it may be heavy.
 - `Nbpf.Core` is untouched; the compiler consumes its instruction model, BTF
   reader and loader.
+
+### Authoring surface (decided)
+
+- **One `[BpfObject]` static class is one `.o`.** Its maps and global data are
+  shared by its programs; an assembly may hold several objects.
+- **Maps are attributed fields, with no initializer:**
+  `[MaxEntries(1)] static ArrayMap<uint, ulong> drops;`. No static-constructor IL
+  to recognize.
+- **Lookups return a ref struct.** Check `IsNull`, then use `ref v.Value`.
+  Reading `Value` without the check is a compile error (§6's null-check
+  refinement). Ringbuf reservations work the same way, and a path that neither
+  submits nor discards one is a compile error.
+- **Packets are read through a bounds-checked cursor** (`ctx.Packet.TryRead`,
+  `RefAt`). Raw `Data`/`DataEnd` pointers stay available in `unsafe` code as an
+  escape hatch; both lower to the same code.
+- **The context is passed by value:** `Filter(XdpContext ctx)`, a struct
+  wrapping the R1 pointer.
+- **`.rodata` config is a `static readonly` field with an initializer,** set by
+  the host before load (M11). This is the one static-constructor shape the
+  compiler recognizes, and only for constants.
+- **Kernel types are generated, not hand-written:** `Vmlinux.sock` and the like,
+  from the pinned BTF by P3 (decision 8). Each field access emits a CO-RE
+  relocation (M10), so the offsets in the generated struct are only defaults.
+- **Helpers are `Bpf.*`** (`Bpf.KtimeGetNs()`, `Bpf.GetCurrentPidTgid()`),
+  PascalCase versions of the kernel names, generated with min-version data (M7).
+- **Atomics are `Atomic.*`,** not `Interlocked`. `Atomic.Add` returns nothing, so
+  it emits a plain atomic add; `Atomic.FetchAdd` returns the old value.
+
+The XDP drop counter, the M0/M6 fixture, in this surface:
+
+```csharp
+[BpfObject(License = "GPL")]
+public static partial class XdpDrop
+{
+    static readonly ushort BlockedPort = 13132;        // .rodata
+    [MaxEntries(1)] static ArrayMap<uint, ulong> drops;
+
+    [Xdp]
+    public static XdpAction Filter(XdpContext ctx)
+    {
+        var p = ctx.Packet;
+        if (!p.TryRead(out EthHdr eth) || eth.Proto != EtherType.IPv4) return XdpAction.Pass;
+        if (!p.TryRead(14, out Ipv4Hdr ip) || ip.Protocol != IpProto.Udp) return XdpAction.Pass;
+        if (!p.TryRead(14 + ip.HeaderLength, out UdpHdr udp)) return XdpAction.Pass;
+        if (udp.DestPort != BlockedPort) return XdpAction.Pass;
+
+        var n = drops.Lookup(0);
+        if (!n.IsNull) Atomic.Add(ref n.Value, 1);
+        return XdpAction.Drop;
+    }
+}
+```
+
+And fentry with generated kernel types:
+
+```csharp
+[Fentry("tcp_v4_connect")]
+static int OnConnect(Vmlinux.sock* sk)              // kernel BTF pointer
+{
+    ushort port = sk->__sk_common.skc_dport;        // CO-RE relocation
+    return 0;
+}
+```
+
+Names such as `EthHdr`, `TryRead` and `RefAt` are illustrative; M0 fixes them.
+How a kernel pointer is spelled (`Vmlinux.sock*` above) depends on the open item
+about P3's types in §14.
 
 ## 5. Pipeline
 
@@ -108,10 +179,10 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed |
 | **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels |
 | **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error |
-| **M10** | CO-RE: relocation records and access strings on annotated kernel types, bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver |
+| **M10** | CO-RE: relocation records and access strings on the generated kernel types (P3, DESIGN phase 5), bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver |
 | **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end |
 | **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error |
-| **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify | `dotnet build` produces a loadable object; unchanged builds skip work |
+| **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI) | `dotnet build` produces a loadable object; unchanged builds skip work |
 | **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure |
 
 M0 to M6 is the first usable slice. Pause and review the plan at M6: by then
@@ -146,6 +217,8 @@ the real shape of the verifier problems is known.
 - Immediates are 32-bit; 64-bit constants and map references use `LD_IMM64`
   (two slots) with relocations.
 - ISA level gating (v1–v4): JMP32, sign-extending ops, atomics with fetch.
+  The default is **v3**, which the 5.15 floor fully supports (JMP32, atomic
+  fetch ops); v4 is opt-in and version-gated.
 - Verifier gets stricter or looser by version; expect "accepted on 6.8,
   rejected on 5.15" and treat each as a regression test.
 
@@ -178,7 +251,7 @@ Done with this plan:
 Still to do, as work lands:
 
 - M0: README.md gets the new projects in the layout, the status, and how to
-  run their tests; DESIGN.md §10 gets their TFMs.
+  run their tests.
 - Every milestone updates README.md, DESIGN.md and this file in the same change.
 
 ## 12. Risks
@@ -192,6 +265,7 @@ Still to do, as work lands:
 | IL variance (Debug vs Release, Roslyn versions) | Fragile pattern recognition | Require Release; pin and record the compiler version; golden-test relied-on IL shapes |
 | Kernel-version drift | Helper and verifier behavior changes | Generated tables with version metadata; CI matrix |
 | 5.15 kernel not yet in CI | Floor would be untested | Add it before M6, built like the 5.4 kernel |
+| P3 not ready by M10 | CO-RE in C# has no kernel types to work on | P3 moved up to DESIGN phase 5; M11–M14 don't depend on M10 |
 
 ## 13. Reference material
 
@@ -204,10 +278,12 @@ Still to do, as work lands:
 - Braun et al., "Simple and Efficient Construction of SSA Form" (2013).
 - Kernel `tools/testing/selftests/bpf`: verifier shape corpus.
 
-## 14. Open items to settle before M0
+## 14. Open items
 
-- Exact attribute and map-type surface for the first program type (XDP).
-- Target frameworks for `Nbpf.Kernel` and `Nbpf.Compiler`.
 - How the 5.15 CI kernel is built and cached (mirror the existing 5.4 setup).
-- Whether the compiler's optional kernel-verify step runs locally via the
-  existing container/QEMU harness or only in CI.
+  Before M6.
+- How P3's generated types serve both sides. DESIGN.md §6.3 makes kernel
+  pointers `KPtr<T>`, deliberately not dereferenceable, and considers `ref struct`
+  types with extension members, which can't be pointed to. BPF programs need to
+  follow kernel pointers (a CO-RE-relocated load, or a direct one from a BTF
+  pointer in fentry). Settle with DESIGN phase 5, before M10.
