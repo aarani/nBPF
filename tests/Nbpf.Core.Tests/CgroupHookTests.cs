@@ -190,14 +190,16 @@ public class CgroupHookTests
     {
         using var cgroup = TestCgroup.Create();
         using var obj = BpfObject.Load(HooksObject);
-        using var inside = cgroup.Inside(UdpSocket);
 
         using (obj.Programs["deny_post_bind"].AttachCgroup(cgroup.Path, mechanism))
         {
-            AssertDenied(() => inside.Bind(Loopback(PostBindDenied)));
+            using (var inside = cgroup.Inside(UdpSocket))
+                AssertDenied(() => inside.Bind(Loopback(PostBindDenied)));
             Assert.Equal(1ul, Hits(obj, 1));
 
-            // The kernel undid the bind, so the port is free for a socket outside.
+            // post_bind runs after the kernel has taken the port. Newer kernels give it
+            // back on a denial, but 5.4 leaves it with the denied socket until that
+            // socket closes, which is why the socket above is closed first.
             using var outside = UdpSocket();
             outside.Bind(Loopback(PostBindDenied));
         }

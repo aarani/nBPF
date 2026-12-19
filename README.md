@@ -409,7 +409,9 @@ cgroups:
   through `Auto` and the forced `BPF_PROG_ATTACH`:
   - sock_create denies `IPPROTO_RAW` sockets created in the cgroup and marks
     every other one (`SO_MARK`).
-  - post_bind4 and bind4 each deny one port.
+  - post_bind4 and bind4 each deny one port. When post_bind denies a bind, 5.4
+    keeps the port held until the denied socket closes, so the test closes it
+    before the control socket binds that port.
   - connect4 and connect6 redirect a connect to another port. connect6 skips
     where `::1` is unavailable, as in Docker without IPv6.
   - sendmsg4 redirects a datagram.

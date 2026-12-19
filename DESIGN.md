@@ -452,7 +452,9 @@ cgroup attach details, as built:
   Each takes one program type: cgroup_skb (ingress, egress), cgroup_sock
   (sock_create, post_bind4/6), cgroup_sock_addr (bind, connect, sendmsg, recvmsg,
   v4 and v6), cgroup_device and cgroup_sysctl. All of them share the attach
-  code above.
+  code above. One kernel difference the tests ran into: when post_bind denies a
+  bind, 5.4 leaves the port held by the denied socket until that socket closes,
+  while newer kernels release it immediately.
 - **Expected attach type.** A cgroup program is loaded with its hook as
   `expected_attach_type`, taken from its section name (libbpf's spellings,
   e.g. `cgroup/connect4`) or given to `BpfProgram.LoadCgroup`.
