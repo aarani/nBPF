@@ -27,8 +27,6 @@ internal static class ProgSections
     private static readonly (string Name, BpfProgType Type)[] Fixed =
     [
         ("xdp", BpfProgType.Xdp),
-        ("cgroup_skb/ingress", BpfProgType.CgroupSkb),
-        ("cgroup_skb/egress", BpfProgType.CgroupSkb),
         ("tc/ingress", BpfProgType.SchedCls),
         ("tc/egress", BpfProgType.SchedCls),
         ("tcx/ingress", BpfProgType.SchedCls),
@@ -37,6 +35,8 @@ internal static class ProgSections
         ("classifier", BpfProgType.SchedCls),
         ("uprobe", BpfProgType.Kprobe),
         ("uretprobe", BpfProgType.Kprobe),
+        // cgroup_skb/ingress, cgroup/connect4 and the rest: one per hook.
+        .. CgroupAttachment.Sections.Select(c => (c.Section, CgroupAttachment.ProgramTypeFor(c.AttachType))),
     ];
 
     internal static bool TryResolve(string sectionName, out BpfProgType type)

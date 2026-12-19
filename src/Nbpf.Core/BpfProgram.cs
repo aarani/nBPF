@@ -9,7 +9,7 @@ namespace Nbpf.Core;
 /// Tracepoint programs attach with <see cref="AttachTracepoint(PerfEventAttachMechanism)"/>,
 /// kprobe programs with <see cref="AttachKprobe(PerfEventAttachMechanism)"/> or, on user-space
 /// code, <see cref="AttachUprobe(PerfEventAttachMechanism)"/>,
-/// cgroup_skb programs with <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>,
+/// cgroup programs with <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>,
 /// tc programs with <see cref="AttachTc(string, TcAttachMechanism)"/>,
 /// fentry/fexit programs with <see cref="AttachTracing"/>,
 /// XDP programs with <see cref="AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
@@ -27,24 +27,54 @@ public sealed class BpfProgram : IDisposable
     /// for every other program.</summary>
     public TracingTarget? TracingTarget { get; }
 
-    internal BpfProgram(BpfProgHandle handle, BpfProgType type, string? sectionName = null, TracingTarget? tracingTarget = null)
+    /// <summary>For a cgroup program, the hook it was loaded for: from its section name
+    /// (e.g. <c>SEC("cgroup/connect4")</c>) or <see cref="LoadCgroup"/>. A cgroup_sock
+    /// program from <see cref="Load"/> is a sock_create one, as the kernel reads it. Null for
+    /// every other program, including other cgroup programs loaded with <see cref="Load"/>,
+    /// which may attach at any hook of their type.</summary>
+    public CgroupAttachType? CgroupAttachType { get; }
+
+    internal BpfProgram(
+        BpfProgHandle handle, BpfProgType type, string? sectionName = null,
+        TracingTarget? tracingTarget = null, CgroupAttachType? cgroupAttachType = null)
     {
         Handle = handle;
         Type = type;
         SectionName = sectionName;
         TracingTarget = tracingTarget;
+        CgroupAttachType = cgroupAttachType;
     }
 
     /// <summary>Loads a hand-assembled program. For fentry/fexit programs, which need
-    /// their target at load time, use <see cref="LoadTracing"/>.</summary>
+    /// their target at load time, use <see cref="LoadTracing"/>; for cgroup_sock_addr
+    /// programs, which need their hook, <see cref="LoadCgroup"/>.</summary>
     public static BpfProgram Load(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
     {
         if (type == BpfProgType.Tracing)
             throw new ArgumentException(
                 "Tracing programs are loaded for a specific kernel function; use LoadTracing.", nameof(type));
+        if (type == BpfProgType.CgroupSockAddr)
+            throw new ArgumentException(
+                "cgroup_sock_addr programs are loaded for a specific cgroup hook; use LoadCgroup.", nameof(type));
         var handle = BpfSyscall.LoadProgram(type, insns, license, name);
-        return new BpfProgram(handle, type);
+        // With no expected_attach_type, the kernel takes a cgroup_sock program as sock_create.
+        return new BpfProgram(handle, type,
+            cgroupAttachType: type == BpfProgType.CgroupSock ? Nbpf.Core.CgroupAttachType.InetSockCreate : null);
+    }
+
+    /// <summary>
+    /// Loads a hand-assembled cgroup program for <paramref name="attachType"/>: its program
+    /// type is the one that hook takes (<see cref="CgroupAttachment.ProgramTypeFor"/>), and
+    /// the verifier checks it for that hook, as a <c>SEC("cgroup/...")</c> object load does.
+    /// <see cref="AttachCgroup(string, CgroupAttachMechanism)"/> then attaches it there.
+    /// </summary>
+    public static BpfProgram LoadCgroup(
+        CgroupAttachType attachType, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
+    {
+        var type = CgroupAttachment.ProgramTypeFor(attachType);
+        var handle = BpfSyscall.LoadProgram(type, insns, license, name, expectedAttachType: (uint)attachType);
+        return new BpfProgram(handle, type, cgroupAttachType: attachType);
     }
 
     /// <summary>
@@ -223,30 +253,34 @@ public sealed class BpfProgram : IDisposable
         => UprobeAttachment.Attach(this, binaryPath, function: null, fileOffset, returnProbe, processId, mechanism);
 
     /// <summary>
-    /// Attaches this cgroup_skb program to the cgroup v2 directory
-    /// <paramref name="cgroupPath"/>, on the traffic its section names:
-    /// <c>SEC("cgroup_skb/ingress")</c> or <c>SEC("cgroup_skb/egress")</c>. The program
-    /// then sees the packets of every socket created by a process in that cgroup or
-    /// below it. Dispose the result to detach.
+    /// Attaches this cgroup program to the cgroup v2 directory <paramref name="cgroupPath"/>,
+    /// at the hook it was loaded for (<see cref="CgroupAttachType"/>): the one its section
+    /// names, such as <c>SEC("cgroup_skb/egress")</c> or <c>SEC("cgroup/connect4")</c>, or
+    /// the one given to <see cref="LoadCgroup"/>. It then runs for every process in that
+    /// cgroup or below it. Dispose the result to detach.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The program has no cgroup_skb section
-    /// name, e.g. it was hand-assembled; use the overload that takes the attach type.</exception>
+    /// <exception cref="InvalidOperationException">The program wasn't loaded for a cgroup
+    /// hook, e.g. it came from <see cref="Load"/>; use the overload that takes the attach type.</exception>
     public CgroupAttachment AttachCgroup(
         string cgroupPath, CgroupAttachMechanism mechanism = CgroupAttachMechanism.Auto)
     {
-        if (SectionName is null)
+        if (CgroupAttachType is not { } attachType)
             throw new InvalidOperationException(
-                "This program has no section name to take the attach type from; " +
-                "pass the attach type to AttachCgroup.");
-        return CgroupAttachment.Attach(this, cgroupPath, CgroupAttachment.ParseSection(SectionName), mechanism);
+                SectionName is null
+                    ? "This program wasn't loaded for a cgroup hook; pass the attach type to AttachCgroup."
+                    : $"Section '{SectionName}' doesn't name a cgroup hook (such as 'cgroup_skb/egress' " +
+                      "or 'cgroup/connect4'); pass the attach type to AttachCgroup.");
+        return CgroupAttachment.Attach(this, cgroupPath, attachType, mechanism);
     }
 
     /// <summary>
-    /// Attaches this cgroup_skb program to the cgroup v2 directory <paramref name="cgroupPath"/>
-    /// on <paramref name="attachType"/>. With <see cref="CgroupAttachMechanism.Auto"/> it is
-    /// a bpf_link where the kernel has cgroup links (5.7+), and BPF_PROG_ATTACH (with
-    /// BPF_F_ALLOW_MULTI, so other programs on the cgroup stay) otherwise;
-    /// <see cref="CgroupAttachment.DetachesOnProcessExit"/> says which happened.
+    /// Attaches this cgroup program to the cgroup v2 directory <paramref name="cgroupPath"/>
+    /// at <paramref name="attachType"/>, which must take this program's type. With
+    /// <see cref="CgroupAttachMechanism.Auto"/> it is a bpf_link where the kernel has cgroup
+    /// links (5.7+), and BPF_PROG_ATTACH (with BPF_F_ALLOW_MULTI, so other programs on the
+    /// cgroup stay) otherwise; <see cref="CgroupAttachment.DetachesOnProcessExit"/> says
+    /// which happened. cgroup_sock and cgroup_sock_addr programs attach only at the hook
+    /// they were loaded for.
     /// </summary>
     public CgroupAttachment AttachCgroup(
         string cgroupPath, CgroupAttachType attachType,

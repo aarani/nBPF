@@ -183,8 +183,8 @@ with memcg accounting in 5.11. If the limit can't be raised, an `EPERM` says so
 instead of blaming capabilities. Set `MemlockLimit.AutoRaise = false` first to
 manage it yourself.
 
-Phase 3 (attachment) has started. XDP, tracepoint, kprobe, uprobe, cgroup_skb,
-tc and fentry/fexit programs load and attach. XDP:
+Phase 3 (attachment) is done. XDP, tracepoint, kprobe, uprobe, cgroup (every
+hook 5.4 has), tc and fentry/fexit programs load and attach. XDP:
 
 - `BpfObject.Load` recognizes XDP programs: `SEC("xdp")` exactly, or any
   `SEC("xdp/...")`. Look-alikes such as `xdp.frags`, which needs a load flag
@@ -352,12 +352,30 @@ Uprobes:
 
 cgroups:
 
-- **Attaching:** `BpfProgram.AttachCgroup(path)` attaches a cgroup_skb program
-  to a cgroup v2 directory. The direction comes from its `SEC()` name:
-  `cgroup_skb/ingress` or `cgroup_skb/egress`. `AttachCgroup(path, attachType)`
-  names it explicitly. The program sees the traffic of every socket created by a
-  process in that cgroup or below it, and returns 1 to pass a packet or 0 to
-  drop it.
+- **Attaching:** `BpfProgram.AttachCgroup(path)` attaches a cgroup program to
+  a cgroup v2 directory, at the hook its `SEC()` name gives.
+  `AttachCgroup(path, attachType)` names the hook explicitly. The program runs
+  for every process in that cgroup or below it (for socket hooks, every socket
+  such a process created). It returns 1 to allow and 0 to deny, which the
+  caller sees as `EPERM` (cgroup_skb: a dropped packet).
+- **Hooks** (`CgroupAttachType`): every one Linux 5.4 has, with libbpf's
+  section names.
+
+  | Program type | Sections |
+  |---|---|
+  | cgroup_skb | `cgroup_skb/ingress`, `cgroup_skb/egress` |
+  | cgroup_sock | `cgroup/sock_create` (or `cgroup/sock`), `cgroup/post_bind4`, `cgroup/post_bind6` |
+  | cgroup_sock_addr | `cgroup/bind4`, `bind6`, `connect4`, `connect6`, `sendmsg4`, `sendmsg6`, `recvmsg4`, `recvmsg6` |
+  | cgroup_device | `cgroup/dev` |
+  | cgroup_sysctl | `cgroup/sysctl` |
+
+  A program is loaded with its hook as `expected_attach_type`, which
+  cgroup_sock_addr programs can't load without. `BpfProgram.LoadCgroup(hook,
+  insns)` does the same for hand-assembled programs, and `Load` refuses
+  cgroup_sock_addr. cgroup_sock and cgroup_sock_addr programs attach only at
+  the hook they were loaded for. `AttachCgroup` refuses any other hook, and any
+  program whose type the hook doesn't take. `BpfProgram.CgroupAttachType`
+  says which hook a program was loaded for.
 - **Two mechanisms**, as with XDP:
   - a **bpf_link** (`BPF_LINK_CREATE` on the cgroup's fd, 5.7+), the default
     where it exists. It goes away with the process.
@@ -385,6 +403,28 @@ cgroups:
     `BPF_PROG_ATTACH`.
   - `Auto` picks a link exactly when a forced link works.
   - `BPF_PROG_ATTACH` refuses a duplicate.
+- **Tests of the other hooks** (`CgroupHookTests`): the `cgroup-hooks.bpf.o`
+  fixture has one program per hook. Each acts only on something nothing else
+  in the suite touches, and counts exactly what it acted on. Each test runs
+  through `Auto` and the forced `BPF_PROG_ATTACH`:
+  - sock_create denies `IPPROTO_RAW` sockets created in the cgroup and marks
+    every other one (`SO_MARK`).
+  - post_bind4 and bind4 each deny one port.
+  - connect4 and connect6 redirect a connect to another port. connect6 skips
+    where `::1` is unavailable, as in Docker without IPv6.
+  - sendmsg4 redirects a datagram.
+  - recvmsg4 rewrites the source port a receiver sees.
+  - The device program denies opening `/dev/full`.
+  - The sysctl program counts reads of `kernel.domainname` and denies writes
+    to it.
+
+  Each check compares the cgroup with a control outside it, and runs again
+  after detaching. Hooks newer than 5.4 (sock_release, getpeername and
+  getsockname, the unix ones) aren't built, and neither are sockopt and
+  sock_ops programs.
+
+  Moving the process into a test cgroup moves all its threads, so both cgroup
+  test classes share one xunit collection and run one test at a time.
 
   The kernels need `CONFIG_CGROUP_BPF`. Kata's config has it, but 5.4's x86
   defconfig doesn't, so `eng/kernel/nbpf.config` now turns it on. Both kernels
@@ -459,14 +499,16 @@ fentry/fexit:
   On 6.18 the fentry tests run for real. On 5.4.302 in QEMU the probe says no,
   they skip, and the load reports "needs 5.5".
 
-Carried over from phase 2: the probes of
+Deferred, by decision: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once attachment
 and kernel BTF loading exist (`bpf_link`, TCX, `kprobe_multi`, BTF kinds,
-batch map ops), which land with that code. Extern resolution (kconfig, kfuncs)
+batch map ops). The attach code's `EINVAL` fallbacks already do their job
+without them. Also deferred: XDP on a physical NIC, since neither CI nor the
+dev container has one. Extern resolution (kconfig, kfuncs)
 from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
-`kprobe_multi` and `uprobe_multi`, USDT probes, the other cgroup program types (sock, sock_addr,
-device, sysctl), fmod_ret/LSM/iter tracing programs, XDP tested on physical
-NICs, and all of the source-generator and design-time tooling described in
+`kprobe_multi` and `uprobe_multi`, USDT probes, cgroup hooks newer than 5.4
+and the sockopt/sock_ops program types, fmod_ret/LSM/iter tracing programs,
+and all of the source-generator and design-time tooling described in
 DESIGN.md. There is no BPF program compiler here — programs are either
 hand-assembled or loaded from an already-compiled object.
 
