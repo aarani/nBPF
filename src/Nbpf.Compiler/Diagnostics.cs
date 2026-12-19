@@ -31,7 +31,7 @@ public sealed record Diagnostic(DiagnosticSeverity Severity, string Code, string
 /// <summary>
 /// The diagnostic codes. NBPF1xxx are errors found by analysing what a value is, NBPF2xxx are
 /// restrictions on the code of a program (one named rule each), and NBPF3xxx are problems
-/// with how a <c>[BpfObject]</c> class is declared.
+/// with how a <c>[BpfObject]</c> class is declared. NBPF4xxx come from the backend.
 /// </summary>
 public static class DiagnosticCodes
 {
@@ -85,6 +85,15 @@ public static class DiagnosticCodes
 
     /// <summary>A program attribute for a program type the compiler cannot compile yet.</summary>
     public const string UnsupportedProgramType = "NBPF3004";
+
+    /// <summary>Signed division or remainder, which needs ISA v4 (kernel 6.6): v3 has only unsigned.</summary>
+    public const string SignedDivision = "NBPF4001";
+
+    /// <summary>A helper the compiler has no id for yet (M7 generates the table).</summary>
+    public const string UnknownHelper = "NBPF4002";
+
+    /// <summary>Something the backend cannot lower: a map key that is not an integer, a copy too large.</summary>
+    public const string BackendLimit = "NBPF4003";
 }
 
 /// <summary>Collects diagnostics for one compilation.</summary>

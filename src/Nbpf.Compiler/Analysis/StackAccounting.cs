@@ -41,7 +41,8 @@ public static class StackAccounting
         }
     }
 
-    private static void Frame(IrFunction function)
+    /// <summary>Computes the IR-level frame of one function (slots and map scratch).</summary>
+    public static void Frame(IrFunction function)
     {
         var slots = function.Slots.Sum(s => RoundUp(s.Size));
         var scratch = 0;

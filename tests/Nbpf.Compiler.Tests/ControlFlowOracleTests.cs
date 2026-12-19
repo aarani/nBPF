@@ -19,6 +19,7 @@ public class ControlFlowOracleTests
     private static readonly HashSet<string> SmallArguments =
     [
         "SumTo", "Nested", "Collatz", "Switch", "EarlyExits", "WhileTrue", "Calls", "AddressTaken",
+        "CallsInLoop", "Fibonacci", "SwapLoop",
     ];
 
     private static readonly string[] FunctionNames =
@@ -85,7 +86,7 @@ public class ControlFlowOracleTests
     public void Every_ControlFlow_function_is_covered()
     {
         // A new fixture function must be run by the theory above, not silently skipped.
-        Assert.True(FunctionNames.Length >= 18, string.Join(", ", FunctionNames));
+        Assert.True(FunctionNames.Length >= 24, string.Join(", ", FunctionNames));
     }
 
     [Fact]

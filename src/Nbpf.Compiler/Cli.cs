@@ -1,3 +1,4 @@
+using Nbpf.Compiler.Backend;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
@@ -15,6 +16,9 @@ internal static class Cli
               Compile every [BpfObject] class in the assembly to IR and print it, with the
               pointer kind of every pointer. Errors are reported as file(line,col): error
               NBPFnnnn: message, and the exit code is 1 if there were any.
+          asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines]
+              Compile every [BpfObject] class all the way to BPF instructions and print them in
+              llvm-objdump style, with --lines the C# line of each. Errors as for ir.
           dump <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--no-il]
               Print the assembly's types, members and attributes, and each method's IL
               with its source lines. Referenced assemblies are looked for next to the
@@ -35,6 +39,7 @@ internal static class Cli
         {
             "dump" => Dump(args[1..], output, error),
             "ir" => Ir(args[1..], output, error),
+            "asm" => Ir(args[1..], output, error, assembly: true),
             _ => Fail(error, $"unknown command '{args[0]}'"),
         };
     }
@@ -95,12 +100,13 @@ internal static class Cli
         }
     }
 
-    private static int Ir(string[] args, TextWriter output, TextWriter error)
+    private static int Ir(string[] args, TextWriter output, TextWriter error, bool assembly = false)
     {
         string? assemblyPath = null;
         string? typeFilter = null;
         string? methodFilter = null;
         var references = new List<string>();
+        var withLines = false;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -117,11 +123,14 @@ internal static class Cli
                     else
                         methodFilter = value;
                     break;
+                case "--lines" when assembly:
+                    withLines = true;
+                    break;
                 case var flag when flag.StartsWith('-'):
                     return Fail(error, $"unknown option '{flag}'");
                 default:
                     if (assemblyPath is not null)
-                        return Fail(error, "ir takes one assembly");
+                        return Fail(error, "ir and asm take one assembly");
                     assemblyPath = args[i];
                     break;
             }
@@ -136,12 +145,31 @@ internal static class Cli
             foreach (var directory in references)
                 set.AddSearchDirectory(directory);
 
-            var assembly = set.Open(assemblyPath);
+            var loaded = set.Open(assemblyPath);
             var diagnostics = new DiagnosticBag();
             var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
-            foreach (var model in ObjectModelReader.Read(assembly, diagnostics, wanted))
+            foreach (var model in ObjectModelReader.Read(loaded, diagnostics, wanted))
             {
                 var module = new IlToIr(model, diagnostics).BuildModule();
+                if (assembly)
+                {
+                    // Only objects the front end accepted are lowered: its errors are reported as they are.
+                    var compiled = diagnostics.HasErrors ? null : BackendCompiler.Compile(module, diagnostics);
+                    output.WriteLine($"object {model.Name}");
+                    foreach (var function in compiled?.Functions ?? [])
+                    {
+                        if (methodFilter is null || function.Source.Method.Name.Contains(methodFilter, StringComparison.OrdinalIgnoreCase))
+                        {
+                            output.WriteLine();
+                            output.Write(Disassembler.Format(function, withLines));
+                            foreach (var reloc in function.Relocations)
+                                output.WriteLine($"        ; {reloc}");
+                        }
+                    }
+
+                    continue;
+                }
+
                 if (methodFilter is not null)
                     module.Functions.RemoveAll(fn => !fn.Method.Name.Contains(methodFilter, StringComparison.OrdinalIgnoreCase));
                 IrPrinter.Print(module, output);

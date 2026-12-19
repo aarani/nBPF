@@ -42,10 +42,11 @@ already work, and XDP on a physical NIC, which neither CI nor the dev
 container has. Everything past phase 3 is still design. A compiler from a
 restricted subset of C# straight to BPF is planned as a parallel track
 ([§11.1](#111-parallel-track-compiling-c-to-bpf), detail in
-[COMPILER.md](COMPILER.md)); only its milestones M0 to M3 exist: the `Nbpf.Kernel`
+[COMPILER.md](COMPILER.md)); only its milestones M0 to M4 exist: the `Nbpf.Kernel`
 authoring surface, the first fixture with its clang oracle, `Nbpf.Compiler`'s IL
 reader with a `dump` command, its SSA front end with pointer-kind analysis and the
-null-check diagnostic, and the restriction checker with stack accounting (no BPF output yet). See the README for what actually works today.
+null-check diagnostic, the restriction checker with stack accounting, and the backend that
+compiles to BPF instructions (no object file yet, so nothing loads them). See the README for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime
 loader), Linux 5.15+ (programs compiled from C#, planned).
 
@@ -962,11 +963,12 @@ of [§11.1](#111-parallel-track-compiling-c-to-bpf).
 
 ### 11.1 Parallel track: compiling C# to BPF
 
-Planned; milestones M0 to M3 are built (the authoring surface, the first fixture
+Planned; milestones M0 to M4 are built (the authoring surface, the first fixture
 with its clang oracle, the IL reader with its `dump` command, the front end that
 compiles programs to SSA IR, tracks what each pointer points into, and rejects an
 unchecked map-value dereference at the C# line, and the restriction checker that reports
-every construct BPF cannot express as a named rule, plus the stack accounting). There is no BPF output yet. The full plan is
+every construct BPF cannot express as a named rule, plus the stack accounting, and the backend: instruction selection, register allocation with spills,
+frame layout, and a disassembler). It produces BPF instructions, not yet an object file. The full plan is
 [COMPILER.md](COMPILER.md), and this is its summary. Until phase 3 this was out of scope until after phase 8 (it sat in
 §13). That decision changed: it is now a track of its own.
 

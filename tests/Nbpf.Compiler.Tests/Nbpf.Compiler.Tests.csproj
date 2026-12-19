@@ -12,6 +12,9 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Machine/objdump-forms.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
     <ProjectReference Include="../../src/Nbpf.Compiler/Nbpf.Compiler.csproj" />
     <ProjectReference Include="../../src/Nbpf.Elf/Nbpf.Elf.csproj" />

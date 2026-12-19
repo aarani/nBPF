@@ -1,0 +1,637 @@
+using Nbpf.Compiler.Frontend;
+using Nbpf.Compiler.Ir;
+
+namespace Nbpf.Compiler.Backend;
+
+internal sealed partial class Selector
+{
+    private const int MaxPacketOffset = 0xFFFF;
+
+    /// <summary>Helper ids for the helpers the surface declares so far; milestone M7 generates the full table.</summary>
+    private static readonly Dictionary<string, int> HelperIds = new()
+    {
+        ["bpf_map_lookup_elem"] = 1,
+        ["bpf_map_update_elem"] = 2,
+        ["bpf_map_delete_elem"] = 3,
+        ["bpf_ktime_get_ns"] = 5,
+        ["bpf_get_current_pid_tgid"] = 14,
+    };
+
+    private void Select(IrInst inst, IrBlock block)
+    {
+        switch (inst.Op)
+        {
+            case Op.Param or Op.Phi or Op.MapRef:
+                break;
+            case Op.Undef or Op.Refine or Op.MapValueRef:
+                RegsOf(inst);
+                break;
+            case Op.Const:
+                MovImm(Reg(inst), inst.Imm, Is32(inst));
+                break;
+            case Op.Binary:
+                SelectBinary(inst);
+                break;
+            case Op.Unary:
+                SelectUnary(inst);
+                break;
+            case Op.Convert:
+                SelectConvert(inst);
+                break;
+            case Op.Compare:
+                if (!_fusedCompares.Contains(inst))
+                    SelectCompareValue(inst);
+                break;
+            case Op.Bswap:
+                var swapped = Reg(inst);
+                Mov(swapped, Reg(inst.Operands[0]), true);
+                Emit((byte)(Isa.ALU | Isa.END | Isa.X), swapped, imm: (int)inst.Imm);
+                break;
+            case Op.StackAddr:
+                var address = Reg(inst);
+                Mov(address, Reg10, false);
+                var frame = _m.SlotOffsets[(IrSlot)inst.Aux!] + (int)inst.Imm;
+                if (frame != 0)
+                    AluImm(Isa.ADD, address, frame, false);
+                break;
+            case Op.GlobalAddr:
+                Add(new MInst { Kind = MKind.Insn, Opcode = Isa.LdImm64, Dst = Reg(inst), RelocKind = RelocKind.GlobalData, RelocTarget = inst.Aux });
+                break;
+            case Op.Load:
+                SelectLoad(inst);
+                break;
+            case Op.Store:
+                SelectStore(inst);
+                break;
+            case Op.MemZero:
+                SelectMemZero(inst);
+                break;
+            case Op.PacketOf:
+                var data = RegsOf(inst);
+                Emit(Isa.Load(4), data[0], Reg(inst.Operands[0]), 0); // xdp_md.data
+                Emit(Isa.Load(4), data[1], Reg(inst.Operands[0]), 4); // xdp_md.data_end
+                break;
+            case Op.PacketHas or Op.PacketTryRead:
+                SelectPacketCheck(inst, block);
+                break;
+            case Op.PacketRefAt:
+                var cursor = RegsOf(inst.Operands[0]);
+                var at = Reg(inst);
+                if (TryImm(inst.Operands[1], out var constant))
+                {
+                    Mov(at, cursor[0], false);
+                    if (constant != 0)
+                        AluImm(Isa.ADD, at, constant, false);
+                }
+                else
+                {
+                    var wide = _m.NewVirtual();
+                    Mov(wide, Reg(inst.Operands[1]), true);
+                    Mov(at, cursor[0], false);
+                    AluReg(Isa.ADD, at, wide, false);
+                }
+
+                break;
+            case Op.MapLookup:
+                SelectMapCall(inst, helper: 1, withValue: false);
+                break;
+            case Op.MapUpdate:
+                SelectMapCall(inst, helper: 2, withValue: true);
+                break;
+            case Op.MapDelete:
+                SelectMapCall(inst, helper: 3, withValue: false);
+                break;
+            case Op.AtomicAdd:
+                SelectAtomic(inst);
+                break;
+            case Op.CallHelper:
+                SelectHelperCall(inst);
+                break;
+            case Op.Call:
+                SelectCall(inst);
+                break;
+            case Op.Jump:
+                EmitPhiCopies(block, inst.Targets[0], OccurrenceOf(inst, 0));
+                JumpToBlock(Isa.Jmp(Isa.JA, Isa.K, false), _blocks[inst.Targets[0]]);
+                break;
+            case Op.Branch:
+                SelectBranch(inst, block);
+                break;
+            case Op.Switch:
+                var selector = Reg(inst.Operands[0]);
+                for (var i = 0; i < inst.Targets.Count - 1; i++)
+                    JumpToBlock(Isa.Jmp(Isa.JEQ, Isa.K, true), EdgeTarget(block, inst.Targets[i], OccurrenceOf(inst, i)), selector, imm: i);
+                JumpToBlock(Isa.Jmp(Isa.JA, Isa.K, false), EdgeTarget(block, inst.Targets[^1], OccurrenceOf(inst, inst.Targets.Count - 1)));
+                break;
+            case Op.Return:
+                var returned = inst.Operands.Count > 0 ? inst.Operands[0] : null;
+                var hasImm = returned is not null && TryImm(returned, out _);
+                Add(new MInst
+                {
+                    Kind = MKind.Return,
+                    Src = returned is null || hasImm ? MFunction.NoReg : Reg(returned),
+                    Imm = hasImm && TryImm(returned!, out var immediate) ? immediate : 0,
+                    Is32Return = returned is not null && Is32(returned),
+                });
+                break;
+            case Op.Unreachable:
+                Add(new MInst { Kind = MKind.Return, Src = MFunction.NoReg });
+                break;
+            default:
+                Fail(DiagnosticCodes.BackendLimit, $"the backend cannot lower the IR operation {inst.Op}.");
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------------ arithmetic
+
+    /// <summary>
+    /// <c>dst = value</c>. A register copied as the left side of a 32-bit operation needs no zero-extension:
+    /// the 32-bit ALU instruction that follows clears the upper half itself. A conversion, which exists to
+    /// clear it, asks for the 32-bit move.
+    /// </summary>
+    private void LoadOperand(int dst, IrInst value, bool is32, bool zeroExtend = true)
+    {
+        if (value.Op == Op.Const)
+            MovImm(dst, value.Imm, is32);
+        else
+            Mov(dst, Reg(value), is32 && zeroExtend);
+    }
+
+    private void SelectBinary(IrInst inst)
+    {
+        var is32 = Is32(inst);
+        if (inst.BinOp is BinOp.SDiv or BinOp.SRem)
+        {
+            Fail(DiagnosticCodes.SignedDivision,
+                "signed division and remainder need ISA v4 (kernel 6.6): eBPF v3 can only divide unsigned values. Divide unsigned operands (cast to uint or ulong), or compile for v4.");
+            return;
+        }
+
+        var op = inst.BinOp switch
+        {
+            BinOp.Add => Isa.ADD,
+            BinOp.Sub => Isa.SUB,
+            BinOp.Mul => Isa.MUL,
+            BinOp.UDiv => Isa.DIV,
+            BinOp.URem => Isa.MOD,
+            BinOp.And => Isa.AND,
+            BinOp.Or => Isa.OR,
+            BinOp.Xor => Isa.XOR,
+            BinOp.Shl => Isa.LSH,
+            BinOp.SShr => Isa.ARSH,
+            _ => Isa.RSH,
+        };
+
+        var (a, b) = (inst.Operands[0], inst.Operands[1]);
+        if (op is Isa.ADD or Isa.MUL or Isa.AND or Isa.OR or Isa.XOR && a.Op == Op.Const && b.Op != Op.Const)
+            (a, b) = (b, a);
+
+        var dst = Reg(inst);
+        LoadOperand(dst, a, is32, zeroExtend: false);
+        if (TryImm(b, out var imm))
+        {
+            if (op is Isa.LSH or Isa.RSH or Isa.ARSH)
+                imm &= is32 ? 31 : 63;
+            AluImm(op, dst, imm, is32);
+        }
+        else
+        {
+            AluReg(op, dst, Reg(b), is32);
+        }
+    }
+
+    private void SelectUnary(IrInst inst)
+    {
+        var is32 = Is32(inst);
+        var dst = Reg(inst);
+        LoadOperand(dst, inst.Operands[0], is32, zeroExtend: false);
+        if (inst.UnOp == UnOp.Neg)
+            Emit(is32 ? Isa.Alu32(Isa.NEG, Isa.K) : Isa.Alu64(Isa.NEG, Isa.K), dst);
+        else
+            AluImm(Isa.XOR, dst, -1, is32);
+    }
+
+    private void SelectConvert(IrInst inst)
+    {
+        var dst = Reg(inst);
+        var source = inst.Operands[0];
+        if (source.Op == Op.Const)
+        {
+            // The conversion of a constant is a constant (C# widens `1` to `1L` this way).
+            var value = source.Imm;
+            MovImm(dst, inst.ConvKind switch
+            {
+                ConvKind.ToI32 => (int)value,
+                ConvKind.SExt64 => (int)value,
+                ConvKind.ZExt64 => (uint)value,
+                ConvKind.SExt8 => (sbyte)value,
+                ConvKind.SExt16 => (short)value,
+                ConvKind.ZExt8 => (byte)value,
+                _ => (ushort)value,
+            }, Is32(inst));
+            return;
+        }
+
+        switch (inst.ConvKind)
+        {
+            case ConvKind.ToI32 or ConvKind.ZExt64:
+                LoadOperand(dst, source, true);
+                break;
+            case ConvKind.SExt64:
+                LoadOperand(dst, source, true);
+                AluImm(Isa.LSH, dst, 32, false);
+                AluImm(Isa.ARSH, dst, 32, false);
+                break;
+            case ConvKind.SExt8 or ConvKind.SExt16:
+                var bits = inst.ConvKind == ConvKind.SExt8 ? 24 : 16;
+                LoadOperand(dst, source, true);
+                AluImm(Isa.LSH, dst, bits, true);
+                AluImm(Isa.ARSH, dst, bits, true);
+                break;
+            default:
+                LoadOperand(dst, source, true);
+                AluImm(Isa.AND, dst, inst.ConvKind == ConvKind.ZExt8 ? 0xFF : 0xFFFF, true);
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------------ comparisons and branches
+
+    private static byte JumpFor(CmpOp op) => op switch
+    {
+        CmpOp.Eq => Isa.JEQ,
+        CmpOp.Ne => Isa.JNE,
+        CmpOp.Slt => Isa.JSLT,
+        CmpOp.Sle => Isa.JSLE,
+        CmpOp.Sgt => Isa.JSGT,
+        CmpOp.Sge => Isa.JSGE,
+        CmpOp.Ult => Isa.JLT,
+        CmpOp.Ule => Isa.JLE,
+        CmpOp.Ugt => Isa.JGT,
+        _ => Isa.JGE,
+    };
+
+    /// <summary>A conditional jump on <paramref name="compare"/>: to a block, or to a label in this one.</summary>
+    private void EmitCompareJump(IrInst compare, MBlock? block, int label)
+    {
+        var (a, b) = (compare.Operands[0], compare.Operands[1]);
+        var jump = JumpFor(compare.CmpOp);
+        if (a.Op == Op.Const && b.Op != Op.Const)
+        {
+            (a, b) = (b, a);
+            jump = Isa.Swap(jump);
+        }
+
+        var is32 = Is32(a) && Is32(b);
+        MInst inst;
+        if (TryImm(b, out var imm))
+            inst = Emit(Isa.Jmp(jump, Isa.K, is32), Reg(a), imm: imm);
+        else
+            inst = Emit(Isa.Jmp(jump, Isa.X, is32), Reg(a), Reg(b));
+
+        inst.Target = block;
+        inst.LabelId = label;
+    }
+
+    private void SelectCompareValue(IrInst compare)
+    {
+        var dst = Reg(compare);
+        var done = NewLabel();
+        MovImm(dst, 1, true);
+        EmitCompareJump(compare, null, done);
+        MovImm(dst, 0, true);
+        Label(done);
+    }
+
+    private void SelectBranch(IrInst inst, IrBlock block)
+    {
+        if (_branchesDone.Contains(inst))
+            return; // the packet check before it already jumped to both targets
+
+        var condition = inst.Operands[0];
+        var whenTrue = EdgeTarget(block, inst.Targets[0], OccurrenceOf(inst, 0));
+        var whenFalse = EdgeTarget(block, inst.Targets[1], OccurrenceOf(inst, 1));
+        if (_fusedCompares.Contains(condition))
+            EmitCompareJump(condition, whenTrue, -1);
+        else
+            JumpToBlock(Isa.Jmp(Isa.JNE, Isa.K, Is32(condition)), whenTrue, Reg(condition), imm: 0);
+        JumpToBlock(Isa.Jmp(Isa.JA, Isa.K, false), whenFalse);
+    }
+
+    // ------------------------------------------------------------------ memory
+
+    private static int SizeOf(MemType type) => type switch
+    {
+        MemType.U8 or MemType.S8 => 1,
+        MemType.U16 or MemType.S16 => 2,
+        MemType.U32 or MemType.S32 => 4,
+        _ => 8,
+    };
+
+    /// <summary>Folds constant offsets and stack addresses into one base register and offset.</summary>
+    private (int Base, long Off) Fold(IrInst pointer, long extra)
+    {
+        switch (pointer.Op)
+        {
+            case Op.StackAddr:
+                return (Reg10, _m.SlotOffsets[(IrSlot)pointer.Aux!] + pointer.Imm + extra);
+            case Op.Refine or Op.MapValueRef:
+                return Fold(pointer.Operands[0], extra);
+            case Op.Binary when pointer.Shape == IrShape.Ptr && pointer.BinOp is BinOp.Add or BinOp.Sub
+                                && pointer.Operands[1].Op == Op.Const:
+                var step = pointer.BinOp == BinOp.Add ? pointer.Operands[1].Imm : -pointer.Operands[1].Imm;
+                return Fold(pointer.Operands[0], extra + step);
+            default:
+                return (Reg(pointer), extra);
+        }
+    }
+
+    /// <summary>An address a load or store can use: the offset must fit 16 bits, or the base absorbs it.</summary>
+    private (int Base, int Off) Address(IrInst pointer, long extra)
+    {
+        var (baseReg, offset) = Fold(pointer, extra);
+        if (offset is >= short.MinValue and <= short.MaxValue)
+            return (baseReg, (int)offset);
+
+        var wide = _m.NewVirtual();
+        Mov(wide, baseReg, false);
+        MovImmAdd(wide, offset);
+        return (wide, 0);
+    }
+
+    private void MovImmAdd(int reg, long value)
+    {
+        if (value is >= int.MinValue and <= int.MaxValue)
+        {
+            AluImm(Isa.ADD, reg, (int)value, false);
+            return;
+        }
+
+        var temp = _m.NewVirtual();
+        MovImm(temp, value, false);
+        AluReg(Isa.ADD, reg, temp, false);
+    }
+
+    /// <summary>
+    /// The verifier requires stack accesses to be aligned to their size. Struct fields at odd offsets are
+    /// therefore read as smaller aligned pieces, whenever the base may be the stack.
+    /// </summary>
+    private bool StrictAlignment(IrInst pointer, int baseReg) =>
+        baseReg == Reg10 || pointer.Kind is PtrKind.Stack or PtrKind.Mixed;
+
+    private void LoadSized(int dst, int baseReg, int off, int size, bool strict)
+    {
+        if (!strict || off % size == 0)
+        {
+            Emit(Isa.Load(size), dst, baseReg, off);
+            return;
+        }
+
+        var half = size / 2;
+        var high = _m.NewVirtual();
+        LoadSized(dst, baseReg, off, half, true);
+        LoadSized(high, baseReg, off + half, half, true);
+        AluImm(Isa.LSH, high, half * 8, size <= 4);
+        AluReg(Isa.OR, dst, high, size <= 4);
+    }
+
+    private void StoreSized(int baseReg, int off, int src, int size, bool strict)
+    {
+        if (!strict || off % size == 0)
+        {
+            Emit(Isa.Store(size), baseReg, src, off);
+            return;
+        }
+
+        var half = size / 2;
+        var high = _m.NewVirtual();
+        Mov(high, src, size <= 4);
+        AluImm(Isa.RSH, high, half * 8, size <= 4);
+        StoreSized(baseReg, off, src, half, true);
+        StoreSized(baseReg, off + half, high, half, true);
+    }
+
+    private void SelectLoad(IrInst inst)
+    {
+        var pointer = inst.Operands[0];
+        var size = SizeOf(inst.MemType);
+        var (baseReg, off) = Address(pointer, inst.Imm);
+        var dst = Reg(inst);
+        LoadSized(dst, baseReg, off, size, StrictAlignment(pointer, baseReg));
+        if (inst.MemType is MemType.S8 or MemType.S16)
+        {
+            var bits = inst.MemType == MemType.S8 ? 24 : 16;
+            AluImm(Isa.LSH, dst, bits, true);
+            AluImm(Isa.ARSH, dst, bits, true);
+        }
+    }
+
+    private void SelectStore(IrInst inst)
+    {
+        var pointer = inst.Operands[0];
+        var value = inst.Operands[1];
+        var size = SizeOf(inst.MemType);
+        var (baseReg, off) = Address(pointer, inst.Imm);
+        var strict = StrictAlignment(pointer, baseReg);
+        if (TryImm(value, out var imm) && (!strict || off % size == 0))
+            Emit(Isa.StoreImm(size), baseReg, off: off, imm: imm);
+        else
+            StoreSized(baseReg, off, Reg(value), size, strict);
+    }
+
+    private void SelectMemZero(IrInst inst)
+    {
+        var (baseReg, off) = Address(inst.Operands[0], 0);
+        var remaining = (int)inst.Imm;
+        for (var at = 0; remaining > 0;)
+        {
+            var chunk = remaining >= 8 ? 8 : remaining >= 4 ? 4 : remaining >= 2 ? 2 : 1;
+            Emit(Isa.StoreImm(chunk), baseReg, off: off + at, imm: 0);
+            at += chunk;
+            remaining -= chunk;
+        }
+    }
+
+    private void SelectAtomic(IrInst inst)
+    {
+        var pointer = inst.Operands[0];
+        var size = SizeOf(inst.MemType);
+        var (baseReg, off) = Address(pointer, 0);
+        var value = _m.NewVirtual();
+        LoadOperand(value, inst.Operands[1], size == 4);
+        var fetch = inst.Imm == 1;
+        Emit(Isa.Atomic(size), baseReg, value, off, fetch ? Isa.AtomicAdd | Isa.AtomicFetch : Isa.AtomicAdd);
+        if (fetch)
+            Mov(Reg(inst), value, size == 4);
+    }
+
+    // ------------------------------------------------------------------ packets
+
+    private void SelectPacketCheck(IrInst inst, IrBlock block)
+    {
+        var cursor = RegsOf(inst.Operands[0]);
+        var offset = inst.Operands[1];
+        var size = (int)inst.Imm;
+        var fail = NewLabel();
+        var done = NewLabel();
+        var pointer = _m.NewVirtual();
+
+        // When only the next branch looks at the result, fail jumps straight to its false target.
+        MBlock? failBlock = null, successBlock = null;
+        if (_fusedChecks.TryGetValue(inst, out var branch))
+        {
+            successBlock = EdgeTarget(block, branch.Targets[0], OccurrenceOf(branch, 0));
+            failBlock = EdgeTarget(block, branch.Targets[1], OccurrenceOf(branch, 1));
+            _branchesDone.Add(branch);
+        }
+
+        void FailJump(byte opcode, int dst, int src = MFunction.NoReg, int imm = 0)
+        {
+            if (failBlock is not null)
+                JumpToBlock(opcode, failBlock, dst, src, imm);
+            else
+                JumpToLabel(opcode, fail, dst, src, imm);
+        }
+
+        if (TryImm(offset, out var constant) && constant is >= 0 and <= MaxPacketOffset)
+        {
+            Mov(pointer, cursor[0], false);
+            if (constant != 0)
+                AluImm(Isa.ADD, pointer, constant, false);
+        }
+        else
+        {
+            // The verifier rejects packet arithmetic with an unbounded register, so bound it first,
+            // as an unsigned compare (a negative offset becomes huge and fails too).
+            var variable = Reg(offset);
+            FailJump(Isa.Jmp(Isa.JGT, Isa.K, true), variable, imm: MaxPacketOffset);
+            var wide = _m.NewVirtual();
+            Mov(wide, variable, true);
+            Mov(pointer, cursor[0], false);
+            AluReg(Isa.ADD, pointer, wide, false);
+        }
+
+        // The check the verifier understands: the packet pointer plus the size, against data_end.
+        var limit = _m.NewVirtual();
+        Mov(limit, pointer, false);
+        AluImm(Isa.ADD, limit, size, false);
+        FailJump(Isa.Jmp(Isa.JGT, Isa.X, false), limit, cursor[1]);
+
+        if (inst.Op == Op.PacketTryRead)
+            CopyFromPacket(pointer, inst.Operands[2], size);
+
+        if (successBlock is not null)
+        {
+            JumpToBlock(Isa.Jmp(Isa.JA, Isa.K, false), successBlock);
+            return;
+        }
+
+        var result = Reg(inst);
+        MovImm(result, 1, true);
+        JumpToLabel(Isa.Jmp(Isa.JA, Isa.K, false), done);
+        Label(fail);
+        MovImm(result, 0, true);
+        Label(done);
+    }
+
+    private void CopyFromPacket(int source, IrInst destination, int size)
+    {
+        var (baseReg, off) = Address(destination, 0);
+        for (var at = 0; at < size;)
+        {
+            var left = size - at;
+            var chunk = left >= 8 ? 8 : left >= 4 ? 4 : left >= 2 ? 2 : 1;
+            var temp = _m.NewVirtual();
+            Emit(Isa.Load(chunk), temp, source, at);
+            Emit(Isa.Store(chunk), baseReg, temp, off + at);
+            at += chunk;
+        }
+    }
+
+    // ------------------------------------------------------------------ maps, helpers and calls
+
+    private int KeySize(MapInfo map)
+    {
+        var size = TypeLayouts.Of(map.Key, out _)?.Size ?? 0;
+        if (size is not (1 or 2 or 4 or 8))
+        {
+            Fail(DiagnosticCodes.BackendLimit, $"map '{map.Name}' has a key of type '{map.Key}'; the backend supports 1, 2, 4 and 8 byte integer keys so far.");
+            return 8;
+        }
+
+        return size;
+    }
+
+    private ArgSource ArgFor(IrInst value)
+    {
+        if (value.Op == Op.MapRef)
+            return ArgSource.Map((MapInfo)value.Aux!);
+        if (TryImm(value, out var imm))
+            return ArgSource.Constant(imm);
+        if (value.Shape == IrShape.Ptr && Fold(value, 0) is (Reg10, var frame) && frame is >= int.MinValue and <= int.MaxValue)
+            return ArgSource.Frame((int)frame);
+        return ArgSource.Register(Reg(value));
+    }
+
+    private IEnumerable<ArgSource> ArgsFor(IrInst value) =>
+        value.Shape == IrShape.Packet ? RegsOf(value).Select(ArgSource.Register) : [ArgFor(value)];
+
+    private void SelectMapCall(IrInst inst, int helper, bool withValue)
+    {
+        var map = (MapInfo)(inst.Operands[0].Aux ?? inst.Aux)!;
+        var keySize = KeySize(map);
+        var key = inst.Operands[1];
+        var keyAt = _m.ScratchOffset;
+        if (TryImm(key, out var imm))
+            Emit(Isa.StoreImm(keySize), Reg10, off: keyAt, imm: imm);
+        else
+            Emit(Isa.Store(keySize), Reg10, Reg(key), keyAt);
+
+        var call = new MInst { Kind = MKind.Call, HelperId = helper };
+        call.Args.Add(ArgSource.Map(map));
+        call.Args.Add(ArgSource.Frame(keyAt));
+        if (withValue)
+        {
+            call.Args.Add(ArgFor(inst.Operands[2]));
+            call.Args.Add(ArgSource.Constant(0)); // BPF_ANY
+        }
+
+        Add(call);
+        if (inst.Shape != IrShape.Void)
+            Mov(Reg(inst), 0, false);
+    }
+
+    private void SelectHelperCall(IrInst inst)
+    {
+        var name = (string)inst.Aux!;
+        if (!HelperIds.TryGetValue(name, out var id))
+        {
+            Fail(DiagnosticCodes.UnknownHelper, $"the compiler does not know the helper '{name}' yet; the full helper table arrives with milestone M7.");
+            return;
+        }
+
+        var call = new MInst { Kind = MKind.Call, HelperId = id };
+        foreach (var argument in inst.Operands)
+            call.Args.AddRange(ArgsFor(argument));
+        Add(call);
+        if (inst.Shape != IrShape.Void)
+            Mov(Reg(inst), 0, false);
+    }
+
+    private void SelectCall(IrInst inst)
+    {
+        var call = new MInst { Kind = MKind.Call, RelocKind = RelocKind.Call, RelocTarget = inst.Aux };
+        foreach (var argument in inst.Operands)
+            call.Args.AddRange(ArgsFor(argument));
+        if (call.Args.Count > 5)
+        {
+            Fail(DiagnosticCodes.BackendLimit, $"the call passes {call.Args.Count} register arguments; BPF passes at most 5.");
+            return;
+        }
+
+        Add(call);
+        if (inst.Shape != IrShape.Void)
+            Mov(Reg(inst), 0, false);
+    }
+}
