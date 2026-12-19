@@ -8,11 +8,13 @@ for Go.
 The long-term goal is a compile-time, type-provider-style surface generated
 from kernel BTF, so map names, program names, tracepoints, and event struct
 layouts are all real C# types instead of strings. See [DESIGN.md](DESIGN.md)
-for the full plan, rationale, and phasing.
+for the full plan, rationale, and phasing. A compiler from a restricted subset of
+C# straight to BPF, with no clang, is planned as a parallel track; see
+[COMPILER.md](COMPILER.md).
 
-> **Status:** early. Phases 0 and 1 are done — see
-> [Current status](#current-status) below. Everything past that is design,
-> not code.
+> **Status:** early. Phases 0–3 are done — see
+> [Current status](#current-status) below. Everything past that, the C#
+> compiler included, is design, not code.
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -28,7 +30,9 @@ for the full plan, rationale, and phasing.
 ## Requirements
 
 - .NET 10 SDK
-- Linux 5.4+ at runtime (the loader talks to the kernel via `bpf(2)`)
+- Linux 5.4+ at runtime (the loader talks to the kernel via `bpf(2)`).
+  Programs compiled from C#, once the planned compiler exists, will need 5.15+;
+  the loader's own floor stays at 5.4.
 - `CAP_BPF`/`CAP_SYS_ADMIN` (and `CAP_PERFMON` on 5.8+) to load and run
   programs
 
@@ -525,8 +529,12 @@ from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet sta
 `kprobe_multi` and `uprobe_multi`, USDT probes, cgroup hooks newer than 5.4
 and the sockopt/sock_ops program types, fmod_ret/LSM/iter tracing programs,
 and all of the source-generator and design-time tooling described in
-DESIGN.md. There is no BPF program compiler here — programs are either
-hand-assembled or loaded from an already-compiled object.
+DESIGN.md. There is no BPF program compiler here yet — programs are either
+hand-assembled or loaded from an already-compiled object. A C# → BPF compiler
+(`Nbpf.Kernel` and `Nbpf.Compiler`) is planned as a parallel track alongside
+phase 4 and later, in [COMPILER.md](COMPILER.md) and
+[DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf); none of it
+exists yet.
 
 ## Building
 

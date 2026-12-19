@@ -39,9 +39,13 @@ extern steps of §4.4 are unscheduled. Phase 3 is done, and these attach targets
 That completes phase 3. Two items were deferred on purpose: the attach-related
 probes of §4.5 (`bpf_link`, TCX, `kprobe_multi`), whose `EINVAL` fallbacks
 already work, and XDP on a physical NIC, which neither CI nor the dev
-container has. Everything past phase 3 is still design. See the README for
-what actually works today.
-**Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime).
+container has. Everything past phase 3 is still design. A compiler from a
+restricted subset of C# straight to BPF is planned as a parallel track
+([§11.1](#111-parallel-track-compiling-c-to-bpf), detail in
+[COMPILER.md](COMPILER.md)); none of it is built. See the README for what
+actually works today.
+**Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime
+loader), Linux 5.15+ (programs compiled from C#, planned).
 
 ---
 
@@ -74,6 +78,7 @@ what actually works today.
 - [9. Deployment and privileges](#9-deployment-and-privileges)
 - [10. Package layout](#10-package-layout)
 - [11. Phasing](#11-phasing)
+  - [11.1 Parallel track: compiling C# to BPF](#111-parallel-track-compiling-c-to-bpf)
 - [12. Risks](#12-risks)
 - [13. Out of scope (for now)](#13-out-of-scope-for-now)
 - [Appendix A: prior art](#appendix-a-prior-art)
@@ -94,10 +99,13 @@ what actually works today.
 - **Errors move left.** Verifier rejections should surface as IDE squiggles, not as
   an `errno` at 3am.
 - **Trim- and AOT-clean throughout.** No reflection, no dynamic codegen.
+- **BPF programs in C# too, on a parallel track.** A restricted subset compiled
+  straight from IL to a BPF object, with no clang
+  ([§11.1](#111-parallel-track-compiling-c-to-bpf)). The loader and the C path
+  don't depend on it. This used to be a non-goal; the plan changed after phase 3.
 
 ### Non-goals
 
-- Writing the BPF program itself in C# (see [§13](#13-out-of-scope-for-now)).
 - Windows support in v1 (but see the note in [§12](#12-risks) — keep the door open).
 - Being a general-purpose ELF or BTF library. These are internal components with a
   public surface only where the toolchain needs one.
@@ -607,7 +615,9 @@ Two techniques partially recover it, and both are load-bearing in this design:
 
 Four provided surfaces follow. Note that the weakest one is the most obvious one —
 "provide all of vmlinux" — because kernel struct field access happens in the **C**
-program, not in C#.
+program, not in C#. (Programs written in C# through the compiler track of
+[§11.1](#111-parallel-track-compiling-c-to-bpf) will change that; how they share
+kernel types with these surfaces is not yet decided.)
 
 ### 6.1 P1 — Skeleton from `.bpf.o`
 
@@ -762,6 +772,10 @@ its BTF, and emits the partial class. Generator rather than a plain task **becau
 re-run generators on file change** — you edit a struct in C and the C# type updates
 without a rebuild.
 
+This pipeline is for programs written in C. Programs written in C# will take the
+compiler route of [§11.1](#111-parallel-track-compiling-c-to-bpf), which emits the
+object itself with no clang.
+
 ### 7.2 `dotnet nbpf` global tool
 
 | Command | Purpose |
@@ -865,6 +879,10 @@ On 5.4.302: 75 pass, and 8 skip because there's no ring buffer. This is the
 matrix to grow toward the five kernels above, and to carry the attach-path tests
 once phase 3 builds them.
 
+The compiler track ([§11.1](#111-parallel-track-compiling-c-to-bpf)) needs a 5.15
+kernel here, built like 5.4, before its milestone M6. Compiled programs require
+5.15, so the 5.4 job can't run them; it keeps running the loader suite unchanged.
+
 ---
 
 ## 9. Deployment and privileges
@@ -899,6 +917,8 @@ once phase 3 builds them.
 | `Nbpf.Testing` | `PROG_TEST_RUN`, packet builders, xunit helpers | net10.0+ |
 | `Nbpf.Tool` | `dotnet nbpf` global tool | net10.0+ |
 | `Nbpf.LibBpf` | libbpf P/Invoke backend — bootstrap, then permanent test oracle | net10.0+ |
+| `Nbpf.Kernel` | authoring surface for BPF programs in C#: attributes, typed maps, helper stubs, context types; no logic ([§11.1](#111-parallel-track-compiling-c-to-bpf)). Planned. | settled at M0 |
+| `Nbpf.Compiler` | build-time C# → BPF compiler: IL reader, IR, backend, ELF/BTF/BTF.ext writers ([§11.1](#111-parallel-track-compiling-c-to-bpf)). Planned. | settled at M0 |
 
 ---
 
@@ -922,6 +942,55 @@ use — **resist the temptation to start there.**
 
 **P4 is deliberately ahead of P2** — it is a smaller build and it changes day-to-day
 experience more.
+
+Running alongside phase 4 and later, without blocking them: the C# → BPF compiler
+of [§11.1](#111-parallel-track-compiling-c-to-bpf).
+
+### 11.1 Parallel track: compiling C# to BPF
+
+Planned; nothing is built. The full plan is [COMPILER.md](COMPILER.md), and this
+is its summary. Until phase 3 this was out of scope until after phase 8 (it sat in
+§13). That decision changed: it is now a track of its own.
+
+**Goal.** Write BPF programs in a restricted subset of C#, and compile the
+assembly's IL straight to a BPF ELF object, with no clang in the build or runtime
+path. The object loads through `Nbpf.Core`'s loader like a clang-built one. It's
+done when `dotnet build` on a project with a C# XDP program produces an object
+that loads, attaches and passes the verifier on the supported kernels, with
+verifier errors reported at the C# line.
+
+**Decisions.**
+- **Two assemblies.** `Nbpf.Kernel` is the authoring surface: idiomatic attributes
+  (`[Xdp]`, `[Tracepoint("sched", "sched_switch")]`), typed map classes
+  (`ArrayMap<K,V>`), helper stubs and context types, with no logic. `Nbpf.Compiler`
+  is build-time only: IL reader, IR, restriction checker, backend, ELF, BTF and
+  BTF.ext writers. `Nbpf.Core` is untouched; the compiler reuses its instruction
+  model, BTF reader, feature probes and loader.
+- **Kernel floor: 5.15** for compiled programs, while the loader stays at 5.4.
+  Bounded loops are native there, so no unrolling. CI needs a 5.15 kernel before
+  M6 ([§8.4](#84-live-kernel-integration-tests)).
+- **Out by decision:** optimization passes and heap abstractions (`new`,
+  `Dictionary`, `bpf_obj_new`). The IR must not preclude either.
+
+**Pipeline.** Roslyn → IL and portable PDB → IL reader (`System.Reflection.Metadata`)
+→ CFG and SSA (Braun et al.), typed with pointer kinds (context, packet, map value,
+maybe-null map value, stack, ringbuf reservation, kernel BTF pointer) → restriction
+and verifier-shape checks, with diagnostics at the C# line → SSA destruction,
+linear-scan allocation with spills, instruction selection → ELF + BTF + BTF.ext.
+Dereferencing an unchecked map lookup is a compile error, not a verifier rejection.
+
+**Milestones** (table in [COMPILER.md §7](COMPILER.md#7-milestones)). M0–M6 is
+the first usable slice: authoring surface and clang-built C oracles, IL reader,
+SSA IR, restriction checker, backend core, object output, then load and
+differential `PROG_TEST_RUN` against the oracles on 6.8 and 5.15. The plan is
+reviewed at M6. M7–M14 add helper and kfunc tables generated with version
+metadata, subprograms and tail calls, bounded loops, CO-RE, global data and
+ringbuf, verifier diagnostics through `line_info`, MSBuild integration, and
+hardening.
+
+**Testing.** Each fixture also exists in C, built by clang, as an oracle: clang
+appears nowhere else. One negative test per diagnostic, golden instruction
+output, and selected kernel selftests as verifier-shape tests.
 
 ---
 
@@ -967,16 +1036,8 @@ strategic option given where C# developers actually live.
 
 ## 13. Out of scope (for now)
 
-### Writing the BPF program itself in C#
-
-A restricted C# subset compiled to BPF bytecode, with kernel types provided natively.
-
-This is the direction the whole design leans if you follow it far enough — and it is
-the reason the type-provider question is a good one rather than a naive one. But it is
-a genuinely large project: verifier-friendly codegen, no unbounded loops, no
-allocation, stack under 512 bytes, no indirect calls.
-
-Keep it firmly out of scope. Revisit after phase 8.
+Writing the BPF program itself in C# used to be listed here. It is now a planned
+parallel track: see [§11.1](#111-parallel-track-compiling-c-to-bpf).
 
 ### An F# type provider over the same BTF parser
 
@@ -996,7 +1057,7 @@ If the team has any F# tolerance, it is the better front end for
 |---|---|---|
 | [`libbpf`](https://github.com/libbpf/libbpf) | C | The reference implementation. Read `libbpf.c` relocation code closely. |
 | [`cilium/ebpf`](https://github.com/cilium/ebpf) | Go | The closest analogue to this plan; pure-native loader. Primary design reference. |
-| [`aya`](https://github.com/aya-rs/aya) | Rust | Pure-Rust loader + BPF programs in Rust. Relevant to [§13](#13-out-of-scope-for-now). |
+| [`aya`](https://github.com/aya-rs/aya) | Rust | Pure-Rust loader + BPF programs in Rust. Relevant to [§11.1](#111-parallel-track-compiling-c-to-bpf). |
 | [`bcc`](https://github.com/iovisor/bcc) | Python/C++ | Runtime compilation model — the thing CO-RE replaced. Instructive as a counterexample. |
 | [`bpftool`](https://github.com/libbpf/bpftool) | C | Feature-probe logic and BTF dumping worth mirroring. |
 | [BTFHub](https://github.com/aquasecurity/btfhub) | — | Distro BTF blobs for the CI matrix. |
@@ -1017,4 +1078,5 @@ If the team has any F# tolerance, it is the better front end for
 ---
 
 *This document is the plan, not the contract. Phases 0–3 should be treated as firm;
-4–8 will move as the design-time surfaces meet reality.*
+4–8 will move as the design-time surfaces meet reality. The compiler track has its
+own review point at M6.*
