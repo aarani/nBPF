@@ -72,6 +72,26 @@ internal unsafe struct ProgLoadAttr
     public fixed byte ProgName[16];
     public uint ProgIfIndex;
     public uint ExpectedAttachType;
+    public uint ProgBtfFd;
+    public uint FuncInfoRecSize;
+    public ulong FuncInfo;
+    public uint FuncInfoCnt;
+    public uint LineInfoRecSize;
+    public ulong LineInfo;
+    public uint LineInfoCnt;
+    public uint AttachBtfId;     // fentry/fexit: the kernel function's id in vmlinux BTF (5.5)
+    public uint AttachBtfObjFd;  // 0 = vmlinux; a module's BTF fd otherwise (5.11)
+}
+
+/// <summary>Attr for BPF_RAW_TRACEPOINT_OPEN. With a null name it attaches a BTF-typed
+/// tracing program (fentry/fexit) to the target it was loaded for, and returns a link
+/// fd (5.5+; the fd became a full bpf_link in 5.7).</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct RawTracepointOpenAttr
+{
+    public ulong Name;   // user-space pointer to the tracepoint name; 0 for fentry/fexit
+    public uint ProgFd;
+    private uint _pad;
 }
 
 /// <summary>Attr for BPF_LINK_CREATE, as far as XDP needs it. Later fields (a union of

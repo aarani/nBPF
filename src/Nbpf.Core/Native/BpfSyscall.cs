@@ -139,22 +139,26 @@ internal static unsafe partial class BpfSyscall
         return true;
     }
 
+    /// <summary>Loads a program. <paramref name="expectedAttachType"/> and
+    /// <paramref name="attachBtfId"/> are the load-time attach target that fentry/fexit
+    /// programs need (zero for every other type).</summary>
     internal static BpfProgHandle LoadProgram(
-        BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
+        BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null,
+        uint expectedAttachType = 0, uint attachBtfId = 0)
     {
         MemlockLimit.EnsureRaised();
-        int result = TryLoadProgram(type, insns, license, name, out _, withLog: false);
+        int result = TryLoadProgram(type, insns, license, name, out _, withLog: false, expectedAttachType, attachBtfId);
         if (result < 0 && -result is EACCES or EINVAL)
         {
             // Retry with the verifier log enabled so the exception can carry it.
-            result = TryLoadProgram(type, insns, license, name, out string log, withLog: true);
+            result = TryLoadProgram(type, insns, license, name, out string log, withLog: true, expectedAttachType, attachBtfId);
             if (result < 0 && log.Length > 0)
             {
                 // A helper this kernel lacks (or doesn't offer this program type) is a
                 // feature gap, not a program bug: say which, and since when.
                 if (KernelFeatureCatalog.RejectedHelper(log) is { } helper &&
                     helper != CoreRelocator.PoisonCallImm &&
-                    KernelFeatures.CanProbe(type) &&
+                    KernelFeatures.CanProbeHelpers(type) &&
                     !KernelFeatures.Running.HasHelper(type, helper))
                     throw KernelFeatureCatalog.Unsupported(type, helper, -result);
                 throw new BpfVerifierException(log, -result);
@@ -172,7 +176,7 @@ internal static unsafe partial class BpfSyscall
             throw new BpfProgramTooLargeException(insns.Length, errno);
         // An unknown program type is rejected with EINVAL before the verifier runs,
         // so there is no log; the probe tells it apart from other EINVALs.
-        if (errno == EINVAL && KernelFeatures.CanProbe(type) && !KernelFeatures.Running.HasProgramType(type))
+        if (errno == EINVAL && !KernelFeatures.Running.HasProgramType(type))
             throw KernelFeatureCatalog.Unsupported(type, errno);
         throw TranslateError(errno, $"BPF_PROG_LOAD ({type})");
     }
@@ -182,7 +186,7 @@ internal static unsafe partial class BpfSyscall
     /// (empty otherwise). The feature probes build on this, so it must never probe.</summary>
     internal static int TryLoadProgram(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license, string? name,
-        out string log, bool withLog)
+        out string log, bool withLog, uint expectedAttachType = 0, uint attachBtfId = 0)
     {
         Span<byte> licenseBytes = stackalloc byte[license.Length + 1];
         Encoding.ASCII.GetBytes(license, licenseBytes);
@@ -199,6 +203,8 @@ internal static unsafe partial class BpfSyscall
                 InsnCnt = (uint)insns.Length,
                 Insns = (ulong)insnPtr,
                 License = (ulong)licensePtr,
+                ExpectedAttachType = expectedAttachType,
+                AttachBtfId = attachBtfId,
             };
             CopyName(name, attr.ProgName);
             if (withLog)
@@ -274,6 +280,14 @@ internal static unsafe partial class BpfSyscall
             AttachType = (uint)attachType,
         };
         return Invoke(BpfCmd.ProgDetach, ref attr);
+    }
+
+    /// <summary>BPF_RAW_TRACEPOINT_OPEN of a BTF-typed tracing program (no tracepoint
+    /// name): the new link fd, or the negated errno.</summary>
+    internal static int TryRawTracepointOpen(BpfProgHandle prog)
+    {
+        var attr = new RawTracepointOpenAttr { ProgFd = (uint)prog.Fd };
+        return Invoke(BpfCmd.RawTracepointOpen, ref attr);
     }
 
     internal static BpfException TranslateError(int errno, string operation) => errno switch

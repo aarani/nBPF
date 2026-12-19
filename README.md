@@ -155,8 +155,11 @@ Phase 2 (CO-RE) is complete. Its exit criterion, the same binary running on 5.4 
   fallback is tested: the CO-RE sample loads through the real verifier while
   the loader believes it is on a pre-5.5 kernel. The Linux tests also skip by
   probed feature (`KernelFeatureFact`) rather than failing on kernels that
-  lack it. Program types that need an attach target to load
-  (`BPF_PROG_TYPE_TRACING`) can't be probed this way yet.
+  lack it. `BPF_PROG_TYPE_TRACING` needs an attach target even to load, so it's
+  probed the way libbpf does: an fentry load aimed at BTF id 1, which is never
+  a function. A kernel with tracing programs answers "attach_btf_id 1 is not a
+  function"; 5.4 rejects the program type itself. Helpers of tracing programs
+  still can't be probed.
 
 - **Live 6.8** — the same Linux suite, including the CO-RE load against the
   booted kernel's own BTF, passes on a 6.8.12 kernel under Apple `container`
@@ -180,8 +183,8 @@ with memcg accounting in 5.11. If the limit can't be raised, an `EPERM` says so
 instead of blaming capabilities. Set `MemlockLimit.AutoRaise = false` first to
 manage it yourself.
 
-Phase 3 (attachment) has started. XDP, tracepoint, kprobe, cgroup_skb and tc
-programs load and attach. XDP:
+Phase 3 (attachment) has started. XDP, tracepoint, kprobe, cgroup_skb, tc and
+fentry/fexit programs load and attach. XDP:
 
 - `BpfObject.Load` recognizes XDP programs: `SEC("xdp")` exactly, or any
   `SEC("xdp/...")`. Look-alikes such as `xdp.frags`, which needs a load flag
@@ -369,8 +372,41 @@ tc:
     while another port flows, then work again after detaching, through `Auto`
     and forced netlink. `Auto` picks TCX exactly when a forced TCX attach works.
 
-  On 6.18 under Apple `container`, the whole Linux suite passes, 225 of 225,
-  through TCX.
+  Both kernels pass: 6.18 through TCX and netlink, and 5.4.302 in QEMU through
+  netlink.
+
+fentry/fexit:
+
+- **Loading:** an fentry/fexit program is loaded *for* one kernel function: the
+  kernel checks every argument access against that function's BTF prototype.
+  So `BpfObject.Load` resolves `SEC("fentry/<function>")` or
+  `SEC("fexit/<function>")` against the running kernel's BTF
+  (`/sys/kernel/btf/vmlinux`), and loads the program with that function's type
+  id. The kernel BTF is parsed at most once per load, and shared with CO-RE.
+  `BpfProgram.LoadTracing(type, function, insns)` does the same for
+  hand-assembled programs, and `BpfProgram.TracingTarget` says what each
+  program was loaded for.
+- **Attaching:** `BpfProgram.AttachTracing()` attaches it with
+  `BPF_RAW_TRACEPOINT_OPEN`, as libbpf does. That works wherever fentry does
+  (5.5+), and returns a file descriptor, so the program detaches when the
+  process exits. There's no fallback to choose: before 5.5 there's no fentry
+  at all.
+- **Errors:**
+  - Loading on 5.4 fails with `BpfFeatureUnsupportedException`, naming
+    `BPF_PROG_TYPE_TRACING` and 5.5.
+  - A function missing from the kernel's BTF is refused before loading, with
+    its name.
+  - A kernel without BTF gets an error naming `CONFIG_DEBUG_INFO_BTF`.
+- **Tests** (`TracingAttachTests`):
+  - The `fentry-count.bpf.o` fixture traces `bpf_fentry_test1`, which the
+    kernel calls once per `BPF_PROG_TEST_RUN` of a tracing program (exposed as
+    `TestRunTracing()`), so the counts are exact. fentry and fexit each count
+    every run while attached and none after detaching.
+  - A hand-assembled fentry program loads, attaches and reattaches.
+  - An unknown function is refused.
+  - On a kernel without fentry, the load reports what's missing.
+
+  On 6.18 under Apple `container`, the whole Linux suite passes, 240 of 240.
 
 Carried over from phase 2: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once attachment
@@ -378,7 +414,7 @@ and kernel BTF loading exist (`bpf_link`, TCX, `kprobe_multi`, BTF kinds,
 batch map ops), which land with that code. Extern resolution (kconfig, kfuncs)
 from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
 uprobes, `kprobe_multi`, the other cgroup program types (sock, sock_addr,
-device, sysctl) and fentry, native-mode XDP
+device, sysctl), fmod_ret/LSM/iter tracing programs, native-mode XDP
 tested on real hardware or a veth pair, and all of the source-generator and design-time tooling described in
 DESIGN.md. There is no BPF program compiler here — programs are either
 hand-assembled or loaded from an already-compiled object.

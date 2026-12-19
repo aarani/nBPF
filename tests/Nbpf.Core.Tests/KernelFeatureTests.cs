@@ -38,9 +38,13 @@ public class KernelFeatureTests
     }
 
     [LinuxFact]
-    public void Program_types_needing_an_attach_target_are_not_probed_blind()
+    public void Tracing_programs_are_probed_but_their_helpers_are_not()
     {
-        Assert.Throws<NotSupportedException>(() => Kernel.HasProgramType(BpfProgType.Tracing));
+        // The program type is probed with an fentry load aimed at a non-function (as
+        // libbpf does), so it answers either way; whether this kernel has it decides
+        // which. Helpers can't be probed: that needs a real attach target.
+        bool hasTracing = Kernel.HasProgramType(BpfProgType.Tracing);
+        Assert.Equal(hasTracing, Kernel.HasProgramType(BpfProgType.Tracing)); // cached, stable
         Assert.Throws<NotSupportedException>(() => Kernel.HasHelper(BpfProgType.Tracing, 1));
     }
 

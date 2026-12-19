@@ -1,0 +1,124 @@
+using Nbpf.Btf;
+using Nbpf.Core.Native;
+
+namespace Nbpf.Core;
+
+/// <summary>Where on a kernel function a BTF-typed tracing program runs.</summary>
+public enum TracingAttachType
+{
+    /// <summary>fentry: on entry, with the function's arguments (BPF_TRACE_FENTRY).</summary>
+    Fentry,
+
+    /// <summary>fexit: on return, with the arguments and the return value (BPF_TRACE_FEXIT).</summary>
+    Fexit,
+}
+
+/// <summary>The kernel function a tracing program was loaded for, and where on it.
+/// Unlike other program types, this is fixed when the program is loaded.</summary>
+public sealed record TracingTarget(TracingAttachType AttachType, string Function);
+
+/// <summary>
+/// An fentry/fexit program attached to the kernel function it was loaded for.
+/// <see cref="Dispose"/> detaches it.
+/// </summary>
+/// <remarks>
+/// The attachment is a file descriptor (BPF_RAW_TRACEPOINT_OPEN, a bpf_link since 5.7),
+/// so the program is detached when this process exits, even by crashing. Keep a reference
+/// for as long as it should stay attached: an unreachable attachment is detached when the
+/// garbage collector finalizes its handle.
+/// </remarks>
+public sealed class TracingAttachment : IDisposable
+{
+    private readonly BpfLinkHandle _link;
+
+    /// <summary>The traced kernel function.</summary>
+    public string Function { get; }
+
+    /// <summary>Entry or return.</summary>
+    public TracingAttachType AttachType { get; }
+
+    private TracingAttachment(TracingTarget target, BpfLinkHandle link)
+    {
+        Function = target.Function;
+        AttachType = target.AttachType;
+        _link = link;
+    }
+
+    internal static TracingAttachment Attach(BpfProgram program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        if (program.Type != BpfProgType.Tracing || program.TracingTarget is not { } target)
+            throw new ArgumentException(
+                program.Type == BpfProgType.Tracing
+                    ? "This tracing program was loaded without a target, so it can't be attached."
+                    : $"Only fentry/fexit (Tracing) programs can be attached to a kernel function; this one is {program.Type}.",
+                nameof(program));
+
+        // The target was fixed at load time; BPF_RAW_TRACEPOINT_OPEN with no name attaches
+        // the program there. It exists wherever fentry does (5.5+), which is why libbpf
+        // uses it too; BPF_LINK_CREATE would only add cookies.
+        int result = BpfSyscall.TryRawTracepointOpen(program.Handle);
+        if (result < 0)
+            throw BpfSyscall.TranslateError(-result,
+                $"BPF_RAW_TRACEPOINT_OPEN ({ToSectionPrefix(target.AttachType)}/{target.Function})");
+
+        var link = new BpfLinkHandle();
+        link.SetFd(result);
+        return new TracingAttachment(target, link);
+    }
+
+    /// <summary>Detaches the program.</summary>
+    public void Dispose() => _link.Dispose();
+
+    /// <summary>
+    /// The target a tracing section names, as libbpf reads them: <c>fentry/&lt;function&gt;</c>
+    /// or <c>fexit/&lt;function&gt;</c>. Null for other sections.
+    /// </summary>
+    internal static TracingTarget? ParseSection(string sectionName)
+    {
+        TracingAttachType type;
+        string function;
+        if (sectionName.StartsWith("fentry/", StringComparison.Ordinal))
+            (type, function) = (TracingAttachType.Fentry, sectionName["fentry/".Length..]);
+        else if (sectionName.StartsWith("fexit/", StringComparison.Ordinal))
+            (type, function) = (TracingAttachType.Fexit, sectionName["fexit/".Length..]);
+        else
+            return null;
+
+        if (function.Length == 0 || function.Contains('/'))
+            throw new InvalidOperationException(
+                $"Section '{sectionName}' names no kernel function; expected " +
+                "'fentry/<function>' or 'fexit/<function>'.");
+        return new TracingTarget(type, function);
+    }
+
+    /// <summary>
+    /// The load-time attach arguments for <paramref name="target"/>: BPF_TRACE_FENTRY or
+    /// BPF_TRACE_FEXIT, and the function's type id in the running kernel's BTF, which is
+    /// how the kernel names attach points. The id must come from the running kernel,
+    /// never from a CO-RE target BTF of some other kernel.
+    /// </summary>
+    internal static (uint ExpectedAttachType, uint AttachBtfId) Resolve(TracingTarget target, IBtfTypeGraph kernelBtf)
+    {
+        if (kernelBtf.Find(target.Function, BtfKind.Func) is not { } function)
+            throw new InvalidOperationException(
+                $"The running kernel's BTF has no function '{target.Function}' to attach " +
+                $"{ToSectionPrefix(target.AttachType)} to. It may not exist on this kernel, or be " +
+                "inlined (only functions with a body of their own can be traced).");
+
+        var attachType = target.AttachType == TracingAttachType.Fentry ? BpfAttachType.TraceFentry : BpfAttachType.TraceFexit;
+        return ((uint)attachType, (uint)function.Id);
+    }
+
+    /// <summary>The running kernel's BTF, which fentry/fexit programs are loaded against.</summary>
+    internal static IBtfTypeGraph LoadKernelBtf()
+    {
+        if (!KernelBtf.TryLoadVmlinux(out var btf))
+            throw new BpfFeatureUnsupportedException(
+                $"kernel BTF ({KernelBtf.VmlinuxPath}, CONFIG_DEBUG_INFO_BTF), which fentry/fexit programs are loaded against",
+                errno: 2);
+        return btf;
+    }
+
+    private static string ToSectionPrefix(TracingAttachType type) => type == TracingAttachType.Fentry ? "fentry" : "fexit";
+}

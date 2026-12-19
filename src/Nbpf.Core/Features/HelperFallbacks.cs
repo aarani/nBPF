@@ -38,7 +38,7 @@ internal static class HelperFallbacks
         // Program types that can't be probed without an attach target (fentry/fexit
         // and friends) all arrived in 5.5 or later, together with or after the probe_read
         // split, so there is nothing to fall back from.
-        if (!KernelFeatures.CanProbe(type))
+        if (!KernelFeatures.CanProbeHelpers(type))
             return;
 
         Dictionary<int, int>? decided = null; // helper -> id to call instead (maybe itself)

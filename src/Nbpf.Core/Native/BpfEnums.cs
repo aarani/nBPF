@@ -14,6 +14,7 @@ internal enum BpfCmd
     ProgAttach = 8,
     ProgDetach = 9,
     ProgTestRun = 10,
+    RawTracepointOpen = 17,
     BtfLoad = 18,
     MapFreeze = 22,
     LinkCreate = 28,
@@ -72,6 +73,12 @@ internal enum BpfAttachType : uint
 
     /// <summary>BPF_CGROUP_INET_EGRESS — a cgroup_skb program on packets a cgroup's sockets send.</summary>
     CgroupInetEgress = 1,
+
+    /// <summary>BPF_TRACE_FENTRY — a tracing program on a kernel function's entry (5.5+).</summary>
+    TraceFentry = 24,
+
+    /// <summary>BPF_TRACE_FEXIT — a tracing program on a kernel function's return (5.5+).</summary>
+    TraceFexit = 25,
 
     /// <summary>BPF_XDP — an XDP program on a network interface, via a bpf_link (5.9+).</summary>
     Xdp = 37,

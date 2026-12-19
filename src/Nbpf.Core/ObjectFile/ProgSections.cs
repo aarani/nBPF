@@ -17,6 +17,8 @@ internal static class ProgSections
         ("tp/", BpfProgType.Tracepoint),
         ("kprobe/", BpfProgType.Kprobe),
         ("kretprobe/", BpfProgType.Kprobe),
+        ("fentry/", BpfProgType.Tracing),
+        ("fexit/", BpfProgType.Tracing),
         ("xdp/", BpfProgType.Xdp),
     ];
 

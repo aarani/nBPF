@@ -14,7 +14,8 @@ namespace Nbpf.Core.ObjectFile;
 /// <see cref="BpfProgram.AttachTracepoint(PerfEventAttachMechanism)"/>,
 /// <see cref="BpfProgram.AttachKprobe(PerfEventAttachMechanism)"/>,
 /// <see cref="BpfProgram.AttachCgroup(string, CgroupAttachMechanism)"/>,
-/// <see cref="BpfProgram.AttachTc(string, TcAttachMechanism)"/> or
+/// <see cref="BpfProgram.AttachTc(string, TcAttachMechanism)"/>,
+/// <see cref="BpfProgram.AttachTracing"/> or
 /// <see cref="BpfProgram.AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
 public sealed class BpfObject : IDisposable
@@ -40,7 +41,10 @@ public sealed class BpfObject : IDisposable
             ? BtfReader.Read(btfSection.Data)
             : null;
 
-        ApplyCoreRelocations(elf, btf, options);
+        // Parsed at most once, and only if CO-RE or an fentry/fexit program needs it.
+        var kernelBtf = new Lazy<IBtfTypeGraph>(TracingAttachment.LoadKernelBtf);
+
+        ApplyCoreRelocations(elf, btf, options, kernelBtf);
 
         var maps = new Dictionary<string, BpfObjectMap>();
         var programs = new Dictionary<string, BpfProgram>();
@@ -57,9 +61,18 @@ public sealed class BpfObject : IDisposable
                 // Last step before the kernel sees it: swap helpers this kernel lacks
                 // for older equivalents (DESIGN §4.5).
                 HelperFallbacks.Apply(linked.Type, linked.Insns, features);
+                // fentry/fexit programs name their kernel function at load time, by its
+                // id in the running kernel's BTF.
+                var tracing = linked.Type == BpfProgType.Tracing
+                    ? TracingAttachment.ParseSection(linked.SectionName)
+                    : null;
+                var (expectedAttachType, attachBtfId) = tracing is null
+                    ? (0u, 0u)
+                    : TracingAttachment.Resolve(tracing, kernelBtf.Value);
+
                 var handle = BpfSyscall.LoadProgram(
-                    linked.Type, linked.Insns, license, KernelName(linked.Name));
-                programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName));
+                    linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId);
+                programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing));
             }
         }
         catch
@@ -76,7 +89,7 @@ public sealed class BpfObject : IDisposable
     /// only loaded when the object actually carries relocations, so non-CO-RE objects
     /// keep loading on kernels without <c>/sys/kernel/btf/vmlinux</c>.</summary>
     private static void ApplyCoreRelocations(
-        IElfObject elf, IBtfTypeGraph? btf, BpfLoadOptions? options)
+        IElfObject elf, IBtfTypeGraph? btf, BpfLoadOptions? options, Lazy<IBtfTypeGraph> kernelBtf)
     {
         if (elf.FindSection(".BTF.ext") is not { } extSection)
             return;
@@ -88,7 +101,7 @@ public sealed class BpfObject : IDisposable
         if (extInfo.CoreRelos.Count == 0)
             return;
 
-        var target = options?.TargetBtf ?? KernelBtf.LoadVmlinux();
+        var target = options?.TargetBtf ?? kernelBtf.Value;
         CoreRelocator.Apply(elf, btf, extInfo, target, new CoreReloResolver());
     }
 
