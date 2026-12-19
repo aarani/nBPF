@@ -212,9 +212,8 @@ tc and fentry/fexit programs load and attach. XDP:
   - IPv4 options
   - fragments
   - truncated packets
-- **The live test** (`XdpAttachTests`) is the exit criterion, run on loopback
-  rather than a real NIC. It attaches the fixture to `lo` in generic mode,
-  sends real UDP to the blocked port, and checks:
+- **The loopback test** (`XdpAttachTests`) attaches the fixture to `lo` in
+  generic mode, sends real UDP to the blocked port, and checks:
   - nothing arrives, and the drop counter matches what was sent
   - other ports still get through
   - after detaching, the same traffic arrives again
@@ -222,6 +221,24 @@ tc and fentry/fexit programs load and attach. XDP:
   It runs once through each attach mechanism. Both kernels pass it:
   - 6.18 under Apple `container`, through the link and through netlink
   - 5.4.302 in QEMU (the **Live kernels** run), where netlink is the only path
+- **The native test** (`XdpNativeTests`) is phase 3's exit criterion, a drop
+  counter on a live NIC, met on a veth pair. veth runs XDP in native (driver)
+  mode, inside the driver before any socket buffer exists, unlike loopback's
+  generic mode.
+  - The test creates a throwaway pair over netlink (`TestVethPair`, with
+    nBPF's own message builder). It attaches the fixture to one end with
+    `XdpAttachMode.Native`, and injects raw Ethernet frames at the other end
+    with an `AF_PACKET` socket (`TestPacketSocket`). That keeps both ends in
+    one network namespace without the traffic short-circuiting through
+    loopback.
+  - It checks that every blocked frame is counted and none reaches a packet
+    socket on the receiving end, that other frames still arrive, and that
+    after detaching the blocked frame arrives too. It runs through each
+    mechanism.
+  - The kernels need `CONFIG_VETH`. Kata's config has it, but 5.4's x86
+    defconfig doesn't, so `eng/kernel/nbpf.config` now turns it on.
+
+  On 6.18 under Apple `container`, the whole Linux suite passes, 273 of 273.
 
 The fixture is compiled with `-mcpu=v2`, because clang 20 defaults to v3. On v3
 the counter increment becomes an `atomic_fetch_add`, which only 5.12+ accepts.
@@ -448,8 +465,8 @@ and kernel BTF loading exist (`bpf_link`, TCX, `kprobe_multi`, BTF kinds,
 batch map ops), which land with that code. Extern resolution (kconfig, kfuncs)
 from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
 `kprobe_multi` and `uprobe_multi`, USDT probes, the other cgroup program types (sock, sock_addr,
-device, sysctl), fmod_ret/LSM/iter tracing programs, native-mode XDP
-tested on real hardware or a veth pair, and all of the source-generator and design-time tooling described in
+device, sysctl), fmod_ret/LSM/iter tracing programs, XDP tested on physical
+NICs, and all of the source-generator and design-time tooling described in
 DESIGN.md. There is no BPF program compiler here — programs are either
 hand-assembled or loaded from an already-compiled object.
 
