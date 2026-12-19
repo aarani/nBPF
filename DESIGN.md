@@ -388,8 +388,11 @@ fentry/fexit details, as built:
   fallback. As built there is only `BPF_RAW_TRACEPOINT_OPEN` with a null name, as
   libbpf uses: it exists wherever fentry does (5.5+) and returns a link fd (since
   5.7). `BPF_LINK_CREATE` for tracing would only add cookies.
-- **No fallback before 5.5.** A kernel without fentry fails the load. The
-  `TRACING` probe (§4.5) turns that `EINVAL` into "BPF_PROG_TYPE_TRACING, 5.5".
+- **No fallback before 5.5.** On a kernel without fentry the load fails with
+  "BPF_PROG_TYPE_TRACING, 5.5". The `TRACING` probe (§4.5) is checked *before* the
+  function is looked up in kernel BTF. The first 5.4 CI run showed why: there the
+  target may be missing from BTF too (`bpf_fentry_test1` arrived with fentry), and
+  "no such function" hid the real cause.
 - **Testing.** The kernel's `bpf_fentry_test1` exists for exactly this:
   `BPF_PROG_TEST_RUN` of a tracing program calls it, so tests trigger the traced
   function on demand and count exactly, and the name is the same on every

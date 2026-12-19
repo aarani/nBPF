@@ -125,5 +125,27 @@ public class TracingAttachTests
         Assert.Contains("BPF_PROG_TYPE_TRACING", ex.Feature);
     }
 
+    [LinuxFact]
+    public void Missing_fentry_is_reported_before_the_function_is_looked_up()
+    {
+        // What 5.4 showed: there, bpf_fentry_test1 is missing from the kernel's BTF too
+        // (it arrived with fentry), and looking it up first blamed the function. Pretend
+        // to be such a kernel; the error must name the program type, and kernel BTF must
+        // not even be needed to say so.
+        var options = new BpfLoadOptions { Features = new WithoutTracing(KernelFeatures.Running) };
+
+        var ex = Assert.Throws<BpfFeatureUnsupportedException>(() => BpfObject.Load(CountObject, options));
+        Assert.Equal("5.5", ex.MinimumKernel);
+        Assert.Contains("BPF_PROG_TYPE_TRACING", ex.Feature);
+    }
+
     private static ulong Hits(BpfObject obj, uint slot) => obj.Maps["hits"].AsTyped<uint, ulong>()[slot];
+
+    /// <summary>The running kernel's answers, except that it has no tracing programs.</summary>
+    private sealed class WithoutTracing(IKernelFeatures inner) : IKernelFeatures
+    {
+        public bool HasMapType(BpfMapType type) => inner.HasMapType(type);
+        public bool HasProgramType(BpfProgType type) => type != BpfProgType.Tracing && inner.HasProgramType(type);
+        public bool HasHelper(BpfProgType programType, int helperId) => inner.HasHelper(programType, helperId);
+    }
 }

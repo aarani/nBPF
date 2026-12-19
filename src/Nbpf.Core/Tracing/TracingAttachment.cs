@@ -93,6 +93,21 @@ public sealed class TracingAttachment : IDisposable
     }
 
     /// <summary>
+    /// <see cref="Resolve"/>, but first checks that the kernel has tracing programs at all.
+    /// Without them (before 5.5) the target function may well be missing from the kernel's
+    /// BTF too, as bpf_fentry_test1 is on 5.4, and "no such function" would hide the real
+    /// cause. It also spares parsing kernel BTF where fentry can't work anyway.
+    /// </summary>
+    internal static (uint ExpectedAttachType, uint AttachBtfId) ResolveForLoad(
+        TracingTarget target, Func<IBtfTypeGraph> kernelBtf, IKernelFeatures features)
+    {
+        const int EINVAL = 22; // what such a kernel answers BPF_PROG_LOAD
+        if (!features.HasProgramType(BpfProgType.Tracing))
+            throw KernelFeatureCatalog.Unsupported(BpfProgType.Tracing, EINVAL);
+        return Resolve(target, kernelBtf());
+    }
+
+    /// <summary>
     /// The load-time attach arguments for <paramref name="target"/>: BPF_TRACE_FENTRY or
     /// BPF_TRACE_FEXIT, and the function's type id in the running kernel's BTF, which is
     /// how the kernel names attach points. The id must come from the running kernel,
