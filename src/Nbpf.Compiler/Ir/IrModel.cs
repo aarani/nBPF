@@ -1,0 +1,221 @@
+using Nbpf.Compiler.IL;
+
+namespace Nbpf.Compiler.Ir;
+
+/// <summary>
+/// What a value is, structurally. <see cref="Ptr"/> says nothing about what it points to:
+/// that is <see cref="PtrKind"/>, which the analysis fills in afterwards.
+/// </summary>
+public enum IrShape
+{
+    Void,
+    I32,
+    I64,
+    Ptr,
+
+    /// <summary>A packet cursor: the (data, data_end) pair of an XDP context. Two machine registers at lowering.</summary>
+    Packet,
+
+    /// <summary>A map object: a compile-time handle, not a runtime value.</summary>
+    Map,
+}
+
+/// <summary>What a pointer points into. Computed by <c>KindAnalysis</c>; "None" for non-pointers.</summary>
+public enum PtrKind
+{
+    None,
+    Null,
+    Ctx,
+    Packet,
+    Stack,
+    Global,
+
+    /// <summary>A map value known to be non-null.</summary>
+    MapValue,
+
+    /// <summary>The result of a lookup: may be null until checked.</summary>
+    MapValueOrNull,
+
+    /// <summary>Paths disagree, or the source is not understood.</summary>
+    Mixed,
+}
+
+public enum Op
+{
+    // Values
+    Const,
+
+    /// <summary>A value that is never read, standing in for a variable that is not yet assigned on some path (a packet cursor, a map).</summary>
+    Undef,
+    Param,
+    Phi,
+    Binary,
+    Unary,
+    Convert,
+    Compare,
+    Bswap,
+
+    // Pointers and memory
+    StackAddr,
+    GlobalAddr,
+    Load,
+    Store,
+    MemZero,
+
+    /// <summary>A copy of a pointer on the edge where a null check proved it non-null.</summary>
+    Refine,
+
+    // Surface intrinsics
+    PacketOf,
+    PacketHas,
+    PacketRefAt,
+    PacketTryRead,
+    MapRef,
+    MapLookup,
+    MapUpdate,
+    MapDelete,
+
+    /// <summary>The address <c>MapValue.Value</c> refers to; legal only on a non-null pointer.</summary>
+    MapValueRef,
+
+    /// <summary>Operands: (ptr, value). Result is void, or the old value when <see cref="IrInst.Imm"/> is 1.</summary>
+    AtomicAdd,
+    CallHelper,
+    Call,
+
+    // Terminators
+    Jump,
+    Branch,
+    Switch,
+    Return,
+    Unreachable,
+}
+
+public enum BinOp { Add, Sub, Mul, SDiv, UDiv, SRem, URem, And, Or, Xor, Shl, SShr, UShr }
+
+public enum UnOp { Neg, Not }
+
+public enum CmpOp { Eq, Ne, Slt, Sle, Sgt, Sge, Ult, Ule, Ugt, Uge }
+
+/// <summary>Integer conversions. The <c>Ext</c> kinds narrow to 8 or 16 bits and extend back, giving an I32.</summary>
+public enum ConvKind { ToI32, SExt64, ZExt64, SExt8, SExt16, ZExt8, ZExt16 }
+
+/// <summary>Width and signedness of a memory access. Loads of the small types produce an I32, U64 an I64 (or pointer).</summary>
+public enum MemType { U8, S8, U16, S16, U32, S32, U64 }
+
+/// <summary>What is known about a value on one edge of a branch.</summary>
+public enum Fact { NonNull, Null }
+
+public readonly record struct EdgeFact(IrInst Value, Fact Fact);
+
+/// <summary>One operation. An instruction is also the value it produces; operands refer to other instructions.</summary>
+public sealed class IrInst
+{
+    internal IrInst(Op op, IrShape shape)
+    {
+        Op = op;
+        Shape = shape;
+    }
+
+    public int Id { get; internal set; }
+    public Op Op { get; }
+    public IrShape Shape { get; internal set; }
+    public List<IrInst> Operands { get; } = [];
+
+    /// <summary>The constant, offset, size or flag the operation carries.</summary>
+    public long Imm { get; internal set; }
+
+    /// <summary>The operation's variant: a <see cref="BinOp"/>, <see cref="UnOp"/>, <see cref="CmpOp"/>, <see cref="ConvKind"/> or <see cref="MemType"/>.</summary>
+    public int Sub { get; internal set; }
+
+    /// <summary>What the operation refers to: an <see cref="IrSlot"/>, <see cref="Frontend.GlobalInfo"/>, <see cref="Frontend.MapInfo"/>, <see cref="IrFunction"/>, a helper name, or a type name.</summary>
+    public object? Aux { get; internal set; }
+
+    /// <summary>Where this came from in the C# source. For inlined code, the call site.</summary>
+    public SourceLocation? Loc { get; internal set; }
+
+    /// <summary>The successors of a terminator; for a <see cref="Op.Switch"/> the default is last.</summary>
+    public List<IrBlock> Targets { get; } = [];
+
+    public IrBlock Block { get; internal set; } = null!;
+
+    /// <summary>What this pointer points into, once <c>KindAnalysis</c> has run.</summary>
+    public PtrKind Kind { get; internal set; }
+
+    public bool IsTerminator => Op is Op.Jump or Op.Branch or Op.Switch or Op.Return or Op.Unreachable;
+
+    public BinOp BinOp => (BinOp)Sub;
+    public UnOp UnOp => (UnOp)Sub;
+    public CmpOp CmpOp => (CmpOp)Sub;
+    public ConvKind ConvKind => (ConvKind)Sub;
+    public MemType MemType => (MemType)Sub;
+
+    public override string ToString() => $"{Op}#{Id}";
+}
+
+public sealed class IrBlock
+{
+    internal IrBlock(int id) => Id = id;
+
+    public int Id { get; }
+
+    /// <summary>The block's name in dumps, <c>b0</c>, <c>b1</c>... in reverse postorder once the function is finished.</summary>
+    public string Name { get; internal set; } = "";
+
+    public List<IrInst> Insts { get; } = [];
+    public List<IrBlock> Preds { get; } = [];
+
+    /// <summary>Facts about values that hold on entry, when entered along a single edge from a branch.</summary>
+    public List<EdgeFact> EntryFacts { get; } = [];
+
+    internal bool Sealed { get; set; }
+
+    public IrInst? Terminator => Insts.Count > 0 && Insts[^1].IsTerminator ? Insts[^1] : null;
+
+    public IEnumerable<IrBlock> Successors => Terminator?.Targets ?? Enumerable.Empty<IrBlock>();
+
+    public override string ToString() => Name;
+}
+
+/// <summary>A piece of stack memory: an address-taken local, or a struct local.</summary>
+public sealed class IrSlot(int index, string name, int size, int align, bool zeroInit, TypeSig? type)
+{
+    public int Index { get; } = index;
+    public string Name { get; } = name;
+    public int Size { get; } = size;
+    public int Align { get; } = align;
+
+    /// <summary>The C# local was declared <c>.locals init</c>: its bytes are zero until written.</summary>
+    public bool ZeroInit { get; } = zeroInit;
+
+    public TypeSig? Type { get; } = type;
+}
+
+public sealed class IrFunction(string name, ClrMethod method)
+{
+    public string Name { get; } = name;
+    public ClrMethod Method { get; } = method;
+
+    /// <summary>The attribute that makes this a program entry point, or null for a callee.</summary>
+    public Frontend.ProgramInfo? Program { get; internal set; }
+
+    public List<IrShape> ParamShapes { get; } = [];
+    public IrShape ReturnShape { get; internal set; }
+    public List<IrSlot> Slots { get; } = [];
+
+    /// <summary>Reachable blocks in reverse postorder; the first is the entry.</summary>
+    public List<IrBlock> Blocks { get; internal set; } = [];
+
+    public IrBlock Entry => Blocks[0];
+
+    public IEnumerable<IrInst> Instructions => Blocks.SelectMany(b => b.Insts);
+
+    public override string ToString() => Name;
+}
+
+/// <summary>Everything compiled from one <c>[BpfObject]</c> class.</summary>
+public sealed class IrModule(Frontend.BpfObjectModel obj)
+{
+    public Frontend.BpfObjectModel Object { get; } = obj;
+    public List<IrFunction> Functions { get; } = [];
+}

@@ -1,0 +1,139 @@
+using Nbpf.Compiler.Frontend;
+using Nbpf.Compiler.Ir;
+
+namespace Nbpf.Compiler.Analysis;
+
+/// <summary>
+/// Works out what every pointer in a function points into (<see cref="PtrKind"/>), and
+/// reports the errors that follow from it. The one that matters in M2 is the null check:
+/// <c>MapValue.Value</c> on a pointer that a lookup returned and nothing has checked is a
+/// compile error here, at the C# line, instead of a verifier rejection later.
+/// </summary>
+public static class KindAnalysis
+{
+    /// <summary>Fills <see cref="IrInst.Kind"/> for every pointer value and reports misuse to <paramref name="diagnostics"/>.</summary>
+    public static void Run(IrFunction function, DiagnosticBag diagnostics)
+    {
+        foreach (var inst in function.Instructions)
+            inst.Kind = PtrKind.None;
+
+        // Kinds only move up the lattice (None, then a kind, then Mixed), so this reaches a fixed point.
+        bool changed;
+        do
+        {
+            changed = false;
+            foreach (var inst in function.Instructions)
+            {
+                if (inst.Shape != IrShape.Ptr)
+                    continue;
+
+                var kind = Transfer(function, inst);
+                if (kind != inst.Kind)
+                {
+                    inst.Kind = kind;
+                    changed = true;
+                }
+            }
+        }
+        while (changed);
+
+        foreach (var inst in function.Instructions)
+            Check(function, inst, diagnostics);
+    }
+
+    private static PtrKind Transfer(IrFunction function, IrInst inst)
+    {
+        switch (inst.Op)
+        {
+            case Op.Const:
+                return inst.Imm == 0 ? PtrKind.Null : PtrKind.Mixed;
+            case Op.Param:
+                return function.Program is { Kind: ProgramKind.Xdp } ? PtrKind.Ctx : PtrKind.Mixed;
+            case Op.StackAddr:
+                return PtrKind.Stack;
+            case Op.GlobalAddr:
+                return PtrKind.Global;
+            case Op.PacketRefAt:
+                return PtrKind.Packet;
+            case Op.MapLookup:
+                return PtrKind.MapValueOrNull;
+            case Op.MapValueRef:
+                return PtrKind.MapValue;
+            case Op.Refine:
+                // A checked pointer is a map value, whether or not the checked one was known to be.
+                return Of(inst.Operands[0]) is PtrKind.None ? PtrKind.None : PtrKind.MapValue;
+            case Op.Phi:
+                return inst.Operands.Select(Of).Aggregate(PtrKind.None, Join);
+            case Op.Binary:
+                // Pointer plus an offset stays in what it pointed into.
+                return inst.BinOp is BinOp.Add or BinOp.Sub && inst.Operands[0].Shape == IrShape.Ptr ? Of(inst.Operands[0]) : PtrKind.Mixed;
+            default:
+                return PtrKind.Mixed;
+        }
+    }
+
+    private static PtrKind Of(IrInst value) => value.Shape == IrShape.Ptr ? value.Kind : PtrKind.None;
+
+    /// <summary>The least kind covering both paths.</summary>
+    private static PtrKind Join(PtrKind a, PtrKind b)
+    {
+        if (a == b || b == PtrKind.None)
+            return a;
+        if (a == PtrKind.None)
+            return b;
+
+        var maybeNull = (PtrKind k) => k is PtrKind.Null or PtrKind.MapValue or PtrKind.MapValueOrNull;
+        if (maybeNull(a) && maybeNull(b))
+            return PtrKind.MapValueOrNull;
+        return PtrKind.Mixed;
+    }
+
+    private static void Check(IrFunction function, IrInst inst, DiagnosticBag diagnostics)
+    {
+        switch (inst.Op)
+        {
+            case Op.MapValueRef:
+                RequireChecked(inst.Operands[0], inst, diagnostics, "reading Value");
+                break;
+            case Op.Load or Op.AtomicAdd or Op.MemZero:
+                RequireChecked(inst.Operands[0], inst, diagnostics, "dereferencing it");
+                break;
+            case Op.Store:
+                RequireChecked(inst.Operands[0], inst, diagnostics, "writing through it");
+                break;
+        }
+    }
+
+    private static void RequireChecked(IrInst pointer, IrInst use, DiagnosticBag diagnostics, string what)
+    {
+        if (pointer.Kind is not (PtrKind.MapValueOrNull or PtrKind.Null))
+            return;
+
+        diagnostics.Error(
+            DiagnosticCodes.PossibleNullDereference,
+            $"possible null dereference: {what} of {Describe(pointer)} on a path where it may be null; add a null check after the lookup (if (!value.IsNull) ...).",
+            use.Loc);
+    }
+
+    /// <summary>"the result of drops.Lookup(...)" for a pointer that came from a lookup, found by following phis and refinements.</summary>
+    private static string Describe(IrInst pointer)
+    {
+        var seen = new HashSet<IrInst>();
+        var work = new Stack<IrInst>([pointer]);
+        while (work.Count > 0)
+        {
+            var next = work.Pop();
+            if (!seen.Add(next))
+                continue;
+            if (next.Op == Op.MapLookup)
+                return next.Aux is MapInfo map ? $"the result of {map.Name}.Lookup()" : "the result of a map lookup";
+            if (next.Op is Op.Phi or Op.Refine)
+            {
+                foreach (var operand in next.Operands)
+                    work.Push(operand);
+            }
+        }
+
+        return "a pointer";
+    }
+}

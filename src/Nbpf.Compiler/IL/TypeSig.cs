@@ -14,6 +14,18 @@ public abstract class TypeSig
     public abstract override string ToString();
 }
 
+/// <summary>Helpers over signatures.</summary>
+public static class TypeSigExtensions
+{
+    /// <summary>True for <c>void</c>, including <c>void modreq(...)</c> as on <c>init</c> setters.</summary>
+    public static bool IsVoid(this TypeSig type) => type switch
+    {
+        ModifiedSig m => m.Unmodified.IsVoid(),
+        PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Void } => true,
+        _ => false,
+    };
+}
+
 /// <summary>A primitive such as <c>int</c>, <c>ulong</c>, <c>void</c>, <c>string</c> or <c>object</c>.</summary>
 public sealed class PrimitiveSig(PrimitiveTypeCode code) : TypeSig
 {

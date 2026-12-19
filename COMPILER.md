@@ -1,8 +1,8 @@
 # Plan: C# → BPF compiler (direct backend)
 
 **Status:** M0 (the authoring surface, a skeleton compiler project, the first
-fixture and its oracle) and M1 (the IL reader and `dump`) are done; M2 onward not
-started. Written after phase 3 of the
+fixture and its oracle), M1 (the IL reader and `dump`) and M2 (the CFG, SSA IR and
+pointer-kind analysis, with the `ir` command) are done; M3 onward not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -152,9 +152,9 @@ depends on the open item about P3's types in §14.
   (M2/M3). `ctx.Data` and `ctx.DataEnd` are `byte*`, for `unsafe` code.
 - **Headers** (`EthHdr`, `Ipv4Hdr`, `UdpHdr`, with `EtherType` and `IpProto`) are
   packed `readonly struct`s with private wire-order fields and properties that return
-  host-order values. Their sizes equal clang's (14, 20, 8). The compiler has to inline
-  those getters, and fold `BitConverter.IsLittleEndian` to true, so each byte-order
-  conversion becomes one `be16`/`be32`.
+  host-order values. Their sizes equal clang's (14, 20, 8). The compiler inlines those
+  getters from their IL (M2), and treats `NetworkOrder.ToHost`/`ToNetwork` as
+  intrinsics, one `be16`/`be32` each, so `BitConverter.IsLittleEndian` never reaches it.
 - **What runs on the host.** The packet cursor, headers and `Atomic.*` run; map and
   `Bpf.*` stubs throw `NotSupportedException`. That keeps the layouts unit-testable
   without a compiler.
@@ -202,7 +202,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 |---|---|---|
 | **M0** | Assemblies, authoring surface, fixtures: target programs in C# plus clang-built C oracles | Oracles build in CI; surface compiles. **Done** |
 | **M1** | IL reader: decode, resolve tokens across assemblies, signatures, PDB sequence points, `dump` command | Decoded bodies, signatures and tokens agree with the runtime's reflection over the fixtures and four larger assemblies. **Done**; see "What M1 settled" |
-| **M2** | CFG, stack-to-SSA, locals split, type and pointer-kind tracking | IR dumps are readable; unchecked map-value dereference is a compile error at the C# line |
+| **M2** | CFG, stack-to-SSA, locals split, type and pointer-kind tracking | IR dumps are readable; unchecked map-value dereference is a compile error at the C# line. **Done**; see "What M2 settled" |
 | **M3** | Restriction checker: forbidden IL (allocation, virtual/indirect calls, floats, exceptions), allowlisted calls, parameter limits, recursion, stack accounting | One negative test per rule, with the right diagnostic and location |
 | **M4** | Backend core: instruction selection, SSA destruction, linear-scan allocation with spills, call-site argument sequencing, frame layout and zero-init | Output matches the oracle's behavior on straight-line fixtures |
 | **M5** | Object output: ELF writer, BTF writer, BTF.ext (`func_info`, `line_info`), map and global-data relocations, section naming | Round-trips through the phase 1 reader; matches clang's structure |
@@ -264,6 +264,66 @@ the real shape of the verifier problems is known.
   and nearly every enum; it would be wrong for a `byte`-based enum from such an
   assembly. `calli` signatures decode but no corpus assembly exercises one.
 
+### What M2 settled
+
+- **Where it is.** `Frontend/` (`IlCfg`, `FunctionBuilder` with `Translate` and
+  `Intrinsics`, `TypeLayouts`, `ObjectModel`), `Ir/` (model, printer, verifier) and
+  `Analysis/KindAnalysis`, under `src/Nbpf.Compiler`; `Diagnostics.cs` beside them. `nbpf-compiler
+  ir <assembly>` compiles every `[BpfObject]` and prints the IR.
+- **SSA by Braun et al.** The evaluation stack is variables too, one per stack position, so a
+  value left on the stack across a branch (`n = c ? x : y`) needs no special case. Blocks are
+  sealed when their last predecessor is translated, so loop headers get their phis late, and
+  trivial phis are removed as they are found. Afterward, unreachable blocks go and blocks
+  joined only by a `jmp` are merged (inlining leaves chains of them); that changes no value.
+- **What lives where.** Locals and arguments are SSA values, except: a struct with a memory
+  layout (a header) lives in a stack slot; and a primitive whose address is taken (`ldloca`,
+  `ref x`) gets a slot too (§6). The three kernel-surface structs that are really one value
+  (`XdpContext`, `Packet`, `MapValue<T>`) are *scalar-replaced*: a local of that type is an SSA
+  variable, and `ldloca` of it is only legal as the receiver of one of its own methods, which
+  reads that variable. A `Packet` is its own IR shape (a `(data, data_end)` pair, two registers at
+  lowering); a map is a compile-time handle.
+- **Kernel surface.** Calls into `Nbpf.Kernel` are of two kinds. Intrinsics become IR operations:
+  `get_Packet`, `Packet.TryRead/Has/RefAt`, `MapValue.IsNull/Value`, `ArrayMap/HashMap.Lookup/
+  Update/Delete`, `Atomic.Add/FetchAdd`, `NetworkOrder.*`, and any `Bpf.X`, which becomes a
+  helper call named `bpf_x` (M7 replaces that with a generated table). Members with a body, the header
+  getters, are *inlined* from their IL, with the call site's line on every instruction. A call to
+  a method in the object's own assembly is a `call` to a separately built function (M8 lowers
+  it); recursion, and anything else, is a diagnostic.
+- **Null refinement.** A branch on `x.IsNull`, `x == null`, `!x.IsNull`, `x != 0`, or their
+  negations records what is known about the pointer on each edge. In a block entered along
+  one edge, every `MapValue` variable holding that pointer is rewritten to a `refine.nonnull`
+  copy. Dominated code sees the copy, and a join with an unchecked path merges back to "maybe
+  null". `MapValue.Value` on a maybe-null pointer is NBPF1001, at the statement's line; the
+  message names the map. *Limit:* only variables holding the pointer at the branch are
+  refined, so `var b = a; if (!a.IsNull) use(b)` is rejected. The error says to check the
+  value used.
+- **Pointer kinds.** `PtrKind` is computed by a fixed-point pass: `Ctx`, `Packet`, `Stack`,
+  `Global`, `MapValue`, `MapValueOrNull`, `Null`, `Mixed`. Nothing consumes packet kinds yet;
+  M3/M4 will, for the bounds-check rule.
+- **Diagnostics.** `file(line,col): error NBPFnnnn: message`, the MSBuild format. Line and
+  column are the statement's, from the PDB. NBPF1001 is the null dereference; NBPF2001 to 2004 are
+  unsupported instruction, call, type, and object declaration. An unsupported construct
+  aborts that one function, so a program has one such error at a time until M3's checker
+  scans ahead; other programs in the object still compile.
+- **Layouts** (`TypeLayouts`) follow `StructLayout` packing, and equal `Unsafe.SizeOf` and
+  `Marshal.OffsetOf` for the header types and for test structs with natural, `Pack = 1` and
+  `Pack = 2` layout, nesting and enums. Explicit field offsets are refused.
+- **How it is checked.** `IrVerifier` (phi arity, edges, dominance of every use) runs on
+  every function the builder returns, and a failure is an internal compiler error. An IR
+  interpreter in the tests runs the compiled IR of 18 integer functions with loops, switches,
+  ternaries, narrowing, widening, signed and unsigned division and address-taken locals
+  against the real C# methods on 400 inputs each; breaking `conv.u8` or the refinement edge
+  makes it fail. The negative fixtures (`tests/Nbpf.Compiler.NegativeFixtures`) mark the
+  expected error lines in a comment, so the tests compare reported against marked lines and a
+  false positive fails as surely as a miss. A torture test builds every method of five
+  assemblies: nothing may crash, and what is accepted must verify. That found one bug, a
+  `void` return behind a `modreq` (`init` setters) read as a value.
+- **Known limits, on purpose.** No floating point, strings, exceptions, arrays or
+  allocation (rejected); no struct copy by value; `ctx.Data`/`DataEnd` raw pointers are not
+  lowered yet; `Packet.RefAt` is not yet required to follow a `Has`; no bounds or loop-bound
+  analysis (M9); the lookup key and `Update` value are IR operands, and M4 puts them in stack
+  memory.
+
 ## 8. Design rules to hold throughout
 
 1. **Verifier-friendly by construction.** Null check immediately after a
@@ -324,8 +384,8 @@ Done with this plan:
 - README.md: the status says the compiler is planned and not built, and the
   requirements state the two kernel floors.
 
-Done with M0 and M1: README.md has the projects in the layout, the status, how to run
-their tests and the `dump` command; DESIGN.md's package table, §11.1 and status say
+Done with M0 to M2: README.md has the projects in the layout, the status, how to run
+their tests and the `dump` and `ir` commands; DESIGN.md's package table, §11.1 and status say
 what is built.
 
 Still to do, as work lands:

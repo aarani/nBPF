@@ -4,9 +4,9 @@ namespace Nbpf.Kernel;
 
 /// <summary>
 /// Byte-order conversion for header fields. The header types in this namespace already
-/// return host-order values; this is for code that handles raw fields itself. The BPF
-/// target is little-endian, so the compiler folds <see cref="BitConverter.IsLittleEndian"/>
-/// to true and each conversion becomes one byte swap.
+/// return host-order values; this is for code that handles raw fields itself. The compiler
+/// treats these methods as intrinsics, one byte swap each (the BPF target is little-endian),
+/// so their bodies, which are for host-side use, are never compiled.
 /// </summary>
 public static class NetworkOrder
 {

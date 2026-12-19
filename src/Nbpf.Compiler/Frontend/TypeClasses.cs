@@ -1,0 +1,80 @@
+using Nbpf.Compiler.IL;
+using Nbpf.Compiler.Ir;
+
+namespace Nbpf.Compiler.Frontend;
+
+/// <summary>How the compiler represents a C# type.</summary>
+internal enum ClassKind
+{
+    Void,
+
+    /// <summary>An integer, enum, bool, pointer or managed reference: one SSA value.</summary>
+    Scalar,
+
+    /// <summary>
+    /// A kernel-surface struct that is really one value (<c>XdpContext</c>, <c>Packet</c>,
+    /// <c>MapValue&lt;T&gt;</c>). Its locals are SSA variables, not memory, and taking its
+    /// address is only meaningful as the receiver of one of its own methods.
+    /// </summary>
+    Wrapper,
+
+    /// <summary>A struct with a memory layout (a packet header): its locals live in stack slots.</summary>
+    Aggregate,
+
+    /// <summary>A map object: only ever the value of a static field.</summary>
+    Map,
+
+    Unsupported,
+}
+
+internal sealed record TypeClass(
+    ClassKind Kind,
+    IrShape Shape = IrShape.Void,
+    TypeLayout? Layout = null,
+    bool IsMapValue = false,
+    string? Reason = null)
+{
+    internal static readonly TypeClass Void = new(ClassKind.Void);
+
+    internal static TypeClass Scalar(IrShape shape) => new(ClassKind.Scalar, shape);
+
+    internal static TypeClass Unsupported(string reason) => new(ClassKind.Unsupported, Reason: reason);
+
+    internal static TypeClass Classify(TypeSig type)
+    {
+        switch (type)
+        {
+            case ModifiedSig m:
+                return Classify(m.Unmodified);
+            case ByRefSig or PointerSig:
+                return Scalar(IrShape.Ptr);
+            case PrimitiveSig p:
+                return p.Code switch
+                {
+                    System.Reflection.Metadata.PrimitiveTypeCode.Void => Void,
+                    System.Reflection.Metadata.PrimitiveTypeCode.Boolean or System.Reflection.Metadata.PrimitiveTypeCode.Byte
+                        or System.Reflection.Metadata.PrimitiveTypeCode.SByte or System.Reflection.Metadata.PrimitiveTypeCode.Char
+                        or System.Reflection.Metadata.PrimitiveTypeCode.Int16 or System.Reflection.Metadata.PrimitiveTypeCode.UInt16
+                        or System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 => Scalar(IrShape.I32),
+                    System.Reflection.Metadata.PrimitiveTypeCode.Int64 or System.Reflection.Metadata.PrimitiveTypeCode.UInt64
+                        or System.Reflection.Metadata.PrimitiveTypeCode.IntPtr or System.Reflection.Metadata.PrimitiveTypeCode.UIntPtr => Scalar(IrShape.I64),
+                    _ => Unsupported($"'{type}' has no BPF representation (no floating point, strings or objects)"),
+                };
+            case GenericInstSig { Generic.FullName: "Nbpf.Kernel.MapValue`1" }:
+                return new TypeClass(ClassKind.Wrapper, IrShape.Ptr, IsMapValue: true);
+            case GenericInstSig { Generic.FullName: "Nbpf.Kernel.ArrayMap`2" or "Nbpf.Kernel.HashMap`2" }:
+                return new TypeClass(ClassKind.Map, IrShape.Map);
+            case NamedSig { FullName: "Nbpf.Kernel.XdpContext" }:
+                return new TypeClass(ClassKind.Wrapper, IrShape.Ptr);
+            case NamedSig { FullName: "Nbpf.Kernel.Packet" }:
+                return new TypeClass(ClassKind.Wrapper, IrShape.Packet);
+            case NamedSig named when TypeLayouts.EnumUnderlying(named) is { } underlying:
+                return Classify(underlying);
+            case NamedSig { IsValueType: true } named:
+                var layout = TypeLayouts.Of(named, out var reason);
+                return layout is null ? Unsupported(reason!) : new TypeClass(ClassKind.Aggregate, IrShape.Void, layout);
+            default:
+                return Unsupported($"'{type}' has no BPF representation");
+        }
+    }
+}

@@ -69,6 +69,18 @@ public sealed class LoadedAssembly : IDisposable
     public IReadOnlyList<ClrType> Types =>
         _types ??= Metadata.TypeDefinitions.Select(h => new ClrType(this, h)).ToList();
 
+    /// <summary>The type with this handle.</summary>
+    public ClrType GetType(TypeDefinitionHandle handle) =>
+        Types[System.Reflection.Metadata.Ecma335.MetadataTokens.GetRowNumber(handle) - 1];
+
+    /// <summary>The method with this handle.</summary>
+    public ClrMethod GetMethod(MethodDefinitionHandle handle) =>
+        GetType(Metadata.GetMethodDefinition(handle).GetDeclaringType()).Methods.First(m => m.Handle == handle);
+
+    /// <summary>The field with this handle.</summary>
+    public ClrField GetField(FieldDefinitionHandle handle) =>
+        GetType(Metadata.GetFieldDefinition(handle).GetDeclaringType()).Fields.First(f => f.Handle == handle);
+
     /// <summary>Finds a type this assembly defines by its full name (nested types joined with <c>+</c>).</summary>
     internal TypeDefinitionHandle? FindType(string fullName)
     {

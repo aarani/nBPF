@@ -27,6 +27,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nbpf.Compiler.Fixtures", "t
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nbpf.Compiler.Tests", "tests\Nbpf.Compiler.Tests\Nbpf.Compiler.Tests.csproj", "{E4AFDC25-872C-4F43-A0C9-3C38048D852B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nbpf.Compiler.NegativeFixtures", "tests\Nbpf.Compiler.NegativeFixtures\Nbpf.Compiler.NegativeFixtures.csproj", "{E1225FB1-551E-49E0-8F55-C59D00729E40}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -157,6 +159,18 @@ Global
 		{E4AFDC25-872C-4F43-A0C9-3C38048D852B}.Release|x64.Build.0 = Release|Any CPU
 		{E4AFDC25-872C-4F43-A0C9-3C38048D852B}.Release|x86.ActiveCfg = Release|Any CPU
 		{E4AFDC25-872C-4F43-A0C9-3C38048D852B}.Release|x86.Build.0 = Release|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Debug|x64.Build.0 = Debug|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Debug|x86.Build.0 = Debug|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Release|x64.ActiveCfg = Release|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Release|x64.Build.0 = Release|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Release|x86.ActiveCfg = Release|Any CPU
+		{E1225FB1-551E-49E0-8F55-C59D00729E40}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -172,5 +186,6 @@ Global
 		{7909D12E-AF1B-4CA9-9F46-D5AEC5AF71AB} = {3E470E5F-F111-481D-821C-AF582E344319}
 		{BC717FA5-33ED-459D-BA88-2797ACDBF63E} = {C7D9C75E-4273-47F8-8378-328CE08E1C7C}
 		{E4AFDC25-872C-4F43-A0C9-3C38048D852B} = {C7D9C75E-4273-47F8-8378-328CE08E1C7C}
+		{E1225FB1-551E-49E0-8F55-C59D00729E40} = {C7D9C75E-4273-47F8-8378-328CE08E1C7C}
 	EndGlobalSection
 EndGlobal
