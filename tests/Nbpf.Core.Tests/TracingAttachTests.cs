@@ -57,7 +57,9 @@ public class TracingAttachTests
             () => BpfProgram.Load(BpfProgType.Tracing, [Asm.MovImm(Reg.R0, 0), Asm.Exit()]));
     }
 
-    [KernelBtfFact]
+    // Needs a kernel with fentry, not just kernel BTF: on one without (5.4), "needs 5.5"
+    // rightly comes first, before any function name is looked at.
+    [KernelFeatureFact(ProgType = BpfProgType.Tracing)]
     public void Unknown_function_is_refused_before_loading()
     {
         var ex = Assert.Throws<InvalidOperationException>(() => BpfProgram.LoadTracing(
