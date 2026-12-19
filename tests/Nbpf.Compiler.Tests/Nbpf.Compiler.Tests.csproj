@@ -3,6 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- Layout test structs are never assigned: only their layout is read. -->
+    <NoWarn>$(NoWarn);CS0649;CS0169</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
@@ -15,5 +17,6 @@
     <ProjectReference Include="../../src/Nbpf.Elf/Nbpf.Elf.csproj" />
     <ProjectReference Include="../../src/Nbpf.Btf/Nbpf.Btf.csproj" />
     <ProjectReference Include="../Nbpf.Compiler.Fixtures/Nbpf.Compiler.Fixtures.csproj" />
+    <ProjectReference Include="../Nbpf.Compiler.NegativeFixtures/Nbpf.Compiler.NegativeFixtures.csproj" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,69 @@
+using Nbpf.Compiler.IL;
+using Nbpf.Compiler.Ir;
+
+namespace Nbpf.Compiler.Frontend;
+
+/// <summary>
+/// Compiles the IL of a BPF object to IR: SSA form, with the evaluation stack and locals
+/// turned into values, kernel-surface calls turned into intrinsic operations, and pointer
+/// kinds analyzed. Problems are reported to the diagnostic bag at the C# line.
+/// </summary>
+public sealed class IlToIr
+{
+    private readonly BpfObjectModel? _object;
+    private readonly Dictionary<ClrMethod, IrFunction?> _functions = [];
+
+    public IlToIr(BpfObjectModel? obj, DiagnosticBag diagnostics)
+    {
+        _object = obj;
+        Diagnostics = diagnostics;
+    }
+
+    internal DiagnosticBag Diagnostics { get; }
+
+    internal BpfObjectModel? Object => _object;
+
+    /// <summary>Compiles every program of the object, and every method they call.</summary>
+    public IrModule BuildModule()
+    {
+        var module = new IrModule(_object ?? throw new InvalidOperationException("BuildModule needs an object model."));
+        foreach (var program in _object.Programs)
+            Build(program.Method, program);
+
+        module.Functions.AddRange(_functions.Values.Where(f => f is not null).Select(f => f!));
+        foreach (var function in module.Functions)
+            Analysis.KindAnalysis.Run(function, Diagnostics);
+        return module;
+    }
+
+    /// <summary>Compiles one method (and what it calls) without running the pointer-kind analysis. For tests and tools.</summary>
+    public IrFunction? BuildFunction(ClrMethod method) => Build(method, null);
+
+    internal IrFunction? Callee(ClrMethod method) => Build(method, null, isCallee: true);
+
+    private IrFunction? Build(ClrMethod method, ProgramInfo? program, bool isCallee = false)
+    {
+        if (_functions.TryGetValue(method, out var existing))
+            return existing;
+
+        var typeName = method.DeclaringType.FullName.Split('.', '+')[^1];
+        var function = new IrFunction($"{typeName}.{method.Name}", method) { Program = program };
+        _functions[method] = function; // registered first, so a recursive call finds it
+        var ok = new FunctionBuilder(this, function).Build();
+        if (!ok)
+        {
+            _functions[method] = null;
+            return null;
+        }
+
+        // The builder's output is checked on every build: a malformed graph is the compiler's bug.
+        if (IrVerifier.Verify(function) is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException(
+                $"internal compiler error: the IR built for '{function.Name}' is malformed:\n  " + string.Join("\n  ", problems)
+                + "\n" + IrPrinter.Print(function));
+        }
+
+        return function;
+    }
+}

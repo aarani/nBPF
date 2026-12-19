@@ -1,0 +1,201 @@
+using System.Reflection.Emit;
+using Nbpf.Compiler.IL;
+
+namespace Nbpf.Compiler.Frontend;
+
+public enum ProgramKind
+{
+    Xdp,
+    Tracepoint,
+    Kprobe,
+    Fentry,
+    Fexit,
+}
+
+/// <summary>A method marked as a BPF program entry point.</summary>
+public sealed class ProgramInfo(ClrMethod method, ProgramKind kind, string section)
+{
+    public ClrMethod Method { get; } = method;
+    public ProgramKind Kind { get; } = kind;
+
+    /// <summary>The ELF section name a loader finds the program by: <c>xdp</c>, <c>tracepoint/sched/sched_switch</c>.</summary>
+    public string Section { get; } = section;
+
+    public string Describe() => $"{Kind.ToString().ToLowerInvariant()}, section {Section}";
+}
+
+public enum MapKind
+{
+    Array,
+    Hash,
+}
+
+/// <summary>A static field of type <c>ArrayMap</c> or <c>HashMap</c>.</summary>
+public sealed class MapInfo(ClrField field, MapKind kind, TypeSig key, TypeSig value, int maxEntries)
+{
+    public ClrField Field { get; } = field;
+    public string Name => Field.Name;
+    public MapKind Kind { get; } = kind;
+    public TypeSig Key { get; } = key;
+    public TypeSig Value { get; } = value;
+    public int MaxEntries { get; } = maxEntries;
+}
+
+/// <summary>A static field that is global data: <c>.rodata</c> when <c>readonly</c>, else <c>.data</c> or <c>.bss</c> (M11).</summary>
+public sealed class GlobalInfo(ClrField field, TypeSig type, long? initial)
+{
+    public ClrField Field { get; } = field;
+    public string Name => Field.Name;
+    public TypeSig Type { get; } = type;
+    public bool ReadOnly => Field.IsInitOnly;
+
+    /// <summary>The value the static constructor stores, or null when there is no initializer (the field starts at zero).</summary>
+    public long? Initial { get; } = initial;
+}
+
+/// <summary>One <c>[BpfObject]</c> class: what it declares, before any code is compiled.</summary>
+public sealed class BpfObjectModel(ClrType type, string license)
+{
+    public ClrType Type { get; } = type;
+    public string Name => Type.FullName;
+    public string License { get; } = license;
+    public List<MapInfo> Maps { get; } = [];
+    public List<GlobalInfo> Globals { get; } = [];
+    public List<ProgramInfo> Programs { get; } = [];
+
+    /// <summary>The map a static field belongs to, if it is one.</summary>
+    public MapInfo? FindMap(string fieldName) => Maps.FirstOrDefault(m => m.Name == fieldName);
+
+    public GlobalInfo? FindGlobal(string fieldName) => Globals.FirstOrDefault(g => g.Name == fieldName);
+}
+
+/// <summary>Finds the BPF objects in an assembly and reads their declarations.</summary>
+public static class ObjectModelReader
+{
+    private const string BpfObjectAttribute = "Nbpf.Kernel.BpfObjectAttribute";
+
+    public static List<BpfObjectModel> Read(LoadedAssembly assembly, DiagnosticBag diagnostics)
+    {
+        var result = new List<BpfObjectModel>();
+        foreach (var type in assembly.Types)
+        {
+            var marker = type.CustomAttributes.FirstOrDefault(a => a.TypeName == BpfObjectAttribute);
+            if (marker is null)
+                continue;
+
+            var license = marker.NamedArguments.FirstOrDefault(n => n.Name == "License").Value as string ?? "GPL";
+            result.Add(ReadObject(type, license, diagnostics));
+        }
+
+        return result;
+    }
+
+    public static BpfObjectModel ReadObject(ClrType type, string license, DiagnosticBag diagnostics)
+    {
+        var model = new BpfObjectModel(type, license);
+        var initializers = ReadInitializers(type, diagnostics);
+
+        foreach (var field in type.Fields.Where(f => f.IsStatic))
+        {
+            if (field.FieldType is GenericInstSig { Generic.FullName: "Nbpf.Kernel.ArrayMap`2" or "Nbpf.Kernel.HashMap`2" } map)
+            {
+                var max = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MaxEntriesAttribute");
+                if (max is null || max.FixedArguments.Length != 1 || max.FixedArguments[0].Value is not int entries)
+                {
+                    diagnostics.Error(DiagnosticCodes.InvalidObject,
+                        $"map '{type.FullName}.{field.Name}' needs [MaxEntries(n)].", null);
+                    continue;
+                }
+
+                model.Maps.Add(new MapInfo(field,
+                    map.Generic.FullName.StartsWith("Nbpf.Kernel.ArrayMap", StringComparison.Ordinal) ? MapKind.Array : MapKind.Hash,
+                    map.Arguments[0], map.Arguments[1], entries));
+                continue;
+            }
+
+            initializers.TryGetValue(field.Name, out var initial);
+            model.Globals.Add(new GlobalInfo(field, field.FieldType, initial));
+        }
+
+        foreach (var method in type.Methods)
+        {
+            if (ProgramOf(method) is { } program)
+                model.Programs.Add(program);
+        }
+
+        return model;
+    }
+
+    private static ProgramInfo? ProgramOf(ClrMethod method)
+    {
+        foreach (var attribute in method.CustomAttributes)
+        {
+            string Text(int i) => attribute.FixedArguments[i].Value as string ?? "";
+            switch (attribute.TypeName)
+            {
+                case "Nbpf.Kernel.XdpAttribute":
+                    return new ProgramInfo(method, ProgramKind.Xdp, "xdp");
+                case "Nbpf.Kernel.TracepointAttribute":
+                    return new ProgramInfo(method, ProgramKind.Tracepoint, $"tracepoint/{Text(0)}/{Text(1)}");
+                case "Nbpf.Kernel.KprobeAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, $"kprobe/{Text(0)}");
+                case "Nbpf.Kernel.FentryAttribute":
+                    return new ProgramInfo(method, ProgramKind.Fentry, $"fentry/{Text(0)}");
+                case "Nbpf.Kernel.FexitAttribute":
+                    return new ProgramInfo(method, ProgramKind.Fexit, $"fexit/{Text(0)}");
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Reads the one static-constructor shape the compiler accepts (COMPILER.md §4): a constant
+    /// stored into a static field, <c>ldc; stsfld</c>, repeated. Anything else is reported.
+    /// </summary>
+    private static Dictionary<string, long> ReadInitializers(ClrType type, DiagnosticBag diagnostics)
+    {
+        var values = new Dictionary<string, long>();
+        var cctor = type.Methods.FirstOrDefault(m => m.Name == ".cctor");
+        if (cctor?.Body is not { } body)
+            return values;
+
+        long? pending = null;
+        foreach (var instruction in body.Instructions)
+        {
+            var op = instruction.OpCode;
+            if (op == OpCodes.Ret)
+                break;
+            if (instruction.Operand is int i && op.Name!.StartsWith("ldc.i4", StringComparison.Ordinal))
+                pending = i;
+            else if (op.Name!.StartsWith("ldc.i4.", StringComparison.Ordinal) && instruction.Operand is null)
+                pending = ImplicitConstant(op);
+            else if (instruction.Operand is long l && op == OpCodes.Ldc_I8)
+                pending = l;
+            else if (op == OpCodes.Conv_I8 || op == OpCodes.Conv_U8 || op == OpCodes.Conv_I4 || op == OpCodes.Conv_U4)
+            {
+                // A constant widened or narrowed by the C# compiler: the value is already right.
+            }
+            else if (op == OpCodes.Stsfld && instruction.Operand is FieldRef field && pending is { } value)
+            {
+                values[field.Name] = value;
+                pending = null;
+            }
+            else
+            {
+                diagnostics.Error(DiagnosticCodes.InvalidObject,
+                    $"the static constructor of '{type.FullName}' may only assign constants to fields; found '{op.Name}'.",
+                    body.SourceAt(instruction.Offset) is { } point ? new SourceLocation(point.Document, point.StartLine, point.StartColumn) : null);
+                break;
+            }
+        }
+
+        return values;
+    }
+
+    private static long ImplicitConstant(OpCode op) => op.Name switch
+    {
+        "ldc.i4.m1" => -1,
+        var name => long.Parse(name![7..], System.Globalization.CultureInfo.InvariantCulture),
+    };
+}

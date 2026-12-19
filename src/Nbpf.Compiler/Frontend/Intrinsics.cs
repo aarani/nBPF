@@ -1,0 +1,227 @@
+using System.Text;
+using Nbpf.Compiler.IL;
+using Nbpf.Compiler.Ir;
+
+namespace Nbpf.Compiler.Frontend;
+
+internal sealed partial class FunctionBuilder
+{
+    private const string KernelAssembly = "Nbpf.Kernel";
+
+    private void EmitCall(Frame f, Instruction ins, List<Entry> st)
+    {
+        var method = (MethodRef)ins.Operand!;
+        var count = method.Signature.Parameters.Length + (method.Signature.HasThis ? 1 : 0);
+        var args = new Entry[count];
+        for (var i = count - 1; i >= 0; i--)
+            args[i] = Pop(st);
+
+        if (TryIntrinsic(method, args, out var result))
+        {
+            if (result is { } value)
+                st.Add(value);
+            return;
+        }
+
+        var callee = method.Definition is { } def && def.Handle.Kind == System.Reflection.Metadata.HandleKind.MethodDefinition
+            ? def.Assembly.GetMethod((System.Reflection.Metadata.MethodDefinitionHandle)def.Handle)
+            : null;
+        if (callee?.Body is null || !method.GenericArguments.IsDefaultOrEmpty)
+            throw Unsupported(DiagnosticCodes.UnsupportedCall, $"calls to '{Display(method)}' are not supported in BPF programs.");
+
+        var returnsValue = !callee.Signature.ReturnType.IsVoid();
+        var values = args.Select(a => a.Value is { } v
+            ? v
+            : throw Unsupported(DiagnosticCodes.UnsupportedCall, $"the address of a MapValue, Packet or XdpContext local cannot be passed to '{Display(method)}'.")).ToList();
+
+        if (callee.DeclaringType.Assembly.Name == KernelAssembly)
+        {
+            // Kernel-surface members with a body (the header getters) are part of the language: inline them.
+            var inlined = InlineCall(f, callee, values);
+            if (inlined is { } value)
+                st.Add(value);
+            return;
+        }
+
+        var function = _owner.Callee(callee)
+            ?? throw Unsupported(DiagnosticCodes.UnsupportedCall, $"'{Display(method)}' could not be compiled; see the errors reported for it.");
+        var call = Emit(Op.Call, function.ReturnShape, [.. values]);
+        call.Aux = function;
+        if (returnsValue)
+            st.Add(Entry.Of(call));
+    }
+
+    private static string Display(MethodRef method) => $"{method.DeclaringType}.{method.Name}";
+
+    /// <summary>
+    /// Splices a method body into the caller. The callee's blocks are translated right here,
+    /// between a jump out of the current block and a return block that continues the caller.
+    /// </summary>
+    private Entry? InlineCall(Frame caller, ClrMethod callee, List<IrInst> args)
+    {
+        if (_inlining.Contains(callee))
+            throw Unsupported(DiagnosticCodes.UnsupportedCall, $"'{callee.Name}' calls itself; recursion is not supported in BPF programs.");
+        if (_inlining.Count >= MaxInlineDepth)
+            throw Unsupported(DiagnosticCodes.UnsupportedCall, $"calls nest more than {MaxInlineDepth} deep at '{callee.Name}'.");
+
+        var callSite = _loc;
+        var returnBlock = NewBlock();
+        var prologue = NewBlock();
+        EmitJump(prologue);
+        prologue.Sealed = true;
+
+        var frame = NewFrame(callee, caller, returnBlock);
+        _inlining.Add(callee);
+        EmitFrame(frame, prologue, args);
+        _inlining.RemoveAt(_inlining.Count - 1);
+
+        Seal(returnBlock);
+        _cur = returnBlock;
+        _loc = callSite;
+        return callee.Signature.ReturnType.IsVoid()
+            ? null
+            : Entry.Of(ReadVar(new Var(frame.Id, VarKind.Ret, 0), returnBlock));
+    }
+
+    // ------------------------------------------------------------------ the kernel surface
+
+    /// <summary>Recognizes members of Nbpf.Kernel that mean something to the compiler beyond their body.</summary>
+    private bool TryIntrinsic(MethodRef method, Entry[] args, out Entry? result)
+    {
+        result = null;
+        var owner = method.DeclaringType switch
+        {
+            NamedSig n => n,
+            GenericInstSig g => g.Generic,
+            _ => null,
+        };
+        if (owner?.Assembly != KernelAssembly)
+            return false;
+
+        switch ($"{owner.FullName}::{method.Name}")
+        {
+            case "Nbpf.Kernel.XdpContext::get_Packet":
+                result = Entry.Of(Emit(Op.PacketOf, IrShape.Packet, ValueOf(args[0])));
+                return true;
+
+            case "Nbpf.Kernel.Packet::TryRead":
+            {
+                var size = SizeOfGeneric(method);
+                var withOffset = args.Length == 3;
+                var offset = withOffset ? PopLike(args[1]) : Const(IrShape.I32, 0);
+                var destination = PopLike(args[^1]);
+                var read = Emit(Op.PacketTryRead, IrShape.I32, ValueOf(args[0]), offset, destination);
+                read.Imm = size;
+                read.Aux = method.GenericArguments[0].ToString();
+                result = Entry.Of(read);
+                return true;
+            }
+
+            case "Nbpf.Kernel.Packet::Has":
+            {
+                var has = Emit(Op.PacketHas, IrShape.I32, ValueOf(args[0]), PopLike(args[1]));
+                has.Imm = SizeOfGeneric(method);
+                result = Entry.Of(has);
+                return true;
+            }
+
+            case "Nbpf.Kernel.Packet::RefAt":
+            {
+                var at = Emit(Op.PacketRefAt, IrShape.Ptr, ValueOf(args[0]), PopLike(args[1]));
+                at.Imm = SizeOfGeneric(method);
+                result = Entry.Of(at);
+                return true;
+            }
+
+            case "Nbpf.Kernel.MapValue`1::get_IsNull":
+                result = Entry.Of(EmitCompare(CmpOp.Eq, ValueOf(args[0]), Const(IrShape.Ptr, 0)));
+                return true;
+
+            case "Nbpf.Kernel.MapValue`1::get_Value":
+                result = Entry.Of(Emit(Op.MapValueRef, IrShape.Ptr, ValueOf(args[0])));
+                return true;
+
+            case "Nbpf.Kernel.ArrayMap`2::Lookup" or "Nbpf.Kernel.HashMap`2::Lookup":
+            {
+                var map = PopLike(args[0]);
+                var lookup = Emit(Op.MapLookup, IrShape.Ptr, map, PopLike(args[1]));
+                lookup.Aux = map.Aux;
+                result = Entry.Of(lookup);
+                return true;
+            }
+
+            case "Nbpf.Kernel.ArrayMap`2::Update" or "Nbpf.Kernel.HashMap`2::Update":
+            {
+                var map = PopLike(args[0]);
+                var update = Emit(Op.MapUpdate, IrShape.Void, map, PopLike(args[1]), PopLike(args[2]));
+                update.Aux = map.Aux;
+                return true;
+            }
+
+            case "Nbpf.Kernel.HashMap`2::Delete":
+            {
+                var map = PopLike(args[0]);
+                var delete = Emit(Op.MapDelete, IrShape.Void, map, PopLike(args[1]));
+                delete.Aux = map.Aux;
+                return true;
+            }
+
+            case "Nbpf.Kernel.Atomic::Add" or "Nbpf.Kernel.Atomic::FetchAdd":
+            {
+                var pointee = method.Signature.Parameters[0] is ByRefSig { Element: var element } ? element : method.Signature.Parameters[0];
+                var mem = MemOf(pointee, out var shape);
+                if (mem is not (MemType.U32 or MemType.S32 or MemType.U64))
+                    throw Unsupported(DiagnosticCodes.UnsupportedType, $"atomic operations work on 32-bit and 64-bit integers, not '{pointee}'.");
+                var fetch = method.Name == "FetchAdd";
+                var atomic = Emit(Op.AtomicAdd, fetch ? shape : IrShape.Void, PopLike(args[0]), PopLike(args[1]));
+                atomic.Sub = (int)mem.Value;
+                atomic.Imm = fetch ? 1 : 0;
+                result = fetch ? Entry.Of(atomic) : null;
+                return true;
+            }
+
+            case "Nbpf.Kernel.NetworkOrder::ToHost" or "Nbpf.Kernel.NetworkOrder::ToNetwork":
+            {
+                var swap = Emit(Op.Bswap, IrShape.I32, PopLike(args[0]));
+                swap.Imm = method.Signature.Parameters[0] is PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.UInt16 } ? 16 : 32;
+                result = Entry.Of(swap);
+                return true;
+            }
+        }
+
+        if (owner.FullName == "Nbpf.Kernel.Bpf")
+        {
+            var cls = TypeClass.Classify(method.Signature.ReturnType);
+            var helper = Emit(Op.CallHelper, cls.Kind == ClassKind.Void ? IrShape.Void : cls.Shape, args.Select(PopLike).ToArray());
+            helper.Aux = "bpf_" + Snake(method.Name);
+            result = cls.Kind == ClassKind.Void ? null : Entry.Of(helper);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The value of an argument, which for an intrinsic is never the address of a variable.</summary>
+    private IrInst PopLike(Entry entry) =>
+        entry.Value is { } value ? Canon(value) : throw Unsupported(DiagnosticCodes.UnsupportedCall, "the address of a MapValue, Packet or XdpContext local cannot be used as an argument.");
+
+    private int SizeOfGeneric(MethodRef method)
+    {
+        var type = method.GenericArguments[0];
+        return TypeLayouts.Of(type, out var why)?.Size
+            ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{type}' cannot be read from a packet: {why}.");
+    }
+
+    private static string Snake(string pascal)
+    {
+        var text = new StringBuilder();
+        foreach (var c in pascal)
+        {
+            if (char.IsUpper(c) && text.Length > 0)
+                text.Append('_');
+            text.Append(char.ToLowerInvariant(c));
+        }
+
+        return text.ToString();
+    }
+}

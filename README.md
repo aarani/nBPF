@@ -11,12 +11,13 @@ layouts are all real C# types instead of strings. See [DESIGN.md](DESIGN.md)
 for the full plan, rationale, and phasing. A compiler from a restricted subset of
 C# straight to BPF, with no clang, is planned as a parallel track; see
 [COMPILER.md](COMPILER.md). Its first two milestones exist, the authoring surface
-and an IL reader with a `dump` command; the compiler itself does not.
+and an IL reader with a `dump` command, then a front end that compiles C# programs to
+SSA IR (`ir` command); there is no BPF output yet.
 
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
-> code, apart from the C# compiler's authoring surface and IL reader (milestones
-> M0 and M1).
+> code, apart from the C# compiler's authoring surface, IL reader and IR front end
+> (milestones M0 to M2).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -52,13 +53,15 @@ src/Nbpf.Btf/         BTF parser and type graph (netstandard2.0)
 src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
 src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
                       helper stubs, XDP context, packet cursor, header types (net10.0)
-src/Nbpf.Compiler/    The C# to BPF compiler's command line, and its IL reader in IL/ (net10.0)
+src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR front end (Frontend/, Ir/, Analysis/) (net10.0)
 src/Shared/           Small source files linked into the netstandard2.0 projects
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
 tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler, each with a
                       clang-built C twin (its oracle) in Oracles/
+tests/Nbpf.Compiler.NegativeFixtures/  C# programs that are wrong on purpose (an unchecked map lookup, a
+                      float), with the expected error lines marked in comments
 tests/Nbpf.Compiler.Tests/     xUnit tests for the authoring surface, the IL reader, the fixtures and the oracles (run on any host)
 eng/test-linux.sh      Runs the Linux-only tests in a privileged container
 eng/container-runtime.sh  Picks Apple `container` (macOS) or docker for the above
@@ -546,7 +549,7 @@ hand-assembled or loaded from an already-compiled object.
 A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
 [COMPILER.md](COMPILER.md) and
 [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
-milestones M0 and M1 are done:
+milestones M0 to M2 are done:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
@@ -573,7 +576,30 @@ milestones M0 and M1 are done:
   prints the XDP fixture's IL with each statement's source line. Its tests compare the reader
   against the runtime's own reflection over the fixtures and four larger assemblies,
   rather than against ILSpy as the plan first said.
-- **A fixture and its oracle:** `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
+
+  The front end (M2) turns each `[BpfObject]` into SSA IR (`ir` command):
+
+  ```bash
+  dotnet run --project src/Nbpf.Compiler -c Release -- ir <assembly.dll> [--ref <dir>]... [--type <text>] [--method <text>]
+  ```
+
+  It prints each program's IR, with the C# line of each statement and what every
+  pointer points into (the context, the packet, the stack, a map value that is
+  known to be non-null, or one a lookup returned and nothing has checked). It
+  inlines the header getters, turns `Packet.TryRead`, the map calls and `Atomic.*`
+  into IR operations, and keeps a struct local in a stack slot. A map lookup used
+  without a null check is a compile error at the C# line, in MSBuild's format:
+
+  ```
+  NullChecks.cs(87,9): error NBPF1001: possible null dereference: reading Value of the result of counts.Lookup() on a path where it may be null; add a null check after the lookup (if (!value.IsNull) ...).
+  ```
+
+  Floats, strings, `new`, exceptions and calls into the framework are rejected the
+  same way (NBPF2001 to 2004); M3 will turn those into one named rule each. Its tests
+  run the compiled IR of 18 control-flow functions in an IR interpreter against the
+  real C# methods, and check the null-check rule against C# programs that mark their
+  own expected error lines.
+- **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the
   compiler will read and the oracle's sections, symbols and constants. Nothing
