@@ -14,6 +14,17 @@ for the full plan, rationale, and phasing.
 > [Current status](#current-status) below. Everything past that is design,
 > not code.
 
+> **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
+> Anthropic's AI model, working through Claude Code. Across the whole project
+> (library code, tests, fixtures, build scripts and these docs), the majority
+> of the code is written by Claude under the maintainer's supervision. Evaluate it as
+> you would any other dependency before relying on it, especially code that
+> loads programs into a kernel.
+>
+> If you contribute with Claude's help, please leave its attribution trailers
+> (`Co-Authored-By: Claude …`, `Claude-Session: …`) out of your commits and
+> pull requests. This note already covers it.
+
 ## Requirements
 
 - .NET 10 SDK
