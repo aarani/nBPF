@@ -16,6 +16,8 @@ public class ProgSectionsTests
     [InlineData("tp/sched/sched_switch", BpfProgType.Tracepoint)]
     [InlineData("kprobe/do_sys_openat2", BpfProgType.Kprobe)]
     [InlineData("kretprobe/do_sys_openat2", BpfProgType.Kprobe)]
+    [InlineData("fentry/do_unlinkat", BpfProgType.Tracing)]
+    [InlineData("fexit/do_unlinkat", BpfProgType.Tracing)]
     // A bare SEC("xdp") is an exact name; "xdp/<anything>" is the prefix form.
     [InlineData("xdp", BpfProgType.Xdp)]
     [InlineData("xdp/", BpfProgType.Xdp)]
@@ -52,6 +54,8 @@ public class ProgSectionsTests
     [InlineData("cgroup_skb")]
     [InlineData("cgroup_skb/forward")]
     [InlineData("tc/forward")]
+    [InlineData("fmod_ret/do_unlinkat")]
+    [InlineData("fentry.s/do_unlinkat")]
     [InlineData("tcx")]
     [InlineData("")]
     public void Unknown_section_names_are_rejected(string section)
@@ -62,7 +66,8 @@ public class ProgSectionsTests
     [Fact]
     public void Supported_name_lists_name_every_entry_once()
     {
-        Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'xdp/'", ProgSections.SupportedPrefixes);
+        Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'fentry/', 'fexit/', 'xdp/'",
+            ProgSections.SupportedPrefixes);
         Assert.Equal(
             "'xdp', 'cgroup_skb/ingress', 'cgroup_skb/egress', 'tc/ingress', 'tc/egress', " +
             "'tcx/ingress', 'tcx/egress', 'tc', 'classifier'",

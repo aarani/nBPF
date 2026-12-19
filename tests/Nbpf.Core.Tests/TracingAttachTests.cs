@@ -1,0 +1,129 @@
+using Nbpf.Core.Insns;
+using Nbpf.Core.Native;
+using Nbpf.Core.ObjectFile;
+using Xunit;
+
+namespace Nbpf.Core.Tests;
+
+/// <summary>
+/// fentry/fexit programs, loaded against the running kernel's BTF and attached to a live
+/// kernel function. The fentry-count fixture traces bpf_fentry_test1, which the kernel
+/// calls once per BPF_PROG_TEST_RUN of a tracing program, so a test can trigger it on
+/// demand and expect exact counts. fentry is 5.5+; on 5.4 the load itself must say so.
+/// </summary>
+public class TracingAttachTests
+{
+    private const int Runs = 3;
+
+    private static readonly byte[] CountObject =
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "fentry-count.bpf.o"));
+
+    [Theory]
+    [InlineData("fentry/do_unlinkat", TracingAttachType.Fentry, "do_unlinkat")]
+    [InlineData("fexit/bpf_fentry_test1", TracingAttachType.Fexit, "bpf_fentry_test1")]
+    public void Section_name_gives_the_target(string section, TracingAttachType type, string function)
+    {
+        Assert.Equal(new TracingTarget(type, function), TracingAttachment.ParseSection(section));
+    }
+
+    [Theory]
+    [InlineData("fentry/")]
+    [InlineData("fexit/a/b")]
+    public void Section_name_without_a_function_is_refused(string section)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => TracingAttachment.ParseSection(section));
+        Assert.Contains(section, ex.Message);
+    }
+
+    [Fact]
+    public void Other_sections_are_not_tracing_targets()
+    {
+        Assert.Null(TracingAttachment.ParseSection("kprobe/do_unlinkat"));
+    }
+
+    [Fact]
+    public void Non_tracing_program_is_refused()
+    {
+        var kprobe = new BpfProgram(new BpfProgHandle(), BpfProgType.Kprobe);
+
+        var ex = Assert.Throws<ArgumentException>(() => kprobe.AttachTracing());
+        Assert.Contains("Kprobe", ex.Message);
+    }
+
+    [Fact]
+    public void Tracing_programs_are_loaded_for_a_function_not_through_plain_load()
+    {
+        Assert.Throws<ArgumentException>(
+            () => BpfProgram.Load(BpfProgType.Tracing, [Asm.MovImm(Reg.R0, 0), Asm.Exit()]));
+    }
+
+    [KernelBtfFact]
+    public void Unknown_function_is_refused_before_loading()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => BpfProgram.LoadTracing(
+            TracingAttachType.Fentry, "nbpf_no_such_function", [Asm.MovImm(Reg.R0, 0), Asm.Exit()]));
+        Assert.Contains("nbpf_no_such_function", ex.Message);
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Tracing)]
+    public void Fentry_and_fexit_count_calls_until_detached()
+    {
+        using var obj = BpfObject.Load(CountObject);
+        var entry = obj.Programs["count_entry"];
+        var exit = obj.Programs["count_exit"];
+        Assert.Equal(new TracingTarget(TracingAttachType.Fentry, "bpf_fentry_test1"), entry.TracingTarget);
+        Assert.Equal(new TracingTarget(TracingAttachType.Fexit, "bpf_fentry_test1"), exit.TracingTarget);
+
+        using (var entryAttachment = entry.AttachTracing())
+        using (var exitAttachment = exit.AttachTracing())
+        {
+            Assert.Equal("bpf_fentry_test1", entryAttachment.Function);
+            Assert.Equal(TracingAttachType.Fexit, exitAttachment.AttachType);
+
+            // Each test run calls bpf_fentry_test1(1) once; both programs see it.
+            for (int i = 0; i < Runs; i++)
+                entry.TestRunTracing();
+            Assert.Equal((ulong)Runs, Hits(obj, 0));
+            Assert.Equal((ulong)Runs, Hits(obj, 1));
+        }
+
+        // Detached: the function still runs, uncounted.
+        for (int i = 0; i < Runs; i++)
+            entry.TestRunTracing();
+        Assert.Equal((ulong)Runs, Hits(obj, 0));
+        Assert.Equal((ulong)Runs, Hits(obj, 1));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Tracing)]
+    public void Hand_assembled_fentry_loads_attaches_and_detaches()
+    {
+        using var program = BpfProgram.LoadTracing(
+            TracingAttachType.Fentry, "bpf_fentry_test1", [Asm.MovImm(Reg.R0, 0), Asm.Exit()], name: "t_fentry");
+
+        using (var attachment = program.AttachTracing())
+            Assert.Equal("bpf_fentry_test1", attachment.Function);
+
+        // Detached, it can be attached again.
+        using var again = program.AttachTracing();
+        Assert.Equal(TracingAttachType.Fentry, again.AttachType);
+    }
+
+    [KernelBtfFact]
+    public void Fentry_object_on_a_kernel_without_fentry_says_it_needs_5_5()
+    {
+        // Where fentry exists the load just works, and the tests above cover it. Where it
+        // doesn't (5.4), the load must say what's missing, not fail with a bare EINVAL.
+        if (KernelFeatures.Running.HasProgramType(BpfProgType.Tracing))
+        {
+            using var loaded = BpfObject.Load(CountObject);
+            Assert.Equal(2, loaded.Programs.Count);
+            return;
+        }
+
+        var ex = Assert.Throws<BpfFeatureUnsupportedException>(() => BpfObject.Load(CountObject));
+        Assert.Equal("5.5", ex.MinimumKernel);
+        Assert.Contains("BPF_PROG_TYPE_TRACING", ex.Feature);
+    }
+
+    private static ulong Hits(BpfObject obj, uint slot) => obj.Maps["hits"].AsTyped<uint, ulong>()[slot];
+}

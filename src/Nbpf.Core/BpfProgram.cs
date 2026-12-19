@@ -10,6 +10,7 @@ namespace Nbpf.Core;
 /// kprobe programs with <see cref="AttachKprobe(PerfEventAttachMechanism)"/>,
 /// cgroup_skb programs with <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>,
 /// tc programs with <see cref="AttachTc(string, TcAttachMechanism)"/>,
+/// fentry/fexit programs with <see cref="AttachTracing"/>,
 /// XDP programs with <see cref="AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
 public sealed class BpfProgram : IDisposable
@@ -21,18 +22,44 @@ public sealed class BpfProgram : IDisposable
     /// "tracepoint/syscalls/sys_enter_execve"), or null for a hand-assembled program.</summary>
     public string? SectionName { get; }
 
-    internal BpfProgram(BpfProgHandle handle, BpfProgType type, string? sectionName = null)
+    /// <summary>For an fentry/fexit program, the kernel function it was loaded for; null
+    /// for every other program.</summary>
+    public TracingTarget? TracingTarget { get; }
+
+    internal BpfProgram(BpfProgHandle handle, BpfProgType type, string? sectionName = null, TracingTarget? tracingTarget = null)
     {
         Handle = handle;
         Type = type;
         SectionName = sectionName;
+        TracingTarget = tracingTarget;
     }
 
+    /// <summary>Loads a hand-assembled program. For fentry/fexit programs, which need
+    /// their target at load time, use <see cref="LoadTracing"/>.</summary>
     public static BpfProgram Load(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
     {
+        if (type == BpfProgType.Tracing)
+            throw new ArgumentException(
+                "Tracing programs are loaded for a specific kernel function; use LoadTracing.", nameof(type));
         var handle = BpfSyscall.LoadProgram(type, insns, license, name);
         return new BpfProgram(handle, type);
+    }
+
+    /// <summary>
+    /// Loads a hand-assembled fentry/fexit program for kernel function
+    /// <paramref name="function"/>, which is looked up in the running kernel's BTF.
+    /// Attach it with <see cref="AttachTracing"/>.
+    /// </summary>
+    public static BpfProgram LoadTracing(
+        TracingAttachType attachType, string function, ReadOnlySpan<BpfInsn> insns,
+        string license = "GPL", string? name = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(function);
+        var target = new TracingTarget(attachType, function);
+        var (expectedAttachType, attachBtfId) = TracingAttachment.Resolve(target, TracingAttachment.LoadKernelBtf());
+        var handle = BpfSyscall.LoadProgram(BpfProgType.Tracing, insns, license, name, expectedAttachType, attachBtfId);
+        return new BpfProgram(handle, BpfProgType.Tracing, tracingTarget: target);
     }
 
     /// <summary>
@@ -42,6 +69,19 @@ public sealed class BpfProgram : IDisposable
     /// </summary>
     public uint TestRun(ReadOnlySpan<byte> dataIn, uint repeat = 1)
         => BpfSyscall.ProgTestRun(Handle, dataIn, repeat);
+
+    /// <summary>
+    /// Runs this fentry/fexit program's BPF_PROG_TEST_RUN, which takes no input. The kernel
+    /// calls its bpf_fentry_test* functions; programs attached to them (this one included,
+    /// if it is attached to one) run as those calls happen. Returns the test run's retval.
+    /// </summary>
+    public uint TestRunTracing()
+    {
+        if (Type != BpfProgType.Tracing)
+            throw new InvalidOperationException($"TestRunTracing is for fentry/fexit programs; this one is {Type}.");
+        // No data, and repeat 0: tracing test runs reject anything else on some kernels.
+        return BpfSyscall.ProgTestRun(Handle, ReadOnlySpan<byte>.Empty, repeat: 0);
+    }
 
     /// <summary>
     /// Attaches this XDP program to the named network interface (e.g. "eth0", "lo").
@@ -191,6 +231,14 @@ public sealed class BpfProgram : IDisposable
     public TcAttachment AttachTc(
         int interfaceIndex, TcAttachType attachType, TcAttachMechanism mechanism = TcAttachMechanism.Auto)
         => TcAttachment.Attach(this, interfaceIndex, attachType, mechanism);
+
+    /// <summary>
+    /// Attaches this fentry/fexit program to the kernel function it was loaded for:
+    /// <c>SEC("fentry/do_unlinkat")</c> runs on that function's entry, <c>SEC("fexit/…")</c>
+    /// on its return. The attachment is a file descriptor, so the program detaches when
+    /// this process exits. Dispose the result to detach sooner.
+    /// </summary>
+    public TracingAttachment AttachTracing() => TracingAttachment.Attach(this);
 
     public void Dispose() => Handle.Dispose();
 }

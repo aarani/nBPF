@@ -26,31 +26,27 @@ public sealed class KernelFeatures : IKernelFeatures
 
     public bool HasMapType(BpfMapType type) => _maps.GetOrAdd(type, ProbeMapType);
 
-    public bool HasProgramType(BpfProgType type)
-    {
-        RequireProbeable(type);
-        return _programs.GetOrAdd(type, ProbeProgramType);
-    }
+    public bool HasProgramType(BpfProgType type) => _programs.GetOrAdd(type, ProbeProgramType);
 
     public bool HasHelper(BpfProgType programType, int helperId)
     {
-        // The helper probe is a load of that program type too, so the same limit applies:
-        // without an attach target the load fails before the helper is even looked at.
-        RequireProbeable(programType);
+        // The helper probe is a load of that program type, and a tracing program can't be
+        // loaded without a real attach target: the load fails before the helper is looked at.
+        RequireHelperProbeable(programType);
         return _helpers.GetOrAdd((programType, helperId), key => ProbeHelper(key.Item1, key.Item2));
     }
 
-    private static void RequireProbeable(BpfProgType type)
+    private static void RequireHelperProbeable(BpfProgType type)
     {
-        if (!CanProbe(type))
+        if (!CanProbeHelpers(type))
             throw new NotSupportedException(
-                $"{KernelFeatureCatalog.Describe(type)} can't be probed generically: loading one " +
-                "needs an attach target (expected_attach_type / attach_btf_id).");
+                $"Helpers of {KernelFeatureCatalog.Describe(type)} can't be probed generically: " +
+                "loading one needs a real attach target (expected_attach_type / attach_btf_id).");
     }
 
-    /// <summary>Program types a bare <c>r0 = 0; exit</c> can be loaded as. The rest need
-    /// an attach target to load at all, so a failed load says nothing about support.</summary>
-    internal static bool CanProbe(BpfProgType type) => type != BpfProgType.Tracing;
+    /// <summary>Program types a bare helper call can be loaded as, so a helper probe can
+    /// work. Tracing programs need a real attach target to load at all.</summary>
+    internal static bool CanProbeHelpers(BpfProgType type) => type != BpfProgType.Tracing;
 
     private static bool ProbeMapType(BpfMapType type)
     {
@@ -71,8 +67,32 @@ public sealed class KernelFeatures : IKernelFeatures
     {
         RequireLinux();
         ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
+        if (type == BpfProgType.Tracing)
+            return ProbeTracing(insns);
         return Succeeded(BpfSyscall.TryLoadProgram(type, insns, "GPL", name: null, out _, withLog: false),
                          $"probing {KernelFeatureCatalog.Describe(type)}");
+    }
+
+    /// <summary>
+    /// Tracing programs can't load without an attach target, so, like libbpf, this loads
+    /// an fentry program aimed at BTF type id 1, which is never a function. A kernel with
+    /// tracing programs gets as far as checking the target and says "attach_btf_id 1 is
+    /// not a function". One without them (before 5.5) rejects the program type itself, and
+    /// one without vmlinux BTF can't check the target, so it can't attach fentry either.
+    /// </summary>
+    private static bool ProbeTracing(ReadOnlySpan<BpfInsn> insns)
+    {
+        int result = BpfSyscall.TryLoadProgram(
+            BpfProgType.Tracing, insns, "GPL", name: null, out string log, withLog: true,
+            expectedAttachType: (uint)BpfAttachType.TraceFentry, attachBtfId: 1);
+        if (result >= 0)
+        {
+            BpfFdHandle.CloseFd(result); // id 1 is a function after all: supported
+            return true;
+        }
+        if (-result == EPERM)
+            throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(BpfProgType.Tracing)}", EPERM);
+        return log.Contains("is not a function", StringComparison.Ordinal);
     }
 
     /// <summary>
