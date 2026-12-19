@@ -1,0 +1,97 @@
+using Nbpf.Compiler.IL;
+
+namespace Nbpf.Compiler;
+
+/// <summary>The command line, separated from <c>Main</c> so tests can drive it.</summary>
+internal static class Cli
+{
+    internal const string Usage = """
+        usage: nbpf-compiler <command> [options]
+
+        commands:
+          dump <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--no-il]
+              Print the assembly's types, members and attributes, and each method's IL
+              with its source lines. Referenced assemblies are looked for next to the
+              assembly and in each --ref directory; references that are not found (the
+              framework, typically) stay symbolic.
+        """;
+
+    /// <returns>0 on success, 1 when the input could not be read, 2 for a usage error.</returns>
+    internal static int Run(string[] args, TextWriter output, TextWriter error)
+    {
+        if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
+        {
+            (args.Length == 0 ? error : output).WriteLine(Usage);
+            return args.Length == 0 ? 2 : 0;
+        }
+
+        return args[0] switch
+        {
+            "dump" => Dump(args[1..], output, error),
+            _ => Fail(error, $"unknown command '{args[0]}'"),
+        };
+    }
+
+    private static int Dump(string[] args, TextWriter output, TextWriter error)
+    {
+        string? assemblyPath = null;
+        string? typeFilter = null;
+        string? methodFilter = null;
+        var showIL = true;
+        var references = new List<string>();
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--ref" or "--type" or "--method":
+                    if (i + 1 >= args.Length)
+                        return Fail(error, $"{args[i]} needs a value");
+                    var value = args[++i];
+                    if (args[i - 1] == "--ref")
+                        references.Add(value);
+                    else if (args[i - 1] == "--type")
+                        typeFilter = value;
+                    else
+                        methodFilter = value;
+                    break;
+                case "--no-il":
+                    showIL = false;
+                    break;
+                case var flag when flag.StartsWith('-'):
+                    return Fail(error, $"unknown option '{flag}'");
+                default:
+                    if (assemblyPath is not null)
+                        return Fail(error, "dump takes one assembly");
+                    assemblyPath = args[i];
+                    break;
+            }
+        }
+
+        if (assemblyPath is null)
+            return Fail(error, "dump needs an assembly");
+
+        try
+        {
+            using var set = new AssemblySet();
+            foreach (var directory in references)
+                set.AddSearchDirectory(directory);
+
+            var assembly = set.Open(assemblyPath);
+            IlDumper.Dump(assembly, output, new DumpOptions { TypeFilter = typeFilter, MethodFilter = methodFilter, ShowIL = showIL });
+            return 0;
+        }
+        catch (Exception e) when (e is BadImageFormatException or IOException or UnauthorizedAccessException)
+        {
+            error.WriteLine($"nbpf-compiler: {assemblyPath}: {e.Message}");
+            return 1;
+        }
+    }
+
+    private static int Fail(TextWriter error, string message)
+    {
+        error.WriteLine($"nbpf-compiler: {message}");
+        error.WriteLine(Usage);
+        return 2;
+    }
+}
