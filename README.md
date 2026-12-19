@@ -463,6 +463,9 @@ tc:
     13134 on `lo`. Egress and ingress are each dropped with an exact count
     while another port flows, then work again after detaching, through `Auto`
     and forced netlink. `Auto` picks TCX exactly when a forced TCX attach works.
+    Adding the `clsact` qdisc briefly takes `lo` down, dropping whatever any
+    other test sends over loopback right then, so `TcAttachTests` runs in an
+    xunit collection with parallelization disabled: alone, after the rest.
 
   Both kernels pass: 6.18 through TCX and netlink, and 5.4.302 in QEMU through
   netlink.
