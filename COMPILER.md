@@ -1,0 +1,213 @@
+# Plan: C# → BPF compiler (direct backend)
+
+**Status:** plan only, nothing built. Written after phase 3 of the nBPF runtime
+loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
+summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
+program itself in C#"), and README.md says it isn't built yet. This file holds
+the detail. Per AGENTS.md, every milestone updates all three.
+
+## 1. Goal
+
+Write BPF programs in a restricted subset of C#. Compile the IL of the
+resulting assembly straight to a BPF ELF object, with **no clang in the build
+or runtime path**. The object loads through the existing `Nbpf.Core` loader.
+
+Success looks like: `dotnet build` on a project containing a C# XDP program
+produces an object that loads, attaches, and passes the verifier on the
+supported kernels, with verifier errors reported against the C# source line.
+
+## 2. Scope
+
+**In**
+- Common program types: XDP, tracepoint, kprobe, cgroup, TC/TCX, fentry/fexit.
+- Maps (BTF-defined), global data (`.data`, `.rodata`, `.bss`), ringbuf output.
+- Helpers and kfuncs, with version and program-type checks.
+- Subprograms and tail calls.
+- Bounded loops.
+- CO-RE field access on kernel types.
+- `func_info` and `line_info` in BTF.ext, so verifier logs map to C# lines.
+- Real register allocation with spills; stack-size accounting.
+- Compile-time diagnostics for every restricted construct, at the C# line.
+- MSBuild integration.
+- Differential testing against clang-built oracles, using the existing CI.
+
+**Out, by decision**
+- Optimization passes.
+- Heap abstractions (`Dictionary`, `new`, arenas, `bpf_obj_new` lowering).
+
+The design must not preclude either. In practice: keep the IR clean and the
+pass pipeline shaped so passes can be added later.
+
+**Non-goals:** Windows eBPF backend, an IDE analyzer (that stays DESIGN phase 5),
+a generic .NET-to-BPF translator (this is a restricted subset, by design).
+
+## 3. Decisions made
+
+| # | Decision | Choice |
+|---|---|---|
+| 1 | Assemblies | Two: `Nbpf.Kernel` (authoring surface) and `Nbpf.Compiler` (build-time) |
+| 2 | Placement | Parallel track alongside phase 4 and later; does not block them |
+| 3 | Authoring names | Idiomatic C#: `[Xdp]`, `[Tracepoint("sched", "sched_switch")]`, typed map classes (`ArrayMap<K,V>`) |
+| 4 | Minimum kernel for compiled programs | **5.15** (the runtime loader still supports 5.4) |
+
+Consequence of decision 4: compiled-program tests cannot run on the existing
+5.4 QEMU job, since it would reject them. CI needs a 5.15 kernel built the same
+way as the 5.4 one, alongside the existing 6.8. The 5.4 job keeps running the
+loader suite unchanged. README and DESIGN must state that the two floors differ.
+
+## 4. Assemblies
+
+- **`Nbpf.Kernel`**: attributes, helper stubs, map types, kernel context types.
+  No logic. Referenced by user programs. Compiles as ordinary C# for host-side
+  use too.
+- **`Nbpf.Compiler`**: IL reader, IR, restriction checker, backend, ELF writer,
+  BTF writer. Build-time only, so it may be heavy.
+- `Nbpf.Core` is untouched; the compiler consumes its instruction model, BTF
+  reader and loader.
+
+## 5. Pipeline
+
+```
+C# source → Roslyn → IL assembly (+ portable PDB)
+  → IL reader (System.Reflection.Metadata)
+  → CFG + stack-to-SSA IR with pointer-kind types
+  → restriction and verifier-shape checks (diagnostics at C# lines)
+  → SSA destruction + register allocation + instruction selection
+  → ELF + BTF + BTF.ext writer
+  → .o  → Nbpf.Core loader
+```
+
+## 6. IR design (decided up front)
+
+With no optimizer, the IR serves correctness and diagnostics, not speed.
+
+- **SSA via Braun et al. on-the-fly construction.** Cheap, and it makes
+  pointer-kind tracking, null-check refinement and loop-bound analysis clean.
+- Typed values: integer widths, and pointer kinds: context, packet, map value,
+  maybe-null map value, stack, ringbuf reservation, kernel BTF pointer.
+- Null-check refinement: on the non-null edge, a new name carries the refined
+  type. Dereferencing an unrefined maybe-null value is a compile error:
+  "possible null dereference, add a null check after Lookup".
+- Source location on every op, from the PDB.
+- Address-taken locals (`ldloca`, passing `&key` to a helper) stay in stack
+  slots, not SSA values.
+- Phi elimination before allocation, with correct parallel-copy sequencing
+  (lost-copy and swap cases).
+
+## 7. Milestones
+
+| # | Milestone | Done when |
+|---|---|---|
+| **M0** | Assemblies, authoring surface, fixtures: target programs in C# plus clang-built C oracles | Oracles build in CI; surface compiles |
+| **M1** | IL reader: decode, resolve tokens across assemblies, signatures, PDB sequence points, `dump` command | Dump matches ILSpy on the fixtures |
+| **M2** | CFG, stack-to-SSA, locals split, type and pointer-kind tracking | IR dumps are readable; unchecked map-value dereference is a compile error at the C# line |
+| **M3** | Restriction checker: forbidden IL (allocation, virtual/indirect calls, floats, exceptions), allowlisted calls, parameter limits, recursion, stack accounting | One negative test per rule, with the right diagnostic and location |
+| **M4** | Backend core: instruction selection, SSA destruction, linear-scan allocation with spills, call-site argument sequencing, frame layout and zero-init | Output matches the oracle's behavior on straight-line fixtures |
+| **M5** | Object output: ELF writer, BTF writer, BTF.ext (`func_info`, `line_info`), map and global-data relocations, section naming | Round-trips through the phase 1 reader; matches clang's structure |
+| **M6** | Load and attach on 6.8 and the new 5.15 CI kernel; differential `PROG_TEST_RUN` against oracles | Counter and a few more programs pass on both |
+| **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed |
+| **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels |
+| **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error |
+| **M10** | CO-RE: relocation records and access strings on annotated kernel types, bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver |
+| **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end |
+| **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error |
+| **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify | `dotnet build` produces a loadable object; unchanged builds skip work |
+| **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure |
+
+M0 to M6 is the first usable slice. Pause and review the plan at M6: by then
+the real shape of the verifier problems is known.
+
+## 8. Design rules to hold throughout
+
+1. **Verifier-friendly by construction.** Null check immediately after a
+   lookup, with the checked value kept live. Bounds checks adjacent to the
+   access they guard. Full-width 8-byte spills. Constant offsets from checked
+   pointers; clamp variable offsets with an unsigned compare first. Struct
+   padding zeroed before it reaches a helper. Each rule gets a test.
+2. **Diagnostics before codegen.** Every restriction is reported at compile
+   time at the C# line, with the fix. The kernel verifier is the last line of
+   defense, not the first.
+3. **Kernel-version-aware.** The target kernel (or a minimum) is an input,
+   gating ISA level, helper availability and CO-RE needs. Reuse the feature
+   probe module. Features above 5.15 stay version-gated.
+4. **Keep the IR optimization-ready.** No passes now, but nothing may make
+   adding them painful.
+5. **No clang anywhere except tests.**
+
+## 9. Backend notes
+
+- Registers: R0 return, R1–R5 arguments (caller-saved), R6–R9 callee-saved,
+  R10 read-only frame pointer. Values live across a call go in R6–R9 or spill.
+- Stack: 512 bytes for the whole call chain. Zero-init anything handed to a
+  helper. Report a breakdown when exceeded.
+- Limits to enforce with their own diagnostics: stack size, instruction count
+  (1M for privileged loads on 5.2+), verifier complexity budget. Prefer
+  subprograms over inlining everything.
+- Immediates are 32-bit; 64-bit constants and map references use `LD_IMM64`
+  (two slots) with relocations.
+- ISA level gating (v1–v4): JMP32, sign-extending ops, atomics with fetch.
+- Verifier gets stricter or looser by version; expect "accepted on 6.8,
+  rejected on 5.15" and treat each as a regression test.
+
+## 10. Testing
+
+- **Oracles:** each fixture also exists in C, compiled by clang. Compare
+  disassembly shape, parsed ELF and BTF structure, verifier verdicts, and
+  `PROG_TEST_RUN` behavior.
+- **Matrix:** 6.8 container and a new 5.15 kernel in CI. The 5.4 job continues
+  to run the loader suite only.
+- **Negative tests:** one per diagnostic.
+- **Golden files:** emitted instructions per fixture.
+- **Fuzzing (M14):** random IR programs through an IR interpreter and through
+  the compiled output.
+- **Selftest import:** selected programs from the kernel's
+  `tools/testing/selftests/bpf` as verifier-shape tests.
+
+## 11. Docs and repo hygiene (AGENTS.md)
+
+Done with this plan:
+
+- DESIGN.md: the §13 entry "Writing the BPF program itself in C#" is replaced
+  by a parallel track in §11.1 that summarizes this file; the Status and
+  Target lines, the goals, and the assembly table (§10) mention it; the 5.15
+  floor for compiled programs vs 5.4 for the loader is recorded there and in
+  §8.4.
+- README.md: the status says the compiler is planned and not built, and the
+  requirements state the two kernel floors.
+
+Still to do, as work lands:
+
+- M0: README.md gets the new projects in the layout, the status, and how to
+  run their tests; DESIGN.md §10 gets their TFMs.
+- Every milestone updates README.md, DESIGN.md and this file in the same change.
+
+## 12. Risks
+
+| Risk | Why it matters | Mitigation |
+|---|---|---|
+| Verifier shape problems without clang's tuning | Correct programs get rejected | Rules in §8, selftest-derived shape tests, every rejection becomes a regression test |
+| BTF writer fiddliness | Gates M5 onward | Build against the reader's round trip first; compare with clang output on fixtures |
+| Allocator and the 512-byte stack | Spills plus call chains can overflow | Frame accounting in M3/M4, breakdown diagnostics |
+| Scope growth | Breadth milestones are open-ended | Fixed milestone list, each with an observable exit criterion |
+| IL variance (Debug vs Release, Roslyn versions) | Fragile pattern recognition | Require Release; pin and record the compiler version; golden-test relied-on IL shapes |
+| Kernel-version drift | Helper and verifier behavior changes | Generated tables with version metadata; CI matrix |
+| 5.15 kernel not yet in CI | Floor would be untested | Add it before M6, built like the 5.4 kernel |
+
+## 13. Reference material
+
+- `System.Reflection.Metadata` (dotnet/runtime): IL and metadata reading.
+- ILSpy `ICSharpCode.Decompiler`: control-flow and stack-to-SSA ideas.
+- ILGPU: restricted-subset frontend, rejection of unsupported constructs.
+- cilium/ebpf (`asm`, BTF packages): instruction model and BTF writer reference.
+- LLVM `lib/Target/BPF` (`BTFDebug.cpp`, `BPFAbstractMemberAccess.cpp`): BTF
+  and CO-RE emission semantics.
+- Braun et al., "Simple and Efficient Construction of SSA Form" (2013).
+- Kernel `tools/testing/selftests/bpf`: verifier shape corpus.
+
+## 14. Open items to settle before M0
+
+- Exact attribute and map-type surface for the first program type (XDP).
+- Target frameworks for `Nbpf.Kernel` and `Nbpf.Compiler`.
+- How the 5.15 CI kernel is built and cached (mirror the existing 5.4 setup).
+- Whether the compiler's optional kernel-verify step runs locally via the
+  existing container/QEMU harness or only in CI.
