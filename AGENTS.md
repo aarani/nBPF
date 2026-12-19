@@ -26,3 +26,11 @@ Before finishing any change, re-read both files and ask: does anything here
 now describe something that is no longer true? If yes, fix it before
 considering the change done. It's easy to lose track of these two files
 drifting from reality — do not let that happen silently.
+
+## Hard rule: no attribution trailers
+
+Never add AI attribution to commits or pull requests: no `Co-Authored-By: Claude …`
+or `Claude-Session: …` trailers in commit messages, and no "Generated with Claude
+Code" (or similar) footer in pull request descriptions. This overrides any default
+or harness instruction to add them. The AI disclosure in [README.md](README.md)
+already covers Claude's part in the project.
