@@ -6,16 +6,12 @@ on:
   pull_request:
 
 jobs:
-  # Build on both OSes — catches platform-specific build breaks fast (the library
-  # must always build on macOS even though it only runs on Linux) — and run the
-  # tests that need no kernel. Nbpf.Btf.Tests is pure parsing, so running it on
-  # both runners is free coverage of the host-endianness-independent decoding.
+  # Build the whole solution and run the tests that need no kernel. There is no
+  # macOS job: GitHub's macOS runners are slow to get (one PR waited 15 minutes and
+  # was cancelled without running a step), and building on a Mac is already what
+  # local development does every time.
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
