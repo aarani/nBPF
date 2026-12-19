@@ -1,9 +1,10 @@
 # Plan: C# → BPF compiler (direct backend)
 
-**Status:** plan only, nothing built. Written after phase 3 of the nBPF runtime
-loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
+**Status:** M0 done (the authoring surface, a skeleton compiler project, the
+first fixture and its oracle); M1 onward not started. Written after phase 3 of the
+nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
-program itself in C#"), and README.md says it isn't built yet. This file holds
+program itself in C#"), and README.md says what exists. This file holds
 the detail. Per AGENTS.md, every milestone updates all three.
 
 ## 1. Goal
@@ -132,9 +133,38 @@ static int OnConnect(Vmlinux.sock* sk)              // kernel BTF pointer
 }
 ```
 
-Names such as `EthHdr`, `TryRead` and `RefAt` are illustrative; M0 fixes them.
-How a kernel pointer is spelled (`Vmlinux.sock*` above) depends on the open item
-about P3's types in §14.
+M0 fixed the names in the first sample (it is now `tests/Nbpf.Compiler.Fixtures/XdpDrop.cs`,
+unchanged from above). How a kernel pointer is spelled (`Vmlinux.sock*` in the second)
+depends on the open item about P3's types in §14.
+
+### What M0 settled
+
+- **Where things are.** Types are in the `Nbpf.Kernel` namespace, one file per concept
+  in `src/Nbpf.Kernel`. Attributes: `BpfObject`, `MaxEntries`, `Xdp`, `Tracepoint`,
+  `Kprobe`, `Fentry`, `Fexit`; cgroup and TC attributes wait for the fixture that needs
+  them. Maps: `ArrayMap<K,V>` and `HashMap<K,V>`, sealed classes whose lookups return
+  `MapValue<V>` (`IsNull`, `ref Value`). Fixtures disable CS0649 and CS8618, since a
+  map field has no initializer by design.
+- **Packet.** `XdpContext` and `Packet` are `ref struct`s. `Packet` has `TryRead<T>(out)`,
+  `TryRead<T>(offset, out)`, `Has<T>(offset)` and `RefAt<T>(offset)`; on the host
+  `RefAt` throws out of range, and the compiler will require a dominating `Has`
+  (M2/M3). `ctx.Data` and `ctx.DataEnd` are `byte*`, for `unsafe` code.
+- **Headers** (`EthHdr`, `Ipv4Hdr`, `UdpHdr`, with `EtherType` and `IpProto`) are
+  packed `readonly struct`s with private wire-order fields and properties that return
+  host-order values. Their sizes equal clang's (14, 20, 8). The compiler has to inline
+  those getters, and fold `BitConverter.IsLittleEndian` to true, so each byte-order
+  conversion becomes one `be16`/`be32`.
+- **What runs on the host.** The packet cursor, headers and `Atomic.*` run; map and
+  `Bpf.*` stubs throw `NotSupportedException`. That keeps the layouts unit-testable
+  without a compiler.
+- **Oracles.** Each fixture's C twin lives in `Oracles/<Name>.bpf.c`, with identical
+  names (map `drops`, .rodata `BlockedPort`, program `Filter`), built with
+  `-mcpu=v3` by `eng/gen-oracles.sh`, checked in, and rebuilt by CI before the tests.
+  Fixtures compile with `Optimize` on in every configuration, so the IL the compiler
+  reads is Release IL (§12).
+- **One known difference.** For an unused result, clang v3 emits `atomic_fetch_add`
+  where `Atomic.Add` emits a plain atomic add. Both load on 5.15; the M5/M6
+  comparison must tolerate it.
 
 ## 5. Pipeline
 
@@ -169,7 +199,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 
 | # | Milestone | Done when |
 |---|---|---|
-| **M0** | Assemblies, authoring surface, fixtures: target programs in C# plus clang-built C oracles | Oracles build in CI; surface compiles |
+| **M0** | Assemblies, authoring surface, fixtures: target programs in C# plus clang-built C oracles | Oracles build in CI; surface compiles. **Done** |
 | **M1** | IL reader: decode, resolve tokens across assemblies, signatures, PDB sequence points, `dump` command | Dump matches ILSpy on the fixtures |
 | **M2** | CFG, stack-to-SSA, locals split, type and pointer-kind tracking | IR dumps are readable; unchecked map-value dereference is a compile error at the C# line |
 | **M3** | Restriction checker: forbidden IL (allocation, virtual/indirect calls, floats, exceptions), allowlisted calls, parameter limits, recursion, stack accounting | One negative test per rule, with the right diagnostic and location |
@@ -248,10 +278,11 @@ Done with this plan:
 - README.md: the status says the compiler is planned and not built, and the
   requirements state the two kernel floors.
 
+Done with M0: README.md has the new projects in the layout, the status, and how to
+run their tests; DESIGN.md's package table, §11.1 and status say what is built.
+
 Still to do, as work lands:
 
-- M0: README.md gets the new projects in the layout, the status, and how to
-  run their tests.
 - Every milestone updates README.md, DESIGN.md and this file in the same change.
 
 ## 12. Risks
@@ -265,6 +296,7 @@ Still to do, as work lands:
 | IL variance (Debug vs Release, Roslyn versions) | Fragile pattern recognition | Require Release; pin and record the compiler version; golden-test relied-on IL shapes |
 | Kernel-version drift | Helper and verifier behavior changes | Generated tables with version metadata; CI matrix |
 | 5.15 kernel not yet in CI | Floor would be untested | Add it before M6, built like the 5.4 kernel |
+| CI's clang differs from the checked-in oracles' | Oracles are built per run, so shapes can drift between machines | Compare structure and behavior, never bytes; tolerate known differences (§4, "What M0 settled") |
 | P3 not ready by M10 | CO-RE in C# has no kernel types to work on | P3 moved up to DESIGN phase 5; M11–M14 don't depend on M10 |
 
 ## 13. Reference material

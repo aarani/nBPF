@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Nbpf.Compiler.Fixtures</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- The compiler's pattern recognition is written against Release IL (COMPILER.md §12),
+         so the fixtures are optimized in every configuration. -->
+    <Optimize>true</Optimize>
+    <DebugType>portable</DebugType>
+    <!-- Maps are attributed static fields with no initializer; the compiler gives them meaning. -->
+    <NoWarn>$(NoWarn);CS0649;CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Checked in; eng/gen-oracles.sh regenerates them from the .bpf.c next to them. -->
+    <None Include="Oracles/*.bpf.o" CopyToOutputDirectory="PreserveNewest" LinkBase="Oracles" />
+  </ItemGroup>
+</Project>
