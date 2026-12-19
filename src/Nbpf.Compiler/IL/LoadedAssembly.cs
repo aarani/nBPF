@@ -1,0 +1,158 @@
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+
+namespace Nbpf.Compiler.IL;
+
+/// <summary>
+/// A managed assembly opened for reading: its metadata, the IL bodies behind it, and its
+/// portable PDB (embedded or next to it) when there is one. The compiler never loads
+/// user code into the process; everything is read from the file.
+/// </summary>
+public sealed class LoadedAssembly : IDisposable
+{
+    private readonly PEReader _pe;
+    private readonly MetadataReaderProvider? _pdbProvider;
+    private Dictionary<string, TypeDefinitionHandle>? _typesByName;
+    private IReadOnlyList<ClrType>? _types;
+
+    private LoadedAssembly(string path, PEReader pe, MetadataReader metadata, MetadataReaderProvider? pdbProvider, AssemblySet set)
+    {
+        Path = path;
+        _pe = pe;
+        Metadata = metadata;
+        _pdbProvider = pdbProvider;
+        Pdb = pdbProvider?.GetMetadataReader();
+        Set = set;
+        Name = metadata.GetString(metadata.GetAssemblyDefinition().Name);
+        Signatures = new SignatureProvider(this);
+    }
+
+    /// <summary>The simple assembly name, e.g. <c>Nbpf.Compiler.Fixtures</c>.</summary>
+    public string Name { get; }
+
+    public string Path { get; }
+
+    public MetadataReader Metadata { get; }
+
+    /// <summary>The portable PDB's metadata, or null when the assembly has no PDB we could find.</summary>
+    public MetadataReader? Pdb { get; }
+
+    /// <summary>The set this assembly belongs to, used to chase references into other assemblies.</summary>
+    public AssemblySet Set { get; }
+
+    internal SignatureProvider Signatures { get; }
+
+    internal static LoadedAssembly Open(string path, AssemblySet set)
+    {
+        var pe = new PEReader(File.OpenRead(path));
+        try
+        {
+            if (!pe.HasMetadata)
+                throw new BadImageFormatException($"{path} is not a managed assembly.");
+
+            var metadata = pe.GetMetadataReader();
+            if (!metadata.IsAssembly)
+                throw new BadImageFormatException($"{path} is a module, not an assembly.");
+
+            pe.TryOpenAssociatedPortablePdb(path, pdbPath => File.Exists(pdbPath) ? File.OpenRead(pdbPath) : null,
+                out var pdbProvider, out _);
+            return new LoadedAssembly(path, pe, metadata, pdbProvider, set);
+        }
+        catch
+        {
+            pe.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Every type the assembly defines, in metadata order, nested types included.</summary>
+    public IReadOnlyList<ClrType> Types =>
+        _types ??= Metadata.TypeDefinitions.Select(h => new ClrType(this, h)).ToList();
+
+    /// <summary>Finds a type this assembly defines by its full name (nested types joined with <c>+</c>).</summary>
+    internal TypeDefinitionHandle? FindType(string fullName)
+    {
+        if (_typesByName is null)
+        {
+            var index = new Dictionary<string, TypeDefinitionHandle>();
+            foreach (var handle in Metadata.TypeDefinitions)
+                index[TypeNames.FullName(Metadata, handle)] = handle;
+            _typesByName = index;
+        }
+
+        return _typesByName.TryGetValue(fullName, out var found) ? found : null;
+    }
+
+    internal MethodBodyBlock GetMethodBody(int rva) => _pe.GetMethodBody(rva);
+
+    public void Dispose()
+    {
+        _pdbProvider?.Dispose();
+        _pe.Dispose();
+    }
+
+    public override string ToString() => Name;
+}
+
+/// <summary>
+/// The assemblies one compilation can see: the one being compiled plus whatever it
+/// references that can be found in the search directories. A reference into an assembly
+/// that isn't found (typically the framework) stays symbolic, which is all the compiler
+/// needs for those.
+/// </summary>
+public sealed class AssemblySet : IDisposable
+{
+    private readonly List<string> _searchDirectories = [];
+    private readonly Dictionary<string, LoadedAssembly?> _byName = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Adds a directory in which referenced assemblies (<c>Name.dll</c>) are looked for.</summary>
+    public void AddSearchDirectory(string directory) => _searchDirectories.Add(directory);
+
+    /// <summary>Opens the assembly to compile and registers it under its own name.</summary>
+    public LoadedAssembly Open(string path)
+    {
+        path = System.IO.Path.GetFullPath(path);
+        var assembly = LoadedAssembly.Open(path, this);
+        _byName[assembly.Name] = assembly;
+        if (System.IO.Path.GetDirectoryName(path) is { } directory && !_searchDirectories.Contains(directory))
+            _searchDirectories.Add(directory);
+        return assembly;
+    }
+
+    /// <summary>The loaded assembly of that simple name, loading it from the search directories on first use; null if it isn't there.</summary>
+    public LoadedAssembly? Find(string name)
+    {
+        if (_byName.TryGetValue(name, out var cached))
+            return cached;
+
+        LoadedAssembly? found = null;
+        foreach (var directory in _searchDirectories)
+        {
+            var candidate = System.IO.Path.Combine(directory, name + ".dll");
+            if (!File.Exists(candidate))
+                continue;
+
+            try
+            {
+                found = LoadedAssembly.Open(candidate, this);
+            }
+            catch (BadImageFormatException)
+            {
+                // Native or non-assembly file of the same name: not what a reference means.
+                continue;
+            }
+
+            break;
+        }
+
+        _byName[name] = found;
+        return found;
+    }
+
+    public void Dispose()
+    {
+        foreach (var assembly in _byName.Values.Where(a => a is not null).Distinct())
+            assembly!.Dispose();
+        _byName.Clear();
+    }
+}

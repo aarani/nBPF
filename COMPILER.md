@@ -1,7 +1,8 @@
 # Plan: C# → BPF compiler (direct backend)
 
-**Status:** M0 done (the authoring surface, a skeleton compiler project, the
-first fixture and its oracle); M1 onward not started. Written after phase 3 of the
+**Status:** M0 (the authoring surface, a skeleton compiler project, the first
+fixture and its oracle) and M1 (the IL reader and `dump`) are done; M2 onward not
+started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -200,7 +201,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | # | Milestone | Done when |
 |---|---|---|
 | **M0** | Assemblies, authoring surface, fixtures: target programs in C# plus clang-built C oracles | Oracles build in CI; surface compiles. **Done** |
-| **M1** | IL reader: decode, resolve tokens across assemblies, signatures, PDB sequence points, `dump` command | Dump matches ILSpy on the fixtures |
+| **M1** | IL reader: decode, resolve tokens across assemblies, signatures, PDB sequence points, `dump` command | Decoded bodies, signatures and tokens agree with the runtime's reflection over the fixtures and four larger assemblies. **Done**; see "What M1 settled" |
 | **M2** | CFG, stack-to-SSA, locals split, type and pointer-kind tracking | IR dumps are readable; unchecked map-value dereference is a compile error at the C# line |
 | **M3** | Restriction checker: forbidden IL (allocation, virtual/indirect calls, floats, exceptions), allowlisted calls, parameter limits, recursion, stack accounting | One negative test per rule, with the right diagnostic and location |
 | **M4** | Backend core: instruction selection, SSA destruction, linear-scan allocation with spills, call-site argument sequencing, frame layout and zero-init | Output matches the oracle's behavior on straight-line fixtures |
@@ -217,6 +218,51 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 
 M0 to M6 is the first usable slice. Pause and review the plan at M6: by then
 the real shape of the verifier problems is known.
+
+### What M1 settled
+
+- **The oracle changed.** The plan said "dump matches ILSpy". ILSpy isn't installed
+  here and wasn't downloaded for this. The oracle is the CLR's own reflection
+  instead, which decodes the same metadata with the runtime's code, and is a
+  stronger check on the parts that matter to a compiler (signatures and token
+  resolution) than reading a dump by eye. `IlReaderOracleTests` runs it over every
+  method of the fixtures, `Nbpf.Kernel`, `Nbpf.Compiler`, `Nbpf.Core` and the test
+  assembly (about 22,000 instructions: generics, switches, try regions,
+  constrained calls). It compares IL size, max stack, init-locals, handler
+  regions, every parameter, return and local type, and the member, type and string
+  behind every token. Operand arithmetic that reflection can't check (branch
+  targets, constants, `switch`) has hand-written IL tests, and malformed IL has
+  negative ones. Comparing the dump with ILSpy's output is still possible later and
+  would not change the reader.
+- **Where it is.** `src/Nbpf.Compiler/IL`: `LoadedAssembly` and `AssemblySet`
+  (assemblies read from files, never loaded into the process), `SignatureProvider`
+  (signatures and handles to `TypeSig`, `FieldRef`, `MethodRef`), `InstructionDecoder`,
+  the `ClrType`/`ClrField`/`ClrMethod` definitions with decoded custom attributes, and
+  `IlDumper`. The opcode table comes from `System.Reflection.Emit.OpCodes`, so no
+  hand-typed list. `Cli` holds the commands; `dump` is the only one.
+- **Cross-assembly resolution.** A reference scoped to an assembly found next to the
+  input (or in a `--ref` directory) is chased to its definition: a `TypeSig` carries
+  `NamedSig.Definition`, a `MethodRef` or `FieldRef` its `Definition`. A reference
+  into an assembly that isn't found, the framework in practice, stays symbolic with
+  `Definition = null`. The compiler never needs framework bodies; it recognizes
+  those calls by name. Facade assemblies with type forwards are not followed.
+- **What the IL of the fixture looks like** (`dotnet run --project src/Nbpf.Compiler -- dump
+  <Nbpf.Compiler.Fixtures.dll>`), which M2 onward must handle:
+  `TryRead<T>` is a generic *method* instantiation (a method spec); `drops.Lookup(0)`
+  is a `callvirt` on `ArrayMap<uint, ulong>` returning `MapValue<!1>` into a local; the
+  header getters are instance calls on `ldloca` locals, so the compiler has to inline
+  them; `Atomic.Add(ref n.Value, 1)` widens the constant with `ldc.i4.1; conv.i8`;
+  `BlockedPort` is `ldsfld` of a field that the `.cctor` fills with `ldc.i4; stsfld`;
+  and a `&&`/`||` chain compiles to several branches into one shared `return`, which
+  Roslyn duplicates into separate blocks with their own sequence points.
+- **Sequence points** are attached per method (`SourceAt(offset)` gives the visible
+  point at or before an offset; hidden ones return null). Every instruction of the
+  fixture's `Filter` has a source line, which is what M12's `line_info` needs. Both
+  embedded and side-by-side portable PDBs are found; Windows PDBs are not supported.
+- **Known limits.** An enum custom-attribute argument whose enum lives in an
+  assembly that isn't loaded is read as `int`, which is right for `AttributeTargets`
+  and nearly every enum; it would be wrong for a `byte`-based enum from such an
+  assembly. `calli` signatures decode but no corpus assembly exercises one.
 
 ## 8. Design rules to hold throughout
 
@@ -278,8 +324,9 @@ Done with this plan:
 - README.md: the status says the compiler is planned and not built, and the
   requirements state the two kernel floors.
 
-Done with M0: README.md has the new projects in the layout, the status, and how to
-run their tests; DESIGN.md's package table, §11.1 and status say what is built.
+Done with M0 and M1: README.md has the projects in the layout, the status, how to run
+their tests and the `dump` command; DESIGN.md's package table, §11.1 and status say
+what is built.
 
 Still to do, as work lands:
 
@@ -302,7 +349,8 @@ Still to do, as work lands:
 ## 13. Reference material
 
 - `System.Reflection.Metadata` (dotnet/runtime): IL and metadata reading.
-- ILSpy `ICSharpCode.Decompiler`: control-flow and stack-to-SSA ideas.
+- ILSpy `ICSharpCode.Decompiler`: control-flow and stack-to-SSA ideas. (Not used as
+  M1's oracle; see "What M1 settled".)
 - ILGPU: restricted-subset frontend, rejection of unsupported constructs.
 - cilium/ebpf (`asm`, BTF packages): instruction model and BTF writer reference.
 - LLVM `lib/Target/BPF` (`BTFDebug.cpp`, `BPFAbstractMemberAccess.cpp`): BTF
