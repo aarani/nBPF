@@ -196,7 +196,7 @@ public static class ObjectWriter
         for (var i = 0; i < obj.Maps.Count; i++)
         {
             var map = obj.Maps[i];
-            var mapType = map.Kind switch { MapKind.Hash => MapTypeHash, MapKind.ProgramArray => MapTypeProgArray, MapKind.RingBuffer => MapTypeRingBuf, _ => MapTypeArray };
+            var mapType = map.Kind switch { MapKind.ProgramArray => MapTypeProgArray, MapKind.RingBuffer => MapTypeRingBuf, var keyed => KernelSurface.KeyedMaps.Values.First(m => m.Kind == keyed).BpfType };
             // A ring buffer has no keys or values: its size is all there is.
             BtfMemberSpec[] members = map.Kind == MapKind.RingBuffer
                 ?

@@ -108,7 +108,8 @@ internal sealed partial class FunctionBuilder
             return true;
         }
 
-        switch ($"{owner.FullName}::{method.Name}")
+        // The maps indexed by a key all do these three the same way.
+        switch (KernelSurface.KeyedMaps.ContainsKey(owner.FullName) ? $"KeyedMap::{method.Name}" : $"{owner.FullName}::{method.Name}")
         {
             case "Nbpf.Kernel.XdpContext::get_Packet" or "Nbpf.Kernel.SkBuffContext::get_Packet":
             {
@@ -170,7 +171,7 @@ internal sealed partial class FunctionBuilder
                 result = Entry.Of(Emit(Op.MapValueRef, IrShape.Ptr, ValueOf(args[0])));
                 return true;
 
-            case "Nbpf.Kernel.ArrayMap`2::Lookup" or "Nbpf.Kernel.HashMap`2::Lookup":
+            case "KeyedMap::Lookup":
             {
                 var map = PopLike(args[0]);
                 var lookup = Emit(Op.MapLookup, IrShape.Ptr, map, PopLike(args[1]));
@@ -179,7 +180,7 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
-            case "Nbpf.Kernel.ArrayMap`2::Update" or "Nbpf.Kernel.HashMap`2::Update":
+            case "KeyedMap::Update":
             {
                 var map = PopLike(args[0]);
                 var update = Emit(Op.MapUpdate, IrShape.Void, map, PopLike(args[1]), PopLike(args[2]), PopLike(args[3]));
@@ -187,7 +188,7 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
-            case "Nbpf.Kernel.HashMap`2::Delete":
+            case "KeyedMap::Delete":
             {
                 var map = PopLike(args[0]);
                 var delete = Emit(Op.MapDelete, IrShape.Void, map, PopLike(args[1]));

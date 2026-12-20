@@ -29,6 +29,10 @@ public enum MapKind
 {
     Array,
     Hash,
+    PerCpuArray,
+    PerCpuHash,
+    LruHash,
+    LruPerCpuHash,
 
     /// <summary>A program array: u32 keys and u32 values (program file descriptors, set by the host).</summary>
     ProgramArray,
@@ -37,7 +41,7 @@ public enum MapKind
     RingBuffer,
 }
 
-/// <summary>A static field of type <c>ArrayMap</c>, <c>HashMap</c> or <c>ProgramArray</c>.</summary>
+/// <summary>A static field that is a map: <c>ArrayMap</c>, <c>HashMap</c> and the other maps indexed by a key, a <c>ProgramArray</c> or a <c>RingBuffer</c>.</summary>
 public sealed class MapInfo(ClrField field, MapKind kind, TypeSig key, TypeSig value, int maxEntries)
 {
     public ClrField Field { get; } = field;
@@ -120,7 +124,7 @@ public static class ObjectModelReader
 
         foreach (var field in type.Fields.Where(f => f.IsStatic))
         {
-            if (field.FieldType is GenericInstSig { Generic.FullName: "Nbpf.Kernel.ArrayMap`2" or "Nbpf.Kernel.HashMap`2" } or NamedSig { FullName: "Nbpf.Kernel.ProgramArray" or "Nbpf.Kernel.RingBuffer" })
+            if (field.FieldType is GenericInstSig keyed && KernelSurface.KeyedMaps.ContainsKey(keyed.Generic.FullName) || field.FieldType is NamedSig { FullName: "Nbpf.Kernel.ProgramArray" or "Nbpf.Kernel.RingBuffer" })
             {
                 var max = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MaxEntriesAttribute");
                 if (max is null || max.FixedArguments.Length != 1 || max.FixedArguments[0].Value is not int entries)
@@ -131,9 +135,7 @@ public static class ObjectModelReader
                 }
 
                 if (field.FieldType is GenericInstSig map)
-                    model.Maps.Add(new MapInfo(field,
-                        map.Generic.FullName.StartsWith("Nbpf.Kernel.ArrayMap", StringComparison.Ordinal) ? MapKind.Array : MapKind.Hash,
-                        map.Arguments[0], map.Arguments[1], entries));
+                    model.Maps.Add(new MapInfo(field, KernelSurface.KeyedMaps[map.Generic.FullName].Kind, map.Arguments[0], map.Arguments[1], entries));
                 else
                 {
                     // The kernel fixes a program array's key and value at 4 bytes each; a ring buffer has neither (the

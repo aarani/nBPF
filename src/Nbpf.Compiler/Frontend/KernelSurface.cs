@@ -18,6 +18,20 @@ internal static class KernelSurface
     /// <summary>True for the assemblies that are the surface a program is written against: Nbpf.Kernel, the core types, and the group packages (Nbpf.Kernel.Types.Net, ...).</summary>
     internal static bool IsKernelAssembly(string? name) => name is Assembly or TypesAssembly || (name is not null && name.StartsWith(TypesAssembly + ".", StringComparison.Ordinal));
 
+    /// <summary>
+    /// The maps a program indexes by key and the three operations they share, <c>Lookup</c>, <c>Update</c> and (where the map has keys to remove) <c>Delete</c>, which are
+    /// the same helpers whatever the map's type; the type is only what the object's BTF says the map is (<c>BPF_MAP_TYPE_*</c>).
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, (MapKind Kind, int BpfType, bool Deletes)> KeyedMaps = new Dictionary<string, (MapKind, int, bool)>
+    {
+        ["Nbpf.Kernel.ArrayMap`2"] = (MapKind.Array, 2, false),
+        ["Nbpf.Kernel.HashMap`2"] = (MapKind.Hash, 1, true),
+        ["Nbpf.Kernel.PerCpuArrayMap`2"] = (MapKind.PerCpuArray, 6, false),
+        ["Nbpf.Kernel.PerCpuHashMap`2"] = (MapKind.PerCpuHash, 5, true),
+        ["Nbpf.Kernel.LruHashMap`2"] = (MapKind.LruHash, 9, true),
+        ["Nbpf.Kernel.LruPerCpuHashMap`2"] = (MapKind.LruPerCpuHash, 10, true),
+    };
+
     /// <summary>Members of Nbpf.Kernel the builder lowers by name. <c>Bpf.*</c> is handled by prefix.</summary>
     internal static readonly IReadOnlySet<string> Intrinsics = new HashSet<string>
     {
@@ -31,11 +45,6 @@ internal static class KernelSurface
         "Nbpf.Kernel.KPtr`1::get_IsNull",
         "Nbpf.Kernel.Vmlinux::CurrentTask",
         "Nbpf.Kernel.MapValue`1::get_Value",
-        "Nbpf.Kernel.ArrayMap`2::Lookup",
-        "Nbpf.Kernel.ArrayMap`2::Update",
-        "Nbpf.Kernel.HashMap`2::Lookup",
-        "Nbpf.Kernel.HashMap`2::Update",
-        "Nbpf.Kernel.HashMap`2::Delete",
         "Nbpf.Kernel.ProgramArray::TailCall",
         "Nbpf.Kernel.RingBuffer::Output",
         "Nbpf.Kernel.RingBuffer::Reserve",
@@ -55,10 +64,14 @@ internal static class KernelSurface
         _ => null,
     };
 
+    /// <summary>True for <c>Lookup</c>, <c>Update</c> or (where the map has one) <c>Delete</c> of a map indexed by a key.</summary>
+    internal static bool IsKeyedMapMember(string owner, string member) =>
+        KeyedMaps.TryGetValue(owner, out var keyed) && (member is "Lookup" or "Update" || (keyed.Deletes && member == "Delete"));
+
     /// <summary>True for a member the builder lowers by name (<c>Bpf.*</c> included).</summary>
     internal static bool IsIntrinsic(MethodRef method) =>
         OwnerOf(method) is { } owner && IsKernelAssembly(owner.Assembly)
-        && (owner.FullName == "Nbpf.Kernel.Bpf" || Intrinsics.Contains($"{owner.FullName}::{method.Name}") || ContextFields.Find(method) is not null);
+        && (owner.FullName == "Nbpf.Kernel.Bpf" || IsKeyedMapMember(owner.FullName, method.Name) || Intrinsics.Contains($"{owner.FullName}::{method.Name}") || ContextFields.Find(method) is not null);
 
     /// <summary>The framework: never compiled, whatever is on the search path.</summary>
     internal static bool IsFrameworkAssembly(string? name) =>
