@@ -23,6 +23,7 @@ for source in tests/Interop/*.bpf.c; do
 done
 
 sudo=""
-[ "$(id -u)" = 0 ] || sudo="sudo -E"
-NBPF_INTEROP_DIR="$PWD/$out" $sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" \
+[ "$(id -u)" = 0 ] || sudo="sudo"
+# The variables go through `env` so that sudo cannot drop them; NBPF_INTEROP_REQUIRED makes a test that finds no objects fail instead of passing without doing anything.
+$sudo env "NBPF_INTEROP_DIR=$PWD/$out" "NBPF_INTEROP_REQUIRED=1" "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" "HOME=$HOME" \
     dotnet test tests/Nbpf.Core.Tests -c Release --no-build --filter "FullyQualifiedName~InteropTests" -l "console;verbosity=normal"

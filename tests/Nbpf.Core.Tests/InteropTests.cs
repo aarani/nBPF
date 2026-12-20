@@ -16,6 +16,15 @@ public class InteropTests
 
     private static string? Directory => Environment.GetEnvironmentVariable("NBPF_INTEROP_DIR");
 
+    /// <summary>True when the script that builds the objects is what runs the tests: then a test with no objects to load is a failure, not a pass.</summary>
+    private static bool NoObjects()
+    {
+        if (Directory is not null)
+            return false;
+        Assert.False(Environment.GetEnvironmentVariable("NBPF_INTEROP_REQUIRED") == "1", "NBPF_INTEROP_REQUIRED is set but NBPF_INTEROP_DIR is not: the objects were not given to the tests");
+        return true;
+    }
+
     private static byte[] Object(string name)
     {
         var path = Path.Combine(Directory!, name + ".bpf.o");
@@ -54,7 +63,7 @@ public class InteropTests
     [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
     public void A_libbpf_style_firewall_takes_its_port_from_rodata_and_counts_drops_in_every_kind_of_map()
     {
-        if (Directory is null)
+        if (NoObjects())
             return;
 
         using var obj = BpfObject.Load(Object("xdp_firewall"), new BpfLoadOptions { Constants = new Dictionary<string, long> { ["blocked_port"] = 53 } });
@@ -87,7 +96,7 @@ public class InteropTests
     [KernelFeatureFact(ProgType = BpfProgType.Tracepoint, Tracefs = true)]
     public void A_libbpf_style_tracepoint_and_kprobe_count_and_a_core_read_agrees_with_the_kernel()
     {
-        if (Directory is null)
+        if (NoObjects())
             return;
 
         using var obj = BpfObject.Load(Object("trace"), new BpfLoadOptions { Constants = new Dictionary<string, long> { ["magic_pid"] = MagicPid } });
@@ -119,7 +128,7 @@ public class InteropTests
     [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
     public void Maps_of_several_types_declared_the_libbpf_way_are_created_and_shared_with_the_program()
     {
-        if (Directory is null)
+        if (NoObjects())
             return;
 
         using var obj = BpfObject.Load(Object("maps"));
