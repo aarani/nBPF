@@ -8,6 +8,9 @@ namespace Nbpf.Kernel;
 
 public static partial class Vmlinux
 {
+    /// <summary>What a pointer to <c>void</c> or to a plain integer points to: an address that can be compared with null and passed on, and not followed.</summary>
+    public struct Void;
+
     /// <summary><c>struct __call_single_node</c>.</summary>
     public struct CallSingleNode;
 
@@ -37,6 +40,9 @@ public static partial class Vmlinux
 
     /// <summary><c>struct capture_control</c>.</summary>
     public struct CaptureControl;
+
+    /// <summary><c>struct cfs_rq</c>.</summary>
+    public struct CfsRq;
 
     /// <summary><c>struct completion</c>.</summary>
     public struct Completion;
@@ -82,6 +88,19 @@ public static partial class Vmlinux
 
     /// <summary><c>struct llist_head</c>.</summary>
     public struct LlistHead;
+
+    /// <summary><c>struct load_weight</c>.</summary>
+    public struct LoadWeight;
+
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.LoadWeight> value)
+    {
+        /// <summary><c>load_weight.weight</c>, a 8-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("load_weight", "weight", 0)]
+        public ulong Weight => throw KernelOnly.Exception();
+        /// <summary><c>load_weight.inv_weight</c>, a 4-byte integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("load_weight", "inv_weight", 8)]
+        public uint InvWeight => throw KernelOnly.Exception();
+    }
 
     /// <summary><c>struct mem_cgroup</c>.</summary>
     public struct MemCgroup;
@@ -161,6 +180,9 @@ public static partial class Vmlinux
     /// <summary><c>struct rt_mutex_waiter</c>.</summary>
     public struct RtMutexWaiter;
 
+    /// <summary><c>struct sched_avg</c>.</summary>
+    public struct SchedAvg;
+
     /// <summary><c>struct sched_class</c>.</summary>
     public struct SchedClass;
 
@@ -169,6 +191,85 @@ public static partial class Vmlinux
 
     /// <summary><c>struct sched_entity</c>.</summary>
     public struct SchedEntity;
+
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.SchedEntity> value)
+    {
+        /// <summary><c>sched_entity.load</c>, an embedded <c>load_weight</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
+        [KernelFieldAddress("sched_entity", "load", 0, "load_weight")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.LoadWeight> Load => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.run_node</c>, an embedded <c>rb_node</c>: the address of the member, at byte 16 of the pinned kernel.</summary>
+        [KernelFieldAddress("sched_entity", "run_node", 16, "rb_node")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.RbNode> RunNode => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.deadline</c>, a 8-byte integer, at byte 40 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "deadline", 40)]
+        public ulong Deadline => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.min_vruntime</c>, a 8-byte integer, at byte 48 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "min_vruntime", 48)]
+        public ulong MinVruntime => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.min_slice</c>, a 8-byte integer, at byte 56 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "min_slice", 56)]
+        public ulong MinSlice => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.max_slice</c>, a 8-byte integer, at byte 64 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "max_slice", 64)]
+        public ulong MaxSlice => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.group_node</c>, an embedded <c>list_head</c>: the address of the member, at byte 72 of the pinned kernel.</summary>
+        [KernelFieldAddress("sched_entity", "group_node", 72, "list_head")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.ListHead> GroupNode => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.on_rq</c>, a 1-byte integer, at byte 88 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "on_rq", 88)]
+        public byte OnRq => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.sched_delayed</c>, a 1-byte integer, at byte 89 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "sched_delayed", 89)]
+        public byte SchedDelayed => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.rel_deadline</c>, a 1-byte integer, at byte 90 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "rel_deadline", 90)]
+        public byte RelDeadline => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.custom_slice</c>, a 1-byte integer, at byte 91 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "custom_slice", 91)]
+        public byte CustomSlice => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.exec_start</c>, a 8-byte integer, at byte 96 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "exec_start", 96)]
+        public ulong ExecStart => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.sum_exec_runtime</c>, a 8-byte integer, at byte 104 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "sum_exec_runtime", 104)]
+        public ulong SumExecRuntime => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.prev_sum_exec_runtime</c>, a 8-byte integer, at byte 112 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "prev_sum_exec_runtime", 112)]
+        public ulong PrevSumExecRuntime => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.vruntime</c>, a 8-byte integer, at byte 120 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "vruntime", 120)]
+        public ulong Vruntime => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.vlag</c>, a 8-byte signed integer, at byte 128 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "vlag", 128)]
+        public long Vlag => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.vprot</c>, a 8-byte integer, at byte 136 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "vprot", 136)]
+        public ulong Vprot => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.slice</c>, a 8-byte integer, at byte 144 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "slice", 144)]
+        public ulong Slice => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.nr_migrations</c>, a 8-byte integer, at byte 152 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "nr_migrations", 152)]
+        public ulong NrMigrations => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.depth</c>, a 4-byte signed integer, at byte 160 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "depth", 160)]
+        public int Depth => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.parent</c>, a pointer to <c>sched_entity</c>, at byte 168 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "parent", 168, Pointee = "sched_entity")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.SchedEntity> Parent => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.cfs_rq</c>, a pointer to <c>cfs_rq</c>, at byte 176 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "cfs_rq", 176, Pointee = "cfs_rq")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.CfsRq> CfsRq => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.my_q</c>, a pointer to <c>cfs_rq</c>, at byte 184 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "my_q", 184, Pointee = "cfs_rq")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.CfsRq> MyQ => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.runnable_weight</c>, a 8-byte integer, at byte 192 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "runnable_weight", 192)]
+        public ulong RunnableWeight => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.avg</c>, an embedded <c>sched_avg</c>: the address of the member, at byte 256 of the pinned kernel.</summary>
+        [KernelFieldAddress("sched_entity", "avg", 256, "sched_avg")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.SchedAvg> Avg => throw KernelOnly.Exception();
+    }
 
     /// <summary><c>struct sched_info</c>.</summary>
     public struct SchedInfo;
@@ -229,6 +330,9 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.saved_state</c>, a 4-byte integer, at byte 28 of the pinned kernel.</summary>
         [KernelField("task_struct", "saved_state", 28)]
         public uint SavedState => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.stack</c>, a pointer to void or to an integer, at byte 32 of the pinned kernel.</summary>
+        [KernelField("task_struct", "stack", 32, Pointee = "void")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Stack => throw KernelOnly.Exception();
         /// <summary><c>task_struct.usage</c>, an embedded <c>refcount_struct</c>: the address of the member, at byte 40 of the pinned kernel.</summary>
         [KernelFieldAddress("task_struct", "usage", 40, "refcount_struct")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.RefcountStruct> Usage => throw KernelOnly.Exception();
@@ -322,6 +426,9 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.cpus_mask</c>, an embedded <c>cpumask</c>: the address of the member, at byte 872 of the pinned kernel.</summary>
         [KernelFieldAddress("task_struct", "cpus_mask", 872, "cpumask")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.Cpumask> CpusMask => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.migration_pending</c>, a pointer to void or to an integer, at byte 904 of the pinned kernel.</summary>
+        [KernelField("task_struct", "migration_pending", 904, Pointee = "void")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> MigrationPending => throw KernelOnly.Exception();
         /// <summary><c>task_struct.migration_disabled</c>, a 2-byte integer, at byte 912 of the pinned kernel.</summary>
         [KernelField("task_struct", "migration_disabled", 912)]
         public ushort MigrationDisabled => throw KernelOnly.Exception();
@@ -430,6 +537,15 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.vfork_done</c>, a pointer to <c>completion</c>, at byte 1416 of the pinned kernel.</summary>
         [KernelField("task_struct", "vfork_done", 1416, Pointee = "completion")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.Completion> VforkDone => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.set_child_tid</c>, a pointer to void or to an integer, at byte 1424 of the pinned kernel.</summary>
+        [KernelField("task_struct", "set_child_tid", 1424, Pointee = "int")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> SetChildTid => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.clear_child_tid</c>, a pointer to void or to an integer, at byte 1432 of the pinned kernel.</summary>
+        [KernelField("task_struct", "clear_child_tid", 1432, Pointee = "int")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> ClearChildTid => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.worker_private</c>, a pointer to void or to an integer, at byte 1440 of the pinned kernel.</summary>
+        [KernelField("task_struct", "worker_private", 1440, Pointee = "void")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> WorkerPrivate => throw KernelOnly.Exception();
         /// <summary><c>task_struct.utime</c>, a 8-byte integer, at byte 1448 of the pinned kernel.</summary>
         [KernelField("task_struct", "utime", 1448)]
         public ulong Utime => throw KernelOnly.Exception();
@@ -568,6 +684,9 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.blocked_on</c>, a pointer to <c>mutex</c>, at byte 2040 of the pinned kernel.</summary>
         [KernelField("task_struct", "blocked_on", 2040, Pointee = "mutex")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.Mutex> BlockedOn => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.journal_info</c>, a pointer to void or to an integer, at byte 2048 of the pinned kernel.</summary>
+        [KernelField("task_struct", "journal_info", 2048, Pointee = "void")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> JournalInfo => throw KernelOnly.Exception();
         /// <summary><c>task_struct.bio_list</c>, a pointer to <c>bio_list</c>, at byte 2056 of the pinned kernel.</summary>
         [KernelField("task_struct", "bio_list", 2056, Pointee = "bio_list")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.BioList> BioList => throw KernelOnly.Exception();
@@ -715,6 +834,9 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.curr_ret_depth</c>, a 4-byte signed integer, at byte 2524 of the pinned kernel.</summary>
         [KernelField("task_struct", "curr_ret_depth", 2524)]
         public int CurrRetDepth => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.ret_stack</c>, a pointer to void or to an integer, at byte 2528 of the pinned kernel.</summary>
+        [KernelField("task_struct", "ret_stack", 2528, Pointee = "int")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> RetStack => throw KernelOnly.Exception();
         /// <summary><c>task_struct.ftrace_timestamp</c>, a 8-byte integer, at byte 2536 of the pinned kernel.</summary>
         [KernelField("task_struct", "ftrace_timestamp", 2536)]
         public ulong FtraceTimestamp => throw KernelOnly.Exception();
@@ -769,6 +891,9 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.stack_refcount</c>, an embedded <c>refcount_struct</c>: the address of the member, at byte 2688 of the pinned kernel.</summary>
         [KernelFieldAddress("task_struct", "stack_refcount", 2688, "refcount_struct")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.RefcountStruct> StackRefcount => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.security</c>, a pointer to void or to an integer, at byte 2696 of the pinned kernel.</summary>
+        [KernelField("task_struct", "security", 2696, Pointee = "void")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Security => throw KernelOnly.Exception();
         /// <summary><c>task_struct.bpf_storage</c>, a pointer to <c>bpf_local_storage</c>, at byte 2704 of the pinned kernel.</summary>
         [KernelField("task_struct", "bpf_storage", 2704, Pointee = "bpf_local_storage")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.BpfLocalStorage> BpfStorage => throw KernelOnly.Exception();

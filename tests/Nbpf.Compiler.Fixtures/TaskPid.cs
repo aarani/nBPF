@@ -17,7 +17,11 @@ public static partial class TaskPid
     /// Slot 0: calls. Slot 1: calls where both fields read through the task agreed with the helper. Slot 2: calls where the pid of
     /// the thread group's leader, reached through a pointer field (<c>task.GroupLeader.Pid</c>), was the tgid.
     /// </summary>
-    [MaxEntries(3)] static ArrayMap<uint, ulong> counts;
+    /// <remarks>
+    /// Slot 3: calls where the load weight of the task's scheduling entity, an embedded structure inside an embedded structure
+    /// (<c>task.Se.Load.Weight</c>, addresses only until the last read), was not zero and the same as the thread group leader's.
+    /// </remarks>
+    [MaxEntries(4)] static ArrayMap<uint, ulong> counts;
 
     [Tracepoint("syscalls", "sys_enter_getpgid")]
     public static int Run(TracepointContext ctx)
@@ -41,6 +45,14 @@ public static partial class TaskPid
             var led = counts.Lookup(2);
             if (!led.IsNull)
                 Atomic.Add(ref led.Value, 1);
+        }
+
+        var weight = task.Se.Load.Weight;
+        if (weight != 0 && weight == task.GroupLeader.Se.Load.Weight)
+        {
+            var same = counts.Lookup(3);
+            if (!same.IsNull)
+                Atomic.Add(ref same.Value, 1);
         }
 
         return 0;

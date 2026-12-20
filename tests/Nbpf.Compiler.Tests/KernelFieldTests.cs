@@ -47,7 +47,9 @@ public class KernelFieldTests
         var calls = Instructions(code).Where(i => i.OpCode == 0x85).Select(i => i.Imm).ToList();
 
         Assert.Contains(35, calls);                              // bpf_get_current_task
-        Assert.Equal(5, calls.Count(c => c == 113));             // bpf_probe_read_kernel: Pid, Tgid, GroupLeader, Pid through it, Tgid
+        // bpf_probe_read_kernel, one per field actually read: Pid, Tgid, GroupLeader, Pid through it, Tgid, Weight, GroupLeader, Weight.
+        // (task.Se and .Load are embedded structures: relocated addresses, nothing read.)
+        Assert.Equal(8, calls.Count(c => c == 113));
         Assert.DoesNotContain(Instructions(code), i => i.OpCode == 0x61 && i.Offset >= 2000); // no direct load through the task pointer
     }
 
@@ -57,7 +59,7 @@ public class KernelFieldTests
         var (types, relos, code) = Read(Object.Value, Section);
         var instructions = Instructions(code).ToList();
 
-        Assert.Equal(5, relos.Count);
+        Assert.Equal(12, relos.Count); // the 8 reads, and the 4 embedded-structure addresses (Se and Load, twice)
         foreach (var relo in relos)
         {
             Assert.Equal(BtfCoreReloKind.FieldByteOffset, relo.Kind);
@@ -65,7 +67,7 @@ public class KernelFieldTests
             Assert.Equal(0x07, add.OpCode); // ALU64 | ADD | K
             Assert.True(types.TryGetType((int)relo.TypeId, out var type));
             var local = Assert.IsAssignableFrom<IBtfStruct>(type);
-            Assert.Equal("task_struct", local.Name);
+            Assert.Contains(local.Name, new[] { "task_struct", "sched_entity", "load_weight" }); // the structure the member is in, which for a chain is not always the task
 
             // The access string is the member's index in the local struct, and the add's immediate is its offset there.
             var member = local.Members[int.Parse(relo.AccessString["0:".Length..])];
@@ -73,7 +75,7 @@ public class KernelFieldTests
         }
 
         var task = Assert.IsAssignableFrom<IBtfStruct>(types.Types.Single(t => t is IBtfStruct { Name: "task_struct", Members.Count: > 0 }));
-        Assert.Equal(["group_leader", "pid", "tgid"], task.Members.Select(m => m.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(["group_leader", "pid", "se", "tgid"], task.Members.Select(m => m.Name).Order(StringComparer.Ordinal).ToArray());
         Assert.Equal(task.Members.OrderBy(m => m.BitOffset).Select(m => m.Name), task.Members.Select(m => m.Name)); // in offset order, which is what the access strings index
 
         // A pointer member points at a struct, as the kernel's does, so a matcher that compares kinds finds the same shape.
@@ -101,7 +103,7 @@ public class KernelFieldTests
         Assert.Contains(resolved, r => r.Member == "pid");
         Assert.Contains(resolved, r => r.Member == "tgid");
         Assert.All(relos, r => Assert.Equal(0x07, instructions[(int)(r.InsnByteOffset / 8)].OpCode));
-        Assert.Equal(5, relos.Count);
+        Assert.Equal(12, relos.Count);
     }
 
     [Theory]

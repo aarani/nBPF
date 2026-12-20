@@ -14,9 +14,11 @@
 // program touches is all that reaches its object, whatever is generated here. Structures that roots point to or embed get a
 // marker type and no accessors, unless they are roots too.
 //
-// Not generated, and counted in the report: bit-fields, arrays, enums (their local BTF type would have to be an enum for a
-// strict CO-RE matcher), floats, and pointers to anything but a structure or union. Anonymous structures and unions are
-// flattened into their parent, at the right offset.
+// A pointer to void or to an integer (`char *`) is a `KPtr<Vmlinux.Void>`: an address to compare with null or pass on, which
+// cannot be followed. An enum is its integer type, and the attribute names the enum so the object can describe the member as one.
+//
+// Not generated, and counted in the report: bit-fields, arrays, 64-bit enums, floats, and pointers to anything else (pointers to
+// pointers, to functions). Anonymous structures and unions are flattened into their parent, at the right offset.
 #:project ../src/Nbpf.Btf/Nbpf.Btf.csproj
 #:property PublishAot=false
 #:property TreatWarningsAsErrors=false
@@ -65,16 +67,17 @@ foreach (var name in rootNames)
     var list = new List<Accessor>();
     Collect(structs[name], 0, list, name);
     accessors[name] = list;
-    foreach (var accessor in list.Where(a => a.Other is not null))
+    foreach (var accessor in list.Where(a => a.Kind != AccessorKind.Scalar && a.Other is not (null or "void" or "int")))
         referenced.Add(accessor.Other!);
 }
 
 var markers = new SortedSet<string>(rootNames, StringComparer.Ordinal);
 markers.UnionWith(referenced);
+var usesVoid = accessors.Values.SelectMany(l => l).Any(a => a.Kind == AccessorKind.Pointer && a.Other is "void" or "int");
 
 // ---- names
 var typeNames = new Dictionary<string, string>(StringComparer.Ordinal);
-var used = new HashSet<string>(StringComparer.Ordinal) { "CurrentTask" };
+var used = new HashSet<string>(StringComparer.Ordinal) { "CurrentTask", "Void" };
 foreach (var name in markers)
 {
     var pascal = Pascal(name);
@@ -101,6 +104,13 @@ text.AppendLine();
 text.AppendLine("public static partial class Vmlinux");
 text.AppendLine("{");
 var emitted = 0;
+if (usesVoid)
+{
+    text.AppendLine("    /// <summary>What a pointer to <c>void</c> or to a plain integer points to: an address that can be compared with null and passed on, and not followed.</summary>");
+    text.AppendLine("    public struct Void;");
+    text.AppendLine();
+}
+
 foreach (var name in markers)
 {
     var type = typeNames[name];
@@ -124,16 +134,20 @@ foreach (var name in markers)
             property = $"{property}_{n}";
         }
 
-        var returns = accessor.Kind == AccessorKind.Scalar ? accessor.CsType : $"KPtr<global::Nbpf.Kernel.Vmlinux.{typeNames[accessor.Other!]}>";
+        var target = accessor.Other is "void" or "int" ? "Void" : accessor.Other is null ? "" : typeNames[accessor.Other];
+        var returns = accessor.Kind == AccessorKind.Scalar ? accessor.CsType : $"KPtr<global::Nbpf.Kernel.Vmlinux.{target}>";
         var attribute = accessor.Kind switch
         {
+            AccessorKind.Scalar when accessor.Other is { } enumName => $"[KernelField(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, Enum = \"{enumName}\")]",
             AccessorKind.Scalar => $"[KernelField(\"{name}\", \"{accessor.Member}\", {accessor.Offset})]",
             AccessorKind.Pointer => $"[KernelField(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, Pointee = \"{accessor.Other}\")]",
             _ => $"[KernelFieldAddress(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, \"{accessor.Other}\")]",
         };
         var what = accessor.Kind switch
         {
+            AccessorKind.Scalar when accessor.Other is { } enumName => $"an <c>enum {enumName}</c> ({accessor.Size} bytes)",
             AccessorKind.Scalar => $"a {accessor.Size}-byte {(accessor.Signed ? "signed " : "")}integer",
+            AccessorKind.Pointer when accessor.Other is "void" or "int" => "a pointer to void or to an integer",
             AccessorKind.Pointer => $"a pointer to <c>{accessor.Other}</c>",
             _ => $"an embedded <c>{accessor.Other}</c>: the address of the member",
         };
@@ -194,7 +208,11 @@ void Collect(IBtfType owner, long baseBits, List<Accessor> into, string ownerNam
                 break;
             case IBtfPtr pointer:
                 var target = Strip(pointer.Pointee);
-                if (target is { Kind: BtfKind.Struct or BtfKind.Union or BtfKind.Fwd } && !string.IsNullOrEmpty(target.Name))
+                if (target is null || target is IBtfInt)
+                {
+                    into.Add(new Accessor(name, offset, AccessorKind.Pointer, 8, false, "", target is null ? "void" : "int"));
+                }
+                else if (target is { Kind: BtfKind.Struct or BtfKind.Union or BtfKind.Fwd } && !string.IsNullOrEmpty(target.Name))
                 {
                     if (structs.ContainsKey(target.Name!))
                         into.Add(new Accessor(name, offset, AccessorKind.Pointer, 8, false, "", target.Name));
@@ -203,15 +221,20 @@ void Collect(IBtfType owner, long baseBits, List<Accessor> into, string ownerNam
                 }
                 else
                 {
-                    Skip("pointers to anything but a structure or union");
+                    Skip("pointers to anything but a structure, union, void or integer");
                 }
 
                 break;
             case { Kind: BtfKind.Struct or BtfKind.Union } embedded when !string.IsNullOrEmpty(embedded.Name):
                 into.Add(new Accessor(name, offset, AccessorKind.Address, 0, false, "", embedded.Name));
                 break;
+            case IBtfEnum { SizeBytes: 1 or 2 or 4 } enumeration when !string.IsNullOrEmpty(enumeration.Name):
+                into.Add(new Accessor(name, offset, AccessorKind.Scalar, enumeration.SizeBytes, enumeration.IsSigned,
+                    (enumeration.SizeBytes, enumeration.IsSigned) switch { (1, true) => "sbyte", (1, false) => "byte", (2, true) => "short", (2, false) => "ushort", (4, true) => "int", _ => "uint" },
+                    enumeration.Name));
+                break;
             case { Kind: BtfKind.Enum or BtfKind.Enum64 }:
-                Skip("enums");
+                Skip("enums with no name, or 64-bit ones");
                 break;
             case { Kind: BtfKind.Array }:
                 Skip("arrays");

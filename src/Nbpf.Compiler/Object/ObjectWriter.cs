@@ -254,7 +254,13 @@ public static class ObjectWriter
         int Empty(string name) => empties.TryGetValue(name, out var id) ? id : empties[name] = btf.Struct(name, 0, []);
         int MemberType(KernelFieldRead r) => r.Field.Kind switch
         {
-            KernelFieldKind.Pointer => btf.Pointer(Empty(r.Field.Other!)),
+            KernelFieldKind.Pointer => btf.Pointer(r.Field.Other switch
+            {
+                "void" => 0,
+                "int" => btf.Int("int", 4, true),
+                _ => Empty(r.Field.Other!),
+            }),
+            KernelFieldKind.Enum => btf.Enum(r.Field.Other!, r.Size),
             KernelFieldKind.Address => Empty(r.Field.Other!),
             _ => KernelScalar(btf, r.Size, r.Signed),
         };
