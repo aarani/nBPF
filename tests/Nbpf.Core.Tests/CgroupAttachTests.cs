@@ -196,9 +196,30 @@ public class CgroupAttachTests
 
     private static UdpClient Receiver()
     {
-        var client = new UdpClient(new IPEndPoint(IPAddress.Loopback, BlockedPort));
-        client.Client.ReceiveTimeout = (int)Timeout.TotalMilliseconds;
-        return client;
+        // 6.1's CI run once found the port taken when this test started, with nothing in these
+        // tests that binds it, and free again for the next row. Retry briefly, and if it stays taken
+        // say who has it, since the cause is not known.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                var client = new UdpClient(new IPEndPoint(IPAddress.Loopback, BlockedPort));
+                client.Client.ReceiveTimeout = (int)Timeout.TotalMilliseconds;
+                return client;
+            }
+            catch (SocketException e) when (e.SocketErrorCode == SocketError.AddressAlreadyInUse)
+            {
+                if (clock.Elapsed < TimeSpan.FromSeconds(2))
+                {
+                    Thread.Sleep(50);
+                    continue;
+                }
+
+                string udp = File.Exists("/proc/net/udp") ? File.ReadAllText("/proc/net/udp") : "(no /proc/net/udp)";
+                throw new InvalidOperationException($"UDP port {BlockedPort} stayed in use for 2 s. /proc/net/udp:\n{udp}", e);
+            }
+        }
     }
 
     private static void Send(UdpClient sender)

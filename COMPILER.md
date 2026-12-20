@@ -906,7 +906,14 @@ The qemu flavor now takes `CONFIG_DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT=y` from 5.1
 raw-tracepoint attach with no target finds nothing and returns ENOENT; the v5.13 tag has the explicit re-attach path ("Allow re-attach for TRACING and LSM programs"), the v5.12
 tag does not. It is a kernel limit, not a config gap, and the loader now says so (`BpfFeatureUnsupportedException`, minimum kernel 5.13) instead of a bare errno 2; the test expects
 that exception below 5.13. The boundary comes from comparing the two tags' source, not from running 5.11 or 5.12.
-**The five kernels from 6.1 up have not been built yet.** The config step fails the build before anything
+**Second run of the matrix** (`2ccb962`): 5.4, 5.10, 5.15, 6.6 and 6.12 pass completely, and the compiled-program tests pass on 6.1 and 6.18 too (202 of 203, the
+skipped one is the probe dump). Each of those two failed one *loader* test, neither about the compiler. On 6.18 (x86_64), `Entry_probe_counts_magic_getpgid_calls_until_detached`
+(Auto, the perf-event link) counted 10 where 5 were expected: the five calls made *after* the attachment was disposed were still counted, so the detach had not finished when
+`close` returned, as an XDP link had not on 5.15. The five perf-event tests now wait until a call goes uncounted three times running (`DetachSettle`) and fail if that takes 5 s,
+which asserts that the probe does detach, not that it detaches before `close` returns. The same local kernels (arm64) never showed it. On 6.1, `CgroupAttachTests` found its UDP port
+13133 already bound at the start of the first row, with nothing in the tests binding it, and free for the next row. That is **not explained**: the receiver now retries for
+2 s and, if the port stays taken, fails with `/proc/net/udp` in the message. Treat it as a flake with evidence capture, not a fix.
+**The 7.0.14 job had not finished when this was written.** The config step fails the build before anything
 compiles if a fragment option is dropped, so that is where a bad version shows first; the builder image for 6.1 and 6.6 (bookworm) is an expectation, not a tested
 choice. The sha256 pins come from kernel.org's `sha256sums.asc` and its signature is not verified (no `gpg` here). `HelperProbeTests` may now report
 counterexamples for kernels the helper table was never measured on; that is the intent, not a regression.

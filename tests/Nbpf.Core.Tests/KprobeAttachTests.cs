@@ -111,10 +111,9 @@ public class KprobeAttachTests
             Assert.Equal((ulong)Calls, Hits(obj, 0));
         }
 
-        // Detached, and the probe itself is gone: the same calls go uncounted.
-        for (int i = 0; i < Calls; i++)
-            TracepointAttachTests.getpgid(MagicPid);
-        Assert.Equal((ulong)Calls, Hits(obj, 0));
+        // Detached. Closing the attachment may not finish detaching before close returns (see DetachSettle), so wait
+        // until calls stop counting, and that is the check.
+        DetachSettle.Settle(() => TracepointAttachTests.getpgid(MagicPid), () => Hits(obj, 0));
     }
 
     [KernelFeatureTheory(ProgType = BpfProgType.Kprobe)]
@@ -139,9 +138,9 @@ public class KprobeAttachTests
             Assert.True(whileAttached >= Calls, $"Expected at least {Calls} returns, counted {whileAttached}.");
         }
 
-        for (int i = 0; i < Calls; i++)
-            TracepointAttachTests.getpgid(MagicPid);
-        Assert.Equal(whileAttached, Hits(obj, 1));
+        // Detached. Closing the attachment may not finish detaching before close returns (see DetachSettle), so wait
+        // until calls stop counting, and that is the check.
+        DetachSettle.Settle(() => TracepointAttachTests.getpgid(MagicPid), () => Hits(obj, 1));
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Kprobe)]
