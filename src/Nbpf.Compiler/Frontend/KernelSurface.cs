@@ -22,6 +22,7 @@ internal static class KernelSurface
     internal static readonly IReadOnlySet<string> Intrinsics = new HashSet<string>
     {
         "Nbpf.Kernel.XdpContext::get_Packet",
+        "Nbpf.Kernel.SkBuffContext::get_Packet",
         "Nbpf.Kernel.Packet::TryRead",
         "Nbpf.Kernel.Packet::Has",
         "Nbpf.Kernel.Packet::RefAt",

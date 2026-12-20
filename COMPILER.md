@@ -995,8 +995,10 @@ Still to do, as work lands:
     reads it; the ring buffer is the modern route and exists), then ones that take a map (`redirect_map`), then the rest, including those
     that take kernel pointers once `KPtr` exists. Argument kinds come from the helper prototypes, with a small curated
     table where the header says only `void *`.
-  - **Program types:** only XDP has an attribute and context. Each of the others gets both, generated from the UAPI
-    headers, along with its allowed return values.
+  - **Program types:** XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
+    are at offsets 76 and 80, so `ctx.Packet` is the cursor an XDP program has; the object describes `__sk_buff` in its BTF; tested in the kernel through
+    `BPF_PROG_TEST_RUN`) have an attribute and context. TC's other context fields (`Len`, `Mark`, `Protocol`, `Ifindex`, ...), `skb_load_bytes` and the other helpers
+    that take the context are next. Each of the other program types gets an attribute and a context too, generated from the UAPI headers, along with its allowed return values.
   - **Constants, flags and enums:** `BPF_F_*`, `XDP_*`, `TC_ACT_*` and the like as typed enums and constants, so
     no program writes a magic number.
   - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one.

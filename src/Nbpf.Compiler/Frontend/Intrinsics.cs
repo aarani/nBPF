@@ -100,9 +100,14 @@ internal sealed partial class FunctionBuilder
 
         switch ($"{owner.FullName}::{method.Name}")
         {
-            case "Nbpf.Kernel.XdpContext::get_Packet":
-                result = Entry.Of(Emit(Op.PacketOf, IrShape.Packet, ValueOf(args[0])));
+            case "Nbpf.Kernel.XdpContext::get_Packet" or "Nbpf.Kernel.SkBuffContext::get_Packet":
+            {
+                // The packet is the context's data and data_end, two adjacent 32-bit fields: xdp_md's are first (offset 0), __sk_buff's are at 76 and 80.
+                var packet = Emit(Op.PacketOf, IrShape.Packet, ValueOf(args[0]));
+                packet.Imm = owner.FullName == "Nbpf.Kernel.SkBuffContext" ? 76 : 0;
+                result = Entry.Of(packet);
                 return true;
+            }
 
             case "Nbpf.Kernel.Packet::TryRead":
             {

@@ -155,15 +155,20 @@ public static class RestrictionChecker
 
         private void CheckProgramSignature(ClrMethod method, ProgramInfo program)
         {
-            if (program.Kind is not (ProgramKind.Xdp or ProgramKind.Tracepoint))
+            if (program.Kind is not (ProgramKind.Xdp or ProgramKind.Tc or ProgramKind.Tracepoint))
             {
                 Report(method, -1, DiagnosticCodes.UnsupportedProgramType,
-                    $"{program.Kind} programs are not supported yet: the compiler has no context type for them (milestone M10). [Xdp] and [Tracepoint] programs compile today.");
+                    $"{program.Kind} programs are not supported yet: the compiler has no context type for them. [Xdp], [Tc] and [Tracepoint] programs compile today.");
                 return;
             }
 
             var parameters = method.Signature.Parameters;
-            var (attribute, context) = program.Kind == ProgramKind.Xdp ? ("[Xdp]", "XdpContext") : ("[Tracepoint]", "TracepointContext");
+            var (attribute, context) = program.Kind switch
+            {
+                ProgramKind.Xdp => ("[Xdp]", "XdpContext"),
+                ProgramKind.Tc => ("[Tc]", "SkBuffContext"),
+                _ => ("[Tracepoint]", "TracepointContext"),
+            };
             if (parameters.Length != 1 || parameters[0] is not NamedSig named || named.FullName != $"Nbpf.Kernel.{context}")
             {
                 Report(method, -1, DiagnosticCodes.Signature,
@@ -175,6 +180,13 @@ public static class RestrictionChecker
             {
                 if (returns is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 })
                     Report(method, -1, DiagnosticCodes.Signature, $"a [Tracepoint] program returns an int (its return value is ignored); '{method.Name}' returns '{returns}'.");
+                return;
+            }
+
+            if (program.Kind == ProgramKind.Tc)
+            {
+                if (returns is not (NamedSig { FullName: "Nbpf.Kernel.TcAction" } or PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 }))
+                    Report(method, -1, DiagnosticCodes.Signature, $"a [Tc] program returns a TcAction; '{method.Name}' returns '{returns}'.");
                 return;
             }
 
