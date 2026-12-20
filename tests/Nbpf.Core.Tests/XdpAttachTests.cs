@@ -140,7 +140,7 @@ public class XdpAttachTests
 
     private static UdpClient Receiver(ushort port)
     {
-        var client = new UdpClient(new IPEndPoint(IPAddress.Loopback, port));
+        var client = FixedPort.UdpReceiver(new IPEndPoint(IPAddress.Loopback, port));
         client.Client.ReceiveTimeout = (int)Timeout.TotalMilliseconds;
         return client;
     }
