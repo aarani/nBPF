@@ -130,7 +130,8 @@ public class HelperTableTests
             Assert.True(helper is not null, $"Bpf.{stub.Name} is not a helper");
             Assert.Equal(helper!.ReturnType == "void" ? typeof(void) : Scalars[helper.ReturnType], stub.ReturnType);
             Assert.All(helper.Parameters, p => Assert.True(IsExpressibleParameter(p), p));
-            Assert.Equal(helper.Parameters.Select(TypeOfParameter), stub.GetParameters().Select(p => p.ParameterType));
+            // A flags, mode or level the headers define values for is an enum of the parameter's integer type.
+            Assert.Equal(helper.Parameters.Select(TypeOfParameter), stub.GetParameters().Select(p => p.ParameterType.IsEnum ? Enum.GetUnderlyingType(p.ParameterType) : p.ParameterType));
         }
     }
 

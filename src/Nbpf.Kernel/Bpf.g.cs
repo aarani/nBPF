@@ -18,10 +18,10 @@ public static partial class Bpf
     public static long L3CsumReplace(SkBuffContext skb, uint offset, ulong from, ulong to, ulong size) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_l4_csum_replace</c> (helper 11), added in Linux 4.1. See the kernel's bpf-helpers(7).</summary>
-    public static long L4CsumReplace(SkBuffContext skb, uint offset, ulong from, ulong to, ulong flags) => throw KernelOnly.Exception();
+    public static long L4CsumReplace(SkBuffContext skb, uint offset, ulong from, ulong to, L4CsumReplaceFlags flags) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_clone_redirect</c> (helper 13), added in Linux 4.2. See the kernel's bpf-helpers(7).</summary>
-    public static long CloneRedirect(SkBuffContext skb, uint ifindex, ulong flags) => throw KernelOnly.Exception();
+    public static long CloneRedirect(SkBuffContext skb, uint ifindex, RedirectFlags flags) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_get_current_pid_tgid</c> (helper 14), added in Linux 4.2. See the kernel's bpf-helpers(7).</summary>
     public static ulong GetCurrentPidTgid() => throw KernelOnly.Exception();
@@ -39,7 +39,7 @@ public static partial class Bpf
     public static long SkbVlanPop(SkBuffContext skb) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_redirect</c> (helper 23), added in Linux 4.4. See the kernel's bpf-helpers(7).</summary>
-    public static long Redirect(uint ifindex, ulong flags) => throw KernelOnly.Exception();
+    public static long Redirect(uint ifindex, RedirectFlags flags) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_get_route_realm</c> (helper 24), added in Linux 4.4. See the kernel's bpf-helpers(7).</summary>
     public static uint GetRouteRealm(SkBuffContext skb) => throw KernelOnly.Exception();
@@ -87,7 +87,7 @@ public static partial class Bpf
     public static long SetHash(SkBuffContext skb, uint hash) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_skb_adjust_room</c> (helper 50), added in Linux 4.13. See the kernel's bpf-helpers(7).</summary>
-    public static long SkbAdjustRoom(SkBuffContext skb, int lenDiff, uint mode, ulong flags) => throw KernelOnly.Exception();
+    public static long SkbAdjustRoom(SkBuffContext skb, int lenDiff, AdjRoomMode mode, SkbAdjustRoomFlags flags) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_xdp_adjust_meta</c> (helper 54), added in Linux 4.15. See the kernel's bpf-helpers(7).</summary>
     public static long XdpAdjustMeta(XdpContext xdpMd, int delta) => throw KernelOnly.Exception();
@@ -126,7 +126,7 @@ public static partial class Bpf
     public static ulong KtimeGetBootNs() => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_csum_level</c> (helper 135), added in Linux 5.8. See the kernel's bpf-helpers(7).</summary>
-    public static long CsumLevel(SkBuffContext skb, ulong level) => throw KernelOnly.Exception();
+    public static long CsumLevel(SkBuffContext skb, CsumLevel level) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_skb_cgroup_classid</c> (helper 151), added in Linux 5.10. See the kernel's bpf-helpers(7).</summary>
     public static ulong SkbCgroupClassid(SkBuffContext skb) => throw KernelOnly.Exception();

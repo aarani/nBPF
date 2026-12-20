@@ -580,7 +580,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
   `[MaxEntries]`; typed `ArrayMap<K,V>` and `HashMap<K,V>` whose lookups return a
-  `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (50 generated from the kernel's headers: the helpers whose arguments and result are plain integers or the program's own context; and three written, that take a buffer on the stack: `GetCurrentComm`, `CsumDiff` and `SkbLoadBytes`); `Atomic.*`; `XdpContext`, `XdpAction`, `SkBuffContext` (with its 26 generated scalar fields) and `TcAction` (a `[Tc]` program), and a bounds-checked `Packet`
+  `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (50 generated from the kernel's headers: the helpers whose arguments and result are plain integers or the program's own context; and three written, that take a buffer on the stack: `GetCurrentComm`, `CsumDiff` and `SkbLoadBytes`); the flags, modes and levels they take are generated enums (`RedirectFlags`, `AdjRoomMode`, ...); `Atomic.*`; `XdpContext`, `XdpAction`, `SkBuffContext` (with its 26 generated scalar fields) and `TcAction` (a `[Tc]` program), and a bounds-checked `Packet`
   cursor over `EthHdr`, `Ipv4Hdr` and `UdpHdr`. The maps and helpers are stubs that
   throw on the host. The packet cursor, headers and atomics run on the host, which
   is how their layouts are tested.

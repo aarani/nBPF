@@ -31,7 +31,7 @@ public static partial class HelperCalls
         ulong mono = Bpf.KtimeGetNs();          // held across the calls below
         ulong boot = Bpf.KtimeGetBootNs();
         ulong jiffies = Bpf.Jiffies64();
-        ulong verdict = (ulong)Bpf.Redirect(1, level); // two arguments, the second from the packet
+        ulong verdict = (ulong)Bpf.Redirect(1, (RedirectFlags)level); // two arguments, the second from the packet
 
         slot0.Value = cpu;
         slot1.Value = mono;

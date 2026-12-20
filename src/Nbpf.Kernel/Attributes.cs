@@ -42,6 +42,13 @@ public sealed class ContextFieldAttribute(int offset, int size, int sinceMajor, 
     public int SinceMinor { get; } = sinceMinor;
 }
 
+/// <summary>The kernel's own name for a constant (<c>BPF_F_INGRESS</c>), on the enum member that has its value (written by <c>eng/gen-helpers.cs</c>; tests check it against the kernel's BTF).</summary>
+[AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
+public sealed class KernelConstantAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
+}
+
 /// <summary>A tracepoint program (section <c>tracepoint/group/name</c>).</summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class TracepointAttribute(string group, string name) : Attribute
