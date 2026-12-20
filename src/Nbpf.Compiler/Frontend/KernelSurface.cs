@@ -23,6 +23,7 @@ internal static class KernelSurface
     {
         "Nbpf.Kernel.XdpContext::get_Packet",
         "Nbpf.Kernel.SkBuffContext::get_Packet",
+        "Nbpf.Kernel.Vmlinux::Regs",
         "Nbpf.Kernel.Packet::TryRead",
         "Nbpf.Kernel.Packet::Has",
         "Nbpf.Kernel.Packet::RefAt",

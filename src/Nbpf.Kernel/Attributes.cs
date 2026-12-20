@@ -57,9 +57,19 @@ public sealed class TracepointAttribute(string group, string name) : Attribute
     public string Name { get; } = name;
 }
 
-/// <summary>A kprobe program (section <c>kprobe/function</c>).</summary>
+/// <summary>A kprobe program (section <c>kprobe/function</c>): it runs when the function is entered. Signature: <c>int Name(KprobeContext ctx)</c>.</summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class KprobeAttribute(string function) : Attribute
+{
+    public string Function { get; } = function;
+}
+
+/// <summary>
+/// A kretprobe program (section <c>kretprobe/function</c>): it runs when the function returns, and its context has the return value in the return register.
+/// Signature: <c>int Name(KprobeContext ctx)</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class KretprobeAttribute(string function) : Attribute
 {
     public string Function { get; } = function;
 }

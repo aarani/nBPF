@@ -9,3 +9,5 @@ vtime
 # a bit-field the host tests resolve against the real 5.4 and 6.8 BTF (sk_buff.pkt_type), and the element type of task_struct's pid_links array
 sk_buff
 hlist_node
+# the register file a kprobe is given (ctx.Regs()): x86_64's fields (di, si, dx, cx, r8, r9 and ax), because the pinned BTF is x86_64's
+pt_regs

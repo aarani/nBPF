@@ -23,7 +23,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Load a clang-built `.bpf.o`, with maps, global data and CO-RE | Works, tested on Linux 5.4 to 7.0 |
 | Maps, ring buffers, `BPF_PROG_TEST_RUN` | Works |
 | Attach: XDP, tc, cgroup hooks, tracepoints, kprobes, uprobes, fentry/fexit | Works; [STATUS.md](STATUS.md) lists exactly which |
-| Write programs in C# | **Experimental.** XDP and tc programs, and tracepoint programs that read a few kernel fields; kernel 5.15 or newer; the packages are on nuget.org, as a preview (`0.1.0-preview.1`) |
+| Write programs in C# | **Experimental.** XDP and tc programs, and tracepoint and kprobe programs (kprobes on x86_64 so far) that read a few kernel fields; kernel 5.15 or newer; the packages are on nuget.org, as a preview (`0.1.0-preview.1`) |
 | C# programs reading kernel structs (tracing, CO-RE) | Started: `task_struct` fields (generated), read with a CO-RE relocation and followed through pointers. Other kernel types are not generated yet |
 | Typed, generated access to maps and programs from host code | Planned |
 

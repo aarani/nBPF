@@ -998,7 +998,12 @@ Still to do, as work lands:
     reads it; the ring buffer is the modern route and exists), then ones that take a map (`redirect_map`), then the rest, including those
     that take kernel pointers once `KPtr` exists. Argument kinds come from the helper prototypes, with a small curated
     table where the header says only `void *`.
-  - **Program types:** XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
+  - **Program types:** **kprobes** (`[Kprobe("fn")]` and `[Kretprobe("fn")]`, `KprobeContext`: the context is a `struct pt_regs *`, which `ctx.Regs()` hands over as a
+    `KPtr<PtRegs>`, so a register is read like any kernel field, `ctx.Regs().Di`, with a CO-RE relocation; a kretprobe's return value is `ctx.Regs().Ax`). **x86_64 only so far**: the
+    pinned BTF is x86_64's, so a field arm64 has and x86_64 lacks (`regs`) is not generated, and the registers an architecture passes its arguments in differ; the
+    portable form is a `ctx.Arg(n)` that reads whichever of `di` or `regs[0]` the target has (CO-RE "field exists" relocations, which the loader's resolver already
+    resolves and the compiler does not write yet), and it needs an arm64 BTF's `pt_regs`. Tested on a real kernel only where kprobes run (the CI matrix); typed arguments from the
+    function's own prototype in the kernel's BTF are not done, nor are uprobes, fentry and fexit. XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
     are at offsets 76 and 80, so `ctx.Packet` is the cursor an XDP program has; the object describes `__sk_buff` in its BTF; tested in the kernel through
     `BPF_PROG_TEST_RUN`) have an attribute and context. TC's scalar context fields (`ctx.Len`, `Mark`, `Protocol`, `Ifindex`, ... 26 of them) are generated from the UAPI header with
     their offsets and the release that added each (`[ContextField]`), and read as one load at the field's offset, of its size; the offsets are tested against the pinned kernel's BTF and
