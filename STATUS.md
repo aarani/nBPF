@@ -60,6 +60,7 @@ src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, type
                       helper stubs, XDP context, packet cursor, header types (net10.0)
 src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinned BTF by eng/gen-vmlinux.cs): every structure's marker type and the
                       curated accessors, its own assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
+src/Nbpf.Compiler.Tool/ The compiler's command line as a .NET tool, nbpf-compiler (Nbpf.Compiler.Tool; a few lines over Nbpf.Compiler's Cli)
 src/Nbpf.Kernel.All/    Meta package, the kernel side: Nbpf.Kernel, Nbpf.Compiler and every kernel types package (dependencies only)
 src/Nbpf.Userspace.All/ Meta package, the userspace side: Nbpf.Core, Nbpf.Btf, Nbpf.Elf (dependencies only)
 src/Nbpf.Kernel.Types.Groups/  The same generator's other accessors, one package per group named for what is in it (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...),

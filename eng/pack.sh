@@ -20,7 +20,7 @@ if [ -n "${NBPF_VERSION:-}" ]; then version=("-p:Version=$NBPF_VERSION"); fi
 rm -rf "$out"
 mkdir -p "$out"
 
-for project in Nbpf.Btf Nbpf.Elf Nbpf.Core Nbpf.Kernel Nbpf.Kernel.Types Nbpf.Compiler; do
+for project in Nbpf.Btf Nbpf.Elf Nbpf.Core Nbpf.Kernel Nbpf.Kernel.Types Nbpf.Compiler Nbpf.Compiler.Tool; do
     dotnet pack "src/$project" -c "$configuration" -o "$out" -nologo -v:q ${version[@]+"${version[@]}"}
 done
 

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The compiler's command line as a .NET tool: `dotnet tool install -g Nbpf.Compiler.Tool` gives the `nbpf-compiler` command (dump, verify, and the rest) with no
+    project. It is the same compiler as Nbpf.Compiler, which is the other way to get it: as a build tool that compiles on `dotnet build`. A tool package has
+    a package type of its own, so it cannot also carry that package's MSBuild targets, and this is a package of its own for it.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Nbpf.Compiler.Tool</RootNamespace>
+    <AssemblyName>nbpf-compiler</AssemblyName>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>nbpf-compiler</ToolCommandName>
+    <PackageId>Nbpf.Compiler.Tool</PackageId>
+    <Description>The nbpf-compiler command line as a .NET tool: dump, verify and the rest of the C# to BPF compiler's commands, with no project needed.</Description>
+    <IncludeSymbols>false</IncludeSymbols>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Nbpf.Compiler/Nbpf.Compiler.csproj" />
+  </ItemGroup>
+</Project>
