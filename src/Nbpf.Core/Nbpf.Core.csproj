@@ -11,5 +11,7 @@
     <!-- The relocation pipeline (planner/linker) is internal by design; its
          instruction-level tests live in Nbpf.Core.Tests. -->
     <InternalsVisibleTo Include="Nbpf.Core.Tests" />
+    <!-- The compiler's tests run its objects through the loader's pure stages (map planning, linking). -->
+    <InternalsVisibleTo Include="Nbpf.Compiler.Tests" />
   </ItemGroup>
 </Project>

@@ -2,6 +2,7 @@ using Nbpf.Compiler.Backend;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
+using Nbpf.Compiler.Object;
 
 namespace Nbpf.Compiler;
 
@@ -19,6 +20,9 @@ internal static class Cli
           asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines]
               Compile every [BpfObject] class all the way to BPF instructions and print them in
               llvm-objdump style, with --lines the C# line of each. Errors as for ir.
+          obj <assembly> [--out <dir>] [--ref <dir>]... [--type <text>]
+              Compile every [BpfObject] class to a BPF object file, <Type>.bpf.o in the output directory
+              (the current one by default): what a loader such as Nbpf.Core, libbpf or cilium/ebpf opens.
           dump <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--no-il]
               Print the assembly's types, members and attributes, and each method's IL
               with its source lines. Referenced assemblies are looked for next to the
@@ -40,6 +44,7 @@ internal static class Cli
             "dump" => Dump(args[1..], output, error),
             "ir" => Ir(args[1..], output, error),
             "asm" => Ir(args[1..], output, error, assembly: true),
+            "obj" => Obj(args[1..], output, error),
             _ => Fail(error, $"unknown command '{args[0]}'"),
         };
     }
@@ -173,6 +178,74 @@ internal static class Cli
                 if (methodFilter is not null)
                     module.Functions.RemoveAll(fn => !fn.Method.Name.Contains(methodFilter, StringComparison.OrdinalIgnoreCase));
                 IrPrinter.Print(module, output);
+            }
+
+            foreach (var diagnostic in diagnostics)
+                error.WriteLine(diagnostic);
+            return diagnostics.HasErrors ? 1 : 0;
+        }
+        catch (Exception e) when (e is BadImageFormatException or IOException or UnauthorizedAccessException)
+        {
+            error.WriteLine($"nbpf-compiler: {assemblyPath}: {e.Message}");
+            return 1;
+        }
+    }
+
+    private static int Obj(string[] args, TextWriter output, TextWriter error)
+    {
+        string? assemblyPath = null, typeFilter = null, outDirectory = ".";
+        var references = new List<string>();
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--ref" or "--type" or "--out":
+                    if (i + 1 >= args.Length)
+                        return Fail(error, $"{args[i]} needs a value");
+                    var value = args[++i];
+                    if (args[i - 1] == "--ref")
+                        references.Add(value);
+                    else if (args[i - 1] == "--type")
+                        typeFilter = value;
+                    else
+                        outDirectory = value;
+                    break;
+                case var flag when flag.StartsWith('-'):
+                    return Fail(error, $"unknown option '{flag}'");
+                default:
+                    if (assemblyPath is not null)
+                        return Fail(error, "obj takes one assembly");
+                    assemblyPath = args[i];
+                    break;
+            }
+        }
+
+        if (assemblyPath is null)
+            return Fail(error, "obj needs an assembly");
+
+        try
+        {
+            using var set = new AssemblySet();
+            foreach (var directory in references)
+                set.AddSearchDirectory(directory);
+
+            var loaded = set.Open(assemblyPath);
+            var diagnostics = new DiagnosticBag();
+            var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
+            foreach (var model in ObjectModelReader.Read(loaded, diagnostics, wanted))
+            {
+                var module = new IlToIr(model, diagnostics).BuildModule();
+                if (diagnostics.HasErrors)
+                    continue;
+
+                var compiled = BackendCompiler.Compile(module, diagnostics);
+                if (diagnostics.HasErrors || ObjectWriter.Write(compiled, model, diagnostics) is not { } bytes)
+                    continue;
+
+                Directory.CreateDirectory(outDirectory);
+                var path = Path.Combine(outDirectory, model.Type.FullName.Split('.', '+')[^1] + ".bpf.o");
+                File.WriteAllBytes(path, bytes);
+                output.WriteLine($"wrote {path} ({bytes.Length} bytes, {compiled.Functions.Count} functions)");
             }
 
             foreach (var diagnostic in diagnostics)

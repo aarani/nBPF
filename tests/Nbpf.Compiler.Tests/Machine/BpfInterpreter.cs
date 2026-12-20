@@ -36,7 +36,9 @@ internal sealed class Region(string name, long start, int size, bool writable, b
 /// aligned and read bytes that were written, packets can be read only inside their bounds, and the
 /// context only through its 32-bit fields.
 /// </summary>
-internal sealed class BpfInterpreter(Func<int, ulong[], BpfInterpreter, ulong> helpers, Func<string, ulong> resolveMap, Func<string, ulong> resolveGlobal, Func<string, BpfCode> resolveCall)
+internal sealed class BpfInterpreter(
+    Func<int, ulong[], BpfInterpreter, ulong> helpers, Func<string, ulong> resolveMap, Func<string, ulong> resolveGlobal, Func<string, BpfCode> resolveCall,
+    Func<byte, int, int, ulong>? resolvePseudo = null)
 {
     internal const long StackTop = 0x6000_0000;
     private const int MaxFrames = 8;
@@ -262,6 +264,11 @@ internal sealed class BpfInterpreter(Func<int, ulong[], BpfInterpreter, ulong> h
                             "global" => resolveGlobal(reloc.Name),
                             _ => throw new BpfFault($"{code.Name}@{pc}: relocation of kind {reloc.Kind} on an LD_IMM64"),
                         };
+                    }
+                    else if (src is 1 or 2 && resolvePseudo is not null)
+                    {
+                        // A linked program: the loader has put a map descriptor, or a map descriptor and an offset, in the instruction.
+                        value = resolvePseudo((byte)src, insn.Imm, high);
                     }
                     else
                     {

@@ -1,0 +1,297 @@
+using System.Buffers.Binary;
+using System.Text;
+using Nbpf.Compiler.Backend;
+using Nbpf.Compiler.Frontend;
+using Nbpf.Compiler.IL;
+using Nbpf.Compiler.Ir;
+using Nbpf.Core.Insns;
+
+namespace Nbpf.Compiler.Object;
+
+/// <summary>
+/// Assembles compiled functions into a BPF object file the loader can read: program sections, <c>.text</c>
+/// for the functions they call, <c>.maps</c> with BTF map definitions, <c>.rodata</c>/<c>.data</c>/<c>.bss</c>,
+/// <c>license</c>, <c>.BTF</c> and <c>.BTF.ext</c>, symbols, and the relocations that name maps, globals
+/// and call targets. The shape follows clang's, which is the shape the loader (and libbpf) expects.
+/// </summary>
+public static class ObjectWriter
+{
+    private const int MapDefinitionSize = 32; // four pointers, as in a libbpf map struct
+    private const int MapTypeHash = 1, MapTypeArray = 2;
+
+    /// <summary>Writes the object, or returns null with the reason in <paramref name="diagnostics"/>.</summary>
+    public static byte[]? Write(CompiledModule module, BpfObjectModel obj, DiagnosticBag diagnostics)
+    {
+        var elf = new ElfBuilder();
+        var btf = new BtfBuilder();
+        var ext = new BtfExtBuilder(btf);
+        var types = new BtfTypes(btf);
+        var sources = new SourceText();
+
+        // ---- code sections: programs by section name, then .text for whatever they call
+        var groups = module.Functions
+            .GroupBy(f => f.Source.Program?.Section ?? ".text")
+            .OrderBy(g => g.Key == ".text")
+            .ToList();
+        var placed = new Dictionary<CompiledFunction, (ElfSection Section, ulong Offset)>();
+        var functionSymbols = new Dictionary<IrFunction, ElfSym>();
+        var codeSections = new List<(ElfSection Section, List<CompiledFunction> Functions)>();
+        foreach (var group in groups)
+        {
+            var bytes = new List<byte>();
+            var section = new ElfSection(group.Key, ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfExec, 8, []);
+            var functions = group.ToList();
+            foreach (var function in functions)
+            {
+                placed[function] = (section, (ulong)bytes.Count);
+                bytes.AddRange(Encode(function.Instructions));
+            }
+
+            section.Data = [.. bytes];
+            var index = elf.Add(section);
+            foreach (var function in functions)
+            {
+                var (_, offset) = placed[function];
+                functionSymbols[function.Source] = elf.AddSymbol(new ElfSym(
+                    SymbolName(function.Source), ElfSymbolKind.Func, global: function.Source.Program is not null,
+                    index, offset, (ulong)function.Instructions.Length * 8));
+            }
+
+            codeSections.Add((section, functions));
+        }
+
+        // ---- global data
+        var globalSymbols = new Dictionary<GlobalInfo, ElfSym>();
+        var sections = new Dictionary<string, (List<byte> Bytes, ulong Align, ulong Size)>();
+        var placedGlobals = new List<(GlobalInfo Global, string Section, int Offset, int Size)>();
+        foreach (var global in obj.Globals)
+        {
+            var size = TypeLayouts.Of(global.Type, out _)?.Size ?? 8;
+            var name = global.ReadOnly ? ".rodata" : global.Initial is not (null or 0) ? ".data" : ".bss";
+            var (bytes, align, current) = sections.GetValueOrDefault(name, ([], 1, 0));
+            var offset = (int)((current + (ulong)size - 1) / (ulong)size * (ulong)size);
+            if (name != ".bss")
+            {
+                bytes.AddRange(new byte[offset - bytes.Count]);
+                var value = new byte[8];
+                BinaryPrimitives.WriteInt64LittleEndian(value, global.Initial ?? 0);
+                bytes.AddRange(value.AsSpan(0, size).ToArray());
+            }
+
+            sections[name] = (bytes, Math.Max(align, (ulong)size), (ulong)(offset + size));
+            placedGlobals.Add((global, name, offset, size));
+        }
+
+        var dataIndex = new Dictionary<string, int>();
+        foreach (var name in new[] { ".rodata", ".data", ".bss" })
+        {
+            if (!sections.TryGetValue(name, out var s))
+                continue;
+
+            var flags = ElfBuilder.ShfAlloc | (name == ".rodata" ? 0 : ElfBuilder.ShfWrite);
+            var section = name == ".bss"
+                ? new ElfSection(name, ElfBuilder.ShtNoBits, flags, s.Align, []) { NoBitsSize = s.Size }
+                : new ElfSection(name, ElfBuilder.ShtProgBits, flags, s.Align, [.. s.Bytes]);
+            dataIndex[name] = elf.Add(section);
+        }
+
+        foreach (var (global, section, offset, size) in placedGlobals)
+        {
+            globalSymbols[global] = elf.AddSymbol(new ElfSym(global.Name, ElfSymbolKind.Object, true, dataIndex[section], (ulong)offset, (ulong)size));
+        }
+
+        // ---- maps
+        var mapSymbols = new Dictionary<MapInfo, ElfSym>();
+        if (obj.Maps.Count > 0)
+        {
+            var maps = new ElfSection(".maps", ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfWrite, 8, new byte[obj.Maps.Count * MapDefinitionSize]);
+            var index = elf.Add(maps);
+            for (var i = 0; i < obj.Maps.Count; i++)
+            {
+                mapSymbols[obj.Maps[i]] = elf.AddSymbol(new ElfSym(obj.Maps[i].Name, ElfSymbolKind.Object, true, index, (ulong)(i * MapDefinitionSize), MapDefinitionSize));
+            }
+        }
+
+        // ---- license
+        var license = Encoding.ASCII.GetBytes(obj.License + "\0");
+        var licenseIndex = elf.Add(new ElfSection("license", ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfWrite, 1, license));
+        elf.AddSymbol(new ElfSym("_license", ElfSymbolKind.Object, true, licenseIndex, 0, (ulong)license.Length));
+
+        // ---- relocations
+        foreach (var (section, functions) in codeSections)
+        {
+            foreach (var function in functions)
+            {
+                var (_, baseOffset) = placed[function];
+                foreach (var relocation in function.Relocations)
+                {
+                    var (symbol, type) = relocation.Target switch
+                    {
+                        MapInfo map when mapSymbols.TryGetValue(map, out var s) => (s, ElfBuilder.RBpf6464),
+                        GlobalInfo global when globalSymbols.TryGetValue(global, out var s) => (s, ElfBuilder.RBpf6464),
+                        IrFunction callee when functionSymbols.TryGetValue(callee, out var s) => (s, ElfBuilder.RBpf6432),
+                        _ => (null, 0u),
+                    };
+                    if (symbol is null)
+                    {
+                        diagnostics.Error(DiagnosticCodes.BackendLimit,
+                            $"'{function.Name}' refers to {relocation}, which is not part of the object being written.", null);
+                        return null;
+                    }
+
+                    elf.AddRelocation(section, new ElfRel(baseOffset + (ulong)relocation.Index * 8, symbol, type));
+                }
+            }
+        }
+
+        // ---- BTF
+        try
+        {
+            DescribeMaps(btf, types, obj);
+            DescribeGlobals(btf, types, placedGlobals);
+            DescribeFunctions(btf, ext, types, codeSections, sources);
+        }
+        catch (NotSupportedException e)
+        {
+            diagnostics.Error(DiagnosticCodes.BackendLimit, $"cannot describe the object in BTF: {e.Message}", null);
+            return null;
+        }
+
+        // .BTF.ext names its strings in .BTF's table, so it is built first: building it adds them.
+        var extBytes = ext.Build();
+        elf.Add(new ElfSection(".BTF", ElfBuilder.ShtProgBits, 0, 4, btf.Build()));
+        elf.Add(new ElfSection(".BTF.ext", ElfBuilder.ShtProgBits, 0, 4, extBytes));
+        return elf.Build();
+    }
+
+    /// <summary>The ELF symbol for a function: a program is its method's name, anything it calls is qualified by its type.</summary>
+    internal static string SymbolName(IrFunction function) =>
+        function.Program is not null ? function.Method.Name : function.Name.Replace('.', '_');
+
+    private static byte[] Encode(BpfInsn[] instructions)
+    {
+        var bytes = new byte[instructions.Length * 8];
+        for (var i = 0; i < instructions.Length; i++)
+        {
+            var span = bytes.AsSpan(i * 8);
+            span[0] = instructions[i].OpCode;
+            span[1] = instructions[i].Regs;
+            BinaryPrimitives.WriteInt16LittleEndian(span[2..], instructions[i].Offset);
+            BinaryPrimitives.WriteInt32LittleEndian(span[4..], instructions[i].Imm);
+        }
+
+        return bytes;
+    }
+
+    // ------------------------------------------------------------------ BTF
+
+    /// <summary>Each map as libbpf's idiom: a struct of pointers whose types carry the attributes.</summary>
+    private static void DescribeMaps(BtfBuilder btf, BtfTypes types, BpfObjectModel obj)
+    {
+        if (obj.Maps.Count == 0)
+            return;
+
+        var variables = new List<BtfSectionVar>();
+        for (var i = 0; i < obj.Maps.Count; i++)
+        {
+            var map = obj.Maps[i];
+            var mapType = map.Kind == MapKind.Hash ? MapTypeHash : MapTypeArray;
+            var definition = btf.Struct("", MapDefinitionSize,
+            [
+                new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
+                new BtfMemberSpec("key", btf.Pointer(types.For(map.Key)), 64),
+                new BtfMemberSpec("value", btf.Pointer(types.For(map.Value)), 128),
+                new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 192),
+            ]);
+            variables.Add(new BtfSectionVar(btf.Var(map.Name, definition, global: true), i * MapDefinitionSize, MapDefinitionSize));
+        }
+
+        btf.Datasec(".maps", obj.Maps.Count * MapDefinitionSize, variables);
+    }
+
+    private static void DescribeGlobals(BtfBuilder btf, BtfTypes types, List<(GlobalInfo Global, string Section, int Offset, int Size)> placed)
+    {
+        foreach (var section in placed.GroupBy(p => p.Section))
+        {
+            var variables = new List<BtfSectionVar>();
+            foreach (var (global, _, offset, size) in section)
+            {
+                var type = types.For(global.Type);
+                variables.Add(new BtfSectionVar(btf.Var(global.Name, global.ReadOnly ? btf.Const(type) : type, global: true), offset, size));
+            }
+
+            btf.Datasec(section.Key, section.Max(p => p.Offset + p.Size), variables);
+        }
+    }
+
+    private static void DescribeFunctions(
+        BtfBuilder btf, BtfExtBuilder ext, BtfTypes types,
+        List<(ElfSection Section, List<CompiledFunction> Functions)> codeSections, SourceText sources)
+    {
+        foreach (var (section, functions) in codeSections)
+        {
+            var funcInfo = new List<(uint, int)>();
+            var lineInfo = new List<(uint, string, string, int, int)>();
+            uint offset = 0;
+            foreach (var function in functions)
+            {
+                var method = function.Source.Method;
+                var parameters = method.Signature.Parameters
+                    .Select((p, i) => (method.ParameterNames[i], ParameterType(btf, types, p)))
+                    .ToList();
+                var returns = method.Signature.ReturnType.IsVoid() ? 0 : Try(types, method.Signature.ReturnType) ?? btf.Int("long long", 8, true);
+                var proto = btf.FuncProto(returns, parameters);
+                var id = btf.Func(SymbolName(function.Source), proto, global: function.Source.Program is not null);
+                funcInfo.Add((offset, id));
+
+                SourceLocation? last = null;
+                for (var slot = 0; slot < function.Lines.Length; slot++)
+                {
+                    // The first record of a function must be at its first instruction, whatever has a line.
+                    var line = function.Lines[slot] ?? (slot == 0 ? function.Lines.FirstOrDefault(l => l is not null) : null);
+                    if (line is not { } location || (last is { } previous && previous == location))
+                        continue;
+
+                    lineInfo.Add((offset + (uint)slot * 8, location.File, sources.Line(location), location.Line, location.Column));
+                    last = location;
+                }
+
+                offset += (uint)function.Instructions.Length * 8;
+            }
+
+            ext.AddFunctions(section.Name, funcInfo);
+            ext.AddLines(section.Name, lineInfo);
+        }
+    }
+
+    private static int ParameterType(BtfBuilder btf, BtfTypes types, TypeSig parameter) =>
+        parameter is NamedSig { FullName: "Nbpf.Kernel.XdpContext" }
+            ? btf.Pointer(types.XdpMd())
+            : Try(types, parameter) ?? btf.Int("unsigned long long", 8, false); // a Packet is two registers: described as one 64-bit word
+
+    private static int? Try(BtfTypes types, TypeSig type)
+    {
+        try
+        {
+            return types.For(type);
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The text of source lines, for <c>line_info</c>, read from the files the PDB names.</summary>
+    private sealed class SourceText
+    {
+        private readonly Dictionary<string, string[]?> _files = [];
+
+        internal string Line(SourceLocation location)
+        {
+            if (!_files.TryGetValue(location.File, out var lines))
+                _files[location.File] = lines = File.Exists(location.File) ? File.ReadAllLines(location.File) : null;
+
+            return lines is not null && location.Line >= 1 && location.Line <= lines.Length ? lines[location.Line - 1].Trim() : "<source not available>";
+        }
+    }
+}

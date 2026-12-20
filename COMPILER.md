@@ -4,7 +4,8 @@
 fixture and its oracle), M1 (the IL reader and `dump`) and M2 (the CFG, SSA IR and
 pointer-kind analysis, with the `ir` command) and M3 (the restriction checker and stack
 accounting) and M4 (the backend: instruction selection, register allocation, frame layout, with the
-`asm` command) are done; M5 onward not started. Written after phase 3 of the
+`asm` command) and M5 (the object writer: ELF, BTF and BTF.ext, with the `obj` command) are done; M6 onward
+not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -207,7 +208,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M2** | CFG, stack-to-SSA, locals split, type and pointer-kind tracking | IR dumps are readable; unchecked map-value dereference is a compile error at the C# line. **Done**; see "What M2 settled" |
 | **M3** | Restriction checker: forbidden IL (allocation, virtual/indirect calls, floats, exceptions), allowlisted calls, parameter limits, recursion, stack accounting | One negative test per rule, with the right diagnostic and location. **Done**; see "What M3 settled" |
 | **M4** | Backend core: instruction selection, SSA destruction, linear-scan allocation with spills, call-site argument sequencing, frame layout and zero-init | Output matches the oracle's behavior on straight-line fixtures. **Done**; see "What M4 settled" |
-| **M5** | Object output: ELF writer, BTF writer, BTF.ext (`func_info`, `line_info`), map and global-data relocations, section naming | Round-trips through the phase 1 reader; matches clang's structure |
+| **M5** | Object output: ELF writer, BTF writer, BTF.ext (`func_info`, `line_info`), map and global-data relocations, section naming | Round-trips through the phase 1 reader; matches clang's structure. **Done**; see "What M5 settled" |
 | **M6** | Load and attach on 6.8 and the new 5.15 CI kernel; differential `PROG_TEST_RUN` against oracles | Counter and a few more programs pass on both |
 | **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed |
 | **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels |
@@ -422,7 +423,7 @@ the real shape of the verifier problems is known.
 - **Stack, exactly.** After lowering, NBPF2009 is checked again with spills included, and with the
   verifier's own rule: each frame counts rounded up to 32 bytes, and at least 32.
 - **Output.** `CompiledFunction`: the instructions (`BpfInsn`), relocations (`MapFd`, `GlobalData`, `Call`,
-  by target), a C# line for every slot, and the frame size. M5 turns these into an ELF object.
+  by target), a C# line for every slot, and the frame size. M5 turns these into an ELF object (see "What M5 settled").
 - **How it is checked.** There is no kernel here, so the tests carry an eBPF interpreter written from the
   specification, as strict as the verifier on what a register allocator can get wrong: a register must
   be written before it is read, R1 to R5 are gone after a call, stack accesses must be aligned and read
@@ -439,6 +440,54 @@ the real shape of the verifier problems is known.
 - **Not claimed.** The interpreter is not the verifier: that the kernel accepts this code is M6. The code is
   not as tight as clang's (it copies a header into the stack and reads fields from there, where clang
   reads the packet in place; `w1 = w1`-style moves are rare but not gone).
+
+### What M5 settled
+
+- **Where it is.** `src/Nbpf.Compiler/Object`: `ElfBuilder` (sections, a symbol table with the locals first,
+  `SHT_REL` sections), `BtfBuilder` and `BtfExtBuilder` (the BTF and BTF.ext encodings), `BtfTypes` (C# types
+  to BTF), and `ObjectWriter`, which lays an object out from a `CompiledModule` and its `BpfObjectModel`.
+  `nbpf-compiler obj <assembly> [--out <dir>]` writes `<Type>.bpf.o` for every `[BpfObject]` that compiles.
+- **Layout, as clang's.** One `AX` section per program section name (`xdp`), holding every program that
+  names it, each with its own `GLOBAL FUNC` symbol; `.text` for the functions they call (`LOCAL FUNC`, named
+  `Type_Method`); `.rodata`, `.data` and `.bss` (`NOBITS`) for the object's globals, in declaration order,
+  each aligned to its size, with a `GLOBAL OBJECT` symbol at its offset; `.maps` with one 32-byte slot per
+  map and a symbol on each; `license`; `.BTF`, `.BTF.ext`; and a `.rel<section>` for each section with
+  relocations. A map or a global is an `R_BPF_64_64` on its `LD_IMM64` against the symbol, and a call is an
+  `R_BPF_64_32` against the callee's symbol with the instruction's imm left at -1: what the loader's linker
+  and libbpf both expect. A readonly field is `.rodata`, a mutable one with a nonzero initial value `.data`,
+  anything else `.bss`. Section and function names that clang writes differently from us are ours to
+  choose; none matters to a loader.
+- **BTF.** Maps use libbpf's idiom: a struct of `type`, `key`, `value`, `max_entries` pointers whose types carry
+  the attributes (`type` and `max_entries` as pointer to array, the length being the value), a `VAR`, and a
+  `.maps` `DATASEC`. Globals are `VAR`s in a `DATASEC` per section, readonly ones `const`. C# integers map to
+  the matching C integers, enums to their underlying integer (an enum's constants are not in the model),
+  structs to `STRUCT`s by layout. Every function gets a `FUNC_PROTO` and a `FUNC`; an XDP program's `ctx` is
+  a pointer to a real 20-byte `struct xdp_md`. Offsets and sizes are written final, not left for a linker, so
+  there is no `.rel.BTF`.
+- **BTF.ext.** `func_info` has one record per function at its offset in its section. `line_info` has a
+  record wherever the C# line changes, with the file, the line's text read from the source file (or
+  "&lt;source not available&gt;"), and `line << 10 | column`; the first record is at the function's first
+  instruction, as the kernel insists. No CO-RE records (M10).
+- **A bug the tests found.** `.BTF.ext` names its strings in `.BTF`'s string table, and they were added after
+  `.BTF` had been written out, so every offset ran off the end. `.BTF.ext` is now built first.
+- **How it is checked.** The object is read back by `Nbpf.Elf`, `Nbpf.Btf` and `BtfExtReader`, and then goes
+  through the loader's own pure stages (`BpfMapPlanner`, `BpfLinker`, made visible to the compiler's tests):
+  - for the XDP fixture, the planner gives the same map specs as for the clang oracle (name, type, sizes,
+    flags, initial bytes, freeze), `BtfMapDefReader` decodes the same map, and the linker patches the same
+    `(src, fd)` pairs; the linked programs, ours and clang's, then agree on 12 frames and 400 random ones;
+  - for a fixture with all three data sections, the sections, symbols, sizes, alignments, initial bytes,
+    datasecs, planner specs and the linker's `(fd, offset)` for each of the seven globals are as expected;
+  - several programs in one section link as separate programs; a program with a callee gets `.text`, a
+    relocation the linker resolves, and, for five functions of `ControlFlow`, the one linked instruction
+    stream gives the CLR's answers on 200 inputs each;
+  - the builders have their own tests (alignment, symbol order, `NOBITS`, every BTF kind, empty inputs);
+    LLVM's `llvm-readelf` and `llvm-objdump` read the files (checked by hand: the repository's
+    tests do not need LLVM). Mutations that make a test fail: the wrong relocation type for calls, globals before
+    locals in the symbol table, a different map-definition member order.
+- **Not claimed.** No kernel and no libbpf has read these files: `bpftool` and `pahole` are not installed
+  here, so the BTF is checked only against this repository's strict reader. The kernel's BTF validator
+  and verifier run in M6. The loader does not pass BTF to the kernel yet, so a function's BTF matters
+  from M12.
 
 ## 8. Design rules to hold throughout
 
