@@ -18,6 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
+    <ProjectReference Include="../../src/Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
     <ProjectReference Include="../../src/Nbpf.Compiler/Nbpf.Compiler.csproj" />
     <ProjectReference Include="../../src/Nbpf.Elf/Nbpf.Elf.csproj" />
     <ProjectReference Include="../../src/Nbpf.Btf/Nbpf.Btf.csproj" />

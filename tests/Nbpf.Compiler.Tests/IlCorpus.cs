@@ -37,6 +37,12 @@ internal static class IlCorpus
 
     internal static LoadedAssembly Kernel => Set.Find("Nbpf.Kernel")!;
 
+    /// <summary>The generated kernel types: their own assembly, so that Nbpf.Kernel holds nothing derived from the kernel's internals.</summary>
+    internal static LoadedAssembly KernelTypes => Set.Find("Nbpf.Kernel.Types")!;
+
+    /// <summary>Both assemblies a program is written against.</summary>
+    internal static IEnumerable<LoadedAssembly> KernelSurface => [Kernel, KernelTypes];
+
     internal static ClrType Type(LoadedAssembly assembly, string fullName) =>
         assembly.Types.Single(t => t.FullName == fullName);
 

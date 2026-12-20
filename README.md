@@ -81,6 +81,7 @@ dotnet build nBPF/src/Nbpf.Compiler -c Release
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(NbpfRoot)/src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
+    <!-- only for a program that reads kernel structures: <ProjectReference Include="$(NbpfRoot)/src/Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" /> -->
   </ItemGroup>
   <Import Project="$(NbpfRoot)/src/Nbpf.Compiler/bin/Release/net10.0/build/Nbpf.Compiler.targets" />
 </Project>
@@ -164,6 +165,8 @@ src/Nbpf.Core/        the loader: syscalls, programs, maps, ring buffers, object
 src/Nbpf.Btf/         BTF parser and CO-RE relocation engine
 src/Nbpf.Elf/         ELF reader for BPF objects
 src/Nbpf.Kernel/      what C# BPF programs are written against: attributes, maps, helpers, XDP types
+src/Nbpf.Kernel.Types/ the generated kernel structures (task_struct and so on), for programs that read kernel memory; its own assembly
+                      because it is derived from the Linux kernel (NOTICE.md there)
 src/Nbpf.Compiler/    the C# to BPF compiler and its MSBuild targets
 tests/                one test project per library, plus the compiler's fixtures
 eng/                  scripts: Linux test runner, kernel builds, generators

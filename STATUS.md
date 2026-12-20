@@ -58,6 +58,8 @@ src/Nbpf.Btf/         BTF parser and type graph (netstandard2.0)
 src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
 src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
                       helper stubs, XDP context, packet cursor, header types (net10.0)
+src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinned BTF by eng/gen-vmlinux.cs), its own
+                      assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
 src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR front end (Frontend/, Ir/, Analysis/),
                       backend to BPF instructions (Backend/), object writer (Object/), verifier log translation
                       (Verify/), helper table (Helpers/), and the MSBuild targets (build/) (net10.0)

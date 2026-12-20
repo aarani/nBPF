@@ -3,6 +3,7 @@
 //   The names and layouts are the Linux kernel's, which is GPL-2.0 (the repository's own license decision for these files is open: COMPILER.md, decision 10).
 // </auto-generated>
 // SPDX-License-Identifier: GPL-2.0
+// This assembly (Nbpf.Kernel.Types) is separate from Nbpf.Kernel so that nothing derived from kernel internals is in it: see NOTICE.md.
 #nullable enable
 namespace Nbpf.Kernel;
 

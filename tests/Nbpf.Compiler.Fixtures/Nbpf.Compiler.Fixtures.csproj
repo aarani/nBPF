@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
+    <ProjectReference Include="../../src/Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Checked in; eng/gen-oracles.sh regenerates them from the .bpf.c next to them. -->
