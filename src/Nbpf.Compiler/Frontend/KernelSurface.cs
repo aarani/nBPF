@@ -33,6 +33,13 @@ internal static class KernelSurface
         ["Nbpf.Kernel.LpmTrieMap`2"] = (MapKind.LpmTrie, 11, true),
     };
 
+    /// <summary>The maps that hold values in an order and have no keys: a queue and a stack, with the kernel type of each, and what they do (push, pop and peek, which are three helpers).</summary>
+    internal static readonly IReadOnlyDictionary<string, (MapKind Kind, int BpfType)> SequenceMaps = new Dictionary<string, (MapKind, int)>
+    {
+        ["Nbpf.Kernel.QueueMap`1"] = (MapKind.Queue, 22),
+        ["Nbpf.Kernel.StackMap`1"] = (MapKind.Stack, 23),
+    };
+
     /// <summary>Members of Nbpf.Kernel the builder lowers by name. <c>Bpf.*</c> is handled by prefix.</summary>
     internal static readonly IReadOnlySet<string> Intrinsics = new HashSet<string>
     {
@@ -69,10 +76,13 @@ internal static class KernelSurface
     internal static bool IsKeyedMapMember(string owner, string member) =>
         KeyedMaps.TryGetValue(owner, out var keyed) && (member is "Lookup" or "Update" || (keyed.Deletes && member == "Delete"));
 
+    /// <summary>True for <c>Push</c>, <c>Pop</c> or <c>Peek</c> of a queue or a stack.</summary>
+    internal static bool IsSequenceMapMember(string owner, string member) => SequenceMaps.ContainsKey(owner) && member is "Push" or "Pop" or "Peek";
+
     /// <summary>True for a member the builder lowers by name (<c>Bpf.*</c> included).</summary>
     internal static bool IsIntrinsic(MethodRef method) =>
         OwnerOf(method) is { } owner && IsKernelAssembly(owner.Assembly)
-        && (owner.FullName == "Nbpf.Kernel.Bpf" || IsKeyedMapMember(owner.FullName, method.Name) || Intrinsics.Contains($"{owner.FullName}::{method.Name}") || ContextFields.Find(method) is not null);
+        && (owner.FullName == "Nbpf.Kernel.Bpf" || IsKeyedMapMember(owner.FullName, method.Name) || IsSequenceMapMember(owner.FullName, method.Name) || Intrinsics.Contains($"{owner.FullName}::{method.Name}") || ContextFields.Find(method) is not null);
 
     /// <summary>The framework: never compiled, whatever is on the search path.</summary>
     internal static bool IsFrameworkAssembly(string? name) =>

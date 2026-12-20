@@ -201,13 +201,21 @@ public static class ObjectWriter
         for (var i = 0; i < obj.Maps.Count; i++)
         {
             var map = obj.Maps[i];
-            var mapType = map.Kind switch { MapKind.ProgramArray => MapTypeProgArray, MapKind.RingBuffer => MapTypeRingBuf, var keyed => KernelSurface.KeyedMaps.Values.First(m => m.Kind == keyed).BpfType };
+            var mapType = map.Kind switch { MapKind.ProgramArray => MapTypeProgArray, MapKind.RingBuffer => MapTypeRingBuf, MapKind.Queue or MapKind.Stack => KernelSurface.SequenceMaps.Values.First(m => m.Kind == map.Kind).BpfType, var keyed => KernelSurface.KeyedMaps.Values.First(m => m.Kind == keyed).BpfType };
             // A ring buffer has no keys or values: its size is all there is.
             BtfMemberSpec[] members = map.Kind == MapKind.RingBuffer
                 ?
                 [
                     new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
                     new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 64),
+                ]
+                : map.Kind is MapKind.Queue or MapKind.Stack
+                ?
+                [
+                    // Values and no keys: a key_size of 0, which is what leaving "key" out says.
+                    new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
+                    new BtfMemberSpec("value", btf.Pointer(types.For(map.Value)), 64),
+                    new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 128),
                 ]
                 :
                 [

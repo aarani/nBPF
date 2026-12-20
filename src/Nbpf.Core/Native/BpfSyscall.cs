@@ -89,6 +89,16 @@ internal static unsafe partial class BpfSyscall
         return true;
     }
 
+    /// <summary>BPF_MAP_LOOKUP_AND_DELETE_ELEM: copies a value out and removes it, which is what taking a value off a queue or a stack is. False when there is none.</summary>
+    internal static bool LookupAndDeleteElem(BpfMapHandle map, void* key, void* value)
+    {
+        var attr = new MapElemAttr { MapFd = (uint)map.Fd, Key = (ulong)key, Value = (ulong)value };
+        int result = Invoke(BpfCmd.MapLookupAndDeleteElem, ref attr);
+        if (result == -ENOENT) return false;
+        if (result < 0) throw TranslateError(-result, "BPF_MAP_LOOKUP_AND_DELETE_ELEM");
+        return true;
+    }
+
     internal static void UpdateElem(BpfMapHandle map, void* key, void* value, MapUpdateFlags flags)
     {
         var attr = new MapElemAttr

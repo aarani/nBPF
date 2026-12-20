@@ -39,6 +39,8 @@ public sealed class BpfObjectMap
         where TKey : unmanaged where TValue : unmanaged
     {
         // The kernel gives a per-CPU map's value for every CPU in one lookup, which a buffer of one value would not hold.
+        if (Type is BpfMapType.Queue or BpfMapType.Stack)
+            throw new InvalidOperationException($"Map '{Name}' is a {Type} map, which has no keys: use AsSequence<TValue>().");
         if (IsPerCpu)
             throw new InvalidOperationException($"Map '{Name}' is a {Type} map, which has a copy of each value for every CPU: use AsPerCpu<TKey, TValue>().");
         if (sizeof(TKey) != KeySize)
@@ -49,6 +51,20 @@ public sealed class BpfObjectMap
                 $"Map '{Name}' has {ValueSize}-byte values, but {typeof(TValue).Name} is {sizeof(TValue)} bytes.");
 
         return new BpfMap<TKey, TValue>(Handle, Type, MaxEntries);
+    }
+
+    /// <summary>
+    /// A typed view over this queue or stack, to push values to it and take them from it. The size of <typeparamref name="TValue"/> must be the map's.
+    /// </summary>
+    public unsafe Maps.BpfSequenceMap<TValue> AsSequence<TValue>() where TValue : unmanaged
+    {
+        if (Type is not (BpfMapType.Queue or BpfMapType.Stack))
+            throw new InvalidOperationException($"Map '{Name}' is a {Type} map, not a queue or a stack.");
+        if (sizeof(TValue) != ValueSize)
+            throw new ArgumentException(
+                $"Map '{Name}' has {ValueSize}-byte values, but {typeof(TValue).Name} is {sizeof(TValue)} bytes.");
+
+        return new Maps.BpfSequenceMap<TValue>(Handle, Type, MaxEntries);
     }
 
     private bool IsPerCpu => Type is BpfMapType.PerCpuHash or BpfMapType.PerCpuArray or BpfMapType.LruPerCpuHash;

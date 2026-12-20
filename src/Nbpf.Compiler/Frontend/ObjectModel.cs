@@ -37,6 +37,10 @@ public enum MapKind
     /// <summary>A longest-prefix-match trie: a key that starts with a 32-bit prefix length, and the creation flag BPF_F_NO_PREALLOC.</summary>
     LpmTrie,
 
+    /// <summary>A queue or a stack: values with no keys, pushed, popped and peeked.</summary>
+    Queue,
+    Stack,
+
     /// <summary>A program array: u32 keys and u32 values (program file descriptors, set by the host).</summary>
     ProgramArray,
 
@@ -127,6 +131,17 @@ public static class ObjectModelReader
 
         foreach (var field in type.Fields.Where(f => f.IsStatic))
         {
+            if (field.FieldType is GenericInstSig sequence && KernelSurface.SequenceMaps.ContainsKey(sequence.Generic.FullName))
+            {
+                var capacity = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MaxEntriesAttribute");
+                if (capacity is null || capacity.FixedArguments.Length != 1 || capacity.FixedArguments[0].Value is not int count)
+                    diagnostics.Error(DiagnosticCodes.MapNeedsMaxEntries, $"map '{type.FullName}.{field.Name}' needs [MaxEntries(n)]: a BPF map has a fixed size.", null);
+                else
+                    // No keys: the placeholder is never written out.
+                    model.Maps.Add(new MapInfo(field, KernelSurface.SequenceMaps[sequence.Generic.FullName].Kind, new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32), sequence.Arguments[0], count));
+                continue;
+            }
+
             if (field.FieldType is GenericInstSig keyed && KernelSurface.KeyedMaps.ContainsKey(keyed.Generic.FullName) || field.FieldType is NamedSig { FullName: "Nbpf.Kernel.ProgramArray" or "Nbpf.Kernel.RingBuffer" })
             {
                 var max = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MaxEntriesAttribute");
