@@ -21,7 +21,16 @@ public static partial class TaskPid
     /// Slot 3: calls where the load weight of the task's scheduling entity, an embedded structure inside an embedded structure
     /// (<c>task.Se.Load.Weight</c>, addresses only until the last read), was not zero and the same as the thread group leader's.
     /// </remarks>
-    [MaxEntries(4)] static ArrayMap<uint, ulong> counts;
+    /// <remarks>
+    /// Slot 4: calls where an enum field (<c>task.Vtime.State</c>, an <c>enum vtime_state</c>) was in the enum's range; only if the host set
+    /// <c>EnumCheck</c>, because that member exists only on kernels built with it, and without the check the read is never reached (the verifier
+    /// knows a read-only constant) so a poisoned relocation does no harm. The object still carries the enum-typed member, so every kernel has
+    /// to accept it. Slot 5: calls where the first 8 bytes of <c>task.Comm</c>, an array read one element at a time, were <c>ExpectedComm</c>.
+    /// </remarks>
+    [MaxEntries(6)] static ArrayMap<uint, ulong> counts;
+
+    static readonly int EnumCheck = 0;
+    static readonly ulong ExpectedComm = 0;
 
     [Tracepoint("syscalls", "sys_enter_getpgid")]
     public static int Run(TracepointContext ctx)
@@ -45,6 +54,22 @@ public static partial class TaskPid
             var led = counts.Lookup(2);
             if (!led.IsNull)
                 Atomic.Add(ref led.Value, 1);
+        }
+
+        if (EnumCheck != 0 && (uint)task.Vtime.State <= 4)
+        {
+            var inRange = counts.Lookup(4);
+            if (!inRange.IsNull)
+                Atomic.Add(ref inRange.Value, 1);
+        }
+
+        var comm = (ulong)task.Comm(0) | (ulong)task.Comm(1) << 8 | (ulong)task.Comm(2) << 16 | (ulong)task.Comm(3) << 24
+            | (ulong)task.Comm(4) << 32 | (ulong)task.Comm(5) << 40 | (ulong)task.Comm(6) << 48 | (ulong)task.Comm(7) << 56;
+        if (comm == ExpectedComm)
+        {
+            var named = counts.Lookup(5);
+            if (!named.IsNull)
+                Atomic.Add(ref named.Value, 1);
         }
 
         var weight = task.Se.Load.Weight;
