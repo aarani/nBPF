@@ -1,0 +1,40 @@
+namespace Nbpf.Compiler.Helpers;
+
+/// <summary>A kernel release, as major and minor (patch releases never add helpers).</summary>
+public readonly record struct KernelVersion(int Major, int Minor) : IComparable<KernelVersion>
+{
+    public int CompareTo(KernelVersion other) => Major != other.Major ? Major.CompareTo(other.Major) : Minor.CompareTo(other.Minor);
+
+    public static bool operator <(KernelVersion a, KernelVersion b) => a.CompareTo(b) < 0;
+    public static bool operator >(KernelVersion a, KernelVersion b) => a.CompareTo(b) > 0;
+    public static bool operator <=(KernelVersion a, KernelVersion b) => a.CompareTo(b) <= 0;
+    public static bool operator >=(KernelVersion a, KernelVersion b) => a.CompareTo(b) >= 0;
+
+    public override string ToString() => $"{Major}.{Minor}";
+
+    /// <summary>Parses "5.15" or "5.15.227".</summary>
+    public static bool TryParse(string text, out KernelVersion version)
+    {
+        var parts = text.Split('.');
+        version = default;
+        if (parts.Length < 2 || !int.TryParse(parts[0], out var major) || !int.TryParse(parts[1], out var minor))
+            return false;
+        version = new KernelVersion(major, minor);
+        return true;
+    }
+}
+
+/// <summary>One BPF helper, as the kernel's UAPI header describes it.</summary>
+/// <param name="Id">The number in <c>call</c>'s immediate.</param>
+/// <param name="Name">The kernel name without the <c>bpf_</c> prefix.</param>
+/// <param name="Since">The first release whose header lists it.</param>
+/// <param name="ReturnType">The C return type from the header, such as <c>long</c> or <c>void *</c>.</param>
+/// <param name="Parameters">The C parameters, each as the header writes them.</param>
+internal sealed record HelperInfo(int Id, string Name, KernelVersion Since, string ReturnType, string[] Parameters)
+{
+    /// <summary>The kernel's own name, <c>bpf_ktime_get_ns</c>.</summary>
+    internal string KernelName => "bpf_" + Name;
+
+    /// <summary>The name of the <c>Bpf.*</c> stub in <c>Nbpf.Kernel</c>: <c>KtimeGetNs</c>.</summary>
+    internal string MethodName => string.Concat(Name.Split('_').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
+}

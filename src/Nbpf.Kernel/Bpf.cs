@@ -1,19 +1,14 @@
 namespace Nbpf.Kernel;
 
 /// <summary>
-/// BPF helper calls, as PascalCase versions of the kernel's <c>bpf_*</c> names. Only a
-/// sample is declared here; the full set is generated, with the kernel version and
-/// program types each one needs, by milestone M7 of COMPILER.md. Stubs: they throw on
+/// BPF helper calls, as PascalCase versions of the kernel's <c>bpf_*</c> names. The members are in
+/// <c>Bpf.g.cs</c>, generated from the kernel's own headers by <c>eng/gen-helpers.cs</c>, so the
+/// name, the number and the kernel release that added each helper are the kernel's. Only helpers whose
+/// arguments and result are plain integers have a stub so far; the ones that take a map, a buffer or a
+/// kernel object arrive with the types that describe them. A call to one the compiler's target kernel or
+/// program type does not allow is a compile error that names the release it needs. Stubs: they throw on
 /// the host.
 /// </summary>
-public static class Bpf
+public static partial class Bpf
 {
-    /// <summary><c>bpf_ktime_get_ns</c>: nanoseconds since boot.</summary>
-    public static ulong KtimeGetNs() => throw KernelOnly.Exception();
-
-    /// <summary><c>bpf_get_current_pid_tgid</c>: tgid in the high 32 bits, pid in the low 32.</summary>
-    public static ulong GetCurrentPidTgid() => throw KernelOnly.Exception();
-
-    /// <summary><c>bpf_get_smp_processor_id</c>: the CPU the program runs on.</summary>
-    public static uint GetSmpProcessorId() => throw KernelOnly.Exception();
 }

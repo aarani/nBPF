@@ -113,8 +113,13 @@ internal sealed class XdpEnvironment
     private ulong ResolveGlobal(string name) =>
         _globals.TryGetValue(name, out var region) ? (ulong)region.Start : throw new BpfFault($"unknown global '{name}'");
 
+    /// <summary>Helpers that take and return plain integers, by id: the test says what each returns for its arguments.</summary>
+    internal Dictionary<int, Func<ulong[], ulong>> ScalarHelpers { get; } = [];
+
     private ulong Helper(int id, ulong[] args, BpfInterpreter interpreter)
     {
+        if (ScalarHelpers.TryGetValue(id, out var scalar))
+            return scalar(args);
         if (id != 1)
             throw new BpfFault($"helper {id} is not modelled");
         var map = _maps.Values.FirstOrDefault(m => m.Handle == args[0])

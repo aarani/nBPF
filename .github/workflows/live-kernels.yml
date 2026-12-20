@@ -93,4 +93,23 @@ jobs:
         run: >-
           TEST_PROJECT=tests/Nbpf.Compiler.Tests
           ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
-          --filter "FullyQualifiedName~Nbpf.Compiler.Tests.Kernel"
+          --filter "FullyQualifiedName~Nbpf.Compiler.Tests.Kernel|FullyQualifiedName~HelperProbeTests"
+
+      # What this kernel lets each program type call, as eng/gen-helper-probes.sh writes it for the
+      # local kernels (eng/helper-probes). Not a check: download the artifact and commit the file to add
+      # this kernel's data to the compiler's helper table.
+      - name: Record helper probes on ${{ matrix.kernel }}
+        if: matrix.compiler-tests
+        run: >-
+          NBPF_DUMP_HELPER_PROBES=$PWD/artifacts/helper-probes
+          TEST_PROJECT=tests/Nbpf.Compiler.Tests
+          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
+          --filter "FullyQualifiedName~HelperProbeTests.Dump"
+
+      - name: Upload helper probes
+        if: matrix.compiler-tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: helper-probes-${{ matrix.kernel }}
+          path: artifacts/helper-probes/
+          retention-days: 90

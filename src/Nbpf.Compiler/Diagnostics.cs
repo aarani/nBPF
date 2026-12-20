@@ -31,7 +31,8 @@ public sealed record Diagnostic(DiagnosticSeverity Severity, string Code, string
 /// <summary>
 /// The diagnostic codes. NBPF1xxx are errors found by analysing what a value is, NBPF2xxx are
 /// restrictions on the code of a program (one named rule each), and NBPF3xxx are problems
-/// with how a <c>[BpfObject]</c> class is declared. NBPF4xxx come from the backend.
+/// with how a <c>[BpfObject]</c> class is declared. NBPF4xxx come from the backend, and NBPF5xxx say that a
+/// helper is not available to a program on the kernel it targets.
 /// </summary>
 public static class DiagnosticCodes
 {
@@ -89,11 +90,20 @@ public static class DiagnosticCodes
     /// <summary>Signed division or remainder, which needs ISA v4 (kernel 6.6): v3 has only unsigned.</summary>
     public const string SignedDivision = "NBPF4001";
 
-    /// <summary>A helper the compiler has no id for yet (M7 generates the table).</summary>
+    /// <summary>A helper the backend has no lowering for: it is in the kernel's table but its arguments are not yet expressible.</summary>
     public const string UnknownHelper = "NBPF4002";
 
     /// <summary>Something the backend cannot lower: a map key that is not an integer, a copy too large.</summary>
     public const string BackendLimit = "NBPF4003";
+
+    /// <summary>A helper added in a release newer than the kernel the object targets.</summary>
+    public const string HelperTooNew = "NBPF5001";
+
+    /// <summary>A helper the kernels measured do not let this program type call.</summary>
+    public const string HelperWrongProgramType = "NBPF5002";
+
+    /// <summary>A helper the program type may call only from a release newer than the target.</summary>
+    public const string HelperNeedsNewerKernel = "NBPF5003";
 }
 
 /// <summary>Collects diagnostics for one compilation.</summary>

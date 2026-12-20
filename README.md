@@ -18,7 +18,7 @@ then an object writer that produces a `.bpf.o` file (`obj` command) the reposito
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
 > code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M6).
+> (milestones M0 to M7, M7 mostly done).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -69,6 +69,10 @@ eng/test-linux.sh      Runs the Linux-only tests in a privileged container
 eng/container-runtime.sh  Picks Apple `container` (macOS) or docker for the above
 eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
+eng/fetch-uapi.sh      Downloads the kernel's bpf.h at every release (the helper table's input)
+eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
+eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
+eng/helper-probes/     The recorded results per kernel
 eng/gen-kernel-btf.sh  Regenerates the minimized 5.4/6.8 kernel BTF fixtures
 eng/build-kernel.sh    Builds BPF-capable kernels: arm64 for Apple `container`, x86_64 for QEMU
 eng/kernel/            Their base config (Apple's default kernel) and config fragments
@@ -551,13 +555,13 @@ hand-assembled or loaded from an already-compiled object.
 A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
 [COMPILER.md](COMPILER.md) and
 [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
-milestones M0 to M6 are done:
+milestones M0 to M6 are done and M7 is mostly done:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
   `[MaxEntries]`; typed `ArrayMap<K,V>` and `HashMap<K,V>` whose lookups return a
-  `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (two, as
-  samples); `Atomic.*`; `XdpContext`, `XdpAction`, and a bounds-checked `Packet`
+  `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (20, the helpers whose
+  arguments and result are plain integers, generated from the kernel's headers); `Atomic.*`; `XdpContext`, `XdpAction`, and a bounds-checked `Packet`
   cursor over `EthHdr`, `Ipv4Hdr` and `UdpHdr`. The maps and helpers are stubs that
   throw on the host. The packet cursor, headers and atomics run on the host, which
   is how their layouts are tested.
@@ -659,6 +663,22 @@ milestones M0 to M6 are done:
   in QEMU (the **Live kernels** workflow), and the verifier rejects the object when the bounds check is
   loosened. They skip off Linux. Programs are loaded without BTF, so the kernel has not read our BTF yet. Run the tests with `TEST_PROJECT=tests/Nbpf.Compiler.Tests eng/test-linux.sh --filter
   FullyQualifiedName~Nbpf.Compiler.Tests.Kernel`.
+
+  The helper table (M7) is generated from the kernel's own headers: `eng/fetch-uapi.sh` downloads `bpf.h` at every
+  release from 3.19 to 6.18, and `dotnet run eng/gen-helpers.cs` writes all 211 helpers with their ids, prototypes
+  and the release that added each into `src/Nbpf.Compiler/Helpers`, plus a `Bpf.*` stub for the 20 whose
+  arguments and result are integers. Which program types may call a helper is not in any header, so
+  `eng/gen-helper-probes.sh` measures it on a running kernel (`eng/helper-probes`; recorded for 6.8.12 and
+  6.18.64 so far). The compiler targets Linux 5.15 unless told otherwise:
+
+  ```bash
+  dotnet run --project src/Nbpf.Compiler -c Release -- obj <assembly.dll> --target-kernel 6.8
+  ```
+
+  and a helper that kernel does not have (`NBPF5001`), or that the program type may not call on the kernels
+  measured (`NBPF5002`, `NBPF5003`), is an error at the C# line that names the release it needs. Nothing is
+  said about program types below the oldest kernel measured, so the 5.15 floor is checked for release only
+  until its CI run records a probe file. kfuncs and a program-return range check are not done.
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the

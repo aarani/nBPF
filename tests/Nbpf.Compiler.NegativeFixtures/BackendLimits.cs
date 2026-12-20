@@ -19,13 +19,6 @@ public static partial class BackendLimits
     }
 
     [Xdp]
-    public static XdpAction UnknownHelper(XdpContext ctx)
-    {
-        hits = (int)Bpf.GetSmpProcessorId(); // error NBPF4002
-        return XdpAction.Pass;
-    }
-
-    [Xdp]
     public static XdpAction UnsignedDivisionIsFine(XdpContext ctx)
     {
         hits = (int)((uint)hits / 3u);

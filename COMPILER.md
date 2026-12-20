@@ -5,7 +5,8 @@ fixture and its oracle), M1 (the IL reader and `dump`) and M2 (the CFG, SSA IR a
 pointer-kind analysis, with the `ir` command) and M3 (the restriction checker and stack
 accounting) and M4 (the backend: instruction selection, register allocation, frame layout, with the
 `asm` command) and M5 (the object writer: ELF, BTF and BTF.ext, with the `obj` command) and M6 (loading and running the
-objects on 6.8 and 5.15) are done; M7 onward not started. Written after phase 3 of the
+objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: kfuncs and a program-return range check are
+not, and the 5.15 program-type data waits for a CI run; M8 onward not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -97,7 +98,9 @@ loader suite unchanged. README and DESIGN must state that the two floors differ.
   from the pinned BTF by P3 (decision 8). Each field access emits a CO-RE
   relocation (M10), so the offsets in the generated struct are only defaults.
 - **Helpers are `Bpf.*`** (`Bpf.KtimeGetNs()`, `Bpf.GetCurrentPidTgid()`),
-  PascalCase versions of the kernel names, generated with min-version data (M7).
+  PascalCase versions of the kernel names, generated (M7) from the kernel's own headers, with the release
+  that added each one. Only helpers whose arguments and result are plain integers have a stub so far (20 of
+  211); the ones that take a map, a buffer or a kernel object arrive with the types that describe them.
 - **Atomics are `Atomic.*`,** not `Interlocked`. `Atomic.Add` returns nothing, so
   it emits a plain atomic add; `Atomic.FetchAdd` returns the old value.
 
@@ -210,7 +213,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M4** | Backend core: instruction selection, SSA destruction, linear-scan allocation with spills, call-site argument sequencing, frame layout and zero-init | Output matches the oracle's behavior on straight-line fixtures. **Done**; see "What M4 settled" |
 | **M5** | Object output: ELF writer, BTF writer, BTF.ext (`func_info`, `line_info`), map and global-data relocations, section naming | Round-trips through the phase 1 reader; matches clang's structure. **Done**; see "What M5 settled" |
 | **M6** | Load and attach on 6.8 and the new 5.15 CI kernel; differential `PROG_TEST_RUN` against oracles | Counter and a few more programs pass on both. **Done**; see "What M6 settled" |
-| **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed |
+| **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed. **Mostly done**: helpers, versions, program types on 6.8 and 6.18, the diagnostics and `--target-kernel`; not done: kfuncs, a program return-range check, 5.15 program-type data. See "What M7 settled" |
 | **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels |
 | **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error |
 | **M10** | CO-RE: relocation records and access strings on the generated kernel types (P3, DESIGN phase 5), bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver |
@@ -288,7 +291,7 @@ the real shape of the verifier problems is known.
 - **Kernel surface.** Calls into `Nbpf.Kernel` are of two kinds. Intrinsics become IR operations:
   `get_Packet`, `Packet.TryRead/Has/RefAt`, `MapValue.IsNull/Value`, `ArrayMap/HashMap.Lookup/
   Update/Delete`, `Atomic.Add/FetchAdd`, `NetworkOrder.*`, and any `Bpf.X`, which becomes a
-  helper call named `bpf_x` (M7 replaces that with a generated table). Members with a body, the header
+  helper call to the table's `bpf_x` (M7). Members with a body, the header
   getters, are *inlined* from their IL, with the call site's line on every instruction. A call to
   a method in the object's own assembly is a `call` to a separately built function (M8 lowers
   it); recursion, and anything else, is a diagnostic.
@@ -397,8 +400,9 @@ the real shape of the verifier problems is known.
   `movsx`). A `Packet` is two registers. Byte swaps are `be16`/`be32`.
 - **ISA v3.** Signed division and remainder have no v3 encoding, as in clang, and are NBPF4001 with the fix
   (divide unsigned values, or use v4, which the compiler does not offer yet). Atomics use the
-  `BPF_ATOMIC` encoding; `Atomic.Add` is a plain `lock ... +=` and `FetchAdd` the fetching form. Helper ids
-  are a small table (map lookup/update/delete, ktime, pid_tgid); anything else is NBPF4002 until M7.
+  `BPF_ATOMIC` encoding; `Atomic.Add` is a plain `lock ... +=` and `FetchAdd` the fetching form. A helper call's id
+  comes from the generated helper table by name; the map operations use 1 to 3. A name that is not in the
+  table is NBPF4002, which no C# program can reach now that every stub is a table entry.
 - **Registers.** R1 to R4 for values that do not live across a call, R6 to R9 for those that do, R0 and
   R5 never allocated: they are the scratch that spilled values are reloaded into and where a parallel
   move parks a value. Linear scan over one live range per value (from block liveness, so loops extend
@@ -526,6 +530,65 @@ the real shape of the verifier problems is known.
   architecture as well as version. CI's clang oracle step has still not run. Programs are loaded without BTF, so the kernel has not
   read our BTF or `.BTF.ext`. Only `PROG_TEST_RUN` is used: nothing is attached to an interface. Only XDP
   programs exist in the surface, so no other program type is covered.
+
+### What M7 settled
+
+- **The data, and where each part comes from.** `eng/gen-helpers.cs` (a .NET 10 file-based app,
+  `dotnet run eng/gen-helpers.cs`) generates `src/Nbpf.Compiler/Helpers/HelperTable.g.cs`: all 211 helpers
+  through Linux 6.18, each with its id, name, C prototype and the **first release whose `bpf.h` lists it**.
+  `eng/fetch-uapi.sh` downloads that header at every release from 3.19 to 6.18 (61 files, 9 MB, from
+  git.kernel.org into the git-ignored `artifacts/kernel-uapi`; the tags are not verified against any hash). The
+  ids and names are read from `enum bpf_func_id`, which has three shapes over those years (a plain enum, a
+  `FN(name)` macro, `FN(name, id)`); the generator fails if a name changes id, if a release loses a helper, or if
+  an id is missing. Prototypes are the doc comments of the 6.18 header. This replaces "from kernel BTF and
+  `bpf_helper_defs.h`": the header is the source of the helper list, and neither the pinned BTF fixtures
+  (minimized, no `bpf_func_id` enum) nor libbpf's `bpf_helper_defs.h` (the copy in the Go module cache stops at
+  helper 180, and carries no versions) could give the versions.
+- **Which program types may call a helper is not in any header.** It is kernel code (`*_func_proto`), so it is
+  measured: `eng/gen-helper-probes.sh` loads a program that only calls each helper as each program type, through
+  the loader's own `KernelFeatures.HasHelper`, and records the ids that load into `eng/helper-probes/<release>.txt`.
+  The generator folds those into `HelperPrograms.g.cs`. Recorded so far: **6.8.12 and 6.18.64**, as a process with
+  every capability (an unprivileged one is refused more). They differ in ways that matter: XDP may call
+  `bpf_get_current_pid_tgid` on 6.18 but not on 6.8, `bpf_ktime_get_coarse_ns` is refused to tracepoint and kprobe
+  programs on both, `bpf_redirect_peer` to XDP on both. Tracing programs (fentry, fexit) cannot be probed, since
+  loading one needs a real attach target, so only their release is checked.
+- **The kernel the object targets** is an input: `CompilerOptions.TargetKernel`, `--target-kernel <x.y>` on `ir`,
+  `asm` and `obj`, default **5.15**. `HelperChecker` runs after the IR is built, for every program and
+  everything it calls, at the C# line of the call:
+  - **NBPF5001**: the helper was added after the target. The message names the release.
+  - **NBPF5002**: every measured kernel at or below the target refuses this program type the helper.
+  - **NBPF5003**: refused on the measured kernel at or below the target and allowed on a newer one: it names that
+    release.
+  Where no measured kernel is at or below the target, **the compiler makes no claim about program types** and
+  allows the call: a wrong error blocks a valid program, while the verifier is the last line of defense for a
+  missed one. That is the case for the default target today, until the 5.15 probe file exists.
+- **`Bpf.*` stubs** are generated too (`src/Nbpf.Kernel/Bpf.g.cs`) for the helpers whose arguments and result
+  are integers: 20 of 211, among them `KtimeGetNs`, `GetPrandomU32`, `GetSmpProcessorId`, `GetCurrentPidTgid`,
+  `Redirect`, `Jiffies64`, `GetCurrentAncestorCgroupId`, `KtimeGetBootNs` and `KtimeGetCoarseNs`. A call lowers
+  generically (arguments in R1 up, result from R0); a 32-bit result is never trusted above its low half.
+- **How it is checked.** The table: ids dense, release order monotone, 18 helpers the loader's hand-written
+  catalog already dated agree with it, every stub matches its prototype, every integer-only helper has a stub,
+  and the checked-in probe files equal the generated table. **Against kernels:** no helper loads on a kernel older
+  than the release the headers give it (`HelperProbeTests`, run on 6.8.12 and 6.18.64: no counterexample in about
+  3,400 probes each), and the recorded probe file still describes the running kernel. The decisions have unit tests on
+  the real data and on synthetic data, and the diagnostics have negative fixtures (`HelperUse` at target 6.8,
+  `HelperTooNew` at the default). The backend is tested on the interpreter with modelled helpers, and a
+  `HelperCalls` fixture runs in the kernel. Mutations that make a test fail: the wrong id in the call, the
+  release comparison flipped, a helper dated after the kernel that has it, a probe table that differs from its file.
+- **Not done, and why.**
+  - **kfuncs.** They come from the kernel's own BTF (functions tagged `bpf_kfunc`), which the pinned fixtures
+    do not carry and which needs the generated kernel types of P3. They move to M10, where those types land.
+  - **Return-range checks.** What the table records is each helper's C result type, and the result is typed
+    from it. A check of a program's return value against what the verifier accepts for its type has no case
+    yet: XDP, the only program type the surface has, is not constrained (any scalar is accepted, an unknown
+    action aborts). It arrives with the first program type that has a range, such as the cgroup ones.
+  - **Helpers with pointers.** 191 of 211 helpers take a map, a buffer, a context or a kernel object and have
+    no stub; each needs the type that describes its argument. Varargs helpers (`bpf_trace_printk`) too.
+  - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
+    reports it.
+  - **5.15 and 5.4 program-type data.** The 5.15 CI job now records its probe file as a workflow artifact
+    (`helper-probes-5.15.227`); it has not run since the change, so it is not in `eng/helper-probes` yet.
+    Until then the floor kernel is checked only for release (`NBPF5001`).
 
 ## 8. Design rules to hold throughout
 
