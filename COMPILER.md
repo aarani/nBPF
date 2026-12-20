@@ -62,6 +62,7 @@ a generic .NET-to-BPF translator (this is a restricted subset, by design).
 | 6 | Build host | **`dotnet build` only.** Visual Studio's .NET Framework MSBuild is not supported, so nothing needs netstandard2.0. The build target runs the compiler as its own process rather than as an in-process task, because MSBuild's reused nodes keep task assemblies loaded and locked while the compiler itself is being developed (settled at M13: it stays a process) |
 | 7 | Kernel verify | The optional verify step runs **locally too**, through the existing container/QEMU harness (`eng/test-linux.sh`, `CONTAINER_KERNEL`), not only in CI |
 | 8 | Kernel types | Generated from the repository's pinned BTF by DESIGN.md's P3 generator (`Vmlinux.*`), not hand-declared. P3 moves up to DESIGN phase 5 so it lands before M10 |
+| 9 | Kernel pointers | **`KPtr<T>`, a read-only handle that is followed through generated accessors, never dereferenced.** One generated type serves host code and BPF programs; the compiler turns accessor calls into CO-RE loads. See "Kernel pointers (decision 9)" |
 
 Consequence of decision 4: compiled-program tests cannot run on the existing
 5.4 QEMU job, since it would reject them. CI needs a 5.15 kernel built the same
@@ -136,16 +137,72 @@ And fentry with generated kernel types:
 
 ```csharp
 [Fentry("tcp_v4_connect")]
-static int OnConnect(Vmlinux.sock* sk)              // kernel BTF pointer
+static int OnConnect(KPtr<Vmlinux.sock> sk)         // kernel BTF pointer
 {
-    ushort port = sk->__sk_common.skc_dport;        // CO-RE relocation
+    ushort port = sk.Common.Dport;                  // CO-RE relocation
     return 0;
 }
 ```
 
 M0 fixed the names in the first sample (it is now `tests/Nbpf.Compiler.Fixtures/XdpDrop.cs`,
-unchanged from above). How a kernel pointer is spelled (`Vmlinux.sock*` in the second)
-depends on the open item about P3's types in §14.
+unchanged from above). The second sample shows how a kernel pointer is spelled, which decision 9 settled.
+
+### Kernel pointers (decision 9)
+
+**The problem.** A BPF program has to follow kernel pointers, while DESIGN.md §6.3 made `KPtr<T>`
+deliberately not dereferenceable and noted that a `ref struct` cannot be pointed to. One generated
+type has to serve host code (a struct copied out of `PROG_TEST_RUN` input or a ring buffer event) and
+BPF code (a field read through a live kernel address). Unsafe pointers (`Vmlinux.sock*`) were rejected:
+they allow arithmetic and casts, they need `unsafe` everywhere, and nothing then marks a read as a
+kernel read.
+
+**The decision.** Three pieces, none needing a new language feature:
+
+1. **`KPtr<T>` is a `readonly struct` over a `ulong`**, in `Nbpf.Kernel`. It has `IsNull` and equality.
+   It has no arithmetic, no casts and no write access. The compiler lowers it to a scalar tagged as a
+   kernel pointer of a known BTF type.
+2. **Fields are read through generated accessors on `KPtr<T>`**, C# 14 extension members, so the
+   metadata cost is one accessor per field the program touches (demand-driven, as §6.3 wants):
+   `sk.Common.Dport`, `task.Pid`. A scalar field's accessor returns the value. A pointer field's returns
+   a `KPtr<U>`. An embedded struct's returns a `KPtr<U>` at the member's address, which is how
+   `&sk->__sk_common` works in C, so chains compose. Each accessor carries
+   `[KernelField("sock", "__sk_common.skc_dport")]`, naming the struct and the member path by name.
+3. **The generated `T` is a plain value struct, emitted only on demand.** Host code that wants a copy of
+   `Vmlinux.xdp_md` gets one, with the pinned layout as `StructLayout`. A BPF program never holds a `T`,
+   only a `KPtr<T>`, so `T` can be an empty marker when only BPF code uses it.
+
+**How the compiler lowers an accessor.** It recognizes the call by its attribute, resolves the member
+path against the pinned BTF, and emits:
+
+- a load of the field at its default offset, with a **CO-RE relocation record** in `.BTF.ext` (field
+  byte offset, size, signedness; bitfield accessors use the left/right-shift forms), so the loader's
+  existing resolver (`Nbpf.Btf.CoreReloResolver`) rewrites the offset for the running kernel;
+- the minimal BTF for the struct, holding only the members the program touches, as clang does.
+
+The generated attribute also records the hash of the pinned BTF file it came from. The compiler reads
+that file (the `NbpfKernelBtf` property, the same repository file the generator used, per DESIGN §6.5's
+invariant) and refuses a mismatch, so the member indices in the relocation cannot drift from the types.
+
+**Trusted or raw.** The program type decides how the load is made, and a pointer never changes kind:
+
+- `[Fentry]`, `[Fexit]` and `[TpBtf]` receive BTF-typed pointers, so loads are direct and the verifier
+  checks them. A pointer read from a field of one is the same kind.
+- `[Kprobe]`, `[Tracepoint]` and a pointer from `Bpf.GetCurrentTask()` are raw addresses, so every load
+  becomes `bpf_probe_read_kernel` into a stack slot. The IR gets a `Kernel(btf id, trusted)` pointer kind.
+
+**What it deliberately does not do.**
+
+- No null-dereference diagnostic. A direct load through a bad BTF pointer yields 0, and a failed probe
+  read zero-fills, so `IsNull` is a convenience, not a safety rule. This is documented, not hidden.
+- No writes through a `KPtr`. Writes go through helpers and kfuncs.
+- No type-existence or field-existence queries (`bpf_core_field_exists`) in M10. They come after the tracer
+  bullet, as `KPtr` members with the same attribute.
+
+**First step: a tracer bullet.** Before the generator exists, M10 starts with one hand-written
+accessor, `task.Pid` on `task_struct`, compiled end to end and loaded on 5.15 and 6.8 from the same
+object, with the relocation checked against what clang emits for the same C. The generated surface and the
+`Nbpf.SourceGen` incremental generator (P3) follow once that shape works. The first generator is a
+file-based script, like `eng/gen-helpers.cs`, producing checked-in output for the fixtures.
 
 ### What M0 settled
 
@@ -910,8 +967,5 @@ Still to do, as work lands:
 
 - The 5.15 CI kernel is built and runs the tests (M6). Whether Apple's `container` can run it locally is
   untested, so `container-kernel.yml` does not build it and 5.15 runs only in CI.
-- How P3's generated types serve both sides. DESIGN.md §6.3 makes kernel
-  pointers `KPtr<T>`, deliberately not dereferenceable, and considers `ref struct`
-  types with extension members, which can't be pointed to. BPF programs need to
-  follow kernel pointers (a CO-RE-relocated load, or a direct one from a BTF
-  pointer in fentry). Settle with DESIGN phase 5, before M10.
+- How P3's generated types serve both sides: settled, see "Kernel pointers (decision 9)". What is open is
+  M10's tracer bullet (`task.Pid`), which tests whether accessor-call lowering reads well in practice.

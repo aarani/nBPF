@@ -686,9 +686,10 @@ actually touched.
 which is why P3 is phase 5. That adds a requirement the two ideas above don't meet:
 inside a BPF program a kernel pointer must be followable (a CO-RE-relocated load, or
 a direct load from a BTF pointer in fentry), while `KPtr<T>` is deliberately not
-dereferenceable and a `ref struct` can't be pointed to. How one generated type serves
-host code and BPF programs is decided as part of phase 5
-([COMPILER.md §14](COMPILER.md#14-open-items)).
+dereferenceable and a `ref struct` can't be pointed to. That is settled
+([COMPILER.md, decision 9](COMPILER.md#kernel-pointers-decision-9)): `KPtr<T>` stays a read-only handle,
+fields are read through generated accessors that the compiler lowers to CO-RE loads, and the generated
+`T` is a value struct emitted only when host code asks for a copy.
 
 ### 6.4 P4 — The verifier as a design-time oracle
 
