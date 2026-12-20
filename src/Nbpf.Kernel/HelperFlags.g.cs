@@ -5,14 +5,32 @@
 // </auto-generated>
 namespace Nbpf.Kernel;
 
+/// <summary>The flags of <c>Bpf.MapUpdateElem</c>: the kernel's <c>BPF_ANY</c>, <c>BPF_NOEXIST</c>, <c>BPF_EXIST</c>, ....</summary>
+[Flags]
+public enum MapUpdateFlags : ulong
+{
+    /// <summary><c>BPF_ANY</c> = 0, added in Linux 3.19.</summary>
+    [KernelConstant("BPF_ANY")]
+    Any = 0UL,
+    /// <summary><c>BPF_NOEXIST</c> = 1, added in Linux 3.19.</summary>
+    [KernelConstant("BPF_NOEXIST")]
+    NoExist = 1UL,
+    /// <summary><c>BPF_EXIST</c> = 2, added in Linux 3.19.</summary>
+    [KernelConstant("BPF_EXIST")]
+    Exist = 2UL,
+    /// <summary><c>BPF_F_LOCK</c> = 4, added in Linux 5.1.</summary>
+    [KernelConstant("BPF_F_LOCK")]
+    Lock = 4UL,
+}
+
 /// <summary>The flags of <c>Bpf.SkbStoreBytes</c>: the kernel's <c>BPF_F_RECOMPUTE_CSUM</c>, <c>BPF_F_INVALIDATE_HASH</c>.</summary>
 [Flags]
 public enum SkbStoreBytesFlags : ulong
 {
-    /// <summary><c>BPF_F_RECOMPUTE_CSUM</c> = 1, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_RECOMPUTE_CSUM</c> = 1, added in Linux 4.5.</summary>
     [KernelConstant("BPF_F_RECOMPUTE_CSUM")]
     RecomputeCsum = 1UL,
-    /// <summary><c>BPF_F_INVALIDATE_HASH</c> = 2, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_INVALIDATE_HASH</c> = 2, added in Linux 4.6.</summary>
     [KernelConstant("BPF_F_INVALIDATE_HASH")]
     InvalidateHash = 2UL,
 }
@@ -21,16 +39,16 @@ public enum SkbStoreBytesFlags : ulong
 [Flags]
 public enum L4CsumReplaceFlags : ulong
 {
-    /// <summary><c>BPF_F_HDR_FIELD_MASK</c> = 0xF, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_HDR_FIELD_MASK</c> = 0xF, added in Linux 4.5.</summary>
     [KernelConstant("BPF_F_HDR_FIELD_MASK")]
     HdrFieldMask = 0xFUL,
-    /// <summary><c>BPF_F_PSEUDO_HDR</c> = 0x10, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_PSEUDO_HDR</c> = 0x10, added in Linux 4.5.</summary>
     [KernelConstant("BPF_F_PSEUDO_HDR")]
     PseudoHdr = 0x10UL,
-    /// <summary><c>BPF_F_MARK_MANGLED_0</c> = 0x20, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_MARK_MANGLED_0</c> = 0x20, added in Linux 4.6.</summary>
     [KernelConstant("BPF_F_MARK_MANGLED_0")]
     MarkMangled0 = 0x20UL,
-    /// <summary><c>BPF_F_MARK_ENFORCE</c> = 0x40, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_MARK_ENFORCE</c> = 0x40, added in Linux 4.11.</summary>
     [KernelConstant("BPF_F_MARK_ENFORCE")]
     MarkEnforce = 0x40UL,
     /// <summary><c>BPF_F_IPV6</c> = 0x80, added in Linux 6.16.</summary>
@@ -42,7 +60,7 @@ public enum L4CsumReplaceFlags : ulong
 [Flags]
 public enum SkbGetTunnelKeyFlags : ulong
 {
-    /// <summary><c>BPF_F_TUNINFO_IPV6</c> = 1, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_TUNINFO_IPV6</c> = 1, added in Linux 4.5.</summary>
     [KernelConstant("BPF_F_TUNINFO_IPV6")]
     Ipv6 = 1UL,
     /// <summary><c>BPF_F_TUNINFO_FLAGS</c> = 0x10, added in Linux 6.1.</summary>
@@ -54,16 +72,16 @@ public enum SkbGetTunnelKeyFlags : ulong
 [Flags]
 public enum SkbSetTunnelKeyFlags : ulong
 {
-    /// <summary><c>BPF_F_TUNINFO_IPV6</c> = 1, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_TUNINFO_IPV6</c> = 1, added in Linux 4.5.</summary>
     [KernelConstant("BPF_F_TUNINFO_IPV6")]
     TuninfoIpv6 = 1UL,
-    /// <summary><c>BPF_F_ZERO_CSUM_TX</c> = 2, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_ZERO_CSUM_TX</c> = 2, added in Linux 4.5.</summary>
     [KernelConstant("BPF_F_ZERO_CSUM_TX")]
     ZeroCsumTx = 2UL,
-    /// <summary><c>BPF_F_DONT_FRAGMENT</c> = 4, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_DONT_FRAGMENT</c> = 4, added in Linux 4.6.</summary>
     [KernelConstant("BPF_F_DONT_FRAGMENT")]
     DontFragment = 4UL,
-    /// <summary><c>BPF_F_SEQ_NUMBER</c> = 8, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_SEQ_NUMBER</c> = 8, added in Linux 4.17.</summary>
     [KernelConstant("BPF_F_SEQ_NUMBER")]
     SeqNumber = 8UL,
     /// <summary><c>BPF_F_NO_TUNNEL_KEY</c> = 0x10, added in Linux 6.3.</summary>
@@ -75,19 +93,19 @@ public enum SkbSetTunnelKeyFlags : ulong
 [Flags]
 public enum GetStackFlags : ulong
 {
-    /// <summary><c>BPF_F_SKIP_FIELD_MASK</c> = 0xFF, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_SKIP_FIELD_MASK</c> = 0xFF, added in Linux 4.6.</summary>
     [KernelConstant("BPF_F_SKIP_FIELD_MASK")]
     SkipFieldMask = 0xFFUL,
-    /// <summary><c>BPF_F_USER_STACK</c> = 0x100, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_USER_STACK</c> = 0x100, added in Linux 4.6.</summary>
     [KernelConstant("BPF_F_USER_STACK")]
     UserStack = 0x100UL,
-    /// <summary><c>BPF_F_FAST_STACK_CMP</c> = 0x200, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_FAST_STACK_CMP</c> = 0x200, added in Linux 4.6.</summary>
     [KernelConstant("BPF_F_FAST_STACK_CMP")]
     FastStackCmp = 0x200UL,
-    /// <summary><c>BPF_F_REUSE_STACKID</c> = 0x400, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_REUSE_STACKID</c> = 0x400, added in Linux 4.6.</summary>
     [KernelConstant("BPF_F_REUSE_STACKID")]
     ReuseStackid = 0x400UL,
-    /// <summary><c>BPF_F_USER_BUILD_ID</c> = 0x800, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_USER_BUILD_ID</c> = 0x800, added in Linux 4.18.</summary>
     [KernelConstant("BPF_F_USER_BUILD_ID")]
     UserBuildId = 0x800UL,
 }
@@ -96,13 +114,13 @@ public enum GetStackFlags : ulong
 [Flags]
 public enum PerfEventFlags : ulong
 {
-    /// <summary><c>BPF_F_INDEX_MASK</c> = 0xFFFFFFFF, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_INDEX_MASK</c> = 0xFFFFFFFF, added in Linux 4.7.</summary>
     [KernelConstant("BPF_F_INDEX_MASK")]
     IndexMask = 0xFFFFFFFFUL,
-    /// <summary><c>BPF_F_CURRENT_CPU</c> = 0xFFFFFFFF, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_CURRENT_CPU</c> = 0xFFFFFFFF, added in Linux 4.7.</summary>
     [KernelConstant("BPF_F_CURRENT_CPU")]
     CurrentCpu = 0xFFFFFFFFUL,
-    /// <summary><c>BPF_F_CTXLEN_MASK</c> = 0xFFFFF00000000, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_CTXLEN_MASK</c> = 0xFFFFF00000000, added in Linux 4.8.</summary>
     [KernelConstant("BPF_F_CTXLEN_MASK")]
     CtxlenMask = 0xFFFFF00000000UL,
 }
@@ -128,19 +146,19 @@ public enum CsumLevel : ulong
 [Flags]
 public enum SkbAdjustRoomFlags : ulong
 {
-    /// <summary><c>BPF_F_ADJ_ROOM_FIXED_GSO</c> = 1, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_ADJ_ROOM_FIXED_GSO</c> = 1, added in Linux 5.2.</summary>
     [KernelConstant("BPF_F_ADJ_ROOM_FIXED_GSO")]
     FixedGso = 1UL,
-    /// <summary><c>BPF_F_ADJ_ROOM_ENCAP_L3_IPV4</c> = 2, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_ADJ_ROOM_ENCAP_L3_IPV4</c> = 2, added in Linux 5.2.</summary>
     [KernelConstant("BPF_F_ADJ_ROOM_ENCAP_L3_IPV4")]
     EncapL3Ipv4 = 2UL,
-    /// <summary><c>BPF_F_ADJ_ROOM_ENCAP_L3_IPV6</c> = 4, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_ADJ_ROOM_ENCAP_L3_IPV6</c> = 4, added in Linux 5.2.</summary>
     [KernelConstant("BPF_F_ADJ_ROOM_ENCAP_L3_IPV6")]
     EncapL3Ipv6 = 4UL,
-    /// <summary><c>BPF_F_ADJ_ROOM_ENCAP_L4_GRE</c> = 8, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_ADJ_ROOM_ENCAP_L4_GRE</c> = 8, added in Linux 5.2.</summary>
     [KernelConstant("BPF_F_ADJ_ROOM_ENCAP_L4_GRE")]
     EncapL4Gre = 8UL,
-    /// <summary><c>BPF_F_ADJ_ROOM_ENCAP_L4_UDP</c> = 0x10, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_ADJ_ROOM_ENCAP_L4_UDP</c> = 0x10, added in Linux 5.2.</summary>
     [KernelConstant("BPF_F_ADJ_ROOM_ENCAP_L4_UDP")]
     EncapL4Udp = 0x10UL,
     /// <summary><c>BPF_F_ADJ_ROOM_NO_CSUM_RESET</c> = 0x20, added in Linux 5.8.</summary>
@@ -161,7 +179,7 @@ public enum SkbAdjustRoomFlags : ulong
 [Flags]
 public enum SysctlGetNameFlags : ulong
 {
-    /// <summary><c>BPF_F_SYSCTL_BASE_NAME</c> = 1, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_SYSCTL_BASE_NAME</c> = 1, added in Linux 5.2.</summary>
     [KernelConstant("BPF_F_SYSCTL_BASE_NAME")]
     SysctlBaseName = 1UL,
 }
@@ -241,7 +259,7 @@ public enum BprmOptsSetFlags : ulong
 [Flags]
 public enum RedirectFlags : ulong
 {
-    /// <summary><c>BPF_F_INGRESS</c> = 1, added in Linux 5.7.</summary>
+    /// <summary><c>BPF_F_INGRESS</c> = 1, added in Linux 4.5.</summary>
     [KernelConstant("BPF_F_INGRESS")]
     Ingress = 1UL,
     /// <summary><c>BPF_F_BROADCAST</c> = 8, added in Linux 5.14.</summary>

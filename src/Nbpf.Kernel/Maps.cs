@@ -33,7 +33,8 @@ public sealed class ArrayMap<TKey, TValue>
 
     public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
 
-    public void Update(TKey key, in TValue value) => throw KernelOnly.Exception();
+    /// <summary>Stores <paramref name="value"/> at <paramref name="key"/> (<c>bpf_map_update_elem</c>). An array has every key from the start, so <see cref="MapUpdateFlags.NoExist"/> always fails.</summary>
+    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 }
 
 /// <summary>A hash map (<c>BPF_MAP_TYPE_HASH</c>), declared like <see cref="ArrayMap{TKey,TValue}"/>.</summary>
@@ -45,7 +46,11 @@ public sealed class HashMap<TKey, TValue>
 
     public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
 
-    public void Update(TKey key, in TValue value) => throw KernelOnly.Exception();
+    /// <summary>
+    /// Stores <paramref name="value"/> at <paramref name="key"/> (<c>bpf_map_update_elem</c>): by default it creates or replaces the entry, <see cref="MapUpdateFlags.NoExist"/>
+    /// only creates it and <see cref="MapUpdateFlags.Exist"/> only replaces it. When the map is full a new key is not stored.
+    /// </summary>
+    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
     public void Delete(TKey key) => throw KernelOnly.Exception();
 }
@@ -78,8 +83,11 @@ public sealed class RingBuffer
 {
     private RingBuffer() { }
 
-    /// <summary>Copies <paramref name="value"/> into the buffer as one event (<c>bpf_ringbuf_output</c>). When the buffer is full the event is lost.</summary>
-    public void Output<T>(in T value) where T : unmanaged => throw KernelOnly.Exception();
+    /// <summary>
+    /// Copies <paramref name="value"/> into the buffer as one event (<c>bpf_ringbuf_output</c>). When the buffer is full the event is lost. The flags say whether to wake
+    /// the host that is waiting on the buffer: by default the kernel decides, <see cref="RingbufFlags.NoWakeup"/> never does and <see cref="RingbufFlags.ForceWakeup"/> always does.
+    /// </summary>
+    public void Output<T>(in T value, RingbufFlags flags = 0) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>
     /// Reserves room for one event in the buffer (<c>bpf_ringbuf_reserve</c>), to be filled in place and then
@@ -88,9 +96,9 @@ public sealed class RingBuffer
     /// </summary>
     public MapValue<T> Reserve<T>() where T : unmanaged => throw KernelOnly.Exception();
 
-    /// <summary>Makes a reserved record visible to the host (<c>bpf_ringbuf_submit</c>).</summary>
-    public void Submit<T>(MapValue<T> record) where T : unmanaged => throw KernelOnly.Exception();
+    /// <summary>Makes a reserved record visible to the host (<c>bpf_ringbuf_submit</c>); the flags are those of <see cref="Output{T}"/>.</summary>
+    public void Submit<T>(MapValue<T> record, RingbufFlags flags = 0) where T : unmanaged => throw KernelOnly.Exception();
 
-    /// <summary>Gives a reserved record back without sending it (<c>bpf_ringbuf_discard</c>).</summary>
-    public void Discard<T>(MapValue<T> record) where T : unmanaged => throw KernelOnly.Exception();
+    /// <summary>Gives a reserved record back without sending it (<c>bpf_ringbuf_discard</c>); the flags are those of <see cref="Output{T}"/>.</summary>
+    public void Discard<T>(MapValue<T> record, RingbufFlags flags = 0) where T : unmanaged => throw KernelOnly.Exception();
 }

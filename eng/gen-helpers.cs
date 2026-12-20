@@ -131,10 +131,12 @@ programs.AppendLine("}");
 // "Mode for BPF_FUNC_skb_adjust_room helper."), so the enum belongs to the `flags` (or `mode`, or `level`) parameter of those helpers.
 var flagGroups = new List<FlagEnum>();           // one per distinct enum, in header order
 var flagFirstSeen = new Dictionary<string, (int Major, int Minor)>();
+// A flag was a `#define` before it was an enum member (BPF_ANY is from Linux 3.18, an enum member from 5.7), so the release is the first that defines the name either way.
+var flagNames = ReadHelperEnums(File.ReadAllText(releases[^1].Path), helpers.Values.Select(h => h.Name).ToHashSet()).SelectMany(e => e.Members.Select(m => m.Name)).ToHashSet();
 foreach (var release in releases)
-    foreach (var e in ReadHelperEnums(File.ReadAllText(release.Path), helpers.Values.Select(h => h.Name).ToHashSet()))
-        foreach (var member in e.Members)
-            flagFirstSeen.TryAdd(member.Name, release.Version);
+    foreach (Match d in Regex.Matches(File.ReadAllText(release.Path), @"^(?:#define\s+|\s*)(?<n>(?:BPF|BTF)_[A-Z0-9_]+)\b(?=\s*(?:=|,|\s|$))", RegexOptions.Multiline))
+        if (flagNames.Contains(d.Groups["n"].Value))
+            flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
 // A header names the helpers an enum is for, and names fewer of them over time (clone_redirect's flags became "bpf_redirect and bpf_redirect_map's"):
 // an enum of the newest header belongs to every helper any release named for it.
 var everNamed = new Dictionary<(string Parameter, string First), HashSet<string>>();
@@ -164,6 +166,7 @@ foreach (var e in flagGroups)
     }
 
 // An enum type is named for the helper's first appearance, so the same members are one type however many helpers share them.
+var spelledTypes = new Dictionary<string, string> { ["MapUpdateElemFlags"] = "MapUpdateFlags" };
 var flagTypes = new Dictionary<string, FlagEnum>();  // C# name -> enum
 var flagTypeOf = new Dictionary<(string Helper, string Parameter), string>();
 foreach (var (key, e) in flagByParameter.OrderBy(k => k.Value.Order).ThenBy(k => k.Key.Helper))
@@ -176,7 +179,8 @@ foreach (var (key, e) in flagByParameter.OrderBy(k => k.Value.Order).ThenBy(k =>
         continue;
     }
 
-    var name = e.TypeName(key.Helper, flagByParameter.Where(k => ReferenceEquals(k.Value, e) || k.Value.Members[0].Name == e.Members[0].Name && k.Key.Parameter == e.Parameter).Select(k => k.Key.Helper).ToList());
+    var derived = e.TypeName(key.Helper, flagByParameter.Where(k => ReferenceEquals(k.Value, e) || k.Value.Members[0].Name == e.Members[0].Name && k.Key.Parameter == e.Parameter).Select(k => k.Key.Helper).ToList());
+    var name = spelledTypes.GetValueOrDefault(derived, derived);
     if (flagTypes.ContainsKey(name))
         return Fail($"two different enums would both be named {name}; name one in the generator");
     flagTypes[name] = e;
@@ -272,6 +276,8 @@ foreach (var (name, f) in skFields.OrderBy(f => f.Value.Offset))
 skBuff.Length -= Environment.NewLine.Length;
 skBuff.AppendLine("}");
 
+// Spellings the rules cannot find: words the kernel runs together, and a type named for the helper where the API names it for what it does.
+var spelledMembers = new Dictionary<string, string> { ["BPF_NOEXIST"] = "NoExist", ["BPF_F_LOCK"] = "Lock" };
 // The enums of the flags, one file.
 var usedFlagTypes = flagTypeOf.Values.Distinct().ToHashSet();
 var flagText = new StringBuilder();
@@ -302,7 +308,9 @@ foreach (var (name, e) in flagTypes.OrderBy(t => t.Value.Order))
     var strip = e.StripPrefix();
     foreach (var m in e.Members)
     {
-        var member = string.Concat(m.Name[strip..].Split('_', StringSplitOptions.RemoveEmptyEntries).Select(part => char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant()));
+        var member = spelledMembers.TryGetValue(m.Name, out var spelled)
+            ? spelled
+            : string.Concat(m.Name[strip..].Split('_', StringSplitOptions.RemoveEmptyEntries).Select(part => char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant()));
         if (member.Length == 0 || char.IsDigit(member[0]))
             member = "F" + member;
         if (!memberNames.Add(member))
@@ -431,9 +439,10 @@ static List<FlagEnum> ReadHelperEnums(string header, HashSet<string> helperNames
             continue;
 
         var named = new List<string>();
-        foreach (Match t in Regex.Matches(sentence, @"(?:BPF_FUNC_|\bbpf_)(?<n>[a-z0-9_]+)"))
+        foreach (Match t in Regex.Matches(sentence, @"(?:BPF_FUNC_|\bbpf_)(?<n>[a-z0-9_]+)|\bBPF_(?<c>MAP_[A-Z]+_ELEM)\b"))
         {
-            var n = t.Groups["n"].Value;
+            // `BPF_MAP_UPDATE_ELEM command` is the syscall's name for what the helper map_update_elem does with the same flags.
+            var n = t.Groups["c"].Success ? t.Groups["c"].Value.ToLowerInvariant() : t.Groups["n"].Value;
             if (n.StartsWith("bpf_"))
                 n = n["bpf_".Length..];
             if (helperNames.Contains(n) && !named.Contains(n))
