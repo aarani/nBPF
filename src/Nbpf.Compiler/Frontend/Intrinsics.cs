@@ -88,6 +88,17 @@ internal sealed partial class FunctionBuilder
     private bool TryIntrinsic(MethodRef method, Entry[] args, out Entry? result)
     {
         result = null;
+        if (KernelFields.FindExists(method) is { } exists)
+        {
+            // Whether a member exists in the kernel the program is loaded on: a constant the loader sets to 1 or 0 (FIELD_EXISTS), so that the verifier knows the answer and never explores the branch it rules out.
+            var probe = Emit(Op.KernelFieldValue, IrShape.I32);
+            probe.Imm = 1;
+            probe.Sub = 2;
+            probe.Aux = new KernelFieldRead(exists, 8, false);
+            result = Entry.Of(probe);
+            return true;
+        }
+
         if (KernelFields.Find(method) is { } field)
         {
             result = Entry.Of(EmitKernelFieldRead(method, args, field));

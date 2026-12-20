@@ -999,11 +999,13 @@ Still to do, as work lands:
     reads it; the ring buffer is the modern route and exists), then ones that take a map (`redirect_map`), then the rest, including those
     that take kernel pointers once `KPtr` exists. Argument kinds come from the helper prototypes, with a small curated
     table where the header says only `void *`.
-  - **Program types:** **kprobes** (`[Kprobe("fn")]` and `[Kretprobe("fn")]`, `KprobeContext`: the context is a `struct pt_regs *`, which `ctx.Regs()` hands over as a
-    `KPtr<PtRegs>`, so a register is read like any kernel field, `ctx.Regs().Di`, with a CO-RE relocation; a kretprobe's return value is `ctx.Regs().Ax`). **x86_64 only so far**: the
-    pinned BTF is x86_64's, so a field arm64 has and x86_64 lacks (`regs`) is not generated, and the registers an architecture passes its arguments in differ; the
-    portable form is a `ctx.Arg(n)` that reads whichever of `di` or `regs[0]` the target has (CO-RE "field exists" relocations, which the loader's resolver already
-    resolves and the compiler does not write yet), and it needs an arm64 BTF's `pt_regs`. Tested on a real kernel only where kprobes run (the CI matrix); typed arguments from the
+  - **Program types:** **kprobes** (`[Kprobe("fn")]` and `[Kretprobe("fn")]`, `KprobeContext`: the context is a `struct pt_regs *`. `ctx.Arg0` to `Arg5`, `ctx.ReturnValue`,
+    `ctx.InstructionPointer` and `ctx.StackPointer` read the register the architecture uses, x86_64's `di`, `si`, `dx`, `cx`, `r8`, `r9` or arm64's `x0` to `x5`: one object, because
+    `Vmlinux.HasX86Registers()` is a CO-RE "field exists" relocation (`pt_regs.di`) that the loader sets to 1 or 0, so the verifier explores only the branch of the architecture it
+    runs on, and arm64's registers are read through the `pt_regs___arm64` flavor of the type, which CO-RE matches to the kernel's `pt_regs` and reaches through its anonymous struct.
+    `ctx.Regs()` is the same pointer as a `KPtr<PtRegs>`, for any other field of it, with x86_64's generated from the pinned BTF.) The two layouts are the UAPI ones; the resolver is
+    tested against a kernel BTF of each shape built in the test (`KprobeRegistersTests`), the x86_64 half in a real kernel in CI, and **the arm64 half has not run on an arm64 kernel**:
+    the machines that run kprobes here are x86_64, and the container kernel has no BTF and skips them. Tested on a real kernel only where kprobes run (the CI matrix); typed arguments from the
     function's own prototype in the kernel's BTF are not done, nor are uprobes, fentry and fexit. XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
     are at offsets 76 and 80, so `ctx.Packet` is the cursor an XDP program has; the object describes `__sk_buff` in its BTF; tested in the kernel through
     `BPF_PROG_TEST_RUN`) have an attribute and context. TC's scalar context fields (`ctx.Len`, `Mark`, `Protocol`, `Ifindex`, ... 26 of them) are generated from the UAPI header with
@@ -1073,8 +1075,8 @@ Not lowered: raw `ctx.Data` and `ctx.DataEnd` pointers. Not required: `Packet.Re
 them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
 
-**Program types.** Kprobes work on x86_64 only (the portable `ctx.Arg(n)` needs an arm64 `pt_regs` and CO-RE "field exists" relocations, which the compiler does not write); typed
-arguments from the probed function's BTF prototype are not done. No attribute or context yet for: uprobes, fentry and fexit (they need direct BTF-pointer loads), cgroup (skb, sock,
+**Program types.** Kprobe arguments and return value are portable between x86_64 and arm64, but the arm64 half has not run on an arm64 kernel (nothing here runs kprobes on one: no arm64 CI
+kernel, and the container kernel has no BTF); `ctx.Arg(n)` with a runtime index is not provided, only `Arg0` to `Arg5`; typed arguments from the probed function's BTF prototype are not done. No attribute or context yet for: uprobes, fentry and fexit (they need direct BTF-pointer loads), cgroup (skb, sock,
 sock_addr, sysctl, device), sock_ops, sk_msg and sk_skb, flow dissector, LWT, perf_event, raw tracepoints, socket filter, sk_lookup, LSM, struct_ops, syscall, netfilter. Each needs its
 allowed return values too, and the check of a program's return against them (M7) is not built. A tracepoint's context fields are not readable, and `xdp_md`'s fields beyond the packet are not exposed.
 

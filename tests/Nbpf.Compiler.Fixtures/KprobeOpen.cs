@@ -6,7 +6,7 @@ namespace Nbpf.Compiler.Fixtures;
 /// Kprobe and kretprobe programs on <c>do_sys_openat2</c>, the kernel function every <c>open</c> and <c>openat</c> reaches: the registers a probe is given, read through
 /// <c>ctx.Regs()</c>. They count only the calls of threads whose name (<c>comm</c>) is the one the host set (<c>ExpectedLow</c> and <c>ExpectedHigh</c>), so the test's own opens
 /// are exact whatever else the machine opens. Slots of <c>counts</c>: 0 entries, 1 entries whose first argument, <c>dfd</c>, was <c>AT_FDCWD</c> (-100, which is what an
-/// absolute path is opened with; this is the register <c>Di</c>), 2 returns. <c>fds</c> holds the descriptors the returns saw succeed (the return register, <c>Ax</c>).
+/// absolute path is opened with; <c>ctx.Arg0</c>, which is x86_64's <c>Di</c> and arm64's <c>x0</c>), 2 returns. <c>fds</c> holds the descriptors the returns saw succeed (<c>ctx.ReturnValue</c>: <c>Ax</c> on x86_64, <c>x0</c> on arm64).
 /// </summary>
 [BpfObject(License = "GPL")]
 public static partial class KprobeOpen
@@ -36,7 +36,7 @@ public static partial class KprobeOpen
             return 0;
 
         entries.Value += 1;
-        if ((uint)ctx.Regs().Di == 0xFFFFFF9C)
+        if ((uint)ctx.Arg0 == 0xFFFFFF9C)
             atCwd.Value += 1;
         return 0;
     }
@@ -52,7 +52,7 @@ public static partial class KprobeOpen
             return 0;
 
         returns.Value += 1;
-        long fd = (long)ctx.Regs().Ax;
+        long fd = (long)ctx.ReturnValue;
         if (fd >= 0)
         {
             ulong seen = 1;

@@ -25,6 +25,26 @@ internal static class KernelFields
 {
     private const string AttributeName = "Nbpf.Kernel.KernelFieldAttribute", AddressAttributeName = "Nbpf.Kernel.KernelFieldAddressAttribute", ArrayAttributeName = "Nbpf.Kernel.KernelFieldArrayAttribute", BitsAttributeName = "Nbpf.Kernel.KernelFieldBitsAttribute";
 
+    private const string ExistsAttributeName = "Nbpf.Kernel.KernelFieldExistsAttribute";
+
+    /// <summary>The member a <c>[KernelFieldExists]</c> method asks about, or null for any other method.</summary>
+    internal static KernelFieldInfo? FindExists(MethodRef method)
+    {
+        if (method.Definition is not { } def || def.Handle.Kind != HandleKind.MethodDefinition)
+            return null;
+        var callee = def.Assembly.GetMethod((MethodDefinitionHandle)def.Handle);
+        return callee is null ? null : FindExists(callee);
+    }
+
+    /// <summary>The same, from the method definition itself.</summary>
+    internal static KernelFieldInfo? FindExists(ClrMethod callee)
+    {
+        var attribute = callee.CustomAttributes.FirstOrDefault(a => a.TypeName == ExistsAttributeName);
+        return attribute is null
+            ? null
+            : new KernelFieldInfo((string)attribute.FixedArguments[0].Value!, (string)attribute.FixedArguments[1].Value!, (int)attribute.FixedArguments[2].Value!);
+    }
+
     internal static KernelFieldInfo? Find(MethodRef method)
     {
         if (method.Definition is not { } def || def.Handle.Kind != HandleKind.MethodDefinition)
