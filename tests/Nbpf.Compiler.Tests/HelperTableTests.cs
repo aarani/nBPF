@@ -105,7 +105,10 @@ public class HelperTableTests
         System.Text.RegularExpressions.Regex.Match(parameter, @"^(?<type>unsigned long|\w+) \w+$") is { Success: true } m
         && Scalars.ContainsKey(m.Groups["type"].Value);
 
-    private static IEnumerable<MethodInfo> Stubs => typeof(Nbpf.Kernel.Bpf).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
+    private static IEnumerable<MethodInfo> AllStubs => typeof(Nbpf.Kernel.Bpf).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
+
+    /// <summary>The stubs eng/gen-helpers.cs writes: plain integers in and out. The generic ones (a buffer on the stack, sized by its type) are written by hand.</summary>
+    private static IEnumerable<MethodInfo> Stubs => AllStubs.Where(s => !s.IsGenericMethodDefinition);
 
     [Fact]
     public void Every_Bpf_stub_is_a_helper_with_the_same_signature()
@@ -118,6 +121,29 @@ public class HelperTableTests
             Assert.Equal(helper!.ReturnType == "void" ? typeof(void) : Scalars[helper.ReturnType], stub.ReturnType);
             Assert.All(helper.Parameters, p => Assert.True(IsScalarParameter(p), p));
             Assert.Equal(helper.Parameters.Select(p => Scalars[p[..p.LastIndexOf(' ')]]), stub.GetParameters().Select(p => p.ParameterType));
+        }
+    }
+
+    [Fact]
+    public void The_hand_written_buffer_stubs_are_helpers_whose_sizes_the_buffer_types_give()
+    {
+        var written = AllStubs.Where(s => s.IsGenericMethodDefinition).ToList();
+        Assert.Equal(["CsumDiff", "CsumDiff", "GetCurrentComm"], written.Select(s => s.Name).Order());
+        foreach (var stub in written)
+        {
+            var helper = HelperTable.FindByMethodName(stub.Name);
+            Assert.True(helper is not null, $"Bpf.{stub.Name} is not a helper");
+            Assert.Equal(Scalars[helper!.ReturnType], stub.ReturnType);
+            Assert.All(stub.GetGenericArguments(), t => Assert.Contains(typeof(System.ValueType), new[] { t.BaseType }));
+
+            // The helper's pointers are the stub's by-reference parameters, its sizes are not parameters (the type has them), and what is left is the same.
+            var pointers = helper.Parameters.Count(p => p.Contains('*'));
+            var sizes = helper.Parameters.Count(p => !p.Contains('*') && p.Contains("size"));
+            var rest = helper.Parameters.Where(p => !p.Contains('*') && !p.Contains("size")).Select(p => Scalars[p[..p.LastIndexOf(' ')]]);
+            var byRef = stub.GetParameters().Count(p => p.ParameterType.IsByRef);
+            Assert.Equal(pointers + sizes + rest.Count(), helper.Parameters.Length);
+            Assert.InRange(byRef, 1, pointers);
+            Assert.Equal(rest, stub.GetParameters().Where(p => !p.ParameterType.IsByRef).Select(p => p.ParameterType));
         }
     }
 
