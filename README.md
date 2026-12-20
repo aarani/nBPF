@@ -68,7 +68,7 @@ No release is on nuget.org yet (the first one is made by pushing a `v*` tag, see
 | `Nbpf.Kernel.All` | in the kernel (BPF programs written in C#) | `Nbpf.Kernel` (the authoring surface), `Nbpf.Compiler` (the build tool, which compiles on `dotnet build`), `Nbpf.Kernel.Types` and every `Nbpf.Kernel.Types.*` package (the kernel's structures: `.Net`, `.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, `.Virt`, `.Arch`, `.Misc`) |
 | `Nbpf.Userspace.All` | in your program (loading and talking to BPF programs) | `Nbpf.Core` (the loader), `Nbpf.Btf`, `Nbpf.Elf` |
 
-Reference the individual packages instead to take only what you use: a program that reads no kernel structures needs `Nbpf.Kernel` and `Nbpf.Compiler`, and one that reads `task_struct` fields needs `Nbpf.Kernel.Types` as well.
+`Nbpf.Compiler.Tool` is the compiler's command line as a .NET tool (`dotnet tool install -g Nbpf.Compiler.Tool` gives `nbpf-compiler`, with `dump`, `ir`, `asm`, `obj`, `verify` and the rest); it is not in either meta package. Reference the individual packages instead to take only what you use: a program that reads no kernel structures needs `Nbpf.Kernel` and `Nbpf.Compiler`, and one that reads `task_struct` fields needs `Nbpf.Kernel.Types` as well.
 
 ## Quick start: write the program in C#
 
