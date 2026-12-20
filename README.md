@@ -6,7 +6,10 @@ eBPF for C#, with no libbpf and no native dependencies.
   buffers, and attach its programs, all from managed code. It speaks `bpf(2)` directly and parses ELF and BTF itself,
   much as [`cilium/ebpf`](https://github.com/cilium/ebpf) does for Go. This part is the mature one.
 - **A compiler (experimental).** Write the BPF program itself in C#, as a restricted subset, and `dotnet build` turns it
-  into a `.bpf.o` with no clang involved. It handles XDP programs, and tracepoint programs that read kernel fields, today.
+  into a `.bpf.o` with no clang involved. Today it handles XDP, tc, tracepoint and kprobe programs, with typed maps (array, hash,
+  per-CPU, LRU, LPM trie, queue and stack, ring buffer), every helper flag and return value as a generated enum, and the kernel's
+  own structures as generated types that programs read with CO-RE. libbpf loads what it writes, which CI checks. A good deal of
+  the kernel's surface (most helpers and program types) has no C# form yet: [COMPILER.md](COMPILER.md) lists what remains.
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code), Anthropic's AI model, working
 > through Claude Code. Across the whole project (library code, tests, fixtures, build scripts and these docs), the
@@ -163,7 +166,8 @@ eng/test-linux.sh --filter FullyQualifiedName~RingBufTests
 ```
 
 CI boots eight kernels in QEMU, from 5.4 to 7.0, and runs the loader suite on all of them and the compiled-program
-tests on 5.15 and newer. `eng/` has the scripts, and [STATUS.md](STATUS.md) has the details of each kind of test.
+tests on 5.15 and newer. Another job has libbpf's `bpftool` load every object the compiler writes, and has the loader run
+programs built with libbpf's headers. `eng/` has the scripts, and [STATUS.md](STATUS.md) has the details of each kind of test.
 
 ## Where things are
 
@@ -171,13 +175,15 @@ tests on 5.15 and newer. `eng/` has the scripts, and [STATUS.md](STATUS.md) has 
 src/Nbpf.Core/        the loader: syscalls, programs, maps, ring buffers, object loading, attach
 src/Nbpf.Btf/         BTF parser and CO-RE relocation engine
 src/Nbpf.Elf/         ELF reader for BPF objects
-src/Nbpf.Kernel/      what C# BPF programs are written against: attributes, maps, helpers, XDP types
+src/Nbpf.Kernel/      what C# BPF programs are written against: attributes, maps, helpers, the contexts of XDP, tc and kprobe programs, generated flags and enums
 src/Nbpf.Kernel.Types/ the generated kernel structures (task_struct and so on), for programs that read kernel memory; its own assembly
                       because it is derived from the Linux kernel (NOTICE.md there). The accessors of the other structures are packages named
                       for what is in them (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...), built from the pinned kernel BTF by eng/build-kernel-types.sh
 src/Nbpf.Compiler/    the C# to BPF compiler and its MSBuild targets
-tests/                one test project per library, plus the compiler's fixtures
-eng/                  scripts: Linux test runner, kernel builds, generators
+src/Nbpf.Compiler.Tool/  the compiler's command line as a .NET tool (nbpf-compiler)
+src/Nbpf.Kernel.All/, src/Nbpf.Userspace.All/  the two meta packages: everything for writing programs, and everything for loading them
+tests/                one test project per library, plus the compiler's fixtures and, in tests/Interop, programs built with libbpf's headers
+eng/                  scripts: Linux test runner, kernel builds, generators, packaging, the interop checks
 ```
 
 ## Reading further
