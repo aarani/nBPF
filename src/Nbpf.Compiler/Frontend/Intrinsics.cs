@@ -108,9 +108,31 @@ internal sealed partial class FunctionBuilder
             return true;
         }
 
-        // The maps indexed by a key all do these three the same way.
-        switch (KernelSurface.KeyedMaps.ContainsKey(owner.FullName) ? $"KeyedMap::{method.Name}" : $"{owner.FullName}::{method.Name}")
+        // The maps indexed by a key all do these three the same way, and the queue and the stack theirs.
+        switch (KernelSurface.KeyedMaps.ContainsKey(owner.FullName) ? $"KeyedMap::{method.Name}"
+            : KernelSurface.SequenceMaps.ContainsKey(owner.FullName) ? $"SequenceMap::{method.Name}"
+            : $"{owner.FullName}::{method.Name}")
         {
+            case "SequenceMap::Push":
+            {
+                // bpf_map_push_elem(map, value, flags): 0 when the value was added.
+                var map = PopLike(args[0]);
+                var push = Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]), PopLike(args[2]));
+                push.Aux = "bpf_map_push_elem";
+                result = Entry.Of(EmitCompare(CmpOp.Eq, push, Const(IrShape.I64, 0)));
+                return true;
+            }
+
+            case "SequenceMap::Pop" or "SequenceMap::Peek":
+            {
+                // bpf_map_pop_elem(map, value) and bpf_map_peek_elem(map, value) copy the value to the out parameter, and answer 0 when there was one.
+                var map = PopLike(args[0]);
+                var take = Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]));
+                take.Aux = method.Name == "Pop" ? "bpf_map_pop_elem" : "bpf_map_peek_elem";
+                result = Entry.Of(EmitCompare(CmpOp.Eq, take, Const(IrShape.I64, 0)));
+                return true;
+            }
+
             case "Nbpf.Kernel.XdpContext::get_Packet" or "Nbpf.Kernel.SkBuffContext::get_Packet":
             {
                 // The packet is the context's data and data_end, two adjacent 32-bit fields: xdp_md's are first (offset 0), __sk_buff's are at 76 and 80.

@@ -1,0 +1,52 @@
+using Nbpf.Core.Native;
+
+namespace Nbpf.Core.Maps;
+
+/// <summary>
+/// A queue or a stack map (<c>QUEUE</c>, <c>STACK</c>): values in an order, with no keys. A queue gives the oldest value first and a stack the newest; the host and the
+/// programs push to it and take from it alike.
+/// </summary>
+public sealed unsafe class BpfSequenceMap<TValue>
+    where TValue : unmanaged
+{
+    public BpfMapHandle Handle { get; }
+    public BpfMapType Type { get; }
+    public uint MaxEntries { get; }
+
+    internal BpfSequenceMap(BpfMapHandle handle, BpfMapType type, uint maxEntries)
+    {
+        Handle = handle;
+        Type = type;
+        MaxEntries = maxEntries;
+    }
+
+    /// <summary>
+    /// Adds <paramref name="value"/> (at the back of a queue, on top of a stack). When the map is full the kernel refuses it, which throws, unless <paramref name="flags"/> is
+    /// <see cref="MapUpdateFlags.Exist"/>, which makes room by dropping the oldest value.
+    /// </summary>
+    public void Push(in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any)
+    {
+        fixed (TValue* v = &value)
+        {
+            BpfSyscall.UpdateElem(Handle, null, v, flags);
+        }
+    }
+
+    /// <summary>Copies the value that <see cref="TryPop"/> would give, and leaves it in the map. False when the map is empty.</summary>
+    public bool TryPeek(out TValue value)
+    {
+        fixed (TValue* v = &value)
+        {
+            return BpfSyscall.LookupElem(Handle, null, v);
+        }
+    }
+
+    /// <summary>Takes the oldest value out of a queue, or the newest off a stack. False when the map is empty.</summary>
+    public bool TryPop(out TValue value)
+    {
+        fixed (TValue* v = &value)
+        {
+            return BpfSyscall.LookupAndDeleteElem(Handle, null, v);
+        }
+    }
+}

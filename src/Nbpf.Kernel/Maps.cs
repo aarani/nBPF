@@ -146,6 +146,45 @@ public sealed class LpmTrieMap<TKey, TValue>
 }
 
 /// <summary>
+/// A queue (<c>BPF_MAP_TYPE_QUEUE</c>, Linux 4.20): values in first-in, first-out order, with no keys. A program <see cref="Push"/>es values and <see cref="Pop"/>s the oldest
+/// (or <see cref="Peek"/>s at it); the host can do the same, with <c>BpfObjectMap.AsSequence&lt;T&gt;()</c>. Declared with a size and no initializer:
+/// <c>[MaxEntries(64)] static QueueMap&lt;uint&gt; work;</c>.
+/// </summary>
+public sealed class QueueMap<TValue> where TValue : unmanaged
+{
+    private QueueMap() { }
+
+    /// <summary>
+    /// Adds <paramref name="value"/> at the back (<c>bpf_map_push_elem</c>). False when the queue is full, unless <paramref name="flags"/> is <see cref="MapUpdateFlags.Exist"/>,
+    /// which makes room by dropping the oldest value.
+    /// </summary>
+    public bool Push(in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+
+    /// <summary>Takes the oldest value out of the queue (<c>bpf_map_pop_elem</c>). False, and <paramref name="value"/> zero, when the queue is empty.</summary>
+    public bool Pop(out TValue value) => throw KernelOnly.Exception();
+
+    /// <summary>Copies the oldest value without taking it out (<c>bpf_map_peek_elem</c>). False, and <paramref name="value"/> zero, when the queue is empty.</summary>
+    public bool Peek(out TValue value) => throw KernelOnly.Exception();
+}
+
+/// <summary>
+/// A stack (<c>BPF_MAP_TYPE_STACK</c>, Linux 4.20): values in last-in, first-out order, with no keys. <see cref="QueueMap{TValue}"/> with the newest value coming out first.
+/// </summary>
+public sealed class StackMap<TValue> where TValue : unmanaged
+{
+    private StackMap() { }
+
+    /// <summary>Adds <paramref name="value"/> on top (<c>bpf_map_push_elem</c>). False when the stack is full, unless <paramref name="flags"/> is <see cref="MapUpdateFlags.Exist"/>, which drops the bottom value.</summary>
+    public bool Push(in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+
+    /// <summary>Takes the newest value off the stack (<c>bpf_map_pop_elem</c>). False, and <paramref name="value"/> zero, when the stack is empty.</summary>
+    public bool Pop(out TValue value) => throw KernelOnly.Exception();
+
+    /// <summary>Copies the newest value without taking it off (<c>bpf_map_peek_elem</c>). False, and <paramref name="value"/> zero, when the stack is empty.</summary>
+    public bool Peek(out TValue value) => throw KernelOnly.Exception();
+}
+
+/// <summary>
 /// A program array (<c>BPF_MAP_TYPE_PROG_ARRAY</c>): slots that hold programs, filled in by the host after
 /// load. Declared like <see cref="ArrayMap{TKey,TValue}"/>, with a size and no initializer:
 /// <c>[MaxEntries(4)] static ProgramArray next;</c>. <see cref="TailCall"/> jumps to the program in a slot.

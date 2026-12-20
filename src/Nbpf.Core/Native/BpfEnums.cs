@@ -8,6 +8,7 @@ internal enum BpfCmd
     MapUpdateElem = 2,
     MapDeleteElem = 3,
     MapGetNextKey = 4,
+    MapLookupAndDeleteElem = 21,
     ProgLoad = 5,
     ObjPin = 6,
     ObjGet = 7,
@@ -45,6 +46,8 @@ public enum BpfMapType : uint
     LruHash = 9,
     LruPerCpuHash = 10,
     LpmTrie = 11,
+    Queue = 22,
+    Stack = 23,
     RingBuf = 27,
 }
 
