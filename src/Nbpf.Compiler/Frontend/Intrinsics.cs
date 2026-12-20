@@ -32,7 +32,7 @@ internal sealed partial class FunctionBuilder
             ? v
             : throw Unsupported(DiagnosticCodes.DisallowedCall, $"the address of a MapValue, Packet or XdpContext local cannot be passed to '{Display(method)}'.")).ToList();
 
-        if (callee.DeclaringType.Assembly.Name == KernelSurface.Assembly || callee.Signature.HasThis)
+        if (KernelSurface.IsKernelAssembly(callee.DeclaringType.Assembly.Name) || callee.Signature.HasThis)
         {
             // Kernel-surface members with a body (the header getters) and methods of structs (this is a
             // pointer to the struct) are part of the language: inline them.

@@ -376,7 +376,7 @@ public static class RestrictionChecker
                 return;
             }
 
-            if (target.DeclaringType.Assembly.Name == KernelSurface.Assembly)
+            if (KernelSurface.IsKernelAssembly(target.DeclaringType.Assembly.Name))
             {
                 // A member of the surface with a body (a header getter) is inlined; a stub with none is an unlisted helper.
                 if (target.Body is null)

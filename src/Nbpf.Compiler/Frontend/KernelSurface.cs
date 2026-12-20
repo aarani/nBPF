@@ -12,6 +12,12 @@ internal static class KernelSurface
 {
     internal const string Assembly = "Nbpf.Kernel";
 
+    /// <summary>The generated kernel types (Vmlinux.*), which are their own assembly so that nothing derived from the kernel's internals is in Nbpf.Kernel.</summary>
+    internal const string TypesAssembly = "Nbpf.Kernel.Types";
+
+    /// <summary>True for the two assemblies that are the surface a program is written against.</summary>
+    internal static bool IsKernelAssembly(string? name) => name is Assembly or TypesAssembly;
+
     /// <summary>Members of Nbpf.Kernel the builder lowers by name. <c>Bpf.*</c> is handled by prefix.</summary>
     internal static readonly IReadOnlySet<string> Intrinsics = new HashSet<string>
     {
@@ -49,7 +55,7 @@ internal static class KernelSurface
 
     /// <summary>True for a member the builder lowers by name (<c>Bpf.*</c> included).</summary>
     internal static bool IsIntrinsic(MethodRef method) =>
-        OwnerOf(method) is { Assembly: Assembly } owner
+        OwnerOf(method) is { } owner && IsKernelAssembly(owner.Assembly)
         && (owner.FullName == "Nbpf.Kernel.Bpf" || Intrinsics.Contains($"{owner.FullName}::{method.Name}"));
 
     /// <summary>The framework: never compiled, whatever is on the search path.</summary>

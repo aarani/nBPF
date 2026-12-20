@@ -54,7 +54,7 @@ a generic .NET-to-BPF translator (this is a restricted subset, by design).
 
 | # | Decision | Choice |
 |---|---|---|
-| 1 | Assemblies | Two: `Nbpf.Kernel` (authoring surface) and `Nbpf.Compiler` (build-time) |
+| 1 | Assemblies | `Nbpf.Kernel` (authoring surface), `Nbpf.Compiler` (build-time), and since M10 `Nbpf.Kernel.Types` (the generated kernel structures, separate so `Nbpf.Kernel` holds nothing derived from the kernel's internals; the compiler treats both as the surface) |
 | 2 | Placement | Parallel track alongside phase 4 and later; does not block them |
 | 3 | Authoring names | Idiomatic C#: `[Xdp]`, `[Tracepoint("sched", "sched_switch")]`, typed map classes (`ArrayMap<K,V>`) |
 | 4 | Minimum kernel for compiled programs | **5.15** (the runtime loader still supports 5.4) |
@@ -996,7 +996,7 @@ Still to do, as work lands:
     no program writes a magic number.
   - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one.
   - **Kernel-internal types and kfuncs:** the generator exists (`eng/gen-vmlinux.cs`, input `eng/vmlinux/*.btf.gz`, roots in
-    `eng/vmlinux/roots.txt`, output `src/Nbpf.Kernel/Vmlinux.g.cs`) and generates `task_struct` today: scalar integer fields,
+    `eng/vmlinux/roots.txt`, output `src/Nbpf.Kernel.Types/Vmlinux.g.cs`, its own assembly) and generates `task_struct` today: scalar integer fields,
     pointers to structures (`task.GroupLeader`, a `KPtr`) and embedded structures (the member's address), anonymous unions flattened.
     **Not generated yet:** bit-fields, arrays, enums, floats and pointers to anything but a structure (on `task_struct`: 17, 7, 0, 0
     and 8); a hand-written part is `Vmlinux.CurrentTask()`. The shipping form is still open after measuring (DESIGN.md §6.3). kfuncs

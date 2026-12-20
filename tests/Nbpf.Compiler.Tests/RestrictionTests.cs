@@ -28,7 +28,7 @@ public class RestrictionTests
         foreach (var key in KernelSurface.Intrinsics)
         {
             var (owner, member) = (key[..key.IndexOf("::", StringComparison.Ordinal)], key[(key.IndexOf("::", StringComparison.Ordinal) + 2)..]);
-            var type = IlCorpus.Kernel.Types.SingleOrDefault(t => t.FullName == owner);
+            var type = IlCorpus.KernelSurface.SelectMany(a => a.Types).SingleOrDefault(t => t.FullName == owner);
             Assert.True(type is not null, $"{key}: no type {owner} in Nbpf.Kernel");
             Assert.Contains(type.Methods, m => m.Name == member);
         }
@@ -39,7 +39,7 @@ public class RestrictionTests
     {
         // A stub is a member whose body only throws KernelOnly; the compiler must know what it means,
         // or a program that calls it would be rejected with a puzzling "no BPF implementation yet".
-        var stubs = IlCorpus.Kernel.Types
+        var stubs = IlCorpus.KernelSurface.SelectMany(a => a.Types)
             .SelectMany(t => t.Methods)
             .Where(m => m.Body is { } body && body.Instructions.Any(i => i.Operand is MethodRef { Name: "Exception", DeclaringType: NamedSig { FullName: "Nbpf.Kernel.KernelOnly" } }))
             .ToList();
