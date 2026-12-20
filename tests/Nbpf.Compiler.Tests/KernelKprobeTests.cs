@@ -71,7 +71,8 @@ public class KernelKprobeTests
         Assert.True(counts[0u] >= Opens, $"{counts[0u]} entries for {Opens} opens");
         Assert.True(counts[2u] >= Opens, $"{counts[2u]} returns for {Opens} opens");
 
-        // The registers' contents are the x86_64 calling convention's: the pinned BTF's pt_regs is x86_64's, and another architecture's relocations are poisoned.
+        // The arguments and return value are read by Arg0 and ReturnValue, which choose the registers of the architecture by a CO-RE "field exists" relocation. The values are only
+        // checked on x86_64, because that is the architecture of the machines that run kprobes here (CI); KprobeRegistersTests resolves the same object for an arm64 kernel's layout.
         if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != Architecture.X64)
             return;
 

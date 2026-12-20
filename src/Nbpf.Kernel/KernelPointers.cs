@@ -121,3 +121,19 @@ public sealed class KernelFieldBitsAttribute(string structName, string member, i
 /// it yet; programs get at kernel data through <c>Vmlinux.CurrentTask()</c>.
 /// </summary>
 public readonly ref struct TracepointContext;
+
+/// <summary>
+/// Marks a method that tells whether a member exists in the kernel the program runs on: the compiler lowers a call to a CO-RE "field exists" relocation
+/// (<c>FIELD_EXISTS</c>), which the loader replaces with 1 where <see cref="Struct"/> has a member called <see cref="Member"/>, else 0. The verifier then knows the answer,
+/// so the branch on it that is not taken is never explored: that is how one object reads the registers of both x86_64 and arm64.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class KernelFieldExistsAttribute(string structName, string member, int offset) : Attribute
+{
+    public string Struct { get; } = structName;
+    public string Member { get; } = member;
+
+    /// <summary>The offset the member has in the kernel the types were generated from; the local type needs one, and the loader's answer does not depend on it.</summary>
+    public int Offset { get; } = offset;
+}
+

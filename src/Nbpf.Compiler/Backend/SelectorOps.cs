@@ -51,7 +51,7 @@ internal sealed partial class Selector
             case Op.KernelFieldValue:
                 // A constant the loader replaces: a mov of the pinned kernel's value, carrying the relocation.
                 var relocated = Emit(Isa.Alu64(Isa.MOV, Isa.K), Reg(inst), imm: checked((int)inst.Imm));
-                relocated.RelocKind = inst.Sub switch { 1 => RelocKind.CoreFieldSize, 4 => RelocKind.CoreFieldLShift, _ => RelocKind.CoreFieldRShift };
+                relocated.RelocKind = inst.Sub switch { 1 => RelocKind.CoreFieldSize, 2 => RelocKind.CoreFieldExists, 4 => RelocKind.CoreFieldLShift, _ => RelocKind.CoreFieldRShift };
                 relocated.RelocTarget = inst.Aux;
                 break;
             case Op.KernelFieldAddr:

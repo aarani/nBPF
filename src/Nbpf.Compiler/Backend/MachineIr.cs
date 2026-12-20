@@ -24,6 +24,9 @@ public enum RelocKind
     /// <summary>A <c>mov</c> of a constant that is a CO-RE field byte size (<c>FIELD_BYTE_SIZE</c>), for reading a bit-field.</summary>
     CoreFieldSize,
 
+    /// <summary>A <c>mov</c> of a constant that says whether a field exists in the target kernel (<c>FIELD_EXISTS</c>): 1, or 0.</summary>
+    CoreFieldExists,
+
     /// <summary>A <c>mov</c> of a constant that is a CO-RE left shift (<c>FIELD_LSHIFT_U64</c>).</summary>
     CoreFieldLShift,
 
@@ -34,13 +37,14 @@ public enum RelocKind
 internal static class RelocKindExtensions
 {
     /// <summary>True for the kinds that are CO-RE relocations in .BTF.ext, not ELF relocations.</summary>
-    internal static bool IsCore(this RelocKind kind) => kind is RelocKind.CoreFieldOffset or RelocKind.CoreFieldSize or RelocKind.CoreFieldLShift or RelocKind.CoreFieldRShift;
+    internal static bool IsCore(this RelocKind kind) => kind is RelocKind.CoreFieldOffset or RelocKind.CoreFieldSize or RelocKind.CoreFieldExists or RelocKind.CoreFieldLShift or RelocKind.CoreFieldRShift;
 
     /// <summary>The <c>enum bpf_core_relo_kind</c> value of a CO-RE relocation.</summary>
     internal static uint CoreKind(this RelocKind kind) => kind switch
     {
         RelocKind.CoreFieldOffset => 0,
         RelocKind.CoreFieldSize => 1,
+        RelocKind.CoreFieldExists => 2,
         RelocKind.CoreFieldLShift => 4,
         RelocKind.CoreFieldRShift => 5,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
