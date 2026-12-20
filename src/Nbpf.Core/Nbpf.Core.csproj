@@ -9,6 +9,10 @@
     <ProjectReference Include="../Nbpf.Btf/Nbpf.Btf.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Imported by NuGet into a project that references the package, and into one that gets it through Nbpf.Userspace.All (buildTransitive). -->
+    <None Include="build/Nbpf.Core.targets" Pack="true" PackagePath="build;buildTransitive" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- The relocation pipeline (planner/linker) is internal by design; its
          instruction-level tests live in Nbpf.Core.Tests. -->
     <InternalsVisibleTo Include="Nbpf.Core.Tests" />

@@ -39,6 +39,9 @@
           Link="Fixtures/fentry-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o"
           Link="Fixtures/uprobe-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <!-- What the build would embed for a program class named EmbeddedProgram (EmbeddedObjectsTests): Nbpf/<assembly>/<Type>.bpf.o. -->
+    <EmbeddedResource Include="../Nbpf.Elf.Tests/Fixtures/xdp-drop.bpf.o" Type="Non-Resx" WithCulture="false"
+                      LogicalName="Nbpf/Nbpf.Core.Tests/EmbeddedProgram.bpf.o" />
     <!-- Minimized 5.4/6.8 vmlinux BTF (eng/gen-kernel-btf.sh), shared with Nbpf.Btf.Tests. -->
     <None Include="../Nbpf.Btf.Tests/Fixtures/vmlinux-*.min.btf"
           LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />

@@ -122,6 +122,7 @@ internal sealed partial class FunctionBuilder
         // The maps indexed by a key all do these three the same way, and the queue and the stack theirs.
         switch (KernelSurface.KeyedMaps.ContainsKey(owner.FullName) ? $"KeyedMap::{method.Name}"
             : KernelSurface.SequenceMaps.ContainsKey(owner.FullName) ? $"SequenceMap::{method.Name}"
+            : owner.FullName == KernelSurface.TypedRingBuffer ? $"Nbpf.Kernel.RingBuffer::{method.Name}"
             : $"{owner.FullName}::{method.Name}")
         {
             case "SequenceMap::Push":
@@ -233,7 +234,7 @@ internal sealed partial class FunctionBuilder
             {
                 // bpf_ringbuf_output(ringbuf, data, size, flags): the value is copied from the stack.
                 var map = PopLike(args[0]);
-                var call = Emit(Op.CallHelper, IrShape.Void, map, PopLike(args[1]), Const(IrShape.I32, SizeOfGeneric(method)), PopLike(args[2]));
+                var call = Emit(Op.CallHelper, IrShape.Void, map, PopLike(args[1]), Const(IrShape.I32, SizeOfEvent(method)), PopLike(args[2]));
                 call.Aux = "bpf_ringbuf_output";
                 return true;
             }
@@ -243,7 +244,7 @@ internal sealed partial class FunctionBuilder
                 var map = PopLike(args[0]);
                 var reserve = Emit(Op.RingbufReserve, IrShape.Ptr, map);
                 reserve.Aux = map.Aux;
-                reserve.Imm = SizeOfGeneric(method);
+                reserve.Imm = SizeOfEvent(method);
                 result = Entry.Of(reserve);
                 return true;
             }
@@ -463,6 +464,17 @@ internal sealed partial class FunctionBuilder
     /// <summary>The value of an argument, which for an intrinsic is never the address of a variable.</summary>
     private IrInst PopLike(Entry entry) =>
         entry.Value is { } value ? Canon(value) : throw Unsupported(DiagnosticCodes.DisallowedCall, "the address of a MapValue, Packet or XdpContext local cannot be used as an argument.");
+
+    /// <summary>The size of the event a ring buffer call sends: the method's type argument for the untyped buffer, the buffer's own for <c>RingBuffer&lt;TEvent&gt;</c>.</summary>
+    private int SizeOfEvent(MethodRef method)
+    {
+        if (method.DeclaringType is not GenericInstSig { Generic.FullName: KernelSurface.TypedRingBuffer } typed)
+            return SizeOfGeneric(method);
+
+        var type = typed.Arguments[0];
+        return TypeLayouts.Of(type, out var why)?.Size
+            ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{type}' cannot be sent through a ring buffer: {why}.");
+    }
 
     private int SizeOfGeneric(MethodRef method, int argument = 0)
     {

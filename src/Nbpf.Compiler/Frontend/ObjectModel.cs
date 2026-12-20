@@ -145,7 +145,7 @@ public static class ObjectModelReader
                 continue;
             }
 
-            if (field.FieldType is GenericInstSig keyed && KernelSurface.KeyedMaps.ContainsKey(keyed.Generic.FullName) || field.FieldType is NamedSig { FullName: "Nbpf.Kernel.ProgramArray" or "Nbpf.Kernel.RingBuffer" })
+            if (field.FieldType is GenericInstSig keyed && (KernelSurface.KeyedMaps.ContainsKey(keyed.Generic.FullName) || keyed.Generic.FullName == KernelSurface.TypedRingBuffer) || field.FieldType is NamedSig { FullName: "Nbpf.Kernel.ProgramArray" or "Nbpf.Kernel.RingBuffer" })
             {
                 var max = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MaxEntriesAttribute");
                 if (max is null || max.FixedArguments.Length != 1 || max.FixedArguments[0].Value is not int entries)
@@ -155,10 +155,13 @@ public static class ObjectModelReader
                     continue;
                 }
 
-                if (field.FieldType is GenericInstSig lpm && KernelSurface.KeyedMaps[lpm.Generic.FullName].Kind == MapKind.LpmTrie)
+                if (field.FieldType is GenericInstSig lpm && KernelSurface.KeyedMaps.TryGetValue(lpm.Generic.FullName, out var lpmKind) && lpmKind.Kind == MapKind.LpmTrie)
                     CheckLpmKey(type, field, lpm.Arguments[0], diagnostics);
 
-                if (field.FieldType is GenericInstSig map)
+                if (field.FieldType is GenericInstSig { Generic.FullName: KernelSurface.TypedRingBuffer } typedRing)
+                    // No keys: the placeholder is never written out. The event type is the one thing a ring buffer has to say about its records.
+                    model.Maps.Add(new MapInfo(field, MapKind.RingBuffer, new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32), typedRing.Arguments[0], entries));
+                else if (field.FieldType is GenericInstSig map)
                     model.Maps.Add(new MapInfo(field, KernelSurface.KeyedMaps[map.Generic.FullName].Kind, map.Arguments[0], map.Arguments[1], entries));
                 else
                 {

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.Loader;
 using System.Text.RegularExpressions;
 using Nbpf.Elf;
 using Xunit;
@@ -72,6 +73,7 @@ public sealed class BuildIntegrationTests : IDisposable
     private static readonly string Configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name; // bin/<Configuration>/net10.0/
 
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "nbpf-build-" + Guid.NewGuid().ToString("N"));
+    private string? _packageCache; // set by a test that restores packages of its own, so the user's cache is left alone
 
     public BuildIntegrationTests() => Directory.CreateDirectory(_directory);
 
@@ -93,33 +95,39 @@ public sealed class BuildIntegrationTests : IDisposable
     private string ObjectPath => Path.Combine(_directory, "bin", "Debug", "net10.0", "Counter.bpf.o");
     private string Source => Path.Combine(_directory, "Program.cs");
 
-    private void WriteProject(string source)
+    private void WriteProject(string source, string? directory = null, string extraReferences = "")
     {
-        File.WriteAllText(Path.Combine(_directory, "Sample.csproj"), $"""
+        directory ??= _directory;
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "Sample.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
                 <TargetFramework>net10.0</TargetFramework>
                 <OutputType>Library</OutputType>
-                <Optimize>true</Optimize>
                 <NoWarn>CS0649;CS8618</NoWarn>
                 <NbpfCompilerPath>{CompilerPath}</NbpfCompilerPath>
               </PropertyGroup>
               <ItemGroup>
                 <ProjectReference Include="{Path.Combine(Root, "src", "Nbpf.Kernel", "Nbpf.Kernel.csproj")}" />
+                {extraReferences}
               </ItemGroup>
               <Import Project="{Path.Combine(Path.GetDirectoryName(CompilerPath)!, "build", "Nbpf.Compiler.targets")}" />
             </Project>
             """);
-        File.WriteAllText(Source, source);
+        File.WriteAllText(Path.Combine(directory, "Program.cs"), source);
     }
 
-    private (int Exit, string Output) Dotnet(params string[] args)
+    private (int Exit, string Output) Dotnet(params string[] args) => DotnetIn(_directory, args);
+
+    private (int Exit, string Output) DotnetIn(string directory, params string[] args)
     {
-        var start = new ProcessStartInfo("dotnet") { WorkingDirectory = _directory, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in args.Concat(["-nodeReuse:false", "-v:d", "-nologo", "-p:UseSharedCompilation=false"]))
             start.ArgumentList.Add(argument);
         start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        if (_packageCache is not null)
+            start.Environment["NUGET_PACKAGES"] = _packageCache;
 
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
@@ -230,19 +238,20 @@ public sealed class BuildIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void A_build_that_is_not_optimized_stops_before_the_C_sharp_compiler_runs()
+    public void A_debug_build_of_a_project_with_programs_is_optimized_by_the_build_itself()
     {
+        // The project sets nothing: Debug is what `dotnet build` is, and what an application builds the projects it references as.
         WriteProject(Counter);
+        var assembly = Path.Combine(_directory, "bin", "Debug", "net10.0", "Sample.dll");
 
-        var (exit, output) = Build("-p:Optimize=false");
+        var (exit, output) = Build();
+        Assert.True(exit == 0, output);
+        Assert.True(ReadAssembly(assembly).IsOptimized, "the assembly should have been built with optimizations");
+        Assert.True(File.Exists(ObjectPath));
 
-        Assert.NotEqual(0, exit);
-        Assert.Contains("error NBPFBUILD4: BPF programs are compiled only from optimized IL", output);
-        Assert.False(File.Exists(Path.Combine(_directory, "bin", "Debug", "net10.0", "Sample.dll")), "the C# compiler should not have run");
-        Assert.False(File.Exists(ObjectPath));
-
-        // The same project, optimized, builds: the guard is about the build, not the project.
-        Assert.Equal(0, Build("-p:Optimize=true").Exit);
+        // Even when asked not to: a Debug assembly is not a program the compiler can read, so there is nothing to refuse and nothing to keep.
+        Assert.Equal(0, Build("-p:Optimize=false", "-p:NbpfTargetKernel=6.8").Exit);
+        Assert.True(ReadAssembly(assembly).IsOptimized);
     }
 
     [Fact]
@@ -270,14 +279,13 @@ public sealed class BuildIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void An_editors_background_build_is_not_held_to_it_and_makes_no_objects()
+    public void An_editors_background_build_makes_no_objects()
     {
         WriteProject(Counter);
 
         // Design-time builds are what an IDE runs in Debug to feed its analyzers and completion.
         var (exit, output) = Build("-p:Optimize=false", "-p:DesignTimeBuild=true");
 
-        Assert.DoesNotContain("NBPFBUILD4", output);
         Assert.False(File.Exists(ObjectPath), "a background build should not write BPF objects");
         _ = exit; // whatever the build itself does with a design-time build is the SDK's business
     }
@@ -300,6 +308,233 @@ public sealed class BuildIntegrationTests : IDisposable
         var (missing, text) = Build("-p:NbpfCompilerPath=/no/such/Nbpf.Compiler.dll");
         Assert.NotEqual(0, missing);
         Assert.Contains("error NBPFBUILD1: Nbpf.Compiler.dll was not found", text);
+    }
+
+    // ------------------------------------------------------------ a program that loads what another project compiled
+
+    private string KernelDirectory => Path.Combine(_directory, "kernel");
+    private string HostDirectory => Path.Combine(_directory, "host");
+    private string KernelObject => Path.Combine(KernelDirectory, "bin", "Debug", "net10.0", "Counter.bpf.o");
+
+    /// <summary>A library that references the program's project and has the loader's targets, built as Debug like an application.</summary>
+    private void WriteHost()
+    {
+        Directory.CreateDirectory(HostDirectory);
+        File.WriteAllText(Path.Combine(HostDirectory, "Host.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+                <OutputType>Library</OutputType>
+                <NbpfCompilerPath>{CompilerPath}</NbpfCompilerPath>
+              </PropertyGroup>
+              <ItemGroup>
+                <ProjectReference Include="../kernel/Sample.csproj" />
+                <ProjectReference Include="{Path.Combine(Root, "src", "Nbpf.Core", "Nbpf.Core.csproj")}" />
+              </ItemGroup>
+              <!-- From the packages the host gets the compiler's targets too, through the project it references. -->
+              <Import Project="{Path.Combine(Path.GetDirectoryName(CompilerPath)!, "build", "Nbpf.Compiler.targets")}" />
+              <Import Project="{Path.Combine(Root, "src", "Nbpf.Core", "build", "Nbpf.Core.targets")}" />
+            </Project>
+            """);
+        File.WriteAllText(Path.Combine(HostDirectory, "Host.cs"), "public static class Host;");
+    }
+
+    /// <summary>The resources the built host assembly carries, by name, read in an assembly context of their own.</summary>
+    private Dictionary<string, byte[]> HostResources()
+    {
+        var path = Path.Combine(HostDirectory, "bin", "Debug", "net10.0", "Host.dll");
+        var context = new AssemblyLoadContext("host", isCollectible: true);
+        try
+        {
+            var assembly = context.LoadFromStream(new MemoryStream(File.ReadAllBytes(path)));
+            var resources = new Dictionary<string, byte[]>();
+            foreach (var name in assembly.GetManifestResourceNames())
+            {
+                using var stream = assembly.GetManifestResourceStream(name)!;
+                var bytes = new byte[stream.Length];
+                stream.ReadExactly(bytes);
+                resources.Add(name, bytes);
+            }
+            return resources;
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    [Fact]
+    public void A_project_that_references_a_program_carries_its_object_and_follows_it_when_it_changes()
+    {
+        WriteProject(Counter, KernelDirectory);
+        WriteHost();
+
+        // The program's project is built here as Debug, like the host, and sets nothing; the host never saw a file name.
+        var (exit, output) = DotnetIn(HostDirectory, "build");
+        Assert.True(exit == 0, output);
+        var resources = HostResources();
+        Assert.Equal(["Nbpf/Sample/Counter.bpf.o"], resources.Keys);
+        Assert.Equal(File.ReadAllBytes(KernelObject), resources["Nbpf/Sample/Counter.bpf.o"]);
+        Assert.False(File.Exists(Path.Combine(HostDirectory, "bin", "Debug", "net10.0", "Counter.bpf.o")), "the object is in the assembly, not next to it");
+
+        // A changed program reaches the host's assembly with the next build of the host.
+        Thread.Sleep(1100);
+        File.WriteAllText(Path.Combine(KernelDirectory, "Program.cs"), Counter.Replace("XdpAction.Pass", "XdpAction.Drop"));
+        var (again, second) = DotnetIn(HostDirectory, "build");
+        Assert.True(again == 0, second);
+        var changed = HostResources()["Nbpf/Sample/Counter.bpf.o"];
+        Assert.Equal(File.ReadAllBytes(KernelObject), changed);
+        Assert.NotEqual(resources["Nbpf/Sample/Counter.bpf.o"], changed);
+    }
+
+    [Fact]
+    public void Embedding_can_be_turned_off_and_a_program_that_does_not_compile_stops_the_host_build()
+    {
+        WriteProject(Counter, KernelDirectory);
+        WriteHost();
+
+        var (off, offOutput) = DotnetIn(HostDirectory, "build", "-p:NbpfEmbedObjects=false");
+        Assert.True(off == 0, offOutput);
+        Assert.Empty(HostResources());
+
+        WriteProject(UnboundedLoop, KernelDirectory);
+        var (exit, output) = DotnetIn(HostDirectory, "build");
+        Assert.NotEqual(0, exit);
+        Assert.Contains("error NBPF6001: this loop has no bound", output);
+    }
+
+    // ------------------------------------------------------------ data shared by the program and the host
+
+    private const string SharedTypes = """
+        namespace Shared;
+
+        /// <summary>An event as both sides see it: declared once, in a project that is neither the program's nor the host's.</summary>
+        public struct PacketEvent
+        {
+            public uint Sequence;
+            public ushort Tag;
+            public byte First;
+            public byte Second;
+        }
+
+        /// <summary>A longest-prefix-match key: the kernel's layout, a prefix length and then the address.</summary>
+        public struct RouteKey
+        {
+            public uint PrefixLength;
+            public uint Address;
+        }
+        """;
+
+    private const string SharedUser = """
+        using Nbpf.Kernel;
+        using Shared;
+
+        [BpfObject]
+        public static partial class Counter
+        {
+            [MaxEntries(1 << 12)] static RingBuffer events;
+            [MaxEntries(1)] static ArrayMap<uint, PacketEvent> last;
+            [MaxEntries(16)] static LpmTrieMap<RouteKey, PacketEvent> routes;
+
+            [Xdp]
+            public static XdpAction Count(XdpContext ctx)
+            {
+                RouteKey key;
+                key.PrefixLength = 32;
+                key.Address = 2;
+
+                PacketEvent e;
+                e.Sequence = 7;
+                e.Tag = 9;
+                e.First = 1;
+                e.Second = 2;
+                events.Output(e);
+                last.Update(0, e);
+                routes.Update(in key, in e);
+                return XdpAction.Pass;
+            }
+        }
+        """;
+
+    [Fact]
+    public void A_struct_declared_in_a_third_project_is_one_type_for_the_program_and_the_host()
+    {
+        var shared = Path.Combine(_directory, "shared");
+        Directory.CreateDirectory(shared);
+        File.WriteAllText(Path.Combine(shared, "Shared.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+                <OutputType>Library</OutputType>
+              </PropertyGroup>
+            </Project>
+            """);
+        File.WriteAllText(Path.Combine(shared, "Types.cs"), SharedTypes);
+        WriteProject(SharedUser, KernelDirectory, extraReferences: """<ProjectReference Include="../shared/Shared.csproj" />""");
+        WriteHost();
+        // The host reads what the program writes with the same types: this has to compile, with nothing declared on the host's side.
+        File.WriteAllText(Path.Combine(HostDirectory, "Host.cs"), """
+            using Nbpf.Core.ObjectFile;
+            using Shared;
+
+            public static class Host
+            {
+                public static void Read(BpfObject obj)
+                {
+                    var last = obj.Maps["last"].AsTyped<uint, PacketEvent>();
+                    var routes = obj.Maps["routes"].AsTyped<RouteKey, PacketEvent>();
+                    using var events = obj.Maps["events"].AsRingBuf<PacketEvent>();
+                }
+            }
+            """);
+
+        var (exit, output) = DotnetIn(HostDirectory, "build");
+        Assert.True(exit == 0, output);
+
+        // The program's side: the types came out of the third assembly with the layout the host's copy of the same type has.
+        var resource = HostResources()["Nbpf/Sample/Counter.bpf.o"];
+        var btf = Nbpf.Btf.BtfReader.Read(Nbpf.Elf.ElfReader.Read(resource).FindSection(".BTF")!.Data);
+        var packet = btf.Types.OfType<Nbpf.Btf.IBtfStruct>().Single(t => t.Name == "PacketEvent");
+        Assert.Equal(8, packet.SizeBytes);
+        Assert.Equal(["Sequence", "Tag", "First", "Second"], packet.Members.Select(m => m.Name).ToArray());
+        Assert.Equal([0u, 32u, 48u, 56u], packet.Members.Select(m => m.BitOffset).ToArray());
+        Assert.Equal(8, btf.Types.OfType<Nbpf.Btf.IBtfStruct>().Single(t => t.Name == "RouteKey").SizeBytes);
+    }
+
+    [Fact]
+    public void A_struct_from_a_package_is_found_too_though_a_library_does_not_copy_packages_beside_itself()
+    {
+        _packageCache = Path.Combine(_directory, "packages");
+        var shared = Path.Combine(_directory, "shared");
+        var feed = Path.Combine(_directory, "feed");
+        Directory.CreateDirectory(shared);
+        File.WriteAllText(Path.Combine(shared, "Shared.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+                <OutputType>Library</OutputType>
+                <PackageId>Shared</PackageId>
+                <Version>1.0.0</Version>
+              </PropertyGroup>
+            </Project>
+            """);
+        File.WriteAllText(Path.Combine(shared, "Types.cs"), SharedTypes);
+        var (packed, packOutput) = DotnetIn(shared, "pack", "-o", feed);
+        Assert.True(packed == 0, packOutput);
+
+        // The program's project gets the types from the package, restored from that folder alone: no project reference, so nothing copies them beside its assembly.
+        WriteProject(SharedUser, KernelDirectory, extraReferences: """<PackageReference Include="Shared" Version="1.0.0" />""");
+        var project = Path.Combine(KernelDirectory, "Sample.csproj");
+        File.WriteAllText(project, File.ReadAllText(project).Replace("<TargetFramework>net10.0</TargetFramework>",
+            $"<TargetFramework>net10.0</TargetFramework><RestoreSources>{feed}</RestoreSources>"));
+
+        var (exit, output) = DotnetIn(KernelDirectory, "build");
+        Assert.True(exit == 0, output);
+        Assert.True(File.Exists(KernelObject), "the object should have been written");
+        Assert.False(File.Exists(Path.Combine(KernelDirectory, "bin", "Debug", "net10.0", "Shared.dll")), "the package's assembly is not beside the program's, which is the point of the test");
+
+        var btf = Nbpf.Btf.BtfReader.Read(Nbpf.Elf.ElfReader.Read(File.ReadAllBytes(KernelObject)).FindSection(".BTF")!.Data);
+        Assert.Equal(8, btf.Types.OfType<Nbpf.Btf.IBtfStruct>().Single(t => t.Name == "PacketEvent").SizeBytes);
     }
 
     // ------------------------------------------------------------ the optional verify step

@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Nbpf.Btf;
 using Nbpf.Core.Native;
@@ -33,6 +35,17 @@ public sealed class BpfObject : IDisposable
         Maps = maps;
         Programs = programs;
     }
+
+    /// <summary>
+    /// Loads the object a C# program was compiled to, found by the program's type: <c>BpfObject.Load(typeof(XdpDrop))</c>, where <c>XdpDrop</c> is a
+    /// <c>[BpfObject]</c> class. The object is embedded in the calling project's assembly when it references the program's project and has Nbpf.Core's build
+    /// targets (they come with the Nbpf.Core and Nbpf.Userspace.All packages), so no file is looked for. A type is taken, not a type argument, because a
+    /// <c>[BpfObject]</c> class is static.
+    /// </summary>
+    /// <exception cref="FileNotFoundException">No loaded assembly has the object; the message says what the build needs.</exception>
+    [MethodImpl(MethodImplOptions.NoInlining)] // the caller is found from the stack
+    public static BpfObject Load(Type program, BpfLoadOptions? options = null) =>
+        Load(EmbeddedObjects.Read(program, Assembly.GetCallingAssembly()), options);
 
     public static BpfObject Load(byte[] objectFile, BpfLoadOptions? options = null)
     {
