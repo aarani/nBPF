@@ -214,10 +214,18 @@ public static unsafe partial class Restrictions
 
     // ------------------------------------------------------------ NBPF3004 program types
 
-    [Kprobe("do_sys_open")]
+    [Fentry("do_sys_open")]
     public static int OnOpen(XdpContext ctx)
     {
         return 0; // error NBPF3004
+    }
+
+    // ------------------------------------------------------------ NBPF2007 a program's signature
+
+    [Kprobe("do_sys_open")]
+    public static int OnOpenWithTheWrongContext(XdpContext ctx)
+    {
+        return 0; // error NBPF2007
     }
 
     // ------------------------------------------------------------ controls: all of these compile
