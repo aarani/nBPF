@@ -1,0 +1,874 @@
+# nBPF status
+
+The detailed record of what exists and works today, milestone by milestone, with the
+build and test instructions. The short, human-facing introduction is [README.md](README.md);
+the plan is [DESIGN.md](DESIGN.md) and the compiler track's plan is [COMPILER.md](COMPILER.md).
+
+A pure-managed eBPF loader and toolchain for C# — no libbpf, no native
+dependencies, NativeAOT-friendly. Issues `bpf(2)` directly and (eventually)
+parses ELF/BTF itself, in the spirit of [`cilium/ebpf`](https://github.com/cilium/ebpf)
+for Go.
+
+The long-term goal is a compile-time, type-provider-style surface generated
+from kernel BTF, so map names, program names, tracepoints, and event struct
+layouts are all real C# types instead of strings. See [DESIGN.md](DESIGN.md)
+for the full plan, rationale, and phasing. A compiler from a restricted subset of
+C# straight to BPF, with no clang, is planned as a parallel track; see
+[COMPILER.md](COMPILER.md). Its first two milestones exist, the authoring surface
+and an IL reader with a `dump` command, then a front end that compiles C# programs to
+SSA IR (`ir` command), then a backend that compiles that to BPF instructions (`asm` command);
+then an object writer that produces a `.bpf.o` file (`obj` command) the repository's own loader accepts and 6.8 and 5.15 kernels load and run.
+
+> **Status:** early. Phases 0–3 are done — see
+> [Current status](#current-status) below. Everything past that is design, not
+> code, apart from the C# compiler's authoring surface, IL reader and IR front end
+> (milestones M0 to M9 and M11 to M13, M7 mostly done; M13's verify step not yet run on 5.15).
+
+> **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
+> Anthropic's AI model, working through Claude Code. Across the whole project
+> (library code, tests, fixtures, build scripts and these docs), the majority
+> of the code is written by Claude under the maintainer's supervision. Evaluate it as
+> you would any other dependency before relying on it, especially code that
+> loads programs into a kernel.
+>
+> If you contribute with Claude's help, please leave its attribution trailers
+> (`Co-Authored-By: Claude …`, `Claude-Session: …`) out of your commits and
+> pull requests. This note already covers it.
+
+## Requirements
+
+- .NET 10 SDK
+- Linux 5.4+ at runtime (the loader talks to the kernel via `bpf(2)`).
+  Programs compiled from C#, once the compiler exists, will need 5.15+;
+  the loader's own floor stays at 5.4.
+- `CAP_BPF`/`CAP_SYS_ADMIN` (and `CAP_PERFMON` on 5.8+) to load and run
+  programs
+
+## Repository layout
+
+```
+src/Nbpf.Core/        Core library: syscalls, program/map wrappers, ring buffer
+  Native/                bpf(2) syscall layer, bpf_attr structs, errno mapping
+  Insns/                 BPF instruction/assembler types
+  Maps/                  Map CRUD wrappers
+  RingBuf/               Ring buffer consumer (mmap + epoll)
+  ObjectFile/            .bpf.o loader: map planning, relocations, BpfObject
+  Features/              Kernel feature probes and the fallbacks built on them
+src/Nbpf.Btf/         BTF parser and type graph (netstandard2.0)
+src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
+src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
+                      helper stubs, XDP context, packet cursor, header types (net10.0)
+src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR front end (Frontend/, Ir/, Analysis/),
+                      backend to BPF instructions (Backend/), object writer (Object/), verifier log translation
+                      (Verify/), helper table (Helpers/), and the MSBuild targets (build/) (net10.0)
+src/Shared/           Small source files linked into the netstandard2.0 projects
+tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
+tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
+tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
+tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler, each with a
+                      clang-built C twin (its oracle) in Oracles/
+tests/Nbpf.Compiler.NegativeFixtures/  C# programs that are wrong on purpose (an unchecked map lookup, a
+                      float), with the expected error lines marked in comments
+tests/Nbpf.Compiler.Tests/     xUnit tests for the authoring surface, the IL reader, the fixtures and the oracles (run on any host)
+eng/test-linux.sh      Runs the Linux-only tests in a privileged container
+eng/container-runtime.sh  Picks Apple `container` (macOS) or docker for the above
+eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
+eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
+eng/fetch-uapi.sh      Downloads the kernel's bpf.h at every release (the helper table's input)
+eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
+eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
+eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
+eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots eight of them
+eng/helper-probes/     The recorded results per kernel
+eng/gen-kernel-btf.sh  Regenerates the minimized 5.4/6.8 kernel BTF fixtures
+eng/build-kernel.sh    Builds BPF-capable kernels: arm64 for Apple `container`, x86_64 for QEMU
+eng/kernel/            Their base config (Apple's default kernel) and config fragments
+eng/qemu-test.sh       Boots a kernel in QEMU and runs the Linux tests inside it (CI)
+eng/qemu-init.sh       The QEMU guest's init: mounts, runs the tests, powers off
+```
+
+`Nbpf.Btf` and `Nbpf.Elf` target netstandard2.0 rather than net10.0 on purpose.
+The Roslyn source generator planned in
+[DESIGN.md §6.6](DESIGN.md#66-generator-engineering-constraints) needs both —
+it reads a `.bpf.o` and parses the BTF inside it — and a generator cannot
+reference a net10.0 assembly. Note this puts the ELF reader in its own package
+rather than in `Nbpf.Core` as
+[DESIGN.md §10](DESIGN.md#10-package-layout) originally sketched; `Nbpf.Core`
+references both and hosts the relocation engine on top of them.
+
+## Current status
+
+Phase 0 of the plan in [DESIGN.md](DESIGN.md#11-phasing) is complete:
+
+- `bpf(2)` syscall layer with typed exceptions for common `errno`s
+- Map create/read/update/delete
+- Loading a hand-assembled instruction array (`BpfProgram.Load`)
+- `BPF_PROG_TEST_RUN` support
+- Ring buffer consumer (mmap + epoll)
+
+Phase 1 is complete:
+
+- **BTF parser** (`Nbpf.Btf`) — full type graph for all 19 `BTF_KIND_*` kinds,
+  including bitfield members, signed/unsigned enums, `ENUM64`, datasecs, and
+  decl/type tags. Handles both endiannesses and rejects malformed input with
+  `BtfFormatException` rather than misparsing it. Verified against a checked-in
+  `.BTF` section produced by a real clang.
+
+- **ELF reader** (`Nbpf.Elf`) — ELF64 relocatable objects: sections with their
+  contents, symbols, and relocations already resolved back to the section they
+  apply to. Verified against a checked-in clang-produced object, with the
+  expectations taken from `llvm-readelf`. Malformed input yields
+  `ElfFormatException` and never a raw index error, which is covered by
+  truncating and corrupting the fixture across several hundred cases.
+
+- **Object loader** (`Nbpf.Core.ObjectFile.BpfObject`) — loads a clang-compiled
+  `.bpf.o` end to end: creates the BTF-defined `.maps` maps, materializes
+  `.rodata`/`.data`/`.bss` as single-entry array maps sized from the ELF
+  (freezing `.rodata` so the verifier treats it as constant), applies map,
+  global-data, and subprogram-call relocations, and loads every program. The
+  relocation engine itself is pure and tested instruction-by-instruction on any
+  host; the end-to-end load — real clang output accepted by the verifier, the
+  phase 1 exit criterion — runs in the container tests.
+
+Phase 2 (CO-RE) is complete. Its exit criterion, the same binary running on 5.4 and
+6.8 unmodified, holds on booted kernels:
+
+- **`.BTF.ext` parser** (`Nbpf.Btf.BtfExtReader`) — func info, line info, and
+  CO-RE relocation records, grouped per ELF section, with strings resolved
+  through the companion `.BTF` section's string table. Handles both the legacy
+  24-byte and the modern 32-byte header, skips the unknown tail of oversized
+  records from newer producers, and rejects malformed input (zero-record
+  sections, undersized/misaligned record sizes, unknown relocation kinds) with
+  `BtfFormatException`. Verified against the `.BTF.ext`/`.BTF` pair dumped from
+  the checked-in clang object.
+
+- **CO-RE engine** — `Nbpf.Btf.CoreReloResolver` resolves all thirteen
+  relocation kinds against target BTF with libbpf's `relo_core.c` semantics:
+  access-spec parsing, flavor-stripped candidate matching (with the
+  ambiguity check across agreeing candidates), anonymous-member traversal,
+  bitfield load computation, and the exists-probe-zero vs. poison split for
+  missing targets. `Nbpf.Core.ObjectFile.CoreRelocator.Patch` applies a
+  resolved value to the right instruction field (memory offset, ALU
+  immediate, or two-slot `ld_imm64`), validating baked-in values and
+  poisoning unresolvable instructions with the invalid-call marker.
+  `Nbpf.Core.KernelBtf` loads `/sys/kernel/btf/vmlinux`, and
+  `BpfObject.Load` applies it all automatically — kernel BTF is the default
+  relocation target, or pass a `BpfLoadOptions` with an explicit graph for
+  tests and cross-kernel tooling. Verified against blob-built type graphs
+  case by case, a dedicated CO-RE clang fixture (`core-sample.bpf.c`), and
+  end-to-end loads in the container tests, including the poison path (a
+  wrong-target load is rejected by the verifier exactly because the
+  unguarded access was poisoned). Note: the two tests needing the *running*
+  kernel's BTF skip under Docker Desktop's linuxkit kernel and Apple
+  `container`'s default kernel (neither has `CONFIG_DEBUG_INFO_BTF`); CI's
+  Ubuntu kernel covers them, and so does the kernel from
+  `eng/build-kernel.sh` locally (see Testing).
+
+- **Cross-kernel resolution, offline** — one object
+  (`core-kernels.bpf.c`) resolved against the real vmlinux BTF of Ubuntu's
+  5.4.0-26 and 6.8.0-31 kernels, with expectations taken from `bpftool btf
+  dump` of the full BTF: `task_struct` offsets and size, the `state` →
+  `__state` rename via a `___old` flavor, `bpf_ringbuf` / `BPF_MAP_TYPE_RINGBUF`
+  existence, and a real bitfield (`sk_buff.pkt_type`, nested in anonymous
+  members on 6.8). The kernel BTF is minimized with `bpftool gen
+  min_core_btf` to a few hundred bytes per kernel and committed, so these run
+  on any host. A container test also loads the object relocated for each
+  kernel to check that the side of the rename that kernel lacks is dead code
+  to the verifier.
+
+- **Feature probes** (`Nbpf.Core.KernelFeatures`) — answers whether the running
+  kernel has a map type, a program type, or a helper for a given program type.
+  Each probe creates or loads something tiny, and answers are cached per
+  process. A helper counts as missing only when the verifier refuses it by
+  name; kernels have worded that three ways, and all three are recognized.
+  The probes feed two things:
+  - Clear errors. A map create or program load that fails because something
+    is missing throws `BpfFeatureUnsupportedException`, naming the feature and
+    the release that introduced it (e.g. `BPF_MAP_TYPE_RINGBUF`, 5.8), instead
+    of a bare `EINVAL`.
+  - The first fallback. Before 5.5, `bpf_probe_read_kernel`/`_user` and their
+    `_str` variants don't exist, so `BpfObject.Load` rewrites calls to them
+    into the older `bpf_probe_read`/`bpf_probe_read_str`, as libbpf does. When
+    neither exists it throws before loading.
+
+  `BpfLoadOptions.Features` swaps in another set of answers, which is how the
+  fallback is tested: the CO-RE sample loads through the real verifier while
+  the loader believes it is on a pre-5.5 kernel. The Linux tests also skip by
+  probed feature (`KernelFeatureFact`) rather than failing on kernels that
+  lack it. `BPF_PROG_TYPE_TRACING` needs an attach target even to load, so it's
+  probed the way libbpf does: an fentry load aimed at BTF id 1, which is never
+  a function. A kernel with tracing programs answers "attach_btf_id 1 is not a
+  function"; 5.4 rejects the program type itself. Helpers of tracing programs
+  still can't be probed.
+
+- **Live 6.8** — the same Linux suite, including the CO-RE load against the
+  booted kernel's own BTF, passes on a 6.8.12 kernel under Apple `container`
+  (83 of 83, none skipped).
+
+- **Live 5.4** — on a 5.4.302 kernel booted in QEMU in CI (the **Live
+  kernels** workflow), 75 tests pass and 8 skip, none fail. The skips are the
+  probes reporting no `BPF_MAP_TYPE_RINGBUF` (5.8): the ring buffer tests and
+  the phase 1 object loads, whose sample has a ring buffer map. Among the
+  passes is the CO-RE load against 5.4's own BTF, going through the
+  `bpf_probe_read_kernel` fallback on a kernel that really lacks the helper.
+  The two kernels run on different architectures (6.8 arm64, 5.4 x86_64); the
+  `.bpf.o` files are the same.
+
+Also built, from [DESIGN.md §9](DESIGN.md#9-deployment-and-privileges): the
+**RLIMIT_MEMLOCK bump** (`Nbpf.Core.MemlockLimit`). Before 5.11 the kernel charges
+BPF maps and programs against that limit, 64 KiB by default. So, like libbpf, the
+first map or program created raises it to unlimited, but only on kernels that
+still charge it: they're the ones without `bpf_ktime_get_coarse_ns`, which arrived
+with memcg accounting in 5.11. If the limit can't be raised, an `EPERM` says so
+instead of blaming capabilities. Set `MemlockLimit.AutoRaise = false` first to
+manage it yourself.
+
+Phase 3 (attachment) is done. XDP, tracepoint, kprobe, uprobe, cgroup (every
+hook 5.4 has), tc and fentry/fexit programs load and attach. XDP:
+
+- `BpfObject.Load` recognizes XDP programs: `SEC("xdp")` exactly, or any
+  `SEC("xdp/...")`. Look-alikes such as `xdp.frags`, which needs a load flag
+  nBPF doesn't set yet, are rejected rather than loaded as plain XDP.
+- `BpfProgram.AttachXdp("eth0")` (or an interface index) attaches the program
+  and returns an `XdpAttachment`; disposing it detaches. The mode is `Default`
+  (the kernel picks), `Generic`, `Native` or `Offload`. There are two ways to
+  attach, as DESIGN.md §4.6 plans:
+  - a **bpf_link** (`BPF_LINK_CREATE`, 5.9+), the default where it exists. It
+    belongs to the process: if the process exits, even by crashing, the program
+    is detached.
+  - **netlink** (`RTM_SETLINK` with `IFLA_XDP`), used automatically when the
+    kernel has no XDP links, as on 5.4. It belongs to the interface and stays
+    until it's detached, even after the process exits.
+    `XdpAttachment.DetachesOnProcessExit` says which one you got. You can also
+    ask for netlink on purpose, when the program should outlive the process.
+
+  Netlink is spoken directly, with no libmnl or iproute2, and nBPF never
+  replaces a program it didn't attach. Errors say what happened: an unknown
+  interface, a program already attached, a driver without native XDP, or links
+  missing (5.9). On kernels from 4.12, they also include the kernel's own reason.
+- The `xdp-drop.bpf.o` fixture drops and counts UDP traffic to one port. Its
+  packet logic is checked through `BPF_PROG_TEST_RUN` with hand-built frames:
+  - VLAN and QinQ tags
+  - IPv4 options
+  - fragments
+  - truncated packets
+- **The loopback test** (`XdpAttachTests`) attaches the fixture to `lo` in
+  generic mode, sends real UDP to the blocked port, and checks:
+  - nothing arrives, and the drop counter matches what was sent
+  - other ports still get through
+  - after detaching, the same traffic arrives again
+
+  It runs once through each attach mechanism. Both kernels pass it:
+  - 6.18 under Apple `container`, through the link and through netlink
+  - 5.4.302 in QEMU (the **Live kernels** run), where netlink is the only path
+- **The native test** (`XdpNativeTests`) is phase 3's exit criterion, a drop
+  counter on a live NIC, met on a veth pair. veth runs XDP in native (driver)
+  mode, inside the driver before any socket buffer exists, unlike loopback's
+  generic mode.
+  - The test creates a throwaway pair over netlink (`TestVethPair`, with
+    nBPF's own message builder). It attaches the fixture to one end with
+    `XdpAttachMode.Native`, and injects raw Ethernet frames at the other end
+    with an `AF_PACKET` socket (`TestPacketSocket`). That keeps both ends in
+    one network namespace without the traffic short-circuiting through
+    loopback.
+  - It checks that every blocked frame is counted and none reaches a packet
+    socket on the receiving end, that other frames still arrive, and that
+    after detaching the blocked frame arrives too. It runs through each
+    mechanism.
+  - The kernels need `CONFIG_VETH`. Kata's config has it, but 5.4's x86
+    defconfig doesn't, so `eng/kernel/nbpf.config` now turns it on.
+
+  On 6.18 under Apple `container`, the whole Linux suite passes, 273 of 273.
+
+The fixture is compiled with `-mcpu=v2`, because clang 20 defaults to v3. On v3
+the counter increment becomes an `atomic_fetch_add`, which only 5.12+ accepts.
+
+Tracepoints:
+
+- **Attaching:** `BpfProgram.AttachTracepoint()` takes the tracepoint from the
+  program's `SEC()` name, as libbpf's auto-attach does:
+  `SEC("tracepoint/syscalls/sys_enter_execve")` or `SEC("tp/sched/sched_switch")`.
+  `AttachTracepoint(category, name)` names it explicitly, e.g. for hand-assembled
+  programs. `BpfProgram.SectionName` holds the `SEC()` name for programs loaded
+  from an object.
+- **Under the hood:** the tracepoint's id comes from tracefs, and a perf event is
+  opened on it with `perf_event_open`. The program then goes on that event in one
+  of two ways:
+  - a **bpf_link** (`BPF_LINK_CREATE` with `BPF_PERF_EVENT`, 5.15+), the default
+    where it exists
+  - `PERF_EVENT_IOC_SET_BPF` and `PERF_EVENT_IOC_ENABLE`, the fallback before 5.15
+
+  Both are owned by file descriptors, so a tracepoint program is detached when
+  the process exits, even by crashing. Disposing the `TracepointAttachment`
+  detaches it sooner.
+- **tracefs:** nBPF reads tracefs (`/sys/kernel/tracing`, or
+  `/sys/kernel/debug/tracing`) but never mounts it. Containers usually start
+  without it, and attaching then fails with the `mount` command to run.
+- **Tests** (`TracepointAttachTests`):
+  - The `tracepoint-count.bpf.o` fixture counts `getpgid(pid)` calls that pass
+    a magic pid no process has, so every count is exact. The test checks that
+    the count matches the calls while attached and stops after detaching,
+    through `Auto` and through the forced ioctl.
+  - Two programs share one tracepoint.
+  - `Auto` picks a link exactly when a forced link works.
+  - The phase 1 clang sample attaches by its section name alone, and a real
+    `execve` runs it.
+  - Bad section names, unknown tracepoints and path-like names are refused
+    before anything reaches the kernel.
+
+  Filtering on the caller's thread id instead doesn't work: containers have
+  their own PID namespace, and `bpf_get_current_pid_tgid()` reports the
+  root-namespace id. Both kernels pass: 6.18 through the link and the ioctl,
+  and 5.4.302 in QEMU, where the ioctl is the only path.
+
+Kprobes:
+
+- **Attaching:** `BpfProgram.AttachKprobe()` takes the probe from the `SEC()`
+  name, as libbpf does:
+  - `SEC("kprobe/do_sys_openat2")` probes the function's entry
+  - `SEC("kprobe/do_sys_openat2+0x10")` probes an offset into it
+  - `SEC("kretprobe/do_sys_openat2")` probes its return
+
+  `AttachKprobe(function, offset)` and `AttachKretprobe(function)` name one
+  explicitly.
+- **Under the hood:** the probe is created through the kernel's kprobe perf PMU
+  (4.17+; its type is read from `/sys/bus/event_source/devices/kprobe`), not by
+  writing to tracefs, so kprobes need no tracefs. The program goes on the
+  resulting perf event exactly as a tracepoint program does: a `BPF_PERF_EVENT`
+  link on 5.15+, the two ioctls before. Tracepoints, kprobes and uprobes share
+  `PerfEventAttachMechanism` (`Auto`, `Link`, `Ioctl`). The probe exists only as long as its perf event, so
+  it disappears with the process.
+- **Errors:** an unknown, inlined or blacklisted function is refused by the
+  kernel. The error names the function and points at
+  `available_filter_functions`.
+- **Tests** (`KprobeAttachTests`):
+  - The `kprobe-count.bpf.o` fixture probes the `getpgid` syscall wrapper
+    (`__x64_sys_getpgid` / `__arm64_sys_getpgid`). That wrapper only gets a
+    pointer to the caller's saved registers, so the program reads the real
+    argument through it with `bpf_probe_read_kernel`. On 5.4 that helper is
+    rewritten to `bpf_probe_read`.
+  - The entry probe counts the magic-pid calls exactly. The return probe sees
+    them fail with `-ESRCH`. Both stop counting after detaching, through `Auto`
+    and through the forced ioctl.
+  - An unknown function names itself in the error.
+  - `Auto` picks a link exactly when a forced link works.
+  - Section-name parsing has its own cases, offsets included.
+
+  Both kernels pass: 6.18 through the link and the ioctl, and 5.4.302 in QEMU
+  through the ioctl, where the `bpf_probe_read` rewrite also runs.
+
+Uprobes:
+
+- **Attaching:** `BpfProgram.AttachUprobe(binary, function)` probes a function
+  in an executable or shared library, optionally at an offset into it.
+  `AttachUretprobe(binary, function)` probes its return, and
+  `AttachUprobeAtOffset` takes a raw file offset for binaries without symbols.
+  `AttachUprobe()` takes the probe from libbpf's section names:
+  `uprobe/<path>:<function>[+<offset>]` or `uretprobe/<path>:<function>`. Plain
+  `SEC("uprobe")` and `SEC("uretprobe")` load too, for programs attached by
+  hand.
+- **Which processes:** a probe fires in every process that maps the binary,
+  unless `processId` limits it to one.
+- **Under the hood:** it's the kprobe route with the uprobe perf PMU (4.17+):
+  the binary's path and a file offset instead of a function name. The function
+  is found by nBPF's own small ELF symbol resolver. It reads `.symtab`, or
+  `.dynsym` in stripped libraries like libc, and computes
+  `st_value − sh_addr + sh_offset`, as libbpf does. It reads only the headers
+  and symbol tables, not the whole file. IFUNCs are refused with an
+  explanation, since the symbol is the resolver, not the code that runs.
+- **Lifetime:** the probe disappears with the process, like a kprobe.
+- **Tests:**
+  - `ElfSymbolsTests` checks the resolver against the checked-in BPF fixture,
+    cross-checked with Nbpf.Elf's own reading of it.
+  - `UprobeAttachTests` probes `getpgid` in the libc the test process has
+    mapped, and calls it with yet another magic pid. The entry count is exact,
+    and the uretprobe sees `-1`, through `Auto` and the forced ioctl.
+  - A probe filtered to another process never sees this one's calls, and one
+    filtered to this process counts them all.
+  - An unknown function is refused before the kernel is involved.
+
+  On 6.18 under Apple `container`, the whole Linux suite passes, 270 of 270,
+  through the link path.
+
+cgroups:
+
+- **Attaching:** `BpfProgram.AttachCgroup(path)` attaches a cgroup program to
+  a cgroup v2 directory, at the hook its `SEC()` name gives.
+  `AttachCgroup(path, attachType)` names the hook explicitly. The program runs
+  for every process in that cgroup or below it (for socket hooks, every socket
+  such a process created). It returns 1 to allow and 0 to deny, which the
+  caller sees as `EPERM` (cgroup_skb: a dropped packet).
+- **Hooks** (`CgroupAttachType`): every one Linux 5.4 has, with libbpf's
+  section names.
+
+  | Program type | Sections |
+  |---|---|
+  | cgroup_skb | `cgroup_skb/ingress`, `cgroup_skb/egress` |
+  | cgroup_sock | `cgroup/sock_create` (or `cgroup/sock`), `cgroup/post_bind4`, `cgroup/post_bind6` |
+  | cgroup_sock_addr | `cgroup/bind4`, `bind6`, `connect4`, `connect6`, `sendmsg4`, `sendmsg6`, `recvmsg4`, `recvmsg6` |
+  | cgroup_device | `cgroup/dev` |
+  | cgroup_sysctl | `cgroup/sysctl` |
+
+  A program is loaded with its hook as `expected_attach_type`, which
+  cgroup_sock_addr programs can't load without. `BpfProgram.LoadCgroup(hook,
+  insns)` does the same for hand-assembled programs, and `Load` refuses
+  cgroup_sock_addr. cgroup_sock and cgroup_sock_addr programs attach only at
+  the hook they were loaded for. `AttachCgroup` refuses any other hook, and any
+  program whose type the hook doesn't take. `BpfProgram.CgroupAttachType`
+  says which hook a program was loaded for.
+- **Two mechanisms**, as with XDP:
+  - a **bpf_link** (`BPF_LINK_CREATE` on the cgroup's fd, 5.7+), the default
+    where it exists. It goes away with the process.
+  - **`BPF_PROG_ATTACH`** with `BPF_F_ALLOW_MULTI`, used automatically before
+    5.7. It belongs to the cgroup, so it stays after the process exits until
+    it's detached or the cgroup is removed.
+
+  `CgroupAttachment.DetachesOnProcessExit` says which one you got.
+  `BPF_F_ALLOW_MULTI` keeps programs other tools attached, such as systemd's.
+  To detach, `BPF_PROG_DETACH` needs the program's fd, so the attachment keeps
+  the program's handle open until it's disposed.
+- **Duplicates differ by mechanism:** two links may carry the same program, but
+  `BPF_PROG_ATTACH` refuses it a second time (`EINVAL`), and the error says so.
+- **Tests** (`CgroupAttachTests`):
+  - The `cgroup-drop.bpf.o` fixture drops and counts UDP to port 13133. It
+    reads the headers with `bpf_skb_load_bytes`, which works on 5.4.
+  - Each test makes a throwaway child cgroup and moves the test process into
+    it just long enough to create one socket. Sockets belong to their
+    creator's cgroup for life, so that socket stays in the test cgroup, and
+    sockets created elsewhere are the control.
+  - Egress: the cgroup's socket is dropped and counted exactly, while the
+    control socket's datagram arrives.
+  - Ingress: a receiver in the cgroup gets nothing.
+  - Both work again after detaching, through `Auto` and the forced
+    `BPF_PROG_ATTACH`.
+  - `Auto` picks a link exactly when a forced link works.
+  - `BPF_PROG_ATTACH` refuses a duplicate.
+- **Tests of the other hooks** (`CgroupHookTests`): the `cgroup-hooks.bpf.o`
+  fixture has one program per hook. Each acts only on something nothing else
+  in the suite touches, and counts exactly what it acted on. Each test runs
+  through `Auto` and the forced `BPF_PROG_ATTACH`:
+  - sock_create denies `IPPROTO_RAW` sockets created in the cgroup and marks
+    every other one (`SO_MARK`).
+  - post_bind4 and bind4 each deny one port. When post_bind denies a bind, 5.4
+    keeps the port held until the denied socket closes, so the test closes it
+    before the control socket binds that port.
+  - connect4 and connect6 redirect a connect to another port. connect6 skips
+    where `::1` is unavailable, as in Docker without IPv6.
+  - sendmsg4 redirects a datagram.
+  - recvmsg4 rewrites the source port a receiver sees.
+  - The device program denies opening `/dev/full`.
+  - The sysctl program counts reads of `kernel.domainname` and denies writes
+    to it.
+
+  Each check compares the cgroup with a control outside it, and runs again
+  after detaching. Hooks newer than 5.4 (sock_release, getpeername and
+  getsockname, the unix ones) aren't built, and neither are sockopt and
+  sock_ops programs.
+
+  Moving the process into a test cgroup moves all its threads, so both cgroup
+  test classes share one xunit collection and run one test at a time.
+
+  The kernels need `CONFIG_CGROUP_BPF`. Kata's config has it, but 5.4's x86
+  defconfig doesn't, so `eng/kernel/nbpf.config` now turns it on. Both kernels
+  pass: 6.18 through the link and `BPF_PROG_ATTACH`, and 5.4.302 in QEMU
+  through `BPF_PROG_ATTACH`.
+
+tc:
+
+- **Attaching:** `BpfProgram.AttachTc("eth0")` attaches a tc (`SchedCls`)
+  program to the interface's ingress or egress, whichever its `SEC()` name gives
+  (`tc/ingress`, `tc/egress`, or the `tcx/` spellings). Plain `SEC("tc")` and
+  `SEC("classifier")` also load as tc programs, but name no direction, so they
+  need `AttachTc(name, TcAttachType)`. There's also an interface-index overload.
+  The program returns `TC_ACT_OK` (0) to pass a packet or `TC_ACT_SHOT` (2) to
+  drop it, which means the same under both mechanisms.
+- **Two mechanisms**, as with XDP:
+  - a **TCX link** (`BPF_LINK_CREATE` with `BPF_TCX_INGRESS`/`EGRESS`, 6.6+),
+    the default where it exists. It goes away with the process.
+  - **netlink**, used automatically before 6.6: make sure the interface has a
+    `clsact` qdisc, then add a direct-action `cls_bpf` filter, as `tc qdisc add
+    … clsact` and `tc filter add … bpf da` do. The filter belongs to the
+    interface and stays after the process exits, until it's deleted.
+
+  `TcAttachment.DetachesOnProcessExit` says which one you got.
+- **Detaching a netlink filter:** the kernel chooses the filter's handle and
+  priority, and echoes them back (`NLM_F_ECHO`), so disposing deletes exactly
+  that filter. The `clsact` qdisc stays, since other filters may hang off it. A
+  kernel without `clsact` or `cls_bpf` gets an error naming the missing config
+  option.
+- **Tests:**
+  - `TcNetlinkTests` checks the `clsact`, filter and delete messages byte for
+    byte, and the parsing of the echo.
+  - `TcAttachTests` uses the `tc-drop.bpf.o` fixture, which drops UDP to port
+    13134 on `lo`. Egress and ingress are each dropped with an exact count
+    while another port flows, then work again after detaching, through `Auto`
+    and forced netlink. `Auto` picks TCX exactly when a forced TCX attach works.
+    Adding the `clsact` qdisc briefly takes `lo` down, dropping whatever any
+    other test sends over loopback right then, so `TcAttachTests` runs in an
+    xunit collection with parallelization disabled: alone, after the rest.
+
+  Both kernels pass: 6.18 through TCX and netlink, and 5.4.302 in QEMU through
+  netlink.
+
+fentry/fexit:
+
+- **Loading:** an fentry/fexit program is loaded *for* one kernel function: the
+  kernel checks every argument access against that function's BTF prototype.
+  So `BpfObject.Load` resolves `SEC("fentry/<function>")` or
+  `SEC("fexit/<function>")` against the running kernel's BTF
+  (`/sys/kernel/btf/vmlinux`), and loads the program with that function's type
+  id. The kernel BTF is parsed at most once per load, and shared with CO-RE.
+  `BpfProgram.LoadTracing(type, function, insns)` does the same for
+  hand-assembled programs, and `BpfProgram.TracingTarget` says what each
+  program was loaded for.
+- **Attaching:** `BpfProgram.AttachTracing()` attaches it with
+  `BPF_RAW_TRACEPOINT_OPEN`, as libbpf does. That works wherever fentry does
+  (5.5+), and returns a file descriptor, so the program detaches when the
+  process exits. There's no fallback to choose: before 5.5 there's no fentry
+  at all.
+- **Errors:**
+  - Loading on 5.4 fails with `BpfFeatureUnsupportedException`, naming
+    `BPF_PROG_TYPE_TRACING` and 5.5.
+  - A function missing from the kernel's BTF is refused before loading, with
+    its name.
+  - A kernel without BTF gets an error naming `CONFIG_DEBUG_INFO_BTF`.
+- **Tests** (`TracingAttachTests`):
+  - The `fentry-count.bpf.o` fixture traces `bpf_fentry_test1`, which the
+    kernel calls once per `BPF_PROG_TEST_RUN` of a tracing program (exposed as
+    `TestRunTracing()`), so the counts are exact. fentry and fexit each count
+    every run while attached and none after detaching.
+  - A hand-assembled fentry program loads, attaches and reattaches.
+  - An unknown function is refused.
+  - On a kernel without fentry, the load reports what's missing.
+
+  On 6.18 the fentry tests run for real. On 5.4.302 in QEMU the probe says no,
+  they skip, and the load reports "needs 5.5".
+
+Deferred, by decision: the probes of
+[DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once attachment
+and kernel BTF loading exist (`bpf_link`, TCX, `kprobe_multi`, BTF kinds,
+batch map ops). The attach code's `EINVAL` fallbacks already do their job
+without them. Also deferred: XDP on a physical NIC, since neither CI nor the
+dev container has one. Extern resolution (kconfig, kfuncs)
+from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
+`kprobe_multi` and `uprobe_multi`, USDT probes, cgroup hooks newer than 5.4
+and the sockopt/sock_ops program types, fmod_ret/LSM/iter tracing programs,
+and all of the source-generator and design-time tooling described in
+DESIGN.md. There is no BPF program compiler here yet — programs are either
+hand-assembled or loaded from an already-compiled object.
+
+### C# → BPF compiler (parallel track)
+
+A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
+[COMPILER.md](COMPILER.md) and
+[DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
+milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on 6.8, 6.18 and 5.15 (and the compiled-program tests pass on CI's 7.0 runner kernel), and M13 is done:
+
+- **`Nbpf.Kernel`**, the authoring surface programs are written against:
+  `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
+  `[MaxEntries]`; typed `ArrayMap<K,V>` and `HashMap<K,V>` whose lookups return a
+  `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (20, the helpers whose
+  arguments and result are plain integers, generated from the kernel's headers); `Atomic.*`; `XdpContext`, `XdpAction`, and a bounds-checked `Packet`
+  cursor over `EthHdr`, `Ipv4Hdr` and `UdpHdr`. The maps and helpers are stubs that
+  throw on the host. The packet cursor, headers and atomics run on the host, which
+  is how their layouts are tested.
+- **`Nbpf.Compiler`**, a console program with one command so far, and the IL reader
+  behind it (M1). The reader reads an assembly from its file without loading it:
+  every method's instructions with their operands decoded, signatures and locals as
+  types, custom attributes with their arguments, exception regions, and the
+  source line of each statement from the portable PDB. Tokens are resolved to
+  names, and followed into the other assemblies found next to the input
+  (`Nbpf.Kernel`, for a fixture) where they are defined. References into the
+  framework stay symbolic. `dump` prints all of it:
+
+  ```bash
+  dotnet run --project src/Nbpf.Compiler -c Release -- dump <assembly.dll> [--ref <dir>]... [--type <text>] [--method <text>] [--no-il]
+  ```
+
+  For example, `dump tests/Nbpf.Compiler.Fixtures/bin/Release/net10.0/Nbpf.Compiler.Fixtures.dll --method Filter`
+  prints the XDP fixture's IL with each statement's source line. Its tests compare the reader
+  against the runtime's own reflection over the fixtures and four larger assemblies,
+  rather than against ILSpy as the plan first said.
+
+  The front end (M2) turns each `[BpfObject]` into SSA IR (`ir` command):
+
+  ```bash
+  dotnet run --project src/Nbpf.Compiler -c Release -- ir <assembly.dll> [--ref <dir>]... [--type <text>] [--method <text>]
+  ```
+
+  It prints each program's IR, with the C# line of each statement and what every
+  pointer points into (the context, the packet, the stack, a map value that is
+  known to be non-null, or one a lookup returned and nothing has checked). It
+  inlines the header getters, turns `Packet.TryRead`, the map calls and `Atomic.*`
+  into IR operations, and keeps a struct local in a stack slot. A map lookup used
+  without a null check is a compile error at the C# line, in MSBuild's format:
+
+  ```
+  NullChecks.cs(87,9): error NBPF1001: possible null dereference: reading Value of the result of counts.Lookup() on a path where it may be null; add a null check after the lookup (if (!value.IsNull) ...).
+  ```
+
+  Its tests run the compiled IR of 18 control-flow functions in an IR interpreter against
+  the real C# methods, and check the null-check rule against C# programs that mark their
+  own expected error lines.
+
+  The restriction checker (M3) runs first, over each program and everything it calls,
+  and reports every construct BPF cannot express as one named rule with the fix:
+  allocation (NBPF2001), floating point (2002), exceptions and checked arithmetic
+  (2003), virtual calls, delegates and function pointers (2004), calls that are not
+  allowed, which is anything outside `Nbpf.Kernel` and your own static methods (2005),
+  strings, objects, arrays (2006), a bad signature or more than five register
+  arguments (2007), recursion (2008), a stack over 512 bytes (2009), static state that
+  is not the object's own (2010), copying a struct by value (2011), and `stackalloc`,
+  `typeof` and the like (2012). Declaration mistakes are NBPF3001 to 3004. For example:
+
+  ```
+  Restrictions.cs(165,9): error NBPF2008: recursion is not supported (Factorial calls Factorial): the verifier must bound the stack. Use a bounded loop.
+  ```
+
+  The stack check adds up struct locals and map-call scratch along the deepest call chain
+  (`ir` prints each function's frame; the backend, below, adds register spills). Every rule has a
+  negative fixture in `tests/Nbpf.Compiler.NegativeFixtures` that marks the line it must be
+  reported on, and a test fails if any diagnostic code lacks one.
+
+  The backend (M4) compiles the IR to BPF instructions: instruction selection for ISA v3, phi copies,
+  linear-scan register allocation with spills (R1 to R4 for short-lived values, R6 to R9 for those that
+  live across a call), stack layout, and the verifier-shaped bounds check for a packet read.
+  `asm` prints the result in `llvm-objdump` style, with the relocations the object writer turns into an object:
+
+  ```bash
+  dotnet run --project src/Nbpf.Compiler -c Release -- asm <assembly.dll> [--type <text>] [--method <text>] [--lines]
+  ```
+
+  For the XDP fixture it prints 69 instruction slots (clang's version is 38) beginning
+  `w2 = *(u32 *)(r1 + 0x0)` / `w1 = *(u32 *)(r1 + 0x4)`, loading `data` and `data_end`, and counting
+  the drop with `lock *(u64 *)(r1 + 0x0) += r2`. There is no kernel on a Mac, so the tests run the code on an eBPF
+  interpreter that is as strict as the verifier about registers, stack alignment and packet bounds:
+  the compiled `Filter` and clang's agree on every truncation of three frames and on 4,000 random ones;
+  23 integer functions give the CLR's answers; and the disassembler matches `llvm-objdump`
+  on 231 real instructions. Whether a kernel accepts the code is milestone M6.
+
+  The object writer (M5) assembles the compiled functions into an ELF object in clang's shape: a section
+  per program section name, `.text` for what the programs call, `.rodata`, `.data` and `.bss` for globals,
+  `.maps` with BTF map definitions, `license`, `.BTF` and `.BTF.ext` (function and C# line info), and the
+  relocations for maps, globals and calls.
+
+  ```bash
+  dotnet run --project src/Nbpf.Compiler -c Release -- obj <assembly.dll> [--out <dir>] [--type <text>]
+  ```
+
+  writes `XdpDrop.bpf.o` and its siblings. The tests read them back with `Nbpf.Elf`, `Nbpf.Btf` and the
+  `.BTF.ext` reader, then run them through `Nbpf.Core`'s own map planner and linker. For the XDP fixture the
+  planner builds the same maps from our object as from clang's, and the linked programs agree with clang's
+  on every frame; a program that calls another links to one instruction stream that gives the CLR's
+  answers.
+
+  Loading (M6) is tested in the kernel: `KernelXdpTests` and `KernelProgramTests` load each compiled
+  fixture with `BpfObject.Load`, so the verifier reads it, and run it with `BPF_PROG_TEST_RUN`. The XDP
+  counter gives clang's answers on 11 frames and every truncation of three; the other fixtures (odd-offset
+  fields, atomics, globals in all three data sections, values held across BPF-to-BPF calls) match a C# model.
+  All 26 pass on a 6.8.12 kernel (locally, in Apple's `container`) and on 5.15.227, the compiler's floor,
+  in QEMU (the **Live kernels** workflow), and the verifier rejects the object when the bounds check is
+  loosened. They skip off Linux. Programs are loaded without BTF, so the kernel has not read our BTF yet. Run the tests with `TEST_PROJECT=tests/Nbpf.Compiler.Tests eng/test-linux.sh --filter
+  FullyQualifiedName~Nbpf.Compiler.Tests.Kernel`.
+
+  The helper table (M7) is generated from the kernel's own headers: `eng/fetch-uapi.sh` downloads `bpf.h` at every
+  release from 3.19 to 6.18, and `dotnet run eng/gen-helpers.cs` writes all 211 helpers with their ids, prototypes
+  and the release that added each into `src/Nbpf.Compiler/Helpers`, plus a `Bpf.*` stub for the 20 whose
+  arguments and result are integers. Which program types may call a helper is not in any header, so
+  `eng/gen-helper-probes.sh` measures it on a running kernel (`eng/helper-probes`; recorded for 5.15.227,
+  6.8.12 and 6.18.64). The compiler targets Linux 5.15 unless told otherwise:
+
+  ```bash
+  dotnet run --project src/Nbpf.Compiler -c Release -- obj <assembly.dll> --target-kernel 6.8
+  ```
+
+  and a helper that kernel does not have (`NBPF5001`), or that the program type may not call on the kernels
+  measured (`NBPF5002`, `NBPF5003`), is an error at the C# line that names the release it needs. Nothing is
+  said about program types below the oldest kernel measured (5.15), and `-p:NbpfCheckHelpers=false` (`--no-helper-check`) hands the
+  decision to the verifier. XDP on 5.15 may call 58 helpers against 87 on 6.8. kfuncs and a program-return range check are not done.
+
+  Tail calls (M8): `[MaxEntries(n)] static ProgramArray next;` declares a program array, and
+  `next.TailCall(ctx, 1)` jumps to the program in slot 1 (`bpf_tail_call`), carrying on with the code after it when
+  the slot is empty. The host fills the slots with the programs' file descriptors after load. `TailCalls` chains three
+  XDP programs through one, and a kernel test checks it on 6.8.12 and 6.18.64, mixed with a BPF-to-BPF call, and on 5.15.227 in CI. Functions calling functions was done in M4 and verified in M6.
+
+  Loops (M9): the verifier accepts a loop only if it can walk every iteration, so the compiler proves each loop
+  bounded and reports one it cannot as `NBPF6001` at the loop, with how to bound it (a constant, a masked or
+  checked limit, or a step cap in the condition), and a program whose loops would cost the verifier more than its
+  million-instruction budget as `NBPF6002`. Eleven loop shapes run on 5.15.227, 6.8.12 and 6.18.64 against C# models, and
+  the three the compiler refuses are refused by all three kernels. A loop bounded by a range in a register gets a constant exit, because
+  5.15's verifier cannot decide that branch. The compiler can refuse a loop the verifier would
+  take (a counter that doubles, a bound that is a callee's parameter); `--no-loop-check` turns the check off.
+
+  Events and configuration (M11): `[MaxEntries(1 << 16)] static RingBuffer events;` declares a ring buffer, and a
+  program sends an event with `events.Output(value)` or fills one in place with `Reserve<T>()` and releases it with
+  `Submit` or `Discard`; one left open on any path is `NBPF1002` at the `Reserve`, where the verifier would only say
+  "Unreleased reference". On the host, `obj.Maps["events"].AsRingBuf<T>()` reads them, and
+  `new BpfLoadOptions { Constants = ... }` sets the object's `static readonly` fields before the verifier sees the
+  program. A fixture checks both on 5.15.227, 6.8.12 and 6.18.64. `Output` does not say when the buffer was
+  full.
+
+  Verifier refusals (M12): when the kernel refuses a program, the compiler says why at the C# line.
+
+  ```bash
+  dotnet run --project src/Nbpf.Compiler -c Release -- verify <assembly.dll> [--type <text>]
+  ```
+
+  compiles each object, loads it into the running kernel (Linux, with BPF privileges; use `eng/test-linux.sh` from a
+  Mac), and prints a refusal as `file(line,col): error NBPF7nnn: ...` with advice (a helper this kernel or program type
+  lacks, a GPL-only helper in a non-GPL object, a loop the verifier gives up on, a record never released, and
+  others), keeping the kernel's own words at the end. It works from the object's line info, so no BTF is passed
+  to the kernel. Tested on 5.15.227, 6.8.12 and 6.18.64 with hand-assembled refusals and compiled C#. The line
+  is where the verifier stopped, which is not always where the mistake was made.
+
+  `dotnet build` (M13): import `src/Nbpf.Compiler/build/Nbpf.Compiler.targets` at the end of a project that references
+  `Nbpf.Kernel`, and set `NbpfCompilerPath` to the built `Nbpf.Compiler.dll`; the build then writes `<Type>.bpf.o` next to the
+  assembly after the C# compiler runs, skips the work when nothing changed, reports the compiler's errors at the C# line, and
+  `dotnet clean` removes the objects. `-p:NbpfVerify=true` also loads them into the kernel so the verifier reads them: directly
+  on Linux, and from a Mac with `-p:NbpfVerifyCommand=$PWD/eng/verify-linux.sh` (the Linux container, and `CONTAINER_KERNEL`
+  chooses its kernel). `NbpfTargetKernel`, `NbpfCheckLoopBounds` and `NbpfEnabled` set the other options. **Only
+  optimized (Release) builds are compiled**: a Debug build stops before the C# compiler runs (`NBPFBUILD4`), and the compiler
+  refuses a Debug assembly itself (`NBPF3005`), because Debug IL hides patterns the compiler relies on and gave false errors in
+  a test. There is no NuGet package yet; it comes after M10.
+- **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
+  counter in C# (`XdpDrop.cs`) next to its clang-built twin
+  (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the
+  compiler will read and the oracle's sections, symbols and constants. Nothing
+  compiles the C# to BPF yet, so the two are not compared.
+
+## Building
+
+```bash
+dotnet build
+```
+
+## Testing
+
+The BTF and ELF tests are pure parsing with no syscalls, so they run anywhere:
+
+```bash
+dotnet test tests/Nbpf.Btf.Tests tests/Nbpf.Elf.Tests
+```
+
+The C# compiler track's tests also run anywhere:
+
+```bash
+dotnet test tests/Nbpf.Compiler.Tests
+```
+
+Its oracles (`tests/Nbpf.Compiler.Fixtures/Oracles/*.bpf.o`) are checked in too.
+After changing a `.bpf.c` there, run `eng/gen-oracles.sh` (needs clang with a BPF
+target) and commit the result. CI rebuilds them with its own clang before it runs
+those tests, so the oracles are always exercised fresh there.
+
+Their fixtures are checked in, so clang is not needed to run them. If you
+change any of the `*.bpf.c` sources, regenerate them with `eng/gen-fixtures.sh` (needs
+clang with a BPF target and `llvm-objcopy`) and commit the result. After a change
+to `core-kernels.bpf.c`, also rerun `eng/gen-kernel-btf.sh`. It downloads the
+pinned 5.4 (BTFHub) and 6.8 (Ubuntu kernel package) BTF, checks their sha256,
+and minimizes them against the new object in a Debian container. Set
+`DOWNLOAD_CACHE=<dir>` to avoid re-downloading.
+
+The `Nbpf.Core` tests exercise real `bpf(2)` syscalls and need `CAP_BPF` (or
+`CAP_SYS_ADMIN`) on a Linux kernel, so they won't run on macOS/Windows hosts
+directly — they skip rather than fail. Run them in a privileged Linux
+container instead:
+
+```bash
+eng/test-linux.sh
+```
+
+This runs `dotnet test` inside `mcr.microsoft.com/dotnet/sdk:10.0`, with NuGet
+packages cached in a named volume. On macOS it uses Apple's `container` CLI
+(`--cap-add ALL`; every container is its own VM, and `container system start`
+must have run). Elsewhere, including CI, it uses `docker run --privileged`. Set
+`CONTAINER_RUNTIME=docker|container` to choose. Containers start without
+tracefs, so the script mounts it at `/sys/kernel/tracing` before running the
+tests. Where that isn't possible, the tracepoint attach tests skip with the
+reason.
+
+Apple's default kernel has `bpf(2)` but no `CONFIG_FTRACE`/`KPROBES` and no
+`CONFIG_DEBUG_INFO_BTF`, so tracepoint programs fail to load with `EINVAL` and
+`/sys/kernel/btf/vmlinux` is absent. Under it, the tests that need tracepoint
+programs (the object loads, the probe_read fallback) and the two kernel-BTF
+tests skip with the reason, while maps, ring buffers and hand-assembled
+programs pass. CI's Ubuntu kernel runs the full suite.
+
+To run everything locally, boot a BPF-capable kernel instead (`container run
+-k`) by setting `CONTAINER_KERNEL`:
+
+```bash
+run=$(gh run list -R aarani/nBPF -w container-kernel.yml -b main -s success -L 1 --json databaseId -q '.[0].databaseId')
+```
+
+```bash
+gh run download "$run" -R aarani/nBPF -n container-kernel-6.18.64 -D artifacts/kernel
+```
+
+```bash
+CONTAINER_KERNEL=artifacts/kernel/vmlinux-6.18.64-nbpf eng/test-linux.sh
+```
+
+The same works with `container-kernel-6.8.12` and `vmlinux-6.8.12-nbpf`, the 6.8
+kernel phase 2's cross-kernel exit criterion boots.
+
+Each kernel is Apple's default kernel config (`eng/kernel/kata-6.18.15.config`)
+plus the BPF and tracing options in `eng/kernel/nbpf.config`, built from a pinned
+kernel.org tarball by `eng/build-kernel.sh`. Kernels before 6.10 also
+merge `eng/kernel/nbpf-pre-6.10.config`, which turns on module support: until
+then, `BPF_JIT` and `KPROBES` depend on it. Prebuilt distro kernels
+don't work here: they ship vsock, virtiofs and overlayfs as modules, and
+`container` boots without an initramfs. Building takes a few GB of RAM, so it
+runs in CI: the **Container kernel** workflow (`.github/workflows/container-kernel.yml`,
+native arm64 runner) builds every pinned version on pushes to `main` that change
+those files, or when run manually, and uploads each as a
+`container-kernel-<version>` workflow artifact, as downloaded above. It doesn't run
+on PRs: GitHub matches PR path filters against the whole PR, so every push would
+rebuild every kernel. A manual run can name just the versions it needs:
+
+```bash
+gh workflow run container-kernel.yml -R aarani/nBPF -f kernels='["6.8.12"]'
+```
+
+Artifacts expire after 90 days; rerun the workflow from the Actions tab to get a
+fresh one. To build locally anyway, run `eng/build-kernel.sh` (`KERNEL_VERSION`
+picks the version; output in `artifacts/kernel/`, git-ignored). After editing a
+fragment, `CONFIG_ONLY=1 eng/build-kernel.sh` checks in about a minute, without
+compiling, that every option in it survives `make olddefconfig`.
+
+### Older kernels, in QEMU (CI)
+
+Apple's `container` can't run processes on kernels before 5.6: its in-VM agent
+fails with `ENOSYS`, most likely on `openat2`. So the **Live kernels** workflow
+(`.github/workflows/live-kernels.yml`) runs the Linux suite on those in QEMU/KVM
+on a GitHub runner, on every push to `main` and every PR. It currently covers
+5.4.302 (the loader suite) and 5.15.227, the C# compiler's floor (the loader suite and the compiled-program
+tests). Each kernel comes from `KERNEL_FLAVOR=qemu eng/build-kernel.sh`: an
+x86_64 bzImage from the kernel's own defconfig and KVM guest config, plus
+`eng/kernel/qemu-x86.config` and the same BPF fragments. 5.4 builds in a Debian
+bullseye container (gcc 10, pahole 1.20) and fetches bullseye from
+`archive.debian.org`, now that its security updates are gone from the regular
+mirrors. The kernel is cached on the build script and fragments, so it's only
+rebuilt when they change.
+
+`eng/qemu-test.sh <bzImage>` boots it with no disk image. The guest's root
+filesystem is the runner's own, shared read-only over 9p, so the same .NET SDK
+and paths are there. The checkout is shared writable at its own path.
+`eng/qemu-init.sh`, the guest's init, mounts `/proc`, `/sys`, `/dev`, tracefs, cgroup v2 and tmpfs,
+brings up loopback (`dotnet test` talks to its test host over localhost), runs
+the prebuilt tests with `--no-build`, and powers off. The output is written to
+`artifacts/qemu/output.log`, which the script prints, and the test exit code
+becomes the script's.
+
+`TEST_PROJECT=<path>` makes `eng/test-linux.sh` and `eng/qemu-test.sh` run another test project (the
+compiler's kernel tests, `tests/Nbpf.Compiler.Tests`) instead of `tests/Nbpf.Core.Tests`.
+
+Extra arguments are forwarded to `dotnet test`, e.g.:
+
+```bash
+eng/test-linux.sh --filter FullyQualifiedName~RingBufTests
+```
+
+## License
+
+GPL-3.0 — see [LICENSE](LICENSE).

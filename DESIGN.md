@@ -46,7 +46,7 @@ restricted subset of C# straight to BPF is planned as a parallel track
 authoring surface, the first fixture with its clang oracle, `Nbpf.Compiler`'s IL
 reader with a `dump` command, its SSA front end with pointer-kind analysis and the
 null-check diagnostic, the restriction checker with stack accounting, and the backend that
-compiles to BPF instructions and writes them as a BPF object file the loader reads; 6.8 and 5.15 kernels load and run those objects. See the README for what actually works today.
+compiles to BPF instructions and writes them as a BPF object file the loader reads; 6.8 and 5.15 kernels load and run those objects. See STATUS.md for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime
 loader), Linux 5.15+ (programs compiled from C#, planned).
 
