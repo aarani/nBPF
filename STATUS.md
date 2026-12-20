@@ -22,7 +22,7 @@ then an object writer that produces a `.bpf.o` file (`obj` command) the reposito
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
 > code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M9 and M11 to M13, M7 mostly done; M13's verify step not yet run on 5.15).
+> (milestones M0 to M13, M7 mostly done; M13's verify step not yet run on 5.15; M14, hardening, not started).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
