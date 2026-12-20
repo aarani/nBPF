@@ -13,8 +13,11 @@ namespace Nbpf.Compiler.Fixtures;
 [BpfObject(License = "GPL")]
 public static partial class TaskPid
 {
-    /// <summary>Slot 0: calls. Slot 1: calls where both fields read through the task agreed with the helper.</summary>
-    [MaxEntries(2)] static ArrayMap<uint, ulong> counts;
+    /// <summary>
+    /// Slot 0: calls. Slot 1: calls where both fields read through the task agreed with the helper. Slot 2: calls where the pid of
+    /// the thread group's leader, reached through a pointer field (<c>task.GroupLeader.Pid</c>), was the tgid.
+    /// </summary>
+    [MaxEntries(3)] static ArrayMap<uint, ulong> counts;
 
     [Tracepoint("syscalls", "sys_enter_getpgid")]
     public static int Run(TracepointContext ctx)
@@ -31,6 +34,13 @@ public static partial class TaskPid
             var agreed = counts.Lookup(1);
             if (!agreed.IsNull)
                 Atomic.Add(ref agreed.Value, 1);
+        }
+
+        if ((uint)task.GroupLeader.Pid == (uint)task.Tgid)
+        {
+            var led = counts.Lookup(2);
+            if (!led.IsNull)
+                Atomic.Add(ref led.Value, 1);
         }
 
         return 0;

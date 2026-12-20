@@ -76,6 +76,7 @@ eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
 eng/fetch-uapi.sh      Downloads the kernel's bpf.h at every release (the helper table's input)
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
+eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs) from the pinned BTF in eng/vmlinux/ (dotnet run)
 eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
 eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
 eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots eight of them
@@ -733,8 +734,9 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 
   **M10 tracer bullet** (in progress): a `[Tracepoint]` program can read kernel fields through a `KPtr<T>`
   (`Vmlinux.CurrentTask().Pid`), compiled to `bpf_probe_read_kernel` with a CO-RE relocation the loader resolves. Only
-  two hand-written `task_struct` fields exist; the generator for the rest, BTF-pointer loads and bitfields are not done.
-  See COMPILER.md, "Kernel pointers (decision 9)".
+  `task_struct` accessors are generated (189 of them: integers, pointers to structures, embedded structures) from a pinned
+  kernel BTF by `eng/gen-vmlinux.cs`; other structures, bit-fields, arrays, enums, BTF-pointer direct loads (fentry) and context
+  field reads are not done. See COMPILER.md, "Kernel pointers (decision 9)".
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the

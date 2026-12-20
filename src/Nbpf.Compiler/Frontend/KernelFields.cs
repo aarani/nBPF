@@ -4,7 +4,10 @@ using Nbpf.Compiler.IL;
 namespace Nbpf.Compiler.Frontend;
 
 /// <summary>What <c>[KernelField]</c> says about a kernel field accessor.</summary>
-internal sealed record KernelFieldInfo(string Struct, string Member, int Offset);
+internal sealed record KernelFieldInfo(string Struct, string Member, int Offset, KernelFieldKind Kind = KernelFieldKind.Scalar, string? Other = null);
+
+/// <summary>A scalar read, a pointer read (the result is a KPtr to <c>Other</c>), or the address of an embedded structure (nothing is read).</summary>
+internal enum KernelFieldKind { Scalar, Pointer, Address }
 
 /// <summary>A read of one kernel field, as the IR carries it: the field, and the width and sign of what is read.</summary>
 internal sealed record KernelFieldRead(KernelFieldInfo Field, int Size, bool Signed);
@@ -18,7 +21,7 @@ internal sealed record KernelFieldRead(KernelFieldInfo Field, int Size, bool Sig
 /// </summary>
 internal static class KernelFields
 {
-    private const string AttributeName = "Nbpf.Kernel.KernelFieldAttribute";
+    private const string AttributeName = "Nbpf.Kernel.KernelFieldAttribute", AddressAttributeName = "Nbpf.Kernel.KernelFieldAddressAttribute";
 
     internal static KernelFieldInfo? Find(MethodRef method)
     {
@@ -79,7 +82,17 @@ internal static class KernelFields
         foreach (var attribute in attributes)
         {
             if (attribute.TypeName == AttributeName && attribute.FixedArguments.Length == 3)
-                return new KernelFieldInfo((string)attribute.FixedArguments[0].Value!, (string)attribute.FixedArguments[1].Value!, (int)attribute.FixedArguments[2].Value!);
+            {
+                var pointee = attribute.NamedArguments.FirstOrDefault(n => n.Name == "Pointee").Value as string;
+                return new KernelFieldInfo((string)attribute.FixedArguments[0].Value!, (string)attribute.FixedArguments[1].Value!, (int)attribute.FixedArguments[2].Value!,
+                    pointee is null ? KernelFieldKind.Scalar : KernelFieldKind.Pointer, pointee);
+            }
+
+            if (attribute.TypeName == AddressAttributeName && attribute.FixedArguments.Length == 4)
+            {
+                return new KernelFieldInfo((string)attribute.FixedArguments[0].Value!, (string)attribute.FixedArguments[1].Value!, (int)attribute.FixedArguments[2].Value!,
+                    KernelFieldKind.Address, (string)attribute.FixedArguments[3].Value!);
+            }
         }
 
         return null;
