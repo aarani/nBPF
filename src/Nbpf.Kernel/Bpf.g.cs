@@ -14,23 +14,101 @@ public static partial class Bpf
     /// <summary><c>bpf_get_smp_processor_id</c> (helper 8), added in Linux 4.1. See the kernel's bpf-helpers(7).</summary>
     public static uint GetSmpProcessorId() => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_l3_csum_replace</c> (helper 10), added in Linux 4.1. See the kernel's bpf-helpers(7).</summary>
+    public static long L3CsumReplace(SkBuffContext skb, uint offset, ulong from, ulong to, ulong size) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_l4_csum_replace</c> (helper 11), added in Linux 4.1. See the kernel's bpf-helpers(7).</summary>
+    public static long L4CsumReplace(SkBuffContext skb, uint offset, ulong from, ulong to, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_clone_redirect</c> (helper 13), added in Linux 4.2. See the kernel's bpf-helpers(7).</summary>
+    public static long CloneRedirect(SkBuffContext skb, uint ifindex, ulong flags) => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_get_current_pid_tgid</c> (helper 14), added in Linux 4.2. See the kernel's bpf-helpers(7).</summary>
     public static ulong GetCurrentPidTgid() => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_get_current_uid_gid</c> (helper 15), added in Linux 4.2. See the kernel's bpf-helpers(7).</summary>
     public static ulong GetCurrentUidGid() => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_get_cgroup_classid</c> (helper 17), added in Linux 4.3. See the kernel's bpf-helpers(7).</summary>
+    public static uint GetCgroupClassid(SkBuffContext skb) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_vlan_push</c> (helper 18), added in Linux 4.3. See the kernel's bpf-helpers(7).</summary>
+    public static long SkbVlanPush(SkBuffContext skb, ushort vlanProto, ushort vlanTci) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_vlan_pop</c> (helper 19), added in Linux 4.3. See the kernel's bpf-helpers(7).</summary>
+    public static long SkbVlanPop(SkBuffContext skb) => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_redirect</c> (helper 23), added in Linux 4.4. See the kernel's bpf-helpers(7).</summary>
     public static long Redirect(uint ifindex, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_get_route_realm</c> (helper 24), added in Linux 4.4. See the kernel's bpf-helpers(7).</summary>
+    public static uint GetRouteRealm(SkBuffContext skb) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_change_proto</c> (helper 31), added in Linux 4.8. See the kernel's bpf-helpers(7).</summary>
+    public static long SkbChangeProto(SkBuffContext skb, ushort proto, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_change_type</c> (helper 32), added in Linux 4.8. See the kernel's bpf-helpers(7).</summary>
+    public static long SkbChangeType(SkBuffContext skb, uint type) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_get_hash_recalc</c> (helper 34), added in Linux 4.8. See the kernel's bpf-helpers(7).</summary>
+    public static uint GetHashRecalc(SkBuffContext skb) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_get_current_task</c> (helper 35), added in Linux 4.8. See the kernel's bpf-helpers(7).</summary>
     public static ulong GetCurrentTask() => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_skb_change_tail</c> (helper 38), added in Linux 4.9. See the kernel's bpf-helpers(7).</summary>
+    public static long SkbChangeTail(SkBuffContext skb, uint len, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_pull_data</c> (helper 39), added in Linux 4.9. See the kernel's bpf-helpers(7).</summary>
+    public static long SkbPullData(SkBuffContext skb, uint len) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_csum_update</c> (helper 40), added in Linux 4.9. See the kernel's bpf-helpers(7).</summary>
+    public static long CsumUpdate(SkBuffContext skb, uint csum) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_set_hash_invalid</c> (helper 41), added in Linux 4.9. See the kernel's bpf-helpers(7).</summary>
+    public static void SetHashInvalid(SkBuffContext skb) => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_get_numa_node_id</c> (helper 42), added in Linux 4.10. See the kernel's bpf-helpers(7).</summary>
     public static long GetNumaNodeId() => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_skb_change_head</c> (helper 43), added in Linux 4.10. See the kernel's bpf-helpers(7).</summary>
+    public static long SkbChangeHead(SkBuffContext skb, uint len, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_xdp_adjust_head</c> (helper 44), added in Linux 4.10. See the kernel's bpf-helpers(7).</summary>
+    public static long XdpAdjustHead(XdpContext xdpMd, int delta) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_get_socket_cookie</c> (helper 46), added in Linux 4.12. See the kernel's bpf-helpers(7).</summary>
+    public static ulong GetSocketCookie(SkBuffContext skb) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_get_socket_uid</c> (helper 47), added in Linux 4.12. See the kernel's bpf-helpers(7).</summary>
+    public static uint GetSocketUid(SkBuffContext skb) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_set_hash</c> (helper 48), added in Linux 4.13. See the kernel's bpf-helpers(7).</summary>
+    public static long SetHash(SkBuffContext skb, uint hash) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_adjust_room</c> (helper 50), added in Linux 4.13. See the kernel's bpf-helpers(7).</summary>
+    public static long SkbAdjustRoom(SkBuffContext skb, int lenDiff, uint mode, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_xdp_adjust_meta</c> (helper 54), added in Linux 4.15. See the kernel's bpf-helpers(7).</summary>
+    public static long XdpAdjustMeta(XdpContext xdpMd, int delta) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_xdp_adjust_tail</c> (helper 65), added in Linux 4.18. See the kernel's bpf-helpers(7).</summary>
+    public static long XdpAdjustTail(XdpContext xdpMd, int delta) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_lwt_seg6_adjust_srh</c> (helper 75), added in Linux 4.18. See the kernel's bpf-helpers(7).</summary>
+    public static long LwtSeg6AdjustSrh(SkBuffContext skb, uint offset, int delta) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_cgroup_id</c> (helper 79), added in Linux 4.18. See the kernel's bpf-helpers(7).</summary>
+    public static ulong SkbCgroupId(SkBuffContext skb) => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_get_current_cgroup_id</c> (helper 80), added in Linux 4.18. See the kernel's bpf-helpers(7).</summary>
     public static ulong GetCurrentCgroupId() => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_ancestor_cgroup_id</c> (helper 83), added in Linux 4.19. See the kernel's bpf-helpers(7).</summary>
+    public static ulong SkbAncestorCgroupId(SkBuffContext skb, int ancestorLevel) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_ecn_set_ce</c> (helper 97), added in Linux 5.1. See the kernel's bpf-helpers(7).</summary>
+    public static long SkbEcnSetCe(SkBuffContext skb) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_send_signal</c> (helper 109), added in Linux 5.3. See the kernel's bpf-helpers(7).</summary>
     public static long SendSignal(uint sig) => throw KernelOnly.Exception();
@@ -47,6 +125,12 @@ public static partial class Bpf
     /// <summary><c>bpf_ktime_get_boot_ns</c> (helper 125), added in Linux 5.8. See the kernel's bpf-helpers(7).</summary>
     public static ulong KtimeGetBootNs() => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_csum_level</c> (helper 135), added in Linux 5.8. See the kernel's bpf-helpers(7).</summary>
+    public static long CsumLevel(SkBuffContext skb, ulong level) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_cgroup_classid</c> (helper 151), added in Linux 5.10. See the kernel's bpf-helpers(7).</summary>
+    public static ulong SkbCgroupClassid(SkBuffContext skb) => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_redirect_peer</c> (helper 155), added in Linux 5.10. See the kernel's bpf-helpers(7).</summary>
     public static long RedirectPeer(uint ifindex, ulong flags) => throw KernelOnly.Exception();
 
@@ -61,6 +145,12 @@ public static partial class Bpf
 
     /// <summary><c>bpf_set_retval</c> (helper 187), added in Linux 5.18. See the kernel's bpf-helpers(7).</summary>
     public static int SetRetval(int retval) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_xdp_get_buff_len</c> (helper 188), added in Linux 5.18. See the kernel's bpf-helpers(7).</summary>
+    public static ulong XdpGetBuffLen(XdpContext xdpMd) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_set_tstamp</c> (helper 192), added in Linux 5.18. See the kernel's bpf-helpers(7).</summary>
+    public static long SkbSetTstamp(SkBuffContext skb, ulong tstamp, uint tstampType) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_ktime_get_tai_ns</c> (helper 208), added in Linux 6.1. See the kernel's bpf-helpers(7).</summary>
     public static ulong KtimeGetTaiNs() => throw KernelOnly.Exception();

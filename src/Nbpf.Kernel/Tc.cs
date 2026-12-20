@@ -35,7 +35,7 @@ public enum TcAction
 /// The context of a traffic control program, passed by value. In compiled code it is the program's R1 pointer (<c>struct __sk_buff *</c>) and
 /// nothing else. On the host it wraps a frame, so code that only parses packets can run in an ordinary test.
 /// </summary>
-public readonly ref struct SkBuffContext
+public readonly ref partial struct SkBuffContext
 {
     private readonly Span<byte> _frame;
 

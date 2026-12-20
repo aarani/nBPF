@@ -663,8 +663,8 @@ the real shape of the verifier problems is known.
     from it. A check of a program's return value against what the verifier accepts for its type has no case
     yet: XDP, the only program type the surface has, is not constrained (any scalar is accepted, an unknown
     action aborts). It arrives with the first program type that has a range, such as the cgroup ones.
-  - **Helpers with pointers.** 190 of 211 helpers take a map, a buffer, a context or a kernel object; 2 of them have a stub so far
-    (`get_current_comm` and `csum_diff`, whose buffers are a type's own size), and each of the others needs the type that describes its argument. Varargs helpers (`bpf_trace_printk`) too.
+  - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object (the ones that take only the program's context and integers
+    are generated); 3 of them have a stub so far (`get_current_comm`, `csum_diff` and `skb_load_bytes`, whose buffers are a type's own size), and each of the others needs the type that describes its argument. Varargs helpers (`bpf_trace_printk`) too.
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
     reports it.
   - **5.4 program-type data.** Only 5.15, 6.8 and 6.18 are measured; the loader's 5.4 floor is below the compiler's.
@@ -988,17 +988,22 @@ Still to do, as work lands:
   grows with the paths and kernels prune differently. Needs a conservative rule so it does not fire on every loop.
 - **Surface completeness (decision 10).** The compiler reaches only part of what the kernel defines today.
   In the order I would close the gaps:
-  - **Helpers:** 188 of 211 have no `Bpf.*` stub (21 are generated, 2 are written: `GetCurrentComm<T>(ref T)` fills a buffer of the size of `T`,
-    and `CsumDiff<T>(in T, seed)` and `CsumDiff<TFrom, TTo>(in, in, seed)` sum words of the buffers' types, whose sizes the compiler refuses unless they are
-    a multiple of 4; both are tested on real kernels, comm as a tracepoint because XDP may not call it on 5.15). Stack-buffer helpers next:
-    `skb_load_bytes` (needs the program types' contexts, below) and `perf_event_output` (needs the perf event array map type, and the host side that
+  - **Helpers:** 158 of 211 have no `Bpf.*` stub. 50 are generated (integers, and the program's own context: `SkBuffContext` or `XdpContext`, from the doc comments'
+    `struct sk_buff *` and `struct xdp_buff *`), and 3 are written because they take a buffer on the stack, sized by its type: `GetCurrentComm<T>(ref T)`,
+    `CsumDiff` (a multiple of 4 bytes, or `NBPF2006`) and `SkbLoadBytes<T>(ctx, offset, ref T)`. All are tested on real kernels (comm as a tracepoint, because XDP may
+    not call it on 5.15). **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`, `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the
+    checksum and VLAN ones...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again after the call, as the kernel's verifier requires. The compiler
+    does not check this yet, so a stale cursor is a verifier refusal, which `verify` and M12's advice report at the line. Stack-buffer helpers next: `skb_store_bytes`
+    (needs a host-side way to see the changed packet to test it) and `perf_event_output` (needs the perf event array map type, and the host side that
     reads it; the ring buffer is the modern route and exists), then ones that take a map (`redirect_map`), then the rest, including those
     that take kernel pointers once `KPtr` exists. Argument kinds come from the helper prototypes, with a small curated
     table where the header says only `void *`.
   - **Program types:** XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
     are at offsets 76 and 80, so `ctx.Packet` is the cursor an XDP program has; the object describes `__sk_buff` in its BTF; tested in the kernel through
-    `BPF_PROG_TEST_RUN`) have an attribute and context. TC's other context fields (`Len`, `Mark`, `Protocol`, `Ifindex`, ...), `skb_load_bytes` and the other helpers
-    that take the context are next. Each of the other program types gets an attribute and a context too, generated from the UAPI headers, along with its allowed return values.
+    `BPF_PROG_TEST_RUN`) have an attribute and context. TC's scalar context fields (`ctx.Len`, `Mark`, `Protocol`, `Ifindex`, ... 26 of them) are generated from the UAPI header with
+    their offsets and the release that added each (`[ContextField]`), and read as one load at the field's offset, of its size; the offsets are tested against the pinned kernel's BTF and
+    the loads against a real kernel. Not generated yet: the arrays (`cb`, `remote_ip6`, `local_ip6`), the pointers (`flow_keys`, `sk`) and a compile error for a field newer than the target
+    kernel (the verifier's refusal stands in for it). The other program types' contexts (cgroup, sockops, ...) are next. Each of the other program types gets an attribute and a context too, generated from the UAPI headers, along with its allowed return values.
   - **Constants, flags and enums:** `BPF_F_*`, `XDP_*`, `TC_ACT_*` and the like as typed enums and constants, so
     no program writes a magic number.
   - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one.

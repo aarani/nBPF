@@ -105,6 +105,16 @@ public class HelperTableTests
         System.Text.RegularExpressions.Regex.Match(parameter, @"^(?<type>unsigned long|\w+) \w+$") is { Success: true } m
         && Scalars.ContainsKey(m.Groups["type"].Value);
 
+    /// <summary>The program's own context, which the stubs take as a parameter of its own type ("struct sk_buff *skb" is how the headers' doc comments name <c>__sk_buff</c>).</summary>
+    private static Type? ContextType(string parameter) =>
+        System.Text.RegularExpressions.Regex.Match(parameter, @"^struct (?<struct>__sk_buff|sk_buff|xdp_md|xdp_buff) \*\w+$") is { Success: true } m
+            ? (m.Groups["struct"].Value.Contains("sk_buff") ? typeof(Nbpf.Kernel.SkBuffContext) : typeof(Nbpf.Kernel.XdpContext))
+            : null;
+
+    private static bool IsExpressibleParameter(string parameter) => IsScalarParameter(parameter) || ContextType(parameter) is not null;
+
+    private static Type TypeOfParameter(string parameter) => ContextType(parameter) ?? Scalars[parameter[..parameter.LastIndexOf(' ')]];
+
     private static IEnumerable<MethodInfo> AllStubs => typeof(Nbpf.Kernel.Bpf).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
 
     /// <summary>The stubs eng/gen-helpers.cs writes: plain integers in and out. The generic ones (a buffer on the stack, sized by its type) are written by hand.</summary>
@@ -119,8 +129,8 @@ public class HelperTableTests
             var helper = HelperTable.FindByMethodName(stub.Name);
             Assert.True(helper is not null, $"Bpf.{stub.Name} is not a helper");
             Assert.Equal(helper!.ReturnType == "void" ? typeof(void) : Scalars[helper.ReturnType], stub.ReturnType);
-            Assert.All(helper.Parameters, p => Assert.True(IsScalarParameter(p), p));
-            Assert.Equal(helper.Parameters.Select(p => Scalars[p[..p.LastIndexOf(' ')]]), stub.GetParameters().Select(p => p.ParameterType));
+            Assert.All(helper.Parameters, p => Assert.True(IsExpressibleParameter(p), p));
+            Assert.Equal(helper.Parameters.Select(TypeOfParameter), stub.GetParameters().Select(p => p.ParameterType));
         }
     }
 
@@ -128,7 +138,7 @@ public class HelperTableTests
     public void The_hand_written_buffer_stubs_are_helpers_whose_sizes_the_buffer_types_give()
     {
         var written = AllStubs.Where(s => s.IsGenericMethodDefinition).ToList();
-        Assert.Equal(["CsumDiff", "CsumDiff", "GetCurrentComm"], written.Select(s => s.Name).Order());
+        Assert.Equal(["CsumDiff", "CsumDiff", "GetCurrentComm", "SkbLoadBytes"], written.Select(s => s.Name).Order());
         foreach (var stub in written)
         {
             var helper = HelperTable.FindByMethodName(stub.Name);
@@ -137,13 +147,16 @@ public class HelperTableTests
             Assert.All(stub.GetGenericArguments(), t => Assert.Contains(typeof(System.ValueType), new[] { t.BaseType }));
 
             // The helper's pointers are the stub's by-reference parameters, its sizes are not parameters (the type has them), and what is left is the same.
-            var pointers = helper.Parameters.Count(p => p.Contains('*'));
-            var sizes = helper.Parameters.Count(p => !p.Contains('*') && p.Contains("size"));
-            var rest = helper.Parameters.Where(p => !p.Contains('*') && !p.Contains("size")).Select(p => Scalars[p[..p.LastIndexOf(' ')]]);
+            // The context ("const void *skb" for skb_load_bytes) is a parameter of its own type, not a buffer.
+            bool IsContext(string p) => p.EndsWith(" *skb", StringComparison.Ordinal);
+            var context = helper.Parameters.Where(IsContext).Select(_ => typeof(Nbpf.Kernel.SkBuffContext));
+            var pointers = helper.Parameters.Count(p => p.Contains('*') && !IsContext(p));
+            var sizes = helper.Parameters.Count(p => !p.Contains('*') && (p.Contains("size") || p.EndsWith(" len", StringComparison.Ordinal)));
+            var rest = helper.Parameters.Where(p => !p.Contains('*') && !p.Contains("size") && !p.EndsWith(" len", StringComparison.Ordinal)).Select(p => Scalars[p[..p.LastIndexOf(' ')]]);
             var byRef = stub.GetParameters().Count(p => p.ParameterType.IsByRef);
-            Assert.Equal(pointers + sizes + rest.Count(), helper.Parameters.Length);
+            Assert.Equal(context.Count() + pointers + sizes + rest.Count(), helper.Parameters.Length);
             Assert.InRange(byRef, 1, pointers);
-            Assert.Equal(rest, stub.GetParameters().Where(p => !p.ParameterType.IsByRef).Select(p => p.ParameterType));
+            Assert.Equal(context.Concat(rest), stub.GetParameters().Where(p => !p.ParameterType.IsByRef).Select(p => p.ParameterType));
         }
     }
 
@@ -153,7 +166,7 @@ public class HelperTableTests
         var stubs = Stubs.Select(s => s.Name).ToHashSet();
         var expressible = HelperTable.All.Where(h =>
             (h.ReturnType == "void" || Scalars.ContainsKey(h.ReturnType))
-            && h.Parameters.All(IsScalarParameter));
+            && h.Parameters.All(IsExpressibleParameter));
 
         Assert.Equal(expressible.Select(h => h.MethodName).Order(), stubs.Order());
     }

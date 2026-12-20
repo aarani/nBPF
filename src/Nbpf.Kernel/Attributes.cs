@@ -29,6 +29,19 @@ public sealed class XdpAttribute : Attribute;
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class TcAttribute : Attribute;
 
+/// <summary>
+/// Where a field of a program context lives, and the kernel release that added it (written by <c>eng/gen-helpers.cs</c> from the kernel's UAPI headers, which is where
+/// a context's layout is defined: the kernel rewrites accesses at these offsets for each kernel).
+/// </summary>
+[AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = false)]
+public sealed class ContextFieldAttribute(int offset, int size, int sinceMajor, int sinceMinor) : Attribute
+{
+    public int Offset { get; } = offset;
+    public int Size { get; } = size;
+    public int SinceMajor { get; } = sinceMajor;
+    public int SinceMinor { get; } = sinceMinor;
+}
+
 /// <summary>A tracepoint program (section <c>tracepoint/group/name</c>).</summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class TracepointAttribute(string group, string name) : Attribute
