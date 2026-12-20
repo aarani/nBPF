@@ -557,7 +557,7 @@ hand-assembled or loaded from an already-compiled object.
 A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
 [COMPILER.md](COMPILER.md) and
 [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
-milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on 6.8 and 6.18, and M13 is done:
+milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on 6.8, 6.18 and 5.15 (and the compiled-program tests pass on CI's 7.0 runner kernel), and M13 is done:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
