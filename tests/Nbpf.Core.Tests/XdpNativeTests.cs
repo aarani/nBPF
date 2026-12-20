@@ -83,10 +83,24 @@ public class XdpNativeTests
             Assert.True(receiver.WaitFor(other, Timeout), "A frame to another port should pass.");
         }
 
-        // Detached: the blocked frame now arrives, and nothing more is counted.
+        // Detached: the blocked frame now arrives, and nothing more is counted. Closing a link is not synchronous in the
+        // kernel (the program is let go by deferred work), so a frame sent at once can still meet it and be dropped: send
+        // until one gets through. (This failed once on 5.15 with a single frame; the netlink path detaches at once.)
+        var arrived = false;
+        for (var deadline = DateTime.UtcNow + Timeout; !arrived && DateTime.UtcNow < deadline;)
+        {
+            sender.Send(blocked);
+            arrived = receiver.WaitFor(blocked, TimeSpan.FromMilliseconds(250));
+        }
+
+        Assert.True(arrived, "With XDP detached, the frame should arrive.");
+
+        // From here the program is gone: whatever it dropped while it lingered is counted, and the count stops growing.
+        var counted = XdpTestRunTests.Drops(obj);
+        Assert.True(counted >= (ulong)Frames);
         sender.Send(blocked);
-        Assert.True(receiver.WaitFor(blocked, Timeout), "With XDP detached, the frame should arrive.");
-        Assert.Equal((ulong)Frames, XdpTestRunTests.Drops(obj));
+        Assert.True(receiver.WaitFor(blocked, Timeout), "With XDP detached, every frame should arrive.");
+        Assert.Equal(counted, XdpTestRunTests.Drops(obj));
     }
 
     private static bool WaitFor(Func<bool> condition)

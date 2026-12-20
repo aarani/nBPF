@@ -89,7 +89,7 @@ jobs:
       # verifier reads it) and run with BPF_PROG_TEST_RUN against clang's object or a C# model.
       # The checked-in oracles are used as they are: CI's own job rebuilds them.
       - name: Run compiled-program tests on ${{ matrix.kernel }}
-        if: matrix.compiler-tests
+        if: always() && matrix.compiler-tests
         run: >-
           TEST_PROJECT=tests/Nbpf.Compiler.Tests
           ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
@@ -105,6 +105,12 @@ jobs:
           TEST_PROJECT=tests/Nbpf.Compiler.Tests
           ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
           --filter "FullyQualifiedName~HelperProbeTests.Dump"
+
+      # Also in the log, so the numbers can be read without downloading the artifact.
+      - name: Show helper probes
+        if: always() && matrix.compiler-tests
+        run: |
+          for file in artifacts/helper-probes/*.txt; do echo "=== $file"; cat "$file"; done
 
       - name: Upload helper probes
         if: always() && matrix.compiler-tests
