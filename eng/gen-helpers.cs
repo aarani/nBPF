@@ -3,6 +3,7 @@
 //   src/Nbpf.Compiler/Helpers/HelperTable.g.cs     every BPF helper's id, name, prototype and first kernel release
 //   src/Nbpf.Compiler/Helpers/HelperPrograms.g.cs  which program types may call which helper, on the kernels probed
 //   src/Nbpf.Kernel/Bpf.g.cs                       a Bpf.* stub for each helper whose signature is only integers and the program's context
+//   src/Nbpf.Kernel/KernelConstants.g.cs           the enums that are no helper's: XdpAction (what an XDP program returns) and MapCreateFlags (what a map is created with)
 //   src/Nbpf.Kernel/HelperFlags.g.cs               typed enums for the flags, modes and levels the helpers take (BPF_F_INGRESS, ...), with the release each value was added in
 //   src/Nbpf.Kernel/SkBuffContext.g.cs             the scalar fields of struct __sk_buff, a traffic control program's context, with offsets and releases
 //
@@ -132,9 +133,22 @@ programs.AppendLine("}");
 var flagGroups = new List<FlagEnum>();           // one per distinct enum, in header order
 var flagFirstSeen = new Dictionary<string, (int Major, int Minor)>();
 // A flag was a `#define` before it was an enum member (BPF_ANY is from Linux 3.18, an enum member from 5.7), so the release is the first that defines the name either way.
-var flagNames = ReadHelperEnums(File.ReadAllText(releases[^1].Path), helpers.Values.Select(h => h.Name).ToHashSet()).SelectMany(e => e.Members.Select(m => m.Name)).ToHashSet();
+var newestText = File.ReadAllText(releases[^1].Path);
+// The enums that belong to no helper: found by their C name or by the comment above them. Each is (C# name, what it is, the enum, [Flags] or not, the integer it is).
+var standalone = new List<(string Name, string Summary, FlagEnum Enum, bool Flags, string Underlying)>();
+var xdpAction = ReadNamedEnum(newestText, "xdp_action");
+if (xdpAction is null)
+    return Fail("no `enum xdp_action` in " + releases[^1].Tag);
+standalone.Add(("XdpAction", "What an XDP program returns (<c>enum xdp_action</c>): what the kernel does with the packet.", xdpAction, false, "int"));
+var mapCreate = ReadCommentedEnum(newestText, "flags for BPF_MAP_CREATE command");
+if (mapCreate is null)
+    return Fail("no enum under the comment `flags for BPF_MAP_CREATE command` in " + releases[^1].Tag);
+standalone.Add(("MapCreateFlags", "What a map is created with (the kernel's <c>BPF_F_NO_PREALLOC</c> and the rest of the flags of <c>BPF_MAP_CREATE</c>); a program asks for them with <c>[MapFlags]</c> on the map.", mapCreate, true, "uint"));
+
+var flagNames = ReadHelperEnums(newestText, helpers.Values.Select(h => h.Name).ToHashSet()).SelectMany(e => e.Members.Select(m => m.Name))
+    .Concat(standalone.SelectMany(s => s.Enum.Members.Select(m => m.Name))).ToHashSet();
 foreach (var release in releases)
-    foreach (Match d in Regex.Matches(File.ReadAllText(release.Path), @"^(?:#define\s+|\s*)(?<n>(?:BPF|BTF)_[A-Z0-9_]+)\b(?=\s*(?:=|,|\s|$))", RegexOptions.Multiline))
+    foreach (Match d in Regex.Matches(File.ReadAllText(release.Path), @"^(?:#define\s+|\s*)(?<n>(?:BPF|BTF|XDP)_[A-Z0-9_]+)\b(?=\s*(?:=|,|\s|$))", RegexOptions.Multiline))
         if (flagNames.Contains(d.Groups["n"].Value))
             flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
 // A header names the helpers an enum is for, and names fewer of them over time (clone_redirect's flags became "bpf_redirect and bpf_redirect_map's"):
@@ -278,6 +292,15 @@ skBuff.AppendLine("}");
 
 // Spellings the rules cannot find: words the kernel runs together, and a type named for the helper where the API names it for what it does.
 var spelledMembers = new Dictionary<string, string> { ["BPF_NOEXIST"] = "NoExist", ["BPF_F_LOCK"] = "Lock" };
+// What the headers do not say about a value, in words, for the members whose meaning is a convention rather than something in the enum.
+var memberDocs = new Dictionary<string, string>
+{
+    ["XDP_ABORTED"] = "Something went wrong: the packet is dropped, and the <c>xdp:xdp_exception</c> tracepoint fires.",
+    ["XDP_DROP"] = "Drop the packet, at the driver, before the kernel has spent anything on it.",
+    ["XDP_PASS"] = "Let the packet go on into the kernel's network stack.",
+    ["XDP_TX"] = "Send the packet back out of the interface it came in on.",
+    ["XDP_REDIRECT"] = "Send the packet somewhere else: where <c>Bpf.Redirect</c> or <c>bpf_redirect_map</c> said.",
+};
 // The enums of the flags, one file.
 var usedFlagTypes = flagTypeOf.Values.Distinct().ToHashSet();
 var flagText = new StringBuilder();
@@ -300,10 +323,34 @@ foreach (var (name, e) in flagTypes.OrderBy(t => t.Value.Order))
     var underlying = underlyings[0];
     flagText.AppendLine();
     flagText.AppendLine($"/// <summary>The {e.Parameter} of {string.Join(", ", users)}: the kernel's {string.Join(", ", e.Members.Take(3).Select(m => $"<c>{m.Name}</c>"))}{(e.Members.Count > 3 ? ", ..." : "")}.</summary>");
-    if (e.Parameter == "flags")
-        flagText.AppendLine("[Flags]");
-    flagText.AppendLine($"public enum {name} : {underlying}");
-    flagText.AppendLine("{");
+    var problem = WriteEnum(flagText, name, e, underlying, e.Parameter == "flags");
+    if (problem is not null)
+        return Fail(problem);
+}
+
+// The enums that are no helper's, in a file of their own.
+var constantsText = new StringBuilder();
+constantsText.AppendLine("// <auto-generated>");
+constantsText.AppendLine($"// By eng/gen-helpers.cs from the kernel's include/uapi/linux/bpf.h ({releases[0].Tag} to {newest.Tag}). Do not edit; rerun the generator.");
+constantsText.AppendLine("// The kernel headers are GPL-2.0 WITH Linux-syscall-note.");
+constantsText.AppendLine("// </auto-generated>");
+constantsText.AppendLine("namespace Nbpf.Kernel;");
+foreach (var (name, summary, e, isFlags, underlying) in standalone)
+{
+    constantsText.AppendLine();
+    constantsText.AppendLine($"/// <summary>{summary}</summary>");
+    var problem = WriteEnum(constantsText, name, e, underlying, isFlags);
+    if (problem is not null)
+        return Fail(problem);
+}
+
+// One enum: its attributes, its members (named by the prefix they share, or by a spelling the generator was given), each with the kernel's name and the release that added it.
+string? WriteEnum(StringBuilder sb, string name, FlagEnum e, string underlying, bool isFlags)
+{
+    if (isFlags)
+        sb.AppendLine("[Flags]");
+    sb.AppendLine($"public enum {name} : {underlying}");
+    sb.AppendLine("{");
     var memberNames = new HashSet<string>();
     var strip = e.StripPrefix();
     foreach (var m in e.Members)
@@ -314,15 +361,17 @@ foreach (var (name, e) in flagTypes.OrderBy(t => t.Value.Order))
         if (member.Length == 0 || char.IsDigit(member[0]))
             member = "F" + member;
         if (!memberNames.Add(member))
-            return Fail($"{name}: {m.Name} would be named {member}, which another member has; name it in the generator");
+            return $"{name}: {m.Name} would be named {member}, which another member has; name it in the generator";
         var since = flagFirstSeen[m.Name];
         var literal = m.Value < 10 ? m.Value.ToString() : "0x" + m.Value.ToString("X");
-        flagText.AppendLine($"    /// <summary><c>{m.Name}</c> = {literal}, added in Linux {since.Major}.{since.Minor}.</summary>");
-        flagText.AppendLine($"    [KernelConstant(\"{m.Name}\")]");
-        flagText.AppendLine($"    {member} = {literal}{(underlying == "ulong" ? "UL" : "U")},");
+        var suffix = underlying switch { "ulong" => "UL", "uint" => "U", _ => "" };
+        sb.AppendLine($"    /// <summary><c>{m.Name}</c> = {literal}, added in Linux {since.Major}.{since.Minor}.{(memberDocs.TryGetValue(m.Name, out var doc) ? " " + doc : "")}</summary>");
+        sb.AppendLine($"    [KernelConstant(\"{m.Name}\")]");
+        sb.AppendLine($"    {member} = {literal}{suffix},");
     }
 
-    flagText.AppendLine("}");
+    sb.AppendLine("}");
+    return null;
 }
 
 var outputs = new (string Path, string Text)[]
@@ -332,6 +381,7 @@ var outputs = new (string Path, string Text)[]
     (Path.Combine(root, "src", "Nbpf.Kernel", "Bpf.g.cs"), stubs.ToString()),
     (Path.Combine(root, "src", "Nbpf.Kernel", "SkBuffContext.g.cs"), skBuff.ToString()),
     (Path.Combine(root, "src", "Nbpf.Kernel", "HelperFlags.g.cs"), flagText.ToString()),
+    (Path.Combine(root, "src", "Nbpf.Kernel", "KernelConstants.g.cs"), constantsText.ToString()),
 };
 
 if (check)
@@ -526,6 +576,43 @@ static ulong EvalConst(string expression, Dictionary<string, ulong> known)
     if (position != tokens.Count)
         throw new InvalidOperationException($"cannot read '{expression}'");
     return result;
+}
+
+/// <summary>`enum name { ... };` as a FlagEnum with no helpers.</summary>
+static FlagEnum? ReadNamedEnum(string header, string name)
+{
+    var m = Regex.Match(header, $@"^enum {name}\s*\{{(?<b>.*?)\n\}};", RegexOptions.Singleline | RegexOptions.Multiline);
+    return m.Success ? new FlagEnum(name, "value", [], EnumMembers(m.Groups["b"].Value), 0) : null;
+}
+
+/// <summary>The anonymous enum under a comment that contains <paramref name="comment"/>.</summary>
+static FlagEnum? ReadCommentedEnum(string header, string comment)
+{
+    foreach (Match m in Regex.Matches(header, @"/\*(?<c>(?:(?!\*/).)*?)\*/\s*\nenum\s*(?<name>\w*)\s*\{(?<b>.*?)\n\};", RegexOptions.Singleline))
+        if (Regex.Replace(m.Groups["c"].Value, @"\s*\n\s*\*?\s*", " ").Contains(comment, StringComparison.OrdinalIgnoreCase))
+            return new FlagEnum(m.Groups["name"].Value, "flags", [], EnumMembers(m.Groups["b"].Value), 0);
+    return null;
+}
+
+/// <summary>The members of an enum body, with values: explicit ones (C constant expressions), or the next integer.</summary>
+static List<(string Name, ulong Value)> EnumMembers(string body)
+{
+    var members = new List<(string Name, ulong Value)>();
+    var known = new Dictionary<string, ulong>();
+    ulong next = 0;
+    foreach (var raw in body.Split('\n'))
+    {
+        var line = Regex.Replace(Regex.Replace(raw, @"/\*.*?\*/", ""), @"//.*$", "").Trim();
+        var member = Regex.Match(line, @"^(?<n>[A-Z][A-Z0-9_]*)\s*(?:=\s*(?<v>[^,]+?))?\s*,?$");
+        if (!member.Success)
+            continue;
+        var value = member.Groups["v"].Success ? EvalConst(member.Groups["v"].Value, known) : next;
+        known[member.Groups["n"].Value] = value;
+        members.Add((member.Groups["n"].Value, value));
+        next = value + 1;
+    }
+
+    return members;
 }
 
 static string Quote(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";

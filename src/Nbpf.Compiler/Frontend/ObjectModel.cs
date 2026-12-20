@@ -57,6 +57,9 @@ public sealed class MapInfo(ClrField field, MapKind kind, TypeSig key, TypeSig v
     public TypeSig Key { get; } = key;
     public TypeSig Value { get; } = value;
     public int MaxEntries { get; } = maxEntries;
+
+    /// <summary>The flags the map is created with (<c>map_flags</c>): what <c>[MapFlags]</c> says, and what its type needs (a trie's <c>BPF_F_NO_PREALLOC</c>).</summary>
+    public uint Flags { get; internal set; }
 }
 
 /// <summary>A static field that is global data: <c>.rodata</c> when <c>readonly</c>, else <c>.data</c> or <c>.bss</c> (M11).</summary>
@@ -164,6 +167,12 @@ public static class ObjectModelReader
                     TypeSig u32 = new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32);
                     model.Maps.Add(new MapInfo(field, field.FieldType is NamedSig { FullName: "Nbpf.Kernel.RingBuffer" } ? MapKind.RingBuffer : MapKind.ProgramArray, u32, u32, entries));
                 }
+
+                // The creation flags the program asked for; a trie is refused by the kernel without BPF_F_NO_PREALLOC, so it has it whether the program said so or not.
+                var flagsAttribute = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MapFlagsAttribute");
+                var flags = flagsAttribute is { FixedArguments.Length: 1 } ? Convert.ToUInt32(flagsAttribute.FixedArguments[0].Value) : 0u;
+                var added = model.Maps[^1];
+                added.Flags = added.Kind == MapKind.LpmTrie ? flags | 1u : flags;
 
                 continue;
             }

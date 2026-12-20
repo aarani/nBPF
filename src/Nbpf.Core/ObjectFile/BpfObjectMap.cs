@@ -18,8 +18,12 @@ public sealed class BpfObjectMap
     public uint MaxEntries { get; }
     public BpfMapHandle Handle { get; }
 
+    /// <summary>The flags the map was created with (<c>BPF_F_NO_PREALLOC</c> and the rest: the kernel's <c>map_flags</c>), as the object asked for them.</summary>
+    public uint Flags { get; }
+
     internal BpfObjectMap(in BpfMapSpec spec, BpfMapHandle handle)
     {
+        Flags = (uint)spec.Flags;
         Name = spec.Name;
         Type = spec.Type;
         KeySize = spec.KeySize;
