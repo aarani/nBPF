@@ -73,11 +73,12 @@ public sealed class ClrType
     /// <summary>The base class, or null for interfaces and <c>&lt;Module&gt;</c>.</summary>
     public TypeSig? BaseType => Definition.BaseType.IsNil ? null : Assembly.Signatures.ResolveType(Definition.BaseType);
 
-    public IReadOnlyList<ClrField> Fields => _fields ??=
-        Definition.GetFields().Select(h => new ClrField(this, h)).ToList();
+    // LazyInitializer, not ??=: a model shared by parallel readers must hand every one of them the same list, not each its own copy.
+    public IReadOnlyList<ClrField> Fields => LazyInitializer.EnsureInitialized(ref _fields,
+        () => Definition.GetFields().Select(h => new ClrField(this, h)).ToList());
 
-    public IReadOnlyList<ClrMethod> Methods => _methods ??=
-        Definition.GetMethods().Select(h => new ClrMethod(this, h)).ToList();
+    public IReadOnlyList<ClrMethod> Methods => LazyInitializer.EnsureInitialized(ref _methods,
+        () => Definition.GetMethods().Select(h => new ClrMethod(this, h)).ToList());
 
     public ImmutableArray<ClrAttribute> CustomAttributes =>
         _attributes ??= ClrAttribute.Read(Assembly, Definition.GetCustomAttributes());

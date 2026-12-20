@@ -95,7 +95,7 @@ public sealed class LoadedAssembly : IDisposable
 
     /// <summary>Every type the assembly defines, in metadata order, nested types included.</summary>
     public IReadOnlyList<ClrType> Types =>
-        _types ??= Metadata.TypeDefinitions.Select(h => new ClrType(this, h)).ToList();
+        LazyInitializer.EnsureInitialized(ref _types, () => Metadata.TypeDefinitions.Select(h => new ClrType(this, h)).ToList());
 
     /// <summary>The type with this handle.</summary>
     public ClrType GetType(TypeDefinitionHandle handle) =>
@@ -142,25 +142,41 @@ public sealed class LoadedAssembly : IDisposable
 /// </summary>
 public sealed class AssemblySet : IDisposable
 {
+    // One set is shared by everything that reads the same assemblies (the compiler's tests run their classes in parallel over one), so every
+    // access to its dictionary and list is under this lock. It is reentrant: opening an assembly can look up the ones it references.
+    private readonly object _lock = new();
     private readonly List<string> _searchDirectories = [];
     private readonly Dictionary<string, LoadedAssembly?> _byName = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Adds a directory in which referenced assemblies (<c>Name.dll</c>) are looked for.</summary>
-    public void AddSearchDirectory(string directory) => _searchDirectories.Add(directory);
+    public void AddSearchDirectory(string directory)
+    {
+        lock (_lock)
+            _searchDirectories.Add(directory);
+    }
 
     /// <summary>Opens the assembly to compile and registers it under its own name.</summary>
     public LoadedAssembly Open(string path)
     {
         path = System.IO.Path.GetFullPath(path);
-        var assembly = LoadedAssembly.Open(path, this);
-        _byName[assembly.Name] = assembly;
-        if (System.IO.Path.GetDirectoryName(path) is { } directory && !_searchDirectories.Contains(directory))
-            _searchDirectories.Add(directory);
-        return assembly;
+        lock (_lock)
+        {
+            var assembly = LoadedAssembly.Open(path, this);
+            _byName[assembly.Name] = assembly;
+            if (System.IO.Path.GetDirectoryName(path) is { } directory && !_searchDirectories.Contains(directory))
+                _searchDirectories.Add(directory);
+            return assembly;
+        }
     }
 
     /// <summary>The loaded assembly of that simple name, loading it from the search directories on first use; null if it isn't there.</summary>
     public LoadedAssembly? Find(string name)
+    {
+        lock (_lock)
+            return FindLocked(name);
+    }
+
+    private LoadedAssembly? FindLocked(string name)
     {
         if (_byName.TryGetValue(name, out var cached))
             return cached;
@@ -191,8 +207,11 @@ public sealed class AssemblySet : IDisposable
 
     public void Dispose()
     {
-        foreach (var assembly in _byName.Values.Where(a => a is not null).Distinct())
-            assembly!.Dispose();
-        _byName.Clear();
+        lock (_lock)
+        {
+            foreach (var assembly in _byName.Values.Where(a => a is not null).Distinct())
+                assembly!.Dispose();
+            _byName.Clear();
+        }
     }
 }
