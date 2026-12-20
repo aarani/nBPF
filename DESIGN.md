@@ -72,7 +72,7 @@ loader), Linux 5.15+ (programs compiled from C#, planned).
   - [6.0 Why this framing](#60-why-this-framing)
   - [6.1 P1 — Skeleton from `.bpf.o`](#61-p1--skeleton-from-bpfo)
   - [6.2 P2 — The attach surface](#62-p2--the-attach-surface)
-  - [6.3 P3 — Kernel types, demand-driven](#63-p3--kernel-types-demand-driven)
+  - [6.3 P3 — Kernel types: all of them, trimmed from output](#63-p3--kernel-types-all-of-them-trimmed-from-output)
   - [6.4 P4 — The verifier as a design-time oracle](#64-p4--the-verifier-as-a-design-time-oracle)
   - [6.5 The design-time connection problem](#65-the-design-time-connection-problem)
   - [6.6 Generator engineering constraints](#66-generator-engineering-constraints)
@@ -97,6 +97,14 @@ loader), Linux 5.15+ (programs compiled from C#, planned).
   BPF programs embedded, running in a distroless container.
 - **CO-RE by default.** One build artifact runs unmodified across kernel versions
   and distro configs.
+- **Nothing is copied from the kernel by hand.** Every struct, enum, flag, helper, program
+  type and map type a program needs is generated from pinned kernel headers and BTF. Generated code
+  carries the kernel's own documentation and license, and a compiled object or host binary holds
+  only what its program touched ([§6.3](#63-p3--kernel-types-all-of-them-trimmed-from-output)).
+  A surface that is only partly there is a gap to close, not a limit of the design.
+- **PascalCase everywhere.** Every generated name is PascalCase, kernel types and fields included
+  (`task_struct` is `TaskStruct`, `skc_dport` is `SkcDport`), however the kernel spells it
+  ([§6.3](#63-p3--kernel-types-all-of-them-trimmed-from-output)).
 - **No stringly-typed API.** Map names, program names, tracepoint names, and event
   struct layouts are all compile-time entities derived from BTF.
 - **Errors move left.** Verifier rejections should surface as IDE squiggles, not as
@@ -606,7 +614,7 @@ produce hundreds of megabytes of source and make the IDE unusable.
 Two techniques partially recover it, and both are load-bearing in this design:
 
 1. **Demand-driven syntactic scanning.** A generator can walk the user's syntax trees
-   looking for `Vmlinux.task_struct` *before binding to anything* — it is just a
+   looking for `Vmlinux.TaskStruct` *before binding to anything* — it is just a
    `MemberAccessExpressionSyntax` on an identifier. Generate only what is referenced,
    plus a controlled closure. This is the standard approximation of laziness and it
    works well.
@@ -666,30 +674,56 @@ and located exactly where users make typos.
 It is also where **demand-driven generation is mandatory** — there are ~50k kprobe
 targets. Emit only the ones whose member-access expressions actually appear in source.
 
-### 6.3 P3 — Kernel types, demand-driven
+### 6.3 P3 — Kernel types: all of them, trimmed from output
 
-`Vmlinux.task_struct`, `Vmlinux.xdp_md`, `Vmlinux.__sk_buff`.
+`Vmlinux.TaskStruct`, `Vmlinux.XdpMd`, `Vmlinux.SkBuff`.
 
-Syntactic scan for `Vmlinux.*` accesses; generate the transitive closure with
-**pointer fields cut off** — a `struct task_struct *parent` becomes
-`KPtr<task_struct>`, and `task_struct` is materialized only if separately referenced.
+**The rule: everything is there, and nothing unused ships.** A user never copies a struct, an enum
+or a flag out of a kernel header. Generated code carries the kernel's documentation comments where
+the source has them, and an SPDX license line. A compiled `.bpf.o` holds only the BTF of the types
+its program touched, as clang's output does, and a host binary holds only the types its code names.
 
-That single rule collapses the closure from thousands of types to a handful. It is the
-difference between this surface being viable and not.
+**Names are PascalCase, always,** whatever the kernel calls them. The rule is mechanical so nobody has
+to guess a name: split on underscores and on lower-to-upper changes, drop leading underscores, upper-case
+the first letter of each part, keep an all-caps acronym of two or three letters (`Ip`, `Tcp`) as written in
+the kernel's lower case (`tcp_sock` is `TcpSock`). Enum members drop the prefix they all share, as
+`XdpAction.Pass` already does for `XDP_PASS`. Two names that collapse to the same result get the kernel's
+member index appended to the later one, deterministically, and the generated attribute still carries the
+real kernel name, which is what relocations and BTF matching use. Helpers were already PascalCase.
 
-For something closer to true erasure: make the provided type an empty
-`readonly ref struct` and put every field on generated **extension members** (C# 14
-extension blocks), so the metadata cost is one near-empty type plus only the accessors
-actually touched.
+Two groups, handled differently because their sizes differ by three orders of magnitude:
+
+- **The UAPI surface** (context structs such as `xdp_md` and `__sk_buff`, enums, flags like
+  `BPF_F_*`, program, map and attach type ids, helper signatures). It is small and stable, comes
+  from the pinned `bpf.h` and the other UAPI headers, and ships in the main package. The headers'
+  own comments become the XML docs, which is what IntelliSense then shows.
+- **Kernel-internal types** (the roughly 100k types in vmlinux BTF). They come from the pinned BTF.
+  Following a pointer to one goes through `KPtr<T>`'s accessors
+  ([COMPILER.md, decision 9](COMPILER.md#kernel-pointers-decision-9)), so a type costs one near-empty
+  marker plus one extension member per field, and nothing is laid out in C# unless host code asks for
+  a copy. BTF carries names and types but no comments, so these fields have no documentation unless
+  a later step reads the kernel source for kernel-doc text.
+
+**How the internal types ship.** Pre-generated, in assemblies split by subsystem (core, net, fs,
+sched and so on), so a project references only the ones it uses and typing `task.` lists every
+field. This is the choice that meets "everything is there"; it has one unknown, the package size,
+which has to be measured before it is committed to. If it is too large, the fallback is the
+demand-driven form the earlier text of this section used: a syntactic scan for `Vmlinux.*`,
+generating the transitive closure with pointer fields cut off (a `struct task_struct *parent`
+becomes `KPtr<TaskStruct>`, materialized only if separately referenced). That fallback costs
+completion for fields the program has not yet used, so it is the second choice.
+
+For the value structs host code can copy, `LayoutKind.Explicit` with `[FieldOffset]` taken from BTF
+([§5.1](#51-structs-generated-from-btf-never-hand-written)) still applies, and the pointer-cut rule
+keeps their closure small.
 
 **Compiled C# programs use these types too** ([§11.1](#111-parallel-track-compiling-c-to-bpf)),
-which is why P3 is phase 5. That adds a requirement the two ideas above don't meet:
-inside a BPF program a kernel pointer must be followable (a CO-RE-relocated load, or
-a direct load from a BTF pointer in fentry), while `KPtr<T>` is deliberately not
-dereferenceable and a `ref struct` can't be pointed to. That is settled
-([COMPILER.md, decision 9](COMPILER.md#kernel-pointers-decision-9)): `KPtr<T>` stays a read-only handle,
-fields are read through generated accessors that the compiler lowers to CO-RE loads, and the generated
-`T` is a value struct emitted only when host code asks for a copy.
+which is why P3 is phase 5. Inside a BPF program a kernel pointer must be followable (a
+CO-RE-relocated load, or a direct load from a BTF pointer in fentry), while `KPtr<T>` is
+deliberately not dereferenceable and a `ref struct` can't be pointed to. That is settled
+([COMPILER.md, decision 9](COMPILER.md#kernel-pointers-decision-9)): `KPtr<T>` stays a read-only
+handle, fields are read through generated accessors that the compiler lowers to CO-RE loads, and the
+generated `T` is a value struct emitted only when host code asks for a copy.
 
 ### 6.4 P4 — The verifier as a design-time oracle
 
@@ -947,7 +981,7 @@ use — **resist the temptation to start there.**
 | **2** | CO-RE field relos, vmlinux BTF, feature probes | Same binary runs on 5.4 and 6.8 unmodified | ✅ done — the suite passes on booted 6.8.12 (Apple `container`) and 5.4.302 (QEMU in CI); the attachment-dependent probes move to phase 3 |
 | **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | ✅ done. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, through `PROG_TEST_RUN`, and in native mode on a veth pair, which meets the exit criterion. Tracepoints, kprobes and uprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. Every cgroup hook 5.4 has (cgroup_skb, sock, sock_addr, device, sysctl) attaches by cgroup bpf_link (5.7+) or `BPF_PROG_ATTACH`. tc attaches by TCX (6.6+) or netlink clsact + cls_bpf. fentry/fexit load against kernel BTF and attach by `BPF_RAW_TRACEPOINT_OPEN` (5.5+). Deferred: the attach feature probes and XDP on a physical NIC |
 | **4** | **P1** skeleton generator + MSBuild + templates | The [§3](#3-target-ux) snippet is the complete program | — |
-| **5** | **P3** kernel types + `PROG_TEST_RUN` contexts | `Vmlinux.xdp_md` test input; closure stays under 50 types; the compiler track's CO-RE (M10) uses the same types | — |
+| **5** | **P3** kernel types + `PROG_TEST_RUN` contexts | `Vmlinux.XdpMd` test input; the whole UAPI surface is generated with docs and license; the internal-type package size is measured and the shipping form chosen; the compiler track's CO-RE (M10) uses the same types | — |
 | **6** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |
 | **7** | **P2** attach surface, demand-driven | Typo'd tracepoint name is a compile error | — |
 | **8** | NativeAOT, perf hardening, BTFHub matrix, benchmarks | Single static binary; ringbuf throughput within 15% of `cilium/ebpf` | — |
@@ -999,7 +1033,7 @@ verifier errors reported at the C# line.
   fields, lookups that must be checked with `IsNull`, a bounds-checked packet
   cursor with raw pointers as an `unsafe` escape hatch, `Bpf.*` helpers and
   `Atomic.*` operations ([COMPILER.md §4](COMPILER.md#4-assemblies) has samples).
-  Kernel types come from P3 ([§6.3](#63-p3--kernel-types-demand-driven)), which
+  Kernel types come from P3 ([§6.3](#63-p3--kernel-types-all-of-them-trimmed-from-output)), which
   is why P3 is phase 5. Emitted code defaults to ISA v3.
 - **Out by decision:** optimization passes and heap abstractions (`new`,
   `Dictionary`, `bpf_obj_new`). The IR must not preclude either.
@@ -1084,7 +1118,7 @@ hundred lines and gets you erased types, real laziness, and the full vmlinux uni
 no metadata cost — the thing C# cannot do.
 
 If the team has any F# tolerance, it is the better front end for
-[P3](#63-p3--kernel-types-demand-driven) specifically.
+[P3](#63-p3--kernel-types-all-of-them-trimmed-from-output) specifically.
 
 ---
 

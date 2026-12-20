@@ -61,8 +61,10 @@ a generic .NET-to-BPF translator (this is a restricted subset, by design).
 | 5 | Target frameworks | **net10.0** for both `Nbpf.Kernel` and `Nbpf.Compiler`, so the compiler can reference `Nbpf.Core` directly |
 | 6 | Build host | **`dotnet build` only.** Visual Studio's .NET Framework MSBuild is not supported, so nothing needs netstandard2.0. The build target runs the compiler as its own process rather than as an in-process task, because MSBuild's reused nodes keep task assemblies loaded and locked while the compiler itself is being developed (settled at M13: it stays a process) |
 | 7 | Kernel verify | The optional verify step runs **locally too**, through the existing container/QEMU harness (`eng/test-linux.sh`, `CONTAINER_KERNEL`), not only in CI |
-| 8 | Kernel types | Generated from the repository's pinned BTF by DESIGN.md's P3 generator (`Vmlinux.*`), not hand-declared. P3 moves up to DESIGN phase 5 so it lands before M10 |
+| 8 | Kernel types | All of them, generated from the repository's pinned BTF by DESIGN.md's P3 generator (`Vmlinux.*`), not hand-declared. P3 moves up to DESIGN phase 5 so it lands before M10 |
 | 9 | Kernel pointers | **`KPtr<T>`, a read-only handle that is followed through generated accessors, never dereferenced.** One generated type serves host code and BPF programs; the compiler turns accessor calls into CO-RE loads. See "Kernel pointers (decision 9)" |
+| 10 | Nothing is copied by hand | Every struct, enum, flag, helper, kfunc, program type, map type and context a program needs is **generated from pinned kernel headers and BTF**, with the headers' documentation and an SPDX license line, and is **trimmed from outputs**: an object holds only the BTF its program touched. A partly-there surface is a gap to close, listed in §14 "Surface completeness" |
+| 11 | PascalCase everywhere | Every generated name is PascalCase, kernel types and fields included (`task_struct` is `TaskStruct`, `skc_dport` is `SkcDport`, `__sk_common` is `SkCommon`). The rule is mechanical and written in DESIGN.md §6.3; collisions get the kernel's member index appended; attributes keep the real kernel names |
 
 Consequence of decision 4: compiled-program tests cannot run on the existing
 5.4 QEMU job, since it would reject them. CI needs a 5.15 kernel built the same
@@ -98,13 +100,14 @@ loader suite unchanged. README and DESIGN must state that the two floors differ.
 - **`.rodata` config is a `static readonly` field with an initializer,** set by
   the host before load (M11). This is the one static-constructor shape the
   compiler recognizes, and only for constants.
-- **Kernel types are generated, not hand-written:** `Vmlinux.sock` and the like,
-  from the pinned BTF by P3 (decision 8). Each field access emits a CO-RE
+- **Kernel types are generated, not hand-written, and all of them are there:** `Vmlinux.Sock` and the like,
+  from the pinned BTF by P3 (decisions 8, 10 and 11). Each field access emits a CO-RE
   relocation (M10), so the offsets in the generated struct are only defaults.
 - **Helpers are `Bpf.*`** (`Bpf.KtimeGetNs()`, `Bpf.GetCurrentPidTgid()`),
   PascalCase versions of the kernel names, generated (M7) from the kernel's own headers, with the release
   that added each one. Only helpers whose arguments and result are plain integers have a stub so far (20 of
-  211); the ones that take a map, a buffer or a kernel object arrive with the types that describe them.
+  211). That is a gap, not a design limit (decision 10): the rest follow in the order set out in §14,
+  with argument kinds read from the helper prototypes.
 - **Atomics are `Atomic.*`,** not `Interlocked`. `Atomic.Add` returns nothing, so
   it emits a plain atomic add; `Atomic.FetchAdd` returns the old value.
 
@@ -137,9 +140,9 @@ And fentry with generated kernel types:
 
 ```csharp
 [Fentry("tcp_v4_connect")]
-static int OnConnect(KPtr<Vmlinux.sock> sk)         // kernel BTF pointer
+static int OnConnect(KPtr<Vmlinux.Sock> sk)         // kernel BTF pointer
 {
-    ushort port = sk.Common.Dport;                  // CO-RE relocation
+    ushort port = sk.SkCommon.SkcDport;             // CO-RE relocation
     return 0;
 }
 ```
@@ -152,7 +155,7 @@ unchanged from above). The second sample shows how a kernel pointer is spelled, 
 **The problem.** A BPF program has to follow kernel pointers, while DESIGN.md §6.3 made `KPtr<T>`
 deliberately not dereferenceable and noted that a `ref struct` cannot be pointed to. One generated
 type has to serve host code (a struct copied out of `PROG_TEST_RUN` input or a ring buffer event) and
-BPF code (a field read through a live kernel address). Unsafe pointers (`Vmlinux.sock*`) were rejected:
+BPF code (a field read through a live kernel address). Unsafe pointers (`Vmlinux.Sock*`) were rejected:
 they allow arithmetic and casts, they need `unsafe` everywhere, and nothing then marks a read as a
 kernel read.
 
@@ -162,13 +165,15 @@ kernel read.
    It has no arithmetic, no casts and no write access. The compiler lowers it to a scalar tagged as a
    kernel pointer of a known BTF type.
 2. **Fields are read through generated accessors on `KPtr<T>`**, C# 14 extension members, so the
-   metadata cost is one accessor per field the program touches (demand-driven, as §6.3 wants):
-   `sk.Common.Dport`, `task.Pid`. A scalar field's accessor returns the value. A pointer field's returns
+   metadata cost is one accessor per field the program touches (every field has one, and the compiler emits only the ones a program uses):
+   `sk.SkCommon.SkcDport`, `task.Pid`. A scalar field's accessor returns the value. A pointer field's returns
    a `KPtr<U>`. An embedded struct's returns a `KPtr<U>` at the member's address, which is how
-   `&sk->__sk_common` works in C, so chains compose. Each accessor carries
-   `[KernelField("sock", "__sk_common.skc_dport")]`, naming the struct and the member path by name.
+   `&sk->__sk_common` works in C, so chains compose (`sk.SkCommon.SkcDport`). Each accessor carries
+   `[KernelField("sock", "__sk_common.skc_dport")]`, naming the struct and the member path by the kernel's own
+   names. The C# names are PascalCase (decision 11); the attribute keeps the kernel's spelling because that is what
+   BTF and the relocation use.
 3. **The generated `T` is a plain value struct, emitted only on demand.** Host code that wants a copy of
-   `Vmlinux.xdp_md` gets one, with the pinned layout as `StructLayout`. A BPF program never holds a `T`,
+   `Vmlinux.XdpMd` gets one, with the pinned layout as `StructLayout`. A BPF program never holds a `T`,
    only a `KPtr<T>`, so `T` can be an empty marker when only BPF code uses it.
 
 **How the compiler lowers an accessor.** It recognizes the call by its attribute, resolves the member
@@ -200,9 +205,10 @@ invariant) and refuses a mismatch, so the member indices in the relocation canno
 
 **First step: a tracer bullet.** Before the generator exists, M10 starts with one hand-written
 accessor, `task.Pid` on `task_struct`, compiled end to end and loaded on 5.15 and 6.8 from the same
-object, with the relocation checked against what clang emits for the same C. The generated surface and the
-`Nbpf.SourceGen` incremental generator (P3) follow once that shape works. The first generator is a
-file-based script, like `eng/gen-helpers.cs`, producing checked-in output for the fixtures.
+object, with the relocation checked against what clang emits for the same C. The generator (P3) follows once
+that shape works. It starts as a file-based script, like `eng/gen-helpers.cs`, and generates all the types, not
+only the fixtures' (decision 10). How the internal types ship (subsystem assemblies, or demand-driven
+generation as the fallback) is decided from a measured package size, per DESIGN.md §6.3.
 
 ### What M0 settled
 
@@ -967,5 +973,21 @@ Still to do, as work lands:
 
 - The 5.15 CI kernel is built and runs the tests (M6). Whether Apple's `container` can run it locally is
   untested, so `container-kernel.yml` does not build it and 5.15 runs only in CI.
+- **Surface completeness (decision 10).** The compiler reaches only part of what the kernel defines today.
+  In the order I would close the gaps:
+  - **Helpers:** 191 of 211 have no `Bpf.*` stub. Stack-buffer helpers first (`get_current_comm`, `csum_diff`,
+    `skb_load_bytes`, `perf_event_output`), then ones that take a map (`redirect_map`), then the rest, including those
+    that take kernel pointers once `KPtr` exists. Argument kinds come from the helper prototypes, with a small curated
+    table where the header says only `void *`.
+  - **Program types:** only XDP has an attribute and context. Each of the others gets both, generated from the UAPI
+    headers, along with its allowed return values.
+  - **Constants, flags and enums:** `BPF_F_*`, `XDP_*`, `TC_ACT_*` and the like as typed enums and constants, so
+    no program writes a magic number.
+  - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one.
+  - **Kernel-internal types and kfuncs:** P3 with the shipping form measured first (DESIGN.md §6.3); kfuncs from
+    the kernel BTF's `bpf_kfunc` tags.
+  - **Docs and license:** XML docs from the headers' comments and an SPDX line on every generated file. Whether
+    the headers' GPL-2.0 text sits comfortably in this repository's license is a decision still to make.
+  - **Tests:** every generated item has documentation, and an object contains only the BTF its program touched.
 - How P3's generated types serve both sides: settled, see "Kernel pointers (decision 9)". What is open is
   M10's tracer bullet (`task.Pid`), which tests whether accessor-call lowering reads well in practice.
