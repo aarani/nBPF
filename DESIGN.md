@@ -709,17 +709,18 @@ Two groups, handled differently because their sizes differ by three orders of ma
 **How the internal types ship** (decided): everything, pre-generated, split into packages named for what is in them. The core,
 `Nbpf.Kernel.Types`, has the marker type of every structure (`Vmlinux.TaskStruct`, so a pointer to any of them can be named) and the
 accessors of a curated list (`eng/vmlinux/roots.txt`: `task_struct` and what it embeds, `sk_buff`). The rest of the accessors are in
-`Nbpf.Kernel.Types.Net`, `.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, and alphabetical `.MiscAtoJ`-style packages
-for what the map does not know, so a project references only the packages whose structures it reads. BTF says nothing of subsystems, so which
+`Nbpf.Kernel.Types.Net`, `.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, `.Virt`, `.Arch`, and `.Misc` for what the map does not know, so a project references only the packages whose structures it reads. BTF says nothing of subsystems, so which
 package a structure is in is a guess from the first word of its name, in `eng/vmlinux/groups.txt`, kept by hand; `dotnet run eng/gen-vmlinux.cs --
 --where <struct>` says where one is. The packages are generated at build time from the pinned BTF (`eng/build-kernel-types.sh`), so the repository
 holds no more than the core's source, and the core's accessors are what the compiler's tests read. The demand-driven alternative this section used to
 describe (a scan for `Vmlinux.*`, generating the closure with pointer fields cut off) is not needed: compiling everything is cheap, as measured below.
 
-**Measured.** `eng/gen-vmlinux.cs --all` on the pinned BTF (Linux 6.18.64 built with this repository's own minimal config, 7,515 structures and
-unions) gives about 47,000 accessors: 14 MiB of C#, which compiles to a 10.5 MiB assembly in 11.5 s with a peak of 1.7 GB in the compiler.
-`task_struct` and what it embeds is 58 KiB. A distro kernel's BTF has several times the types, and none has been generated. BTF names no source
-file or subsystem, so "split by subsystem" has nothing to split on except guesses from names.
+**Measured** on the pinned BTF, Ubuntu 26.04's Linux 7.0.0-48-generic for x86_64 (`eng/fetch-ubuntu-btf.sh`; 11,861 structures and unions, a 7.0 MiB BTF):
+the core, `Nbpf.Kernel.Types`, is 0.6 MiB (a marker type for every structure and 394 accessors for the curated ones), and the other accessors are 12
+packages totalling 15.4 MiB, the largest `Misc` (4,933 structures, 27,281 accessors, 5.9 MiB) and `Drivers` (2.8 MiB), built one after another in about a minute.
+BTF names no source file or subsystem, so which package a structure is in is a guess from the first word of its name, and `Misc` is where the guesses give out.
+(The first measurement, on a 7,515-structure minimal-config BTF, was 10.5 MiB in one assembly in 11.5 s with a peak of 1.7 GB; that is the figure the next
+paragraph is about.)
 
 **What the first attempt cost, and why.** Put in one class (`Vmlinux`) the same accessors took about 2.5 minutes and, in the shared compiler server
 (`VBCSCompiler`), around 10 GB, which is more than a small development machine has. The implementation of an extension member is a static method of the

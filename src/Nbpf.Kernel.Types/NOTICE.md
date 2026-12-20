@@ -1,7 +1,7 @@
 # Nbpf.Kernel.Types
 
-Everything in this assembly that is generated (`Vmlinux.g.cs`) comes from the BTF of a Linux kernel (`eng/vmlinux/`, built from
-Linux 6.18.64): the names of kernel structures and their fields, their sizes and their offsets. The Linux kernel is licensed
+Everything in this assembly that is generated (`Vmlinux.g.cs`) comes from the BTF of Ubuntu 26.04's Linux 7.0.0-48-generic for x86_64
+(`eng/vmlinux/`, cut out of Ubuntu's kernel package by `eng/fetch-ubuntu-btf.sh`): the names of kernel structures and their fields, their sizes and their offsets. The Linux kernel is licensed
 GPL-2.0, and these files are `SPDX-License-Identifier: GPL-2.0-only`, which is also the license of the whole repository (see
 `LICENSE` and `REUSE.toml`).
 

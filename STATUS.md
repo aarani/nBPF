@@ -82,6 +82,7 @@ eng/fetch-uapi.sh      Downloads the kernel's bpf.h at every release (the helper
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
 eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
 eng/build-kernel-types.sh  Builds the group packages (Nbpf.Kernel.Types.Net, ...) from it
+eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF (Ubuntu's kernel package, verified by apt and a pinned hash) to eng/vmlinux/
 eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
 eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
 eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots eight of them
@@ -741,7 +742,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   (`Vmlinux.CurrentTask().Pid`), compiled to `bpf_probe_read_kernel` with a CO-RE relocation the loader resolves. Only
   `task_struct` and the structures it embeds have generated accessors (about 340: integers, enums, bit-fields, pointers, embedded
   structures, arrays read by index) from a pinned kernel BTF by `eng/gen-vmlinux.cs`, which handles every structure in the BTF (the whole
-  kernel compiles); only a few are checked in. BTF-pointer direct loads (fentry) and context field reads are not done. The pinned BTF is arm64.
+  kernel compiles); only a few are checked in. BTF-pointer direct loads (fentry) and context field reads are not done. The pinned BTF is Ubuntu 26.04's 7.0.0-48-generic for x86_64.
   See COMPILER.md, "Kernel pointers (decision 9)".
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
