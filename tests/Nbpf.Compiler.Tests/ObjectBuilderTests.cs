@@ -293,4 +293,27 @@ public class ObjectBuilderTests
         Assert.Equal(2, Cli.Run(["obj", "a.dll", "--bogus"], new StringWriter(), new StringWriter()));
         Assert.Equal(1, Cli.Run(["obj", Path.Combine(AppContext.BaseDirectory, "missing.dll")], new StringWriter(), new StringWriter()));
     }
+
+    [Fact]
+    public void The_obj_command_lists_what_it_wrote_for_a_build_to_track()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "nbpf-list-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var list = Path.Combine(directory, "sub", "objects.txt");
+            Assert.Equal(0, Cli.Run(["obj", IlCorpus.FixturesPath, "--out", directory, "--list", list, "--type", "XdpDrop"], new StringWriter(), new StringWriter()));
+
+            Assert.Equal([Path.Combine(directory, "XdpDrop.bpf.o")], File.ReadAllLines(list));
+
+            // A refused build writes no list: the one from the last good build stays what it was.
+            File.Delete(list);
+            Assert.Equal(1, Cli.Run(["obj", typeof(Nbpf.Compiler.NegativeFixtures.NullChecks).Assembly.Location, "--out", directory, "--list", list, "--type", "NullChecks"], new StringWriter(), new StringWriter()));
+            Assert.False(File.Exists(list));
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
 }

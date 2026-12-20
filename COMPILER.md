@@ -9,7 +9,7 @@ objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: kfuncs 
 not, and the 5.15 program-type data waits for a CI run; M8 (subprograms and tail calls) is done on 6.8 and 6.18, with
 the 5.15 run waiting for CI; M9 (bounded loops) is done on 6.8 and 6.18, also waiting for the 5.15 run; M10 (CO-RE) is waiting for the
 kernel-types design, and M11 (events and host-set constants) and M12 (verifier refusals at the C# line) are done on 6.8 and 6.18,
-waiting for 5.15; M13 onward not started. Written after phase 3 of the
+waiting for 5.15; M13 (MSBuild integration) is done on the host and on 6.8 and 6.18; M14 not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -59,7 +59,7 @@ a generic .NET-to-BPF translator (this is a restricted subset, by design).
 | 3 | Authoring names | Idiomatic C#: `[Xdp]`, `[Tracepoint("sched", "sched_switch")]`, typed map classes (`ArrayMap<K,V>`) |
 | 4 | Minimum kernel for compiled programs | **5.15** (the runtime loader still supports 5.4) |
 | 5 | Target frameworks | **net10.0** for both `Nbpf.Kernel` and `Nbpf.Compiler`, so the compiler can reference `Nbpf.Core` directly |
-| 6 | Build host | **`dotnet build` only.** Visual Studio's .NET Framework MSBuild is not supported, so nothing needs netstandard2.0. The build target runs the compiler as its own process rather than as an in-process task, because MSBuild's reused nodes keep task assemblies loaded and locked while the compiler itself is being developed (final call at M13) |
+| 6 | Build host | **`dotnet build` only.** Visual Studio's .NET Framework MSBuild is not supported, so nothing needs netstandard2.0. The build target runs the compiler as its own process rather than as an in-process task, because MSBuild's reused nodes keep task assemblies loaded and locked while the compiler itself is being developed (settled at M13: it stays a process) |
 | 7 | Kernel verify | The optional verify step runs **locally too**, through the existing container/QEMU harness (`eng/test-linux.sh`, `CONTAINER_KERNEL`), not only in CI |
 | 8 | Kernel types | Generated from the repository's pinned BTF by DESIGN.md's P3 generator (`Vmlinux.*`), not hand-declared. P3 moves up to DESIGN phase 5 so it lands before M10 |
 
@@ -224,7 +224,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M10** | CO-RE: relocation records and access strings on the generated kernel types (P3, DESIGN phase 5), bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver |
 | **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end. **Done on 6.8 and 6.18**; the 5.15 run waits for CI. See "What M11 settled" |
 | **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error. **Done on 6.8 and 6.18**; the 5.15 run waits for CI. See "What M12 settled" |
-| **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI) | `dotnet build` produces a loadable object; unchanged builds skip work |
+| **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI) | `dotnet build` produces a loadable object; unchanged builds skip work. **Done**; the verify step runs on 6.8 and 6.18, and 5.15 waits for CI. See "What M13 settled" |
 | **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure |
 
 M0 to M6 is the first usable slice. Pause and review the plan at M6: by then
@@ -718,7 +718,7 @@ the real shape of the verifier problems is known.
 - **`verify` command** (`nbpf-compiler verify <assembly>`, Linux only): compiles each object, loads it into the running
   kernel, and prints a refusal as `file(line,col): error NBPF7nnn: advice (the kernel said: ...)`, exit 1; an accepted
   object prints `verified X: N program(s) accepted by kernel R`. It accepts `--target-kernel` and `--no-loop-check`.
-  M13 builds on it for the optional verify step.
+  M13 builds on it for the optional verify step, and `verify` also takes `.bpf.o` files (what the build emits).
 - **The advice** (`VerifierAdvice`, from wording read on real logs) has ten codes: NBPF7001 a refusal with no advice of
   its own, 7002 a helper this kernel or program type does not have (named, with its release, and the program types the
   measured kernels let call it), 7003 a loop the verifier could not finish (infinite, over the budget, or a long run
@@ -744,6 +744,37 @@ the real shape of the verifier problems is known.
   bad pointer where it is used, not where it was made); the message says what it saw. Only these ten kinds have advice;
   a refusal that is a compiler bug (packet bounds, uninitialized registers) says so rather than being fixed here.
   `verify` is Linux-only and loads for real, so it needs BPF privileges. The 5.15 run waits for CI.
+
+### What M13 settled
+
+- **The compiler stays its own process** (decision 6, now final). The target runs `dotnet Nbpf.Compiler.dll obj ...` rather
+  than loading the compiler into MSBuild: nothing is locked while the compiler is being rebuilt, and its diagnostics come back
+  as text in MSBuild's own error format, which `Exec` turns into errors at the C# line, in `dotnet build` output and an IDE's
+  error list. One consequence: a failure also gets MSBuild's own "command exited with code 1" line.
+- **The targets** (`src/Nbpf.Compiler/build/Nbpf.Compiler.targets`, copied next to the compiler on build) are imported at the end
+  of a project that references `Nbpf.Kernel`. `NbpfCompile` runs after the assembly is copied to the output directory and writes
+  `<Type>.bpf.o` next to it (`NbpfObjectDirectory` to change that). Properties: `NbpfEnabled`, `NbpfCompilerPath`,
+  `NbpfTargetKernel`, `NbpfCheckLoopBounds`, `NbpfVerify`, `NbpfVerifyCommand`.
+- **Incremental.** The target's inputs are the assembly, its pdb when there is one, the compiler and a small file of the options;
+  its output is a stamp. Because the objects it writes depend on the program (one per `[BpfObject]` class), `obj --list`
+  writes their paths to a manifest, and a build first checks that every object named there still exists: a deleted one is a reason
+  to build again. The objects, the stamp and the manifest are registered as build outputs on every build, skipped or not, so
+  `dotnet clean` removes them and the incremental clean at the end of a build does not take them for leftovers.
+- **Optional kernel verify.** `NbpfVerify=true` runs `verify` on the objects the build just wrote (`verify` takes `.bpf.o` files, so
+  it checks exactly what is emitted). On Linux that is the compiler's own command and needs BPF privileges. Elsewhere it is an
+  error that says to set `NbpfVerifyCommand`, and `eng/verify-linux.sh` is the command that uses the Linux container (honouring
+  `CONTAINER_KERNEL`, so the kernel can be 5.15 or 6.8). A refusal fails the build at the C# line.
+- **How it is checked.** Eight tests run real `dotnet build` invocations on a temporary project: the object appears next to the
+  assembly and is a BPF ELF with the program, its map and line info; an unchanged build skips the compiler and leaves the object
+  alone; a changed source, a changed option and a deleted object each build again; a project with no pdb skips when unchanged and
+  builds again when its assembly changes; `clean` removes the objects and bookkeeping; an unbounded loop fails the build at
+  its line; the target can be turned off and a missing compiler says so; and, in the kernel containers, `NbpfVerify` accepts a good
+  program and fails the build at the line of a refusal. By hand on a Mac the same refusal came back through `eng/verify-linux.sh`.
+  Mutations that make a test fail: the missing-object check removed, the options not an input, the objects not registered as
+  outputs, and the assembly not an input.
+- **Not done.** There is no NuGet package yet: the targets and the compiler are found by path (`NbpfCompilerPath`), so a project
+  outside this checkout has to point at a built compiler. `.targets` is the layout a package's `build/` folder would carry. Only
+  the project's own assembly is read, not its project references. Visual Studio's MSBuild is not supported (decision 6).
 
 ## 8. Design rules to hold throughout
 

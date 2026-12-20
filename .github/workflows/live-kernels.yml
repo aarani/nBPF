@@ -93,7 +93,7 @@ jobs:
         run: >-
           TEST_PROJECT=tests/Nbpf.Compiler.Tests
           ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
-          --filter "FullyQualifiedName~Nbpf.Compiler.Tests.Kernel|FullyQualifiedName~HelperProbeTests"
+          --filter "FullyQualifiedName~Nbpf.Compiler.Tests.Kernel|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests"
 
       # What this kernel lets each program type call, as eng/gen-helper-probes.sh writes it for the
       # local kernels (eng/helper-probes). Not a check: download the artifact and commit the file to add

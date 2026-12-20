@@ -11,4 +11,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Nbpf.Compiler.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The MSBuild targets ship beside the compiler, where they find it (build/ is the NuGet convention for imports). -->
+    <None Include="build/*.targets" LinkBase="build" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
