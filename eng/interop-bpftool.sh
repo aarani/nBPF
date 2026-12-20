@@ -31,6 +31,7 @@ for object in "$out"/*.bpf.o; do
     name="$(basename "$object" .bpf.o)"
     checked=$((checked + 1))
     $sudo rm -rf "$pins"
+    $sudo mkdir -p "$pins"   # bpftool pins into $pins/<name> and wants the parent to be there
     if bpftool btf dump file "$object" > /dev/null 2> "$out/$name.btf.err" \
         && $sudo bpftool prog loadall "$object" "$pins/$name" 2> "$out/$name.load.err"; then
         echo "ok       $name"
