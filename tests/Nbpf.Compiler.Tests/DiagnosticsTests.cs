@@ -160,7 +160,8 @@ public partial class DiagnosticsTests
             DiagnosticCodes.BackendLimit, DiagnosticCodes.UnknownHelper,
         };
 
-        var all = typeof(DiagnosticCodes).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToList();
+        // The NBPF7xxx codes are the kernel's refusals translated (M12): VerifierDiagnosticsTests provokes them.
+        var all = typeof(DiagnosticCodes).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Where(c => !c.StartsWith("NBPF7", StringComparison.Ordinal)).ToList();
 
         Assert.True(all.Count >= 20);
         Assert.Equal(all.Except(declarationRules).Order(), marked.Order());

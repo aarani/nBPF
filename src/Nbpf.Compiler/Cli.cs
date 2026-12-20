@@ -28,6 +28,10 @@ internal static class Cli
               that kernel does not have, or does not let the program type call, is a compile error.
               A loop the compiler cannot prove bounded, or whose iterations are more than the verifier's
               budget, is a compile error too; --no-loop-check turns that check off, to see what the verifier says.
+          verify <assembly> [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check]
+              Compile every [BpfObject] class and load it into the running kernel (Linux, with BPF privileges), so
+              the kernel's verifier reads it. A program the verifier refuses is reported as file(line,col): error
+              NBPF7nnn: advice, at the C# line the refusal points to; the exit code is 1 if any was refused.
           dump <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--no-il]
               Print the assembly's types, members and attributes, and each method's IL
               with its source lines. Referenced assemblies are looked for next to the
@@ -50,6 +54,7 @@ internal static class Cli
             "ir" => Ir(args[1..], output, error),
             "asm" => Ir(args[1..], output, error, assembly: true),
             "obj" => Obj(args[1..], output, error),
+            "verify" => Verify(args[1..], output, error),
             _ => Fail(error, $"unknown command '{args[0]}'"),
         };
     }
@@ -197,6 +202,96 @@ internal static class Cli
             foreach (var diagnostic in diagnostics)
                 error.WriteLine(diagnostic);
             return diagnostics.HasErrors ? 1 : 0;
+        }
+        catch (Exception e) when (e is BadImageFormatException or IOException or UnauthorizedAccessException)
+        {
+            error.WriteLine($"nbpf-compiler: {assemblyPath}: {e.Message}");
+            return 1;
+        }
+    }
+
+    private static int Verify(string[] args, TextWriter output, TextWriter error)
+    {
+        string? assemblyPath = null, typeFilter = null;
+        var references = new List<string>();
+        var options = CompilerOptions.Default;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--target-kernel":
+                    if (i + 1 >= args.Length || !KernelVersion.TryParse(args[++i], out var target))
+                        return Fail(error, "--target-kernel needs a kernel version such as 5.15");
+                    options = options with { TargetKernel = target };
+                    break;
+                case "--no-loop-check":
+                    options = options with { CheckLoopBounds = false };
+                    break;
+                case "--ref" or "--type":
+                    if (i + 1 >= args.Length)
+                        return Fail(error, $"{args[i]} needs a value");
+                    var value = args[++i];
+                    if (args[i - 1] == "--ref")
+                        references.Add(value);
+                    else
+                        typeFilter = value;
+                    break;
+                case var flag when flag.StartsWith('-'):
+                    return Fail(error, $"unknown option '{flag}'");
+                default:
+                    if (assemblyPath is not null)
+                        return Fail(error, "verify takes one assembly");
+                    assemblyPath = args[i];
+                    break;
+            }
+        }
+
+        if (assemblyPath is null)
+            return Fail(error, "verify needs an assembly");
+        if (!OperatingSystem.IsLinux())
+            return Fail(error, "verify loads programs into the running kernel, which needs Linux: run it in the Linux container (eng/test-linux.sh).");
+
+        try
+        {
+            using var set = new AssemblySet();
+            foreach (var directory in references)
+                set.AddSearchDirectory(directory);
+
+            var loaded = set.Open(assemblyPath);
+            var diagnostics = new DiagnosticBag();
+            var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
+            var release = Nbpf.Compiler.Verify.VerifierDiagnostics.RunningRelease();
+            var refused = false;
+            foreach (var model in ObjectModelReader.Read(loaded, diagnostics, wanted))
+            {
+                var module = new IlToIr(model, diagnostics, options).BuildModule();
+                if (diagnostics.HasErrors)
+                    continue;
+
+                var compiled = BackendCompiler.Compile(module, diagnostics);
+                if (diagnostics.HasErrors || ObjectWriter.Write(compiled, model, diagnostics) is not { } bytes)
+                    continue;
+
+                try
+                {
+                    using var obj = Nbpf.Core.ObjectFile.BpfObject.Load(bytes);
+                    output.WriteLine($"verified {model.Type.FullName.Split('.', '+')[^1]}: {obj.Programs.Count} program(s) accepted by kernel {release}");
+                }
+                catch (Exception e) when (Nbpf.Compiler.Verify.VerifierDiagnostics.Translate(e, bytes, release) is { } translated)
+                {
+                    error.WriteLine(translated);
+                    refused = true;
+                }
+                catch (Nbpf.Core.Native.BpfException e)
+                {
+                    error.WriteLine($"nbpf-compiler: {model.Type.FullName}: {e.Message}");
+                    refused = true;
+                }
+            }
+
+            foreach (var diagnostic in diagnostics)
+                error.WriteLine(diagnostic);
+            return diagnostics.HasErrors || refused ? 1 : 0;
         }
         catch (Exception e) when (e is BadImageFormatException or IOException or UnauthorizedAccessException)
         {

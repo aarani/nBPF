@@ -1,0 +1,137 @@
+using System.Text.RegularExpressions;
+using Nbpf.Compiler.Helpers;
+
+namespace Nbpf.Compiler.Verify;
+
+/// <summary>What the translator knows about the program the kernel refused, besides the log.</summary>
+/// <param name="Section">The section the program was in (<c>xdp</c>): its program type.</param>
+/// <param name="License">The object's license, which GPL-only helpers check.</param>
+/// <param name="Release">The running kernel's release string (<c>6.8.12-nbpf</c>), when known.</param>
+internal sealed record AdviceContext(string Section, string? License, string? Release)
+{
+    internal KernelVersion? Running => Release is not null && KernelVersion.TryParse(Release, out var v) ? v : null;
+}
+
+/// <summary>One refusal, explained: a code, advice, and where to point when it is not where the verifier stopped.</summary>
+/// <param name="Insn">The instruction to report at, when the reason names a better one than the last the verifier looked at.</param>
+internal sealed record Advice(string Code, string Message, int? Insn = null);
+
+/// <summary>
+/// Turns the verifier's reason for refusing a program into advice about the C# that caused it. The rules are the
+/// refusals the compiler's own output can reach or a user can provoke; anything else is reported with the kernel's
+/// words and the line they point to. The wording the rules match was read from real logs on 6.8 and 6.18 (and
+/// differs between them: <c>unknown func</c> became <c>program of this type cannot use helper</c>).
+/// </summary>
+internal static partial class VerifierAdvice
+{
+    internal static Advice Explain(VerifierVerdict verdict, AdviceContext context)
+    {
+        var reason = verdict.ReasonText;
+        var kernel = reason.Length > 0 ? $" (the kernel said: {reason})" : "";
+
+        if (MissingHelper().Match(reason) is { Success: true } missing)
+            return ExplainHelper(int.Parse(missing.Groups["id"].Value), context, kernel);
+
+        if (reason.Contains("GPL-restricted", StringComparison.Ordinal))
+        {
+            var name = CalledHelper().Match(verdict.InsnText) is { Success: true } called ? $"'{called.Groups["name"].Value}'" : "this helper";
+            return new Advice(DiagnosticCodes.VerifierLicense,
+                $"{name} may only be called from a GPL-licensed program, and this object's license is '{context.License ?? "unknown"}'. " +
+                $"Declare [BpfObject(License = \"GPL\")] on the class, or avoid the helper{kernel}.");
+        }
+
+        if (Unreleased().Match(reason) is { Success: true } leaked)
+            return new Advice(DiagnosticCodes.VerifierReference,
+                "this ring buffer record is reserved here and not submitted or discarded on every path before the program ends. " +
+                $"Call Submit or Discard on it before every return after the null check{kernel}.", int.Parse(leaked.Groups["insn"].Value));
+
+        if (reason.Contains("reference leak", StringComparison.Ordinal))
+            return new Advice(DiagnosticCodes.VerifierReference,
+                $"a ring buffer record reserved earlier is still open when the program ends. Submit or Discard it on every path{kernel}.");
+
+        if (InfiniteLoop().Match(reason) is { Success: true } infinite)
+            return new Advice(DiagnosticCodes.VerifierLoop,
+                "the verifier cannot see this loop end: it found the same state again. Count with a variable that moves by a constant " +
+                $"and stop at a bounded value, or add a step cap to the condition{kernel}.", int.Parse(infinite.Groups["insn"].Value));
+
+        if (reason.Contains("BPF program is too large", StringComparison.OrdinalIgnoreCase) || reason.Contains("too many instructions", StringComparison.OrdinalIgnoreCase)
+            || reason.Contains("back-edge", StringComparison.Ordinal)
+            || reason.Contains("jumps is too complex", StringComparison.Ordinal))
+            return new Advice(DiagnosticCodes.VerifierLoop,
+                "the verifier gave up here: it would have to walk more than its budget (a million instructions, or a long run of jumps), which is what a loop with no short bound costs. " +
+                $"Bound the loop (a constant, a clamped or checked value, or a step cap) or lower its iterations{kernel}.");
+
+        if (reason.Contains("tail_calls are not allowed", StringComparison.Ordinal))
+            return new Advice(DiagnosticCodes.VerifierStack,
+                $"a tail call is refused because the stack in use in the calling frames is too large for it. Use less stack, or call fewer subprograms before the tail call{kernel}.");
+
+        if (StackReason().IsMatch(reason))
+            return new Advice(DiagnosticCodes.VerifierStack,
+                "this function reads or writes the stack out of range, or the call chain uses more than the 512 bytes BPF allows in all. " +
+                $"The compiler counts locals and map scratch (NBPF2008), so this may be spills: use fewer live values here{kernel}.");
+
+        if (NullDereference().IsMatch(reason))
+            return new Advice(DiagnosticCodes.VerifierNull,
+                $"a pointer that can be null is used here. Check IsNull on the lookup (or Reserve) result first; the compiler normally reports this as NBPF1001{kernel}.");
+
+        if (reason.Contains("invalid bpf_context access", StringComparison.Ordinal))
+            return new Advice(DiagnosticCodes.VerifierContext,
+                $"this reads the program's context at an offset or size the kernel does not allow for this program type{kernel}.");
+
+        if (Uninitialized().IsMatch(reason))
+            return new Advice(DiagnosticCodes.VerifierUninitialized,
+                $"a register is read here before anything set it. The compiler should not produce this: please report it with the program{kernel}.");
+
+        if (reason.Contains("invalid access to packet", StringComparison.Ordinal) || reason.Contains("math between pkt pointer", StringComparison.Ordinal))
+            return new Advice(DiagnosticCodes.VerifierPacket,
+                "the verifier could not prove this packet access is inside the packet. Packet.TryRead, Has and RefAt emit the check it needs; " +
+                $"if this came from them, please report it with the program{kernel}.");
+
+        return new Advice(DiagnosticCodes.VerifierRefused,
+            $"the kernel's verifier refused the program here: {(reason.Length > 0 ? reason : "no reason in its log")}.");
+    }
+
+    private static Advice ExplainHelper(int id, AdviceContext context, string kernel)
+    {
+        var type = context.Section.Split('/')[0];
+        if (HelperTable.Find(id) is not { } helper)
+            return new Advice(DiagnosticCodes.VerifierHelper,
+                $"helper #{id} does not exist: the newest the compiler knows is #{HelperTable.All.Length} (Linux {HelperTable.NewestRelease}){kernel}.");
+
+        if (context.Running is { } running && helper.Since > running)
+            return new Advice(DiagnosticCodes.VerifierHelper,
+                $"'{helper.KernelName}' was added in Linux {helper.Since}, and this kernel is {context.Release}. Run on Linux {helper.Since} or later, " +
+                $"or avoid the helper (compile with --target-kernel {helper.Since} to have the compiler say so earlier){kernel}.");
+
+        // Which program types the measured kernels let call it, from the newest kernel measured.
+        var newest = HelperTable.Probed.OrderBy(k => k.Version).LastOrDefault();
+        var allowed = newest is null
+            ? ""
+            : newest.Available.Where(t => t.Value.Contains(id)).Select(t => t.Key).Order().ToList() is { Count: > 0 } types
+                ? $" On {newest.Release} it can be called from {string.Join(", ", types)} programs."
+                : $" None of the program types measured on {newest.Release} may call it.";
+        return new Advice(DiagnosticCodes.VerifierHelper,
+            $"'{helper.KernelName}' (added in Linux {helper.Since}) cannot be called from {type} programs on {context.Release ?? "this kernel"}.{allowed}{kernel}");
+    }
+
+    [GeneratedRegex(@"(?:invalid func|unknown func|program of this type cannot use helper) \S+#(?<id>-?\d+)")]
+    private static partial Regex MissingHelper();
+
+    [GeneratedRegex(@"call (?<name>\w+)#(?<id>\d+)")]
+    private static partial Regex CalledHelper();
+
+    [GeneratedRegex(@"Unreleased reference id=\d+ alloc_insn=(?<insn>\d+)")]
+    private static partial Regex Unreleased();
+
+    [GeneratedRegex(@"infinite loop detected at insn (?<insn>\d+)")]
+    private static partial Regex InfiniteLoop();
+
+    [GeneratedRegex(@"invalid (?:write to|read from) stack|invalid stack off|combined stack size|stack depth|call stack of \d+ frames")]
+    private static partial Regex StackReason();
+
+    [GeneratedRegex(@"invalid mem access '\w*_or_null'|type=\w*_or_null expected=")]
+    private static partial Regex NullDereference();
+
+    [GeneratedRegex(@"R\d+ !read_ok")]
+    private static partial Regex Uninitialized();
+}

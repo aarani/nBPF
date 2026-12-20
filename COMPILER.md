@@ -8,8 +8,8 @@ accounting) and M4 (the backend: instruction selection, register allocation, fra
 objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: kfuncs and a program-return range check are
 not, and the 5.15 program-type data waits for a CI run; M8 (subprograms and tail calls) is done on 6.8 and 6.18, with
 the 5.15 run waiting for CI; M9 (bounded loops) is done on 6.8 and 6.18, also waiting for the 5.15 run; M10 (CO-RE) is waiting for the
-kernel-types design, and M11 (events and host-set constants) is done on 6.8 and 6.18, waiting for 5.15; M12 onward
-not started. Written after phase 3 of the
+kernel-types design, and M11 (events and host-set constants) and M12 (verifier refusals at the C# line) are done on 6.8 and 6.18,
+waiting for 5.15; M13 onward not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -223,7 +223,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error. **Done on 6.8 and 6.18**, without the canonical emission (the verifier did not need it); the 5.15 run waits for CI. See "What M9 settled" |
 | **M10** | CO-RE: relocation records and access strings on the generated kernel types (P3, DESIGN phase 5), bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver |
 | **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end. **Done on 6.8 and 6.18**; the 5.15 run waits for CI. See "What M11 settled" |
-| **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error |
+| **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error. **Done on 6.8 and 6.18**; the 5.15 run waits for CI. See "What M12 settled" |
 | **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI) | `dotnet build` produces a loadable object; unchanged builds skip work |
 | **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure |
 
@@ -700,6 +700,50 @@ the real shape of the verifier problems is known.
   of a record is a compile-time constant. Constants are integers; a `.data` initial value cannot be set from the host,
   and nothing can change `.rodata` after load. Only XDP programs exist in the surface, and the 5.15 run waits for CI
   (ring buffers need 5.8, so the floor has them).
+
+### What M12 settled
+
+- **The log, and what the compiler already wrote.** When a program is refused, the verifier's log names an instruction
+  of the *linked* program (`6: (79) r0 = *(u64 *)(r0 +0)` then the reason). The object already carries `.BTF.ext` line
+  info (M5), so no BTF has to go to the kernel: the compiler maps the instruction itself. The loader says how the
+  program was put together (`BpfInsnSegment`: the program's own run, then each callee, with where each came from in
+  the object), the line info says which source line each instruction of a section is, and the two together give the
+  line. A test checks every instruction of six linked fixtures, subprogram callees included, against the line the
+  compiler itself recorded.
+- **Loader changes** (`Nbpf.Core`). `BpfVerifierException`, `BpfFeatureUnsupportedException` (a helper the kernel does
+  not offer a program type) and `BpfProgramTooLargeException` now carry the verifier's log, the program's name and its
+  segments when the program came from an object. An E2BIG load used to give no log and say "Program too large: N
+  instructions" when it usually means the verifier gave up on a loop; it now retries with a log and says so. EFAULT is
+  retried with a log too.
+- **`verify` command** (`nbpf-compiler verify <assembly>`, Linux only): compiles each object, loads it into the running
+  kernel, and prints a refusal as `file(line,col): error NBPF7nnn: advice (the kernel said: ...)`, exit 1; an accepted
+  object prints `verified X: N program(s) accepted by kernel R`. It accepts `--target-kernel` and `--no-loop-check`.
+  M13 builds on it for the optional verify step.
+- **The advice** (`VerifierAdvice`, from wording read on real logs) has ten codes: NBPF7001 a refusal with no advice of
+  its own, 7002 a helper this kernel or program type does not have (named, with its release, and the program types the
+  measured kernels let call it), 7003 a loop the verifier could not finish (infinite, over the budget, or a long run
+  of jumps), 7004 a GPL-only helper in a non-GPL object (naming the license), 7005 stack, 7006 a possibly-null
+  dereference, 7007 an unreleased ring buffer record (reported at the `Reserve`, from `alloc_insn`), 7008 a context
+  access, 7009 a value used before it was set, 7010 a packet access that is not proved. The kernel's own words are kept
+  at the end of each message.
+- **What the real logs taught.** The kernels word things differently (`unknown func` on 6.8, `program of this type
+  cannot use helper` on 6.18; 6.18 adds a "would lead to reference leak" line before "Unreleased reference"; the
+  register state is `R1_w=` or `R1=`), so each rule matches both. A loop on packet data is refused on both with "The
+  sequence of 8193 jumps is too complex", a limit I did not know of, and an uninitialized stack read is accepted for a
+  privileged loader, so it is not a refusal to explain.
+- **How it is checked.** On the host: the parser and each rule on logs captured from 6.8.12 and 6.18.64, both
+  wordings of the helper refusal, and the exhaustive instruction-to-line check. On **6.8.12 and 6.18.64**: ten
+  hand-assembled refusals (context, uninitialized, stack, null, unknown helper, a helper for another program type,
+  an unreleased record, an endless loop, a GPL helper without GPL) are refused by the kernel the test runs on and
+  translated to the right code and instruction; compiled C# the kernel refuses is reported at the marked line (a helper
+  XDP may not call, a GPL-only helper in a `License = "Proprietary"` object) and the loops are reported inside
+  the loop when the compiler's own check is off. Mutations that make a test fail: the line map ignoring the offset
+  inside a segment, a callee segment starting one instruction late, the log read from its first instruction line, and
+  a rule that never fires.
+- **Not done.** The verifier's line is where it stopped, which is not always where the mistake is (it can notice a
+  bad pointer where it is used, not where it was made); the message says what it saw. Only these ten kinds have advice;
+  a refusal that is a compiler bug (packet bounds, uninitialized registers) says so rather than being fixed here.
+  `verify` is Linux-only and loads for real, so it needs BPF privileges. The 5.15 run waits for CI.
 
 ## 8. Design rules to hold throughout
 

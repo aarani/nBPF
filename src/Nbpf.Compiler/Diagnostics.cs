@@ -114,6 +114,40 @@ public static class DiagnosticCodes
 
     /// <summary>Loops that run so many iterations that the verifier would give up before the end.</summary>
     public const string LoopTooLarge = "NBPF6002";
+
+    // NBPF7xxx are the kernel's own refusals, translated from the verifier's log to the C# line (M12). They come
+    // from `verify`, not from compiling, so no negative fixture marks them; VerifierDiagnosticsTests runs real
+    // refusals through the translation instead.
+
+    /// <summary>A refusal with no advice of its own: the verifier's reason, at the C# line.</summary>
+    public const string VerifierRefused = "NBPF7001";
+
+    /// <summary>A helper this kernel, or this program type on it, does not have.</summary>
+    public const string VerifierHelper = "NBPF7002";
+
+    /// <summary>A loop the verifier could not finish: infinite, or more work than its budget.</summary>
+    public const string VerifierLoop = "NBPF7003";
+
+    /// <summary>A helper only a GPL-licensed program may call.</summary>
+    public const string VerifierLicense = "NBPF7004";
+
+    /// <summary>The stack: too deep, or accessed out of range.</summary>
+    public const string VerifierStack = "NBPF7005";
+
+    /// <summary>A pointer that may be null is dereferenced.</summary>
+    public const string VerifierNull = "NBPF7006";
+
+    /// <summary>A kernel reference (a ring buffer record) not released before the program ends.</summary>
+    public const string VerifierReference = "NBPF7007";
+
+    /// <summary>A read of the program's context the kernel does not allow.</summary>
+    public const string VerifierContext = "NBPF7008";
+
+    /// <summary>A value used before anything set it.</summary>
+    public const string VerifierUninitialized = "NBPF7009";
+
+    /// <summary>A packet access the verifier could not prove inside the packet.</summary>
+    public const string VerifierPacket = "NBPF7010";
 }
 
 /// <summary>Collects diagnostics for one compilation.</summary>
