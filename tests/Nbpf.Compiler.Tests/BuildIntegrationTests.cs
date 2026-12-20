@@ -318,6 +318,23 @@ public sealed class BuildIntegrationTests : IDisposable
         Assert.Contains("eng/verify-linux.sh", output);
     }
 
+    [Fact]
+    public void A_helper_the_floor_kernel_refuses_fails_the_build_without_a_kernel_and_the_option_hands_it_to_the_kernel()
+    {
+        WriteProject(RefusedByTheKernel);
+
+        var (exit, output) = Build();
+
+        Assert.NotEqual(0, exit);
+        var line = File.ReadAllLines(Source).Select((text, i) => (text, line: i + 1)).First(p => p.text.Contains("RedirectPeer")).line;
+        Assert.Matches(new Regex($@"Program\.cs\({line},\d+\): error NBPF5002: 'bpf_redirect_peer' cannot be called from Xdp programs"), output);
+        Assert.False(File.Exists(ObjectPath));
+
+        var (off, offOutput) = Build("-p:NbpfCheckHelpers=false");
+        Assert.True(off == 0, offOutput);
+        Assert.True(File.Exists(ObjectPath));
+    }
+
     [KernelFact]
     public void The_verify_step_accepts_what_the_kernel_accepts()
     {
@@ -334,7 +351,8 @@ public sealed class BuildIntegrationTests : IDisposable
     {
         WriteProject(RefusedByTheKernel);
 
-        var (exit, output) = Build("-p:NbpfVerify=true");
+        // The compiler knows 5.15 refuses this helper to XDP; the point here is that the kernel's refusal fails the build too.
+        var (exit, output) = Build("-p:NbpfVerify=true", "-p:NbpfCheckHelpers=false");
 
         Assert.NotEqual(0, exit);
         var line = File.ReadAllLines(Source).Select((text, i) => (text, line: i + 1)).First(p => p.text.Contains("RedirectPeer")).line;

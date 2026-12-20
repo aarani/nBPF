@@ -18,7 +18,7 @@ public class KernelLoopTests
 {
     private const uint Drop = 1, Pass = 2;
 
-    private static byte[] Frame(byte first, int length = 64)
+    internal static byte[] Frame(byte first, int length = 64)
     {
         var frame = new byte[length];
         for (var i = 0; i < frame.Length; i++)
@@ -30,7 +30,7 @@ public class KernelLoopTests
     private static uint Mix(uint a, uint b) => (a * 31) ^ (b + 7);
 
     /// <summary>The loop of each fixture, written out again: the verdict and the stored total for a frame.</summary>
-    private static readonly Dictionary<string, Func<byte[], (uint Action, ulong Total)>> Models = new()
+    internal static readonly Dictionary<string, Func<byte[], (uint Action, ulong Total)>> Models = new()
     {
         ["Counted"] = _ => { ulong s = 0; for (uint i = 0; i < 16; i++) s += i * 3; return (Drop, s); },
         ["Clamped"] = f => { ulong s = 0; uint n = f[0]; for (uint i = 0; i < (n & 31u); i++) s += i * 3 + n; return (Drop, s); },

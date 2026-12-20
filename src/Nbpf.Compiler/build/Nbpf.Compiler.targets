@@ -16,6 +16,7 @@
       NbpfObjectDirectory    $(OutDir) where the objects are written
       NbpfTargetKernel       5.15     the oldest kernel the objects must load on (the compiler's target-kernel option)
       NbpfCheckLoopBounds    true     set to false for the compiler's no-loop-check option
+      NbpfCheckHelpers       true     set to false for the compiler's no-helper-check option (the kernel's verifier then decides)
       NbpfVerify             false    also load each object into the running kernel, so the verifier reads it (Linux, needs
                                       BPF privileges); a refusal fails the build, at the C# line
       NbpfVerifyCommand      -        what to run for NbpfVerify, with the object files appended: the compiler's verify command
@@ -54,6 +55,7 @@
       <_NbpfDotnet Condition="'$(_NbpfDotnet)' == ''">dotnet</_NbpfDotnet>
       <_NbpfOptions Condition="'$(NbpfTargetKernel)' != ''">--target-kernel $(NbpfTargetKernel)</_NbpfOptions>
       <_NbpfOptions Condition="'$(NbpfCheckLoopBounds)' == 'false'">$(_NbpfOptions) --no-loop-check</_NbpfOptions>
+      <_NbpfOptions Condition="'$(NbpfCheckHelpers)' == 'false'">$(_NbpfOptions) --no-helper-check</_NbpfOptions>
       <_NbpfManifest>$(IntermediateOutputPath)nbpf-objects.txt</_NbpfManifest>
       <_NbpfStamp>$(IntermediateOutputPath)nbpf.stamp</_NbpfStamp>
       <_NbpfOptionsFile>$(IntermediateOutputPath)nbpf.options</_NbpfOptionsFile>

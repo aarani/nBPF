@@ -213,12 +213,44 @@ public class HelperTableTests
     }
 
     [Fact]
-    public void Below_every_measured_kernel_the_compiler_makes_no_claim_about_program_types()
+    public void Below_the_oldest_measured_kernel_the_compiler_makes_no_claim_about_program_types()
     {
-        // Only the release dates are known for 5.15 until its probe file exists, so even a helper no measured
-        // kernel lets XDP call is not an error there: the verifier would say, and a wrong error is worse.
-        Assert.Equal(HelperVerdict.Allowed, Decide("bpf_redirect_peer", ProgramKind.Xdp, 5, 15).Verdict);
-        Assert.Equal(HelperVerdict.Allowed, Decide("bpf_ktime_get_coarse_ns", ProgramKind.Tracepoint, 5, 15).Verdict);
+        // 5.15 is the oldest kernel measured: for an older target only the release dates are known, and a wrong error
+        // blocks a valid program where the verifier would have said.
+        Assert.Equal(HelperVerdict.Allowed, Decide("bpf_redirect_peer", ProgramKind.Xdp, 5, 10).Verdict);
+        Assert.Equal(HelperVerdict.Allowed, Decide("bpf_get_current_pid_tgid", ProgramKind.Xdp, 5, 4).Verdict);
+        Assert.Equal(HelperVerdict.TooNew, Decide("bpf_ktime_get_coarse_ns", ProgramKind.Xdp, 5, 10).Verdict);
+    }
+
+    [Fact]
+    public void The_floor_5_15_speaks_for_the_program_types_it_was_measured_on()
+    {
+        // Read from the 5.15.227 probe: what XDP programs may call there is a good deal less than on 6.8.
+        Assert.Equal(HelperVerdict.WrongProgramType, Decide("bpf_redirect_peer", ProgramKind.Xdp, 5, 15).Verdict);
+        Assert.Equal(HelperVerdict.WrongProgramType, Decide("bpf_ktime_get_coarse_ns", ProgramKind.Tracepoint, 5, 15).Verdict);
+
+        // bpf_get_current_ancestor_cgroup_id (5.7) is refused to XDP on 5.15 and allowed on 6.8: a program that calls it needs 6.8.
+        var ancestor = Decide("bpf_get_current_ancestor_cgroup_id", ProgramKind.Xdp, 5, 15);
+        Assert.Equal((HelperVerdict.NeedsNewerKernel, new KernelVersion(6, 8)), (ancestor.Verdict, ancestor.Needs));
+        Assert.Contains("5.15.227", ancestor.Detail);
+        Assert.Contains("6.8.12", ancestor.Detail);
+        Assert.Equal(HelperVerdict.Allowed, Decide("bpf_get_current_ancestor_cgroup_id", ProgramKind.Xdp, 6, 8).Verdict);
+
+        // bpf_get_current_pid_tgid is allowed to XDP only from 6.18 among the kernels measured.
+        Assert.Equal(new KernelVersion(6, 18), Decide("bpf_get_current_pid_tgid", ProgramKind.Xdp, 5, 15).Needs);
+
+        // bpf_redirect, which a program does use, is allowed to XDP on every kernel measured.
+        Assert.Equal(HelperVerdict.Allowed, Decide("bpf_redirect", ProgramKind.Xdp, 5, 15).Verdict);
+    }
+
+    [Fact]
+    public void A_kernel_older_than_a_helper_says_nothing_about_which_programs_may_call_it()
+    {
+        // bpf_ktime_get_tai_ns arrived in 6.1; the 5.15 probe does not have it for any program type, which tells nothing.
+        // Without this a 6.1 target would be told "needs 6.8" for a helper 6.1 has.
+        Assert.Equal(HelperVerdict.Allowed, Decide("bpf_ktime_get_tai_ns", ProgramKind.Xdp, 6, 1).Verdict);
+        Assert.Equal(HelperVerdict.Allowed, Decide("bpf_ktime_get_tai_ns", ProgramKind.Xdp, 6, 8).Verdict);
+        Assert.Equal(HelperVerdict.TooNew, Decide("bpf_ktime_get_tai_ns", ProgramKind.Xdp, 5, 15).Verdict);
     }
 
     [Fact]

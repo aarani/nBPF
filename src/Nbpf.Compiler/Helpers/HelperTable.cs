@@ -41,5 +41,11 @@ public sealed record CompilerOptions
     /// </summary>
     public bool CheckLoopBounds { get; init; } = true;
 
+    /// <summary>
+    /// Whether a helper is checked against the target kernel and the program type (NBPF5001 to NBPF5003). The measurements
+    /// behind it are of particular kernels, as root; turn it off to let the kernel's own verifier have the say.
+    /// </summary>
+    public bool CheckHelpers { get; init; } = true;
+
     public static CompilerOptions Default { get; } = new();
 }

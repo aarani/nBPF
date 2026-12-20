@@ -55,13 +55,16 @@ internal static class HelperAvailability
         if (ProbeTypeOf(kind) is not { } type)
             return HelperDecision.Ok;
 
-        var kernels = probed.Where(k => k.Available.ContainsKey(type)).OrderBy(k => k.Version).ToList();
+        // A kernel older than the helper cannot say which program types may call it: it simply does not have it. Only the
+        // kernels that already had the helper speak.
+        var kernels = probed.Where(k => k.Available.ContainsKey(type) && k.Version >= helper.Since).OrderBy(k => k.Version).ToList();
         if (kernels.Count == 0)
             return HelperDecision.Ok;
 
         // The newest measured kernel that is not newer than the target says what is known at the target.
         var atOrBelow = kernels.LastOrDefault(k => k.Version <= target);
-        var above = kernels.FirstOrDefault(k => k.Version > target);
+        // The first kernel above the target that lets the program type call it, not just the next kernel up.
+        var above = kernels.FirstOrDefault(k => k.Version > target && k.Available[type].Contains(helper.Id));
 
         if (atOrBelow is not null && atOrBelow.Available[type].Contains(helper.Id))
             return HelperDecision.Ok;

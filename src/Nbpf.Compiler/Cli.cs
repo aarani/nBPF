@@ -14,14 +14,14 @@ internal static class Cli
         usage: nbpf-compiler <command> [options]
 
         commands:
-          ir <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--target-kernel <x.y>] [--no-loop-check]
+          ir <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check]
               Compile every [BpfObject] class in the assembly to IR and print it, with the
               pointer kind of every pointer. Errors are reported as file(line,col): error
               NBPFnnnn: message, and the exit code is 1 if there were any.
-          asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines] [--target-kernel <x.y>] [--no-loop-check]
+          asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check]
               Compile every [BpfObject] class all the way to BPF instructions and print them in
               llvm-objdump style, with --lines the C# line of each. Errors as for ir.
-          obj <assembly> [--out <dir>] [--list <file>] [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check]
+          obj <assembly> [--out <dir>] [--list <file>] [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check]
               Compile every [BpfObject] class to a BPF object file, <Type>.bpf.o in the output directory
               (the current one by default): what a loader such as Nbpf.Core, libbpf or cilium/ebpf opens.
               --list writes the paths of the files it wrote, one per line, for a build to keep track of.
@@ -29,7 +29,7 @@ internal static class Cli
               that kernel does not have, or does not let the program type call, is a compile error.
               A loop the compiler cannot prove bounded, or whose iterations are more than the verifier's
               budget, is a compile error too; --no-loop-check turns that check off, to see what the verifier says.
-          verify <assembly | file.bpf.o...> [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check]
+          verify <assembly | file.bpf.o...> [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check]
               Compile every [BpfObject] class (or take the given object files) and load it into the running kernel
               (Linux, with BPF privileges), so the kernel's verifier reads it. A program the verifier refuses is reported as file(line,col): error
               NBPF7nnn: advice, at the C# line the refusal points to; the exit code is 1 if any was refused.
@@ -137,6 +137,9 @@ internal static class Cli
                 case "--no-loop-check":
                     options = options with { CheckLoopBounds = false };
                     break;
+                case "--no-helper-check":
+                    options = options with { CheckHelpers = false };
+                    break;
                 case "--ref" or "--type" or "--method":
                     if (i + 1 >= args.Length)
                         return Fail(error, $"{args[i]} needs a value");
@@ -228,6 +231,9 @@ internal static class Cli
                     break;
                 case "--no-loop-check":
                     options = options with { CheckLoopBounds = false };
+                    break;
+                case "--no-helper-check":
+                    options = options with { CheckHelpers = false };
                     break;
                 case "--ref" or "--type":
                     if (i + 1 >= args.Length)
@@ -333,6 +339,9 @@ internal static class Cli
                     break;
                 case "--no-loop-check":
                     options = options with { CheckLoopBounds = false };
+                    break;
+                case "--no-helper-check":
+                    options = options with { CheckHelpers = false };
                     break;
                 case "--ref" or "--type" or "--out" or "--list":
                     if (i + 1 >= args.Length)

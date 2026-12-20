@@ -46,6 +46,11 @@ internal static class LoopChecker
                 ". Lower the iteration counts, or split the work across programs or tail calls.",
                 heaviest?.Where ?? program.Instructions.Select(i => i.Loc).FirstOrDefault(l => l is not null));
         }
+
+        // Only a module that is going to be compiled is changed.
+        if (!diagnostics.HasErrors)
+            foreach (var function in module.Functions)
+                LoopGuards.Apply(function, analyses[function].Loops);
     }
 
     /// <summary>What the verifier would process for a function, by instruction count weighted by how often each block runs.</summary>
@@ -99,6 +104,9 @@ internal sealed class LoopInfo(IrBlock header, HashSet<IrBlock> blocks, List<IrB
     /// <summary>The most iterations of the body, once proved.</summary>
     internal long? Trips { get; set; }
 
+    /// <summary>The redundant constant exit to add (see <see cref="LoopGuards"/>), when the bound the analysis found is not itself a constant.</summary>
+    internal GuardPlan? Guard { get; set; }
+
     /// <summary>
     /// Where the loop is written: the earliest line of its header's first statement and of the jumps back to it. A
     /// <c>while (true)</c> has nothing in its header, so the jump back is what names it.
@@ -117,6 +125,14 @@ internal sealed class LoopInfo(IrBlock header, HashSet<IrBlock> blocks, List<IrB
         }
     }
 }
+
+/// <summary>
+/// A constant exit for a loop whose exit test compares the counter with a value the analysis only has a range for.
+/// <paramref name="Block"/> ends in <paramref name="Branch"/>, which stays in the loop on its <paramref name="StaysOnTrue"/> side;
+/// <paramref name="Counter"/> is what that compare tests, and <paramref name="Op"/> the comparison that keeps the loop going
+/// (the counter on the left). <paramref name="Constant"/> is the end of the limit's range the loop is bounded by.
+/// </summary>
+internal sealed record GuardPlan(IrBlock Block, IrInst Branch, bool StaysOnTrue, IrInst Counter, CmpOp Op, long Constant);
 
 /// <summary>The loops of one function, with a bound proved for each or a diagnostic reported.</summary>
 internal sealed class FunctionLoops
@@ -213,6 +229,19 @@ internal sealed class FunctionLoops
     private long? Bound(LoopInfo loop)
     {
         long? best = null;
+        GuardPlan? plan = null;
+        void Consider(long? trips, CmpOp keepGoing, IrInst counter, (long Lo, long Hi) limit, IrBlock block, IrInst branch, bool staysOnTrue)
+        {
+            if (trips is not { } t || (best is not null && t >= best.Value))
+                return;
+            best = t;
+            // A limit that is a constant needs no help. One that is a range in a register is what some kernels cannot decide a
+            // branch against, so the loop gets an exit on the end of that range, which they can.
+            plan = limit.Lo == limit.Hi || keepGoing is CmpOp.Eq or CmpOp.Ne
+                ? null
+                : new GuardPlan(block, branch, staysOnTrue, counter, keepGoing, keepGoing is CmpOp.Ugt or CmpOp.Sgt or CmpOp.Uge or CmpOp.Sge ? limit.Lo : limit.Hi);
+        }
+
         foreach (var block in loop.Blocks)
         {
             if (block.Terminator is not { Op: Op.Branch } branch || branch.Operands[0] is not { Op: Op.Compare } condition)
@@ -230,16 +259,17 @@ internal sealed class FunctionLoops
             var (left, right) = (condition.Operands[0], condition.Operands[1]);
             if (CounterIn(left, loop) is { } induction)
             {
-                if (TripsFor(op, induction, RangeAt(right, block, 3), left, right) is { } trips)
-                    best = best is null ? trips : Math.Min(best.Value, trips);
+                var limit = RangeAt(right, block, 3);
+                Consider(TripsFor(op, induction, limit, left, right), op, left, limit, block, branch, staysOnTrue);
             }
             else if (CounterIn(right, loop) is { } swapped)
             {
-                if (TripsFor(Swap(op), swapped, RangeAt(left, block, 3), right, left) is { } trips)
-                    best = best is null ? trips : Math.Min(best.Value, trips);
+                var limit = RangeAt(left, block, 3);
+                Consider(TripsFor(Swap(op), swapped, limit, right, left), Swap(op), right, limit, block, branch, staysOnTrue);
             }
         }
 
+        loop.Guard = plan;
         return best;
     }
 

@@ -5,7 +5,8 @@ namespace Nbpf.Compiler.Fixtures;
 /// <summary>
 /// Calls to kernel helpers by id: none, one and two arguments; 32- and 64-bit results; a result held across
 /// the next call. Each value is stored in its own map slot so a test can read it back: slot 0 the CPU,
-/// 1 the monotonic clock, 2 the boot clock, 3 jiffies, 4 a cgroup ancestor chosen by the first packet byte.
+/// 1 the monotonic clock, 2 the boot clock, 3 jiffies, 4 what <c>bpf_redirect</c> answers to the flags the first packet
+/// byte gives it (XDP_REDIRECT for 0, XDP_ABORTED for anything else, so the argument is seen to arrive).
 /// </summary>
 [BpfObject]
 public static partial class HelperCalls
@@ -30,13 +31,13 @@ public static partial class HelperCalls
         ulong mono = Bpf.KtimeGetNs();          // held across the calls below
         ulong boot = Bpf.KtimeGetBootNs();
         ulong jiffies = Bpf.Jiffies64();
-        ulong ancestor = Bpf.GetCurrentAncestorCgroupId(level); // an argument, from the packet
+        ulong verdict = (ulong)Bpf.Redirect(1, level); // two arguments, the second from the packet
 
         slot0.Value = cpu;
         slot1.Value = mono;
         slot2.Value = boot;
         slot3.Value = jiffies;
-        slot4.Value = ancestor;
+        slot4.Value = verdict;
         return XdpAction.Drop;
     }
 }

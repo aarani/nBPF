@@ -138,9 +138,9 @@ public class KernelProgramTests
         Assert.True(cpu < 1024, $"cpu {cpu:X}: the upper half of a 32-bit result must not leak in");
         Assert.True(mono > 0 && boot >= mono, $"mono {mono}, boot {boot}: the boot clock runs at least as far as the monotonic one read just before it");
         Assert.True(jiffies > 0);
-        Assert.True(seen[4u] != 0, "the root cgroup has an id");
+        Assert.Equal(4ul, seen[4u]); // flags 0: bpf_redirect answers XDP_REDIRECT
 
-        // A level far below any real cgroup has no ancestor: the helper returns 0, so the argument got there.
+        // Any other flags are not understood, so the verdict is XDP_ABORTED: the argument got there.
         packet[0] = 200;
         Assert.Equal(Drop, program.TestRun(packet));
         Assert.Equal(0ul, seen[4u]);
