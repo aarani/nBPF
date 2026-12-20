@@ -18,7 +18,7 @@ then an object writer that produces a `.bpf.o` file (`obj` command) the reposito
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
 > code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M9 and M11, M7 mostly done; M8, M9 and M11 not yet run on 5.15).
+> (milestones M0 to M9, M11 and M12, M7 mostly done; M8, M9, M11 and M12 not yet run on 5.15).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -555,7 +555,7 @@ hand-assembled or loaded from an already-compiled object.
 A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
 [COMPILER.md](COMPILER.md) and
 [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
-milestones M0 to M6 are done, M7 is mostly done, and M8, M9 and M11 are done on 6.8 and 6.18:
+milestones M0 to M6 are done, M7 is mostly done, and M8, M9, M11 and M12 are done on 6.8 and 6.18:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
@@ -700,6 +700,19 @@ milestones M0 to M6 are done, M7 is mostly done, and M8, M9 and M11 are done on 
   `new BpfLoadOptions { Constants = ... }` sets the object's `static readonly` fields before the verifier sees the
   program. A fixture checks both on 6.8.12 and 6.18.64; 5.15 waits for CI. `Output` does not say when the buffer was
   full.
+
+  Verifier refusals (M12): when the kernel refuses a program, the compiler says why at the C# line.
+
+  ```bash
+  dotnet run --project src/Nbpf.Compiler -c Release -- verify <assembly.dll> [--type <text>]
+  ```
+
+  compiles each object, loads it into the running kernel (Linux, with BPF privileges; use `eng/test-linux.sh` from a
+  Mac), and prints a refusal as `file(line,col): error NBPF7nnn: ...` with advice (a helper this kernel or program type
+  lacks, a GPL-only helper in a non-GPL object, a loop the verifier gives up on, a record never released, and
+  others), keeping the kernel's own words at the end. It works from the object's line info, so no BTF is passed
+  to the kernel. Tested on 6.8.12 and 6.18.64 with hand-assembled refusals and compiled C#; 5.15 waits for CI. The line
+  is where the verifier stopped, which is not always where the mistake was made.
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the

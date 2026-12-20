@@ -10,7 +10,7 @@ namespace Nbpf.Core.Native;
 /// </summary>
 internal static unsafe partial class BpfSyscall
 {
-    private const int EPERM = 1, E2BIG = 7, EACCES = 13, ENOENT = 2, EEXIST = 17,
+    private const int EPERM = 1, E2BIG = 7, EACCES = 13, EFAULT = 14, ENOENT = 2, EEXIST = 17,
                       EINVAL = 22, EOPNOTSUPP = 95, ENOTSUPP = 524;
 
     // __NR_bpf differs per architecture; there is no portable constant.
@@ -148,7 +148,7 @@ internal static unsafe partial class BpfSyscall
     {
         MemlockLimit.EnsureRaised();
         int result = TryLoadProgram(type, insns, license, name, out _, withLog: false, expectedAttachType, attachBtfId);
-        if (result < 0 && -result is EACCES or EINVAL)
+        if (result < 0 && -result is EACCES or EINVAL or EFAULT)
         {
             // Retry with the verifier log enabled so the exception can carry it.
             result = TryLoadProgram(type, insns, license, name, out string log, withLog: true, expectedAttachType, attachBtfId);
@@ -160,7 +160,11 @@ internal static unsafe partial class BpfSyscall
                     helper != CoreRelocator.PoisonCallImm &&
                     KernelFeatures.CanProbeHelpers(type) &&
                     !KernelFeatures.Running.HasHelper(type, helper))
-                    throw KernelFeatureCatalog.Unsupported(type, helper, -result);
+                {
+                    var unsupported = KernelFeatureCatalog.Unsupported(type, helper, -result);
+                    unsupported.VerifierLog = log;
+                    throw unsupported;
+                }
                 throw new BpfVerifierException(log, -result);
             }
         }
@@ -173,7 +177,11 @@ internal static unsafe partial class BpfSyscall
 
         int errno = -result;
         if (errno == E2BIG)
-            throw new BpfProgramTooLargeException(insns.Length, errno);
+        {
+            // The log says whether the program is long or too much work to verify.
+            TryLoadProgram(type, insns, license, name, out string tooBigLog, withLog: true, expectedAttachType, attachBtfId);
+            throw new BpfProgramTooLargeException(insns.Length, errno, tooBigLog);
+        }
         // An unknown program type is rejected with EINVAL before the verifier runs,
         // so there is no log; the probe tells it apart from other EINVALs.
         if (errno == EINVAL && !KernelFeatures.Running.HasProgramType(type))

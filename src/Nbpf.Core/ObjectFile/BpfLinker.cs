@@ -11,7 +11,19 @@ internal sealed record LinkedProgram(
     string Name,          // ELF function symbol, e.g. "handle_exec"
     string SectionName,   // e.g. "tracepoint/syscalls/sys_enter_execve"
     BpfProgType Type,
-    BpfInsn[] Insns);
+    BpfInsn[] Insns,
+    IReadOnlyList<BpfInsnSegment> Segments); // where each run of Insns came from in the object
+
+/// <summary>
+/// A run of a linked program's instructions and where it came from in the object file: the program itself, then each
+/// subprogram appended after it. The verifier's log numbers instructions in the linked program, so this is what turns
+/// one of those numbers back into a position in a section (and, through <c>.BTF.ext</c>, a source line).
+/// </summary>
+/// <param name="FirstInsn">Index of the run's first instruction in the linked program.</param>
+/// <param name="Section">The ELF section the run was copied from (a program's own, or <c>.text</c>).</param>
+/// <param name="SectionInsn">Index in that section, in instructions, of the run's first instruction.</param>
+/// <param name="Count">Instructions in the run.</param>
+public readonly record struct BpfInsnSegment(int FirstInsn, string Section, int SectionInsn, int Count);
 
 /// <summary>
 /// The relocation engine (DESIGN §4.4, steps 1–3): patches map fds and global-data
@@ -65,6 +77,7 @@ internal static class BpfLinker
     {
         var insns = new List<BpfInsn>();
         insns.AddRange(SliceInsns(section, program));
+        var segments = new List<BpfInsnSegment> { new(0, section.Name, (int)(program.Value / 8), insns.Count) };
 
         // Relocations to apply, keyed by instruction index in the combined stream.
         // Appending a subprogram enqueues that subprogram's own relocations too, so
@@ -88,7 +101,7 @@ internal static class BpfLinker
                     break;
 
                 case BpfRelocationType.Bpf64_32:
-                    PatchCall(elf, program.Name, insns, index, symbol, target, pending, appended);
+                    PatchCall(elf, program.Name, insns, index, symbol, target, pending, appended, segments);
                     break;
 
                 default:
@@ -98,7 +111,7 @@ internal static class BpfLinker
             }
         }
 
-        return new LinkedProgram(program.Name, section.Name, progType, insns.ToArray());
+        return new LinkedProgram(program.Name, section.Name, progType, insns.ToArray(), segments);
     }
 
     /// <summary>Map and global-data references: a two-slot ld_imm64 whose imm gets
@@ -148,7 +161,7 @@ internal static class BpfLinker
     private static void PatchCall(
         IElfObject elf, string programName, List<BpfInsn> insns, int index,
         in ElfSymbol symbol, IElfSection text,
-        Queue<(int, ElfRelocation)> pending, Dictionary<int, int> appended)
+        Queue<(int, ElfRelocation)> pending, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
     {
         if (insns[index].OpCode != Asm.CallOpCode ||
             (byte)insns[index].Src != Asm.PseudoCall)
@@ -171,7 +184,9 @@ internal static class BpfLinker
         {
             calleeBase = insns.Count;
             appended[callee.Index] = calleeBase;
-            insns.AddRange(SliceInsns(text, callee));
+            var slice = SliceInsns(text, callee);
+            insns.AddRange(slice);
+            segments.Add(new BpfInsnSegment(calleeBase, text.Name, (int)(callee.Value / 8), insns.Count - calleeBase));
             EnqueueRelocations(pending, text, callee, calleeBase);
         }
 

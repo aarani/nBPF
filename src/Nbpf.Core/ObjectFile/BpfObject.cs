@@ -78,8 +78,31 @@ public sealed class BpfObject : IDisposable
                     ? TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features)
                     : ((uint)(cgroupHook ?? 0), 0u);
 
-                var handle = BpfSyscall.LoadProgram(
-                    linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId);
+                BpfProgHandle handle;
+                try
+                {
+                    handle = BpfSyscall.LoadProgram(
+                        linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId);
+                }
+                catch (BpfVerifierException refused)
+                {
+                    // The log counts instructions of the linked program: say which program, and how it was put together.
+                    refused.ProgramName = linked.Name;
+                    refused.Segments = linked.Segments;
+                    throw;
+                }
+                catch (BpfFeatureUnsupportedException missing)
+                {
+                    missing.ProgramName = linked.Name;
+                    missing.Segments = linked.Segments;
+                    throw;
+                }
+                catch (BpfProgramTooLargeException tooBig)
+                {
+                    tooBig.ProgramName = linked.Name;
+                    tooBig.Segments = linked.Segments;
+                    throw;
+                }
                 programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing, cgroupHook));
             }
         }
