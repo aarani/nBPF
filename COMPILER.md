@@ -1008,9 +1008,11 @@ Still to do, as work lands:
     enums of `bpf.h`: the header puts each under a comment that names its helpers (`BPF_FUNC_skb_store_bytes flags.`), which ties it to the `flags`, `mode` or `level`
     parameter of those helpers (`Bpf.Redirect(ifindex, RedirectFlags.Ingress)`, `Bpf.SkbAdjustRoom(ctx, 0, AdjRoomMode.Net, SkbAdjustRoomFlags.FixedGso)`), whichever
     release named them. Members are PascalCase without their shared prefix and say the release that added them; each carries `[KernelConstant("BPF_F_INGRESS")]`, and a test
-    checks every value against the pinned kernel's BTF. Not done: the `XDP_*` and `TC_ACT_*` returns (`XdpAction` and `TcAction` are written, not generated), the
-    map update flags (`BPF_ANY`, `BPF_NOEXIST`, `BPF_EXIST`, `BPF_F_LOCK`) and the ring buffer's `BPF_RB_*`, which the C# map methods do not take yet (`Update` and `Output`
-    pass 0), the enums that have no helper comment (`BPF_F_*` of map creation, socket options, `bpf_sock_ops` flags), and enums for helpers with no stub yet are generated
+    checks every value against the pinned kernel's BTF; the release of a constant is the first header that defines its name, as a macro or as an enum member (`BPF_ANY` was a macro
+    before it was an enum). The C# map methods take them: `Update(key, in value, MapUpdateFlags.NoExist)` (`BPF_ANY`, `BPF_NOEXIST`, `BPF_EXIST`, `BPF_F_LOCK`, from the comment on
+    `BPF_MAP_UPDATE_ELEM`) and `RingBuffer.Output`, `Submit` and `Discard` with `RingbufFlags` (`NoWakeup`, `ForceWakeup`); tested in the kernel (a create-only update leaves an
+    existing key alone, a flag the kernel does not define makes `bpf_ringbuf_output` refuse the event). The loader's own `Nbpf.Core.Native.MapUpdateFlags` is separate and
+    written by hand. Not done: the `XDP_*` and `TC_ACT_*` returns (`XdpAction` and `TcAction` are written, not generated), the enums that have no helper comment (`BPF_F_*` of map creation, socket options, `bpf_sock_ops` flags), and enums for helpers with no stub yet are generated
     only once their stub is (an enum with no user is not written).
   - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one.
   - **Kernel-internal types and kfuncs:** the generator exists (`eng/gen-vmlinux.cs`, input `eng/vmlinux/*.btf.gz`, roots in

@@ -603,7 +603,8 @@ internal sealed partial class Selector
         if (withValue)
         {
             call.Args.Add(ArgFor(inst.Operands[2]));
-            call.Args.Add(ArgSource.Constant(0)); // BPF_ANY
+            // The flags of a map update: the program's own (BPF_ANY, BPF_NOEXIST, BPF_EXIST, BPF_F_LOCK).
+            call.Args.Add(inst.Operands.Count > 3 ? ArgFor(inst.Operands[3]) : ArgSource.Constant(0));
         }
 
         Add(call);
