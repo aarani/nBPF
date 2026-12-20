@@ -114,10 +114,9 @@ public class TracepointAttachTests
             Assert.Equal((ulong)Calls, Hits(obj));
         }
 
-        // Detached: the same calls go uncounted.
-        for (int i = 0; i < Calls; i++)
-            getpgid(MagicPid);
-        Assert.Equal((ulong)Calls, Hits(obj));
+        // Detached. Closing the attachment may not finish detaching before close returns (see DetachSettle), so wait
+        // until calls stop counting, and that is the check.
+        DetachSettle.Settle(() => getpgid(MagicPid), () => Hits(obj));
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Tracepoint, Tracefs = true)]

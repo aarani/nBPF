@@ -118,9 +118,9 @@ public class UprobeAttachTests
             Assert.Equal((ulong)Calls, Hits(obj, 0));
         }
 
-        for (int i = 0; i < Calls; i++)
-            TracepointAttachTests.getpgid(MagicPid);
-        Assert.Equal((ulong)Calls, Hits(obj, 0));
+        // Detached. Closing the attachment may not finish detaching before close returns (see DetachSettle), so wait
+        // until calls stop counting, and that is the check.
+        DetachSettle.Settle(() => TracepointAttachTests.getpgid(MagicPid), () => Hits(obj, 0));
     }
 
     [KernelFeatureTheory(ProgType = BpfProgType.Kprobe)]
@@ -142,9 +142,9 @@ public class UprobeAttachTests
             Assert.True(whileAttached >= Calls, $"Expected at least {Calls} returns of -1, counted {whileAttached}.");
         }
 
-        for (int i = 0; i < Calls; i++)
-            TracepointAttachTests.getpgid(MagicPid);
-        Assert.Equal(whileAttached, Hits(obj, 1));
+        // Detached. Closing the attachment may not finish detaching before close returns (see DetachSettle), so wait
+        // until calls stop counting, and that is the check.
+        DetachSettle.Settle(() => TracepointAttachTests.getpgid(MagicPid), () => Hits(obj, 1));
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Kprobe)]
