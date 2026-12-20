@@ -179,8 +179,10 @@ public class CgroupHookTests
             Assert.Equal(1ul, Hits(obj, 0));
         }
 
-        using (cgroup.Inside(RawSocket)) { }
-        Assert.Equal(1ul, Hits(obj, 0));
+        // Detached: the cgroup may create it. Closing the attachment may not finish detaching before close returns, so an attempt
+        // can still be denied; each denial ran the program once, which the count has to say.
+        int denied = RetryWhileDenied(() => { using (cgroup.Inside(RawSocket)) { } });
+        Assert.Equal(1ul + (ulong)denied, Hits(obj, 0));
     }
 
     [KernelFeatureTheory(ProgType = BpfProgType.CgroupSock, Cgroup2 = true)]
@@ -228,8 +230,9 @@ public class CgroupHookTests
         }
 
         // Detached: the cgroup's socket may bind it (the outside one has let go).
-        FixedPort.Bind(inside, Loopback(BindDenied));
-        Assert.Equal(1ul, Hits(obj, 2));
+        // Closing the attachment may not finish detaching before close returns, so a bind can still be denied; each denial ran the program once.
+        int denied = RetryWhileDenied(() => FixedPort.Bind(inside, Loopback(BindDenied)));
+        Assert.Equal(1ul + (ulong)denied, Hits(obj, 2));
     }
 
     [KernelFeatureTheory(ProgType = BpfProgType.CgroupSockAddr, Cgroup2 = true)]
@@ -368,8 +371,10 @@ public class CgroupHookTests
             Assert.Equal(1ul, Hits(obj, 7));
         }
 
-        using (cgroup.Inside(OpenDevFull)) { }
-        Assert.Equal(1ul, Hits(obj, 7));
+        // Detached: the cgroup may open it. Closing the attachment may not finish detaching before close returns, so an open can still
+        // be denied; each denial ran the program once, which the count has to say.
+        int denied = RetryWhileDenied(() => { using (cgroup.Inside(OpenDevFull)) { } });
+        Assert.Equal(1ul + (ulong)denied, Hits(obj, 7));
     }
 
     // ---- cgroup_sysctl -----------------------------------------------------------------
@@ -428,6 +433,29 @@ public class CgroupHookTests
             receiver.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any, 0);
         int length = receiver.ReceiveFrom(buffer, ref from);
         return (buffer[..length], (IPEndPoint)from);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> until it is no longer denied (EPERM) and returns how many times it was. A detached program can
+    /// keep denying for a moment: on some kernels closing a link does not finish detaching before close returns (see
+    /// <see cref="DetachSettle"/>). Fails if it is still denied after a few seconds.
+    /// </summary>
+    private static int RetryWhileDenied(Action action)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (int denied = 0; ; denied++)
+        {
+            try
+            {
+                action();
+                return denied;
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or SocketException { SocketErrorCode: SocketError.AccessDenied }
+                                      && clock.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                Thread.Sleep(10);
+            }
+        }
     }
 
     private static void AssertDenied(Action action)
