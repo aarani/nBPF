@@ -105,7 +105,7 @@ jobs:
         id: login
         uses: NuGet/login@v1
         with:
-          user: AfshinArani
+          user: ${{ vars.NUGET_USER }}
       # Pushing a .nupkg also pushes the .snupkg beside it. --skip-duplicate lets a half-finished release be run again.
       - name: Push
         run: dotnet nuget push "packages/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
