@@ -23,7 +23,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Load a clang-built `.bpf.o`, with maps, global data and CO-RE | Works, tested on Linux 5.4 to 7.0 |
 | Maps, ring buffers, `BPF_PROG_TEST_RUN` | Works |
 | Attach: XDP, tc, cgroup hooks, tracepoints, kprobes, uprobes, fentry/fexit | Works; [STATUS.md](STATUS.md) lists exactly which |
-| Write programs in C# | **Experimental.** XDP programs, and tracepoint programs that read a few kernel fields; kernel 5.15 or newer; packages are built locally, none is published to nuget.org yet |
+| Write programs in C# | **Experimental.** XDP programs, and tracepoint programs that read a few kernel fields; kernel 5.15 or newer; the packages are on nuget.org, as a preview (`0.1.0-preview.1`) |
 | C# programs reading kernel structs (tracing, CO-RE) | Started: `task_struct` fields (generated), read with a CO-RE relocation and followed through pointers. Other kernel types are not generated yet |
 | Typed, generated access to maps and programs from host code | Planned |
 
@@ -61,7 +61,7 @@ the verifier sees them. A program the verifier refuses throws `BpfVerifierExcept
 
 ## Packages
 
-No release is on nuget.org yet (the first one is made by pushing a `v*` tag, see [STATUS.md](STATUS.md)). Until then `eng/pack.sh` makes every package into `artifacts/packages/`, a folder you can use as a NuGet source. Two meta packages split them by where the code runs:
+The packages are on nuget.org. The first release, `0.1.0-preview.1`, is a preview, so add `--prerelease` (or a version) when you install one. (`eng/pack.sh` makes every package into `artifacts/packages/`, a folder you can use as a NuGet source, if you build them yourself.) Two meta packages split them by where the code runs:
 
 | Meta package | Code that runs | Brings |
 |---|---|---|
@@ -73,10 +73,7 @@ No release is on nuget.org yet (the first one is made by pushing a `v*` tag, see
 ## Quick start: write the program in C#
 
 ```bash
-git clone https://github.com/aarani/nBPF.git
-nBPF/eng/pack.sh                                   # the packages, in nBPF/artifacts/packages
 dotnet new classlib -n XdpDrop && cd XdpDrop
-dotnet nuget add source "$PWD/../nBPF/artifacts/packages" --name nbpf-local
 dotnet add package Nbpf.Kernel.All --prerelease
 ```
 
@@ -138,11 +135,13 @@ Things to know:
   kernel to see whether the verifier accepts it:
 
   ```bash
-  dotnet nBPF/src/Nbpf.Compiler/bin/Release/net10.0/Nbpf.Compiler.dll asm bin/Release/net10.0/XdpDrop.dll
-  dotnet nBPF/src/Nbpf.Compiler/bin/Release/net10.0/Nbpf.Compiler.dll verify bin/Release/net10.0/XdpDrop.bpf.o
+  dotnet tool install -g Nbpf.Compiler.Tool --prerelease
+  nbpf-compiler asm bin/Release/net10.0/XdpDrop.dll --ref ~/.nuget/packages/nbpf.kernel/<version>/lib/net10.0
+  nbpf-compiler verify bin/Release/net10.0/XdpDrop.bpf.o
   ```
 
-  `verify` needs Linux and root; with `-p:NbpfVerify=true` the build runs it for you.
+  `asm` (and `ir`) need `--ref` for the folder of each `Nbpf.*` package the program uses, which the build passes by itself; `<version>` is
+  the version of `Nbpf.Kernel` you restored. `verify` needs Linux and root; with `-p:NbpfVerify=true` the build runs it for you.
 
 ## Building and testing
 
