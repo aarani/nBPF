@@ -18,7 +18,7 @@ then an object writer that produces a `.bpf.o` file (`obj` command) the reposito
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
 > code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M9, M11 and M12, M7 mostly done; M8, M9, M11 and M12 not yet run on 5.15).
+> (milestones M0 to M9 and M11 to M13, M7 mostly done; M8, M9, M11, M12 and the M13 verify step not yet run on 5.15).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -55,7 +55,8 @@ src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
 src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
                       helper stubs, XDP context, packet cursor, header types (net10.0)
 src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR front end (Frontend/, Ir/, Analysis/),
-                      backend to BPF instructions (Backend/), object writer (Object/) (net10.0)
+                      backend to BPF instructions (Backend/), object writer (Object/), verifier log translation
+                      (Verify/), helper table (Helpers/), and the MSBuild targets (build/) (net10.0)
 src/Shared/           Small source files linked into the netstandard2.0 projects
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
@@ -71,6 +72,7 @@ eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
 eng/fetch-uapi.sh      Downloads the kernel's bpf.h at every release (the helper table's input)
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
+eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
 eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
 eng/helper-probes/     The recorded results per kernel
 eng/gen-kernel-btf.sh  Regenerates the minimized 5.4/6.8 kernel BTF fixtures
@@ -555,7 +557,7 @@ hand-assembled or loaded from an already-compiled object.
 A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
 [COMPILER.md](COMPILER.md) and
 [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
-milestones M0 to M6 are done, M7 is mostly done, and M8, M9, M11 and M12 are done on 6.8 and 6.18:
+milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on 6.8 and 6.18, and M13 is done:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
@@ -713,6 +715,14 @@ milestones M0 to M6 are done, M7 is mostly done, and M8, M9, M11 and M12 are don
   others), keeping the kernel's own words at the end. It works from the object's line info, so no BTF is passed
   to the kernel. Tested on 6.8.12 and 6.18.64 with hand-assembled refusals and compiled C#; 5.15 waits for CI. The line
   is where the verifier stopped, which is not always where the mistake was made.
+
+  `dotnet build` (M13): import `src/Nbpf.Compiler/build/Nbpf.Compiler.targets` at the end of a project that references
+  `Nbpf.Kernel`, and set `NbpfCompilerPath` to the built `Nbpf.Compiler.dll`; the build then writes `<Type>.bpf.o` next to the
+  assembly after the C# compiler runs, skips the work when nothing changed, reports the compiler's errors at the C# line, and
+  `dotnet clean` removes the objects. `-p:NbpfVerify=true` also loads them into the kernel so the verifier reads them: directly
+  on Linux, and from a Mac with `-p:NbpfVerifyCommand=$PWD/eng/verify-linux.sh` (the Linux container, and `CONTAINER_KERNEL`
+  chooses its kernel). `NbpfTargetKernel`, `NbpfCheckLoopBounds` and `NbpfEnabled` set the other options. There is no NuGet
+  package yet.
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the

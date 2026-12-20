@@ -247,6 +247,46 @@ public class VerifierDiagnosticsTests
         Assert.Contains("verified XdpDrop: 1 program(s) accepted by kernel", output);
     }
 
+    private static string WriteObjects(string directory, string type)
+    {
+        Assert.Equal(0, Cli.Run(["obj", NegativePath, "--out", directory, "--type", type], new StringWriter(), new StringWriter()));
+        return Path.Combine(directory, type + ".bpf.o");
+    }
+
+    [KernelFact]
+    public void Object_files_are_verified_as_they_are_and_a_refusal_is_traced_through_their_own_line_info()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "nbpf-verify-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var refused = WriteObjects(directory, "RefusedHelper");
+            var ok = Path.Combine(directory, "Fine.bpf.o");
+            File.WriteAllBytes(ok, ObjectWriterTests.XdpDropObject.Value);
+
+            var (acceptedExit, accepted, _) = Verify(ok);
+            Assert.Equal(0, acceptedExit);
+            Assert.Contains("verified Fine.bpf.o: 1 program(s) accepted by kernel", accepted);
+
+            var (exit, output, error) = Verify(ok, refused);
+            Assert.Equal(1, exit);
+            Assert.Contains("verified Fine.bpf.o", output); // the others are still checked
+            Assert.Matches($@"RefusedHelper\.cs\({MarkedLine("RefusedHelper", "NBPF7002")},\d+\): error NBPF7002: ", error);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Verify_takes_one_assembly_or_object_files_not_a_mixture()
+    {
+        var (exit, _, error) = Verify(IlCorpus.FixturesPath, "Some.bpf.o");
+        Assert.Equal(2, exit);
+        Assert.Contains("one assembly, or any number of .bpf.o object files, not both", error);
+    }
+
     [Fact]
     public void Verify_needs_Linux_and_an_assembly()
     {

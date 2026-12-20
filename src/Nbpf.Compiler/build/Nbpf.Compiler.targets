@@ -1,0 +1,105 @@
+<Project>
+  <!--
+    Compiles the [BpfObject] classes of this project's assembly to BPF object files (<Type>.bpf.o) when `dotnet build`
+    has built it, next to the assembly. Import it at the end of a project that references Nbpf.Kernel:
+
+      <Import Project="path/to/Nbpf.Compiler.targets" />
+
+    The compiler runs as its own process (`dotnet Nbpf.Compiler.dll obj ...`), not as an in-process task: MSBuild's reused
+    nodes keep a task assembly loaded and locked, which is painful while the compiler is being changed (COMPILER.md,
+    decision 6). Its errors are in MSBuild's own format (file(line,col): error NBPF1001: ...), so they land on the C# line
+    in `dotnet build` output and in an IDE's error list.
+
+    Properties (all optional):
+      NbpfEnabled            true     set to false to skip the target
+      NbpfCompilerPath       -        the compiler's Nbpf.Compiler.dll; found next to this file, or in ../tools, when shipped
+      NbpfObjectDirectory    $(OutDir) where the objects are written
+      NbpfTargetKernel       5.15     the oldest kernel the objects must load on (the compiler's target-kernel option)
+      NbpfCheckLoopBounds    true     set to false for the compiler's no-loop-check option
+      NbpfVerify             false    also load each object into the running kernel, so the verifier reads it (Linux, needs
+                                      BPF privileges); a refusal fails the build, at the C# line
+      NbpfVerifyCommand      -        what to run for NbpfVerify, with the object files appended: the compiler's verify command
+                                      by default on Linux, eng/verify-linux.sh to use the Linux container from a Mac
+
+    Incremental: the target is skipped when the assembly, the compiler and the options are unchanged and every object it
+    wrote last time is still there. Its outputs are registered so `dotnet clean` removes them.
+  -->
+
+  <PropertyGroup>
+    <NbpfEnabled Condition="'$(NbpfEnabled)' == ''">true</NbpfEnabled>
+    <NbpfCheckLoopBounds Condition="'$(NbpfCheckLoopBounds)' == ''">true</NbpfCheckLoopBounds>
+    <NbpfVerify Condition="'$(NbpfVerify)' == ''">false</NbpfVerify>
+  </PropertyGroup>
+
+  <!-- Everything that depends on the build's own properties is worked out here, when they are final. -->
+  <Target Name="_NbpfPrepare" Condition="'$(NbpfEnabled)' == 'true'">
+    <PropertyGroup>
+      <NbpfCompilerPath Condition="'$(NbpfCompilerPath)' == '' And Exists('$(MSBuildThisFileDirectory)../Nbpf.Compiler.dll')">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'Nbpf.Compiler.dll'))</NbpfCompilerPath>
+      <NbpfCompilerPath Condition="'$(NbpfCompilerPath)' == '' And Exists('$(MSBuildThisFileDirectory)../tools/Nbpf.Compiler.dll')">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'tools', 'Nbpf.Compiler.dll'))</NbpfCompilerPath>
+      <NbpfObjectDirectory Condition="'$(NbpfObjectDirectory)' == ''">$(TargetDir)</NbpfObjectDirectory>
+      <_NbpfDotnet>$(DOTNET_HOST_PATH)</_NbpfDotnet>
+      <_NbpfDotnet Condition="'$(_NbpfDotnet)' == ''">dotnet</_NbpfDotnet>
+      <_NbpfOptions Condition="'$(NbpfTargetKernel)' != ''">--target-kernel $(NbpfTargetKernel)</_NbpfOptions>
+      <_NbpfOptions Condition="'$(NbpfCheckLoopBounds)' == 'false'">$(_NbpfOptions) --no-loop-check</_NbpfOptions>
+      <_NbpfManifest>$(IntermediateOutputPath)nbpf-objects.txt</_NbpfManifest>
+      <_NbpfStamp>$(IntermediateOutputPath)nbpf.stamp</_NbpfStamp>
+      <_NbpfOptionsFile>$(IntermediateOutputPath)nbpf.options</_NbpfOptionsFile>
+    </PropertyGroup>
+
+    <Error Condition="'$(NbpfCompilerPath)' == '' Or !Exists('$(NbpfCompilerPath)')"
+           Code="NBPFBUILD1" File="$(MSBuildProjectFile)"
+           Text="Nbpf.Compiler.dll was not found. Set NbpfCompilerPath to the built compiler (src/Nbpf.Compiler/bin/&lt;Configuration&gt;/net10.0/Nbpf.Compiler.dll), or NbpfEnabled to false." />
+
+    <!-- What the compiler reads: the assembly, and the pdb it takes its source lines from when there is one (a missing input would make the target run every time). -->
+    <ItemGroup>
+      <_NbpfInput Include="$(TargetPath)" />
+      <_NbpfInput Include="$(TargetDir)$(TargetName).pdb" Condition="Exists('$(TargetDir)$(TargetName).pdb')" />
+    </ItemGroup>
+
+    <!-- The options are an input too: changing them must rebuild, and writing them only when they differ keeps the stamp honest. -->
+    <WriteLinesToFile File="$(_NbpfOptionsFile)" Lines="$(_NbpfOptions);$(NbpfObjectDirectory)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <!-- An object somebody deleted since the last build is a reason to build again, though nothing else changed. -->
+  <Target Name="_NbpfCheckOutputs" DependsOnTargets="_NbpfPrepare" Condition="'$(NbpfEnabled)' == 'true'" BeforeTargets="NbpfCompile">
+    <ReadLinesFromFile File="$(_NbpfManifest)" Condition="Exists('$(_NbpfManifest)')">
+      <Output TaskParameter="Lines" ItemName="_NbpfPrevious" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_NbpfMissing Include="@(_NbpfPrevious)" Condition="!Exists('%(Identity)')" />
+    </ItemGroup>
+    <Delete Files="$(_NbpfStamp)" Condition="'@(_NbpfMissing)' != ''" />
+  </Target>
+
+  <Target Name="NbpfCompile"
+          DependsOnTargets="_NbpfPrepare"
+          AfterTargets="CopyFilesToOutputDirectory"
+          Condition="'$(NbpfEnabled)' == 'true'"
+          Inputs="@(_NbpfInput);$(NbpfCompilerPath);$(_NbpfOptionsFile)"
+          Outputs="$(_NbpfStamp)">
+    <!-- A failure is the compiler's own diagnostics, already in MSBuild's format on its output; Exec reports them as errors, and adds its own line that the command failed. -->
+    <Exec Command="&quot;$(_NbpfDotnet)&quot; &quot;$(NbpfCompilerPath)&quot; obj &quot;$(TargetPath)&quot; --out &quot;$(NbpfObjectDirectory)&quot; --list &quot;$(_NbpfManifest)&quot; $(_NbpfOptions)" />
+    <Touch Files="$(_NbpfStamp)" AlwaysCreate="true" />
+  </Target>
+
+  <!-- Every build, up to date or not: the objects belong to this project's outputs, so `clean` removes them and the
+       incremental clean at the end of the build does not take them for leftovers. -->
+  <Target Name="NbpfRegisterOutputs" DependsOnTargets="_NbpfPrepare" AfterTargets="NbpfCompile" Condition="'$(NbpfEnabled)' == 'true'">
+    <ReadLinesFromFile File="$(_NbpfManifest)" Condition="Exists('$(_NbpfManifest)')">
+      <Output TaskParameter="Lines" ItemName="NbpfObjectFile" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <FileWrites Include="@(NbpfObjectFile);$(_NbpfStamp);$(_NbpfOptionsFile);$(_NbpfManifest)" />
+    </ItemGroup>
+    <Message Importance="high" Condition="'@(NbpfObjectFile)' != ''" Text="nbpf: @(NbpfObjectFile->Count()) BPF object(s) in $(NbpfObjectDirectory)" />
+  </Target>
+
+  <Target Name="NbpfVerify" AfterTargets="NbpfRegisterOutputs" Condition="'$(NbpfEnabled)' == 'true' And '$(NbpfVerify)' == 'true' And '@(NbpfObjectFile)' != ''">
+    <PropertyGroup>
+      <NbpfVerifyCommand Condition="'$(NbpfVerifyCommand)' == '' And $([MSBuild]::IsOSPlatform('Linux'))">&quot;$(_NbpfDotnet)&quot; &quot;$(NbpfCompilerPath)&quot; verify</NbpfVerifyCommand>
+    </PropertyGroup>
+    <Error Condition="'$(NbpfVerifyCommand)' == ''" Code="NBPFBUILD2" File="$(MSBuildProjectFile)"
+           Text="NbpfVerify loads the objects into the running kernel, which needs Linux. Set NbpfVerifyCommand to run it elsewhere, such as eng/verify-linux.sh, which uses the Linux container." />
+    <Exec Command="$(NbpfVerifyCommand) @(NbpfObjectFile->'&quot;%(FullPath)&quot;', ' ')" EnvironmentVariables="NBPF_COMPILER=$(NbpfCompilerPath)" />
+  </Target>
+</Project>

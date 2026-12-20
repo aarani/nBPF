@@ -21,16 +21,17 @@ internal static class Cli
           asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines] [--target-kernel <x.y>] [--no-loop-check]
               Compile every [BpfObject] class all the way to BPF instructions and print them in
               llvm-objdump style, with --lines the C# line of each. Errors as for ir.
-          obj <assembly> [--out <dir>] [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check]
+          obj <assembly> [--out <dir>] [--list <file>] [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check]
               Compile every [BpfObject] class to a BPF object file, <Type>.bpf.o in the output directory
               (the current one by default): what a loader such as Nbpf.Core, libbpf or cilium/ebpf opens.
+              --list writes the paths of the files it wrote, one per line, for a build to keep track of.
               --target-kernel is the oldest kernel the object must load on (default 5.15, the floor): a helper
               that kernel does not have, or does not let the program type call, is a compile error.
               A loop the compiler cannot prove bounded, or whose iterations are more than the verifier's
               budget, is a compile error too; --no-loop-check turns that check off, to see what the verifier says.
-          verify <assembly> [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check]
-              Compile every [BpfObject] class and load it into the running kernel (Linux, with BPF privileges), so
-              the kernel's verifier reads it. A program the verifier refuses is reported as file(line,col): error
+          verify <assembly | file.bpf.o...> [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check]
+              Compile every [BpfObject] class (or take the given object files) and load it into the running kernel
+              (Linux, with BPF privileges), so the kernel's verifier reads it. A program the verifier refuses is reported as file(line,col): error
               NBPF7nnn: advice, at the C# line the refusal points to; the exit code is 1 if any was refused.
           dump <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--no-il]
               Print the assembly's types, members and attributes, and each method's IL
@@ -212,7 +213,8 @@ internal static class Cli
 
     private static int Verify(string[] args, TextWriter output, TextWriter error)
     {
-        string? assemblyPath = null, typeFilter = null;
+        string? typeFilter = null;
+        var inputs = new List<string>();
         var references = new List<string>();
         var options = CompilerOptions.Default;
         for (var i = 0; i < args.Length; i++)
@@ -239,29 +241,58 @@ internal static class Cli
                 case var flag when flag.StartsWith('-'):
                     return Fail(error, $"unknown option '{flag}'");
                 default:
-                    if (assemblyPath is not null)
-                        return Fail(error, "verify takes one assembly");
-                    assemblyPath = args[i];
+                    inputs.Add(args[i]);
                     break;
             }
         }
 
-        if (assemblyPath is null)
-            return Fail(error, "verify needs an assembly");
+        if (inputs.Count == 0)
+            return Fail(error, "verify needs an assembly, or object files");
+        var objectFiles = inputs.All(p => p.EndsWith(".o", StringComparison.Ordinal));
+        if (!objectFiles && inputs.Count > 1)
+            return Fail(error, "verify takes one assembly, or any number of .bpf.o object files, not both");
         if (!OperatingSystem.IsLinux())
-            return Fail(error, "verify loads programs into the running kernel, which needs Linux: run it in the Linux container (eng/test-linux.sh).");
+            return Fail(error, "verify loads programs into the running kernel, which needs Linux: run it in the Linux container (eng/verify-linux.sh, or eng/test-linux.sh).");
+
+        var release = Nbpf.Compiler.Verify.VerifierDiagnostics.RunningRelease();
+        var refused = false;
+
+        // One object, as the kernel will see it: loaded, and a refusal translated to the C# line.
+        void Load(string label, byte[] bytes)
+        {
+            try
+            {
+                using var obj = Nbpf.Core.ObjectFile.BpfObject.Load(bytes);
+                output.WriteLine($"verified {label}: {obj.Programs.Count} program(s) accepted by kernel {release}");
+            }
+            catch (Exception e) when (Nbpf.Compiler.Verify.VerifierDiagnostics.Translate(e, bytes, release) is { } translated)
+            {
+                error.WriteLine(translated);
+                refused = true;
+            }
+            catch (Nbpf.Core.Native.BpfException e)
+            {
+                error.WriteLine($"nbpf-compiler: {label}: {e.Message}");
+                refused = true;
+            }
+        }
 
         try
         {
+            if (objectFiles)
+            {
+                foreach (var path in inputs)
+                    Load(Path.GetFileName(path), File.ReadAllBytes(path));
+                return refused ? 1 : 0;
+            }
+
             using var set = new AssemblySet();
             foreach (var directory in references)
                 set.AddSearchDirectory(directory);
 
-            var loaded = set.Open(assemblyPath);
+            var loaded = set.Open(inputs[0]);
             var diagnostics = new DiagnosticBag();
             var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
-            var release = Nbpf.Compiler.Verify.VerifierDiagnostics.RunningRelease();
-            var refused = false;
             foreach (var model in ObjectModelReader.Read(loaded, diagnostics, wanted))
             {
                 var module = new IlToIr(model, diagnostics, options).BuildModule();
@@ -272,21 +303,7 @@ internal static class Cli
                 if (diagnostics.HasErrors || ObjectWriter.Write(compiled, model, diagnostics) is not { } bytes)
                     continue;
 
-                try
-                {
-                    using var obj = Nbpf.Core.ObjectFile.BpfObject.Load(bytes);
-                    output.WriteLine($"verified {model.Type.FullName.Split('.', '+')[^1]}: {obj.Programs.Count} program(s) accepted by kernel {release}");
-                }
-                catch (Exception e) when (Nbpf.Compiler.Verify.VerifierDiagnostics.Translate(e, bytes, release) is { } translated)
-                {
-                    error.WriteLine(translated);
-                    refused = true;
-                }
-                catch (Nbpf.Core.Native.BpfException e)
-                {
-                    error.WriteLine($"nbpf-compiler: {model.Type.FullName}: {e.Message}");
-                    refused = true;
-                }
+                Load(model.Type.FullName.Split('.', '+')[^1], bytes);
             }
 
             foreach (var diagnostic in diagnostics)
@@ -295,14 +312,14 @@ internal static class Cli
         }
         catch (Exception e) when (e is BadImageFormatException or IOException or UnauthorizedAccessException)
         {
-            error.WriteLine($"nbpf-compiler: {assemblyPath}: {e.Message}");
+            error.WriteLine($"nbpf-compiler: {e.Message}");
             return 1;
         }
     }
 
     private static int Obj(string[] args, TextWriter output, TextWriter error)
     {
-        string? assemblyPath = null, typeFilter = null, outDirectory = ".";
+        string? assemblyPath = null, typeFilter = null, outDirectory = ".", listPath = null;
         var references = new List<string>();
         var options = CompilerOptions.Default;
         for (var i = 0; i < args.Length; i++)
@@ -317,7 +334,7 @@ internal static class Cli
                 case "--no-loop-check":
                     options = options with { CheckLoopBounds = false };
                     break;
-                case "--ref" or "--type" or "--out":
+                case "--ref" or "--type" or "--out" or "--list":
                     if (i + 1 >= args.Length)
                         return Fail(error, $"{args[i]} needs a value");
                     var value = args[++i];
@@ -325,6 +342,8 @@ internal static class Cli
                         references.Add(value);
                     else if (args[i - 1] == "--type")
                         typeFilter = value;
+                    else if (args[i - 1] == "--list")
+                        listPath = value;
                     else
                         outDirectory = value;
                     break;
@@ -350,6 +369,7 @@ internal static class Cli
             var loaded = set.Open(assemblyPath);
             var diagnostics = new DiagnosticBag();
             var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
+            var produced = new List<string>();
             foreach (var model in ObjectModelReader.Read(loaded, diagnostics, wanted))
             {
                 var module = new IlToIr(model, diagnostics, options).BuildModule();
@@ -363,11 +383,21 @@ internal static class Cli
                 Directory.CreateDirectory(outDirectory);
                 var path = Path.Combine(outDirectory, model.Type.FullName.Split('.', '+')[^1] + ".bpf.o");
                 File.WriteAllBytes(path, bytes);
+                produced.Add(Path.GetFullPath(path));
                 output.WriteLine($"wrote {path} ({bytes.Length} bytes, {compiled.Functions.Count} functions)");
             }
 
             foreach (var diagnostic in diagnostics)
                 error.WriteLine(diagnostic);
+
+            // The objects this run wrote, one path per line, for a build to track (and to clean up).
+            if (listPath is not null && !diagnostics.HasErrors)
+            {
+                if (Path.GetDirectoryName(Path.GetFullPath(listPath)) is { Length: > 0 } listDirectory)
+                    Directory.CreateDirectory(listDirectory);
+                File.WriteAllLines(listPath, produced);
+            }
+
             return diagnostics.HasErrors ? 1 : 0;
         }
         catch (Exception e) when (e is BadImageFormatException or IOException or UnauthorizedAccessException)
