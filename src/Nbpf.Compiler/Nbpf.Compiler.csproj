@@ -2,6 +2,7 @@
   <PropertyGroup>
     <Description>Compiles the C# programs written against Nbpf.Kernel to BPF object files, as part of dotnet build, with no clang. A build-time tool: the package has the compiler and the MSBuild targets that run it, and nothing to reference.</Description>
     <!-- Not a library to reference: the package is the compiler (build/tools) and its targets (build, buildTransitive), and it brings its own dependencies. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile> <!-- a build tool: nobody reads its API in an editor -->
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeSymbols>false</IncludeSymbols>
     <DevelopmentDependency>true</DevelopmentDependency>

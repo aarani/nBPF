@@ -1,0 +1,9 @@
+<Project>
+  <!-- The packages ship their XML documentation, which is what an editor shows for each type and member. Most members are documented by their name (the generated kernel types
+       say what they are and where); CS1591 would ask for the rest, and the warning is not an error here. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+</Project>

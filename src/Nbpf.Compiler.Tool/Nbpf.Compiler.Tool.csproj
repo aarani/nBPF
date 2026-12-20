@@ -14,6 +14,7 @@
     <PackageId>Nbpf.Compiler.Tool</PackageId>
     <Description>The nbpf-compiler command line as a .NET tool: dump, verify and the rest of the C# to BPF compiler's commands, with no project needed.</Description>
     <IncludeSymbols>false</IncludeSymbols>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Nbpf.Compiler/Nbpf.Compiler.csproj" />
