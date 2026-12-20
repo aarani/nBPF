@@ -29,7 +29,7 @@
     <ProjectReference Include="../Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <GeneratorInput Include="$(RepoRoot)eng/gen-vmlinux.cs;$(RepoRoot)eng/vmlinux/roots.txt;$(RepoRoot)eng/vmlinux/groups.txt;$(RepoRoot)eng/vmlinux/vmlinux-6.18.64-nbpf.btf.gz" />
+    <GeneratorInput Include="$(RepoRoot)eng/gen-vmlinux.cs;$(RepoRoot)eng/vmlinux/roots.txt;$(RepoRoot)eng/vmlinux/groups.txt;$(RepoRoot)eng/vmlinux/vmlinux-ubuntu-7.0.0-48-generic-amd64.btf.gz" />
   </ItemGroup>
   <Target Name="GenerateKernelTypesGroup" BeforeTargets="CoreCompile;BeforeCompile" Inputs="@(GeneratorInput)" Outputs="$(GroupSource)">
     <MakeDir Directories="$(BaseIntermediateOutputPath)" />

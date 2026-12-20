@@ -1008,9 +1008,10 @@ Still to do, as work lands:
     (`eng/build-kernel-types.sh`). The generator never numbers or invents a name: a collision it cannot resolve by rule stops it, and `eng/vmlinux/names.txt` holds the
     hand-chosen spellings.
     **Not generated yet:** floats, arrays of arrays, bit-fields of enum type, zero-length arrays, and named members of an unnamed struct type
-    (`struct { ... } nanosleep;`: nothing sound can name them). The pinned BTF is **arm64** (the local Apple-container kernel), so a field that exists only on arm64 (`thread_struct.fp_type`) has a
-    relocation that is poisoned on an x86 kernel, harmless unless the program reaches it; a field that exists only on x86 is not generated at
-    all. The shipping form is decided: everything, split into named packages (DESIGN.md §6.3). kfuncs come from the kernel BTF's `bpf_kfunc` tags and are not started.
+    (`struct { ... } nanosleep;`: nothing sound can name them). The pinned BTF is **Ubuntu 26.04's 7.0.0-48-generic for x86_64** (`eng/fetch-ubuntu-btf.sh` takes it from Ubuntu's kernel package, verified by apt
+    and a pinned hash; BTFHub stops at Ubuntu 20.04, which is older than this, because later releases ship their BTF), so the offsets in the attributes are x86 7.0's and only defaults, and a field that exists only
+    on x86 (`fpu`) has a relocation that is poisoned on an arm64 kernel, harmless unless the program reaches it; a field that exists only on arm64 is not
+    generated at all. The shipping form is decided: everything, split into named packages (DESIGN.md §6.3). kfuncs come from the kernel BTF's `bpf_kfunc` tags and are not started.
   - **Docs:** the generated accessors have XML docs built from names and offsets only, because BTF carries no comments. Descriptions
     from the kernel's source (kernel-doc) are not extracted; they would need a struct-to-header mapping BTF does not have.
   - **License (decided):** the repository is GPL-2.0-only, the kernel's own license, so kernel-derived files (the generated types, the pinned

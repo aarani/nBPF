@@ -37,3 +37,33 @@ member file.__f_path RawFPath
 member inode.__i_nlink RawINlink
 member resource_entry.__res RawRes
 member vm_area_struct.__vm_flags RawVmFlags
+
+# --- the Ubuntu 7.0 BTF (eng/fetch-ubuntu-btf.sh) brought these: the same conventions as above.
+# bpf_iter__dmabuf is the iterator context, as the other bpf_iter__X; a leading underscore is the raw form; tomoyo_condition_element.equals is a flag (the
+# condition is "==" and not "!="), and Equals is taken by object.
+type bpf_iter__dmabuf BpfIterDmabufCtx
+type __pldmfw_desc_tlv RawPldmfwDescTlv
+type __sha3_ctx RawSha3Ctx
+type _thermal_state RawThermalState
+member cpu_user_regs._ebp RawEbp
+member cpu_user_regs._ebx RawEbx
+member cpu_user_regs._eax RawEax
+member cpu_user_regs._ecx RawEcx
+member cpu_user_regs._edx RawEdx
+member cpu_user_regs._esi RawEsi
+member cpu_user_regs._edi RawEdi
+member cpu_user_regs._eip RawEip
+member cpu_user_regs._eflags RawEflags
+member cpu_user_regs._esp RawEsp
+member drm_gem_object._resv RawResv
+member fpu.__fpstate RawFpstate
+member kvm.__memslots RawMemslots
+member opal_geometry.__align RawAlign
+member stat64.__st_ino RawStIno
+member tomoyo_condition_element.equals IsEquality
+member user_regs_struct32.__ds RawDs
+member user_regs_struct32.__es RawEs
+member user_regs_struct32.__fs RawFs
+member user_regs_struct32.__gs RawGs
+member user_regs_struct32.__cs RawCs
+member user_regs_struct32.__ss RawSs
