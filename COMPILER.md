@@ -6,7 +6,8 @@ pointer-kind analysis, with the `ir` command) and M3 (the restriction checker an
 accounting) and M4 (the backend: instruction selection, register allocation, frame layout, with the
 `asm` command) and M5 (the object writer: ELF, BTF and BTF.ext, with the `obj` command) and M6 (loading and running the
 objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: kfuncs and a program-return range check are
-not, and the 5.15 program-type data waits for a CI run; M8 onward not started. Written after phase 3 of the
+not, and the 5.15 program-type data waits for a CI run; M8 (subprograms and tail calls) is done on 6.8 and 6.18, with
+the 5.15 run waiting for CI; M9 onward not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -150,7 +151,8 @@ depends on the open item about P3's types in §14.
   in `src/Nbpf.Kernel`. Attributes: `BpfObject`, `MaxEntries`, `Xdp`, `Tracepoint`,
   `Kprobe`, `Fentry`, `Fexit`; cgroup and TC attributes wait for the fixture that needs
   them. Maps: `ArrayMap<K,V>` and `HashMap<K,V>`, sealed classes whose lookups return
-  `MapValue<V>` (`IsNull`, `ref Value`). Fixtures disable CS0649 and CS8618, since a
+  `MapValue<V>` (`IsNull`, `ref Value`); and `ProgramArray` (M8), a program array whose
+  `TailCall(ctx, index)` jumps to the program in a slot. Fixtures disable CS0649 and CS8618, since a
   map field has no initializer by design.
 - **Packet.** `XdpContext` and `Packet` are `ref struct`s. `Packet` has `TryRead<T>(out)`,
   `TryRead<T>(offset, out)`, `Has<T>(offset)` and `RefAt<T>(offset)`; on the host
@@ -214,7 +216,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M5** | Object output: ELF writer, BTF writer, BTF.ext (`func_info`, `line_info`), map and global-data relocations, section naming | Round-trips through the phase 1 reader; matches clang's structure. **Done**; see "What M5 settled" |
 | **M6** | Load and attach on 6.8 and the new 5.15 CI kernel; differential `PROG_TEST_RUN` against oracles | Counter and a few more programs pass on both. **Done**; see "What M6 settled" |
 | **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed. **Mostly done**: helpers, versions, program types on 6.8 and 6.18, the diagnostics and `--target-kernel`; not done: kfuncs, a program return-range check, 5.15 program-type data. See "What M7 settled" |
-| **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels |
+| **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels. **Done on 6.8 and 6.18**; the 5.15 run waits for CI. See "What M8 settled" |
 | **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error |
 | **M10** | CO-RE: relocation records and access strings on the generated kernel types (P3, DESIGN phase 5), bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver |
 | **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end |
@@ -589,6 +591,33 @@ the real shape of the verifier problems is known.
   - **5.15 and 5.4 program-type data.** The 5.15 CI job now records its probe file as a workflow artifact
     (`helper-probes-5.15.227`); it has not run since the change, so it is not in `eng/helper-probes` yet.
     Until then the floor kernel is checked only for release (`NBPF5001`).
+
+### What M8 settled
+
+- **Subprograms were already done.** Calls between functions of one object (a `static` method the program calls)
+  became real BPF-to-BPF calls in M4 (a `.text` section, `R_BPF_64_32` relocations, R6 to R9 across calls, up to five
+  register arguments), and M6 showed that 6.8.12 and 6.18.64 verify and run them (`Subprograms`) and 5.15.227
+  verifies the same shape. M8 added nothing for them beyond the test below.
+- **Tail calls.** `ProgramArray` is a map type (`[MaxEntries(n)] static ProgramArray next;`, BPF type 3, key and
+  value `u32`, written to BTF like the other maps) with one member, `TailCall(XdpContext ctx, uint index)`. It
+  lowers to `bpf_tail_call(ctx, map, index)`: the original context pointer in R1 (the verifier insists on it, and it
+  is restored from its callee-saved register), the map as an `LD_IMM64` in R2, the slot in R3. It does not return when
+  it succeeds, so the code after it is the fallback for an empty slot, an out-of-range index or the kernel's limit of
+  33 chained calls. The host fills the slots after load with the programs' file descriptors
+  (`obj.Maps["next"].AsTyped<uint, int>()[1] = program.Handle.Fd`); the loader already supported this.
+- **How it is checked.** The interpreter runs the failure path: the call's three arguments (the context pointer, the
+  map, the slot) and the fallback that follows it, and a swap of the first two arguments makes it fail. The kernel
+  tests (`A_tail_call_hands_over_...`) chain `Entry` to `Second` to `Third` through the array on **6.8.12 and 6.18.64**
+  and check each program's counter: an empty array runs the fallback, a filled one reaches the last program's verdict,
+  starting in the middle works, and deleting a slot makes the call fail again. These programs also call a
+  subprogram, so the same run is the check that a BPF-to-BPF call and a tail call mix in one program, which a kernel
+  or architecture may refuse (the local 6.8 and 6.18 kernels are arm64).
+- **Not done.** The 5.15 run: the Live kernels job runs these tests but has not since they were added. The compiler
+  does not check the kernel's limits on mixing the two: a program that uses both has a smaller stack budget (256
+  bytes in total on older kernels), and a JIT must support the combination. Only XDP programs exist in the surface, so
+  a tail call is only from XDP to XDP; a tail call passes the context, so the target must be the same program type.
+  The compiler does not check that the slots are filled or that the programs in them have the right type; the kernel
+  refuses a slot of the wrong type when the host writes it.
 
 ## 8. Design rules to hold throughout
 

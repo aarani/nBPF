@@ -26,6 +26,7 @@ internal static class KernelSurface
         "Nbpf.Kernel.HashMap`2::Lookup",
         "Nbpf.Kernel.HashMap`2::Update",
         "Nbpf.Kernel.HashMap`2::Delete",
+        "Nbpf.Kernel.ProgramArray::TailCall",
         "Nbpf.Kernel.Atomic::Add",
         "Nbpf.Kernel.Atomic::FetchAdd",
         "Nbpf.Kernel.NetworkOrder::ToHost",
