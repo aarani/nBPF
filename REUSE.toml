@@ -1,0 +1,11 @@
+# Licensing in one place (https://reuse.software): every file in this repository is GPL-2.0-only, so no source file carries
+# its own header. The generated kernel types and the pinned kernel BTF are derived from the Linux kernel, which is GPL-2.0, and
+# say so themselves (src/Nbpf.Kernel.Types/NOTICE.md); they are the same license, kept in their own assembly and directory.
+version = 1
+SPDX-PackageName = "nBPF"
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Afshin Arani"
+SPDX-License-Identifier = "GPL-2.0-only"
