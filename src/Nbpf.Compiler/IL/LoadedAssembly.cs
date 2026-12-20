@@ -36,10 +36,17 @@ public sealed class LoadedAssembly : IDisposable
     public MetadataReader Metadata { get; }
 
     /// <summary>The attributes on the assembly itself.</summary>
-    public ImmutableArray<ClrAttribute> CustomAttributes =>
-        _attributes ??= ClrAttribute.Read(this, Metadata.GetAssemblyDefinition().GetCustomAttributes());
+    public ImmutableArray<ClrAttribute> CustomAttributes
+    {
+        get
+        {
+            if (_attributes.IsDefault)
+                ImmutableInterlocked.InterlockedInitialize(ref _attributes, ClrAttribute.Read(this, Metadata.GetAssemblyDefinition().GetCustomAttributes()));
+            return _attributes;
+        }
+    }
 
-    private ImmutableArray<ClrAttribute>? _attributes;
+    private ImmutableArray<ClrAttribute> _attributes;
 
     /// <summary>
     /// False when the assembly was built without optimizations (a Debug build). Roslyn marks such an assembly with

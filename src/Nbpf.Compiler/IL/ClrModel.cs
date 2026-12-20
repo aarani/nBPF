@@ -51,7 +51,7 @@ public sealed class ClrType
 {
     private IReadOnlyList<ClrField>? _fields;
     private IReadOnlyList<ClrMethod>? _methods;
-    private ImmutableArray<ClrAttribute>? _attributes;
+    private ImmutableArray<ClrAttribute> _attributes;
 
     internal ClrType(LoadedAssembly assembly, TypeDefinitionHandle handle)
     {
@@ -80,8 +80,16 @@ public sealed class ClrType
     public IReadOnlyList<ClrMethod> Methods => LazyInitializer.EnsureInitialized(ref _methods,
         () => Definition.GetMethods().Select(h => new ClrMethod(this, h)).ToList());
 
-    public ImmutableArray<ClrAttribute> CustomAttributes =>
-        _attributes ??= ClrAttribute.Read(Assembly, Definition.GetCustomAttributes());
+    // InterlockedInitialize, not ??= on a nullable: a nullable struct is written in two steps, and a parallel reader could see it set but still empty.
+    public ImmutableArray<ClrAttribute> CustomAttributes
+    {
+        get
+        {
+            if (_attributes.IsDefault)
+                ImmutableInterlocked.InterlockedInitialize(ref _attributes, ClrAttribute.Read(Assembly, Definition.GetCustomAttributes()));
+            return _attributes;
+        }
+    }
 
     public override string ToString() => FullName;
 }
@@ -89,7 +97,7 @@ public sealed class ClrType
 /// <summary>A field definition.</summary>
 public sealed class ClrField
 {
-    private ImmutableArray<ClrAttribute>? _attributes;
+    private ImmutableArray<ClrAttribute> _attributes;
 
     internal ClrField(ClrType declaringType, FieldDefinitionHandle handle)
     {
@@ -113,9 +121,17 @@ public sealed class ClrField
     /// <summary>True for <c>readonly</c> fields.</summary>
     public bool IsInitOnly => (Attributes & FieldAttributes.InitOnly) != 0;
 
-    public ImmutableArray<ClrAttribute> CustomAttributes => _attributes ??= ClrAttribute.Read(
-        DeclaringType.Assembly,
-        DeclaringType.Assembly.Metadata.GetFieldDefinition(Handle).GetCustomAttributes());
+    public ImmutableArray<ClrAttribute> CustomAttributes
+    {
+        get
+        {
+            if (_attributes.IsDefault)
+                ImmutableInterlocked.InterlockedInitialize(ref _attributes, ClrAttribute.Read(
+                    DeclaringType.Assembly,
+                    DeclaringType.Assembly.Metadata.GetFieldDefinition(Handle).GetCustomAttributes()));
+            return _attributes;
+        }
+    }
 
     public override string ToString() => $"{FieldType} {DeclaringType.FullName}::{Name}";
 }
@@ -123,9 +139,10 @@ public sealed class ClrField
 /// <summary>A method definition.</summary>
 public sealed class ClrMethod
 {
-    private ImmutableArray<ClrAttribute>? _attributes;
+    private ImmutableArray<ClrAttribute> _attributes;
     private MethodBodyIL? _body;
     private bool _bodyRead;
+    private object? _bodyLock;
 
     internal ClrMethod(ClrType declaringType, MethodDefinitionHandle handle)
     {
@@ -163,23 +180,22 @@ public sealed class ClrMethod
 
     public bool IsStatic => (Attributes & MethodAttributes.Static) != 0;
 
-    public ImmutableArray<ClrAttribute> CustomAttributes => _attributes ??= ClrAttribute.Read(
-        DeclaringType.Assembly,
-        DeclaringType.Assembly.Metadata.GetMethodDefinition(Handle).GetCustomAttributes());
+    public ImmutableArray<ClrAttribute> CustomAttributes
+    {
+        get
+        {
+            if (_attributes.IsDefault)
+                ImmutableInterlocked.InterlockedInitialize(ref _attributes, ClrAttribute.Read(
+                    DeclaringType.Assembly,
+                    DeclaringType.Assembly.Metadata.GetMethodDefinition(Handle).GetCustomAttributes()));
+            return _attributes;
+        }
+    }
 
     /// <summary>The decoded body, or null for abstract, extern and runtime-implemented methods.</summary>
     public MethodBodyIL? Body
     {
-        get
-        {
-            if (!_bodyRead)
-            {
-                _body = ReadBody();
-                _bodyRead = true;
-            }
-
-            return _body;
-        }
+        get => LazyInitializer.EnsureInitialized(ref _body, ref _bodyRead, ref _bodyLock, ReadBody);
     }
 
     private MethodBodyIL? ReadBody()
