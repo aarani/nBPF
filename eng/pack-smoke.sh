@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 root="$PWD"
-version="${NBPF_VERSION:-$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)}"
+version="${NBPF_VERSION:-$(cat artifacts/version.txt)}"
 [ -d artifacts/packages ] || { echo "error: no artifacts/packages: run eng/pack.sh first" >&2; exit 1; }
 
 dir=artifacts/smoke

@@ -8,8 +8,9 @@
     <IsAotCompatible Condition="'$(TargetFramework)' == 'net10.0'">true</IsAotCompatible>
     <PackageLicenseExpression>GPL-2.0-only</PackageLicenseExpression>
     <Copyright>Copyright (C) 2026 Afshin Arani</Copyright>
-    <!-- What every package says about itself; each project adds its Description. One version for all of them, so a set of packages always belongs together. -->
-    <Version>0.1.0-preview.1</Version>
+    <!-- What every package says about itself; each project adds its Description. One version for all of them, so a set of packages always belongs together.
+         The version is not written here: it comes from the git tags (eng/version.sh), and eng/pack.sh passes it to every pack. This is only what an ordinary build has. -->
+    <Version>0.0.0-dev</Version>
     <Authors>Afshin Arani</Authors>
     <PackageProjectUrl>https://github.com/aarani/nBPF</PackageProjectUrl>
     <RepositoryUrl>https://github.com/aarani/nBPF</RepositoryUrl>

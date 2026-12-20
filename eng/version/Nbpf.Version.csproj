@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Works out the version of a release from the git tags, and builds nothing: `eng/version.sh` runs its MinVer target. The tag is the only place a version is written: v0.1.0-preview.2
+    is 0.1.0-preview.2, and a commit after it is 0.1.0-preview.2.<commits since>. Before any v tag it is 0.1.0-preview.0.<commits>. A stable tag (v0.1.0) is followed by 0.1.1-preview.0.<commits>.
+    It is not in the solution, and the other projects do not use MinVer (git need not be there, as in the test containers): eng/pack.sh passes the result to every pack.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+    <MinVerDefaultPreReleaseIdentifiers>preview.0</MinVerDefaultPreReleaseIdentifiers>
+    <MinVerMinimumMajorMinor>0.1</MinVerMinimumMajorMinor>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MinVer" Version="7.0.0" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
