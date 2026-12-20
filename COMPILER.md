@@ -6,10 +6,10 @@ pointer-kind analysis, with the `ir` command) and M3 (the restriction checker an
 accounting) and M4 (the backend: instruction selection, register allocation, frame layout, with the
 `asm` command) and M5 (the object writer: ELF, BTF and BTF.ext, with the `obj` command) and M6 (loading and running the
 objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: kfuncs and a program-return range check are
-not, and the 5.15 program-type data waits for a CI run; M8 (subprograms and tail calls) is done on 6.8 and 6.18, with
-the 5.15 run waiting for CI; M9 (bounded loops) is done on 6.8 and 6.18, also waiting for the 5.15 run; M10 (CO-RE) is waiting for the
-kernel-types design, and M11 (events and host-set constants) and M12 (verifier refusals at the C# line) are done on 6.8 and 6.18,
-waiting for 5.15; M13 (MSBuild integration) is done on the host and on 6.8 and 6.18; M14 not started. Written after phase 3 of the
+not; M8 (subprograms and tail calls), M9 (bounded loops), M11 (events and host-set constants) and M12 (verifier refusals
+at the C# line) are done on 5.15, 6.8 and 6.18 (the first 5.15 run found three differences, see "What the 5.15 run settled"); M10 (CO-RE)
+is waiting for the kernel-types design; M13 (MSBuild integration) is done on the host and on 6.8 and 6.18, its verify step not yet
+run on 5.15; M14 not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -218,13 +218,13 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M4** | Backend core: instruction selection, SSA destruction, linear-scan allocation with spills, call-site argument sequencing, frame layout and zero-init | Output matches the oracle's behavior on straight-line fixtures. **Done**; see "What M4 settled" |
 | **M5** | Object output: ELF writer, BTF writer, BTF.ext (`func_info`, `line_info`), map and global-data relocations, section naming | Round-trips through the phase 1 reader; matches clang's structure. **Done**; see "What M5 settled" |
 | **M6** | Load and attach on 6.8 and the new 5.15 CI kernel; differential `PROG_TEST_RUN` against oracles | Counter and a few more programs pass on both. **Done**; see "What M6 settled" |
-| **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed. **Mostly done**: helpers, versions, program types on 6.8 and 6.18, the diagnostics and `--target-kernel`; not done: kfuncs, a program return-range check, 5.15 program-type data. See "What M7 settled" |
-| **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels. **Done on 6.8 and 6.18**; the 5.15 run waits for CI. See "What M8 settled" |
-| **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error. **Done on 6.8 and 6.18**, without the canonical emission (the verifier did not need it); the 5.15 run waits for CI. See "What M9 settled" |
+| **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed. **Mostly done**: helpers, versions, program types on 5.15, 6.8 and 6.18, the diagnostics and `--target-kernel`; not done: kfuncs, a program return-range check. See "What M7 settled" |
+| **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels. **Done on 5.15, 6.8 and 6.18**. See "What M8 settled" |
+| **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error. **Done on 5.15, 6.8 and 6.18**; canonical emission (a constant exit on a loop bounded by a range) turned out to be needed for 5.15. See "What M9 settled" |
 | **M10** | CO-RE: relocation records and access strings on the generated kernel types (P3, DESIGN phase 5), bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver |
-| **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end. **Done on 6.8 and 6.18**; the 5.15 run waits for CI. See "What M11 settled" |
-| **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error. **Done on 6.8 and 6.18**; the 5.15 run waits for CI. See "What M12 settled" |
-| **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI) | `dotnet build` produces a loadable object; unchanged builds skip work. **Done**; the verify step runs on 6.8 and 6.18, and 5.15 waits for CI. See "What M13 settled" |
+| **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end. **Done on 5.15, 6.8 and 6.18**. See "What M11 settled" |
+| **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error. **Done on 5.15, 6.8 and 6.18**. See "What M12 settled" |
+| **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI) | `dotnet build` produces a loadable object; unchanged builds skip work. **Done**; the verify step runs on 6.8 and 6.18, and the build tests are not in the 5.15 job. See "What M13 settled" |
 | **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure |
 
 M0 to M6 is the first usable slice. Pause and review the plan at M6: by then
@@ -553,7 +553,7 @@ the real shape of the verifier problems is known.
 - **Which program types may call a helper is not in any header.** It is kernel code (`*_func_proto`), so it is
   measured: `eng/gen-helper-probes.sh` loads a program that only calls each helper as each program type, through
   the loader's own `KernelFeatures.HasHelper`, and records the ids that load into `eng/helper-probes/<release>.txt`.
-  The generator folds those into `HelperPrograms.g.cs`. Recorded so far: **6.8.12 and 6.18.64**, as a process with
+  The generator folds those into `HelperPrograms.g.cs`. Recorded: **5.15.227, 6.8.12 and 6.18.64**, as a process with
   every capability (an unprivileged one is refused more). They differ in ways that matter: XDP may call
   `bpf_get_current_pid_tgid` on 6.18 but not on 6.8, `bpf_ktime_get_coarse_ns` is refused to tracepoint and kprobe
   programs on both, `bpf_redirect_peer` to XDP on both. Tracing programs (fentry, fexit) cannot be probed, since
@@ -567,7 +567,10 @@ the real shape of the verifier problems is known.
     release.
   Where no measured kernel is at or below the target, **the compiler makes no claim about program types** and
   allows the call: a wrong error blocks a valid program, while the verifier is the last line of defense for a
-  missed one. That is the case for the default target today, until the 5.15 probe file exists.
+  missed one. 5.15 is measured now, so that is only a target below 5.15. A measured kernel speaks only for a helper it already had:
+  one older than the helper says nothing about which program types may call it, and the rule looks for the first kernel above the
+  target that allows the helper, not just the next one up (both faults were found when the 5.15 data arrived).
+  `--no-helper-check` (`NbpfCheckHelpers` in MSBuild) hands the decision to the verifier.
 - **`Bpf.*` stubs** are generated too (`src/Nbpf.Kernel/Bpf.g.cs`) for the helpers whose arguments and result
   are integers: 20 of 211, among them `KtimeGetNs`, `GetPrandomU32`, `GetSmpProcessorId`, `GetCurrentPidTgid`,
   `Redirect`, `Jiffies64`, `GetCurrentAncestorCgroupId`, `KtimeGetBootNs` and `KtimeGetCoarseNs`. A call lowers
@@ -592,9 +595,7 @@ the real shape of the verifier problems is known.
     no stub; each needs the type that describes its argument. Varargs helpers (`bpf_trace_printk`) too.
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
     reports it.
-  - **5.15 and 5.4 program-type data.** The 5.15 CI job now records its probe file as a workflow artifact
-    (`helper-probes-5.15.227`); it has not run since the change, so it is not in `eng/helper-probes` yet.
-    Until then the floor kernel is checked only for release (`NBPF5001`).
+  - **5.4 program-type data.** Only 5.15, 6.8 and 6.18 are measured; the loader's 5.4 floor is below the compiler's.
 
 ### What M8 settled
 
@@ -616,7 +617,7 @@ the real shape of the verifier problems is known.
   starting in the middle works, and deleting a slot makes the call fail again. These programs also call a
   subprogram, so the same run is the check that a BPF-to-BPF call and a tail call mix in one program, which a kernel
   or architecture may refuse (the local 6.8 and 6.18 kernels are arm64).
-- **Not done.** The 5.15 run: the Live kernels job runs these tests but has not since they were added. The compiler
+- **On 5.15** the chain passes (the Live kernels job, QEMU x86_64). **Not done.** The compiler
   does not check the kernel's limits on mixing the two: a program that uses both has a smaller stack budget (256
   bytes in total on older kernels), and a JIT must support the combination. Only XDP programs exist in the surface, so
   a tail call is only from XDP to XDP; a tail call passes the context, so the target must be the same program type.
@@ -629,7 +630,8 @@ the real shape of the verifier problems is known.
   on 6.8.12 and 6.18.64: constant, masked, checked-before, counting down, stepping by seven, 64-bit, nested, with a
   call in the body, a data-dependent `while` with a step cap, reading a packet byte per iteration, and one with more
   live values than registers (so the counter is spilled to the stack). **Every bounded one was accepted as
-  emitted**, so the plan's "canonical-shape emission" is not needed and was dropped. The three unbounded ones were
+  emitted** on those two kernels, so "canonical-shape emission" looked unnecessary and was dropped. **That was wrong for 5.15**: see
+  "What the 5.15 run settled", which brought it back as a constant exit on a loop bounded by a range. The three unbounded ones were
   refused: a counter bounded only by a 32-bit packet value and a constant two million both with E2BIG (the
   verifier's budget of a million processed instructions), and a `while (true)` that ends on packet data with E2BIG on
   6.18 but EFAULT on 6.8. The loader reports an E2BIG on load as "Program too large: N instructions", which is
@@ -661,8 +663,7 @@ the real shape of the verifier problems is known.
   (`i *= 2`), a loop bounded only by a parameter of its function (a callee is analysed alone, whatever its callers
   pass), a bound the analysis cannot range (the result of a call, an arithmetic mix it does not model), several
   conditions where each alone leaves the loop unbounded, and loops with no counter that end on data (a linked-list
-  walk): each says so at the loop, and `--no-loop-check` is the way through. The 5.15 run waits for CI, and the
-  budget estimate has only been compared with the verifier on the cases above.
+  walk): each says so at the loop, and `--no-loop-check` is the way through. The budget estimate has only been compared with the verifier on the cases above.
 
 ### What M11 settled
 
@@ -698,8 +699,7 @@ the real shape of the verifier problems is known.
 - **Not done.** `Output` returns nothing, so a full buffer drops the event without the program knowing (the
   helper's result is ignored); no wakeup flags (`BPF_RB_NO_WAKEUP`), no `ringbuf_query`, no dynptr variants. The size
   of a record is a compile-time constant. Constants are integers; a `.data` initial value cannot be set from the host,
-  and nothing can change `.rodata` after load. Only XDP programs exist in the surface, and the 5.15 run waits for CI
-  (ring buffers need 5.8, so the floor has them).
+  and nothing can change `.rodata` after load. Only XDP programs exist in the surface (ring buffers need 5.8, so the 5.15 floor has them and ran them).
 
 ### What M12 settled
 
@@ -743,7 +743,7 @@ the real shape of the verifier problems is known.
 - **Not done.** The verifier's line is where it stopped, which is not always where the mistake is (it can notice a
   bad pointer where it is used, not where it was made); the message says what it saw. Only these ten kinds have advice;
   a refusal that is a compiler bug (packet bounds, uninitialized registers) says so rather than being fixed here.
-  `verify` is Linux-only and loads for real, so it needs BPF privileges. The 5.15 run waits for CI.
+  `verify` is Linux-only and loads for real, so it needs BPF privileges.
 
 ### What M13 settled
 
@@ -782,6 +782,35 @@ the real shape of the verifier problems is known.
 - **Not done.** There is no NuGet package yet (planned for after M10): the targets and the compiler are found by path (`NbpfCompilerPath`), so a project
   outside this checkout has to point at a built compiler. `.targets` is the layout a package's `build/` folder would carry. Only
   the project's own assembly is read, not its project references. Visual Studio's MSBuild is not supported (decision 6).
+
+### What the 5.15 run settled
+
+The compiler's floor is 5.15, and until now it had only run on 6.8 and 6.18 (arm64, in Apple's `container`). The first 5.15 run of M8 to
+M13 (the Live kernels job, QEMU x86_64) failed 14 tests in three groups, and it took five runs to settle; the last, Live kernels run [50627166143](https://github.com/aarani/nBPF/actions/runs/50627166143), is green:
+the loader suite 339 of 339, the compiled-program step 202 of 203 (one is the probe dump, skipped), and 5.4 too.
+
+- **A verifier that cannot decide a branch against a range in a register.** `for (i = 0; i < (n & 31); i++)` compares the counter
+  with a register holding the range 0 to 31. 6.8 and 6.18 decide that branch from the ranges; **5.15 decides a branch only when one
+  side is a constant**, so it kept exploring "stay in the loop" as the counter climbed (12,203 in its log) until it gave up at 8,192
+  jumps. The other loop shapes passed because they compare with constants. The fix is `LoopGuards`: when the analysis proves a bound but
+  the limit is not a constant, the loop gets a second exit that compares the counter with the largest the limit can be, which any
+  verifier can decide. It cannot change what the program does (the original test is already false there), and it is emitted whatever
+  the target. Guarded `Clamped` and `Checked` programs are run in the interpreter for all 256 first bytes against the kernel
+  tests' models, and a constant one too small is caught by four tests.
+- **What XDP may call on 5.15 is less than on 6.8.** The 5.15 probe is in `eng/helper-probes`: XDP there has 58 helpers against 6.8's
+  87, with no `bpf_get_current_cgroup_id` or `bpf_get_current_ancestor_cgroup_id`. `HelperCalls` called the latter and failed. The default
+  target now refuses what its kernel refuses (`NBPF5002`/`NBPF5003`), `HelperCalls` uses `bpf_redirect`, which XDP may call on all
+  three, and the tests that show the *kernel's* refusal (`RefusedHelper`) use `--no-helper-check`.
+- **How 5.15 words a refusal.** A walk that runs out of budget leaves precision-backtracking lines and register-state dumps after its
+  last instruction, not a reason; and a log that fills up makes the kernel return **ENOSPC in place of whatever it refused with**, the log
+  holding the start of the walk. The translation ignores those lines, takes an E2BIG as "the verifier gave up", and takes an ENOSPC refusal as
+  the likeliest case of the same (worded as such). `BpfProgramTooLargeException` now shows the end of the log and an 8 MB buffer is asked for
+  on E2BIG.
+- **A race in a loader test.** `Native_xdp_on_a_veth_drops_and_counts_until_detached` (the link variant) sent one frame right after the XDP
+  link was closed and failed once on 5.15: closing a link is not synchronous, so that frame could still meet the program. It now resends until a
+  frame gets through, then checks the count stops growing. That is a hypothesis about the race, not a reproduction; it has passed since.
+- **Not covered by the 5.15 job.** `VerifierDiagnosticsTests` ran there, but `BuildIntegrationTests` (including the verify step of the build) did
+  not, and `ci.yml` (the runner-kernel job and CI's own clang oracles) has still not run on this branch, since it triggers on pull requests and `main`.
 
 ## 8. Design rules to hold throughout
 
