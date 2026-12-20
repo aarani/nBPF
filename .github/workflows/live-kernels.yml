@@ -28,8 +28,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each needs a pinned sha256 in eng/build-kernel.sh.
-        kernel: ["5.4.302"]
+        # Each needs a pinned sha256 in eng/build-kernel.sh. 5.4 is the loader's floor and
+        # runs the loader suite alone; 5.15 is the C# to BPF compiler's floor (COMPILER.md
+        # decision 4) and also runs the compiled-program tests, which a 5.4 kernel would reject.
+        include:
+          - kernel: 5.4.302
+            compiler-tests: false
+          - kernel: 5.15.227
+            compiler-tests: true
     steps:
       - uses: actions/checkout@v4
 
@@ -72,7 +78,19 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build tests
-        run: dotnet build tests/Nbpf.Core.Tests -c Release
+        run: |
+          dotnet build tests/Nbpf.Core.Tests -c Release
+          if [ "${{ matrix.compiler-tests }}" = true ]; then dotnet build tests/Nbpf.Compiler.Tests -c Release; fi
 
       - name: Run tests on ${{ matrix.kernel }}
         run: ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
+
+      # The compiled programs: each fixture is compiled by the C# compiler, loaded (so the
+      # verifier reads it) and run with BPF_PROG_TEST_RUN against clang's object or a C# model.
+      # The checked-in oracles are used as they are: CI's own job rebuilds them.
+      - name: Run compiled-program tests on ${{ matrix.kernel }}
+        if: matrix.compiler-tests
+        run: >-
+          TEST_PROJECT=tests/Nbpf.Compiler.Tests
+          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
+          --filter "FullyQualifiedName~Nbpf.Compiler.Tests.Kernel"

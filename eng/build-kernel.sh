@@ -87,6 +87,19 @@ case "$kernel_version" in
         extra_fragments=nbpf-pre-6.10.config
         builder_image=debian:bullseye-slim
         ;;
+    5.15.227)
+        # Last 5.15 LTS; the compiler track's floor (COMPILER.md decision 4). Built with
+        # Debian bullseye's toolchain like 5.4: gcc 10 and pahole 1.20 are contemporary
+        # with it, and a newer pahole would write BTF kinds (decl_tag, type_tag) that
+        # the kernel rejects. Only the qemu flavor is exercised; whether Apple's agent can
+        # run processes on it is untested, as it is for 5.4. The sha256 was read from
+        # cdn.kernel.org's sha256sums.asc without checking its PGP signature: check it
+        # against the signed file when updating the pin.
+        tarball_sha256=e866c524090e8d268eb49431f747ed561ef7fa27030073f40c4bf2e6bc9bd5fe
+        base_config=kata-6.18.15.config
+        extra_fragments=nbpf-pre-6.10.config
+        builder_image=debian:bullseye-slim
+        ;;
     *)
         echo "error: no pinned sha256/base config for kernel $kernel_version; add it to $0" >&2
         exit 1
