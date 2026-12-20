@@ -901,8 +901,11 @@ shared: `eng/kernel/nbpf.config` and `qemu-x86.config` apply to all of them, and
 compiled-program tests and record helper probes. **The first run of the matrix** (the five kernels from 6.1 up failed at the config step, as designed, before compiling anything): since 5.18 `CONFIG_DEBUG_INFO` is
 no longer a plain option but is selected by one member of the `DEBUG_INFO_*` choice, whose default is "none", so `olddefconfig` dropped it and `DEBUG_INFO_BTF` with it.
 The qemu flavor now takes `CONFIG_DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT=y` from 5.18 on and the plain option before (two small fragments, chosen by version). 5.10 built
-(or came from the cache) and booted, and failed one loader test: `Hand_assembled_fentry_loads_attaches_and_detaches` got ENOENT from `BPF_RAW_TRACEPOINT_OPEN` on
-`bpf_fentry_test1`. That is not explained: 5.15 passes the same test with the same fragments, and the error carries no log. It is open, not a known 5.10 limit.
+(or came from the cache) and booted, and failed one loader test, `Hand_assembled_fentry_loads_attaches_and_detaches`: the *second* attach of the same fentry program got ENOENT from
+`BPF_RAW_TRACEPOINT_OPEN`. Cause, read in `kernel/bpf/syscall.c`: before 5.13 the first attach clears the program's saved target (`dst_trampoline`), and a second
+raw-tracepoint attach with no target finds nothing and returns ENOENT; the v5.13 tag has the explicit re-attach path ("Allow re-attach for TRACING and LSM programs"), the v5.12
+tag does not. It is a kernel limit, not a config gap, and the loader now says so (`BpfFeatureUnsupportedException`, minimum kernel 5.13) instead of a bare errno 2; the test expects
+that exception below 5.13. The boundary comes from comparing the two tags' source, not from running 5.11 or 5.12.
 **The five kernels from 6.1 up have not been built yet.** The config step fails the build before anything
 compiles if a fragment option is dropped, so that is where a bad version shows first; the builder image for 6.1 and 6.6 (bookworm) is an expectation, not a tested
 choice. The sha256 pins come from kernel.org's `sha256sums.asc` and its signature is not verified (no `gpg` here). `HelperProbeTests` may now report

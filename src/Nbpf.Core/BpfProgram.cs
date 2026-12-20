@@ -27,6 +27,9 @@ public sealed class BpfProgram : IDisposable
     /// for every other program.</summary>
     public TracingTarget? TracingTarget { get; }
 
+    /// <summary>Set once the program has been attached, so a refused second attach can say why.</summary>
+    internal bool TracingAttachedBefore { get; set; }
+
     /// <summary>For a cgroup program, the hook it was loaded for: from its section name
     /// (e.g. <c>SEC("cgroup/connect4")</c>) or <see cref="LoadCgroup"/>. A cgroup_sock
     /// program from <see cref="Load"/> is a sock_create one, as the kernel reads it. Null for
