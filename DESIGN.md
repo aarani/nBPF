@@ -1073,7 +1073,7 @@ SSA IR, restriction checker, backend core, object output, then load and
 differential `PROG_TEST_RUN` against the oracles on 6.8 and 5.15. The plan is
 reviewed at M6. M7 added the helper table (kfuncs moved to M10) and M8 tail calls (subprograms
 were already there) and M9 loop bounds; M11 added ring buffer events and
-host-set constants (CO-RE, M10, waits on the kernel-types design); M12 translated the verifier's log to the C# line; M13 added the MSBuild target; M14 adds
+host-set constants; M10 added CO-RE and the generated kernel types (kernel fields read with relocations, every structure of the pinned BTF, in packages named for what is in them); M12 translated the verifier's log to the C# line; M13 added the MSBuild target; M14 adds
 hardening.
 
 **Testing.** Each fixture also exists in C, built by clang, as an oracle: clang

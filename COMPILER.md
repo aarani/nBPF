@@ -8,8 +8,9 @@ accounting) and M4 (the backend: instruction selection, register allocation, fra
 objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: kfuncs and a program-return range check are
 not; M8 (subprograms and tail calls), M9 (bounded loops), M11 (events and host-set constants) and M12 (verifier refusals
 at the C# line) are done on 5.15, 6.8 and 6.18 (the first 5.15 run found three differences, see "What the 5.15 run settled"); M10 (CO-RE)
-is waiting for the kernel-types design; M13 (MSBuild integration) is done on the host and on 6.8 and 6.18, its verify step not yet
-run on 5.15; M14 not started. Written after phase 3 of the
+(CO-RE and the generated kernel types) is done; M13 (MSBuild integration) is done on the host and on 6.8 and 6.18, its verify step not yet
+run on 5.15; M14 (hardening) is not started. Programs can be written for XDP, TC, tracepoints and kprobes (kprobes on x86_64 only), with typed maps, flags and
+generated kernel types; [Everything that remains](#everything-that-remains) at the end of §14 lists what is not done. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and STATUS.md says what exists. This file holds
@@ -606,8 +607,8 @@ the real shape of the verifier problems is known.
   PGP signature of `sha256sums.asc`; the build verified the download against it, which is the check that
   ran. The 5.15 run is of the QEMU x86_64 kernel and the 6.8 run of an arm64 one, so the two differ in
   architecture as well as version. CI's clang oracle step has still not run. Programs are loaded without BTF, so the kernel has not
-  read our BTF or `.BTF.ext`. Only `PROG_TEST_RUN` is used: nothing is attached to an interface. Only XDP
-  programs exist in the surface, so no other program type is covered.
+  read our BTF or `.BTF.ext`. Only `PROG_TEST_RUN` is used: nothing is attached to an interface. At M6 only XDP
+  programs existed in the surface, so no other program type was covered (TC, tracepoints and kprobes came later).
 
 ### What M7 settled
 
@@ -661,7 +662,7 @@ the real shape of the verifier problems is known.
     do not carry and which needs the generated kernel types of P3. They move to M10, where those types land.
   - **Return-range checks.** What the table records is each helper's C result type, and the result is typed
     from it. A check of a program's return value against what the verifier accepts for its type has no case
-    yet: XDP, the only program type the surface has, is not constrained (any scalar is accepted, an unknown
+    yet: none of the program types the surface has (XDP, TC, tracepoints, kprobes) is constrained (any scalar is accepted, an unknown
     action aborts). It arrives with the first program type that has a range, such as the cgroup ones.
   - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object (the ones that take only the program's context and integers
     are generated); 3 of them have a stub so far (`get_current_comm`, `csum_diff` and `skb_load_bytes`, whose buffers are a type's own size), and each of the others needs the type that describes its argument. Varargs helpers (`bpf_trace_printk`) too.
@@ -691,7 +692,7 @@ the real shape of the verifier problems is known.
   or architecture may refuse (the local 6.8 and 6.18 kernels are arm64).
 - **On 5.15** the chain passes (the Live kernels job, QEMU x86_64). **Not done.** The compiler
   does not check the kernel's limits on mixing the two: a program that uses both has a smaller stack budget (256
-  bytes in total on older kernels), and a JIT must support the combination. Only XDP programs exist in the surface, so
+  bytes in total on older kernels), and a JIT must support the combination. `ProgramArray.TailCall` takes an `XdpContext`, so
   a tail call is only from XDP to XDP; a tail call passes the context, so the target must be the same program type.
   The compiler does not check that the slots are filled or that the programs in them have the right type; the kernel
   refuses a slot of the wrong type when the host writes it.
@@ -769,9 +770,9 @@ the real shape of the verifier problems is known.
   (the verifier refuses the write). The loader's own suite passes on 6.18 except two sysctl tests that need a writable
   `/proc/sys`, which the container does not give; they fail the same way before this change.
 - **Not done.** `Output` returns nothing, so a full buffer drops the event without the program knowing (the
-  helper's result is ignored); no wakeup flags (`BPF_RB_NO_WAKEUP`), no `ringbuf_query`, no dynptr variants. The size
+  helper's result is ignored); no `ringbuf_query` and no dynptr variants (the wakeup flags, `RingbufFlags`, were added with the typed flags). The size
   of a record is a compile-time constant. Constants are integers; a `.data` initial value cannot be set from the host,
-  and nothing can change `.rodata` after load. Only XDP programs exist in the surface (ring buffers need 5.8, so the 5.15 floor has them and ran them).
+  and nothing can change `.rodata` after load. The fixtures that use a ring buffer are XDP programs (ring buffers need 5.8, so the 5.15 floor has them and ran them).
 
 ### What M12 settled
 
@@ -1062,3 +1063,42 @@ Still to do, as work lands:
 - **Interop.** Objects our compiler writes are checked by our own loader and the kernel, not by libbpf or bpftool, and our loader runs only the objects of
   this repository (our compiler's and the clang oracles'). Both directions need a CI check: libbpf and bpftool load our objects, and our loader runs
   objects clang and libbpf built.
+
+### Everything that remains
+
+One list, from the notes above and from the milestone sections. What a gap is and why is in the text that names it; this is only the inventory, so that nothing is lost between them.
+
+**Language.** On purpose: no floats, strings, exceptions, arrays, allocation or recursion; a struct is not copied by value (`NBPF2011`); a map is a static field and is not passed to a method.
+Not lowered: raw `ctx.Data` and `ctx.DataEnd` pointers. Not required: `Packet.RefAt` after a `Has`. No bounds analysis for packet reads. Loops refused although the verifier would take
+them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
+Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
+
+**Program types.** Kprobes work on x86_64 only (the portable `ctx.Arg(n)` needs an arm64 `pt_regs` and CO-RE "field exists" relocations, which the compiler does not write); typed
+arguments from the probed function's BTF prototype are not done. No attribute or context yet for: uprobes, fentry and fexit (they need direct BTF-pointer loads), cgroup (skb, sock,
+sock_addr, sysctl, device), sock_ops, sk_msg and sk_skb, flow dissector, LWT, perf_event, raw tracepoints, socket filter, sk_lookup, LSM, struct_ops, syscall, netfilter. Each needs its
+allowed return values too, and the check of a program's return against them (M7) is not built. A tracepoint's context fields are not readable, and `xdp_md`'s fields beyond the packet are not exposed.
+
+**Context fields.** TC's array fields (`cb`, `remote_ip6`, `local_ip6`) and pointer fields (`flow_keys`, `sk`) are not generated, and reading a field newer than the target kernel is
+not a compile error (the verifier refuses it).
+
+**Helpers (158 of 211 have no stub).** Those that take a map (`redirect_map` and the rest) wait for the redirect maps; `perf_event_output` waits for the perf event array and a host reader;
+`skb_store_bytes` waits for a host-side way to see the changed packet; those that take kernel pointers, varargs ones (`trace_printk`), the ring buffer's `ringbuf_query` and dynptr
+variants, timers, and kfuncs are not started. After a helper that changes the packet, a stale `Packet` cursor is caught by the verifier, not by the compiler. Helper availability is measured
+only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and helpers that need a GPL license are not checked at compile time.
+
+**Maps.** Done: array, hash, program array, ring buffer, per-CPU array and hash, LRU hash and per-CPU LRU hash, LPM trie, queue and stack. Not done: bloom filter, maps of maps, device, CPU and
+XSK maps, socket maps, perf event array, stack trace, the storage maps (task, inode, socket, cgroup), cgroup array, arena, user ring buffer. `RingBuffer.Output` returns nothing, so a program
+cannot tell that a full buffer dropped its event. `Ipv6LpmKey` has no test.
+
+**Constants and enums.** `XdpAction` and `TcAction` are written by hand, not generated; header enums with no helper comment (map creation flags, socket options, `bpf_sock_ops` flags) are not.
+
+**Kernel types and docs.** Not generated: floats, arrays of arrays, bit-fields of enum type, zero-length arrays, named members of an unnamed struct type. The pinned BTF is x86_64's, so arm64-only fields
+are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). Packet headers
+beyond `EthHdr`, `Ipv4Hdr` and `UdpHdr` (TCP, IPv6, ICMP...) are not written or generated. Links to docs.ebpf.io from the generated docs, with a link check, are queued.
+
+**Quality and infrastructure.** M14 (hardening: a negative suite, golden outputs, an IR interpreter to fuzz the allocator and encoder, kernel-selftest programs as shape tests) is not started. Interop CI
+in both directions (libbpf and bpftool loading our objects, our loader running theirs). M13's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
+untested. M12's advice covers ten kinds of refusal, and the verifier's line is not always where the mistake is. The weekly workflow that refreshes the pinned kernel BTF and the helper tables is not built.
+
+**Host side.** Typed, generated access to maps and programs from host code is planned, not built.
+
