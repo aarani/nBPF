@@ -7,7 +7,7 @@ namespace Nbpf.Compiler.Tests;
 
 /// <summary>
 /// Calls to helpers, which the backend now looks up in the generated table by name: the right id is called,
-/// arguments land in R1 upward, a 32-bit result is not trusted above its low half, and a 64-bit result held
+/// arguments land in R1 and R2, a 32-bit result is not trusted above its low half, and a 64-bit result held
 /// across later calls survives them. The interpreter models each helper from the test.
 /// </summary>
 public class BackendHelperTests
@@ -24,7 +24,7 @@ public class BackendHelperTests
         return Programs.FromCompiled(compiled.Functions.Single());
     });
 
-    private static XdpEnvironment Environment(List<int> calls, Func<ulong[], ulong>? ancestor = null)
+    private static XdpEnvironment Environment(List<int> calls)
     {
         var environment = new XdpEnvironment();
         environment.AddMap("seen", 4, 8, 8);
@@ -33,7 +33,7 @@ public class BackendHelperTests
         environment.ScalarHelpers[5] = _ => Record(5, 1_000_000);                     // ktime_get_ns
         environment.ScalarHelpers[8] = _ => Record(8, 0xDEAD_BEEF_0000_0003);         // get_smp_processor_id: u32, garbage above
         environment.ScalarHelpers[118] = _ => Record(118, 77);                        // jiffies64
-        environment.ScalarHelpers[123] = a => Record(123, (ancestor ?? (x => x[0] * 1000 + 7))(a)); // get_current_ancestor_cgroup_id(level)
+        environment.ScalarHelpers[23] = a => Record(23, a[1] == 0 ? 4ul : 0ul);         // redirect(ifindex, flags): XDP_REDIRECT, or XDP_ABORTED for flags it does not know
         environment.ScalarHelpers[125] = _ => Record(125, 2_000_000);                 // ktime_get_boot_ns
         return environment;
     }
@@ -48,12 +48,12 @@ public class BackendHelperTests
         Assert.Equal(Drop, environment.Run(Reads.Value, packet));
 
         // In the order the C# calls them, each exactly once.
-        Assert.Equal([8, 5, 125, 118, 123], calls);
+        Assert.Equal([8, 5, 125, 118, 23], calls);
         Assert.Equal(3ul, environment.Map("seen").Value(0));     // the low half of 0xDEADBEEF00000003, zero-extended by the compiler
         Assert.Equal(1_000_000ul, environment.Map("seen").Value(1)); // held in a register across three calls
         Assert.Equal(2_000_000ul, environment.Map("seen").Value(2));
         Assert.Equal(77ul, environment.Map("seen").Value(3));
-        Assert.Equal(5_007ul, environment.Map("seen").Value(4)); // the first packet byte, as R1
+        Assert.Equal(0ul, environment.Map("seen").Value(4));     // the first packet byte, 5, reached R2 as flags: not understood
     }
 
     [Theory]
@@ -65,7 +65,7 @@ public class BackendHelperTests
     {
         var environment = Environment([]);
         Assert.Equal(Drop, environment.Run(Reads.Value, [level, 9, 9, 9]));
-        Assert.Equal(level * 1000ul + 7, environment.Map("seen").Value(4));
+        Assert.Equal(level == 0 ? 4ul : 0ul, environment.Map("seen").Value(4)); // the byte arrived as the second argument
     }
 
     [Fact]

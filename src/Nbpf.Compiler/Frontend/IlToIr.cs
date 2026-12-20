@@ -46,7 +46,8 @@ public sealed class IlToIr
             RecordReferences.Run(function, Diagnostics);
         }
         StackAccounting.Run(module, Diagnostics);
-        HelperChecker.Run(module, Options.TargetKernel, Diagnostics);
+        if (Options.CheckHelpers)
+            HelperChecker.Run(module, Options.TargetKernel, Diagnostics);
         LoopChecker.Run(module, Options, Diagnostics);
         return module;
     }

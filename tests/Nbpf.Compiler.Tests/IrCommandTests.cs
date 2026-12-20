@@ -122,4 +122,22 @@ public class IrCommandTests
         Assert.Equal(0, Run("ir", NegativePath, "--type", "LoopHuge", "--no-loop-check", "--target-kernel", "6.8").Code);
         Assert.Equal(0, Run("ir", NegativePath, "--type", "LoopHuge", "--target-kernel", "6.8", "--no-loop-check").Code);
     }
+
+    [Fact]
+    public void The_default_target_5_15_refuses_a_helper_its_kernel_refuses_and_the_option_lets_the_kernel_decide()
+    {
+        // bpf_redirect_peer is not for XDP on 5.15, 6.8 or 6.18 alike (the probe files under eng/helper-probes).
+        var (code, _, error) = Run("ir", NegativePath, "--type", "RefusedHelper");
+        Assert.Equal(1, code);
+        Assert.Contains("error NBPF5002: 'bpf_redirect_peer' cannot be called from Xdp programs", error);
+        Assert.Contains("5.15.227-nbpf", error);
+
+        Assert.Equal(0, Run("ir", NegativePath, "--type", "RefusedHelper", "--no-helper-check").Code);
+
+        // A program that needs a newer kernel to call a helper says which: XDP gets bpf_get_current_pid_tgid only from 6.18.
+        var (newer, _, newerError) = Run("ir", NegativePath, "--type", "HelperUse");
+        Assert.Equal(1, newer);
+        Assert.Contains("NBPF5003", newerError);
+        Assert.Contains("Raise the target kernel to 6.18", newerError);
+    }
 }

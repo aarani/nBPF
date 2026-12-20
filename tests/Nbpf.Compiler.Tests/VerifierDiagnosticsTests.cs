@@ -259,7 +259,8 @@ public class VerifierDiagnosticsTests
     [InlineData("RefusedLicense", "NBPF7004", "'bpf_get_current_task' may only be called from a GPL-licensed program, and this object's license is 'Proprietary'")]
     public void A_program_the_kernel_refuses_is_reported_at_the_line_that_caused_it(string type, string code, string words)
     {
-        var (exit, _, error) = Verify(NegativePath, "--type", type);
+        // The compiler knows about 5.15's helpers now and would refuse RefusedHelper itself; this is about the kernel's refusal.
+        var (exit, _, error) = Verify(NegativePath, "--type", type, "--no-helper-check");
 
         Assert.Equal(1, exit);
         var line = MarkedLine(type, code);
@@ -293,7 +294,7 @@ public class VerifierDiagnosticsTests
 
     private static string WriteObjects(string directory, string type)
     {
-        Assert.Equal(0, Cli.Run(["obj", NegativePath, "--out", directory, "--type", type], new StringWriter(), new StringWriter()));
+        Assert.Equal(0, Cli.Run(["obj", NegativePath, "--out", directory, "--type", type, "--no-helper-check"], new StringWriter(), new StringWriter()));
         return Path.Combine(directory, type + ".bpf.o");
     }
 
