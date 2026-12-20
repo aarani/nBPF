@@ -88,6 +88,12 @@ public enum Op
     /// </summary>
     KernelFieldAddr,
 
+    /// <summary>
+    /// A constant the loader corrects with a CO-RE relocation, for reading a bit-field: <see cref="IrInst.Imm"/> is the pinned kernel's value,
+    /// <see cref="IrInst.Sub"/> the relocation kind (1 byte size, 4 left shift, 5 right shift), <see cref="IrInst.Aux"/> a <c>KernelFieldRead</c>.
+    /// </summary>
+    KernelFieldValue,
+
     /// <summary>Operands: (ptr, value). Result is void, or the old value when <see cref="IrInst.Imm"/> is 1.</summary>
     AtomicAdd,
     CallHelper,

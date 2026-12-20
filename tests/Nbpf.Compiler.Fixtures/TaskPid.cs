@@ -27,7 +27,17 @@ public static partial class TaskPid
     /// knows a read-only constant) so a poisoned relocation does no harm. The object still carries the enum-typed member, so every kernel has
     /// to accept it. Slot 5: calls where the first 8 bytes of <c>task.Comm</c>, an array read one element at a time, were <c>ExpectedComm</c>.
     /// </remarks>
-    [MaxEntries(6)] static ArrayMap<uint, ulong> counts;
+    /// <remarks>
+    /// Slot 6: calls where three more kinds of field were what a live thread has: a void pointer (<c>task.Stack</c>) that is not null, a bit-field
+    /// (<c>task.InExecve</c>) that is clear, and an element of an array of structures (<c>task.PidLinks(0)</c>, whose <c>Pprev</c> is not null
+    /// for a thread that is on its pid's list).
+    /// </remarks>
+    /// <remarks>
+    /// Slot 7: calls where a bit-field that is set read as 1 (<c>task.SchedResetOnFork</c>, which the test sets on its own thread with
+    /// sched_setscheduler). A clear bit reads as 0 whatever the shifts were, and the live thread's other bit-fields are all clear, so this is the
+    /// check on a real kernel that the unit and the shifts pick out the right bit.
+    /// </remarks>
+    [MaxEntries(8)] static ArrayMap<uint, ulong> counts;
 
     static readonly int EnumCheck = 0;
     static readonly ulong ExpectedComm = 0;
@@ -70,6 +80,20 @@ public static partial class TaskPid
             var named = counts.Lookup(5);
             if (!named.IsNull)
                 Atomic.Add(ref named.Value, 1);
+        }
+
+        if (!task.Stack.IsNull && task.InExecve == 0 && !task.PidLinks(0).Pprev.IsNull)
+        {
+            var kinds = counts.Lookup(6);
+            if (!kinds.IsNull)
+                Atomic.Add(ref kinds.Value, 1);
+        }
+
+        if (task.SchedResetOnFork == 1)
+        {
+            var reset = counts.Lookup(7);
+            if (!reset.IsNull)
+                Atomic.Add(ref reset.Value, 1);
         }
 
         var weight = task.Se.Load.Weight;

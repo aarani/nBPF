@@ -123,6 +123,7 @@ public static class IrPrinter
             Op.MapUpdate => $"map.update {Operands()}",
             Op.MapDelete => $"map.delete {Operands()}",
             Op.MapValueRef => $"mapvalue.ref {Operands()}",
+            Op.KernelFieldValue => $"kernel.fieldvalue kind {inst.Sub}, {inst.Imm}  ; {((Frontend.KernelFieldRead)inst.Aux!).Field.Struct}.{((Frontend.KernelFieldRead)inst.Aux!).Field.Member}",
             Op.KernelFieldAddr => $"kernel.fieldaddr {Operands()}, +{inst.Imm}  ; {((Frontend.KernelFieldRead)inst.Aux!).Field.Struct}.{((Frontend.KernelFieldRead)inst.Aux!).Field.Member}",
             Op.AtomicAdd => $"{(inst.Imm == 1 ? "atomic.fetchadd" : "atomic.add")}.{inst.MemType.ToString().ToLowerInvariant()} {Operands()}",
             Op.CallHelper => $"call.helper {inst.Aux}({Operands()})",

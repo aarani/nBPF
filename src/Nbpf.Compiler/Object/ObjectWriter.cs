@@ -123,7 +123,7 @@ public static class ObjectWriter
             foreach (var function in functions)
             {
                 var (_, baseOffset) = placed[function];
-                foreach (var relocation in function.Relocations.Where(r => r.Kind != RelocKind.CoreFieldOffset))
+                foreach (var relocation in function.Relocations.Where(r => !r.Kind.IsCore()))
                 {
                     var (symbol, type) = relocation.Target switch
                     {
@@ -243,16 +243,18 @@ public static class ObjectWriter
     {
         var reads = codeSections.SelectMany(s => s.Functions)
             .SelectMany(f => f.Relocations)
-            .Where(r => r.Kind == RelocKind.CoreFieldOffset)
+            .Where(r => r.Kind.IsCore())
             .Select(r => (KernelFieldRead)r.Target)
             .GroupBy(r => r.Field.Struct);
         var result = new Dictionary<string, (int, Dictionary<string, int>)>();
 
-        // What a pointer or an embedded structure names is an empty struct of that name: a strict CO-RE matcher compares the
-        // kinds of a member's type with the kernel's (struct against struct, pointer against pointer), not the contents.
+        // What a pointer or an embedded structure names is an empty struct of that name: a CO-RE matcher compares the kinds of a member's
+        // type with the kernel's (struct against struct, any pointer against any pointer, an enum by its name), not the contents.
         var empties = new Dictionary<string, int>(StringComparer.Ordinal);
         int Empty(string name) => empties.TryGetValue(name, out var id) ? id : empties[name] = btf.Struct(name, 0, []);
-        int MemberType(KernelFieldRead r) => r.Field.Kind switch
+
+        // One element, or the whole member: its type, whatever the member is.
+        int Element(KernelFieldKind kind, KernelFieldRead r) => kind switch
         {
             KernelFieldKind.Pointer => btf.Pointer(r.Field.Other switch
             {
@@ -260,17 +262,30 @@ public static class ObjectWriter
                 "int" => btf.Int("int", 4, true),
                 _ => Empty(r.Field.Other!),
             }),
-            KernelFieldKind.Enum => btf.Enum(r.Field.Other!, r.Size),
-            KernelFieldKind.Array => btf.Array(KernelScalar(btf, r.Size, r.Signed), btf.Int("__ARRAY_SIZE_TYPE__", 4, false), r.Field.Length),
             KernelFieldKind.Address => Empty(r.Field.Other!),
+            // A 64-bit enum is an ENUM64 in the kernel, which only 6.0 and newer read; the local type is a 32-bit ENUM of the same name,
+            // which is a compatible kind and one every kernel accepts. The read's width comes from the accessor's C# type, not from this.
+            KernelFieldKind.Enum => btf.Enum(r.Field.Other!, Math.Min(r.Size, 4)),
             _ => KernelScalar(btf, r.Size, r.Signed),
+        };
+        int MemberType(KernelFieldRead r) => r.Field.Kind == KernelFieldKind.Array
+            ? btf.Array(Element(r.Field.ElementKind, r), btf.Int("__ARRAY_SIZE_TYPE__", 4, false), r.Field.Length)
+            : Element(r.Field.Kind == KernelFieldKind.Bits ? KernelFieldKind.Scalar : r.Field.Kind, r);
+
+        // Offsets in bits: a bit-field's is its own; everything else is a byte offset.
+        static int BitOffsetOf(KernelFieldRead r) => r.Field.Kind == KernelFieldKind.Bits ? r.Field.Offset : r.Field.Offset * 8;
+        static int EndByte(KernelFieldRead r) => r.Field.Kind switch
+        {
+            KernelFieldKind.Bits => (r.Field.Offset + r.Field.Length + 7) / 8,
+            KernelFieldKind.Array => r.Field.Offset + Math.Max(r.Size, r.Field.ElementSize) * Math.Max(1, r.Field.Length),
+            _ => r.Field.Offset + r.Size,
         };
 
         foreach (var group in reads)
         {
-            var members = group.GroupBy(r => r.Field.Member).Select(g => g.First()).OrderBy(r => r.Field.Offset).ToList();
-            var specs = members.Select(r => new BtfMemberSpec(r.Field.Member, MemberType(r), r.Field.Offset * 8)).ToList();
-            var size = members.Max(r => r.Field.Offset + r.Size * Math.Max(1, r.Field.Length));
+            var members = group.GroupBy(r => r.Field.Member).Select(g => g.First()).OrderBy(BitOffsetOf).ToList();
+            var specs = members.Select(r => new BtfMemberSpec(r.Field.Member, MemberType(r), BitOffsetOf(r), r.Field.Kind == KernelFieldKind.Bits ? r.Field.Length : 0)).ToList();
+            var size = members.Max(EndByte);
             var id = btf.Struct(group.Key, size, specs);
             result[group.Key] = (id, members.Select((r, i) => (r.Field.Member, i)).ToDictionary(p => p.Member, p => p.i));
         }
@@ -303,11 +318,11 @@ public static class ObjectWriter
             uint offset = 0;
             foreach (var function in functions)
             {
-                foreach (var relocation in function.Relocations.Where(r => r.Kind == RelocKind.CoreFieldOffset))
+                foreach (var relocation in function.Relocations.Where(r => r.Kind.IsCore()))
                 {
                     var read = (KernelFieldRead)relocation.Target;
                     var (typeId, index) = kernelStructs[read.Field.Struct];
-                    coreInfo.Add((offset + (uint)relocation.Index * 8, typeId, $"0:{index[read.Field.Member]}", 0)); // BPF_CORE_FIELD_BYTE_OFFSET
+                    coreInfo.Add((offset + (uint)relocation.Index * 8, typeId, $"0:{index[read.Field.Member]}", relocation.Kind.CoreKind()));
                 }
 
                 var method = function.Source.Method;

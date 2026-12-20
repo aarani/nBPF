@@ -33,6 +33,9 @@ var root = FindRoot(Directory.GetCurrentDirectory());
 var pinned = Path.Combine(root, "eng", "vmlinux", "vmlinux-6.18.64-nbpf.btf.gz");
 const string KernelRelease = "6.18.64";
 var all = args.Contains("--all");
+// Experiment options for measuring what a build costs (the result is never checked in): the first N structures only, and no XML doc comments.
+var limit = args.SkipWhile(a => a != "--limit").Skip(1).Select(int.Parse).FirstOrDefault();
+var noDocs = args.Contains("--no-docs");
 var check = args.Contains("--check");
 var output = args.SkipWhile(a => a != "--out").Skip(1).FirstOrDefault() ?? Path.Combine(root, "src", "Nbpf.Kernel.Types", "Vmlinux.g.cs");
 
@@ -54,6 +57,8 @@ var rootNames = all
     ? structs.Keys.Where(n => Members(structs[n]).Count > 0).Order(StringComparer.Ordinal).ToList()
     : File.ReadAllLines(Path.Combine(root, "eng", "vmlinux", "roots.txt"))
         .Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToList();
+if (limit > 0)
+    rootNames = rootNames.Take(limit).ToList();
 foreach (var name in rootNames)
 {
     if (!structs.ContainsKey(name))
@@ -69,13 +74,13 @@ foreach (var name in rootNames)
     var list = new List<Accessor>();
     Collect(structs[name], 0, list, name);
     accessors[name] = list;
-    foreach (var accessor in list.Where(a => a.Kind != AccessorKind.Scalar && a.Other is not (null or "void" or "int")))
+    foreach (var accessor in list.Where(a => a.NamesStructure))
         referenced.Add(accessor.Other!);
 }
 
 var markers = new SortedSet<string>(rootNames, StringComparer.Ordinal);
 markers.UnionWith(referenced);
-var usesVoid = accessors.Values.SelectMany(l => l).Any(a => a.Kind == AccessorKind.Pointer && a.Other is "void" or "int");
+var usesVoid = accessors.Values.SelectMany(l => l).Any(a => a.Other is "void" or "int" && (a.Kind == AccessorKind.Pointer || (a.Kind == AccessorKind.Array && a.ElementKind == AccessorKind.Pointer)));
 
 // ---- names
 var typeNames = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -114,6 +119,7 @@ if (usesVoid)
     text.AppendLine();
 }
 
+var classes = new StringBuilder();
 foreach (var name in markers)
 {
     var type = typeNames[name];
@@ -124,12 +130,18 @@ foreach (var name in markers)
     if (!accessors.TryGetValue(name, out var list) || list.Count == 0)
         continue;
 
-    text.AppendLine($"    extension(KPtr<global::Nbpf.Kernel.Vmlinux.{type}> value)");
-    text.AppendLine("    {");
+    // Each structure's accessors are a static class of their own, not members of Vmlinux: the implementation of an extension member is a static method of
+    // the class that holds the block, so in one class there would be thousands of overloads of get_Pid, get_Next and the like, and the compiler's
+    // duplicate-member checks grow with the square of them. Measured: 21,594 accessors took 44 s in one class (see DESIGN.md 6.3).
+    classes.AppendLine($"public static class {type}Accessors");
+    classes.AppendLine("{");
+    classes.AppendLine($"    extension(KPtr<global::Nbpf.Kernel.Vmlinux.{type}> value)");
+    classes.AppendLine("    {");
     var taken = new HashSet<string>(StringComparer.Ordinal) { "IsNull", "Equals", "GetHashCode", "ToString", "GetType", "Value" };
     foreach (var accessor in list)
     {
         var property = Pascal(accessor.Member);
+
         if (!taken.Add(property))
         {
             var n = 2;
@@ -137,38 +149,60 @@ foreach (var name in markers)
             property = $"{property}_{n}";
         }
 
-        var target = accessor.Kind == AccessorKind.Scalar || accessor.Other is null ? "" : accessor.Other is "void" or "int" ? "Void" : typeNames[accessor.Other];
-        var returns = accessor.Kind is AccessorKind.Scalar or AccessorKind.Array ? accessor.CsType : $"KPtr<global::Nbpf.Kernel.Vmlinux.{target}>";
+        // What the accessor returns, how it is marked and how it reads in the docs.
+        var element = accessor.Kind == AccessorKind.Array ? accessor.ElementKind : accessor.Kind;
+        var target = !accessor.NamesStructure && accessor.Other is not ("void" or "int") ? "" : accessor.Other is "void" or "int" ? "Void" : typeNames[accessor.Other!];
+        var returns = element is AccessorKind.Scalar or AccessorKind.Bits ? accessor.CsType : $"KPtr<global::Nbpf.Kernel.Vmlinux.{target}>";
+        var enumName = accessor.Kind == AccessorKind.Scalar || (accessor.Kind == AccessorKind.Array && accessor.ElementIsEnum) ? accessor.Other : null;
         var attribute = accessor.Kind switch
         {
-            AccessorKind.Scalar when accessor.Other is { } enumName => $"[KernelField(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, Enum = \"{enumName}\")]",
+            AccessorKind.Scalar when enumName is { } e => $"[KernelField(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, Enum = \"{e}\")]",
             AccessorKind.Scalar => $"[KernelField(\"{name}\", \"{accessor.Member}\", {accessor.Offset})]",
             AccessorKind.Pointer => $"[KernelField(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, Pointee = \"{accessor.Other}\")]",
-            AccessorKind.Array => $"[KernelFieldArray(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, {accessor.Length})]",
+            AccessorKind.Bits => $"[KernelFieldBits(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, {accessor.Length})]",
+            AccessorKind.Array => $"[KernelFieldArray(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, {accessor.Length}" + accessor.ElementKind switch
+            {
+                AccessorKind.Address => $", ElementStruct = \"{accessor.Other}\", ElementSize = {accessor.ElementSize})]",
+                AccessorKind.Pointer => $", ElementPointee = \"{accessor.Other}\")]",
+                _ when accessor.ElementIsEnum => $", ElementEnum = \"{accessor.Other}\")]",
+                _ => ")]",
+            },
             _ => $"[KernelFieldAddress(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, \"{accessor.Other}\")]",
         };
         var what = accessor.Kind switch
         {
-            AccessorKind.Scalar when accessor.Other is { } enumName => $"an <c>enum {enumName}</c> ({accessor.Size} bytes)",
+            AccessorKind.Scalar when enumName is { } e => $"an <c>enum {e}</c> ({accessor.Size} bytes)",
             AccessorKind.Scalar => $"a {accessor.Size}-byte {(accessor.Signed ? "signed " : "")}integer",
-            AccessorKind.Array => $"an array of {accessor.Length} {accessor.Size}-byte {(accessor.Signed ? "signed " : "")}integers, read one element at a time",
+            AccessorKind.Bits => $"a {accessor.Length}-bit bit-field of a {accessor.Size}-byte {(accessor.Signed ? "signed " : "")}integer",
+            AccessorKind.Array => $"an array of {accessor.Length} " + accessor.ElementKind switch
+            {
+                AccessorKind.Address => $"<c>{accessor.Other}</c> structures: an element is read as its address",
+                AccessorKind.Pointer when accessor.Other is "void" or "int" => "pointers to void or to an integer",
+                AccessorKind.Pointer => $"pointers to <c>{accessor.Other}</c>",
+                _ when accessor.ElementIsEnum => $"<c>enum {accessor.Other}</c> values",
+                _ => $"{accessor.Size}-byte {(accessor.Signed ? "signed " : "")}integers",
+            } + ", indexed",
             AccessorKind.Pointer when accessor.Other is "void" or "int" => "a pointer to void or to an integer",
             AccessorKind.Pointer => $"a pointer to <c>{accessor.Other}</c>",
             _ => $"an embedded <c>{accessor.Other}</c>: the address of the member",
         };
-        text.AppendLine($"        /// <summary><c>{name}.{accessor.Member}</c>, {what}, at byte {accessor.Offset} of the pinned kernel.</summary>");
-        text.AppendLine($"        {attribute}");
-        text.AppendLine(accessor.Kind == AccessorKind.Array
+        if (!noDocs)
+            classes.AppendLine($"        /// <summary><c>{name}.{accessor.Member}</c>, {what}, {(accessor.Kind == AccessorKind.Bits ? $"at bit {accessor.Offset}" : $"at byte {accessor.Offset}")} of the pinned kernel.</summary>");
+        classes.AppendLine($"        {attribute}");
+        classes.AppendLine(accessor.Kind == AccessorKind.Array
             ? $"        public {returns} {property}(int index) => throw KernelOnly.Exception();"
             : $"        public {returns} {property} => throw KernelOnly.Exception();");
         emitted++;
     }
 
-    text.AppendLine("    }");
-    text.AppendLine();
+    classes.AppendLine("    }");
+    classes.AppendLine("}");
+    classes.AppendLine();
 }
 
 text.AppendLine("}");
+text.AppendLine();
+text.Append(classes);
 var generated = text.ToString().ReplaceLineEndings("\n");
 
 Console.Error.WriteLine($"{rootNames.Count} structures with accessors, {markers.Count} marker types, {emitted} accessors, {generated.Length / 1024} KiB of source");
@@ -195,7 +229,15 @@ void Collect(IBtfType owner, long baseBits, List<Accessor> into, string ownerNam
         var type = Strip(member.Type);
         var name = member.Name;
 
-        if (member.BitfieldSize != 0) { Skip("bit-fields"); continue; }
+        if (member.BitfieldSize != 0)
+        {
+            if (string.IsNullOrEmpty(name)) { Skip("unnamed members"); continue; }
+            if (type is IBtfInt { SizeBytes: 1 or 2 or 4 or 8 } baseType)
+                into.Add(new Accessor(name, (int)bits, AccessorKind.Bits, baseType.SizeBytes, baseType.IsSigned, CsType(baseType), null, member.BitfieldSize));
+            else
+                Skip("bit-fields of enum type");
+            continue;
+        }
 
         // An anonymous structure or union with no member name (C11): its members belong to the parent, at their offset in the parent.
         if (type is { Kind: BtfKind.Struct or BtfKind.Union } && string.IsNullOrEmpty(type.Name) && string.IsNullOrEmpty(name))
@@ -232,26 +274,50 @@ void Collect(IBtfType owner, long baseBits, List<Accessor> into, string ownerNam
                 }
                 else
                 {
-                    Skip("pointers to anything but a structure, union, void or integer");
+                    // To a pointer, a function, an array, a float: an address that cannot be followed, which is what void * is here. A CO-RE
+                    // matcher takes any pointer for any pointer.
+                    into.Add(new Accessor(name, offset, AccessorKind.Pointer, 8, false, "", "void"));
                 }
 
                 break;
             case { Kind: BtfKind.Struct or BtfKind.Union } embedded when !string.IsNullOrEmpty(embedded.Name):
                 into.Add(new Accessor(name, offset, AccessorKind.Address, 0, false, "", embedded.Name));
                 break;
-            case IBtfEnum { SizeBytes: 1 or 2 or 4 } enumeration when !string.IsNullOrEmpty(enumeration.Name):
-                into.Add(new Accessor(name, offset, AccessorKind.Scalar, enumeration.SizeBytes, enumeration.IsSigned,
-                    (enumeration.SizeBytes, enumeration.IsSigned) switch { (1, true) => "sbyte", (1, false) => "byte", (2, true) => "short", (2, false) => "ushort", (4, true) => "int", _ => "uint" },
-                    enumeration.Name));
+            case IBtfEnum { SizeBytes: 1 or 2 or 4 } enumeration:
+                into.Add(new Accessor(name, offset, AccessorKind.Scalar, enumeration.SizeBytes, enumeration.IsSigned, EnumCs(enumeration.SizeBytes, enumeration.IsSigned), enumeration.Name ?? ""));
                 break;
-            case { Kind: BtfKind.Enum or BtfKind.Enum64 }:
-                Skip("enums with no name, or 64-bit ones");
+            case IBtfEnum64 enumeration64:
+                into.Add(new Accessor(name, offset, AccessorKind.Scalar, 8, enumeration64.IsSigned, enumeration64.IsSigned ? "long" : "ulong", enumeration64.Name ?? ""));
                 break;
-            case IBtfArray array when array.Length > 0 && Strip(array.ElementType) is IBtfInt { SizeBytes: 1 or 2 or 4 or 8 } element:
-                into.Add(new Accessor(name, offset, AccessorKind.Array, element.SizeBytes, element.IsSigned, CsType(element), null, (int)array.Length));
+            case IBtfArray array when array.Length > 0:
+                var elementType = Strip(array.ElementType);
+                switch (elementType)
+                {
+                    case IBtfInt { SizeBytes: 1 or 2 or 4 or 8 } element:
+                        into.Add(new Accessor(name, offset, AccessorKind.Array, element.SizeBytes, element.IsSigned, CsType(element), null, (int)array.Length));
+                        break;
+                    case IBtfEnum { SizeBytes: 1 or 2 or 4 } enumElement:
+                        into.Add(new Accessor(name, offset, AccessorKind.Array, enumElement.SizeBytes, enumElement.IsSigned, EnumCs(enumElement.SizeBytes, enumElement.IsSigned), enumElement.Name ?? "", (int)array.Length, ElementIsEnum: true));
+                        break;
+                    case IBtfEnum64 enumElement64:
+                        into.Add(new Accessor(name, offset, AccessorKind.Array, 8, enumElement64.IsSigned, enumElement64.IsSigned ? "long" : "ulong", enumElement64.Name ?? "", (int)array.Length, ElementIsEnum: true));
+                        break;
+                    case IBtfPtr elementPointer:
+                        var pointed = Strip(elementPointer.Pointee);
+                        var pointee = pointed is { Kind: BtfKind.Struct or BtfKind.Union or BtfKind.Fwd } && !string.IsNullOrEmpty(pointed.Name) && structs.ContainsKey(pointed.Name!) ? pointed.Name! : pointed is IBtfInt ? "int" : "void";
+                        into.Add(new Accessor(name, offset, AccessorKind.Array, 8, false, "", pointee, (int)array.Length, AccessorKind.Pointer));
+                        break;
+                    case { Kind: BtfKind.Struct or BtfKind.Union } elementStruct when !string.IsNullOrEmpty(elementStruct.Name):
+                        into.Add(new Accessor(name, offset, AccessorKind.Array, 0, false, "", elementStruct.Name, (int)array.Length, AccessorKind.Address, ElementSizeOf(elementStruct)));
+                        break;
+                    default:
+                        Skip("arrays of arrays, floats and unnamed structures");
+                        break;
+                }
+
                 break;
             case { Kind: BtfKind.Array }:
-                Skip("arrays of anything but integers, and zero-length ones");
+                Skip("zero-length arrays");
                 break;
             default:
                 Skip("other types (floats, odd integer sizes, function types)");
@@ -286,6 +352,10 @@ static IReadOnlyList<BtfMember> Members(IBtfType type) => type switch
     IBtfUnion u => u.Members,
     _ => [],
 };
+
+static string EnumCs(int size, bool signed) => (size, signed) switch { (1, true) => "sbyte", (1, false) => "byte", (2, true) => "short", (2, false) => "ushort", (4, true) => "int", _ => "uint" };
+
+static int ElementSizeOf(IBtfType type) => type switch { IBtfStruct s => s.SizeBytes, IBtfUnion u => u.SizeBytes, _ => 0 };
 
 static string CsType(IBtfInt integer) => integer.IsBool ? "bool" : (integer.SizeBytes, integer.IsSigned) switch
 {
@@ -336,6 +406,12 @@ static int Fail(string message)
     return 1;
 }
 
-enum AccessorKind { Scalar, Pointer, Address, Array }
+enum AccessorKind { Scalar, Pointer, Address, Array, Bits }
 
-record Accessor(string Member, int Offset, AccessorKind Kind, int Size, bool Signed, string CsType, string? Other, int Length = 0);
+record Accessor(
+    string Member, int Offset, AccessorKind Kind, int Size, bool Signed, string CsType, string? Other, int Length = 0,
+    AccessorKind ElementKind = AccessorKind.Scalar, int ElementSize = 0, bool ElementIsEnum = false)
+{
+    /// <summary>True when <see cref="Other"/> names a structure, not an enum, <c>void</c> or <c>int</c>.</summary>
+    public bool NamesStructure => Other is not (null or "void" or "int") && ((Kind is AccessorKind.Pointer or AccessorKind.Address) || (Kind == AccessorKind.Array && ElementKind is AccessorKind.Pointer or AccessorKind.Address));
+}

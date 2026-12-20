@@ -4,7 +4,7 @@ using System.Text;
 namespace Nbpf.Compiler.Object;
 
 /// <summary>One member of a BTF struct: its name, type, and where it starts, in bits.</summary>
-internal readonly record struct BtfMemberSpec(string Name, int Type, int BitOffset);
+internal readonly record struct BtfMemberSpec(string Name, int Type, int BitOffset, int BitfieldSize = 0);
 
 /// <summary>One variable of a BTF datasec: the VAR type, and where in the section it is.</summary>
 internal readonly record struct BtfSectionVar(int Var, int Offset, int Size);
@@ -104,15 +104,17 @@ internal sealed class BtfBuilder
     /// <summary>A struct. Members must be listed in order of offset.</summary>
     internal int Struct(string name, int sizeBytes, IReadOnlyList<BtfMemberSpec> members)
     {
+        // With a bit-field in it a struct is written with the kind flag: every member's offset word carries its bit-field size in the top byte.
+        var kindFlag = members.Any(m => m.BitfieldSize > 0);
         var tail = new List<uint>();
         foreach (var member in members)
         {
             tail.Add(String(member.Name));
             tail.Add((uint)member.Type);
-            tail.Add((uint)member.BitOffset);
+            tail.Add(kindFlag ? ((uint)member.BitfieldSize << 24) | (uint)member.BitOffset : (uint)member.BitOffset);
         }
 
-        return Add(name.Length == 0 ? 0 : String(name), KindStruct, members.Count, (uint)sizeBytes, tail: [.. tail]);
+        return Add(name.Length == 0 ? 0 : String(name), KindStruct, members.Count, (uint)sizeBytes, kindFlag, tail: [.. tail]);
     }
 
     /// <summary>A function prototype: a return type and named parameters.</summary>

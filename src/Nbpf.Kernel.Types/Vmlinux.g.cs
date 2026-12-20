@@ -69,6 +69,9 @@ public static partial class Vmlinux
     /// <summary><c>struct gendisk</c>.</summary>
     public struct Gendisk;
 
+    /// <summary><c>struct hlist_node</c>.</summary>
+    public struct HlistNode;
+
     /// <summary><c>struct io_context</c>.</summary>
     public struct IoContext;
 
@@ -90,18 +93,11 @@ public static partial class Vmlinux
     /// <summary><c>struct llist_head</c>.</summary>
     public struct LlistHead;
 
+    /// <summary><c>struct llist_node</c>.</summary>
+    public struct LlistNode;
+
     /// <summary><c>struct load_weight</c>.</summary>
     public struct LoadWeight;
-
-    extension(KPtr<global::Nbpf.Kernel.Vmlinux.LoadWeight> value)
-    {
-        /// <summary><c>load_weight.weight</c>, a 8-byte integer, at byte 0 of the pinned kernel.</summary>
-        [KernelField("load_weight", "weight", 0)]
-        public ulong Weight => throw KernelOnly.Exception();
-        /// <summary><c>load_weight.inv_weight</c>, a 4-byte integer, at byte 8 of the pinned kernel.</summary>
-        [KernelField("load_weight", "inv_weight", 8)]
-        public uint InvWeight => throw KernelOnly.Exception();
-    }
 
     /// <summary><c>struct mem_cgroup</c>.</summary>
     public struct MemCgroup;
@@ -117,6 +113,9 @@ public static partial class Vmlinux
 
     /// <summary><c>struct nameidata</c>.</summary>
     public struct Nameidata;
+
+    /// <summary><c>struct net_device</c>.</summary>
+    public struct NetDevice;
 
     /// <summary><c>struct nsproxy</c>.</summary>
     public struct Nsproxy;
@@ -193,6 +192,120 @@ public static partial class Vmlinux
     /// <summary><c>struct sched_entity</c>.</summary>
     public struct SchedEntity;
 
+    /// <summary><c>struct sched_info</c>.</summary>
+    public struct SchedInfo;
+
+    /// <summary><c>struct sched_rt_entity</c>.</summary>
+    public struct SchedRtEntity;
+
+    /// <summary><c>struct sched_statistics</c>.</summary>
+    public struct SchedStatistics;
+
+    /// <summary><c>struct seccomp</c>.</summary>
+    public struct Seccomp;
+
+    /// <summary><c>struct seqcount</c>.</summary>
+    public struct Seqcount;
+
+    /// <summary><c>struct seqcount_spinlock</c>.</summary>
+    public struct SeqcountSpinlock;
+
+    /// <summary><c>struct sighand_struct</c>.</summary>
+    public struct SighandStruct;
+
+    /// <summary><c>struct signal_struct</c>.</summary>
+    public struct SignalStruct;
+
+    /// <summary><c>struct sigpending</c>.</summary>
+    public struct Sigpending;
+
+    /// <summary><c>struct sk_buff</c>.</summary>
+    public struct SkBuff;
+
+    /// <summary><c>struct skb_ext</c>.</summary>
+    public struct SkbExt;
+
+    /// <summary><c>struct sock</c>.</summary>
+    public struct Sock;
+
+    /// <summary><c>struct spinlock</c>.</summary>
+    public struct Spinlock;
+
+    /// <summary><c>struct syscall_user_dispatch</c>.</summary>
+    public struct SyscallUserDispatch;
+
+    /// <summary><c>struct sysv_sem</c>.</summary>
+    public struct SysvSem;
+
+    /// <summary><c>struct sysv_shm</c>.</summary>
+    public struct SysvShm;
+
+    /// <summary><c>struct task_delay_info</c>.</summary>
+    public struct TaskDelayInfo;
+
+    /// <summary><c>struct task_group</c>.</summary>
+    public struct TaskGroup;
+
+    /// <summary><c>struct task_io_accounting</c>.</summary>
+    public struct TaskIoAccounting;
+
+    /// <summary><c>struct task_struct</c>.</summary>
+    public struct TaskStruct;
+
+    /// <summary><c>struct thread_info</c>.</summary>
+    public struct ThreadInfo;
+
+    /// <summary><c>struct thread_struct</c>.</summary>
+    public struct ThreadStruct;
+
+    /// <summary><c>struct timer_list</c>.</summary>
+    public struct TimerList;
+
+    /// <summary><c>struct tlbflush_unmap_batch</c>.</summary>
+    public struct TlbflushUnmapBatch;
+
+    /// <summary><c>struct uprobe_task</c>.</summary>
+    public struct UprobeTask;
+
+    /// <summary><c>struct vm_struct</c>.</summary>
+    public struct VmStruct;
+
+    /// <summary><c>struct vtime</c>.</summary>
+    public struct Vtime;
+
+    /// <summary><c>struct wake_q_node</c>.</summary>
+    public struct WakeQNode;
+
+}
+
+public static class HlistNodeAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.HlistNode> value)
+    {
+        /// <summary><c>hlist_node.next</c>, a pointer to <c>hlist_node</c>, at byte 0 of the pinned kernel.</summary>
+        [KernelField("hlist_node", "next", 0, Pointee = "hlist_node")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.HlistNode> Next => throw KernelOnly.Exception();
+        /// <summary><c>hlist_node.pprev</c>, a pointer to void or to an integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("hlist_node", "pprev", 8, Pointee = "void")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Pprev => throw KernelOnly.Exception();
+    }
+}
+
+public static class LoadWeightAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.LoadWeight> value)
+    {
+        /// <summary><c>load_weight.weight</c>, a 8-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("load_weight", "weight", 0)]
+        public ulong Weight => throw KernelOnly.Exception();
+        /// <summary><c>load_weight.inv_weight</c>, a 4-byte integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("load_weight", "inv_weight", 8)]
+        public uint InvWeight => throw KernelOnly.Exception();
+    }
+}
+
+public static class SchedEntityAccessors
+{
     extension(KPtr<global::Nbpf.Kernel.Vmlinux.SchedEntity> value)
     {
         /// <summary><c>sched_entity.load</c>, an embedded <c>load_weight</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
@@ -271,58 +384,281 @@ public static partial class Vmlinux
         [KernelFieldAddress("sched_entity", "avg", 256, "sched_avg")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.SchedAvg> Avg => throw KernelOnly.Exception();
     }
+}
 
-    /// <summary><c>struct sched_info</c>.</summary>
-    public struct SchedInfo;
+public static class SkBuffAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.SkBuff> value)
+    {
+        /// <summary><c>sk_buff.next</c>, a pointer to <c>sk_buff</c>, at byte 0 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "next", 0, Pointee = "sk_buff")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.SkBuff> Next => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.prev</c>, a pointer to <c>sk_buff</c>, at byte 8 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "prev", 8, Pointee = "sk_buff")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.SkBuff> Prev => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.dev</c>, a pointer to <c>net_device</c>, at byte 16 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "dev", 16, Pointee = "net_device")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.NetDevice> Dev => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.dev_scratch</c>, a 8-byte integer, at byte 16 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "dev_scratch", 16)]
+        public ulong DevScratch => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.rbnode</c>, an embedded <c>rb_node</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
+        [KernelFieldAddress("sk_buff", "rbnode", 0, "rb_node")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.RbNode> Rbnode => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.list</c>, an embedded <c>list_head</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
+        [KernelFieldAddress("sk_buff", "list", 0, "list_head")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.ListHead> List => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.ll_node</c>, an embedded <c>llist_node</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
+        [KernelFieldAddress("sk_buff", "ll_node", 0, "llist_node")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.LlistNode> LlNode => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.sk</c>, a pointer to <c>sock</c>, at byte 24 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "sk", 24, Pointee = "sock")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Sock> Sk => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tstamp</c>, a 8-byte signed integer, at byte 32 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "tstamp", 32)]
+        public long Tstamp => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.skb_mstamp_ns</c>, a 8-byte integer, at byte 32 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "skb_mstamp_ns", 32)]
+        public ulong SkbMstampNs => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.cb</c>, an array of 48 1-byte integers, indexed, at byte 40 of the pinned kernel.</summary>
+        [KernelFieldArray("sk_buff", "cb", 40, 48)]
+        public byte Cb(int index) => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff._skb_refdst</c>, a 8-byte integer, at byte 88 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "_skb_refdst", 88)]
+        public ulong SkbRefdst => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.destructor</c>, a pointer to void or to an integer, at byte 96 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "destructor", 96, Pointee = "void")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Destructor => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tcp_tsorted_anchor</c>, an embedded <c>list_head</c>: the address of the member, at byte 88 of the pinned kernel.</summary>
+        [KernelFieldAddress("sk_buff", "tcp_tsorted_anchor", 88, "list_head")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.ListHead> TcpTsortedAnchor => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff._sk_redir</c>, a 8-byte integer, at byte 88 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "_sk_redir", 88)]
+        public ulong SkRedir => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff._nfct</c>, a 8-byte integer, at byte 104 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "_nfct", 104)]
+        public ulong Nfct => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.len</c>, a 4-byte integer, at byte 112 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "len", 112)]
+        public uint Len => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.data_len</c>, a 4-byte integer, at byte 116 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "data_len", 116)]
+        public uint DataLen => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.mac_len</c>, a 2-byte integer, at byte 120 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "mac_len", 120)]
+        public ushort MacLen => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.hdr_len</c>, a 2-byte integer, at byte 122 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "hdr_len", 122)]
+        public ushort HdrLen => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.queue_mapping</c>, a 2-byte integer, at byte 124 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "queue_mapping", 124)]
+        public ushort QueueMapping => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.cloned</c>, a 1-bit bit-field of a 1-byte integer, at bit 1008 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "cloned", 1008, 1)]
+        public byte Cloned => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.nohdr</c>, a 1-bit bit-field of a 1-byte integer, at bit 1009 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "nohdr", 1009, 1)]
+        public byte Nohdr => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.fclone</c>, a 2-bit bit-field of a 1-byte integer, at bit 1010 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "fclone", 1010, 2)]
+        public byte Fclone => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.peeked</c>, a 1-bit bit-field of a 1-byte integer, at bit 1012 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "peeked", 1012, 1)]
+        public byte Peeked => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.head_frag</c>, a 1-bit bit-field of a 1-byte integer, at bit 1013 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "head_frag", 1013, 1)]
+        public byte HeadFrag => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.pfmemalloc</c>, a 1-bit bit-field of a 1-byte integer, at bit 1014 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "pfmemalloc", 1014, 1)]
+        public byte Pfmemalloc => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.pp_recycle</c>, a 1-bit bit-field of a 1-byte integer, at bit 1015 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "pp_recycle", 1015, 1)]
+        public byte PpRecycle => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.active_extensions</c>, a 1-byte integer, at byte 127 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "active_extensions", 127)]
+        public byte ActiveExtensions => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.pkt_type</c>, a 3-bit bit-field of a 1-byte integer, at bit 1024 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "pkt_type", 1024, 3)]
+        public byte PktType => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.ignore_df</c>, a 1-bit bit-field of a 1-byte integer, at bit 1027 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "ignore_df", 1027, 1)]
+        public byte IgnoreDf => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.dst_pending_confirm</c>, a 1-bit bit-field of a 1-byte integer, at bit 1028 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "dst_pending_confirm", 1028, 1)]
+        public byte DstPendingConfirm => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.ip_summed</c>, a 2-bit bit-field of a 1-byte integer, at bit 1029 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "ip_summed", 1029, 2)]
+        public byte IpSummed => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.ooo_okay</c>, a 1-bit bit-field of a 1-byte integer, at bit 1031 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "ooo_okay", 1031, 1)]
+        public byte OooOkay => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tstamp_type</c>, a 2-bit bit-field of a 1-byte integer, at bit 1032 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "tstamp_type", 1032, 2)]
+        public byte TstampType => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tc_at_ingress</c>, a 1-bit bit-field of a 1-byte integer, at bit 1034 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "tc_at_ingress", 1034, 1)]
+        public byte TcAtIngress => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tc_skip_classify</c>, a 1-bit bit-field of a 1-byte integer, at bit 1035 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "tc_skip_classify", 1035, 1)]
+        public byte TcSkipClassify => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.remcsum_offload</c>, a 1-bit bit-field of a 1-byte integer, at bit 1036 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "remcsum_offload", 1036, 1)]
+        public byte RemcsumOffload => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum_complete_sw</c>, a 1-bit bit-field of a 1-byte integer, at bit 1037 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "csum_complete_sw", 1037, 1)]
+        public byte CsumCompleteSw => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum_level</c>, a 2-bit bit-field of a 1-byte integer, at bit 1038 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "csum_level", 1038, 2)]
+        public byte CsumLevel => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_protocol_type</c>, a 1-bit bit-field of a 1-byte integer, at bit 1040 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "inner_protocol_type", 1040, 1)]
+        public byte InnerProtocolType => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.l4_hash</c>, a 1-bit bit-field of a 1-byte integer, at bit 1041 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "l4_hash", 1041, 1)]
+        public byte L4Hash => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.sw_hash</c>, a 1-bit bit-field of a 1-byte integer, at bit 1042 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "sw_hash", 1042, 1)]
+        public byte SwHash => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.no_fcs</c>, a 1-bit bit-field of a 1-byte integer, at bit 1043 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "no_fcs", 1043, 1)]
+        public byte NoFcs => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.encapsulation</c>, a 1-bit bit-field of a 1-byte integer, at bit 1044 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "encapsulation", 1044, 1)]
+        public byte Encapsulation => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.encap_hdr_csum</c>, a 1-bit bit-field of a 1-byte integer, at bit 1045 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "encap_hdr_csum", 1045, 1)]
+        public byte EncapHdrCsum => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum_valid</c>, a 1-bit bit-field of a 1-byte integer, at bit 1046 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "csum_valid", 1046, 1)]
+        public byte CsumValid => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.ipvs_property</c>, a 1-bit bit-field of a 1-byte integer, at bit 1047 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "ipvs_property", 1047, 1)]
+        public byte IpvsProperty => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.nf_trace</c>, a 1-bit bit-field of a 1-byte integer, at bit 1048 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "nf_trace", 1048, 1)]
+        public byte NfTrace => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.offload_fwd_mark</c>, a 1-bit bit-field of a 1-byte integer, at bit 1049 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "offload_fwd_mark", 1049, 1)]
+        public byte OffloadFwdMark => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.offload_l3_fwd_mark</c>, a 1-bit bit-field of a 1-byte integer, at bit 1050 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "offload_l3_fwd_mark", 1050, 1)]
+        public byte OffloadL3FwdMark => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.redirected</c>, a 1-bit bit-field of a 1-byte integer, at bit 1051 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "redirected", 1051, 1)]
+        public byte Redirected => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.nf_skip_egress</c>, a 1-bit bit-field of a 1-byte integer, at bit 1052 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "nf_skip_egress", 1052, 1)]
+        public byte NfSkipEgress => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.slow_gro</c>, a 1-bit bit-field of a 1-byte integer, at bit 1053 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "slow_gro", 1053, 1)]
+        public byte SlowGro => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.unreadable</c>, a 1-bit bit-field of a 1-byte integer, at bit 1054 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "unreadable", 1054, 1)]
+        public byte Unreadable => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tc_depth</c>, a 2-bit bit-field of a 1-byte integer, at bit 1056 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "tc_depth", 1056, 2)]
+        public byte TcDepth => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tc_index</c>, a 2-byte integer, at byte 134 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "tc_index", 134)]
+        public ushort TcIndex => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.alloc_cpu</c>, a 2-byte integer, at byte 136 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "alloc_cpu", 136)]
+        public ushort AllocCpu => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum</c>, a 4-byte integer, at byte 140 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "csum", 140)]
+        public uint Csum => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum_start</c>, a 2-byte integer, at byte 140 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "csum_start", 140)]
+        public ushort CsumStart => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum_offset</c>, a 2-byte integer, at byte 142 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "csum_offset", 142)]
+        public ushort CsumOffset => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.priority</c>, a 4-byte integer, at byte 144 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "priority", 144)]
+        public uint Priority => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.skb_iif</c>, a 4-byte signed integer, at byte 148 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "skb_iif", 148)]
+        public int SkbIif => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.hash</c>, a 4-byte integer, at byte 152 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "hash", 152)]
+        public uint Hash => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.vlan_all</c>, a 4-byte integer, at byte 156 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "vlan_all", 156)]
+        public uint VlanAll => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.vlan_proto</c>, a 2-byte integer, at byte 156 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "vlan_proto", 156)]
+        public ushort VlanProto => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.vlan_tci</c>, a 2-byte integer, at byte 158 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "vlan_tci", 158)]
+        public ushort VlanTci => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.napi_id</c>, a 4-byte integer, at byte 160 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "napi_id", 160)]
+        public uint NapiId => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.sender_cpu</c>, a 4-byte integer, at byte 160 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "sender_cpu", 160)]
+        public uint SenderCpu => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.secmark</c>, a 4-byte integer, at byte 164 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "secmark", 164)]
+        public uint Secmark => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.mark</c>, a 4-byte integer, at byte 168 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "mark", 168)]
+        public uint Mark => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.reserved_tailroom</c>, a 4-byte integer, at byte 168 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "reserved_tailroom", 168)]
+        public uint ReservedTailroom => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_protocol</c>, a 2-byte integer, at byte 172 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "inner_protocol", 172)]
+        public ushort InnerProtocol => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_ipproto</c>, a 1-byte integer, at byte 172 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "inner_ipproto", 172)]
+        public byte InnerIpproto => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_transport_header</c>, a 2-byte integer, at byte 174 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "inner_transport_header", 174)]
+        public ushort InnerTransportHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_network_header</c>, a 2-byte integer, at byte 176 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "inner_network_header", 176)]
+        public ushort InnerNetworkHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_mac_header</c>, a 2-byte integer, at byte 178 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "inner_mac_header", 178)]
+        public ushort InnerMacHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.protocol</c>, a 2-byte integer, at byte 180 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "protocol", 180)]
+        public ushort Protocol => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.transport_header</c>, a 2-byte integer, at byte 182 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "transport_header", 182)]
+        public ushort TransportHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.network_header</c>, a 2-byte integer, at byte 184 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "network_header", 184)]
+        public ushort NetworkHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.mac_header</c>, a 2-byte integer, at byte 186 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "mac_header", 186)]
+        public ushort MacHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tail</c>, a 4-byte integer, at byte 188 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "tail", 188)]
+        public uint Tail => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.end</c>, a 4-byte integer, at byte 192 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "end", 192)]
+        public uint End => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.head</c>, a pointer to void or to an integer, at byte 200 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "head", 200, Pointee = "int")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Head => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.data</c>, a pointer to void or to an integer, at byte 208 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "data", 208, Pointee = "int")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Data => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.truesize</c>, a 4-byte integer, at byte 216 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "truesize", 216)]
+        public uint Truesize => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.users</c>, an embedded <c>refcount_struct</c>: the address of the member, at byte 220 of the pinned kernel.</summary>
+        [KernelFieldAddress("sk_buff", "users", 220, "refcount_struct")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.RefcountStruct> Users => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.extensions</c>, a pointer to <c>skb_ext</c>, at byte 224 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "extensions", 224, Pointee = "skb_ext")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.SkbExt> Extensions => throw KernelOnly.Exception();
+    }
+}
 
-    /// <summary><c>struct sched_rt_entity</c>.</summary>
-    public struct SchedRtEntity;
-
-    /// <summary><c>struct sched_statistics</c>.</summary>
-    public struct SchedStatistics;
-
-    /// <summary><c>struct seccomp</c>.</summary>
-    public struct Seccomp;
-
-    /// <summary><c>struct seqcount</c>.</summary>
-    public struct Seqcount;
-
-    /// <summary><c>struct seqcount_spinlock</c>.</summary>
-    public struct SeqcountSpinlock;
-
-    /// <summary><c>struct sighand_struct</c>.</summary>
-    public struct SighandStruct;
-
-    /// <summary><c>struct signal_struct</c>.</summary>
-    public struct SignalStruct;
-
-    /// <summary><c>struct sigpending</c>.</summary>
-    public struct Sigpending;
-
-    /// <summary><c>struct spinlock</c>.</summary>
-    public struct Spinlock;
-
-    /// <summary><c>struct syscall_user_dispatch</c>.</summary>
-    public struct SyscallUserDispatch;
-
-    /// <summary><c>struct sysv_sem</c>.</summary>
-    public struct SysvSem;
-
-    /// <summary><c>struct sysv_shm</c>.</summary>
-    public struct SysvShm;
-
-    /// <summary><c>struct task_delay_info</c>.</summary>
-    public struct TaskDelayInfo;
-
-    /// <summary><c>struct task_group</c>.</summary>
-    public struct TaskGroup;
-
-    /// <summary><c>struct task_io_accounting</c>.</summary>
-    public struct TaskIoAccounting;
-
-    /// <summary><c>struct task_struct</c>.</summary>
-    public struct TaskStruct;
-
+public static class TaskStructAccessors
+{
     extension(KPtr<global::Nbpf.Kernel.Vmlinux.TaskStruct> value)
     {
         /// <summary><c>task_struct.thread_info</c>, an embedded <c>thread_info</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
@@ -496,6 +832,57 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.personality</c>, a 4-byte integer, at byte 1144 of the pinned kernel.</summary>
         [KernelField("task_struct", "personality", 1144)]
         public uint Personality => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.sched_reset_on_fork</c>, a 1-bit bit-field of a 4-byte integer, at bit 9184 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "sched_reset_on_fork", 9184, 1)]
+        public uint SchedResetOnFork => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.sched_contributes_to_load</c>, a 1-bit bit-field of a 4-byte integer, at bit 9185 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "sched_contributes_to_load", 9185, 1)]
+        public uint SchedContributesToLoad => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.sched_migrated</c>, a 1-bit bit-field of a 4-byte integer, at bit 9186 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "sched_migrated", 9186, 1)]
+        public uint SchedMigrated => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.sched_task_hot</c>, a 1-bit bit-field of a 4-byte integer, at bit 9187 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "sched_task_hot", 9187, 1)]
+        public uint SchedTaskHot => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.sched_remote_wakeup</c>, a 1-bit bit-field of a 4-byte integer, at bit 9216 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "sched_remote_wakeup", 9216, 1)]
+        public uint SchedRemoteWakeup => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.sched_rt_mutex</c>, a 1-bit bit-field of a 4-byte integer, at bit 9217 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "sched_rt_mutex", 9217, 1)]
+        public uint SchedRtMutex => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.user_dumpable</c>, a 1-bit bit-field of a 4-byte integer, at bit 9218 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "user_dumpable", 9218, 1)]
+        public uint UserDumpable => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.in_execve</c>, a 1-bit bit-field of a 4-byte integer, at bit 9219 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "in_execve", 9219, 1)]
+        public uint InExecve => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.in_iowait</c>, a 1-bit bit-field of a 4-byte integer, at bit 9220 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "in_iowait", 9220, 1)]
+        public uint InIowait => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.in_lru_fault</c>, a 1-bit bit-field of a 4-byte integer, at bit 9221 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "in_lru_fault", 9221, 1)]
+        public uint InLruFault => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.no_cgroup_migration</c>, a 1-bit bit-field of a 4-byte integer, at bit 9222 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "no_cgroup_migration", 9222, 1)]
+        public uint NoCgroupMigration => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.frozen</c>, a 1-bit bit-field of a 4-byte integer, at bit 9223 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "frozen", 9223, 1)]
+        public uint Frozen => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.use_memdelay</c>, a 1-bit bit-field of a 4-byte integer, at bit 9224 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "use_memdelay", 9224, 1)]
+        public uint UseMemdelay => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.in_memstall</c>, a 1-bit bit-field of a 4-byte integer, at bit 9225 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "in_memstall", 9225, 1)]
+        public uint InMemstall => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.in_eventfd</c>, a 1-bit bit-field of a 4-byte integer, at bit 9226 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "in_eventfd", 9226, 1)]
+        public uint InEventfd => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.in_thrashing</c>, a 1-bit bit-field of a 4-byte integer, at bit 9227 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "in_thrashing", 9227, 1)]
+        public uint InThrashing => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.in_nf_duplicate</c>, a 1-bit bit-field of a 4-byte integer, at bit 9228 of the pinned kernel.</summary>
+        [KernelFieldBits("task_struct", "in_nf_duplicate", 9228, 1)]
+        public uint InNfDuplicate => throw KernelOnly.Exception();
         /// <summary><c>task_struct.atomic_flags</c>, a 8-byte integer, at byte 1160 of the pinned kernel.</summary>
         [KernelField("task_struct", "atomic_flags", 1160)]
         public ulong AtomicFlags => throw KernelOnly.Exception();
@@ -535,6 +922,9 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.thread_pid</c>, a pointer to <c>pid</c>, at byte 1328 of the pinned kernel.</summary>
         [KernelField("task_struct", "thread_pid", 1328, Pointee = "pid")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.Pid> ThreadPid => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.pid_links</c>, an array of 4 <c>hlist_node</c> structures: an element is read as its address, indexed, at byte 1336 of the pinned kernel.</summary>
+        [KernelFieldArray("task_struct", "pid_links", 1336, 4, ElementStruct = "hlist_node", ElementSize = 16)]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.HlistNode> PidLinks(int index) => throw KernelOnly.Exception();
         /// <summary><c>task_struct.thread_node</c>, an embedded <c>list_head</c>: the address of the member, at byte 1400 of the pinned kernel.</summary>
         [KernelFieldAddress("task_struct", "thread_node", 1400, "list_head")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.ListHead> ThreadNode => throw KernelOnly.Exception();
@@ -601,7 +991,7 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.cached_requested_key</c>, a pointer to <c>key</c>, at byte 1760 of the pinned kernel.</summary>
         [KernelField("task_struct", "cached_requested_key", 1760, Pointee = "key")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.Key> CachedRequestedKey => throw KernelOnly.Exception();
-        /// <summary><c>task_struct.comm</c>, an array of 16 1-byte integers, read one element at a time, at byte 1768 of the pinned kernel.</summary>
+        /// <summary><c>task_struct.comm</c>, an array of 16 1-byte integers, indexed, at byte 1768 of the pinned kernel.</summary>
         [KernelFieldArray("task_struct", "comm", 1768, 16)]
         public byte Comm(int index) => throw KernelOnly.Exception();
         /// <summary><c>task_struct.nameidata</c>, a pointer to <c>nameidata</c>, at byte 1784 of the pinned kernel.</summary>
@@ -751,7 +1141,7 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.futex_state</c>, a 4-byte integer, at byte 2304 of the pinned kernel.</summary>
         [KernelField("task_struct", "futex_state", 2304)]
         public uint FutexState => throw KernelOnly.Exception();
-        /// <summary><c>task_struct.perf_recursion</c>, an array of 4 1-byte integers, read one element at a time, at byte 2308 of the pinned kernel.</summary>
+        /// <summary><c>task_struct.perf_recursion</c>, an array of 4 1-byte integers, indexed, at byte 2308 of the pinned kernel.</summary>
         [KernelFieldArray("task_struct", "perf_recursion", 2308, 4)]
         public byte PerfRecursion(int index) => throw KernelOnly.Exception();
         /// <summary><c>task_struct.perf_event_ctxp</c>, a pointer to <c>perf_event_context</c>, at byte 2312 of the pinned kernel.</summary>
@@ -911,28 +1301,10 @@ public static partial class Vmlinux
         [KernelFieldAddress("task_struct", "thread", 2752, "thread_struct")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.ThreadStruct> Thread => throw KernelOnly.Exception();
     }
+}
 
-    /// <summary><c>struct thread_info</c>.</summary>
-    public struct ThreadInfo;
-
-    /// <summary><c>struct thread_struct</c>.</summary>
-    public struct ThreadStruct;
-
-    /// <summary><c>struct timer_list</c>.</summary>
-    public struct TimerList;
-
-    /// <summary><c>struct tlbflush_unmap_batch</c>.</summary>
-    public struct TlbflushUnmapBatch;
-
-    /// <summary><c>struct uprobe_task</c>.</summary>
-    public struct UprobeTask;
-
-    /// <summary><c>struct vm_struct</c>.</summary>
-    public struct VmStruct;
-
-    /// <summary><c>struct vtime</c>.</summary>
-    public struct Vtime;
-
+public static class VtimeAccessors
+{
     extension(KPtr<global::Nbpf.Kernel.Vmlinux.Vtime> value)
     {
         /// <summary><c>vtime.seqcount</c>, an embedded <c>seqcount</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
@@ -957,8 +1329,5 @@ public static partial class Vmlinux
         [KernelField("vtime", "gtime", 40)]
         public ulong Gtime => throw KernelOnly.Exception();
     }
-
-    /// <summary><c>struct wake_q_node</c>.</summary>
-    public struct WakeQNode;
-
 }
+

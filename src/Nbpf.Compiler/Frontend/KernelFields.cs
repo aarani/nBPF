@@ -4,10 +4,12 @@ using Nbpf.Compiler.IL;
 namespace Nbpf.Compiler.Frontend;
 
 /// <summary>What <c>[KernelField]</c> says about a kernel field accessor.</summary>
-internal sealed record KernelFieldInfo(string Struct, string Member, int Offset, KernelFieldKind Kind = KernelFieldKind.Scalar, string? Other = null, int Length = 0);
+internal sealed record KernelFieldInfo(
+    string Struct, string Member, int Offset, KernelFieldKind Kind = KernelFieldKind.Scalar, string? Other = null, int Length = 0,
+    int ElementSize = 0, KernelFieldKind ElementKind = KernelFieldKind.Scalar);
 
 /// <summary>A scalar read, a pointer read (the result is a KPtr to <c>Other</c>), or the address of an embedded structure (nothing is read).</summary>
-internal enum KernelFieldKind { Scalar, Pointer, Address, Enum, Array }
+internal enum KernelFieldKind { Scalar, Pointer, Address, Enum, Array, Bits }
 
 /// <summary>A read of one kernel field, as the IR carries it: the field, and the width and sign of what is read.</summary>
 internal sealed record KernelFieldRead(KernelFieldInfo Field, int Size, bool Signed);
@@ -21,7 +23,7 @@ internal sealed record KernelFieldRead(KernelFieldInfo Field, int Size, bool Sig
 /// </summary>
 internal static class KernelFields
 {
-    private const string AttributeName = "Nbpf.Kernel.KernelFieldAttribute", AddressAttributeName = "Nbpf.Kernel.KernelFieldAddressAttribute", ArrayAttributeName = "Nbpf.Kernel.KernelFieldArrayAttribute";
+    private const string AttributeName = "Nbpf.Kernel.KernelFieldAttribute", AddressAttributeName = "Nbpf.Kernel.KernelFieldAddressAttribute", ArrayAttributeName = "Nbpf.Kernel.KernelFieldArrayAttribute", BitsAttributeName = "Nbpf.Kernel.KernelFieldBitsAttribute";
 
     internal static KernelFieldInfo? Find(MethodRef method)
     {
@@ -104,10 +106,26 @@ internal static class KernelFields
                     pointee is not null ? KernelFieldKind.Pointer : enumeration is not null ? KernelFieldKind.Enum : KernelFieldKind.Scalar, pointee ?? enumeration);
             }
 
+            if (attribute.TypeName == BitsAttributeName && attribute.FixedArguments.Length == 4)
+            {
+                // Offset is in bits for this kind, and Length is the width.
+                return new KernelFieldInfo((string)attribute.FixedArguments[0].Value!, (string)attribute.FixedArguments[1].Value!, (int)attribute.FixedArguments[2].Value!,
+                    KernelFieldKind.Bits, null, (int)attribute.FixedArguments[3].Value!);
+            }
+
             if (attribute.TypeName == ArrayAttributeName && attribute.FixedArguments.Length == 4)
             {
+                string? Named(string name) => attribute.NamedArguments.FirstOrDefault(n => n.Name == name).Value as string;
+                var elementStruct = Named("ElementStruct");
+                var elementPointee = Named("ElementPointee");
+                var elementEnum = Named("ElementEnum");
+                var elementSize = attribute.NamedArguments.FirstOrDefault(n => n.Name == "ElementSize").Value is int size ? size : 0;
+                var (kind, other) = elementStruct is not null ? (KernelFieldKind.Address, elementStruct)
+                    : elementPointee is not null ? (KernelFieldKind.Pointer, elementPointee)
+                    : elementEnum is not null ? (KernelFieldKind.Enum, elementEnum)
+                    : (KernelFieldKind.Scalar, null);
                 return new KernelFieldInfo((string)attribute.FixedArguments[0].Value!, (string)attribute.FixedArguments[1].Value!, (int)attribute.FixedArguments[2].Value!,
-                    KernelFieldKind.Array, null, (int)attribute.FixedArguments[3].Value!);
+                    KernelFieldKind.Array, other, (int)attribute.FixedArguments[3].Value!, elementSize, kind);
             }
 
             if (attribute.TypeName == AddressAttributeName && attribute.FixedArguments.Length == 4)
