@@ -3,7 +3,7 @@
 //   src/Nbpf.Compiler/Helpers/HelperTable.g.cs     every BPF helper's id, name, prototype and first kernel release
 //   src/Nbpf.Compiler/Helpers/HelperPrograms.g.cs  which program types may call which helper, on the kernels probed
 //   src/Nbpf.Kernel/Bpf.g.cs                       a Bpf.* stub for each helper whose signature is only integers and the program's context
-//   src/Nbpf.Kernel/KernelConstants.g.cs           the enums that are no helper's: XdpAction (what an XDP program returns) and MapCreateFlags (what a map is created with)
+//   src/Nbpf.Kernel/KernelConstants.g.cs           the enums that are no helper's: XdpAction and TcAction (what a program returns) and MapCreateFlags (what a map is created with)
 //   src/Nbpf.Kernel/HelperFlags.g.cs               typed enums for the flags, modes and levels the helpers take (BPF_F_INGRESS, ...), with the release each value was added in
 //   src/Nbpf.Kernel/SkBuffContext.g.cs             the scalar fields of struct __sk_buff, a traffic control program's context, with offsets and releases
 //
@@ -143,10 +143,26 @@ standalone.Add(("XdpAction", "What an XDP program returns (<c>enum xdp_action</c
 var mapCreate = ReadCommentedEnum(newestText, "flags for BPF_MAP_CREATE command");
 if (mapCreate is null)
     return Fail("no enum under the comment `flags for BPF_MAP_CREATE command` in " + releases[^1].Tag);
+// What a traffic control program returns: macros of pkt_cls.h (TC_ACT_UNSPEC is (-1), the rest small numbers).
+var pktCls = Path.Combine(uapi, $"pkt_cls-{releases[^1].Tag}.h");
+if (!File.Exists(pktCls))
+    return Fail($"no {Path.GetFileName(pktCls)} in artifacts/kernel-uapi: run eng/fetch-uapi.sh");
+var tcAction = ReadMacroEnum(File.ReadAllText(pktCls), "TC_ACT_");
+if (tcAction.Members.Count < 9)
+    return Fail("TC_ACT_* macros not found in " + Path.GetFileName(pktCls));
+standalone.Add(("TcAction", "What a traffic control program returns (the <c>TC_ACT_*</c> values of <c>linux/pkt_cls.h</c>): what the kernel does with the packet next.", tcAction, false, "int"));
 standalone.Add(("MapCreateFlags", "What a map is created with (the kernel's <c>BPF_F_NO_PREALLOC</c> and the rest of the flags of <c>BPF_MAP_CREATE</c>); a program asks for them with <c>[MapFlags]</c> on the map.", mapCreate, true, "uint"));
 
 var flagNames = ReadHelperEnums(newestText, helpers.Values.Select(h => h.Name).ToHashSet()).SelectMany(e => e.Members.Select(m => m.Name))
     .Concat(standalone.SelectMany(s => s.Enum.Members.Select(m => m.Name))).ToHashSet();
+foreach (var release in releases)
+{
+    var pktClsPath = Path.Combine(uapi, $"pkt_cls-{release.Tag}.h");
+    if (File.Exists(pktClsPath))
+        foreach (Match d in Regex.Matches(File.ReadAllText(pktClsPath), @"^#define\s+(?<n>TC_ACT_[A-Z0-9_]+)\b", RegexOptions.Multiline))
+            if (flagNames.Contains(d.Groups["n"].Value))
+                flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
+}
 foreach (var release in releases)
     foreach (Match d in Regex.Matches(File.ReadAllText(release.Path), @"^(?:#define\s+|\s*)(?<n>(?:BPF|BTF|XDP)_[A-Z0-9_]+)\b(?=\s*(?:=|,|\s|$))", RegexOptions.Multiline))
         if (flagNames.Contains(d.Groups["n"].Value))
@@ -300,6 +316,16 @@ var memberDocs = new Dictionary<string, string>
     ["XDP_PASS"] = "Let the packet go on into the kernel's network stack.",
     ["XDP_TX"] = "Send the packet back out of the interface it came in on.",
     ["XDP_REDIRECT"] = "Send the packet somewhere else: where <c>Bpf.Redirect</c> or <c>bpf_redirect_map</c> said.",
+    ["TC_ACT_UNSPEC"] = "Not decided: the next classifier of the chain looks at the packet.",
+    ["TC_ACT_OK"] = "Let the packet through.",
+    ["TC_ACT_RECLASSIFY"] = "Classify the packet again, from the first classifier.",
+    ["TC_ACT_SHOT"] = "Drop the packet.",
+    ["TC_ACT_PIPE"] = "Go on with the next action of the pipeline.",
+    ["TC_ACT_STOLEN"] = "The program took the packet: the kernel does not touch it again.",
+    ["TC_ACT_QUEUED"] = "The packet was queued.",
+    ["TC_ACT_REPEAT"] = "Run the action again.",
+    ["TC_ACT_REDIRECT"] = "The packet is redirected, by <c>Bpf.Redirect</c> or one of its relatives.",
+    ["TC_ACT_TRAP"] = "For a hardware path: trap the packet to the CPU.",
 };
 // The enums of the flags, one file.
 var usedFlagTypes = flagTypeOf.Values.Distinct().ToHashSet();
@@ -363,9 +389,11 @@ string? WriteEnum(StringBuilder sb, string name, FlagEnum e, string underlying, 
         if (!memberNames.Add(member))
             return $"{name}: {m.Name} would be named {member}, which another member has; name it in the generator";
         var since = flagFirstSeen[m.Name];
-        var literal = m.Value < 10 ? m.Value.ToString() : "0x" + m.Value.ToString("X");
+        var literal = underlying == "int" ? unchecked((int)m.Value).ToString() : m.Value < 10 ? m.Value.ToString() : "0x" + m.Value.ToString("X");
         var suffix = underlying switch { "ulong" => "UL", "uint" => "U", _ => "" };
-        sb.AppendLine($"    /// <summary><c>{m.Name}</c> = {literal}, added in Linux {since.Major}.{since.Minor}.{(memberDocs.TryGetValue(m.Name, out var doc) ? " " + doc : "")}</summary>");
+        // The oldest header read is 3.19: a constant already there is older, and the release it was added in is not known from here.
+        var when = since == releases[0].Version ? $"in every release from Linux {since.Major}.{since.Minor} (the oldest header read)" : $"added in Linux {since.Major}.{since.Minor}";
+        sb.AppendLine($"    /// <summary><c>{m.Name}</c> = {literal}, {when}.{(memberDocs.TryGetValue(m.Name, out var doc) ? " " + doc : "")}</summary>");
         sb.AppendLine($"    [KernelConstant(\"{m.Name}\")]");
         sb.AppendLine($"    {member} = {literal}{suffix},");
     }
@@ -576,6 +604,15 @@ static ulong EvalConst(string expression, Dictionary<string, ulong> known)
     if (position != tokens.Count)
         throw new InvalidOperationException($"cannot read '{expression}'");
     return result;
+}
+
+/// <summary>The `#define PREFIX_NAME value` macros whose value is a plain integer (or a parenthesized one, as `(-1)`), as a FlagEnum with no helpers.</summary>
+static FlagEnum ReadMacroEnum(string header, string prefix)
+{
+    var members = new List<(string Name, ulong Value)>();
+    foreach (Match m in Regex.Matches(header, $@"^#define\s+(?<n>{prefix}[A-Z0-9_]+)\s+\(?\s*(?<v>-?\d+)\s*\)?(?:\s|$)", RegexOptions.Multiline))
+        members.Add((m.Groups["n"].Value, unchecked((ulong)long.Parse(m.Groups["v"].Value))));
+    return new FlagEnum("", "value", [], members, 0);
 }
 
 /// <summary>`enum name { ... };` as a FlagEnum with no helpers.</summary>

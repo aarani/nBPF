@@ -42,6 +42,15 @@ public class HelperFlagTests
     }
 
     [Fact]
+    public void What_a_program_returns_is_the_kernels_own_values_including_the_negative_one()
+    {
+        Assert.Equal([-1, 0, 1, 2, 3, 4, 5, 6, 7, 8],
+            new[] { TcAction.Unspec, TcAction.Ok, TcAction.Reclassify, TcAction.Shot, TcAction.Pipe, TcAction.Stolen, TcAction.Queued, TcAction.Repeat, TcAction.Redirect, TcAction.Trap }.Select(a => (int)a));
+        Assert.Equal("TC_ACT_SHOT", typeof(TcAction).GetField(nameof(TcAction.Shot))!.GetCustomAttribute<KernelConstantAttribute>()!.Name);
+        Assert.Equal("XDP_REDIRECT", typeof(XdpAction).GetField(nameof(XdpAction.Redirect))!.GetCustomAttribute<KernelConstantAttribute>()!.Name);
+    }
+
+    [Fact]
     public void Every_member_has_the_value_the_pinned_kernels_BTF_gives_the_constant()
     {
         var path = Directory.GetFiles(Path.Combine(Root(), "eng", "vmlinux"), "vmlinux-*.btf.gz").Single();
@@ -66,7 +75,8 @@ public class HelperFlagTests
         var unknown = new List<string>();
         foreach (var (type, field, constant) in members)
         {
-            var value = Convert.ToUInt64(field.GetRawConstantValue());
+            var raw = field.GetRawConstantValue();
+            var value = raw is int signed ? unchecked((ulong)(long)signed) : Convert.ToUInt64(raw); // TC_ACT_UNSPEC is -1
             if (!kernel.TryGetValue(constant.Name, out var inKernel))
             {
                 // Constants the pinned kernel's BTF does not carry (a macro, or an enum newer than it): not a mismatch.
