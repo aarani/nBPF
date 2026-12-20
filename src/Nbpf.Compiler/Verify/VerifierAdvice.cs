@@ -56,7 +56,8 @@ internal static partial class VerifierAdvice
 
         if (reason.Contains("BPF program is too large", StringComparison.OrdinalIgnoreCase) || reason.Contains("too many instructions", StringComparison.OrdinalIgnoreCase)
             || reason.Contains("back-edge", StringComparison.Ordinal)
-            || reason.Contains("jumps is too complex", StringComparison.Ordinal))
+            || reason.Contains("jumps is too complex", StringComparison.Ordinal)
+            || reason.Contains("log filled up", StringComparison.Ordinal))
             return new Advice(DiagnosticCodes.VerifierLoop,
                 "the verifier gave up here: it would have to walk more than its budget (a million instructions, or a long run of jumps), which is what a loop with no short bound costs. " +
                 $"Bound the loop (a constant, a clamped or checked value, or a step cap) or lower its iterations{kernel}.");

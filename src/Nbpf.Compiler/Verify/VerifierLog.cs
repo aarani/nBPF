@@ -60,7 +60,10 @@ internal static partial class VerifierLog
     [GeneratedRegex(@"^(processed \d+ insns|cur state:|old state:|verification time|max_states_per_insn|stack depth)")]
     private static partial Regex Stop();
 
-    /// <summary>The precision-tracking lines of 5.15 and later (<c>last_idx 10 first_idx 14</c>, <c>regs=8 stack=0 before 21: (05) goto pc-12</c>) that follow the instruction a long walk ended on.</summary>
-    [GeneratedRegex(@"^(last_idx \d+ first_idx \d+|regs=[0-9a-f]+ stack=\d+ before |parent didn't have regs|falling back to forcing all scalars precise|mark_precise|math between .* is not allowed for)")]
+    /// <summary>
+    /// The lines that follow the instruction a long walk ended on, which are not a reason: the precision-tracking account of 5.15 and later
+    /// (<c>last_idx 10 first_idx 14</c>, <c>regs=8 stack=0 before 21: (05) goto pc-12</c>) and the register state the verifier prints with it.
+    /// </summary>
+    [GeneratedRegex(@"^(last_idx \d+ first_idx \d+|regs=[0-9a-f]+ stack=|parent didn't have regs|falling back to forcing all scalars precise|mark_precise|math between .* is not allowed for|R\d+(_\w+)?=|fp-?\d+(_\w+)?=)")]
     private static partial Regex Backtrack();
 }

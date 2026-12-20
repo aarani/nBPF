@@ -33,6 +33,11 @@ internal static class VerifierDiagnostics
         // E2BIG says the verifier gave up, whatever the log (cut off at the end of its buffer, as a long walk's is) managed to say.
         if (exception is BpfProgramTooLargeException)
             verdict = verdict with { Reason = ["BPF program is too large (the kernel returned E2BIG)", .. verdict.Reason] };
+
+        // 5.15 replaces whatever it refused with ENOSPC when its log fills up, and the log holds the start of the walk, not why it
+        // stopped. For a program refused after a log that filled, the likeliest cause is a walk too long to log: a loop.
+        else if (exception is BpfVerifierException { Errno: 28 })
+            verdict = verdict with { Reason = ["the verifier's log filled up before it said why (ENOSPC): the program was refused after a very long walk", .. verdict.Reason] };
         var advice = VerifierAdvice.Explain(verdict, context);
 
         var insn = advice.Insn ?? verdict.Insn;

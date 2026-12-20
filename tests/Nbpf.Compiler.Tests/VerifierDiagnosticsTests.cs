@@ -95,6 +95,24 @@ public class VerifierDiagnosticsTests
     }
 
     [Fact]
+    public void A_log_that_filled_up_on_5_15_is_taken_for_a_walk_that_was_too_long_and_its_state_dumps_are_not_the_reason()
+    {
+        // As 5.15.227 gave it for LoopForever: the log ends in register state and a cut-off line, and the kernel returned ENOSPC.
+        var log = "21: (05) goto pc-12\nR0=map_value(id=0,off=0,ks=4,vs=8,imm=0) R1=map_value(id=0,off=0,ks=4,vs=8,imm=0) R10=fp0 fp-8_r=inv\nregs=8 stack=";
+        Assert.Empty(VerifierLog.Parse(log).Reason);
+
+        var diagnostic = VerifierDiagnostics.Translate(new BpfVerifierException(log, 28), ObjectWriterTests.XdpDropObject.Value, "5.15.227-nbpf");
+
+        Assert.NotNull(diagnostic);
+        Assert.Equal(DiagnosticCodes.VerifierLoop, diagnostic.Code);
+        Assert.Contains("log filled up", diagnostic.Message);
+        Assert.DoesNotContain("R0=map_value", diagnostic.Message);
+
+        // Any other errno with the same log is only a refusal with nothing to say.
+        Assert.Equal(DiagnosticCodes.VerifierRefused, VerifierDiagnostics.Translate(new BpfVerifierException(log, 13), ObjectWriterTests.XdpDropObject.Value)!.Code);
+    }
+
+    [Fact]
     public void The_too_large_exception_says_what_the_log_ended_with_and_whether_the_program_is_even_long()
     {
         var short5 = new BpfProgramTooLargeException(41, 7, "1: (b7) r0 = 0\nThe sequence of 8193 jumps is too complex.\n");
