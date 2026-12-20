@@ -57,8 +57,14 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
         }
     }
 
-    private unsafe BpfRingBuf(BpfMapHandle handle, uint size)
+    /// <summary>A consumer over a ring buffer map somebody else owns (an object's map).</summary>
+    internal static BpfRingBuf<TEvent> Wrap(BpfMapHandle handle, uint size) => new(handle, size, ownsHandle: false);
+
+    private readonly bool _ownsHandle;
+
+    private unsafe BpfRingBuf(BpfMapHandle handle, uint size, bool ownsHandle = true)
     {
+        _ownsHandle = ownsHandle;
         Handle = handle;
         Size = size;
         _mask = size - 1;
@@ -230,6 +236,7 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
         if (_disposed) return;
         _disposed = true;
         ReleaseNative();
-        Handle.Dispose();
+        if (_ownsHandle)
+            Handle.Dispose();
     }
 }

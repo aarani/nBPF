@@ -72,6 +72,9 @@ public enum Op
     PacketTryRead,
     MapRef,
     MapLookup,
+
+    /// <summary>A record reserved in a ring buffer: operand the map, <see cref="IrInst.Imm"/> its size. Null when the buffer is full.</summary>
+    RingbufReserve,
     MapUpdate,
     MapDelete,
 

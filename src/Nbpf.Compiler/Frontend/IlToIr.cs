@@ -41,7 +41,10 @@ public sealed class IlToIr
 
         module.Functions.AddRange(_functions.Values.Where(f => f is not null).Select(f => f!));
         foreach (var function in module.Functions)
+        {
             KindAnalysis.Run(function, Diagnostics);
+            RecordReferences.Run(function, Diagnostics);
+        }
         StackAccounting.Run(module, Diagnostics);
         HelperChecker.Run(module, Options.TargetKernel, Diagnostics);
         LoopChecker.Run(module, Options, Diagnostics);

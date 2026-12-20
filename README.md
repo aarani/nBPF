@@ -18,7 +18,7 @@ then an object writer that produces a `.bpf.o` file (`obj` command) the reposito
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
 > code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M9, M7 mostly done; M8 and M9 not yet run on 5.15).
+> (milestones M0 to M9 and M11, M7 mostly done; M8, M9 and M11 not yet run on 5.15).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -555,7 +555,7 @@ hand-assembled or loaded from an already-compiled object.
 A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
 [COMPILER.md](COMPILER.md) and
 [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
-milestones M0 to M6 are done, M7 is mostly done, and M8 and M9 are done on 6.8 and 6.18:
+milestones M0 to M6 are done, M7 is mostly done, and M8, M9 and M11 are done on 6.8 and 6.18:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
@@ -692,6 +692,14 @@ milestones M0 to M6 are done, M7 is mostly done, and M8 and M9 are done on 6.8 a
   million-instruction budget as `NBPF6002`. Eleven loop shapes run on 6.8.12 and 6.18.64 against C# models, and
   the three the compiler refuses are refused by both kernels. The compiler can refuse a loop the verifier would
   take (a counter that doubles, a bound that is a callee's parameter); `--no-loop-check` turns the check off.
+
+  Events and configuration (M11): `[MaxEntries(1 << 16)] static RingBuffer events;` declares a ring buffer, and a
+  program sends an event with `events.Output(value)` or fills one in place with `Reserve<T>()` and releases it with
+  `Submit` or `Discard`; one left open on any path is `NBPF1002` at the `Reserve`, where the verifier would only say
+  "Unreleased reference". On the host, `obj.Maps["events"].AsRingBuf<T>()` reads them, and
+  `new BpfLoadOptions { Constants = ... }` sets the object's `static readonly` fields before the verifier sees the
+  program. A fixture checks both on 6.8.12 and 6.18.64; 5.15 waits for CI. `Output` does not say when the buffer was
+  full.
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the

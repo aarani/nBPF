@@ -31,6 +31,9 @@ public enum MapKind
 
     /// <summary>A program array: u32 keys and u32 values (program file descriptors, set by the host).</summary>
     ProgramArray,
+
+    /// <summary>A ring buffer: no keys or values, its max entries the size in bytes.</summary>
+    RingBuffer,
 }
 
 /// <summary>A static field of type <c>ArrayMap</c>, <c>HashMap</c> or <c>ProgramArray</c>.</summary>
@@ -104,7 +107,7 @@ public static class ObjectModelReader
 
         foreach (var field in type.Fields.Where(f => f.IsStatic))
         {
-            if (field.FieldType is GenericInstSig { Generic.FullName: "Nbpf.Kernel.ArrayMap`2" or "Nbpf.Kernel.HashMap`2" } or NamedSig { FullName: "Nbpf.Kernel.ProgramArray" })
+            if (field.FieldType is GenericInstSig { Generic.FullName: "Nbpf.Kernel.ArrayMap`2" or "Nbpf.Kernel.HashMap`2" } or NamedSig { FullName: "Nbpf.Kernel.ProgramArray" or "Nbpf.Kernel.RingBuffer" })
             {
                 var max = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MaxEntriesAttribute");
                 if (max is null || max.FixedArguments.Length != 1 || max.FixedArguments[0].Value is not int entries)
@@ -120,9 +123,10 @@ public static class ObjectModelReader
                         map.Arguments[0], map.Arguments[1], entries));
                 else
                 {
-                    // The kernel fixes a program array's key and value at 4 bytes each.
+                    // The kernel fixes a program array's key and value at 4 bytes each; a ring buffer has neither (the
+                    // placeholder is never written out).
                     TypeSig u32 = new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32);
-                    model.Maps.Add(new MapInfo(field, MapKind.ProgramArray, u32, u32, entries));
+                    model.Maps.Add(new MapInfo(field, field.FieldType is NamedSig { FullName: "Nbpf.Kernel.RingBuffer" } ? MapKind.RingBuffer : MapKind.ProgramArray, u32, u32, entries));
                 }
 
                 continue;

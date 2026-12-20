@@ -40,6 +40,9 @@ public static class DiagnosticCodes
     /// <summary>A map lookup result is dereferenced on a path that has not checked it for null.</summary>
     public const string PossibleNullDereference = "NBPF1001";
 
+    /// <summary>A ring buffer record that is reserved and not submitted or discarded on every path.</summary>
+    public const string UnreleasedRecord = "NBPF1002";
+
     /// <summary><c>new</c> of a class, an array, or boxing: BPF has no heap.</summary>
     public const string Allocation = "NBPF2001";
 

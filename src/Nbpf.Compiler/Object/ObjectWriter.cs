@@ -17,7 +17,7 @@ namespace Nbpf.Compiler.Object;
 public static class ObjectWriter
 {
     private const int MapDefinitionSize = 32; // four pointers, as in a libbpf map struct
-    private const int MapTypeHash = 1, MapTypeArray = 2, MapTypeProgArray = 3;
+    private const int MapTypeHash = 1, MapTypeArray = 2, MapTypeProgArray = 3, MapTypeRingBuf = 27;
 
     /// <summary>Writes the object, or returns null with the reason in <paramref name="diagnostics"/>.</summary>
     public static byte[]? Write(CompiledModule module, BpfObjectModel obj, DiagnosticBag diagnostics)
@@ -195,14 +195,22 @@ public static class ObjectWriter
         for (var i = 0; i < obj.Maps.Count; i++)
         {
             var map = obj.Maps[i];
-            var mapType = map.Kind switch { MapKind.Hash => MapTypeHash, MapKind.ProgramArray => MapTypeProgArray, _ => MapTypeArray };
-            var definition = btf.Struct("", MapDefinitionSize,
-            [
-                new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
-                new BtfMemberSpec("key", btf.Pointer(types.For(map.Key)), 64),
-                new BtfMemberSpec("value", btf.Pointer(types.For(map.Value)), 128),
-                new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 192),
-            ]);
+            var mapType = map.Kind switch { MapKind.Hash => MapTypeHash, MapKind.ProgramArray => MapTypeProgArray, MapKind.RingBuffer => MapTypeRingBuf, _ => MapTypeArray };
+            // A ring buffer has no keys or values: its size is all there is.
+            BtfMemberSpec[] members = map.Kind == MapKind.RingBuffer
+                ?
+                [
+                    new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
+                    new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 64),
+                ]
+                :
+                [
+                    new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
+                    new BtfMemberSpec("key", btf.Pointer(types.For(map.Key)), 64),
+                    new BtfMemberSpec("value", btf.Pointer(types.For(map.Value)), 128),
+                    new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 192),
+                ];
+            var definition = btf.Struct("", MapDefinitionSize, members);
             variables.Add(new BtfSectionVar(btf.Var(map.Name, definition, global: true), i * MapDefinitionSize, MapDefinitionSize));
         }
 

@@ -20,4 +20,13 @@ public sealed class BpfLoadOptions
     /// answer is how tests make the loader behave as it would on an older kernel.
     /// </summary>
     public IKernelFeatures? Features { get; init; }
+
+    /// <summary>
+    /// Values for the object's read-only globals (<c>static readonly</c> fields in C#, <c>const volatile</c> in C),
+    /// by name, written into <c>.rodata</c> before it is frozen and before any program is verified, so the
+    /// verifier sees them as constants and can prune what they decide. A name that is not a read-only global of
+    /// the object, or a value that does not fit the global's size, throws. Null leaves every one at the
+    /// value the object was compiled with.
+    /// </summary>
+    public IReadOnlyDictionary<string, long>? Constants { get; init; }
 }
