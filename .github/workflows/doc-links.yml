@@ -1,0 +1,16 @@
+name: Doc links
+
+# The generated docs link every helper, map type and program type to its page on docs.ebpf.io. This asks the site whether each page is still there, once a week and on demand.
+# It is not a pull request check: it is a third party's site, and a page that moves should not stop an unrelated change.
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check every docs.ebpf.io link in the sources
+        run: eng/check-doc-links.sh
