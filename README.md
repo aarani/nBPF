@@ -24,7 +24,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Maps, ring buffers, `BPF_PROG_TEST_RUN` | Works |
 | Attach: XDP, tc, cgroup hooks, tracepoints, kprobes, uprobes, fentry/fexit | Works; [STATUS.md](STATUS.md) lists exactly which |
 | Write programs in C# | **Experimental.** XDP programs, and tracepoint programs that read a few kernel fields; kernel 5.15 or newer, no NuGet package yet |
-| C# programs reading kernel structs (tracing, CO-RE) | Started: two `task_struct` fields, read with a CO-RE relocation. The generated kernel types are designed, not built |
+| C# programs reading kernel structs (tracing, CO-RE) | Started: `task_struct` fields (generated), read with a CO-RE relocation and followed through pointers. Other kernel types are not generated yet |
 | Typed, generated access to maps and programs from host code | Planned |
 
 It is early software. Nothing here has a stable API.

@@ -1,0 +1,3 @@
+# Kernel structures that get accessors (their members); structures they point to or embed get a marker type only.
+# `dotnet run eng/gen-vmlinux.cs -- --all` ignores this and generates every structure (for measuring; the result is not checked in).
+task_struct

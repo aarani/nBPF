@@ -257,13 +257,32 @@ internal sealed partial class FunctionBuilder
     private IrInst EmitKernelFieldRead(MethodRef method, Entry receiver, KernelFieldInfo field)
     {
         var pointer = PopLike(receiver);
-        var type = method.Signature.ReturnType;
-        var mem = MemOf(type, out var shape)
-            ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel field {field.Struct}.{field.Member} has type '{type}', which cannot be read yet.");
-        var size = mem switch { MemType.U8 or MemType.S8 => 1, MemType.U16 or MemType.S16 => 2, MemType.U32 or MemType.S32 => 4, _ => 8 };
-        if (type is ByRefSig or PointerSig)
-            throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel field {field.Struct}.{field.Member} is a pointer, which cannot be read yet.");
+        if (field.Kind == KernelFieldKind.Address)
+        {
+            // An embedded structure: the member's address, no read. The same relocated add.
+            var embedded = Emit(Op.KernelFieldAddr, IrShape.Ptr, pointer);
+            embedded.Imm = field.Offset;
+            embedded.Aux = new KernelFieldRead(field, 0, false);
+            return embedded;
+        }
 
+        var type = method.Signature.ReturnType;
+        MemType mem;
+        IrShape shape;
+        if (field.Kind == KernelFieldKind.Pointer)
+        {
+            // The pointer itself is read: eight bytes, kept as a pointer.
+            (mem, shape) = (MemType.U64, IrShape.Ptr);
+        }
+        else
+        {
+            if (type is ByRefSig or PointerSig)
+                throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel field {field.Struct}.{field.Member} is a pointer, which is read as a KPtr, not as '{type}'.");
+            mem = MemOf(type, out shape)
+                ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel field {field.Struct}.{field.Member} has type '{type}', which cannot be read yet.");
+        }
+
+        var size = mem switch { MemType.U8 or MemType.S8 => 1, MemType.U16 or MemType.S16 => 2, MemType.U32 or MemType.S32 => 4, _ => 8 };
         var slot = NewSlot($"{field.Struct}.{field.Member}", 8, 8, false, null);
         var address = Emit(Op.KernelFieldAddr, IrShape.Ptr, pointer);
         address.Imm = field.Offset;

@@ -247,10 +247,22 @@ public static class ObjectWriter
             .Select(r => (KernelFieldRead)r.Target)
             .GroupBy(r => r.Field.Struct);
         var result = new Dictionary<string, (int, Dictionary<string, int>)>();
+
+        // What a pointer or an embedded structure names is an empty struct of that name: a strict CO-RE matcher compares the
+        // kinds of a member's type with the kernel's (struct against struct, pointer against pointer), not the contents.
+        var empties = new Dictionary<string, int>(StringComparer.Ordinal);
+        int Empty(string name) => empties.TryGetValue(name, out var id) ? id : empties[name] = btf.Struct(name, 0, []);
+        int MemberType(KernelFieldRead r) => r.Field.Kind switch
+        {
+            KernelFieldKind.Pointer => btf.Pointer(Empty(r.Field.Other!)),
+            KernelFieldKind.Address => Empty(r.Field.Other!),
+            _ => KernelScalar(btf, r.Size, r.Signed),
+        };
+
         foreach (var group in reads)
         {
             var members = group.GroupBy(r => r.Field.Member).Select(g => g.First()).OrderBy(r => r.Field.Offset).ToList();
-            var specs = members.Select(r => new BtfMemberSpec(r.Field.Member, KernelScalar(btf, r.Size, r.Signed), r.Field.Offset * 8)).ToList();
+            var specs = members.Select(r => new BtfMemberSpec(r.Field.Member, MemberType(r), r.Field.Offset * 8)).ToList();
             var size = members.Max(r => r.Field.Offset + r.Size);
             var id = btf.Struct(group.Key, size, specs);
             result[group.Key] = (id, members.Select((r, i) => (r.Field.Member, i)).ToDictionary(p => p.Member, p => p.i));

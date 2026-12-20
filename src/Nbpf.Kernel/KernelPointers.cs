@@ -34,6 +34,29 @@ public sealed class KernelFieldAttribute(string structName, string member, int o
 
     /// <summary>The byte offset of the member in the pinned kernel.</summary>
     public int Offset { get; } = offset;
+
+    /// <summary>For a member that is a pointer: the kernel's name for the structure it points to. The property then returns a <see cref="KPtr{T}"/>.</summary>
+    public string? Pointee { get; init; }
+}
+
+/// <summary>
+/// Marks an accessor for a structure embedded in another (<c>sk-&gt;__sk_common</c>): it reads nothing, and returns the address of
+/// the member, which is how <c>&amp;sk-&gt;__sk_common</c> works in C. The address is corrected by the same CO-RE relocation as a read.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Method)]
+public sealed class KernelFieldAddressAttribute(string structName, string member, int offset, string target) : Attribute
+{
+    /// <summary>The kernel's name for the containing structure.</summary>
+    public string Struct { get; } = structName;
+
+    /// <summary>The kernel's name for the member.</summary>
+    public string Member { get; } = member;
+
+    /// <summary>The byte offset of the member in the pinned kernel.</summary>
+    public int Offset { get; } = offset;
+
+    /// <summary>The kernel's name for the embedded structure's type.</summary>
+    public string Target { get; } = target;
 }
 
 /// <summary>

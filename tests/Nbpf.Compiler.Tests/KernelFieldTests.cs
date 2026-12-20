@@ -47,7 +47,7 @@ public class KernelFieldTests
         var calls = Instructions(code).Where(i => i.OpCode == 0x85).Select(i => i.Imm).ToList();
 
         Assert.Contains(35, calls);                              // bpf_get_current_task
-        Assert.Equal(2, calls.Count(c => c == 113));             // bpf_probe_read_kernel: Pid, Tgid
+        Assert.Equal(5, calls.Count(c => c == 113));             // bpf_probe_read_kernel: Pid, Tgid, GroupLeader, Pid through it, Tgid
         Assert.DoesNotContain(Instructions(code), i => i.OpCode == 0x61 && i.Offset >= 2000); // no direct load through the task pointer
     }
 
@@ -57,7 +57,7 @@ public class KernelFieldTests
         var (types, relos, code) = Read(Object.Value, Section);
         var instructions = Instructions(code).ToList();
 
-        Assert.Equal(2, relos.Count);
+        Assert.Equal(5, relos.Count);
         foreach (var relo in relos)
         {
             Assert.Equal(BtfCoreReloKind.FieldByteOffset, relo.Kind);
@@ -72,10 +72,13 @@ public class KernelFieldTests
             Assert.Equal((int)member.BitOffset / 8, add.Imm);
         }
 
-        Assert.Equal(["0:0", "0:1"], relos.Select(r => r.AccessString).OrderBy(a => a, StringComparer.Ordinal).ToArray());
-        var task = Assert.IsAssignableFrom<IBtfStruct>(types.Types.Single(t => t is IBtfStruct { Name: "task_struct" }));
-        Assert.Equal(["pid", "tgid"], task.Members.Select(m => m.Name).ToArray());
-        Assert.Equal([2464u * 8, 2468u * 8], task.Members.Select(m => m.BitOffset).ToArray());
+        var task = Assert.IsAssignableFrom<IBtfStruct>(types.Types.Single(t => t is IBtfStruct { Name: "task_struct", Members.Count: > 0 }));
+        Assert.Equal(["group_leader", "pid", "tgid"], task.Members.Select(m => m.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(task.Members.OrderBy(m => m.BitOffset).Select(m => m.Name), task.Members.Select(m => m.Name)); // in offset order, which is what the access strings index
+
+        // A pointer member points at a struct, as the kernel's does, so a matcher that compares kinds finds the same shape.
+        var leader = task.Members.Single(m => m.Name == "group_leader");
+        Assert.Equal(BtfKind.Ptr, leader.Type.Kind);
     }
 
     [Theory]
@@ -88,7 +91,9 @@ public class KernelFieldTests
         var resolver = new CoreReloResolver();
         var target = Kernel(kernel);
 
-        var resolved = relos.Select(r => (Member: Member(types, r), Value: resolver.Resolve(r, types, target))).ToList();
+        // The minimized kernel BTF holds the members core-kernels.bpf.c touches (pid, tgid, __state), so group_leader is not in it.
+        var resolved = relos.Select(r => (Member: Member(types, r), Value: resolver.Resolve(r, types, target)))
+            .Where(r => r.Member is "pid" or "tgid").ToList();
 
         Assert.All(resolved, r => Assert.False(r.Value.Poison));
         Assert.All(resolved.Where(r => r.Member == "pid"), r => Assert.Equal(pid, (uint)r.Value.NewValue));
@@ -96,6 +101,7 @@ public class KernelFieldTests
         Assert.Contains(resolved, r => r.Member == "pid");
         Assert.Contains(resolved, r => r.Member == "tgid");
         Assert.All(relos, r => Assert.Equal(0x07, instructions[(int)(r.InsnByteOffset / 8)].OpCode));
+        Assert.Equal(5, relos.Count);
     }
 
     [Theory]
@@ -116,7 +122,7 @@ public class KernelFieldTests
             .Select(r => resolver.Resolve(r, clangTypes, target).NewValue)
             .Distinct().Single();
 
-        foreach (var relo in relos)
+        foreach (var relo in relos.Where(r => Member(types, r) is "pid" or "tgid"))
             Assert.Equal(Clang(Member(types, relo)), resolver.Resolve(relo, types, target).NewValue);
     }
 

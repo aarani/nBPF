@@ -995,8 +995,12 @@ Still to do, as work lands:
   - **Constants, flags and enums:** `BPF_F_*`, `XDP_*`, `TC_ACT_*` and the like as typed enums and constants, so
     no program writes a magic number.
   - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one.
-  - **Kernel-internal types and kfuncs:** P3 with the shipping form measured first (DESIGN.md §6.3); kfuncs from
-    the kernel BTF's `bpf_kfunc` tags.
+  - **Kernel-internal types and kfuncs:** the generator exists (`eng/gen-vmlinux.cs`, input `eng/vmlinux/*.btf.gz`, roots in
+    `eng/vmlinux/roots.txt`, output `src/Nbpf.Kernel/Vmlinux.g.cs`) and generates `task_struct` today: scalar integer fields,
+    pointers to structures (`task.GroupLeader`, a `KPtr`) and embedded structures (the member's address), anonymous unions flattened.
+    **Not generated yet:** bit-fields, arrays, enums, floats and pointers to anything but a structure (on `task_struct`: 17, 7, 0, 0
+    and 8); a hand-written part is `Vmlinux.CurrentTask()`. The shipping form is still open after measuring (DESIGN.md §6.3). kfuncs
+    come from the kernel BTF's `bpf_kfunc` tags and are not started.
   - **Docs and license:** XML docs from the headers' comments and an SPDX line on every generated file. Whether
     the headers' GPL-2.0 text sits comfortably in this repository's license is a decision still to make.
   - **Tests:** every generated item has documentation, and an object contains only the BTF its program touched.

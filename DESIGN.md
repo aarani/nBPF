@@ -713,6 +713,15 @@ generating the transitive closure with pointer fields cut off (a `struct task_st
 becomes `KPtr<TaskStruct>`, materialized only if separately referenced). That fallback costs
 completion for fields the program has not yet used, so it is the second choice.
 
+**Measured.** `eng/gen-vmlinux.cs --all` on the pinned BTF (Linux 6.18.64 built with this repository's own minimal config, 7,515
+structures and unions) gives 39,278 accessors: 11.3 MiB of C#, which compiles to an 8.6 MiB assembly in about 2.5 minutes. `task_struct`
+alone is 189 accessors, 60 KiB of source and a 46 KiB assembly, so the cost is about 220 bytes of assembly per accessor and grows
+with the kernel: a distro kernel's BTF has several times the types, and I have not generated one. Two things follow. One assembly of
+everything is tens of MiB. And BTF names no source file or subsystem, so "split by subsystem" has nothing to split on except guesses
+from names. **Open, for the maintainer:** ship the structures BPF programs actually use pre-generated (a roots list that grows by need,
+as now: `eng/vmlinux/roots.txt`) and generate the long tail on demand, which is the fallback above; or ship everything split by name
+prefix anyway. The generator already does either, since the roots are a parameter.
+
 For the value structs host code can copy, `LayoutKind.Explicit` with `[FieldOffset]` taken from BTF
 ([§5.1](#51-structs-generated-from-btf-never-hand-written)) still applies, and the pointer-cut rule
 keeps their closure small.
