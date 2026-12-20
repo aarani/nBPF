@@ -1019,7 +1019,13 @@ Still to do, as work lands:
     existing key alone, a flag the kernel does not define makes `bpf_ringbuf_output` refuse the event). The loader's own `Nbpf.Core.Native.MapUpdateFlags` is separate and
     written by hand. Not done: the `XDP_*` and `TC_ACT_*` returns (`XdpAction` and `TcAction` are written, not generated), the enums that have no helper comment (`BPF_F_*` of map creation, socket options, `bpf_sock_ops` flags), and enums for helpers with no stub yet are generated
     only once their stub is (an enum with no user is not written).
-  - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one.
+  - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one. Done: `ArrayMap`, `HashMap`, `ProgramArray`, `RingBuffer`, and the maps that share
+    the key operations (`Lookup`, `Update`, `Delete`; one table in `KernelSurface.KeyedMaps` gives each its kernel type): `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap` and
+    `LruPerCpuHashMap`. A per-CPU map's `Lookup` is the running CPU's copy; the host reads all of them with `BpfObjectMap.AsPerCpu<TKey, TValue>()` (a `BpfPerCpuMap`: each key's
+    value is an array, one copy per possible CPU), and `AsTyped` refuses a per-CPU map, because the kernel would write a copy for every CPU into a one-value buffer.
+    Tested in a real kernel (a per-CPU counter adds up over the CPUs, the host sets every copy, an LRU hash makes room where a plain hash refuses a new key). Not done: the LPM trie
+    (a key with a prefix length, and a flag its creation needs), queue and stack (push, pop and peek, no key), bloom filter, the map-in-map types, the device, CPU and XSK maps
+    that `redirect_map` needs, the socket maps, perf event array and stack trace, and the storage maps.
   - **Kernel-internal types and kfuncs:** the generator exists (`eng/gen-vmlinux.cs`, input `eng/vmlinux/*.btf.gz`, roots in
     `eng/vmlinux/roots.txt`, output `src/Nbpf.Kernel.Types/Vmlinux.g.cs`, its own assembly) and generates `task_struct` and the structures it
     embeds today: integers, enums (the integer type, with the enum named in the attribute so the object's BTF describes the member as an enum),

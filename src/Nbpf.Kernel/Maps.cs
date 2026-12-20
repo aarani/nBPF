@@ -56,6 +56,74 @@ public sealed class HashMap<TKey, TValue>
 }
 
 /// <summary>
+/// A per-CPU array map (<c>BPF_MAP_TYPE_PERCPU_ARRAY</c>): an array that has one copy of every value for each CPU, so a program on one CPU never races with a program on another.
+/// <see cref="Lookup"/> is the running CPU's copy, which only that CPU's programs write; the host reads all the copies with <c>BpfObjectMap.AsPerCpu&lt;TKey, TValue&gt;()</c>
+/// and adds them up. Declared like <see cref="ArrayMap{TKey,TValue}"/>.
+/// </summary>
+public sealed class PerCpuArrayMap<TKey, TValue>
+    where TKey : unmanaged
+    where TValue : unmanaged
+{
+    private PerCpuArrayMap() { }
+
+    /// <summary>The running CPU's copy of the value at <paramref name="key"/>.</summary>
+    public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
+
+    /// <summary>Stores <paramref name="value"/> as the running CPU's copy (<c>bpf_map_update_elem</c>); the other CPUs' copies are not touched.</summary>
+    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+}
+
+/// <summary>
+/// A per-CPU hash map (<c>BPF_MAP_TYPE_PERCPU_HASH</c>): a hash map whose every value has one copy for each CPU, so counting needs no atomic operation. See
+/// <see cref="PerCpuArrayMap{TKey,TValue}"/> for what <see cref="Lookup"/> and <see cref="Update"/> do with the copies.
+/// </summary>
+public sealed class PerCpuHashMap<TKey, TValue>
+    where TKey : unmanaged
+    where TValue : unmanaged
+{
+    private PerCpuHashMap() { }
+
+    /// <summary>The running CPU's copy of the value at <paramref name="key"/>, or a missing one.</summary>
+    public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
+
+    /// <summary>Stores <paramref name="value"/> as the running CPU's copy; a new key gets it on every CPU's copy that has not been written, which are zero.</summary>
+    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+
+    public void Delete(TKey key) => throw KernelOnly.Exception();
+}
+
+/// <summary>
+/// A hash map that evicts the entry used least recently when it is full (<c>BPF_MAP_TYPE_LRU_HASH</c>): <see cref="Update"/> of a new key always succeeds, where a
+/// <see cref="HashMap{TKey,TValue}"/> that is full refuses it. Declared like <see cref="HashMap{TKey,TValue}"/>.
+/// </summary>
+public sealed class LruHashMap<TKey, TValue>
+    where TKey : unmanaged
+    where TValue : unmanaged
+{
+    private LruHashMap() { }
+
+    public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
+
+    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+
+    public void Delete(TKey key) => throw KernelOnly.Exception();
+}
+
+/// <summary>A per-CPU hash map that evicts the entry used least recently (<c>BPF_MAP_TYPE_LRU_PERCPU_HASH</c>): <see cref="LruHashMap{TKey,TValue}"/> with <see cref="PerCpuHashMap{TKey,TValue}"/>'s copies.</summary>
+public sealed class LruPerCpuHashMap<TKey, TValue>
+    where TKey : unmanaged
+    where TValue : unmanaged
+{
+    private LruPerCpuHashMap() { }
+
+    public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
+
+    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+
+    public void Delete(TKey key) => throw KernelOnly.Exception();
+}
+
+/// <summary>
 /// A program array (<c>BPF_MAP_TYPE_PROG_ARRAY</c>): slots that hold programs, filled in by the host after
 /// load. Declared like <see cref="ArrayMap{TKey,TValue}"/>, with a size and no initializer:
 /// <c>[MaxEntries(4)] static ProgramArray next;</c>. <see cref="TailCall"/> jumps to the program in a slot.

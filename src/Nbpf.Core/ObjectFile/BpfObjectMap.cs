@@ -38,6 +38,9 @@ public sealed class BpfObjectMap
     public unsafe BpfMap<TKey, TValue> AsTyped<TKey, TValue>()
         where TKey : unmanaged where TValue : unmanaged
     {
+        // The kernel gives a per-CPU map's value for every CPU in one lookup, which a buffer of one value would not hold.
+        if (IsPerCpu)
+            throw new InvalidOperationException($"Map '{Name}' is a {Type} map, which has a copy of each value for every CPU: use AsPerCpu<TKey, TValue>().");
         if (sizeof(TKey) != KeySize)
             throw new ArgumentException(
                 $"Map '{Name}' has {KeySize}-byte keys, but {typeof(TKey).Name} is {sizeof(TKey)} bytes.");
@@ -46,6 +49,27 @@ public sealed class BpfObjectMap
                 $"Map '{Name}' has {ValueSize}-byte values, but {typeof(TValue).Name} is {sizeof(TValue)} bytes.");
 
         return new BpfMap<TKey, TValue>(Handle, Type, MaxEntries);
+    }
+
+    private bool IsPerCpu => Type is BpfMapType.PerCpuHash or BpfMapType.PerCpuArray or BpfMapType.LruPerCpuHash;
+
+    /// <summary>
+    /// A typed view over this per-CPU map (a per-CPU array or hash, or a per-CPU LRU hash), whose values come as one copy for each CPU. The sizes are checked as
+    /// they are for <see cref="AsTyped{TKey,TValue}"/>.
+    /// </summary>
+    public unsafe Maps.BpfPerCpuMap<TKey, TValue> AsPerCpu<TKey, TValue>()
+        where TKey : unmanaged where TValue : unmanaged
+    {
+        if (!IsPerCpu)
+            throw new InvalidOperationException($"Map '{Name}' is a {Type} map, not a per-CPU one: use AsTyped<TKey, TValue>().");
+        if (sizeof(TKey) != KeySize)
+            throw new ArgumentException(
+                $"Map '{Name}' has {KeySize}-byte keys, but {typeof(TKey).Name} is {sizeof(TKey)} bytes.");
+        if (sizeof(TValue) != ValueSize)
+            throw new ArgumentException(
+                $"Map '{Name}' has {ValueSize}-byte values, but {typeof(TValue).Name} is {sizeof(TValue)} bytes.");
+
+        return new Maps.BpfPerCpuMap<TKey, TValue>(Handle, Type, MaxEntries);
     }
 
     /// <summary>

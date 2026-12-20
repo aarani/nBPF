@@ -579,7 +579,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
-  `[MaxEntries]`; typed `ArrayMap<K,V>` and `HashMap<K,V>` whose lookups return a
+  `[MaxEntries]`; typed `ArrayMap<K,V>`, `HashMap<K,V>` (and `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap`, `LruPerCpuHashMap`: the host reads a per-CPU map with `AsPerCpu`) whose lookups return a
   `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (50 generated from the kernel's headers: the helpers whose arguments and result are plain integers or the program's own context; and three written, that take a buffer on the stack: `GetCurrentComm`, `CsumDiff` and `SkbLoadBytes`); the flags, modes and levels they take are generated enums (`RedirectFlags`, `AdjRoomMode`, ...), as are the flags of a map `Update` (`MapUpdateFlags`) and of a ring buffer's `Output`, `Submit` and `Discard` (`RingbufFlags`); `Atomic.*`; `XdpContext`, `XdpAction`, `SkBuffContext` (with its 26 generated scalar fields) and `TcAction` (a `[Tc]` program), `KprobeContext` (a `[Kprobe]` or `[Kretprobe]` program: `ctx.Regs().Di`, x86_64 only), and a bounds-checked `Packet`
   cursor over `EthHdr`, `Ipv4Hdr` and `UdpHdr`. The maps and helpers are stubs that
   throw on the host. The packet cursor, headers and atomics run on the host, which
