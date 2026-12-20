@@ -1023,8 +1023,11 @@ Still to do, as work lands:
     the key operations (`Lookup`, `Update`, `Delete`; one table in `KernelSurface.KeyedMaps` gives each its kernel type): `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap` and
     `LruPerCpuHashMap`. A per-CPU map's `Lookup` is the running CPU's copy; the host reads all of them with `BpfObjectMap.AsPerCpu<TKey, TValue>()` (a `BpfPerCpuMap`: each key's
     value is an array, one copy per possible CPU), and `AsTyped` refuses a per-CPU map, because the kernel would write a copy for every CPU into a one-value buffer.
-    Tested in a real kernel (a per-CPU counter adds up over the CPUs, the host sets every copy, an LRU hash makes room where a plain hash refuses a new key). Not done: the LPM trie
-    (a key with a prefix length, and a flag its creation needs), queue and stack (push, pop and peek, no key), bloom filter, the map-in-map types, the device, CPU and XSK maps
+    Tested in a real kernel (a per-CPU counter adds up over the CPUs, the host sets every copy, an LRU hash makes room where a plain hash refuses a new key). The **LPM trie** (`LpmTrieMap<TKey, TValue>`,
+    longest-prefix match: the key is the kernel's `bpf_lpm_trie_key`, a `uint` prefix length and the data at byte 4, like `Ipv4LpmKey` and `Ipv6LpmKey`; the object asks for the
+    creation flag `BPF_F_NO_PREALLOC` the kernel requires, and a key whose first field is not 32 bits or whose data is not at byte 4 is a compile error). A struct key is passed
+    to the helper by its address, so the trie's `Lookup`, `Update` and `Delete` take it by `in`. Tested in a real kernel with IPv4 (the /24, then /16, then /8 wins, and no prefix gives
+    a miss; the program adds and removes prefixes); `Ipv6LpmKey` is the same shape and is not exercised yet. Not done: queue and stack (push, pop and peek, no key), bloom filter, the map-in-map types, the device, CPU and XSK maps
     that `redirect_map` needs, the socket maps, perf event array and stack trace, and the storage maps.
   - **Kernel-internal types and kfuncs:** the generator exists (`eng/gen-vmlinux.cs`, input `eng/vmlinux/*.btf.gz`, roots in
     `eng/vmlinux/roots.txt`, output `src/Nbpf.Kernel.Types/Vmlinux.g.cs`, its own assembly) and generates `task_struct` and the structures it

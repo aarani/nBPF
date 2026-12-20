@@ -592,14 +592,20 @@ internal sealed partial class Selector
         var keySize = KeySize(map);
         var key = inst.Operands[1];
         var keyAt = _m.ScratchOffset;
-        if (TryImm(key, out var imm))
-            Emit(Isa.StoreImm(keySize), Reg10, off: keyAt, imm: imm);
-        else
-            Emit(Isa.Store(keySize), Reg10, Reg(key), keyAt);
+        // A key that is a struct arrives as the address of it (a trie's prefix and data are more than a register holds): the helper is given that address. A scalar key is
+        // stored in the scratch area first, as the helper needs memory.
+        var keyIsAddress = key.Shape == IrShape.Ptr;
+        if (!keyIsAddress)
+        {
+            if (TryImm(key, out var imm))
+                Emit(Isa.StoreImm(keySize), Reg10, off: keyAt, imm: imm);
+            else
+                Emit(Isa.Store(keySize), Reg10, Reg(key), keyAt);
+        }
 
         var call = new MInst { Kind = MKind.Call, HelperId = helper };
         call.Args.Add(ArgSource.Map(map));
-        call.Args.Add(ArgSource.Frame(keyAt));
+        call.Args.Add(keyIsAddress ? ArgFor(key) : ArgSource.Frame(keyAt));
         if (withValue)
         {
             call.Args.Add(ArgFor(inst.Operands[2]));
