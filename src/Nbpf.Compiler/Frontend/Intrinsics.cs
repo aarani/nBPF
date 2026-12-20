@@ -88,6 +88,12 @@ internal sealed partial class FunctionBuilder
     private bool TryIntrinsic(MethodRef method, Entry[] args, out Entry? result)
     {
         result = null;
+        if (KernelFields.Find(method) is { } field)
+        {
+            result = Entry.Of(EmitKernelFieldRead(method, args[0], field));
+            return true;
+        }
+
         if (!KernelSurface.IsIntrinsic(method))
             return false;
         var owner = KernelSurface.OwnerOf(method)!;
@@ -127,7 +133,7 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
-            case "Nbpf.Kernel.MapValue`1::get_IsNull":
+            case "Nbpf.Kernel.MapValue`1::get_IsNull" or "Nbpf.Kernel.KPtr`1::get_IsNull":
                 result = Entry.Of(EmitCompare(CmpOp.Eq, ValueOf(args[0]), Const(IrShape.Ptr, 0)));
                 return true;
 
@@ -221,6 +227,15 @@ internal sealed partial class FunctionBuilder
 
         if (owner.FullName == "Nbpf.Kernel.Bpf")
         {
+            if (method.Name == "CurrentTask")
+            {
+                // bpf_get_current_task, typed: the address of the running thread's task_struct.
+                var task = Emit(Op.CallHelper, IrShape.Ptr);
+                task.Aux = "bpf_get_current_task";
+                result = Entry.Of(task);
+                return true;
+            }
+
             var info = HelperTable.FindByMethodName(method.Name)
                 ?? throw Unsupported(DiagnosticCodes.DisallowedCall, $"'Bpf.{method.Name}' is not a kernel helper: the helper table has no bpf_ function of that name.");
             var cls = TypeClass.Classify(method.Signature.ReturnType);
@@ -231,6 +246,31 @@ internal sealed partial class FunctionBuilder
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// A read of one field of a kernel structure through a <c>KPtr</c>, as a probe read: the field's address is
+    /// the pointer plus an offset that a CO-RE relocation corrects at load time, read with
+    /// <c>bpf_probe_read_kernel</c> into a stack slot (which fails to zero, never to a fault), and loaded from
+    /// there. The relocation is on the instruction that adds the offset.
+    /// </summary>
+    private IrInst EmitKernelFieldRead(MethodRef method, Entry receiver, KernelFieldInfo field)
+    {
+        var pointer = PopLike(receiver);
+        var type = method.Signature.ReturnType;
+        var mem = MemOf(type, out var shape)
+            ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel field {field.Struct}.{field.Member} has type '{type}', which cannot be read yet.");
+        var size = mem switch { MemType.U8 or MemType.S8 => 1, MemType.U16 or MemType.S16 => 2, MemType.U32 or MemType.S32 => 4, _ => 8 };
+        if (type is ByRefSig or PointerSig)
+            throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel field {field.Struct}.{field.Member} is a pointer, which cannot be read yet.");
+
+        var slot = NewSlot($"{field.Struct}.{field.Member}", 8, 8, false, null);
+        var address = Emit(Op.KernelFieldAddr, IrShape.Ptr, pointer);
+        address.Imm = field.Offset;
+        address.Aux = new KernelFieldRead(field, size, mem is MemType.S8 or MemType.S16 or MemType.S32);
+        var read = Emit(Op.CallHelper, IrShape.Void, StackAddr(slot, 0), Const(IrShape.I32, size), address);
+        read.Aux = "bpf_probe_read_kernel";
+        return Load(StackAddr(slot, 0), mem, shape, 0);
     }
 
     /// <summary>The value of an argument, which for an intrinsic is never the address of a variable.</summary>

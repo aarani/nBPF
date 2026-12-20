@@ -14,11 +14,17 @@ public enum RelocKind
 
     /// <summary>A BPF-to-BPF call to another function.</summary>
     Call,
+
+    /// <summary>
+    /// An instruction whose immediate is the byte offset of a kernel structure's field: a CO-RE relocation
+    /// (<c>FIELD_BYTE_OFFSET</c>) in <c>.BTF.ext</c>, not an ELF relocation. The target is a <c>KernelFieldRead</c>.
+    /// </summary>
+    CoreFieldOffset,
 }
 
 public sealed record Relocation(int Index, RelocKind Kind, object Target)
 {
-    public override string ToString() => $"insn {Index}: {Kind} {Target switch { MapInfo m => m.Name, GlobalInfo g => g.Name, IrFunction f => f.Name, _ => Target }}";
+    public override string ToString() => $"insn {Index}: {Kind} {Target switch { MapInfo m => m.Name, GlobalInfo g => g.Name, IrFunction f => f.Name, KernelFieldRead k => $"{k.Field.Struct}.{k.Field.Member}", _ => Target }}";
 }
 
 /// <summary>Something a call sequence puts into an argument register.</summary>

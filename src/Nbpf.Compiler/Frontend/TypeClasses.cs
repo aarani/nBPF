@@ -62,10 +62,12 @@ internal sealed record TypeClass(
                 };
             case GenericInstSig { Generic.FullName: "Nbpf.Kernel.MapValue`1" }:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr, IsMapValue: true);
+            case GenericInstSig { Generic.FullName: "Nbpf.Kernel.KPtr`1" }:
+                return new TypeClass(ClassKind.Wrapper, IrShape.Ptr);
             case GenericInstSig { Generic.FullName: "Nbpf.Kernel.ArrayMap`2" or "Nbpf.Kernel.HashMap`2" }:
             case NamedSig { FullName: "Nbpf.Kernel.ProgramArray" or "Nbpf.Kernel.RingBuffer" }:
                 return new TypeClass(ClassKind.Map, IrShape.Map);
-            case NamedSig { FullName: "Nbpf.Kernel.XdpContext" }:
+            case NamedSig { FullName: "Nbpf.Kernel.XdpContext" or "Nbpf.Kernel.TracepointContext" }:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr);
             case NamedSig { FullName: "Nbpf.Kernel.Packet" }:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Packet);

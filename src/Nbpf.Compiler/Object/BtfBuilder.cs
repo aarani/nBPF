@@ -169,6 +169,7 @@ internal sealed class BtfExtBuilder(BtfBuilder btf)
 {
     private readonly List<(string Section, List<(uint Offset, int Type)> Records)> _funcs = [];
     private readonly List<(string Section, List<(uint Offset, string File, string Text, int Line, int Column)> Records)> _lines = [];
+    private readonly List<(string Section, List<(uint Offset, int Type, string Access, uint Kind)> Records)> _core = [];
 
     internal void AddFunctions(string section, List<(uint Offset, int Type)> records)
     {
@@ -180,6 +181,13 @@ internal sealed class BtfExtBuilder(BtfBuilder btf)
     {
         if (records.Count > 0)
             _lines.Add((section, records));
+    }
+
+    /// <summary>CO-RE relocation records: the instruction's byte offset in the section, the local type, an access string, and the kind.</summary>
+    internal void AddCoreRelocations(string section, List<(uint Offset, int Type, string Access, uint Kind)> records)
+    {
+        if (records.Count > 0)
+            _core.Add((section, records));
     }
 
     internal byte[] Build()
@@ -218,9 +226,27 @@ internal sealed class BtfExtBuilder(BtfBuilder btf)
             }
         }
 
+        var coreBlock = new List<byte>();
+        if (_core.Count > 0)
+        {
+            Append(coreBlock, 16u);
+            foreach (var (section, records) in _core)
+            {
+                Append(coreBlock, btf.String(section));
+                Append(coreBlock, (uint)records.Count);
+                foreach (var (offset, type, access, kind) in records)
+                {
+                    Append(coreBlock, offset);
+                    Append(coreBlock, (uint)type);
+                    Append(coreBlock, btf.String(access));
+                    Append(coreBlock, kind);
+                }
+            }
+        }
+
         // Header: magic, version, flags, hdr_len, then (offset, length) of func_info, line_info, core_relo.
         const int headerSize = 32;
-        var data = new byte[headerSize + funcBlock.Count + lineBlock.Count];
+        var data = new byte[headerSize + funcBlock.Count + lineBlock.Count + coreBlock.Count];
         BinaryPrimitives.WriteUInt16LittleEndian(data, 0xEB9F);
         data[2] = 1;
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), headerSize);
@@ -228,10 +254,11 @@ internal sealed class BtfExtBuilder(BtfBuilder btf)
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), (uint)funcBlock.Count);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(16), (uint)funcBlock.Count);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(20), (uint)lineBlock.Count);
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(24), (uint)(funcBlock.Count + lineBlock.Count)); // core_relo: none
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(28), 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(24), (uint)(funcBlock.Count + lineBlock.Count));
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(28), (uint)coreBlock.Count);
         funcBlock.CopyTo(data, headerSize);
         lineBlock.CopyTo(data, headerSize + funcBlock.Count);
+        coreBlock.CopyTo(data, headerSize + funcBlock.Count + lineBlock.Count);
         return data;
     }
 
