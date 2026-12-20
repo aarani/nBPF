@@ -93,6 +93,18 @@ public static class ObjectModelReader
             if (marker is null)
                 continue;
 
+            // Only optimized IL is read. A Debug build keeps a temporary and a branch for every `||`, `&&` and `?:`, which
+            // hides the shapes the null-check and loop-bound analyses rely on, so a program that is fine as Release IL is
+            // refused with a spurious error. There is no switch for it: build with -c Release.
+            if (!assembly.IsOptimized)
+            {
+                diagnostics.Error(DiagnosticCodes.UnoptimizedAssembly,
+                    $"'{assembly.Name}' was built without optimizations (a Debug build), and BPF programs are compiled only from optimized IL: " +
+                    "Debug IL keeps temporaries and extra branches that hide the patterns the compiler relies on, and would give errors that are not real. " +
+                    "Build with -c Release, or set <Optimize>true</Optimize>.", null);
+                return [];
+            }
+
             var license = marker.NamedArguments.FirstOrDefault(n => n.Name == "License").Value as string ?? "GPL";
             result.Add(ReadObject(type, license, diagnostics));
         }

@@ -772,7 +772,14 @@ the real shape of the verifier problems is known.
   program and fails the build at the line of a refusal. By hand on a Mac the same refusal came back through `eng/verify-linux.sh`.
   Mutations that make a test fail: the missing-object check removed, the options not an input, the objects not registered as
   outputs, and the assembly not an input.
-- **Not done.** There is no NuGet package yet: the targets and the compiler are found by path (`NbpfCompilerPath`), so a project
+- **Release only, enforced twice.** An unoptimized (Debug) build is refused: measured on the fixtures, Debug IL compiled for 16 of 18
+  objects and gave *false* errors for the other two (a null check and a loop bound hidden behind the temporaries that `||`, `&&`
+  and `?:` leave in Debug IL), and none of the Debug-built objects was run in a kernel. So the compiler itself reads only optimized
+  assemblies (**NBPF3005**: an assembly with a `[BpfObject]` that carries `DebuggableAttribute(DisableOptimizations)` is an
+  error from every command, `verify` included), and the MSBuild target stops a non-optimized build before the C# compiler
+  runs (`NBPFBUILD4`). There is no switch for either; `NbpfEnabled=false` turns the whole target off. An editor's background
+  (design-time) build is let through and makes no objects. Not verified: how a particular IDE behaves.
+- **Not done.** There is no NuGet package yet (planned for after M10): the targets and the compiler are found by path (`NbpfCompilerPath`), so a project
   outside this checkout has to point at a built compiler. `.targets` is the layout a package's `build/` folder would carry. Only
   the project's own assembly is read, not its project references. Visual Studio's MSBuild is not supported (decision 6).
 
@@ -852,7 +859,7 @@ Still to do, as work lands:
 | BTF writer fiddliness | Gates M5 onward | Build against the reader's round trip first; compare with clang output on fixtures |
 | Allocator and the 512-byte stack | Spills plus call chains can overflow | Frame accounting (slots and scratch in M3, spills in M4), breakdown diagnostics |
 | Scope growth | Breadth milestones are open-ended | Fixed milestone list, each with an observable exit criterion |
-| IL variance (Debug vs Release, Roslyn versions) | Fragile pattern recognition | Require Release; pin and record the compiler version; golden-test relied-on IL shapes |
+| IL variance (Debug vs Release, Roslyn versions) | Fragile pattern recognition | **Release is enforced** (NBPF3005, and an MSBuild guard); pin and record the compiler version; golden-test relied-on IL shapes |
 | Kernel-version drift | Helper and verifier behavior changes | Generated tables with version metadata; CI matrix |
 | 5.15 kernel not yet in CI | Floor would be untested | Pinned in `eng/build-kernel.sh` and run by `live-kernels.yml` as of M6; built and passing |
 | CI's clang differs from the checked-in oracles' | Oracles are built per run, so shapes can drift between machines | Compare structure and behavior, never bytes; tolerate known differences (§4, "What M0 settled") |

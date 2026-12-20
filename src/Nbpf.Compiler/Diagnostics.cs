@@ -91,6 +91,9 @@ public static class DiagnosticCodes
     /// <summary>A program attribute for a program type the compiler cannot compile yet.</summary>
     public const string UnsupportedProgramType = "NBPF3004";
 
+    /// <summary>An assembly with BPF objects that was built without optimizations: only Release IL is read.</summary>
+    public const string UnoptimizedAssembly = "NBPF3005";
+
     /// <summary>Signed division or remainder, which needs ISA v4 (kernel 6.6): v3 has only unsigned.</summary>
     public const string SignedDivision = "NBPF4001";
 

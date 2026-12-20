@@ -721,8 +721,10 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   assembly after the C# compiler runs, skips the work when nothing changed, reports the compiler's errors at the C# line, and
   `dotnet clean` removes the objects. `-p:NbpfVerify=true` also loads them into the kernel so the verifier reads them: directly
   on Linux, and from a Mac with `-p:NbpfVerifyCommand=$PWD/eng/verify-linux.sh` (the Linux container, and `CONTAINER_KERNEL`
-  chooses its kernel). `NbpfTargetKernel`, `NbpfCheckLoopBounds` and `NbpfEnabled` set the other options. There is no NuGet
-  package yet.
+  chooses its kernel). `NbpfTargetKernel`, `NbpfCheckLoopBounds` and `NbpfEnabled` set the other options. **Only
+  optimized (Release) builds are compiled**: a Debug build stops before the C# compiler runs (`NBPFBUILD4`), and the compiler
+  refuses a Debug assembly itself (`NBPF3005`), because Debug IL hides patterns the compiler relies on and gave false errors in
+  a test. There is no NuGet package yet; it comes after M10.
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the
