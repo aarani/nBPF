@@ -63,11 +63,14 @@ public sealed class BpfProgramTooLargeException : BpfException
     // million instructions' worth of paths, which a loop with no short bound makes easy): the log tells which.
     private static string Describe(int instructionCount, string log)
     {
-        var last = log.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
-        return log.Contains("too large", StringComparison.Ordinal) || log.Contains("processed", StringComparison.OrdinalIgnoreCase)
-            ? $"The verifier gave up on a program of {instructionCount} instructions: it would have to walk more than its budget (1M instructions), " +
-              $"usually because of a loop with no short bound. Verifier log ends: {last}"
-            : $"Program too large: {instructionCount} instructions (limit is 4096 pre-5.2, 1M after).";
+        // The end of the log, where the kernel says why. (It may be cut off: a verifier that walks a million instructions
+        // writes far more than a log buffer holds.)
+        var tail = string.Join(" | ", log.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(6));
+        var ends = tail.Length > 0 ? $" Verifier log ends: {(tail.Length > 600 ? tail[^600..] : tail)}" : " The kernel gave no log.";
+        return instructionCount > 4096
+            ? $"The kernel refused a program of {instructionCount} instructions as too big (limit is 4096 before Linux 5.2, 1M after, and the verifier's own walk has a budget too).{ends}"
+            : $"The verifier gave up on a program of only {instructionCount} instructions: it would have to walk more than its budget (1M instructions, or a long run of jumps), " +
+              $"usually because of a loop with no short bound.{ends}";
     }
 }
 

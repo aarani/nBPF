@@ -29,6 +29,10 @@ internal static class VerifierDiagnostics
         var context = new AdviceContext(segments.Count > 0 ? segments[0].Section : "", license, kernelRelease);
 
         var verdict = VerifierLog.Parse(log);
+
+        // E2BIG says the verifier gave up, whatever the log (cut off at the end of its buffer, as a long walk's is) managed to say.
+        if (exception is BpfProgramTooLargeException)
+            verdict = verdict with { Reason = ["BPF program is too large (the kernel returned E2BIG)", .. verdict.Reason] };
         var advice = VerifierAdvice.Explain(verdict, context);
 
         var insn = advice.Insn ?? verdict.Insn;

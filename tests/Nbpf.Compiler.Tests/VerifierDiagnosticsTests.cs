@@ -62,6 +62,50 @@ public class VerifierDiagnosticsTests
         Assert.Equal(["something went wrong"], verdict.Reason);
     }
 
+    [Fact]
+    public void The_precision_backtracking_lines_of_5_15_are_not_taken_for_the_reason()
+    {
+        // The end of the log of a walk that ran out of budget on 5.15.227: the last instruction, then how the verifier
+        // worked back through a value's history, and no reason at all (the buffer filled first).
+        var verdict = VerifierLog.Parse("""
+            20: (bf) r2 = r6                      ; R2_w=scalar(id=3) R6_w=scalar()
+            21: (05) goto pc-12
+            last_idx 10 first_idx 14
+            regs=8 stack=0 before 21: (05) goto pc-12
+            regs=8 stack=0 before 20: (bf) r2 = r6
+            parent didn't have regs=8 stack=0 marks
+            """);
+
+        Assert.Equal(21, verdict.Insn);
+        Assert.Empty(verdict.Reason);
+    }
+
+    [Fact]
+    public void An_E2BIG_is_a_loop_the_verifier_gave_up_on_whatever_the_cut_off_log_says()
+    {
+        var log = "20: (bf) r2 = r6\n21: (05) goto pc-12\nlast_idx 10 first_idx 14\nregs=8 stack=0 before 21: (05) goto pc-12\n";
+        var exception = new BpfProgramTooLargeException(24, 7, log);
+        var diagnostic = VerifierDiagnostics.Translate(exception, ObjectWriterTests.XdpDropObject.Value, "5.15.227-nbpf");
+
+        Assert.NotNull(diagnostic);
+        Assert.Equal(DiagnosticCodes.VerifierLoop, diagnostic.Code);
+        Assert.Contains("the verifier gave up here", diagnostic.Message);
+        Assert.Contains("E2BIG", diagnostic.Message);
+        Assert.DoesNotContain("last_idx", diagnostic.Message);
+    }
+
+    [Fact]
+    public void The_too_large_exception_says_what_the_log_ended_with_and_whether_the_program_is_even_long()
+    {
+        var short5 = new BpfProgramTooLargeException(41, 7, "1: (b7) r0 = 0\nThe sequence of 8193 jumps is too complex.\n");
+        Assert.Contains("gave up on a program of only 41 instructions", short5.Message);
+        Assert.Contains("The sequence of 8193 jumps is too complex.", short5.Message);
+
+        var long5 = new BpfProgramTooLargeException(5000, 7, "");
+        Assert.Contains("refused a program of 5000 instructions as too big", long5.Message);
+        Assert.Contains("The kernel gave no log", long5.Message);
+    }
+
     // ------------------------------------------------------------ the advice, on the logs the kernels gave
 
     private static Advice Explain(string log, AdviceContext? context = null) => VerifierAdvice.Explain(VerifierLog.Parse(log), context ?? Xdp);
