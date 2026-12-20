@@ -7,7 +7,7 @@ namespace Nbpf.Compiler.Frontend;
 internal sealed record KernelFieldInfo(string Struct, string Member, int Offset, KernelFieldKind Kind = KernelFieldKind.Scalar, string? Other = null);
 
 /// <summary>A scalar read, a pointer read (the result is a KPtr to <c>Other</c>), or the address of an embedded structure (nothing is read).</summary>
-internal enum KernelFieldKind { Scalar, Pointer, Address }
+internal enum KernelFieldKind { Scalar, Pointer, Address, Enum }
 
 /// <summary>A read of one kernel field, as the IR carries it: the field, and the width and sign of what is read.</summary>
 internal sealed record KernelFieldRead(KernelFieldInfo Field, int Size, bool Signed);
@@ -84,8 +84,9 @@ internal static class KernelFields
             if (attribute.TypeName == AttributeName && attribute.FixedArguments.Length == 3)
             {
                 var pointee = attribute.NamedArguments.FirstOrDefault(n => n.Name == "Pointee").Value as string;
+                var enumeration = attribute.NamedArguments.FirstOrDefault(n => n.Name == "Enum").Value as string;
                 return new KernelFieldInfo((string)attribute.FixedArguments[0].Value!, (string)attribute.FixedArguments[1].Value!, (int)attribute.FixedArguments[2].Value!,
-                    pointee is null ? KernelFieldKind.Scalar : KernelFieldKind.Pointer, pointee);
+                    pointee is not null ? KernelFieldKind.Pointer : enumeration is not null ? KernelFieldKind.Enum : KernelFieldKind.Scalar, pointee ?? enumeration);
             }
 
             if (attribute.TypeName == AddressAttributeName && attribute.FixedArguments.Length == 4)

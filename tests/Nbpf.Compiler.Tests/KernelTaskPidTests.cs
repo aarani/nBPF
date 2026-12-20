@@ -32,6 +32,7 @@ public class KernelTaskPidTests
         var calls = counts[0u];
         var agreed = counts[1u];
         var led = counts[2u];
+        var weighed = counts[3u];
 
         // Any process's call counts, so there may be more than ours; every one of them has to agree.
         Assert.True(calls >= Calls, $"expected at least {Calls} calls, saw {calls}");
@@ -39,5 +40,9 @@ public class KernelTaskPidTests
 
         // A pointer followed (task.GroupLeader) and a field read through it: the leader of a thread group has the group's id as its pid.
         Assert.Equal(calls, led);
+
+        // Two embedded structures in a row (task.Se.Load): their addresses are only arithmetic, relocated, and the weight is read at the end.
+        // A normal thread and its group's leader weigh the same, and a wrong address would not read the same non-zero value twice.
+        Assert.Equal(calls, weighed);
     }
 }

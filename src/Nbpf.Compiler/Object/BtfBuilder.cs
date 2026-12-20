@@ -29,6 +29,7 @@ internal sealed class BtfBuilder
     private readonly Dictionary<(int, int), int> _pointers = [];
     private readonly Dictionary<int, int> _consts = [];
     private readonly Dictionary<(int, int, int), int> _arrays = [];
+    private readonly Dictionary<(string, int), int> _enums = [];
     private int _count;
 
     /// <summary>The offset of <paramref name="text"/> in the string table, adding it if it is new.</summary>
@@ -87,6 +88,17 @@ internal sealed class BtfBuilder
         var id = Add(0, KindArray, 0, 0, tail: [(uint)element, (uint)indexType, (uint)length]);
         _arrays[(element, indexType, length)] = id;
         return id;
+    }
+
+    /// <summary>
+    /// An unsigned enum of <paramref name="bytes"/> bytes with one value. A matcher that compares kinds needs the member to be an
+    /// enum, not an integer; the value stands in for the kernel's own, which nothing here reads.
+    /// </summary>
+    internal int Enum(string name, int bytes)
+    {
+        if (_enums.TryGetValue((name, bytes), out var known))
+            return known;
+        return _enums[(name, bytes)] = Add(String(name), KindEnum, 1, (uint)bytes, tail: [String(name + "_none"), 0u]);
     }
 
     /// <summary>A struct. Members must be listed in order of offset.</summary>

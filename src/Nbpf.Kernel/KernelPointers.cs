@@ -37,6 +37,9 @@ public sealed class KernelFieldAttribute(string structName, string member, int o
 
     /// <summary>For a member that is a pointer: the kernel's name for the structure it points to. The property then returns a <see cref="KPtr{T}"/>.</summary>
     public string? Pointee { get; init; }
+
+    /// <summary>For a member whose type is an enum: the kernel's name for it. The property then returns the enum's integer type. It lets the object describe the member as an enum, which a strict CO-RE matcher compares with the kernel's.</summary>
+    public string? Enum { get; init; }
 }
 
 /// <summary>
