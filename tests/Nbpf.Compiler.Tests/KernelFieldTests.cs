@@ -47,7 +47,7 @@ public class KernelFieldTests
         var calls = Instructions(code).Where(i => i.OpCode == 0x85).Select(i => i.Imm).ToList();
 
         Assert.Contains(35, calls);                              // bpf_get_current_task
-        Assert.Equal(3, calls.Count(c => c == 113));             // bpf_probe_read_kernel: Tgid, Pid, Tgid
+        Assert.Equal(2, calls.Count(c => c == 113));             // bpf_probe_read_kernel: Pid, Tgid
         Assert.DoesNotContain(Instructions(code), i => i.OpCode == 0x61 && i.Offset >= 2000); // no direct load through the task pointer
     }
 
@@ -57,7 +57,7 @@ public class KernelFieldTests
         var (types, relos, code) = Read(Object.Value, Section);
         var instructions = Instructions(code).ToList();
 
-        Assert.Equal(3, relos.Count);
+        Assert.Equal(2, relos.Count);
         foreach (var relo in relos)
         {
             Assert.Equal(BtfCoreReloKind.FieldByteOffset, relo.Kind);
@@ -72,7 +72,7 @@ public class KernelFieldTests
             Assert.Equal((int)member.BitOffset / 8, add.Imm);
         }
 
-        Assert.Equal(["0:0", "0:1", "0:1"], relos.Select(r => r.AccessString).OrderBy(a => a, StringComparer.Ordinal).ToArray());
+        Assert.Equal(["0:0", "0:1"], relos.Select(r => r.AccessString).OrderBy(a => a, StringComparer.Ordinal).ToArray());
         var task = Assert.IsAssignableFrom<IBtfStruct>(types.Types.Single(t => t is IBtfStruct { Name: "task_struct" }));
         Assert.Equal(["pid", "tgid"], task.Members.Select(m => m.Name).ToArray());
         Assert.Equal([2464u * 8, 2468u * 8], task.Members.Select(m => m.BitOffset).ToArray());

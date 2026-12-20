@@ -11,7 +11,4 @@ namespace Nbpf.Kernel;
 /// </summary>
 public static partial class Bpf
 {
-    /// <summary><c>bpf_get_current_task</c>, as a pointer to the running thread's <c>task_struct</c>. A raw
-    /// address: every field read through it is a <c>bpf_probe_read_kernel</c> that cannot fault.</summary>
-    public static KPtr<Vmlinux.TaskStruct> CurrentTask() => throw KernelOnly.Exception();
 }

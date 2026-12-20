@@ -13,6 +13,9 @@ public sealed class KernelFactAttribute : FactAttribute
 {
     public BpfProgType ProgType { get; set; } = BpfProgType.Xdp;
 
+    /// <summary>The test attaches to a tracepoint, so tracefs (where the ids are read from) has to be mounted.</summary>
+    public bool Tracefs { get; set; }
+
     /// <summary>When set, the fact also needs this environment variable (it is a tool, not a check).</summary>
     public string? EnvironmentVariable { get; set; }
 
@@ -22,7 +25,8 @@ public sealed class KernelFactAttribute : FactAttribute
             ?? (EnvironmentVariable is { } name && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))
                 ? $"set {name} to run this"
                 : null)
-            ?? KernelRequirement.SkipReason(ProgType);
+            ?? KernelRequirement.SkipReason(ProgType)
+            ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null);
         set => base.Skip = value;
     }
 }
@@ -41,6 +45,12 @@ public sealed class KernelTheoryAttribute : TheoryAttribute
 
 internal static class KernelRequirement
 {
+    /// <summary>Tracepoint ids are read from tracefs; containers start without it mounted (eng/test-linux.sh mounts it when it can).</summary>
+    internal static string? TracefsSkipReason() =>
+        Directory.Exists("/sys/kernel/tracing/events") || Directory.Exists("/sys/kernel/debug/tracing/events")
+            ? null
+            : "tracefs is not mounted, so tracepoint ids cannot be read";
+
     internal static string? SkipReason(BpfProgType progType)
     {
         if (!OperatingSystem.IsLinux())
