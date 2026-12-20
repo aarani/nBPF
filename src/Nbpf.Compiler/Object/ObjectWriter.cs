@@ -358,6 +358,8 @@ public static class ObjectWriter
     private static int ParameterType(BtfBuilder btf, BtfTypes types, TypeSig parameter) =>
         parameter is NamedSig { FullName: "Nbpf.Kernel.XdpContext" }
             ? btf.Pointer(types.XdpMd())
+            : parameter is NamedSig { FullName: "Nbpf.Kernel.KprobeContext" }
+            ? btf.Pointer(0) // a pt_regs *: described as the void * a tracepoint's context is, which the kernel accepts for a kprobe too
             : parameter is NamedSig { FullName: "Nbpf.Kernel.SkBuffContext" }
             ? btf.Pointer(types.SkBuff())
             : parameter is NamedSig { FullName: "Nbpf.Kernel.TracepointContext" }

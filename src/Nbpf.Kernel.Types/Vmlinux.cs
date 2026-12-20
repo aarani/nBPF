@@ -13,4 +13,10 @@ public static partial class Vmlinux
     /// helper cannot be a <c>Bpf.*</c> stub, which are the helpers one to one, so these live here.)
     /// </summary>
     public static KPtr<TaskStruct> CurrentTask() => throw KernelOnly.Exception();
+
+    /// <summary>
+    /// The registers of the probed function, as a kernel pointer to a <c>struct pt_regs</c>: <c>ctx.Regs().Di</c> is the first argument (x86_64's calling convention; the
+    /// fields are the pinned x86_64 BTF's, and on another architecture the relocation of a field it lacks is poisoned), and <c>ctx.Regs().Ax</c> in a kretprobe is the return value.
+    /// </summary>
+    public static KPtr<PtRegs> Regs(this KprobeContext ctx) => throw KernelOnly.Exception();
 }

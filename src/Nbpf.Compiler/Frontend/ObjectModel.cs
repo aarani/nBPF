@@ -181,6 +181,8 @@ public static class ObjectModelReader
                     return new ProgramInfo(method, ProgramKind.Tracepoint, $"tracepoint/{Text(0)}/{Text(1)}");
                 case "Nbpf.Kernel.KprobeAttribute":
                     return new ProgramInfo(method, ProgramKind.Kprobe, $"kprobe/{Text(0)}");
+                case "Nbpf.Kernel.KretprobeAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, $"kretprobe/{Text(0)}");
                 case "Nbpf.Kernel.FentryAttribute":
                     return new ProgramInfo(method, ProgramKind.Fentry, $"fentry/{Text(0)}");
                 case "Nbpf.Kernel.FexitAttribute":

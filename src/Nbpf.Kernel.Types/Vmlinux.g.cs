@@ -36821,3 +36821,85 @@ public static class HlistNodeAccessors
     }
 }
 
+public static class PtRegsAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.PtRegs> value)
+    {
+        /// <summary><c>pt_regs.r15</c>, a 8-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "r15", 0)]
+        public ulong R15 => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.r14</c>, a 8-byte integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "r14", 8)]
+        public ulong R14 => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.r13</c>, a 8-byte integer, at byte 16 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "r13", 16)]
+        public ulong R13 => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.r12</c>, a 8-byte integer, at byte 24 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "r12", 24)]
+        public ulong R12 => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.bp</c>, a 8-byte integer, at byte 32 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "bp", 32)]
+        public ulong Bp => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.bx</c>, a 8-byte integer, at byte 40 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "bx", 40)]
+        public ulong Bx => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.r11</c>, a 8-byte integer, at byte 48 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "r11", 48)]
+        public ulong R11 => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.r10</c>, a 8-byte integer, at byte 56 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "r10", 56)]
+        public ulong R10 => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.r9</c>, a 8-byte integer, at byte 64 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "r9", 64)]
+        public ulong R9 => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.r8</c>, a 8-byte integer, at byte 72 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "r8", 72)]
+        public ulong R8 => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.ax</c>, a 8-byte integer, at byte 80 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "ax", 80)]
+        public ulong Ax => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.cx</c>, a 8-byte integer, at byte 88 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "cx", 88)]
+        public ulong Cx => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.dx</c>, a 8-byte integer, at byte 96 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "dx", 96)]
+        public ulong Dx => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.si</c>, a 8-byte integer, at byte 104 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "si", 104)]
+        public ulong Si => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.di</c>, a 8-byte integer, at byte 112 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "di", 112)]
+        public ulong Di => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.orig_ax</c>, a 8-byte integer, at byte 120 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "orig_ax", 120)]
+        public ulong OrigAx => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.ip</c>, a 8-byte integer, at byte 128 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "ip", 128)]
+        public ulong Ip => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.cs</c>, a 2-byte integer, at byte 136 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "cs", 136)]
+        public ushort Cs => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.csx</c>, a 8-byte integer, at byte 136 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "csx", 136)]
+        public ulong Csx => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.fred_cs</c>, an embedded <c>fred_cs</c>: the address of the member, at byte 136 of the pinned kernel.</summary>
+        [KernelFieldAddress("pt_regs", "fred_cs", 136, "fred_cs")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.FredCs> FredCs => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.flags</c>, a 8-byte integer, at byte 144 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "flags", 144)]
+        public ulong Flags => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.sp</c>, a 8-byte integer, at byte 152 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "sp", 152)]
+        public ulong Sp => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.ss</c>, a 2-byte integer, at byte 160 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "ss", 160)]
+        public ushort Ss => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.ssx</c>, a 8-byte integer, at byte 160 of the pinned kernel.</summary>
+        [KernelField("pt_regs", "ssx", 160)]
+        public ulong Ssx => throw KernelOnly.Exception();
+        /// <summary><c>pt_regs.fred_ss</c>, an embedded <c>fred_ss</c>: the address of the member, at byte 160 of the pinned kernel.</summary>
+        [KernelFieldAddress("pt_regs", "fred_ss", 160, "fred_ss")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.FredSs> FredSs => throw KernelOnly.Exception();
+    }
+}
+

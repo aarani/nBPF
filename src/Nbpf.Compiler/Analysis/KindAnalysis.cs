@@ -48,7 +48,7 @@ public static class KindAnalysis
             case Op.Const:
                 return inst.Imm == 0 ? PtrKind.Null : PtrKind.Mixed;
             case Op.Param:
-                return function.Program is { Kind: ProgramKind.Xdp or ProgramKind.Tc or ProgramKind.Tracepoint } ? PtrKind.Ctx : PtrKind.Mixed;
+                return function.Program is { Kind: ProgramKind.Xdp or ProgramKind.Tc or ProgramKind.Tracepoint or ProgramKind.Kprobe } ? PtrKind.Ctx : PtrKind.Mixed;
             case Op.StackAddr:
                 return PtrKind.Stack;
             case Op.GlobalAddr:

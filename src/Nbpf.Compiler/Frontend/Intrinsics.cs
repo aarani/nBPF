@@ -119,6 +119,11 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
+            case "Nbpf.Kernel.Vmlinux::Regs":
+                // The context is the pt_regs pointer; as a KPtr it is the same register.
+                result = Entry.Of(ValueOf(args[0]));
+                return true;
+
             case "Nbpf.Kernel.Packet::TryRead":
             {
                 var size = SizeOfGeneric(method);
