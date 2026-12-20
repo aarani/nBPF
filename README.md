@@ -77,7 +77,7 @@ git clone https://github.com/aarani/nBPF.git
 nBPF/eng/pack.sh                                   # the packages, in nBPF/artifacts/packages
 dotnet new classlib -n XdpDrop && cd XdpDrop
 dotnet nuget add source "$PWD/../nBPF/artifacts/packages" --name nbpf-local
-dotnet add package Nbpf.Kernel.All --version 0.1.0-preview.1
+dotnet add package Nbpf.Kernel.All --prerelease
 ```
 
 `XdpDrop.csproj`, once the package is added (and the default `Class1.cs` deleted):
@@ -90,7 +90,7 @@ dotnet add package Nbpf.Kernel.All --version 0.1.0-preview.1
     <NoWarn>CS0649;CS8618</NoWarn> <!-- a map field has no initializer by design -->
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Nbpf.Kernel.All" Version="0.1.0-preview.1" />
+    <PackageReference Include="Nbpf.Kernel.All" Version="*-*" />
   </ItemGroup>
 </Project>
 ```

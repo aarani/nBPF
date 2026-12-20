@@ -45,14 +45,17 @@ jobs:
   packages:
     runs-on: ubuntu-latest
     steps:
+      # The whole history and every tag: the version is worked out from them (eng/version.sh).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      # On a tag the version comes from it (v0.1.0 makes 0.1.0); otherwise the one in Directory.Build.props.
-      - name: Version from the tag
+      # A tag v<version> is the release: it must be a version, on main, and be exactly that version (eng/check-release-tag.sh). Otherwise nothing is built.
+      - name: Check the release tag
         if: startsWith(github.ref, 'refs/tags/v')
-        run: echo "NBPF_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+        run: eng/check-release-tag.sh "$GITHUB_REF_NAME"
       - name: Make the packages
         run: eng/pack.sh Release
       - name: Build a program from them
