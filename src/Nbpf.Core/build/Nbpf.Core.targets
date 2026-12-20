@@ -1,0 +1,48 @@
+<Project>
+  <!--
+    For a project that loads BPF programs written in C#: the objects of the projects it references travel inside its own assembly, so the host finds
+    the program by its type and not by a file name.
+
+      <ProjectReference Include="../XdpDrop/XdpDrop.csproj" />     (a project that imports Nbpf.Compiler.targets)
+
+      using var obj = BpfObject.Load(typeof(XdpDrop));
+
+    After the references are built, every referenced project that makes BPF objects (it has the NbpfGetObjects target, from Nbpf.Compiler.targets) is asked for them,
+    and each becomes an embedded resource of this project's assembly named Nbpf/<AssemblyName>/<Type>.bpf.o: the name BpfObject.Load(Type) looks for. Nothing is
+    copied next to the program, so the program can be published as a single file or with NativeAOT.
+
+    BPF is compiled only from optimized IL, and an application builds as Debug: the referenced project builds optimized in every configuration by itself
+    (Nbpf.Compiler.targets), so nothing is set in this project or in the reference.
+
+    Properties (optional):
+      NbpfEmbedObjects   true   set to false to embed nothing
+  -->
+
+  <PropertyGroup>
+    <NbpfEmbedObjects Condition="'$(NbpfEmbedObjects)' == ''">true</NbpfEmbedObjects>
+    <!-- Nbpf.Compiler.targets arrives here too, through the referenced project's packages: this project is an application, which builds as Debug, so it is not
+         made optimized the way the project that has the programs is (the compiler still refuses a Debug assembly that has programs in it). -->
+    <_NbpfHostProject>true</_NbpfHostProject>
+  </PropertyGroup>
+
+  <!-- After the references are resolved (so built) and before the resources are named: the project's own items are all there is to ask for here. The properties are the ones the
+       SDK builds each reference with, so a reference's build is the one already done and not another with different settings. The project reference item is the SDK's own (private, but the one
+       its own targets read the same way). A project without the target (any ordinary library) is skipped. -->
+  <Target Name="NbpfEmbedReferencedObjects" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths"
+          Condition="'$(NbpfEmbedObjects)' == 'true' And '@(_MSBuildProjectReferenceExistent)' != ''">
+    <MSBuild Projects="@(_MSBuildProjectReferenceExistent)"
+             Targets="NbpfGetObjects"
+             SkipNonexistentTargets="true"
+             BuildInParallel="$(BuildInParallel)"
+             Properties="%(_MSBuildProjectReferenceExistent.SetConfiguration); %(_MSBuildProjectReferenceExistent.SetPlatform); %(_MSBuildProjectReferenceExistent.SetTargetFramework)"
+             RemoveProperties="%(_MSBuildProjectReferenceExistent.GlobalPropertiesToRemove)$(_GlobalPropertiesToRemoveFromProjectReferences)">
+      <Output TaskParameter="TargetOutputs" ItemName="NbpfReferencedObject" />
+    </MSBuild>
+
+    <ItemGroup>
+      <EmbeddedResource Include="@(NbpfReferencedObject)"
+                        Type="Non-Resx" WithCulture="false"
+                        LogicalName="Nbpf/%(AssemblyName)/%(Filename)%(Extension)" />
+    </ItemGroup>
+  </Target>
+</Project>

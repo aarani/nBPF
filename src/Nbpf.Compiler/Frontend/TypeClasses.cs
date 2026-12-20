@@ -64,7 +64,7 @@ internal sealed record TypeClass(
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr, IsMapValue: true);
             case GenericInstSig { Generic.FullName: "Nbpf.Kernel.KPtr`1" }:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr);
-            case GenericInstSig keyedMap when KernelSurface.KeyedMaps.ContainsKey(keyedMap.Generic.FullName) || KernelSurface.SequenceMaps.ContainsKey(keyedMap.Generic.FullName):
+            case GenericInstSig keyedMap when KernelSurface.KeyedMaps.ContainsKey(keyedMap.Generic.FullName) || KernelSurface.SequenceMaps.ContainsKey(keyedMap.Generic.FullName) || keyedMap.Generic.FullName == KernelSurface.TypedRingBuffer:
             case NamedSig { FullName: "Nbpf.Kernel.ProgramArray" or "Nbpf.Kernel.RingBuffer" }:
                 return new TypeClass(ClassKind.Map, IrShape.Map);
             case NamedSig { FullName: "Nbpf.Kernel.XdpContext" or "Nbpf.Kernel.SkBuffContext" or "Nbpf.Kernel.TracepointContext" or "Nbpf.Kernel.KprobeContext" }:

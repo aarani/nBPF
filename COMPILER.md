@@ -743,6 +743,12 @@ the real shape of the verifier problems is known.
 - **What was already there.** `.rodata`, `.data` and `.bss` (static fields of the object, `static readonly` going to
   `.rodata`) were written by the object writer in M5 and checked in the kernel in M6 (`Globals`). What M11 adds is the
   ring buffer, and a way for the host to set the constants.
+- **Typed ring buffer and shared types** (after M13). `RingBuffer<TEvent>` is the same map with the event type in the field's type: its members take no type argument (`Output(in e)`, `Reserve()`, `Submit`, `Discard`), the
+  intrinsics normalize to the untyped ones with the size from the buffer's type argument, and the result is the same instructions and the same map (a test compiles `Events` and `TypedEvents`, which differ only in the field's type, and
+  compares them; changing the size computation fails it). The map's `Value` records the event type, but the object does not: a ring buffer's BTF definition has only `type` and `max_entries`, and a `value` member would make
+  libbpf create it with a value size the kernel refuses, so a generated host skeleton will have to take the event type some other way (a BTF decl tag is the candidate). Layouts of types in other assemblies were already followed when the
+  assembly sits beside the program's (a project reference); a package's assemblies do not, in a library, so `Nbpf.Compiler.targets` now passes every reference that is not the framework's to the compiler (it passed `Nbpf.*` only), and a
+  changed shared assembly is an input of the target. **Struct keys of hash maps** were refused (`Lookup(TKey key)` by value hits NBPF2011) while the trie took `in TKey`; the hash, per-CPU hash and LRU maps now take `in TKey` for `Lookup`, `Update` and `Delete`. Nothing in the compiler changed: the backend already treated a key that arrives as an address (a pointer-shaped operand) as the helper's argument, and a scalar `Lookup(0)` becomes a temporary whose address is taken, so scalar keys take the same route (the compiled-versus-clang oracle comparisons all still agree). The array maps keep a by-value key, which is always a `uint`.
 - **Ring buffer.** `RingBuffer` is a map type (`[MaxEntries(1 << 16)] static RingBuffer events;`, BPF type 27, no key or
   value, written to BTF the way libbpf does). `events.Output(value)` copies a local into the buffer
   (`bpf_ringbuf_output`); `events.Reserve<T>()` reserves a record in the buffer itself (`bpf_ringbuf_reserve`) and
@@ -845,13 +851,23 @@ the real shape of the verifier problems is known.
   program and fails the build at the line of a refusal. By hand on a Mac the same refusal came back through `eng/verify-linux.sh`.
   Mutations that make a test fail: the missing-object check removed, the options not an input, the objects not registered as
   outputs, and the assembly not an input.
-- **Release only, enforced twice.** An unoptimized (Debug) build is refused: measured on the fixtures, Debug IL compiled for 16 of 18
+- **Always optimized, and refused otherwise.** Debug IL is not compiled: measured on the fixtures, it compiled for 16 of 18
   objects and gave *false* errors for the other two (a null check and a loop bound hidden behind the temporaries that `||`, `&&`
   and `?:` leave in Debug IL), and none of the Debug-built objects was run in a kernel. So the compiler itself reads only optimized
   assemblies (**NBPF3005**: an assembly with a `[BpfObject]` that carries `DebuggableAttribute(DisableOptimizations)` is an
-  error from every command, `verify` included), and the MSBuild target stops a non-optimized build before the C# compiler
-  runs (`NBPFBUILD4`). There is no switch for either; `NbpfEnabled=false` turns the whole target off. An editor's background
-  (design-time) build is let through and makes no objects. Not verified: how a particular IDE behaves.
+  error from every command, `verify` included). The MSBuild target used to stop a Debug build before the C# compiler ran
+  (`NBPFBUILD4`, *Release only*); it now does the better thing, which the loading-by-type work made necessary: a host application builds as
+  Debug and builds the program's project the same way, and asking every user to put `<Optimize>true</Optimize>` in the program's project, or
+  `SetConfiguration="Configuration=Release"` on every reference, was a rule a library should not impose on its users' applications. `NbpfOptimize`
+  sets `Optimize` to true when the build runs (a property in the targets file would lose to the SDK's Debug default, which is chosen from the
+  configuration's name first; setting `Configuration` in the project does not help either, measured) for any project that has the targets, except an editor's background build, a project that loads programs
+  and `NbpfEnabled=false`. It overrides `-p:Optimize=false` too: there is no usable program to get from it, and the compiler is the check that does not depend on the build.
+  Not verified: how a particular IDE behaves.
+- **Loading by type** (after M13; the first step of DESIGN's phase 4). A host does not look for `<Type>.bpf.o` by name: `NbpfGetObjects` (in `Nbpf.Compiler.targets`) returns the objects a build wrote, each with its assembly's name, and
+  `Nbpf.Core.targets` (in the loader's package, `build` and `buildTransitive`, so it arrives through `Nbpf.Userspace.All`) calls it on every project reference (the SDK's own reference item, with the properties it builds
+  each reference with, so the reference is not built a second time with other settings) and embeds the results in the host's assembly as `Nbpf/<AssemblyName>/<Type>.bpf.o`. The object cannot be embedded in the program's own assembly:
+  it is made from the finished assembly, so putting it back would mean rewriting the assembly's metadata. `BpfObject.Load(Type)` is the reader. It takes a `Type` because a `[BpfObject]` class is static, and C# refuses a static class as a type
+  argument (CS0718). The host gets `Nbpf.Compiler.targets` too (`buildTransitive`, through the program's project), so `Nbpf.Core.targets` sets `_NbpfHostProject`, which keeps `NbpfOptimize` off the host: an application stays a Debug application, and the compiler's own NBPF3005 still refuses a Debug assembly that has a `[BpfObject]`, so a project that is both host and program is stopped there, not let through. `eng/pack-smoke.sh` found the first form of this (the old guard stopping a Debug application over the packages), the build tests had not; a test now gives the host both targets.
 - **Packaging** (the command line is also `Nbpf.Compiler.Tool`, a `dotnet tool` giving `nbpf-compiler`; a tool package has its own package type, so it cannot also carry the build targets and is a second package over the same code) (built; published to nuget.org by a `v*` tag through `ci.yml` and trusted publishing, see STATUS.md): `Nbpf.Compiler` is a package whose `build/tools` holds the compiler (published, framework-dependent) and whose
   `build/` and `buildTransitive/` hold the targets, so a project that references it, directly or through `Nbpf.Kernel.All`, compiles on build with no path to set. The
   targets give the compiler the directories of the program's own Nbpf references (`--ref`), because a library project does not copy package assemblies next to itself

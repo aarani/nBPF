@@ -58,11 +58,18 @@ internal static class KernelSurface
         "Nbpf.Kernel.RingBuffer::Reserve",
         "Nbpf.Kernel.RingBuffer::Submit",
         "Nbpf.Kernel.RingBuffer::Discard",
+        "Nbpf.Kernel.RingBuffer`1::Output",
+        "Nbpf.Kernel.RingBuffer`1::Reserve",
+        "Nbpf.Kernel.RingBuffer`1::Submit",
+        "Nbpf.Kernel.RingBuffer`1::Discard",
         "Nbpf.Kernel.Atomic::Add",
         "Nbpf.Kernel.Atomic::FetchAdd",
         "Nbpf.Kernel.NetworkOrder::ToHost",
         "Nbpf.Kernel.NetworkOrder::ToNetwork",
     };
+
+    /// <summary>The ring buffer that carries one kind of event (its type argument); the untyped <c>RingBuffer</c> carries any.</summary>
+    internal const string TypedRingBuffer = "Nbpf.Kernel.RingBuffer`1";
 
     /// <summary>The class a call's declaring type names, with generic instantiations reduced to their definition.</summary>
     internal static NamedSig? OwnerOf(MethodRef method) => method.DeclaringType switch

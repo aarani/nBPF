@@ -46,15 +46,15 @@ public sealed class HashMap<TKey, TValue>
 {
     private HashMap() { }
 
-    public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
+    public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
 
     /// <summary>
     /// Stores <paramref name="value"/> at <paramref name="key"/> (<c>bpf_map_update_elem</c>): by default it creates or replaces the entry, <see cref="MapUpdateFlags.NoExist"/>
     /// only creates it and <see cref="MapUpdateFlags.Exist"/> only replaces it. When the map is full a new key is not stored.
     /// </summary>
-    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+    public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
-    public void Delete(TKey key) => throw KernelOnly.Exception();
+    public void Delete(in TKey key) => throw KernelOnly.Exception();
 }
 
 /// <summary>
@@ -88,12 +88,12 @@ public sealed class PerCpuHashMap<TKey, TValue>
     private PerCpuHashMap() { }
 
     /// <summary>The running CPU's copy of the value at <paramref name="key"/>, or a missing one.</summary>
-    public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
+    public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
 
     /// <summary>Stores <paramref name="value"/> as the running CPU's copy; a new key gets it on every CPU's copy that has not been written, which are zero.</summary>
-    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+    public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
-    public void Delete(TKey key) => throw KernelOnly.Exception();
+    public void Delete(in TKey key) => throw KernelOnly.Exception();
 }
 
 /// <summary>
@@ -107,11 +107,11 @@ public sealed class LruHashMap<TKey, TValue>
 {
     private LruHashMap() { }
 
-    public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
+    public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
 
-    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+    public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
-    public void Delete(TKey key) => throw KernelOnly.Exception();
+    public void Delete(in TKey key) => throw KernelOnly.Exception();
 }
 
 /// <summary>A per-CPU hash map that evicts the entry used least recently (<c>BPF_MAP_TYPE_LRU_PERCPU_HASH</c>): <see cref="LruHashMap{TKey,TValue}"/> with <see cref="PerCpuHashMap{TKey,TValue}"/>'s copies.</summary>
@@ -122,11 +122,11 @@ public sealed class LruPerCpuHashMap<TKey, TValue>
 {
     private LruPerCpuHashMap() { }
 
-    public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
+    public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
 
-    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+    public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
-    public void Delete(TKey key) => throw KernelOnly.Exception();
+    public void Delete(in TKey key) => throw KernelOnly.Exception();
 }
 
 /// <summary>
@@ -241,4 +241,27 @@ public sealed class RingBuffer
 
     /// <summary>Gives a reserved record back without sending it (<c>bpf_ringbuf_discard</c>); the flags are those of <see cref="Output{T}"/>.</summary>
     public void Discard<T>(MapValue<T> record, RingbufFlags flags = 0) where T : unmanaged => throw KernelOnly.Exception();
+}
+
+/// <summary>
+/// A ring buffer that carries one kind of event, <typeparamref name="TEvent"/> (<c>BPF_MAP_TYPE_RINGBUF</c>, Linux 5.8): the same buffer as <see cref="RingBuffer"/>, with the event's type
+/// in the field's own type, so a program cannot send anything else into it and a host can be handed the buffer already typed. Declared the same way:
+/// <c>[MaxEntries(1 &lt;&lt; 16)] static RingBuffer&lt;PacketEvent&gt; events;</c>. The untyped <see cref="RingBuffer"/> stays for a buffer that carries records of more than one type.
+/// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_RINGBUF/"/>
+public sealed class RingBuffer<TEvent> where TEvent : unmanaged
+{
+    private RingBuffer() { }
+
+    /// <summary>Copies <paramref name="value"/> into the buffer as one event (<c>bpf_ringbuf_output</c>); see <see cref="RingBuffer.Output{T}"/>.</summary>
+    public void Output(in TEvent value, RingbufFlags flags = 0) => throw KernelOnly.Exception();
+
+    /// <summary>Reserves room for one event (<c>bpf_ringbuf_reserve</c>), to be filled in place and then <see cref="Submit"/>ted or <see cref="Discard"/>ed, on every path; see <see cref="RingBuffer.Reserve{T}"/>.</summary>
+    public MapValue<TEvent> Reserve() => throw KernelOnly.Exception();
+
+    /// <summary>Makes a reserved record visible to the host (<c>bpf_ringbuf_submit</c>).</summary>
+    public void Submit(MapValue<TEvent> record, RingbufFlags flags = 0) => throw KernelOnly.Exception();
+
+    /// <summary>Gives a reserved record back without sending it (<c>bpf_ringbuf_discard</c>).</summary>
+    public void Discard(MapValue<TEvent> record, RingbufFlags flags = 0) => throw KernelOnly.Exception();
 }

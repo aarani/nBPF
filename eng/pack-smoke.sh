@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Builds a program from the packages eng/pack.sh made, the way a user would: a new project that references only the two meta packages, restored from the local
-# feed alone (no nuget.org) into a package cache of its own, so nothing built earlier in this checkout can stand in for a package.
+# Builds a program, and an application that loads it, from the packages eng/pack.sh made, the way a user would: new projects that reference only the two meta packages,
+# restored from the local feed alone (no nuget.org) into a package cache of its own, so nothing built earlier in this checkout can stand in for a package.
 #
 #   eng/pack.sh && eng/pack-smoke.sh
 #
-# The program has a BPF program that reads fields from three packages (the core types, Nbpf.Kernel.Types.Fs and Nbpf.Kernel.Types.Mm) and an XDP program, and
-# a host class that uses the loader. It has to build to two object files, which proves the compiler and its targets arrive through Nbpf.Kernel.All, the kernel
-# types resolve across packages, and Nbpf.Userspace.All brings the loader.
+# The program has a BPF program that reads fields from three packages (the core types, Nbpf.Kernel.Types.Fs and Nbpf.Kernel.Types.Mm) and an XDP program.
+# It has to build to two object files, which proves the compiler and its targets arrive through Nbpf.Kernel.All, and the kernel types resolve across packages.
+#
+# A second project, an application that references the first and only Nbpf.Userspace.All (which has to bring the loader), then has to carry both objects inside its
+# own assembly: that is Nbpf.Core's targets arriving through the meta package (buildTransitive) and finding the first project's objects, which BpfObject.Load(typeof(Counter))
+# looks for. The first project sets nothing for being built as Debug by the application, and the application is not made optimized.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -37,8 +40,8 @@ cat > "$dir/Smoke.csproj" <<XML
     <NoWarn>CS0649;CS8618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="host/**" />
     <PackageReference Include="Nbpf.Kernel.All" Version="$version" />
-    <PackageReference Include="Nbpf.Userspace.All" Version="$version" />
   </ItemGroup>
 </Project>
 XML
@@ -81,12 +84,6 @@ public static partial class Inspect
         return 0;
     }
 }
-
-// Host code: Nbpf.Userspace.All has to bring the loader.
-public static class Host
-{
-    public static Type Loader => typeof(Nbpf.Core.ObjectFile.BpfObject);
-}
 CS
 
 ( cd "$dir" && dotnet build -c Release --configfile nuget.config -nologo -v:m )
@@ -97,3 +94,43 @@ for object in Counter Inspect; do
     [ "$(head -c 4 "$file" | od -An -c | tr -d ' ')" = '177ELF' ] || { echo "error: $file is not an ELF file" >&2; exit 1; }
     echo "ok: $file ($(wc -c < "$file") bytes)"
 done
+
+# The application: Debug, like any other, with the loader from the meta package and the program's project as a reference.
+mkdir -p "$dir/host"
+cat > "$dir/host/Host.csproj" <<XML
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Smoke.csproj" />
+    <PackageReference Include="Nbpf.Userspace.All" Version="$version" />
+  </ItemGroup>
+</Project>
+XML
+
+cat > "$dir/host/Program.cs" <<'CS'
+using Nbpf.Core.ObjectFile;
+
+// Loading it needs Linux and BPF privileges: `dotnet Host.dll --load`. Without that, the check is that the object is a resource of this assembly.
+if (args.Contains("--load"))
+{
+    using var loaded = BpfObject.Load(typeof(Counter));
+    Console.WriteLine($"ok: loaded, programs: {string.Join(", ", loaded.Programs.Keys)}");
+}
+
+foreach (var name in new[] { "Nbpf/Smoke/Counter.bpf.o", "Nbpf/Smoke/Inspect.bpf.o" })
+{
+    using var stream = typeof(Program).Assembly.GetManifestResourceStream(name);
+    if (stream is null) { Console.Error.WriteLine($"error: this assembly has no resource {name}"); return 1; }
+    var magic = new byte[4];
+    stream.ReadExactly(magic);
+    if (magic[0] != 0x7f || magic[1] != (byte)'E' || magic[2] != (byte)'L' || magic[3] != (byte)'F') { Console.Error.WriteLine($"error: {name} is not an ELF file"); return 1; }
+    Console.WriteLine($"ok: {name} ({stream.Length} bytes)");
+}
+return 0;
+CS
+
+( cd "$dir/host" && dotnet build --configfile ../nuget.config -nologo -v:m && dotnet bin/Debug/net10.0/Host.dll )

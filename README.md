@@ -28,7 +28,9 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Attach: XDP, tc, cgroup hooks, tracepoints, kprobes, uprobes, fentry/fexit | Works; [STATUS.md](STATUS.md) lists exactly which |
 | Write programs in C# | **Experimental.** XDP and tc programs, and tracepoint and kprobe programs (kprobe arguments are portable between x86_64 and arm64, checked on x86_64 kernels so far); typed maps (the kinds above) with their flags, and every helper flag, mode and return value as a generated enum; kernel 5.15 or newer; the packages are on nuget.org, as a preview (`0.1.0-preview.2`). libbpf (`bpftool`) loads what the compiler writes: checked in CI |
 | C# programs reading kernel structs (tracing, CO-RE) | Every structure of the kernel's BTF has generated, typed accessors (`task_struct` and what it embeds in the core, the rest in packages named for what is in them), read with a CO-RE relocation and followed through pointers. The pinned BTF is x86_64's, so fields only arm64 has are not there yet. 158 of the 211 helpers and most program types have no C# surface yet: [COMPILER.md](COMPILER.md) lists what remains |
-| Typed, generated access to maps and programs from host code | Planned |
+| Load a C# program from the host by its type, `BpfObject.Load(typeof(XdpDrop))` | Works: the host's build embeds the objects of the projects it references |
+| A struct shared by the program and the host (declared once, in a project or a package both reference): map values, events, hash and longest-prefix keys | Works. `RingBuffer<TEvent>` types a ring buffer's events |
+| Typed, generated access to maps and programs from host code (names and globals as C# members) | Planned |
 
 It is early software. Nothing here has a stable API.
 
@@ -126,11 +128,11 @@ public static partial class XdpDrop
 dotnet build -c Release
 ```
 
-The build writes `XdpDrop.bpf.o` next to the assembly (`bin/Release/net10.0/`), ready for the loader code above.
-Things to know:
+The build writes `XdpDrop.bpf.o` next to the assembly (`bin/Release/net10.0/`), ready for the loader code above, or for the next section, which
+needs no file name at all. Things to know:
 
-- **Release only.** A Debug build is refused before it compiles, because Debug IL hides patterns the compiler relies on
-  and produces errors that are not real.
+- **Always optimized.** The build compiles the project with optimizations on in every configuration, Debug included, because Debug IL hides patterns the
+  compiler relies on and produces errors that are not real.
 - **Mistakes are compile errors, at the C# line.** A map lookup used before its null check, a loop the verifier can't
   prove bounded, a helper the target kernel lacks, and unsupported C# constructs each have a numbered diagnostic
   (`NBPF1001`, `NBPF6001`, `NBPF5003` and so on). `-p:NbpfTargetKernel=5.15` picks the kernel it checks against.
@@ -145,6 +147,28 @@ Things to know:
 
   `asm` (and `ir`) need `--ref` for the folder of each `Nbpf.*` package the program uses, which the build passes by itself; `<version>` is
   the version of `Nbpf.Kernel` you restored. `verify` needs Linux and root; with `-p:NbpfVerify=true` the build runs it for you.
+
+## Quick start: load a C# program by its type
+
+A program that loads what a C# project compiled references that project, and has `Nbpf.Userspace.All` (or `Nbpf.Core`). Its build then carries the
+objects of the projects it references inside its own assembly, so the loader finds the program by its type: no file name, nothing copied next to
+the executable, and it still works published as a single file.
+
+```xml
+<!-- Host.csproj: an ordinary application -->
+<ItemGroup>
+  <ProjectReference Include="../XdpDrop/XdpDrop.csproj" />
+  <PackageReference Include="Nbpf.Userspace.All" Version="*-*" />
+</ItemGroup>
+```
+
+```csharp
+using var obj = BpfObject.Load(typeof(XdpDrop));   // a type, not a type argument: a [BpfObject] class is static
+using var attachment = obj.Programs["Filter"].AttachXdp("eth0");
+```
+
+Nothing else is set, in the application or in the reference: the program's project builds optimized in every configuration by itself (BPF is compiled
+only from optimized IL, and an application builds as Debug), and the application is left as it is. `-p:NbpfEmbedObjects=false` turns the embedding off.
 
 ## Building and testing
 

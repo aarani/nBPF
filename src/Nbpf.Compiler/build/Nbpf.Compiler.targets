@@ -22,6 +22,10 @@
       NbpfVerifyCommand      -        what to run for NbpfVerify, with the object files appended: the compiler's verify command
                                       by default on Linux, eng/verify-linux.sh to use the Linux container from a Mac
 
+    A project that references this one and loads its programs (Nbpf.Core.targets, in the loader's package) asks for the objects with the NbpfGetObjects
+    target, and embeds them in its own assembly: BpfObject.Load(typeof(Counter)). The program's project is built optimized in every configuration by itself (NbpfOptimize), so a Debug application
+    that references it needs nothing set.
+
     Incremental: the target is skipped when the assembly, the compiler and the options are unchanged and every object it
     wrote last time is still there. Its outputs are registered so `dotnet clean` removes them.
   -->
@@ -34,15 +38,17 @@
     <NbpfVerify Condition="'$(NbpfVerify)' == ''">false</NbpfVerify>
   </PropertyGroup>
 
-  <!-- Only optimized IL is compiled to BPF: a Debug build keeps temporaries and branches that hide the patterns the compiler relies
-       on, and gives errors that are not real. So a project that uses this target and is not built optimized (a Release build, or
-       Optimize set to true) stops here, before the C# compiler has run, and not only later when the compiler reads the assembly.
-       There is no switch for it other than NbpfEnabled, which turns the whole target off. An editor's background build (a design-time
-       build, which an IDE runs in Debug to feed its analyzers and completion) is not a build of the program and is let through. -->
-  <Target Name="NbpfRequireOptimizedBuild" BeforeTargets="CoreCompile"
-          Condition="'$(NbpfEnabled)' == 'true' And '$(Optimize)' != 'true' And '$(DesignTimeBuild)' != 'true'">
-    <Error Code="NBPFBUILD4" File="$(MSBuildProjectFile)"
-           Text="BPF programs are compiled only from optimized IL, and this is a $(Configuration) build with Optimize=$(Optimize). Build with -c Release (or set Optimize to true): Debug IL gives errors that are not real." />
+  <!-- Only optimized IL is compiled to BPF: a Debug build keeps temporaries and branches that hide the patterns the compiler relies on, and gives errors that are not real. So a project that
+       has programs is built optimized in every configuration, with nothing to set in it and nothing in an application that references it (which builds the projects it references as
+       Debug). Optimize is set here, when the build runs, and not as a property: the SDK has chosen it from the configuration's name before this file is read, and a value given on the command
+       line (-p:Optimize=false) is overridden too, since there is no usable program to get from it. Not touched: an editor's background build (a design-time build is not a build of the program), a
+       project that loads programs (an application: Nbpf.Core.targets sets _NbpfHostProject), and a build with NbpfEnabled=false. The compiler does not depend on this: it refuses a Debug assembly
+       that has a [BpfObject] class itself (NBPF3005), which is what stops a project that is both an application and a program, and an assembly built some other way. -->
+  <Target Name="NbpfOptimize" BeforeTargets="CoreCompile"
+          Condition="'$(NbpfEnabled)' == 'true' And '$(DesignTimeBuild)' != 'true' And '$(_NbpfHostProject)' != 'true'">
+    <PropertyGroup>
+      <Optimize>true</Optimize>
+    </PropertyGroup>
   </Target>
 
   <!-- Everything that depends on the build's own properties is worked out here, when they are final. -->
@@ -67,10 +73,11 @@
            Code="NBPFBUILD1" File="$(MSBuildProjectFile)"
            Text="Nbpf.Compiler.dll was not found. Set NbpfCompilerPath to the built compiler (src/Nbpf.Compiler/bin/&lt;Configuration&gt;/net10.0/Nbpf.Compiler.dll), or NbpfEnabled to false." />
 
-    <!-- Where the program's Nbpf assemblies are: Nbpf.Kernel and the kernel types packages, which the compiler reads for the bodies of what a program calls. In a
-         project that references them as packages they are in the package cache, and a library does not copy them next to its own assembly, so the compiler is told. -->
+    <!-- Where the assemblies the program uses are, every one that is not the framework's: Nbpf.Kernel and the kernel types packages, which the compiler reads for the bodies of what a program calls, and
+         the types a program shares with its host, which it reads the layouts of (a struct that is a map's key or value, or an event). A project reference's assembly is copied beside this one, but a library
+         does not copy the assemblies of packages next to its own, so the compiler is told where they are. -->
     <ItemGroup>
-      <_NbpfReference Include="@(ReferencePath)" Condition="$([System.String]::new('%(Filename)').StartsWith('Nbpf.'))" />
+      <_NbpfReference Include="@(ReferencePath)" Condition="'%(ReferencePath.FrameworkReferenceName)' == '' And '%(ReferencePath.NuGetPackageId)' != 'NETStandard.Library'" />
       <_NbpfReferenceDirectory Include="@(_NbpfReference->'%(RootDir)%(Directory)')" />
     </ItemGroup>
     <PropertyGroup>
@@ -120,6 +127,14 @@
       <FileWrites Include="@(NbpfObjectFile);$(_NbpfStamp);$(_NbpfOptionsFile);$(_NbpfManifest)" />
     </ItemGroup>
     <Message Importance="high" Condition="'@(NbpfObjectFile)' != ''" Text="nbpf: @(NbpfObjectFile->Count()) BPF object(s) in $(NbpfObjectDirectory)" />
+  </Target>
+
+  <!-- What a project that references this one asks for (Nbpf.Core.targets, in the loader's package): the objects this build wrote, each with the name of the assembly they were
+       compiled from, which is what makes their resource names unique when a program references several kernel projects. Empty when the target is off or nothing was built. -->
+  <Target Name="NbpfGetObjects" DependsOnTargets="_NbpfPrepare;NbpfRegisterOutputs" Returns="@(NbpfExportedObject)">
+    <ItemGroup>
+      <NbpfExportedObject Include="@(NbpfObjectFile->'%(FullPath)')" AssemblyName="$(AssemblyName)" />
+    </ItemGroup>
   </Target>
 
   <Target Name="NbpfVerify" AfterTargets="NbpfRegisterOutputs" Condition="'$(NbpfEnabled)' == 'true' And '$(NbpfVerify)' == 'true' And '@(NbpfObjectFile)' != ''">
