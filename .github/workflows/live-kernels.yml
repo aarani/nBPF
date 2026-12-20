@@ -1,7 +1,7 @@
 name: Live kernels
 
-# Runs the Linux test suite on specific kernels, booted in QEMU/KVM on the runner
-# (eng/qemu-test.sh): phase 2's live exit criterion for kernels Apple's `container`
+# Runs the Linux test suite on the supported LTS kernels (and 7.0), booted in QEMU/KVM on the
+# runner (eng/qemu-test.sh): phase 2's live exit criterion, including kernels Apple's `container`
 # can't run (5.4). Each kernel is built by eng/build-kernel.sh's qemu flavor and
 # cached under a key over everything that shapes it, so it is only rebuilt when the
 # build script or a fragment changes.
@@ -28,13 +28,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each needs a pinned sha256 in eng/build-kernel.sh. 5.4 is the loader's floor and
-        # runs the loader suite alone; 5.15 is the C# to BPF compiler's floor (COMPILER.md
-        # decision 4) and also runs the compiled-program tests, which a 5.4 kernel would reject.
+        # Each needs a line, with its pinned sha256, in eng/kernel/versions.tsv. 5.4 and 5.10 are
+        # older than the C# to BPF compiler's floor (5.15, COMPILER.md decision 4), so they run
+        # the loader suite alone: a compiled program would be rejected by them. The rest also run
+        # the compiled-program tests and record which helpers each program type may call. 6.18 is
+        # the newest LTS; 7.0 is not one, but it is what ubuntu-latest (26.04) runs.
         include:
           - kernel: 5.4.302
             compiler-tests: false
+          - kernel: 5.10.276
+            compiler-tests: false
           - kernel: 5.15.227
+            compiler-tests: true
+          - kernel: 6.1.196
+            compiler-tests: true
+          - kernel: 6.6.166
+            compiler-tests: true
+          - kernel: 6.12.123
+            compiler-tests: true
+          - kernel: 6.18.64
+            compiler-tests: true
+          - kernel: 7.0.14
             compiler-tests: true
     steps:
       - uses: actions/checkout@v4

@@ -1,0 +1,30 @@
+# The kernels eng/build-kernel.sh can build: one line each, whitespace-separated.
+#
+#   version    the kernel to build (a release from cdn.kernel.org, newest patch of an LTS series
+#              at the time it was added)
+#   sha256     of linux-<version>.tar.xz, from kernel.org's sha256sums.asc. The signature on that
+#              file has NOT been checked against kernel.org's keys; check it when updating a pin
+#   builder    the container image the kernel is built in. Old kernels need an old toolchain:
+#              current gcc and pahole don't build them cleanly, and a new pahole writes BTF kinds
+#              (decl_tag, type_tag, enum64) an old kernel can't read back, so it would reject
+#              its own vmlinux BTF. Each line uses the Debian release contemporary with it
+#   base       the container flavor's base config (the qemu flavor starts from the kernel's own
+#              x86_64 defconfig plus its KVM guest config and ignores this)
+#   fragments  extra config fragments from eng/kernel/, comma-separated, merged after nbpf.config
+#              ("-" for none). nbpf-pre-6.10.config turns module support on, which BPF_JIT and
+#              KPROBES depend on before 6.10's execmem rework
+#
+# Every option in the fragments is checked against the final .config, so a kernel that drops one
+# fails the build at its config step, before anything compiles. .github/workflows/live-kernels.yml
+# lists which of these it boots and which suites each runs.
+#
+# version  sha256                                                            builder                 base                    fragments
+5.4.302    ae6a3207f12aa4d6cfb0fa793ec9da4a6fcdfdcb57d869d63d6b77e3a8c1423d  debian:bullseye-slim    kata-6.18.15.config     nbpf-pre-6.10.config
+5.10.276   88e0af5eeeec234f53cb45f61fa61e2592f8224be8cdf919ec8cc6b53068e10a  debian:bullseye-slim    kata-6.18.15.config     nbpf-pre-6.10.config
+5.15.227   e866c524090e8d268eb49431f747ed561ef7fa27030073f40c4bf2e6bc9bd5fe  debian:bullseye-slim    kata-6.18.15.config     nbpf-pre-6.10.config
+6.1.196    b344a808ebdd09b5fe3395c21f26b11db7579f3d424e2688e49b75d93d202e5c  debian:bookworm-slim    kata-6.18.15.config     nbpf-pre-6.10.config
+6.6.166    b8711627ab54b5bb81f62125a1d811b935640822151b6fa4e9e2598142e974e8  debian:bookworm-slim    kata-6.18.15.config     nbpf-pre-6.10.config
+6.8.12     19b31956d229b5b9ca5671fa1c74320179682a3d8d00fc86794114b21da86039  debian:trixie-slim      kata-6.18.15.config     nbpf-pre-6.10.config
+6.12.123   392e4f76ff9c70efabf4dc6d35ed340934b8b8c58e1c02fe8e19c53d842d37d5  debian:trixie-slim      kata-6.18.15.config     -
+6.18.64    020d45510c539972e6f14c5c71566878d3b7ef56fb082b3e09134f2ebaade562  debian:trixie-slim      kata-6.18.15.config     -
+7.0.14     de9999b784d2293f00d39c62d8f92a08ab8a54bc4e80ffd250a0c09cb07a0f98  debian:trixie-slim      kata-6.18.15.config     -

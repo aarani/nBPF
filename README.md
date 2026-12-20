@@ -74,6 +74,7 @@ eng/fetch-uapi.sh      Downloads the kernel's bpf.h at every release (the helper
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
 eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
 eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
+eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots eight of them
 eng/helper-probes/     The recorded results per kernel
 eng/gen-kernel-btf.sh  Regenerates the minimized 5.4/6.8 kernel BTF fixtures
 eng/build-kernel.sh    Builds BPF-capable kernels: arm64 for Apple `container`, x86_64 for QEMU
