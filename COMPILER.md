@@ -295,7 +295,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed. **Mostly done**: helpers, versions, program types on 5.15, 6.8 and 6.18, the diagnostics and `--target-kernel`; not done: kfuncs, a program return-range check. See "What M7 settled" |
 | **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels. **Done on 5.15, 6.8 and 6.18**. See "What M8 settled" |
 | **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error. **Done on 5.15, 6.8 and 6.18**; canonical emission (a constant exit on a loop bounded by a range) turned out to be needed for 5.15. See "What M9 settled" |
-| **M10** | CO-RE: relocation records and access strings on the generated kernel types (P3, DESIGN phase 5), bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver |
+| **M10** | CO-RE: relocation records and access strings on the generated kernel types (P3, DESIGN phase 5), bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver. **Done**: one compiled object, built once, reads the same `task_struct` fields correctly on 5.15, 6.1, 6.6, 6.12, 6.18 and 7.0 (each kernel's own BTF, through the loader's resolver), and its relocations resolve to what clang's twin gets; the field kinds the generator emits are listed in §14. Not done: BTF-pointer direct loads (fentry) and context field reads |
 | **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end. **Done on 5.15, 6.8 and 6.18**. See "What M11 settled" |
 | **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error. **Done on 5.15, 6.8 and 6.18**. See "What M12 settled" |
 | **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI) | `dotnet build` produces a loadable object; unchanged builds skip work. **Done**; the verify step runs on 6.8 and 6.18, and the build tests are not in the 5.15 job. See "What M13 settled" |
@@ -1021,5 +1021,8 @@ Still to do, as work lands:
     types are still their own assembly (`Nbpf.Kernel.Types`) so that kernel internals enter a build only where a program reads them. Until the
     tag `gpl-3.0-final` the repository was GPL-3.0.
   - **Tests:** every generated item has documentation, and an object contains only the BTF its program touched.
-- How P3's generated types serve both sides: settled, see "Kernel pointers (decision 9)". What is open is
-  M10's tracer bullet (`task.Pid`), which tests whether accessor-call lowering reads well in practice.
+- How P3's generated types serve both sides: settled, see "Kernel pointers (decision 9)", and the tracer bullet (`task.Pid`) showed that
+  accessor-call lowering reads well (M10 is done).
+- **Interop.** Objects our compiler writes are checked by our own loader and the kernel, not by libbpf or bpftool, and our loader runs only the objects of
+  this repository (our compiler's and the clang oracles'). Both directions need a CI check: libbpf and bpftool load our objects, and our loader runs
+  objects clang and libbpf built.
