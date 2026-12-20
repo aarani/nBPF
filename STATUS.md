@@ -83,7 +83,7 @@ eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
 eng/fetch-uapi.sh      Downloads the kernel's bpf.h at every release (the helper table's input)
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
 eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
-eng/pack.sh            Makes every NuGet package into artifacts/packages (a local feed; nothing is published)
+eng/pack.sh            Makes every NuGet package into artifacts/packages (a local feed; the release job in ci.yml publishes them)
 eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone
 eng/build-kernel-types.sh  Builds the group packages (Nbpf.Kernel.Types.Net, ...) from it
 eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF (Ubuntu's kernel package, verified by apt and a pinned hash) to eng/vmlinux/
@@ -740,7 +740,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   chooses its kernel). `NbpfTargetKernel`, `NbpfCheckLoopBounds` and `NbpfEnabled` set the other options. **Only
   optimized (Release) builds are compiled**: a Debug build stops before the C# compiler runs (`NBPFBUILD4`), and the compiler
   refuses a Debug assembly itself (`NBPF3005`), because Debug IL hides patterns the compiler relies on and gave false errors in
-  a test. **Packaging** (built, not published): `eng/pack.sh` makes the packages and `eng/pack-smoke.sh` builds a program from them (see below).
+  a test. **Packaging** (built; publishing is set up, no release made yet): `eng/pack.sh` makes the packages and `eng/pack-smoke.sh` builds a program from them (see below). **Publishing to nuget.org:** pushing a tag `v<version>` (for example `v0.1.0-preview.1`) runs `ci.yml` with the version taken from the tag (`NBPF_VERSION`), and its `publish` job, after build, packages and linux-tests pass, pushes every `.nupkg` and `.snupkg` with `dotnet nuget push --skip-duplicate`. There is no API key: the job runs in the `package` environment with `id-token: write`, and `NuGet/login` trades its OIDC token for a short-lived key under a trusted publishing policy on nuget.org (owner `AfshinArani`, patterns `nBPF*` and `Nbpf.*`, repository `aarani/nBPF`, workflow `ci.yml`, environment `package`). Each package carries `PACKAGE.md` as its readme, a symbols package (none for the metas and the compiler, which have no assembly), and a deterministic build with source link in CI.
 
   **M10 tracer bullet** (in progress): a `[Tracepoint]` program can read kernel fields through a `KPtr<T>`
   (`Vmlinux.CurrentTask().Pid`), compiled to `bpf_probe_read_kernel` with a CO-RE relocation the loader resolves. Only

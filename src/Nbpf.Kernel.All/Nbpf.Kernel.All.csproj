@@ -9,6 +9,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Description>Everything for writing BPF programs in C# (code that runs in the kernel): Nbpf.Kernel, the Nbpf.Compiler build tool, and every kernel types package.</Description>
     <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
     <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GroupsProps>$(MSBuildThisFileDirectory)../../artifacts/groups.props</GroupsProps>

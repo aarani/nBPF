@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+    # A tag v<version> publishes that version to nuget.org (the publish job at the end).
+    tags: ['v*']
   pull_request:
 
 jobs:
@@ -47,6 +49,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      # On a tag the version comes from it (v0.1.0 makes 0.1.0); otherwise the one in Directory.Build.props.
+      - name: Version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "NBPF_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
       - name: Make the packages
         run: eng/pack.sh Release
       - name: Build a program from them
@@ -54,7 +60,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: nuget-packages
-          path: artifacts/packages/*.nupkg
+          path: |
+            artifacts/packages/*.nupkg
+            artifacts/packages/*.snupkg
           retention-days: 14
 
   # The real test run. bpf(2) needs CAP_BPF/CAP_SYS_ADMIN, so this goes through
@@ -73,3 +81,31 @@ jobs:
       # COMPILER.md M6; the 5.15 leg is in live-kernels.yml). Uses the checked-in oracles.
       - name: Test compiled programs in the same container
         run: TEST_PROJECT=tests/Nbpf.Compiler.Tests ./eng/test-linux.sh --filter "FullyQualifiedName~Nbpf.Compiler.Tests.Kernel|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests|FullyQualifiedName~BuildIntegrationTests"
+
+  # Publishes the packages of a v* tag to nuget.org, and only after everything above passed. No API key is stored: nuget.org trusts this
+  # workflow (a trusted publishing policy for this repository, ci.yml and the "package" environment) and NuGet/login trades the job's
+  # OIDC token for a short-lived key. The environment name and id-token permission must match that policy or nuget.org refuses the token.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, packages, linux-tests]
+    runs-on: ubuntu-latest
+    environment: package
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuget-packages
+          path: packages
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Trade the OIDC token for a nuget.org key
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: AfshinArani
+      # Pushing a .nupkg also pushes the .snupkg beside it. --skip-duplicate lets a half-finished release be run again.
+      - name: Push
+        run: dotnet nuget push "packages/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
