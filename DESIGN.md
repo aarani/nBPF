@@ -42,11 +42,11 @@ already work, and XDP on a physical NIC, which neither CI nor the dev
 container has. Everything past phase 3 is still design. A compiler from a
 restricted subset of C# straight to BPF is planned as a parallel track
 ([§11.1](#111-parallel-track-compiling-c-to-bpf), detail in
-[COMPILER.md](COMPILER.md)); only its milestones M0 to M6 exist (M6 half done): the `Nbpf.Kernel`
+[COMPILER.md](COMPILER.md)); only its milestones M0 to M6 exist: the `Nbpf.Kernel`
 authoring surface, the first fixture with its clang oracle, `Nbpf.Compiler`'s IL
 reader with a `dump` command, its SSA front end with pointer-kind analysis and the
 null-check diagnostic, the restriction checker with stack accounting, and the backend that
-compiles to BPF instructions and writes them as a BPF object file the loader reads; a 6.8 kernel loads and runs those objects, and the 5.15 floor is set up in CI but has not run. See the README for what actually works today.
+compiles to BPF instructions and writes them as a BPF object file the loader reads; 6.8 and 5.15 kernels load and run those objects. See the README for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime
 loader), Linux 5.15+ (programs compiled from C#, planned).
 
@@ -929,7 +929,7 @@ kernel here, built like 5.4, before its milestone M6. Compiled programs require
 | `Nbpf.Tool` | `dotnet nbpf` global tool | net10.0+ |
 | `Nbpf.LibBpf` | libbpf P/Invoke backend — bootstrap, then permanent test oracle | net10.0+ |
 | `Nbpf.Kernel` | authoring surface for BPF programs in C#: attributes, typed maps, helper stubs, context types; no logic beyond the host-runnable packet cursor, headers and atomics ([§11.1](#111-parallel-track-compiling-c-to-bpf)). **Built (M0).** | net10.0 |
-| `Nbpf.Compiler` | build-time C# → BPF compiler: IL reader, IR, backend, ELF/BTF/BTF.ext writers; run by `dotnet build` as its own process ([§11.1](#111-parallel-track-compiling-c-to-bpf)). The IL reader, the SSA front end, the restriction checker, the backend and the object writer are built (M1 to M5; commands `dump`, `ir`, `asm`, `obj`), and the objects load and run on 6.8 (M6, 5.15 not yet run); helpers, loops, CO-RE and MSBuild integration are planned. | net10.0 |
+| `Nbpf.Compiler` | build-time C# → BPF compiler: IL reader, IR, backend, ELF/BTF/BTF.ext writers; run by `dotnet build` as its own process ([§11.1](#111-parallel-track-compiling-c-to-bpf)). The IL reader, the SSA front end, the restriction checker, the backend and the object writer are built (M1 to M5; commands `dump`, `ir`, `asm`, `obj`), and the objects load and run on 6.8 and 5.15 (M6); helpers, loops, CO-RE and MSBuild integration are planned. | net10.0 |
 
 ---
 
@@ -963,12 +963,12 @@ of [§11.1](#111-parallel-track-compiling-c-to-bpf).
 
 ### 11.1 Parallel track: compiling C# to BPF
 
-Planned; milestones M0 to M5 are built and M6 is half done (the authoring surface, the first fixture
+Planned; milestones M0 to M6 are built (the authoring surface, the first fixture
 with its clang oracle, the IL reader with its `dump` command, the front end that
 compiles programs to SSA IR, tracks what each pointer points into, and rejects an
 unchecked map-value dereference at the C# line, and the restriction checker that reports
 every construct BPF cannot express as a named rule, plus the stack accounting, and the backend: instruction selection, register allocation with spills,
-frame layout, and a disassembler), and the object writer (ELF, BTF and BTF.ext in clang's shape, checked against the loader's own map planner and linker). It produces `.bpf.o` files, which a 6.8.12 kernel loads and runs (M6); the 5.15 floor's CI job exists but has not run. The full plan is
+frame layout, and a disassembler), and the object writer (ELF, BTF and BTF.ext in clang's shape, checked against the loader's own map planner and linker). It produces `.bpf.o` files, which 6.8.12 and 5.15.227 kernels load and run (M6). The full plan is
 [COMPILER.md](COMPILER.md), and this is its summary. Until phase 3 this was out of scope until after phase 8 (it sat in
 §13). That decision changed: it is now a track of its own.
 

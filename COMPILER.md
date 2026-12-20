@@ -4,9 +4,8 @@
 fixture and its oracle), M1 (the IL reader and `dump`) and M2 (the CFG, SSA IR and
 pointer-kind analysis, with the `ir` command) and M3 (the restriction checker and stack
 accounting) and M4 (the backend: instruction selection, register allocation, frame layout, with the
-`asm` command) and M5 (the object writer: ELF, BTF and BTF.ext, with the `obj` command) are done; M6 (load and
-attach) is half done: the 6.8 leg passes, and the 5.15 leg is set up in CI but has not run yet; M7 onward
-not started. Written after phase 3 of the
+`asm` command) and M5 (the object writer: ELF, BTF and BTF.ext, with the `obj` command) and M6 (loading and running the
+objects on 6.8 and 5.15) are done; M7 onward not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -210,7 +209,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M3** | Restriction checker: forbidden IL (allocation, virtual/indirect calls, floats, exceptions), allowlisted calls, parameter limits, recursion, stack accounting | One negative test per rule, with the right diagnostic and location. **Done**; see "What M3 settled" |
 | **M4** | Backend core: instruction selection, SSA destruction, linear-scan allocation with spills, call-site argument sequencing, frame layout and zero-init | Output matches the oracle's behavior on straight-line fixtures. **Done**; see "What M4 settled" |
 | **M5** | Object output: ELF writer, BTF writer, BTF.ext (`func_info`, `line_info`), map and global-data relocations, section naming | Round-trips through the phase 1 reader; matches clang's structure. **Done**; see "What M5 settled" |
-| **M6** | Load and attach on 6.8 and the new 5.15 CI kernel; differential `PROG_TEST_RUN` against oracles | Counter and a few more programs pass on both. **Half done**: passes on 6.8.12; the 5.15 job is configured and unrun; see "What M6 settled" |
+| **M6** | Load and attach on 6.8 and the new 5.15 CI kernel; differential `PROG_TEST_RUN` against oracles | Counter and a few more programs pass on both. **Done**; see "What M6 settled" |
 | **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed |
 | **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels |
 | **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error |
@@ -407,7 +406,7 @@ the real shape of the verifier problems is known.
   rest of the frame. Call arguments, entry parameters and phi copies are *parallel moves*, sequenced
   with a temporary only for a cycle (`ParallelCopy`, tested on 5,000 random permutations).
   *Assumed, not yet checked on a kernel:* the kernel preserves R6 to R9 across a BPF-to-BPF call
-  (clang's code relies on it). Confirmed on 6.8.12 by M6 (`Subprograms`); 5.15 is still to run.
+  (clang's code relies on it). Confirmed on 6.8.12 and 5.15.227 by M6 (`Subprograms`).
 - **Frame.** From R10 downward: struct slots, each rounded up to 8 bytes (the verifier needs aligned stack
   accesses); then the scratch a map call stores its key in; then spills. A slot that something reads
   before anything wrote all of it is zeroed at entry (`SlotInitialization`); one filled whole by a
@@ -416,7 +415,7 @@ the real shape of the verifier problems is known.
   goto fail`, then the copy in aligned 8/4/2/1-byte chunks. A variable offset is first checked
   `<= 0xFFFF` (unsigned, so a negative one fails), because the verifier rejects packet arithmetic with an
   unbounded register. A read whose result only feeds the next branch jumps straight to the branch's
-  targets. The 6.8.12 verifier accepts the variable-offset sequence as written (M6); 5.15 is still to run.
+  targets. The 6.8.12 and 5.15.227 verifiers accept the variable-offset sequence as written (M6).
 - **Patterns the selector applies** (selection, not optimization): compare feeding a branch becomes one
   jump; packet check feeding a branch becomes direct jumps; constant conversions and returns become
   immediates; constants and stack addresses fold into immediates and `r10 + offset`; self-moves and jumps
@@ -438,7 +437,7 @@ the real shape of the verifier problems is known.
   text for 231 real encodings. Mutations that make a test fail: a loose bounds check, call-crossing values
   in volatile registers, no parallel-copy sequencing, no alignment handling, a 64-bit 32-bit atomic, no
   zeroing.
-- **Not claimed.** The interpreter is not the verifier: the 6.8.12 kernel accepts this code (M6), 5.15 not yet. The code is
+- **Not claimed.** The interpreter is not the verifier: the 6.8.12 and 5.15.227 kernels accept this code (M6). The code is
   not as tight as clang's (it copies a header into the stack and reads fields from there, where clang
   reads the packet in place; `w1 = w1`-style moves are rare but not gone).
 
@@ -508,16 +507,23 @@ the real shape of the verifier problems is known.
 - **Result on 6.8.12** (Apple `container` with the repository's kernel): all 26 kernel tests pass, and the
   whole compiler suite passes in the container (274 tests, none skipped). The two M4 assumptions hold there:
   the verifier accepts the variable-offset packet read, and R6 to R9 survive a BPF-to-BPF call.
+- **Result on 5.15.227** (QEMU on a GitHub runner, Live kernels run of 2026-12-20): the kernel built
+  first time from the pinned tarball and config; the same 26 kernel tests pass (34 tests with the host-side
+  `KernelSurface` ones the filter also matches), none skipped, and so does the loader suite (339 of 339). The
+  5.4.302 job in the same run passes its loader suite unchanged (327 passed, 12 skipped, as before). Nothing
+  that 6.8 accepts was rejected by 5.15, so no verifier-difference regression test was needed.
 - **The harness can fail.** Loosening the packet bounds check by one byte (`size - 1`) makes the real
   verifier reject the XDP object (`invalid access to packet, off=12 size=2`), so the tests are not passing
   vacuously.
 - **CI.** The `linux-tests` job of `ci.yml` runs the kernel tests on the runner's own kernel (the 6.8 leg).
   `live-kernels.yml` gains a 5.15.227 job (QEMU, x86_64) that also runs them; 5.4 still runs the loader
-  suite only. `eng/build-kernel.sh` has the 5.15.227 pin (bullseye toolchain, like 5.4).
-- **Not claimed.** The 5.15 leg has never run: the kernel has not been built (kernels are built in CI, not on
-  this machine) and the tarball's sha256 was read from the cdn.kernel.org mirror without checking the PGP
-  signature of `sha256sums.asc`. So "passes on both" is not shown yet, and 5.15 may reject something 6.8
-  accepts; each such case becomes a regression test. Programs are loaded without BTF, so the kernel has not
+  suite only. `eng/build-kernel.sh` has the 5.15.227 pin (bullseye toolchain, like 5.4). Both Live kernels
+  jobs finished in about 9 minutes from a cold cache. `ci.yml` (the build job with CI's own clang oracles, and
+  the `linux-tests` 6.8 leg) has not run on this branch: it triggers on pull requests and `main`.
+- **Not claimed.** The 5.15.227 tarball's sha256 was read from the cdn.kernel.org mirror without checking the
+  PGP signature of `sha256sums.asc`; the build verified the download against it, which is the check that
+  ran. The 5.15 run is of the QEMU x86_64 kernel and the 6.8 run of an arm64 one, so the two differ in
+  architecture as well as version. CI's clang oracle step has still not run. Programs are loaded without BTF, so the kernel has not
   read our BTF or `.BTF.ext`. Only `PROG_TEST_RUN` is used: nothing is attached to an interface. Only XDP
   programs exist in the surface, so no other program type is covered.
 
@@ -599,7 +605,7 @@ Still to do, as work lands:
 | Scope growth | Breadth milestones are open-ended | Fixed milestone list, each with an observable exit criterion |
 | IL variance (Debug vs Release, Roslyn versions) | Fragile pattern recognition | Require Release; pin and record the compiler version; golden-test relied-on IL shapes |
 | Kernel-version drift | Helper and verifier behavior changes | Generated tables with version metadata; CI matrix |
-| 5.15 kernel not yet in CI | Floor would be untested | Pinned in `eng/build-kernel.sh` and run by `live-kernels.yml` as of M6; unrun until CI builds it |
+| 5.15 kernel not yet in CI | Floor would be untested | Pinned in `eng/build-kernel.sh` and run by `live-kernels.yml` as of M6; built and passing |
 | CI's clang differs from the checked-in oracles' | Oracles are built per run, so shapes can drift between machines | Compare structure and behavior, never bytes; tolerate known differences (§4, "What M0 settled") |
 | P3 not ready by M10 | CO-RE in C# has no kernel types to work on | P3 moved up to DESIGN phase 5; M11–M14 don't depend on M10 |
 
@@ -617,9 +623,8 @@ Still to do, as work lands:
 
 ## 14. Open items
 
-- The 5.15 CI kernel is configured (M6) but has never been built or run; its config options may need
-  adjusting (`CONFIG_ONLY=1 eng/build-kernel.sh` checks them cheaply). Whether Apple's `container` can run
-  it locally is untested, so `container-kernel.yml` does not build it.
+- The 5.15 CI kernel is built and runs the tests (M6). Whether Apple's `container` can run it locally is
+  untested, so `container-kernel.yml` does not build it and 5.15 runs only in CI.
 - How P3's generated types serve both sides. DESIGN.md §6.3 makes kernel
   pointers `KPtr<T>`, deliberately not dereferenceable, and considers `ref struct`
   types with extension members, which can't be pointed to. BPF programs need to

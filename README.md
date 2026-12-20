@@ -13,12 +13,12 @@ C# straight to BPF, with no clang, is planned as a parallel track; see
 [COMPILER.md](COMPILER.md). Its first two milestones exist, the authoring surface
 and an IL reader with a `dump` command, then a front end that compiles C# programs to
 SSA IR (`ir` command), then a backend that compiles that to BPF instructions (`asm` command);
-then an object writer that produces a `.bpf.o` file (`obj` command) the repository's own loader accepts and a 6.8 kernel loads and runs.
+then an object writer that produces a `.bpf.o` file (`obj` command) the repository's own loader accepts and 6.8 and 5.15 kernels load and run.
 
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
 > code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M6, M6 half done).
+> (milestones M0 to M6).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -551,7 +551,7 @@ hand-assembled or loaded from an already-compiled object.
 A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
 [COMPILER.md](COMPILER.md) and
 [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
-milestones M0 to M5 are done and M6 is half done:
+milestones M0 to M6 are done:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
@@ -655,10 +655,9 @@ milestones M0 to M5 are done and M6 is half done:
   fixture with `BpfObject.Load`, so the verifier reads it, and run it with `BPF_PROG_TEST_RUN`. The XDP
   counter gives clang's answers on 11 frames and every truncation of three; the other fixtures (odd-offset
   fields, atomics, globals in all three data sections, values held across BPF-to-BPF calls) match a C# model.
-  All 26 pass on a 6.8.12 kernel, and the verifier rejects the object when the bounds check is loosened.
-  They skip off Linux. **5.15, the compiler's floor, has not run:** its CI job is set up in
-  `live-kernels.yml` but the kernel has never been built. Programs are loaded without BTF, so the kernel has
-  not read our BTF yet. Run the tests with `TEST_PROJECT=tests/Nbpf.Compiler.Tests eng/test-linux.sh --filter
+  All 26 pass on a 6.8.12 kernel (locally, in Apple's `container`) and on 5.15.227, the compiler's floor,
+  in QEMU (the **Live kernels** workflow), and the verifier rejects the object when the bounds check is
+  loosened. They skip off Linux. Programs are loaded without BTF, so the kernel has not read our BTF yet. Run the tests with `TEST_PROJECT=tests/Nbpf.Compiler.Tests eng/test-linux.sh --filter
   FullyQualifiedName~Nbpf.Compiler.Tests.Kernel`.
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
@@ -773,7 +772,7 @@ fails with `ENOSYS`, most likely on `openat2`. So the **Live kernels** workflow
 (`.github/workflows/live-kernels.yml`) runs the Linux suite on those in QEMU/KVM
 on a GitHub runner, on every push to `main` and every PR. It currently covers
 5.4.302 (the loader suite) and 5.15.227, the C# compiler's floor (the loader suite and the compiled-program
-tests; configured, never run yet). Each kernel comes from `KERNEL_FLAVOR=qemu eng/build-kernel.sh`: an
+tests). Each kernel comes from `KERNEL_FLAVOR=qemu eng/build-kernel.sh`: an
 x86_64 bzImage from the kernel's own defconfig and KVM guest config, plus
 `eng/kernel/qemu-x86.config` and the same BPF fragments. 5.4 builds in a Debian
 bullseye container (gcc 10, pahole 1.20) and fetches bullseye from
