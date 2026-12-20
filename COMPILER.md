@@ -1020,8 +1020,11 @@ Still to do, as work lands:
     before it was an enum). The C# map methods take them: `Update(key, in value, MapUpdateFlags.NoExist)` (`BPF_ANY`, `BPF_NOEXIST`, `BPF_EXIST`, `BPF_F_LOCK`, from the comment on
     `BPF_MAP_UPDATE_ELEM`) and `RingBuffer.Output`, `Submit` and `Discard` with `RingbufFlags` (`NoWakeup`, `ForceWakeup`); tested in the kernel (a create-only update leaves an
     existing key alone, a flag the kernel does not define makes `bpf_ringbuf_output` refuse the event). The loader's own `Nbpf.Core.Native.MapUpdateFlags` is separate and
-    written by hand. Not done: the `XDP_*` and `TC_ACT_*` returns (`XdpAction` and `TcAction` are written, not generated), the enums that have no helper comment (`BPF_F_*` of map creation, socket options, `bpf_sock_ops` flags), and enums for helpers with no stub yet are generated
-    only once their stub is (an enum with no user is not written).
+    written by hand. `XdpAction` is generated too, from `enum xdp_action` (`KernelConstants.g.cs`), and so are the **map creation flags**, `MapCreateFlags` (the enum under `flags for BPF_MAP_CREATE
+    command`): a map says what it is created with by `[MapFlags(MapCreateFlags.NoPrealloc)]`, which the compiler writes as the `map_flags` of the object's map definition (a trie always
+    has `NoPrealloc`, which the kernel requires), `BpfObjectMap.Flags` says what the host's map has, and a combination the kernel does not allow for the map's type refuses the object
+    when it is loaded (tested). Not done: `TcAction` is written by hand, because the `TC_ACT_*` values are macros of `linux/pkt_cls.h`, a header the generator does not read; the enums of
+    the program types that have no attribute yet (`bpf_sock_ops` flags, socket options) come with them; and an enum a helper has no stub for is generated only once there is one.
   - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one. Done: `ArrayMap`, `HashMap`, `ProgramArray`, `RingBuffer`, and the maps that share
     the key operations (`Lookup`, `Update`, `Delete`; one table in `KernelSurface.KeyedMaps` gives each its kernel type): `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap` and
     `LruPerCpuHashMap`. A per-CPU map's `Lookup` is the running CPU's copy; the host reads all of them with `BpfObjectMap.AsPerCpu<TKey, TValue>()` (a `BpfPerCpuMap`: each key's
@@ -1092,7 +1095,7 @@ only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and helpers that nee
 XSK maps, socket maps, perf event array, stack trace, the storage maps (task, inode, socket, cgroup), cgroup array, arena, user ring buffer. `RingBuffer.Output` returns nothing, so a program
 cannot tell that a full buffer dropped its event. `Ipv6LpmKey` has no test.
 
-**Constants and enums.** `XdpAction` and `TcAction` are written by hand, not generated; header enums with no helper comment (map creation flags, socket options, `bpf_sock_ops` flags) are not.
+**Constants and enums.** `TcAction` is written by hand (its values are macros of `linux/pkt_cls.h`, which the generator does not read); the enums of program types that do not exist yet (`bpf_sock_ops` flags, socket options) are not generated.
 
 **Kernel types and docs.** Not generated: floats, arrays of arrays, bit-fields of enum type, zero-length arrays, named members of an unnamed struct type. The pinned BTF is x86_64's, so arm64-only fields
 are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). Packet headers

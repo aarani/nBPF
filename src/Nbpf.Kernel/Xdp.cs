@@ -1,14 +1,6 @@
 namespace Nbpf.Kernel;
 
-/// <summary>What an XDP program returns (<c>enum xdp_action</c>).</summary>
-public enum XdpAction
-{
-    Aborted = 0,
-    Drop = 1,
-    Pass = 2,
-    Tx = 3,
-    Redirect = 4,
-}
+// XdpAction, what an XDP program returns, is generated from the kernel's header: KernelConstants.g.cs.
 
 /// <summary>
 /// The XDP context, passed by value. In compiled code it is the program's R1 pointer

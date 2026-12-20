@@ -11,6 +11,16 @@ public sealed class BpfObjectAttribute : Attribute
     public string License { get; set; } = "GPL";
 }
 
+/// <summary>
+/// The flags a map is created with (<c>map_flags</c>): <c>[MapFlags(MapCreateFlags.NoPrealloc)]</c> on a hash map, for example. The kernel refuses a combination that is not valid
+/// for the map's type when the object is loaded. A longest-prefix-match trie always has <see cref="MapCreateFlags.NoPrealloc"/>, which the kernel requires.
+/// </summary>
+[AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
+public sealed class MapFlagsAttribute(MapCreateFlags flags) : Attribute
+{
+    public MapCreateFlags Flags { get; } = flags;
+}
+
 /// <summary>The <c>max_entries</c> of the map the attributed static field declares.</summary>
 [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
 public sealed class MaxEntriesAttribute(int maxEntries) : Attribute
