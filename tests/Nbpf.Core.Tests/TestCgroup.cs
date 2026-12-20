@@ -97,5 +97,10 @@ internal sealed class TestCgroup : IDisposable
         => File.WriteAllText(System.IO.Path.Combine(cgroup, "cgroup.procs"), Environment.ProcessId.ToString());
 }
 
-[CollectionDefinition(TestCgroup.Collection)]
+/// <summary>
+/// The tests that put the process in a cgroup run alone. <see cref="TestCgroup.Inside"/> writes the process's id to <c>cgroup.procs</c>, which moves every thread of it, so a test
+/// running at the same time in another collection (an XDP test sending UDP over loopback, one reading <c>/proc/sys</c>) would be inside the cgroup too, under its hooks: its datagrams
+/// redirected or dropped, its sysctl reads counted. That showed as a receive that timed out and a hook count of 2 where 1 was expected, in a different test of a different run each time.
+/// </summary>
+[CollectionDefinition(TestCgroup.Collection, DisableParallelization = true)]
 public sealed class TestCgroupCollection;
