@@ -40,6 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Which kernel is this
+        run: uname -r
       - name: Test in privileged Linux container
         run: ./eng/test-linux.sh
       # The C# to BPF compiler's output, loaded into this runner's kernel (the 6.8 leg of
