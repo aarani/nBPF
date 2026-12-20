@@ -9,6 +9,7 @@ internal sealed class BtfTypes(BtfBuilder btf)
 {
     private readonly Dictionary<string, int> _structs = [];
     private int _xdpMd;
+    private int _skBuff;
 
     internal int Int32 => btf.Int("int", 4, true);
 
@@ -71,5 +72,50 @@ internal sealed class BtfTypes(BtfBuilder btf)
         var u32 = btf.Int("unsigned int", 4, false);
         string[] fields = ["data", "data_end", "data_meta", "ingress_ifindex", "rx_queue_index"];
         return _xdpMd = btf.Struct("xdp_md", 20, fields.Select((n, i) => new BtfMemberSpec(n, u32, i * 32)).ToList());
+    }
+
+    /// <summary>
+    /// <c>struct __sk_buff</c>, the context a traffic control program is given, as the kernel's UAPI header (<c>linux/bpf.h</c>) lays it out. The kernel
+    /// compares the context type of a program by its name, so the members are only here to be a faithful description; reading them is for the compiler's
+    /// context access, which uses the offsets.
+    /// </summary>
+    internal int SkBuff()
+    {
+        if (_skBuff != 0)
+            return _skBuff;
+
+        var u32 = btf.Int("unsigned int", 4, false);
+        var u64 = btf.Int("unsigned long long", 8, false);
+        var u8 = btf.Int("unsigned char", 1, false);
+        var members = new List<BtfMemberSpec>();
+        void Add(string name, int type, int offset) => members.Add(new BtfMemberSpec(name, type, offset * 8));
+        void Words(string name, int offset, int count) => Add(name, count == 1 ? u32 : btf.Array(u32, u32, count), offset);
+
+        string[] leading = ["len", "pkt_type", "mark", "queue_mapping", "protocol", "vlan_present", "vlan_tci", "vlan_proto", "priority", "ingress_ifindex", "ifindex", "tc_index"];
+        for (var i = 0; i < leading.Length; i++)
+            Words(leading[i], i * 4, 1);
+        Words("cb", 48, 5);
+        Words("hash", 68, 1);
+        Words("tc_classid", 72, 1);
+        Words("data", 76, 1);
+        Words("data_end", 80, 1);
+        Words("napi_id", 84, 1);
+        Words("family", 88, 1);
+        Words("remote_ip4", 92, 1);
+        Words("local_ip4", 96, 1);
+        Words("remote_ip6", 100, 4);
+        Words("local_ip6", 116, 4);
+        Words("remote_port", 132, 1);
+        Words("local_port", 136, 1);
+        Words("data_meta", 140, 1);
+        Add("flow_keys", u64, 144);
+        Add("tstamp", u64, 152);
+        Words("wire_len", 160, 1);
+        Words("gso_segs", 164, 1);
+        Add("sk", u64, 168);
+        Words("gso_size", 176, 1);
+        Add("tstamp_type", u8, 180);
+        Add("hwtstamp", u64, 184);
+        return _skBuff = btf.Struct("__sk_buff", 192, members);
     }
 }

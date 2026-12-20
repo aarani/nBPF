@@ -22,6 +22,13 @@ public sealed class MaxEntriesAttribute(int maxEntries) : Attribute
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class XdpAttribute : Attribute;
 
+/// <summary>
+/// A traffic control classifier program (section <c>tc</c>, <c>BPF_PROG_TYPE_SCHED_CLS</c>), attached to the ingress or egress of an interface.
+/// Signature: <c>TcAction Name(SkBuffContext ctx)</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class TcAttribute : Attribute;
+
 /// <summary>A tracepoint program (section <c>tracepoint/group/name</c>).</summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class TracepointAttribute(string group, string name) : Attribute

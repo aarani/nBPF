@@ -358,6 +358,8 @@ public static class ObjectWriter
     private static int ParameterType(BtfBuilder btf, BtfTypes types, TypeSig parameter) =>
         parameter is NamedSig { FullName: "Nbpf.Kernel.XdpContext" }
             ? btf.Pointer(types.XdpMd())
+            : parameter is NamedSig { FullName: "Nbpf.Kernel.SkBuffContext" }
+            ? btf.Pointer(types.SkBuff())
             : parameter is NamedSig { FullName: "Nbpf.Kernel.TracepointContext" }
                 ? btf.Pointer(0) // void *, as clang writes a tracepoint program's context
                 : Try(types, parameter) ?? btf.Int("unsigned long long", 8, false); // a Packet is two registers: described as one 64-bit word

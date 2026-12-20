@@ -41,6 +41,7 @@ internal static class HelperAvailability
     internal static string? ProbeTypeOf(ProgramKind kind) => kind switch
     {
         ProgramKind.Xdp => "Xdp",
+        ProgramKind.Tc => "SchedCls",
         ProgramKind.Tracepoint => "Tracepoint",
         ProgramKind.Kprobe => "Kprobe",
         _ => null,

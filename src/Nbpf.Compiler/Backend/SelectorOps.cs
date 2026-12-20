@@ -74,8 +74,8 @@ internal sealed partial class Selector
                 break;
             case Op.PacketOf:
                 var data = RegsOf(inst);
-                Emit(Isa.Load(4), data[0], Reg(inst.Operands[0]), 0); // xdp_md.data
-                Emit(Isa.Load(4), data[1], Reg(inst.Operands[0]), 4); // xdp_md.data_end
+                Emit(Isa.Load(4), data[0], Reg(inst.Operands[0]), (int)inst.Imm); // xdp_md.data (0) or __sk_buff.data (76)
+                Emit(Isa.Load(4), data[1], Reg(inst.Operands[0]), (int)inst.Imm + 4); // the next field: data_end
                 break;
             case Op.PacketHas or Op.PacketTryRead:
                 SelectPacketCheck(inst, block);

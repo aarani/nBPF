@@ -6,6 +6,7 @@ namespace Nbpf.Compiler.Frontend;
 public enum ProgramKind
 {
     Xdp,
+    Tc,
     Tracepoint,
     Kprobe,
     Fentry,
@@ -174,6 +175,8 @@ public static class ObjectModelReader
             {
                 case "Nbpf.Kernel.XdpAttribute":
                     return new ProgramInfo(method, ProgramKind.Xdp, "xdp");
+                case "Nbpf.Kernel.TcAttribute":
+                    return new ProgramInfo(method, ProgramKind.Tc, "tc");
                 case "Nbpf.Kernel.TracepointAttribute":
                     return new ProgramInfo(method, ProgramKind.Tracepoint, $"tracepoint/{Text(0)}/{Text(1)}");
                 case "Nbpf.Kernel.KprobeAttribute":
