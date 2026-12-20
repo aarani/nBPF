@@ -24,6 +24,41 @@ public enum XdpAction : int
     Redirect = 4,
 }
 
+/// <summary>What a traffic control program returns (the <c>TC_ACT_*</c> values of <c>linux/pkt_cls.h</c>): what the kernel does with the packet next.</summary>
+public enum TcAction : int
+{
+    /// <summary><c>TC_ACT_UNSPEC</c> = -1, in every release from Linux 3.19 (the oldest header read). Not decided: the next classifier of the chain looks at the packet.</summary>
+    [KernelConstant("TC_ACT_UNSPEC")]
+    Unspec = -1,
+    /// <summary><c>TC_ACT_OK</c> = 0, in every release from Linux 3.19 (the oldest header read). Let the packet through.</summary>
+    [KernelConstant("TC_ACT_OK")]
+    Ok = 0,
+    /// <summary><c>TC_ACT_RECLASSIFY</c> = 1, in every release from Linux 3.19 (the oldest header read). Classify the packet again, from the first classifier.</summary>
+    [KernelConstant("TC_ACT_RECLASSIFY")]
+    Reclassify = 1,
+    /// <summary><c>TC_ACT_SHOT</c> = 2, in every release from Linux 3.19 (the oldest header read). Drop the packet.</summary>
+    [KernelConstant("TC_ACT_SHOT")]
+    Shot = 2,
+    /// <summary><c>TC_ACT_PIPE</c> = 3, in every release from Linux 3.19 (the oldest header read). Go on with the next action of the pipeline.</summary>
+    [KernelConstant("TC_ACT_PIPE")]
+    Pipe = 3,
+    /// <summary><c>TC_ACT_STOLEN</c> = 4, in every release from Linux 3.19 (the oldest header read). The program took the packet: the kernel does not touch it again.</summary>
+    [KernelConstant("TC_ACT_STOLEN")]
+    Stolen = 4,
+    /// <summary><c>TC_ACT_QUEUED</c> = 5, in every release from Linux 3.19 (the oldest header read). The packet was queued.</summary>
+    [KernelConstant("TC_ACT_QUEUED")]
+    Queued = 5,
+    /// <summary><c>TC_ACT_REPEAT</c> = 6, in every release from Linux 3.19 (the oldest header read). Run the action again.</summary>
+    [KernelConstant("TC_ACT_REPEAT")]
+    Repeat = 6,
+    /// <summary><c>TC_ACT_REDIRECT</c> = 7, added in Linux 4.4. The packet is redirected, by <c>Bpf.Redirect</c> or one of its relatives.</summary>
+    [KernelConstant("TC_ACT_REDIRECT")]
+    Redirect = 7,
+    /// <summary><c>TC_ACT_TRAP</c> = 8, added in Linux 4.13. For a hardware path: trap the packet to the CPU.</summary>
+    [KernelConstant("TC_ACT_TRAP")]
+    Trap = 8,
+}
+
 /// <summary>What a map is created with (the kernel's <c>BPF_F_NO_PREALLOC</c> and the rest of the flags of <c>BPF_MAP_CREATE</c>); a program asks for them with <c>[MapFlags]</c> on the map.</summary>
 [Flags]
 public enum MapCreateFlags : uint

@@ -9,13 +9,13 @@ namespace Nbpf.Kernel;
 [Flags]
 public enum MapUpdateFlags : ulong
 {
-    /// <summary><c>BPF_ANY</c> = 0, added in Linux 3.19.</summary>
+    /// <summary><c>BPF_ANY</c> = 0, in every release from Linux 3.19 (the oldest header read).</summary>
     [KernelConstant("BPF_ANY")]
     Any = 0UL,
-    /// <summary><c>BPF_NOEXIST</c> = 1, added in Linux 3.19.</summary>
+    /// <summary><c>BPF_NOEXIST</c> = 1, in every release from Linux 3.19 (the oldest header read).</summary>
     [KernelConstant("BPF_NOEXIST")]
     NoExist = 1UL,
-    /// <summary><c>BPF_EXIST</c> = 2, added in Linux 3.19.</summary>
+    /// <summary><c>BPF_EXIST</c> = 2, in every release from Linux 3.19 (the oldest header read).</summary>
     [KernelConstant("BPF_EXIST")]
     Exist = 2UL,
     /// <summary><c>BPF_F_LOCK</c> = 4, added in Linux 5.1.</summary>
