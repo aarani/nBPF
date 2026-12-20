@@ -100,4 +100,26 @@ public class IrCommandTests
 
         Assert.Equal(2, Run(command, IlCorpus.FixturesPath, "--target-kernel").Code);
     }
+
+    [Fact]
+    public void An_unbounded_loop_is_an_error_unless_the_check_is_turned_off()
+    {
+        var (code, _, error) = Run("ir", NegativePath, "--type", "LoopUnbounded");
+        Assert.Equal(1, code);
+        Assert.Contains("error NBPF6001: this loop has no bound the compiler can prove", error);
+        Assert.Contains("LoopUnbounded.cs(", error);
+
+        var (huge, _, hugeError) = Run("asm", NegativePath, "--type", "LoopHuge");
+        Assert.Equal(1, huge);
+        Assert.Contains("error NBPF6002: the loops in 'LoopHuge.Run' make the verifier walk about", hugeError);
+        Assert.Contains("the biggest loop runs up to 2,000,000 times", hugeError);
+
+        var (offCode, _, offError) = Run("ir", NegativePath, "--type", "LoopUnbounded", "--no-loop-check");
+        Assert.Equal(0, offCode);
+        Assert.Equal("", offError);
+
+        // Together with the target kernel, in either order.
+        Assert.Equal(0, Run("ir", NegativePath, "--type", "LoopHuge", "--no-loop-check", "--target-kernel", "6.8").Code);
+        Assert.Equal(0, Run("ir", NegativePath, "--type", "LoopHuge", "--target-kernel", "6.8", "--no-loop-check").Code);
+    }
 }

@@ -7,7 +7,8 @@ accounting) and M4 (the backend: instruction selection, register allocation, fra
 `asm` command) and M5 (the object writer: ELF, BTF and BTF.ext, with the `obj` command) and M6 (loading and running the
 objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: kfuncs and a program-return range check are
 not, and the 5.15 program-type data waits for a CI run; M8 (subprograms and tail calls) is done on 6.8 and 6.18, with
-the 5.15 run waiting for CI; M9 onward not started. Written after phase 3 of the
+the 5.15 run waiting for CI; M9 (bounded loops) is done on 6.8 and 6.18, also waiting for the 5.15 run; M10 onward
+not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and README.md says what exists. This file holds
@@ -217,7 +218,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M6** | Load and attach on 6.8 and the new 5.15 CI kernel; differential `PROG_TEST_RUN` against oracles | Counter and a few more programs pass on both. **Done**; see "What M6 settled" |
 | **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed. **Mostly done**: helpers, versions, program types on 6.8 and 6.18, the diagnostics and `--target-kernel`; not done: kfuncs, a program return-range check, 5.15 program-type data. See "What M7 settled" |
 | **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels. **Done on 6.8 and 6.18**; the 5.15 run waits for CI. See "What M8 settled" |
-| **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error |
+| **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error. **Done on 6.8 and 6.18**, without the canonical emission (the verifier did not need it); the 5.15 run waits for CI. See "What M9 settled" |
 | **M10** | CO-RE: relocation records and access strings on the generated kernel types (P3, DESIGN phase 5), bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver |
 | **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end |
 | **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error |
@@ -327,8 +328,8 @@ the real shape of the verifier problems is known.
   `void` return behind a `modreq` (`init` setters) read as a value.
 - **Known limits, on purpose.** No floating point, strings, exceptions, arrays or
   allocation (rejected); no struct copy by value; `ctx.Data`/`DataEnd` raw pointers are not
-  lowered yet; `Packet.RefAt` is not yet required to follow a `Has`; no bounds or loop-bound
-  analysis (M9); the lookup key and `Update` value are IR operands, and M4 puts them in stack
+  lowered yet; `Packet.RefAt` is not yet required to follow a `Has`; no bounds analysis for
+  packet reads (loops have one, M9); the lookup key and `Update` value are IR operands, and M4 puts them in stack
   memory.
 
 ### What M3 settled
@@ -387,7 +388,7 @@ the real shape of the verifier problems is known.
   already forbids; `castclass`/`isinst`/`ldtoken` have no dedicated fixture line (`stackalloc`
   stands for NBPF2012). Division by zero is not flagged: the CLR throws, BPF yields zero.
   Mutable statics of the object are allowed; they become `.data`/`.bss` in M11. Unbounded
-  loops are not checked until M9.
+  loops are NBPF6001 and oversized ones NBPF6002 (M9).
 
 ### What M4 settled
 
@@ -618,6 +619,47 @@ the real shape of the verifier problems is known.
   a tail call is only from XDP to XDP; a tail call passes the context, so the target must be the same program type.
   The compiler does not check that the slots are filled or that the programs in them have the right type; the kernel
   refuses a slot of the wrong type when the host writes it.
+
+### What M9 settled
+
+- **The verifier first.** Before writing any analysis, 14 loop shapes were compiled as they already were and loaded
+  on 6.8.12 and 6.18.64: constant, masked, checked-before, counting down, stepping by seven, 64-bit, nested, with a
+  call in the body, a data-dependent `while` with a step cap, reading a packet byte per iteration, and one with more
+  live values than registers (so the counter is spilled to the stack). **Every bounded one was accepted as
+  emitted**, so the plan's "canonical-shape emission" is not needed and was dropped. The three unbounded ones were
+  refused: a counter bounded only by a 32-bit packet value and a constant two million both with E2BIG (the
+  verifier's budget of a million processed instructions), and a `while (true)` that ends on packet data with E2BIG on
+  6.18 but EFAULT on 6.8. The loader reports an E2BIG on load as "Program too large: N instructions", which is
+  wrong for this case (it is the verifier's complexity budget, not the program's size); a note for M12.
+- **What the compiler decides** (`LoopChecker`, after the IR is built, for every function). It finds the natural loops
+  (a back edge into a block that dominates its source; a jump into the middle of a loop is refused), then proves
+  a trip count for each or reports **NBPF6001** at the loop. A loop is bounded when an exit branch that runs on
+  every iteration (it dominates every back edge) compares an induction variable, a header phi that moves by the
+  same constant on every back edge from a start the analysis can range, with a value whose range is known. Counting
+  up or down, strictly or not, signed or unsigned, 32 or 64 bits, bytes and shorts that wrap included, `!=` with a
+  constant start and limit, and a `do`/`while` that tests the incremented counter (whose body runs once more). A
+  limit is known when it is a constant, masked (`n & 31`), a narrow load (a byte or a short), a value an earlier
+  branch checked, or an outer loop's counter; a limit that is only as large as its type is no bound.
+- **Then the budget** (**NBPF6002**): the verifier walks the iterations one after another, with a budget of one
+  million instructions. The cost of a program is its IR instructions weighted by how often each block runs (the
+  product of the bounds of the loops around it), with each called function's cost added at its call sites. It counts
+  fewer instructions than the verifier does, so a program it refuses is one the verifier would refuse; one it passes
+  can still be too big.
+- **Escape hatch.** `CompilerOptions.CheckLoopBounds` / `--no-loop-check` turns both checks off, to see what the
+  verifier says: a loop the compiler cannot prove bounded can still be one the verifier takes.
+- **How it is checked.** On **6.8.12 and 6.18.64**: each of the 11 bounded shapes runs in the kernel on 10 inputs
+  against a C# model of the same loop (110 cases), and a packet loop on 6 frame lengths; the three refused shapes are
+  compiled with the check off and refused by both kernels, so the errors are not spurious. On the host: negative
+  fixtures with the expected lines marked (`LoopBounds` holds 14 loops, 6 refused, among them byte counters that wrap,
+  `!=` a variable, a limit from a map value, a loop bounded by a parameter of its callee, and a counter whose test only
+  runs on some iterations), and the exact trip count of each loop. Mutations that make a test fail: a bound off by one,
+  the wrap check removed, a type-wide limit accepted as a bound, an exit that need not run every iteration.
+- **Not done, and refused although the verifier would take them.** A counter that does not move by a constant
+  (`i *= 2`), a loop bounded only by a parameter of its function (a callee is analysed alone, whatever its callers
+  pass), a bound the analysis cannot range (the result of a call, an arithmetic mix it does not model), several
+  conditions where each alone leaves the loop unbounded, and loops with no counter that end on data (a linked-list
+  walk): each says so at the loop, and `--no-loop-check` is the way through. The 5.15 run waits for CI, and the
+  budget estimate has only been compared with the verifier on the cases above.
 
 ## 8. Design rules to hold throughout
 

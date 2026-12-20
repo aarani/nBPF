@@ -118,7 +118,7 @@ public static class IrVerifier
     }
 
     /// <summary>Immediate dominators by the Cooper-Harvey-Kennedy iteration; <paramref name="blocks"/> is in reverse postorder.</summary>
-    private static Dictionary<IrBlock, IrBlock> Dominators(List<IrBlock> blocks)
+    internal static Dictionary<IrBlock, IrBlock> Dominators(List<IrBlock> blocks)
     {
         var order = blocks.Select((b, i) => (b, i)).ToDictionary(p => p.b, p => p.i);
         var idom = new Dictionary<IrBlock, IrBlock> { [blocks[0]] = blocks[0] };

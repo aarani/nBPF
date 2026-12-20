@@ -258,7 +258,10 @@ public class ObjectBuilderTests
             var code = Cli.Run(["obj", IlCorpus.FixturesPath, "--out", directory], output, new StringWriter());
 
             Assert.Equal(0, code);
-            Assert.Equal(["Globals.bpf.o", "HelperCalls.bpf.o", "PackedFields.bpf.o", "Subprograms.bpf.o", "TailCalls.bpf.o", "XdpDrop.bpf.o"], Directory.GetFiles(directory).Select(Path.GetFileName).Order());
+            // One file for each [BpfObject] class of the fixtures, named by the class (not a list to keep up to date).
+            var expected = ObjectModelReader.Read(IlCorpus.Fixtures, new DiagnosticBag()).Select(m => m.Type.FullName.Split('.', '+')[^1] + ".bpf.o").Order().ToList();
+            Assert.True(expected.Count >= 15);
+            Assert.Equal(expected, Directory.GetFiles(directory).Select(Path.GetFileName).Order());
             Assert.All(Directory.GetFiles(directory), f => Assert.Equal(ElfMachine.Bpf, ElfReader.Read(File.ReadAllBytes(f)).Machine));
             Assert.Contains("XdpDrop.bpf.o", output.ToString());
         }

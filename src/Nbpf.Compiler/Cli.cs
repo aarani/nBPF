@@ -14,18 +14,20 @@ internal static class Cli
         usage: nbpf-compiler <command> [options]
 
         commands:
-          ir <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--target-kernel <x.y>]
+          ir <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--target-kernel <x.y>] [--no-loop-check]
               Compile every [BpfObject] class in the assembly to IR and print it, with the
               pointer kind of every pointer. Errors are reported as file(line,col): error
               NBPFnnnn: message, and the exit code is 1 if there were any.
-          asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines] [--target-kernel <x.y>]
+          asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines] [--target-kernel <x.y>] [--no-loop-check]
               Compile every [BpfObject] class all the way to BPF instructions and print them in
               llvm-objdump style, with --lines the C# line of each. Errors as for ir.
-          obj <assembly> [--out <dir>] [--ref <dir>]... [--type <text>] [--target-kernel <x.y>]
+          obj <assembly> [--out <dir>] [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check]
               Compile every [BpfObject] class to a BPF object file, <Type>.bpf.o in the output directory
               (the current one by default): what a loader such as Nbpf.Core, libbpf or cilium/ebpf opens.
               --target-kernel is the oldest kernel the object must load on (default 5.15, the floor): a helper
               that kernel does not have, or does not let the program type call, is a compile error.
+              A loop the compiler cannot prove bounded, or whose iterations are more than the verifier's
+              budget, is a compile error too; --no-loop-check turns that check off, to see what the verifier says.
           dump <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--no-il]
               Print the assembly's types, members and attributes, and each method's IL
               with its source lines. Referenced assemblies are looked for next to the
@@ -124,7 +126,10 @@ internal static class Cli
                 case "--target-kernel":
                     if (i + 1 >= args.Length || !KernelVersion.TryParse(args[++i], out var target))
                         return Fail(error, "--target-kernel needs a kernel version such as 5.15");
-                    options = new CompilerOptions { TargetKernel = target };
+                    options = options with { TargetKernel = target };
+                    break;
+                case "--no-loop-check":
+                    options = options with { CheckLoopBounds = false };
                     break;
                 case "--ref" or "--type" or "--method":
                     if (i + 1 >= args.Length)
@@ -212,7 +217,10 @@ internal static class Cli
                 case "--target-kernel":
                     if (i + 1 >= args.Length || !KernelVersion.TryParse(args[++i], out var target))
                         return Fail(error, "--target-kernel needs a kernel version such as 5.15");
-                    options = new CompilerOptions { TargetKernel = target };
+                    options = options with { TargetKernel = target };
+                    break;
+                case "--no-loop-check":
+                    options = options with { CheckLoopBounds = false };
                     break;
                 case "--ref" or "--type" or "--out":
                     if (i + 1 >= args.Length)

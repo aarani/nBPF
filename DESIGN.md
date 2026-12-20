@@ -42,7 +42,7 @@ already work, and XDP on a physical NIC, which neither CI nor the dev
 container has. Everything past phase 3 is still design. A compiler from a
 restricted subset of C# straight to BPF is planned as a parallel track
 ([§11.1](#111-parallel-track-compiling-c-to-bpf), detail in
-[COMPILER.md](COMPILER.md)); only its milestones M0 to M6 exist, with M7 mostly done and M8 done on 6.8 and 6.18: the `Nbpf.Kernel`
+[COMPILER.md](COMPILER.md)); only its milestones M0 to M6 exist, with M7 mostly done and M8 and M9 done on 6.8 and 6.18: the `Nbpf.Kernel`
 authoring surface, the first fixture with its clang oracle, `Nbpf.Compiler`'s IL
 reader with a `dump` command, its SSA front end with pointer-kind analysis and the
 null-check diagnostic, the restriction checker with stack accounting, and the backend that
@@ -963,7 +963,7 @@ of [§11.1](#111-parallel-track-compiling-c-to-bpf).
 
 ### 11.1 Parallel track: compiling C# to BPF
 
-Planned; milestones M0 to M6 are built and M7 is mostly done (a helper table generated from the kernel's headers, with a version and measured program types, and a compile error that names the kernel a helper needs) and M8 is done on 6.8 and 6.18 (tail calls through a program array) (the authoring surface, the first fixture
+Planned; milestones M0 to M6 are built and M7 is mostly done (a helper table generated from the kernel's headers, with a version and measured program types, and a compile error that names the kernel a helper needs) and M8 and M9 are done on 6.8 and 6.18 (tail calls through a program array; loops proved bounded at compile time) (the authoring surface, the first fixture
 with its clang oracle, the IL reader with its `dump` command, the front end that
 compiles programs to SSA IR, tracks what each pointer points into, and rejects an
 unchecked map-value dereference at the C# line, and the restriction checker that reports
@@ -1015,7 +1015,7 @@ the first usable slice: authoring surface and clang-built C oracles, IL reader,
 SSA IR, restriction checker, backend core, object output, then load and
 differential `PROG_TEST_RUN` against the oracles on 6.8 and 5.15. The plan is
 reviewed at M6. M7 added the helper table (kfuncs moved to M10) and M8 tail calls (subprograms
-were already there); M9–M14 add bounded loops, CO-RE, global data and
+were already there) and M9 loop bounds; M10–M14 add CO-RE, global data and
 ringbuf, verifier diagnostics through `line_info`, MSBuild integration, and
 hardening.
 

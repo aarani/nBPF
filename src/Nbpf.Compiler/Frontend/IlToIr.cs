@@ -44,6 +44,7 @@ public sealed class IlToIr
             KindAnalysis.Run(function, Diagnostics);
         StackAccounting.Run(module, Diagnostics);
         HelperChecker.Run(module, Options.TargetKernel, Diagnostics);
+        LoopChecker.Run(module, Options, Diagnostics);
         return module;
     }
 

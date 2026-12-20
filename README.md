@@ -18,7 +18,7 @@ then an object writer that produces a `.bpf.o` file (`obj` command) the reposito
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
 > code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M8, M7 mostly done and M8 not yet run on 5.15).
+> (milestones M0 to M9, M7 mostly done; M8 and M9 not yet run on 5.15).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -555,7 +555,7 @@ hand-assembled or loaded from an already-compiled object.
 A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
 [COMPILER.md](COMPILER.md) and
 [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
-milestones M0 to M6 are done, M7 is mostly done and M8 is done on 6.8 and 6.18:
+milestones M0 to M6 are done, M7 is mostly done, and M8 and M9 are done on 6.8 and 6.18:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
@@ -685,6 +685,13 @@ milestones M0 to M6 are done, M7 is mostly done and M8 is done on 6.8 and 6.18:
   the slot is empty. The host fills the slots with the programs' file descriptors after load. `TailCalls` chains three
   XDP programs through one, and a kernel test checks it on 6.8.12 and 6.18.64, mixed with a BPF-to-BPF call; the 5.15
   run waits for CI. Functions calling functions was done in M4 and verified in M6.
+
+  Loops (M9): the verifier accepts a loop only if it can walk every iteration, so the compiler proves each loop
+  bounded and reports one it cannot as `NBPF6001` at the loop, with how to bound it (a constant, a masked or
+  checked limit, or a step cap in the condition), and a program whose loops would cost the verifier more than its
+  million-instruction budget as `NBPF6002`. Eleven loop shapes run on 6.8.12 and 6.18.64 against C# models, and
+  the three the compiler refuses are refused by both kernels. The compiler can refuse a loop the verifier would
+  take (a counter that doubles, a bound that is a callee's parameter); `--no-loop-check` turns the check off.
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the

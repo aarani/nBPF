@@ -31,8 +31,9 @@ public sealed record Diagnostic(DiagnosticSeverity Severity, string Code, string
 /// <summary>
 /// The diagnostic codes. NBPF1xxx are errors found by analysing what a value is, NBPF2xxx are
 /// restrictions on the code of a program (one named rule each), and NBPF3xxx are problems
-/// with how a <c>[BpfObject]</c> class is declared. NBPF4xxx come from the backend, and NBPF5xxx say that a
-/// helper is not available to a program on the kernel it targets.
+/// with how a <c>[BpfObject]</c> class is declared. NBPF4xxx come from the backend, NBPF5xxx say that a
+/// helper is not available to a program on the kernel it targets, and NBPF6xxx that a loop has no bound the
+/// verifier could follow.
 /// </summary>
 public static class DiagnosticCodes
 {
@@ -104,6 +105,12 @@ public static class DiagnosticCodes
 
     /// <summary>A helper the program type may call only from a release newer than the target.</summary>
     public const string HelperNeedsNewerKernel = "NBPF5003";
+
+    /// <summary>A loop whose iterations the compiler cannot bound, so the verifier would have to walk them all.</summary>
+    public const string UnboundedLoop = "NBPF6001";
+
+    /// <summary>Loops that run so many iterations that the verifier would give up before the end.</summary>
+    public const string LoopTooLarge = "NBPF6002";
 }
 
 /// <summary>Collects diagnostics for one compilation.</summary>
