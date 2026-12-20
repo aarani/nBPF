@@ -30,6 +30,7 @@ internal static class KernelSurface
         ["Nbpf.Kernel.PerCpuHashMap`2"] = (MapKind.PerCpuHash, 5, true),
         ["Nbpf.Kernel.LruHashMap`2"] = (MapKind.LruHash, 9, true),
         ["Nbpf.Kernel.LruPerCpuHashMap`2"] = (MapKind.LruPerCpuHash, 10, true),
+        ["Nbpf.Kernel.LpmTrieMap`2"] = (MapKind.LpmTrie, 11, true),
     };
 
     /// <summary>Members of Nbpf.Kernel the builder lowers by name. <c>Bpf.*</c> is handled by prefix.</summary>

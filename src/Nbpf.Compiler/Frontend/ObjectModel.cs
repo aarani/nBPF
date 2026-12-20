@@ -34,6 +34,9 @@ public enum MapKind
     LruHash,
     LruPerCpuHash,
 
+    /// <summary>A longest-prefix-match trie: a key that starts with a 32-bit prefix length, and the creation flag BPF_F_NO_PREALLOC.</summary>
+    LpmTrie,
+
     /// <summary>A program array: u32 keys and u32 values (program file descriptors, set by the host).</summary>
     ProgramArray,
 
@@ -134,6 +137,9 @@ public static class ObjectModelReader
                     continue;
                 }
 
+                if (field.FieldType is GenericInstSig lpm && KernelSurface.KeyedMaps[lpm.Generic.FullName].Kind == MapKind.LpmTrie)
+                    CheckLpmKey(type, field, lpm.Arguments[0], diagnostics);
+
                 if (field.FieldType is GenericInstSig map)
                     model.Maps.Add(new MapInfo(field, KernelSurface.KeyedMaps[map.Generic.FullName].Kind, map.Arguments[0], map.Arguments[1], entries));
                 else
@@ -166,6 +172,32 @@ public static class ObjectModelReader
         }
 
         return model;
+    }
+
+    /// <summary>
+    /// A longest-prefix-match trie's key is the kernel's <c>struct bpf_lpm_trie_key</c>: a 32-bit prefix length, and the data from the fifth byte on. A key whose layout puts anything
+    /// else there (padding that an 8-byte field asks for) would have the kernel match on the wrong bytes, with no error.
+    /// </summary>
+    private static void CheckLpmKey(ClrType type, ClrField field, TypeSig key, DiagnosticBag diagnostics)
+    {
+        var layout = TypeLayouts.Of(key, out var reason);
+        if (layout is null)
+        {
+            diagnostics.Error(DiagnosticCodes.UnsupportedType, $"the key of LPM trie '{type.FullName}.{field.Name}' is '{key}': {reason}.", null);
+            return;
+        }
+
+        var ordered = layout.Fields.OrderBy(f => f.Value.Offset).ToList();
+        if (ordered.Count < 2 || ordered[0].Value.Offset != 0 || ordered[0].Value.Type is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.UInt32 })
+        {
+            diagnostics.Error(DiagnosticCodes.UnsupportedType,
+                $"the key of LPM trie '{type.FullName}.{field.Name}' must start with a 32-bit prefix length (a uint), then the data: '{key}' does not (Ipv4LpmKey and Ipv6LpmKey do).", null);
+            return;
+        }
+
+        if (ordered[1].Value.Offset != 4)
+            diagnostics.Error(DiagnosticCodes.UnsupportedType,
+                $"the data of the key of LPM trie '{type.FullName}.{field.Name}' is at byte {ordered[1].Value.Offset}, and the kernel looks for it at byte 4: pack the key, [StructLayout(LayoutKind.Sequential, Pack = 1)].", null);
     }
 
     private static ProgramInfo? ProgramOf(ClrMethod method)

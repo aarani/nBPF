@@ -124,6 +124,28 @@ public sealed class LruPerCpuHashMap<TKey, TValue>
 }
 
 /// <summary>
+/// A longest-prefix-match trie (<c>BPF_MAP_TYPE_LPM_TRIE</c>, Linux 4.11): the keys are prefixes, and <see cref="Lookup"/> of an address finds the entry of the longest prefix that
+/// contains it, which is what a routing table or an allow list of networks does. <typeparamref name="TKey"/> is the kernel's <c>struct bpf_lpm_trie_key</c>: a 32-bit prefix length
+/// as its first field, then the data, with no padding between them (<c>[StructLayout(LayoutKind.Sequential, Pack = 1)]</c>), like <see cref="Ipv4LpmKey"/> and <see cref="Ipv6LpmKey"/>.
+/// Declared like <see cref="HashMap{TKey,TValue}"/>; the object asks for <c>BPF_F_NO_PREALLOC</c>, which the kernel requires of a trie.
+/// </summary>
+public sealed class LpmTrieMap<TKey, TValue>
+    where TKey : unmanaged
+    where TValue : unmanaged
+{
+    private LpmTrieMap() { }
+
+    /// <summary>The value of the longest prefix in the map that matches the first <c>PrefixLength</c> bits of the key's data, or a missing one when none does. The key is taken by reference (<c>in</c>): it has more than a register's worth of bytes.</summary>
+    public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
+
+    /// <summary>Stores <paramref name="value"/> for exactly the prefix <paramref name="key"/> names.</summary>
+    public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+
+    /// <summary>Removes exactly the prefix <paramref name="key"/> names.</summary>
+    public void Delete(in TKey key) => throw KernelOnly.Exception();
+}
+
+/// <summary>
 /// A program array (<c>BPF_MAP_TYPE_PROG_ARRAY</c>): slots that hold programs, filled in by the host after
 /// load. Declared like <see cref="ArrayMap{TKey,TValue}"/>, with a size and no initializer:
 /// <c>[MaxEntries(4)] static ProgramArray next;</c>. <see cref="TailCall"/> jumps to the program in a slot.

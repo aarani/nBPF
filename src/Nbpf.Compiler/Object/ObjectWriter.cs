@@ -17,6 +17,11 @@ namespace Nbpf.Compiler.Object;
 public static class ObjectWriter
 {
     private const int MapDefinitionSize = 32; // four pointers, as in a libbpf map struct
+
+    /// <summary>A map's definition: four pointers (type, key, value, max_entries), and a fifth, map_flags, for the maps that need creation flags.</summary>
+    private static int DefinitionSize(MapInfo map) => map.Kind == MapKind.LpmTrie ? MapDefinitionSize + 8 : MapDefinitionSize;
+
+    private static int DefinitionOffset(IReadOnlyList<MapInfo> maps, int index) => maps.Take(index).Sum(DefinitionSize);
     private const int MapTypeHash = 1, MapTypeArray = 2, MapTypeProgArray = 3, MapTypeRingBuf = 27;
 
     /// <summary>Writes the object, or returns null with the reason in <paramref name="diagnostics"/>.</summary>
@@ -104,11 +109,11 @@ public static class ObjectWriter
         var mapSymbols = new Dictionary<MapInfo, ElfSym>();
         if (obj.Maps.Count > 0)
         {
-            var maps = new ElfSection(".maps", ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfWrite, 8, new byte[obj.Maps.Count * MapDefinitionSize]);
+            var maps = new ElfSection(".maps", ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfWrite, 8, new byte[obj.Maps.Sum(DefinitionSize)]);
             var index = elf.Add(maps);
             for (var i = 0; i < obj.Maps.Count; i++)
             {
-                mapSymbols[obj.Maps[i]] = elf.AddSymbol(new ElfSym(obj.Maps[i].Name, ElfSymbolKind.Object, true, index, (ulong)(i * MapDefinitionSize), MapDefinitionSize));
+                mapSymbols[obj.Maps[i]] = elf.AddSymbol(new ElfSym(obj.Maps[i].Name, ElfSymbolKind.Object, true, index, (ulong)DefinitionOffset(obj.Maps, i), (ulong)DefinitionSize(obj.Maps[i])));
             }
         }
 
@@ -211,11 +216,14 @@ public static class ObjectWriter
                     new BtfMemberSpec("value", btf.Pointer(types.For(map.Value)), 128),
                     new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 192),
                 ];
-            var definition = btf.Struct("", MapDefinitionSize, members);
-            variables.Add(new BtfSectionVar(btf.Var(map.Name, definition, global: true), i * MapDefinitionSize, MapDefinitionSize));
+            if (map.Kind == MapKind.LpmTrie)
+                // BPF_F_NO_PREALLOC (1): the kernel refuses a trie created without it.
+                members = [.. members, new BtfMemberSpec("map_flags", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, 1)), 256)];
+            var definition = btf.Struct("", DefinitionSize(map), members);
+            variables.Add(new BtfSectionVar(btf.Var(map.Name, definition, global: true), DefinitionOffset(obj.Maps, i), DefinitionSize(map)));
         }
 
-        btf.Datasec(".maps", obj.Maps.Count * MapDefinitionSize, variables);
+        btf.Datasec(".maps", obj.Maps.Sum(DefinitionSize), variables);
     }
 
     private static void DescribeGlobals(BtfBuilder btf, BtfTypes types, List<(GlobalInfo Global, string Section, int Offset, int Size)> placed)
