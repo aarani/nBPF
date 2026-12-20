@@ -201,7 +201,7 @@ public class CgroupHookTests
             // back on a denial, but 5.4 leaves it with the denied socket until that
             // socket closes, which is why the socket above is closed first.
             using var outside = UdpSocket();
-            outside.Bind(Loopback(PostBindDenied));
+            FixedPort.Bind(outside, Loopback(PostBindDenied));
         }
 
         Assert.Equal(1ul, Hits(obj, 1));
@@ -224,11 +224,11 @@ public class CgroupHookTests
             Assert.Equal(1ul, Hits(obj, 2));
 
             using var outside = UdpSocket();
-            outside.Bind(Loopback(BindDenied));
+            FixedPort.Bind(outside, Loopback(BindDenied));
         }
 
         // Detached: the cgroup's socket may bind it (the outside one has let go).
-        inside.Bind(Loopback(BindDenied));
+        FixedPort.Bind(inside, Loopback(BindDenied));
         Assert.Equal(1ul, Hits(obj, 2));
     }
 
@@ -326,7 +326,7 @@ public class CgroupHookTests
         using var cgroup = TestCgroup.Create();
         using var obj = BpfObject.Load(HooksObject);
         using var sender = UdpSocket();
-        sender.Bind(Loopback(RecvmsgFrom));
+        FixedPort.Bind(sender, Loopback(RecvmsgFrom));
         using var inside = cgroup.Inside(() => Receiver(Loopback(0)));
         using var outside = Receiver(Loopback(0));
 
@@ -417,7 +417,7 @@ public class CgroupHookTests
     {
         var socket = UdpSocket(at.AddressFamily);
         socket.ReceiveTimeout = (int)Timeout.TotalMilliseconds;
-        socket.Bind(at);
+        FixedPort.Bind(socket, at);
         return socket;
     }
 
