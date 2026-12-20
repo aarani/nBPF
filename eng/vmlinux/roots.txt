@@ -4,3 +4,5 @@ task_struct
 # embedded in task_struct (se), and in sched_entity (load): the kernel test follows task.Se.Load.Weight
 sched_entity
 load_weight
+# embedded in task_struct (vtime): its state is an enum, read by the kernel test where the running kernel has the member
+vtime

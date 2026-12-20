@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Nbpf.Btf;
 using Nbpf.Core;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
@@ -17,10 +18,28 @@ public class KernelTaskPidTests
     [DllImport("libc")]
     private static extern int getpgid(int pid);
 
+    /// <summary>The first 8 bytes of this thread's comm, as a little-endian number: what the program reads through <c>task.Comm(i)</c>.</summary>
+    private static long ThreadComm()
+    {
+        var bytes = File.ReadAllBytes("/proc/thread-self/comm");
+        var name = bytes.TakeWhile(b => b != (byte)'\n').Take(8).ToArray();
+        var word = new byte[8];
+        name.CopyTo(word, 0);
+        return BitConverter.ToInt64(word);
+    }
+
+    /// <summary>Whether the running kernel has <c>task_struct.vtime</c> (a kernel built without virtual CPU accounting has not).</summary>
+    private static bool KernelHasVtime() =>
+        KernelBtf.TryLoadVmlinux(out var btf)
+        && btf.Types.OfType<IBtfStruct>().Any(t => t.Name == "task_struct" && t.Members.Any(m => m.Name == "vtime"));
+
     [KernelFact(ProgType = BpfProgType.Tracepoint, Tracefs = true)]
     public void The_fields_read_through_the_task_agree_with_the_kernels_own_pid_and_tgid()
     {
-        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("TaskPid"));
+        var hasVtime = KernelHasVtime();
+        using var obj = BpfObject.Load(
+            ObjectWriterTests.WriteObject("TaskPid"),
+            new BpfLoadOptions { Constants = new Dictionary<string, long> { ["EnumCheck"] = hasVtime ? 1 : 0, ["ExpectedComm"] = ThreadComm() } });
         Assert.Equal("tracepoint/syscalls/sys_enter_getpgid", obj.Programs["Run"].SectionName);
         using var attachment = obj.Programs["Run"].AttachTracepoint();
 
@@ -33,6 +52,8 @@ public class KernelTaskPidTests
         var agreed = counts[1u];
         var led = counts[2u];
         var weighed = counts[3u];
+        var inEnumRange = counts[4u];
+        var named = counts[5u];
 
         // Any process's call counts, so there may be more than ours; every one of them has to agree.
         Assert.True(calls >= Calls, $"expected at least {Calls} calls, saw {calls}");
@@ -44,5 +65,13 @@ public class KernelTaskPidTests
         // Two embedded structures in a row (task.Se.Load): their addresses are only arithmetic, relocated, and the weight is read at the end.
         // A normal thread and its group's leader weigh the same, and a wrong address would not read the same non-zero value twice.
         Assert.Equal(calls, weighed);
+
+        // An enum field: where the kernel has the member, every value is one of the enum's; where it has not, the check was off and nothing was counted,
+        // and the object loaded all the same, so the kernel accepted the enum-typed member in its BTF.
+        Assert.Equal(hasVtime ? calls : 0ul, inEnumRange);
+
+        // An array read one element at a time: the first 8 bytes of this thread's comm, which the host read from /proc, are what the program read through the
+        // relocated array. Other processes' calls have other names, so this is a lower bound on the calls, and our own five must all be in it.
+        Assert.True(named >= Calls, $"expected at least {Calls} calls from a thread named like this one, saw {named}");
     }
 }

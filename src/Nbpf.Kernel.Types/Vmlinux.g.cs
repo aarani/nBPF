@@ -284,6 +284,9 @@ public static partial class Vmlinux
     /// <summary><c>struct seccomp</c>.</summary>
     public struct Seccomp;
 
+    /// <summary><c>struct seqcount</c>.</summary>
+    public struct Seqcount;
+
     /// <summary><c>struct seqcount_spinlock</c>.</summary>
     public struct SeqcountSpinlock;
 
@@ -562,9 +565,6 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.vtime</c>, an embedded <c>vtime</c>: the address of the member, at byte 1496 of the pinned kernel.</summary>
         [KernelFieldAddress("task_struct", "vtime", 1496, "vtime")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.Vtime> Vtime => throw KernelOnly.Exception();
-        /// <summary><c>task_struct.counter</c>, a 4-byte signed integer, at byte 1544 of the pinned kernel.</summary>
-        [KernelField("task_struct", "counter", 1544)]
-        public int Counter => throw KernelOnly.Exception();
         /// <summary><c>task_struct.nvcsw</c>, a 8-byte integer, at byte 1552 of the pinned kernel.</summary>
         [KernelField("task_struct", "nvcsw", 1552)]
         public ulong Nvcsw => throw KernelOnly.Exception();
@@ -601,6 +601,9 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.cached_requested_key</c>, a pointer to <c>key</c>, at byte 1760 of the pinned kernel.</summary>
         [KernelField("task_struct", "cached_requested_key", 1760, Pointee = "key")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.Key> CachedRequestedKey => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.comm</c>, an array of 16 1-byte integers, read one element at a time, at byte 1768 of the pinned kernel.</summary>
+        [KernelFieldArray("task_struct", "comm", 1768, 16)]
+        public byte Comm(int index) => throw KernelOnly.Exception();
         /// <summary><c>task_struct.nameidata</c>, a pointer to <c>nameidata</c>, at byte 1784 of the pinned kernel.</summary>
         [KernelField("task_struct", "nameidata", 1784, Pointee = "nameidata")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.Nameidata> Nameidata => throw KernelOnly.Exception();
@@ -646,9 +649,6 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.audit_context</c>, a pointer to <c>audit_context</c>, at byte 1944 of the pinned kernel.</summary>
         [KernelField("task_struct", "audit_context", 1944, Pointee = "audit_context")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.AuditContext> AuditContext => throw KernelOnly.Exception();
-        /// <summary><c>task_struct.val</c>, a 4-byte integer, at byte 1952 of the pinned kernel.</summary>
-        [KernelField("task_struct", "val", 1952)]
-        public uint Val => throw KernelOnly.Exception();
         /// <summary><c>task_struct.sessionid</c>, a 4-byte integer, at byte 1956 of the pinned kernel.</summary>
         [KernelField("task_struct", "sessionid", 1956)]
         public uint Sessionid => throw KernelOnly.Exception();
@@ -751,6 +751,9 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.futex_state</c>, a 4-byte integer, at byte 2304 of the pinned kernel.</summary>
         [KernelField("task_struct", "futex_state", 2304)]
         public uint FutexState => throw KernelOnly.Exception();
+        /// <summary><c>task_struct.perf_recursion</c>, an array of 4 1-byte integers, read one element at a time, at byte 2308 of the pinned kernel.</summary>
+        [KernelFieldArray("task_struct", "perf_recursion", 2308, 4)]
+        public byte PerfRecursion(int index) => throw KernelOnly.Exception();
         /// <summary><c>task_struct.perf_event_ctxp</c>, a pointer to <c>perf_event_context</c>, at byte 2312 of the pinned kernel.</summary>
         [KernelField("task_struct", "perf_event_ctxp", 2312, Pointee = "perf_event_context")]
         public KPtr<global::Nbpf.Kernel.Vmlinux.PerfEventContext> PerfEventCtxp => throw KernelOnly.Exception();
@@ -844,12 +847,6 @@ public static partial class Vmlinux
         /// <summary><c>task_struct.ftrace_sleeptime</c>, a 8-byte integer, at byte 2544 of the pinned kernel.</summary>
         [KernelField("task_struct", "ftrace_sleeptime", 2544)]
         public ulong FtraceSleeptime => throw KernelOnly.Exception();
-        /// <summary><c>task_struct.counter</c>, a 4-byte signed integer, at byte 2552 of the pinned kernel.</summary>
-        [KernelField("task_struct", "counter", 2552)]
-        public int Counter_2 => throw KernelOnly.Exception();
-        /// <summary><c>task_struct.counter</c>, a 4-byte signed integer, at byte 2556 of the pinned kernel.</summary>
-        [KernelField("task_struct", "counter", 2556)]
-        public int Counter_3 => throw KernelOnly.Exception();
         /// <summary><c>task_struct.trace_recursion</c>, a 8-byte integer, at byte 2560 of the pinned kernel.</summary>
         [KernelField("task_struct", "trace_recursion", 2560)]
         public ulong TraceRecursion => throw KernelOnly.Exception();
@@ -935,6 +932,31 @@ public static partial class Vmlinux
 
     /// <summary><c>struct vtime</c>.</summary>
     public struct Vtime;
+
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.Vtime> value)
+    {
+        /// <summary><c>vtime.seqcount</c>, an embedded <c>seqcount</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
+        [KernelFieldAddress("vtime", "seqcount", 0, "seqcount")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Seqcount> Seqcount => throw KernelOnly.Exception();
+        /// <summary><c>vtime.starttime</c>, a 8-byte integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("vtime", "starttime", 8)]
+        public ulong Starttime => throw KernelOnly.Exception();
+        /// <summary><c>vtime.state</c>, an <c>enum vtime_state</c> (4 bytes), at byte 16 of the pinned kernel.</summary>
+        [KernelField("vtime", "state", 16, Enum = "vtime_state")]
+        public uint State => throw KernelOnly.Exception();
+        /// <summary><c>vtime.cpu</c>, a 4-byte integer, at byte 20 of the pinned kernel.</summary>
+        [KernelField("vtime", "cpu", 20)]
+        public uint Cpu => throw KernelOnly.Exception();
+        /// <summary><c>vtime.utime</c>, a 8-byte integer, at byte 24 of the pinned kernel.</summary>
+        [KernelField("vtime", "utime", 24)]
+        public ulong Utime => throw KernelOnly.Exception();
+        /// <summary><c>vtime.stime</c>, a 8-byte integer, at byte 32 of the pinned kernel.</summary>
+        [KernelField("vtime", "stime", 32)]
+        public ulong Stime => throw KernelOnly.Exception();
+        /// <summary><c>vtime.gtime</c>, a 8-byte integer, at byte 40 of the pinned kernel.</summary>
+        [KernelField("vtime", "gtime", 40)]
+        public ulong Gtime => throw KernelOnly.Exception();
+    }
 
     /// <summary><c>struct wake_q_node</c>.</summary>
     public struct WakeQNode;

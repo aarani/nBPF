@@ -63,6 +63,27 @@ public sealed class KernelFieldAddressAttribute(string structName, string member
 }
 
 /// <summary>
+/// Marks an accessor for an array member of a kernel structure (<c>char comm[16]</c>): a method that takes the index and reads that element,
+/// <c>task.Comm(0)</c>. The element type is the method's return type, the array starts at <see cref="Offset"/> (corrected by the same CO-RE
+/// relocation as a field), and an index outside the array reads what lies next to it, as in C: a probe read cannot fault.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class KernelFieldArrayAttribute(string structName, string member, int offset, int length) : Attribute
+{
+    /// <summary>The kernel's name for the containing structure.</summary>
+    public string Struct { get; } = structName;
+
+    /// <summary>The kernel's name for the member.</summary>
+    public string Member { get; } = member;
+
+    /// <summary>The byte offset of the array in the pinned kernel.</summary>
+    public int Offset { get; } = offset;
+
+    /// <summary>The number of elements in the pinned kernel.</summary>
+    public int Length { get; } = length;
+}
+
+/// <summary>
 /// The context of a tracepoint program: <c>R1</c>, a pointer to the tracepoint's arguments. Nothing reads
 /// it yet; programs get at kernel data through <see cref="Bpf.CurrentTask"/>.
 /// </summary>

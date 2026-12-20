@@ -261,6 +261,7 @@ public static class ObjectWriter
                 _ => Empty(r.Field.Other!),
             }),
             KernelFieldKind.Enum => btf.Enum(r.Field.Other!, r.Size),
+            KernelFieldKind.Array => btf.Array(KernelScalar(btf, r.Size, r.Signed), btf.Int("__ARRAY_SIZE_TYPE__", 4, false), r.Field.Length),
             KernelFieldKind.Address => Empty(r.Field.Other!),
             _ => KernelScalar(btf, r.Size, r.Signed),
         };
@@ -269,7 +270,7 @@ public static class ObjectWriter
         {
             var members = group.GroupBy(r => r.Field.Member).Select(g => g.First()).OrderBy(r => r.Field.Offset).ToList();
             var specs = members.Select(r => new BtfMemberSpec(r.Field.Member, MemberType(r), r.Field.Offset * 8)).ToList();
-            var size = members.Max(r => r.Field.Offset + r.Size);
+            var size = members.Max(r => r.Field.Offset + r.Size * Math.Max(1, r.Field.Length));
             var id = btf.Struct(group.Key, size, specs);
             result[group.Key] = (id, members.Select((r, i) => (r.Field.Member, i)).ToDictionary(p => p.Member, p => p.i));
         }

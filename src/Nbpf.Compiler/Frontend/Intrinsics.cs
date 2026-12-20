@@ -90,7 +90,7 @@ internal sealed partial class FunctionBuilder
         result = null;
         if (KernelFields.Find(method) is { } field)
         {
-            result = Entry.Of(EmitKernelFieldRead(method, args[0], field));
+            result = Entry.Of(EmitKernelFieldRead(method, args, field));
             return true;
         }
 
@@ -254,9 +254,9 @@ internal sealed partial class FunctionBuilder
     /// <c>bpf_probe_read_kernel</c> into a stack slot (which fails to zero, never to a fault), and loaded from
     /// there. The relocation is on the instruction that adds the offset.
     /// </summary>
-    private IrInst EmitKernelFieldRead(MethodRef method, Entry receiver, KernelFieldInfo field)
+    private IrInst EmitKernelFieldRead(MethodRef method, Entry[] args, KernelFieldInfo field)
     {
-        var pointer = PopLike(receiver);
+        var pointer = PopLike(args[0]);
         if (field.Kind == KernelFieldKind.Address)
         {
             // An embedded structure: the member's address, no read. The same relocated add.
@@ -269,7 +269,16 @@ internal sealed partial class FunctionBuilder
         var type = method.Signature.ReturnType;
         MemType mem;
         IrShape shape;
-        if (field.Kind == KernelFieldKind.Pointer)
+        IrInst? index = null;
+        if (field.Kind == KernelFieldKind.Array)
+        {
+            if (args.Length != 2)
+                throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel array {field.Struct}.{field.Member} is read one element at a time: {field.Member}(index).");
+            mem = MemOf(type, out shape)
+                ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel array {field.Struct}.{field.Member} has elements of type '{type}', which cannot be read yet.");
+            index = PopLike(args[1]);
+        }
+        else if (field.Kind == KernelFieldKind.Pointer)
         {
             // The pointer itself is read: eight bytes, kept as a pointer.
             (mem, shape) = (MemType.U64, IrShape.Ptr);
@@ -287,7 +296,19 @@ internal sealed partial class FunctionBuilder
         var address = Emit(Op.KernelFieldAddr, IrShape.Ptr, pointer);
         address.Imm = field.Offset;
         address.Aux = new KernelFieldRead(field, size, mem is MemType.S8 or MemType.S16 or MemType.S32);
-        var read = Emit(Op.CallHelper, IrShape.Void, StackAddr(slot, 0), Const(IrShape.I32, size), address);
+        var source = address;
+        if (index is not null)
+        {
+            // The element: the relocated start of the array plus index * element size.
+            var wide = Convert(ConvKind.SExt64, IrShape.I64, index);
+            var scaled = size == 1 ? wide : Emit(Op.Binary, IrShape.I64, wide, Const(IrShape.I64, size));
+            if (size != 1)
+                scaled.Sub = (int)BinOp.Mul;
+            source = Emit(Op.Binary, IrShape.Ptr, address, scaled);
+            source.Sub = (int)BinOp.Add;
+        }
+
+        var read = Emit(Op.CallHelper, IrShape.Void, StackAddr(slot, 0), Const(IrShape.I32, size), source);
         read.Aux = "bpf_probe_read_kernel";
         return Load(StackAddr(slot, 0), mem, shape, 0);
     }

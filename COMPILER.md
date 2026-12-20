@@ -996,11 +996,15 @@ Still to do, as work lands:
     no program writes a magic number.
   - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one.
   - **Kernel-internal types and kfuncs:** the generator exists (`eng/gen-vmlinux.cs`, input `eng/vmlinux/*.btf.gz`, roots in
-    `eng/vmlinux/roots.txt`, output `src/Nbpf.Kernel.Types/Vmlinux.g.cs`, its own assembly) and generates `task_struct` today: scalar integer fields,
-    pointers to structures (`task.GroupLeader`, a `KPtr`) and embedded structures (the member's address), anonymous unions flattened.
-    **Not generated yet:** bit-fields, arrays, enums, floats and pointers to anything but a structure (on `task_struct`: 17, 7, 0, 0
-    and 8); a hand-written part is `Vmlinux.CurrentTask()`. The shipping form is still open after measuring (DESIGN.md §6.3). kfuncs
-    come from the kernel BTF's `bpf_kfunc` tags and are not started.
+    `eng/vmlinux/roots.txt`, output `src/Nbpf.Kernel.Types/Vmlinux.g.cs`, its own assembly) and generates `task_struct` and the structures it
+    embeds today: integers, enums (the integer type, with the enum named in the attribute so the object's BTF describes the member as an enum),
+    pointers to structures, to void and to integers (`task.GroupLeader` is a `KPtr`), embedded structures (the member's address), and integer
+    arrays read one element at a time (`task.Comm(0)`). Anonymous members with no name are flattened into the parent.
+    **Not generated yet:** bit-fields (they need the `LSHIFT`/`RSHIFT` relocation kinds), arrays of anything but integers, 64-bit and unnamed
+    enums, floats, named members of an unnamed struct type (`struct { ... } nanosleep;`: nothing sound can name them), and pointers to pointers
+    or functions. The pinned BTF is **arm64** (the local Apple-container kernel), so a field that exists only on arm64 (`thread_struct.fp_type`) has a
+    relocation that is poisoned on an x86 kernel, harmless unless the program reaches it; a field that exists only on x86 is not generated at
+    all. The shipping form is still open after measuring (DESIGN.md §6.3). kfuncs come from the kernel BTF's `bpf_kfunc` tags and are not started.
   - **Docs:** the generated accessors have XML docs built from names and offsets only, because BTF carries no comments. Descriptions
     from the kernel's source (kernel-doc) are not extracted; they would need a struct-to-header mapping BTF does not have.
   - **License (decided):** the repository is GPL-2.0-only, the kernel's own license, so kernel-derived files (the generated types, the pinned

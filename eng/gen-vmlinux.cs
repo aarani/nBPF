@@ -17,8 +17,10 @@
 // A pointer to void or to an integer (`char *`) is a `KPtr<Vmlinux.Void>`: an address to compare with null or pass on, which
 // cannot be followed. An enum is its integer type, and the attribute names the enum so the object can describe the member as one.
 //
-// Not generated, and counted in the report: bit-fields, arrays, 64-bit enums, floats, and pointers to anything else (pointers to
-// pointers, to functions). Anonymous structures and unions are flattened into their parent, at the right offset.
+// An array of integers is a method that takes the index (`task.Comm(0)`).
+//
+// Not generated, and counted in the report: bit-fields, arrays of anything but integers, 64-bit enums, floats, named members of
+// an unnamed struct type, and pointers to anything else (pointers to pointers, to functions). Anonymous structures and unions are flattened into their parent, at the right offset.
 #:project ../src/Nbpf.Btf/Nbpf.Btf.csproj
 #:property PublishAot=false
 #:property TreatWarningsAsErrors=false
@@ -135,26 +137,30 @@ foreach (var name in markers)
             property = $"{property}_{n}";
         }
 
-        var target = accessor.Other is "void" or "int" ? "Void" : accessor.Other is null ? "" : typeNames[accessor.Other];
-        var returns = accessor.Kind == AccessorKind.Scalar ? accessor.CsType : $"KPtr<global::Nbpf.Kernel.Vmlinux.{target}>";
+        var target = accessor.Kind == AccessorKind.Scalar || accessor.Other is null ? "" : accessor.Other is "void" or "int" ? "Void" : typeNames[accessor.Other];
+        var returns = accessor.Kind is AccessorKind.Scalar or AccessorKind.Array ? accessor.CsType : $"KPtr<global::Nbpf.Kernel.Vmlinux.{target}>";
         var attribute = accessor.Kind switch
         {
             AccessorKind.Scalar when accessor.Other is { } enumName => $"[KernelField(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, Enum = \"{enumName}\")]",
             AccessorKind.Scalar => $"[KernelField(\"{name}\", \"{accessor.Member}\", {accessor.Offset})]",
             AccessorKind.Pointer => $"[KernelField(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, Pointee = \"{accessor.Other}\")]",
+            AccessorKind.Array => $"[KernelFieldArray(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, {accessor.Length})]",
             _ => $"[KernelFieldAddress(\"{name}\", \"{accessor.Member}\", {accessor.Offset}, \"{accessor.Other}\")]",
         };
         var what = accessor.Kind switch
         {
             AccessorKind.Scalar when accessor.Other is { } enumName => $"an <c>enum {enumName}</c> ({accessor.Size} bytes)",
             AccessorKind.Scalar => $"a {accessor.Size}-byte {(accessor.Signed ? "signed " : "")}integer",
+            AccessorKind.Array => $"an array of {accessor.Length} {accessor.Size}-byte {(accessor.Signed ? "signed " : "")}integers, read one element at a time",
             AccessorKind.Pointer when accessor.Other is "void" or "int" => "a pointer to void or to an integer",
             AccessorKind.Pointer => $"a pointer to <c>{accessor.Other}</c>",
             _ => $"an embedded <c>{accessor.Other}</c>: the address of the member",
         };
         text.AppendLine($"        /// <summary><c>{name}.{accessor.Member}</c>, {what}, at byte {accessor.Offset} of the pinned kernel.</summary>");
         text.AppendLine($"        {attribute}");
-        text.AppendLine($"        public {returns} {property} => throw KernelOnly.Exception();");
+        text.AppendLine(accessor.Kind == AccessorKind.Array
+            ? $"        public {returns} {property}(int index) => throw KernelOnly.Exception();"
+            : $"        public {returns} {property} => throw KernelOnly.Exception();");
         emitted++;
     }
 
@@ -191,12 +197,16 @@ void Collect(IBtfType owner, long baseBits, List<Accessor> into, string ownerNam
 
         if (member.BitfieldSize != 0) { Skip("bit-fields"); continue; }
 
-        // An anonymous structure or union: its members belong to the parent, at their offset in the parent.
-        if (type is { Kind: BtfKind.Struct or BtfKind.Union } && string.IsNullOrEmpty(type.Name))
+        // An anonymous structure or union with no member name (C11): its members belong to the parent, at their offset in the parent.
+        if (type is { Kind: BtfKind.Struct or BtfKind.Union } && string.IsNullOrEmpty(type.Name) && string.IsNullOrEmpty(name))
         {
             Collect(type, bits, into, ownerName);
             continue;
         }
+
+        // A named member whose type has no name (`struct { ... } nanosleep;`): the member is real, its type cannot be named, and a CO-RE
+        // relocation could not find a flattened field in the kernel's struct, so there is nothing sound to generate.
+        if (type is { Kind: BtfKind.Struct or BtfKind.Union } && string.IsNullOrEmpty(type.Name)) { Skip("named members of an unnamed struct or union type"); continue; }
 
         if (string.IsNullOrEmpty(name)) { Skip("unnamed members"); continue; }
         if (bits % 8 != 0) { Skip("members not on a byte boundary"); continue; }
@@ -237,8 +247,11 @@ void Collect(IBtfType owner, long baseBits, List<Accessor> into, string ownerNam
             case { Kind: BtfKind.Enum or BtfKind.Enum64 }:
                 Skip("enums with no name, or 64-bit ones");
                 break;
+            case IBtfArray array when array.Length > 0 && Strip(array.ElementType) is IBtfInt { SizeBytes: 1 or 2 or 4 or 8 } element:
+                into.Add(new Accessor(name, offset, AccessorKind.Array, element.SizeBytes, element.IsSigned, CsType(element), null, (int)array.Length));
+                break;
             case { Kind: BtfKind.Array }:
-                Skip("arrays");
+                Skip("arrays of anything but integers, and zero-length ones");
                 break;
             default:
                 Skip("other types (floats, odd integer sizes, function types)");
@@ -323,6 +336,6 @@ static int Fail(string message)
     return 1;
 }
 
-enum AccessorKind { Scalar, Pointer, Address }
+enum AccessorKind { Scalar, Pointer, Address, Array }
 
-record Accessor(string Member, int Offset, AccessorKind Kind, int Size, bool Signed, string CsType, string? Other);
+record Accessor(string Member, int Offset, AccessorKind Kind, int Size, bool Signed, string CsType, string? Other, int Length = 0);

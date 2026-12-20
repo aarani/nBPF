@@ -714,7 +714,7 @@ becomes `KPtr<TaskStruct>`, materialized only if separately referenced). That fa
 completion for fields the program has not yet used, so it is the second choice.
 
 **Measured.** `eng/gen-vmlinux.cs --all` on the pinned BTF (Linux 6.18.64 built with this repository's own minimal config, 7,515
-structures and unions) gives 39,278 accessors: 11.3 MiB of C#, which compiles to an 8.6 MiB assembly in about 2.5 minutes. `task_struct`
+structures and unions) gives about 39,000 accessors: 11.7 MiB of C# (11.3 MiB and 39,278 accessors before enums and void pointers were generated, which is when it was compiled: an 8.6 MiB assembly in about 2.5 minutes). `task_struct`
 alone is 189 accessors, 60 KiB of source and a 46 KiB assembly, so the cost is about 220 bytes of assembly per accessor and grows
 with the kernel: a distro kernel's BTF has several times the types, and I have not generated one. Two things follow. One assembly of
 everything is tens of MiB. And BTF names no source file or subsystem, so "split by subsystem" has nothing to split on except guesses
