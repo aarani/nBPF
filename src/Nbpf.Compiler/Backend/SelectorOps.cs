@@ -1,4 +1,5 @@
 using Nbpf.Compiler.Frontend;
+using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.Ir;
 
 namespace Nbpf.Compiler.Backend;
@@ -6,16 +7,6 @@ namespace Nbpf.Compiler.Backend;
 internal sealed partial class Selector
 {
     private const int MaxPacketOffset = 0xFFFF;
-
-    /// <summary>Helper ids for the helpers the surface declares so far; milestone M7 generates the full table.</summary>
-    private static readonly Dictionary<string, int> HelperIds = new()
-    {
-        ["bpf_map_lookup_elem"] = 1,
-        ["bpf_map_update_elem"] = 2,
-        ["bpf_map_delete_elem"] = 3,
-        ["bpf_ktime_get_ns"] = 5,
-        ["bpf_get_current_pid_tgid"] = 14,
-    };
 
     private void Select(IrInst inst, IrBlock block)
     {
@@ -605,13 +596,13 @@ internal sealed partial class Selector
     private void SelectHelperCall(IrInst inst)
     {
         var name = (string)inst.Aux!;
-        if (!HelperIds.TryGetValue(name, out var id))
+        if (HelperTable.FindByKernelName(name) is not { } helper)
         {
-            Fail(DiagnosticCodes.UnknownHelper, $"the compiler does not know the helper '{name}' yet; the full helper table arrives with milestone M7.");
+            Fail(DiagnosticCodes.UnknownHelper, $"'{name}' is not a helper in the kernel's table (ids 1 to {HelperTable.All.Length}).");
             return;
         }
 
-        var call = new MInst { Kind = MKind.Call, HelperId = id };
+        var call = new MInst { Kind = MKind.Call, HelperId = helper.Id };
         foreach (var argument in inst.Operands)
             call.Args.AddRange(ArgsFor(argument));
         Add(call);

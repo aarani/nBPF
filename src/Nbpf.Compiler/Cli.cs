@@ -1,3 +1,4 @@
+using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.Backend;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.IL;
@@ -13,16 +14,18 @@ internal static class Cli
         usage: nbpf-compiler <command> [options]
 
         commands:
-          ir <assembly> [--ref <dir>]... [--type <text>] [--method <text>]
+          ir <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--target-kernel <x.y>]
               Compile every [BpfObject] class in the assembly to IR and print it, with the
               pointer kind of every pointer. Errors are reported as file(line,col): error
               NBPFnnnn: message, and the exit code is 1 if there were any.
-          asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines]
+          asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines] [--target-kernel <x.y>]
               Compile every [BpfObject] class all the way to BPF instructions and print them in
               llvm-objdump style, with --lines the C# line of each. Errors as for ir.
-          obj <assembly> [--out <dir>] [--ref <dir>]... [--type <text>]
+          obj <assembly> [--out <dir>] [--ref <dir>]... [--type <text>] [--target-kernel <x.y>]
               Compile every [BpfObject] class to a BPF object file, <Type>.bpf.o in the output directory
               (the current one by default): what a loader such as Nbpf.Core, libbpf or cilium/ebpf opens.
+              --target-kernel is the oldest kernel the object must load on (default 5.15, the floor): a helper
+              that kernel does not have, or does not let the program type call, is a compile error.
           dump <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--no-il]
               Print the assembly's types, members and attributes, and each method's IL
               with its source lines. Referenced assemblies are looked for next to the
@@ -112,11 +115,17 @@ internal static class Cli
         string? methodFilter = null;
         var references = new List<string>();
         var withLines = false;
+        var options = CompilerOptions.Default;
 
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
             {
+                case "--target-kernel":
+                    if (i + 1 >= args.Length || !KernelVersion.TryParse(args[++i], out var target))
+                        return Fail(error, "--target-kernel needs a kernel version such as 5.15");
+                    options = new CompilerOptions { TargetKernel = target };
+                    break;
                 case "--ref" or "--type" or "--method":
                     if (i + 1 >= args.Length)
                         return Fail(error, $"{args[i]} needs a value");
@@ -155,7 +164,7 @@ internal static class Cli
             var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
             foreach (var model in ObjectModelReader.Read(loaded, diagnostics, wanted))
             {
-                var module = new IlToIr(model, diagnostics).BuildModule();
+                var module = new IlToIr(model, diagnostics, options).BuildModule();
                 if (assembly)
                 {
                     // Only objects the front end accepted are lowered: its errors are reported as they are.
@@ -195,10 +204,16 @@ internal static class Cli
     {
         string? assemblyPath = null, typeFilter = null, outDirectory = ".";
         var references = new List<string>();
+        var options = CompilerOptions.Default;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
             {
+                case "--target-kernel":
+                    if (i + 1 >= args.Length || !KernelVersion.TryParse(args[++i], out var target))
+                        return Fail(error, "--target-kernel needs a kernel version such as 5.15");
+                    options = new CompilerOptions { TargetKernel = target };
+                    break;
                 case "--ref" or "--type" or "--out":
                     if (i + 1 >= args.Length)
                         return Fail(error, $"{args[i]} needs a value");
@@ -234,7 +249,7 @@ internal static class Cli
             var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
             foreach (var model in ObjectModelReader.Read(loaded, diagnostics, wanted))
             {
-                var module = new IlToIr(model, diagnostics).BuildModule();
+                var module = new IlToIr(model, diagnostics, options).BuildModule();
                 if (diagnostics.HasErrors)
                     continue;
 

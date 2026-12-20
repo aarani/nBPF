@@ -67,4 +67,37 @@ public class IrCommandTests
         Assert.Equal("", output);
         Assert.Equal("", error);
     }
+
+    [Fact]
+    public void The_target_kernel_decides_which_helpers_are_errors()
+    {
+        // KtimeGetTaiNs is Linux 6.1: too new for the default target (5.15), fine for 6.1.
+        var (code, _, error) = Run("ir", NegativePath, "--type", "HelperTooNew");
+        Assert.Equal(1, code);
+        Assert.Contains("error NBPF5001: 'bpf_ktime_get_tai_ns' needs Linux 6.1 or later", error);
+        Assert.Contains("the target kernel is 5.15", error);
+
+        var (laterCode, _, laterError) = Run("ir", NegativePath, "--type", "HelperTooNew", "--target-kernel", "6.1");
+        Assert.Equal(0, laterCode);
+        Assert.Equal("", laterError);
+
+        // Which program types may call a helper is only known for the kernels measured: at 6.8 it is a rule.
+        var (measuredCode, _, measured) = Run("asm", NegativePath, "--type", "HelperUse", "--target-kernel", "6.8");
+        Assert.Equal(1, measuredCode);
+        Assert.Equal(["NBPF5002", "NBPF5003", "NBPF5003"], measured.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => System.Text.RegularExpressions.Regex.Match(l, @"NBPF\d+").Value));
+        Assert.Contains("Raise the target kernel to 6.18", measured);
+    }
+
+    [Theory]
+    [InlineData("ir")]
+    [InlineData("asm")]
+    [InlineData("obj")]
+    public void A_target_kernel_that_is_not_a_version_is_a_usage_error(string command)
+    {
+        var (code, _, error) = Run(command, IlCorpus.FixturesPath, "--target-kernel", "newest");
+        Assert.Equal(2, code);
+        Assert.Contains("--target-kernel needs a kernel version such as 5.15", error);
+
+        Assert.Equal(2, Run(command, IlCorpus.FixturesPath, "--target-kernel").Code);
+    }
 }

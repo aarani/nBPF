@@ -13,6 +13,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Machine/objdump-forms.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- What each recorded kernel lets each program type call (eng/gen-helper-probes.sh). -->
+    <None Include="../../eng/helper-probes/*.txt" LinkBase="HelperProbes" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />

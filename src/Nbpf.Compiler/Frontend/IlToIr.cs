@@ -1,4 +1,5 @@
 using Nbpf.Compiler.Analysis;
+using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
 
@@ -14,11 +15,14 @@ public sealed class IlToIr
     private readonly BpfObjectModel? _object;
     private readonly Dictionary<ClrMethod, IrFunction?> _functions = [];
 
-    public IlToIr(BpfObjectModel? obj, DiagnosticBag diagnostics)
+    public IlToIr(BpfObjectModel? obj, DiagnosticBag diagnostics, CompilerOptions? options = null)
     {
         _object = obj;
         Diagnostics = diagnostics;
+        Options = options ?? CompilerOptions.Default;
     }
+
+    internal CompilerOptions Options { get; }
 
     internal DiagnosticBag Diagnostics { get; }
 
@@ -39,6 +43,7 @@ public sealed class IlToIr
         foreach (var function in module.Functions)
             KindAnalysis.Run(function, Diagnostics);
         StackAccounting.Run(module, Diagnostics);
+        HelperChecker.Run(module, Options.TargetKernel, Diagnostics);
         return module;
     }
 

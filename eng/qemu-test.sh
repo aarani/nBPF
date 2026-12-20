@@ -32,6 +32,8 @@ rm -f "$state/exit" "$state/output.log"
 {
     printf 'export PATH=%q\n' "$PATH"
     printf 'export DOTNET_ROOT=%q\n' "${DOTNET_ROOT:-$(dirname "$(readlink -f "$(command -v dotnet)")")}"
+    # Where eng/gen-helper-probes.sh asks the guest to write the helper probe file.
+    if [ -n "${NBPF_DUMP_HELPER_PROBES:-}" ]; then printf 'export NBPF_DUMP_HELPER_PROBES=%q\n' "$NBPF_DUMP_HELPER_PROBES"; fi
 } > "$state/env"
 {
     printf 'cd %q\n' "$root"

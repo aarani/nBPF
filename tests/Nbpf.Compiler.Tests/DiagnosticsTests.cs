@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Nbpf.Compiler.Frontend;
+using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
 using Xunit;
@@ -22,7 +23,11 @@ public partial class DiagnosticsTests
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse");
+
+    /// <summary>The kernel an object is compiled for, where it is not the default (5.15): the helper rules depend on it.</summary>
+    private static CompilerOptions OptionsFor(string name) =>
+        name == "HelperUse" ? new CompilerOptions { TargetKernel = new KernelVersion(6, 8) } : CompilerOptions.Default;
 
     [Theory]
     [MemberData(nameof(Objects))]
@@ -32,7 +37,7 @@ public partial class DiagnosticsTests
         var assembly = set.Open(NegativePath);
         var diagnostics = new DiagnosticBag();
         var model = ReadOne(assembly, diagnostics, name);
-        var module = new IlToIr(model, diagnostics).BuildModule();
+        var module = new IlToIr(model, diagnostics, OptionsFor(name)).BuildModule();
         if (!diagnostics.HasErrors)
             Backend.BackendCompiler.Compile(module, diagnostics); // only an object the front end accepted is lowered
 
@@ -147,15 +152,17 @@ public partial class DiagnosticsTests
         // The declaration rules have no line to mark; BadDeclarations_report_each_declaration_rule_once covers them.
         // BackendLimit is defensive: no C# program gets past the checker to it (a struct map key is a struct copy),
         // so BackendLimit_is_reported_for_a_map_key_the_backend_cannot_store builds the IR by hand.
+        // UnknownHelper is as defensive: every helper the surface offers is in the table, so
+        // UnknownHelper_is_reported_for_a_helper_that_is_not_in_the_table builds the IR by hand.
         var declarationRules = new[]
         {
             DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal,
-            DiagnosticCodes.BackendLimit,
+            DiagnosticCodes.BackendLimit, DiagnosticCodes.UnknownHelper,
         };
 
         var all = typeof(DiagnosticCodes).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToList();
 
-        Assert.True(all.Count >= 17);
+        Assert.True(all.Count >= 20);
         Assert.Equal(all.Except(declarationRules).Order(), marked.Order());
     }
 
@@ -179,6 +186,22 @@ public partial class DiagnosticsTests
         var error = Assert.Single(diagnostics);
         Assert.Equal(DiagnosticCodes.BackendLimit, error.Code);
         Assert.Contains("1, 2, 4 and 8 byte integer keys", error.Message);
+    }
+
+    [Fact]
+    public void UnknownHelper_is_reported_for_a_helper_that_is_not_in_the_table()
+    {
+        // Take the fixture's IR and make a call to a helper the kernel does not have.
+        var diagnostics = new DiagnosticBag();
+        var model = Assert.Single(ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics, t => t.FullName.EndsWith("HelperCalls", StringComparison.Ordinal)));
+        var function = new IlToIr(model, diagnostics).BuildModule().Functions.Single();
+        Assert.Empty(diagnostics);
+        function.Instructions.First(i => i.Op == Op.CallHelper).Aux = "bpf_no_such_helper";
+
+        Assert.Null(Backend.BackendCompiler.Compile(function, diagnostics));
+        var error = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticCodes.UnknownHelper, error.Code);
+        Assert.Contains("'bpf_no_such_helper' is not a helper in the kernel's table", error.Message);
     }
 
     [Fact]

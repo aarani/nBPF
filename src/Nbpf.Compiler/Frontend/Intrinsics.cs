@@ -1,4 +1,4 @@
-using System.Text;
+using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
 
@@ -185,9 +185,11 @@ internal sealed partial class FunctionBuilder
 
         if (owner.FullName == "Nbpf.Kernel.Bpf")
         {
+            var info = HelperTable.FindByMethodName(method.Name)
+                ?? throw Unsupported(DiagnosticCodes.DisallowedCall, $"'Bpf.{method.Name}' is not a kernel helper: the helper table has no bpf_ function of that name.");
             var cls = TypeClass.Classify(method.Signature.ReturnType);
             var helper = Emit(Op.CallHelper, cls.Kind == ClassKind.Void ? IrShape.Void : cls.Shape, args.Select(PopLike).ToArray());
-            helper.Aux = "bpf_" + Snake(method.Name);
+            helper.Aux = info.KernelName;
             result = cls.Kind == ClassKind.Void ? null : Entry.Of(helper);
             return true;
         }
@@ -204,18 +206,5 @@ internal sealed partial class FunctionBuilder
         var type = method.GenericArguments[0];
         return TypeLayouts.Of(type, out var why)?.Size
             ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{type}' cannot be read from a packet: {why}.");
-    }
-
-    private static string Snake(string pascal)
-    {
-        var text = new StringBuilder();
-        foreach (var c in pascal)
-        {
-            if (char.IsUpper(c) && text.Length > 0)
-                text.Append('_');
-            text.Append(char.ToLowerInvariant(c));
-        }
-
-        return text.ToString();
     }
 }

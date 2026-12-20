@@ -118,6 +118,35 @@ public class KernelProgramTests
         }
     }
 
+    // ------------------------------------------------------------ Helpers
+
+    [KernelFact]
+    public void Helper_calls_return_what_the_kernel_says_in_the_kernel()
+    {
+        using var obj = Load("HelperCalls");
+        var program = obj.Programs["Reads"];
+        var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+
+        // Level 0 is the root of the cgroup hierarchy, which always exists.
+        var packet = new byte[64];
+        Assert.Equal(Drop, program.TestRun(packet));
+
+        var cpu = seen[0u];
+        var mono = seen[1u];
+        var boot = seen[2u];
+        var jiffies = seen[3u];
+        Assert.True(cpu < 1024, $"cpu {cpu:X}: the upper half of a 32-bit result must not leak in");
+        Assert.True(mono > 0 && boot >= mono, $"mono {mono}, boot {boot}: the boot clock runs at least as far as the monotonic one read just before it");
+        Assert.True(jiffies > 0);
+        Assert.True(seen[4u] != 0, "the root cgroup has an id");
+
+        // A level far below any real cgroup has no ancestor: the helper returns 0, so the argument got there.
+        packet[0] = 200;
+        Assert.Equal(Drop, program.TestRun(packet));
+        Assert.Equal(0ul, seen[4u]);
+        Assert.True(seen[1u] >= mono, "time moves forward between runs");
+    }
+
     // ------------------------------------------------------------ Globals
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]

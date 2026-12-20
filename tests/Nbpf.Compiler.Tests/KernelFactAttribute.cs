@@ -13,9 +13,16 @@ public sealed class KernelFactAttribute : FactAttribute
 {
     public BpfProgType ProgType { get; set; } = BpfProgType.Xdp;
 
+    /// <summary>When set, the fact also needs this environment variable (it is a tool, not a check).</summary>
+    public string? EnvironmentVariable { get; set; }
+
     public override string? Skip
     {
-        get => base.Skip ?? KernelRequirement.SkipReason(ProgType);
+        get => base.Skip
+            ?? (EnvironmentVariable is { } name && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))
+                ? $"set {name} to run this"
+                : null)
+            ?? KernelRequirement.SkipReason(ProgType);
         set => base.Skip = value;
     }
 }

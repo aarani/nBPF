@@ -45,4 +45,4 @@ jobs:
       # The C# to BPF compiler's output, loaded into this runner's kernel (the 6.8 leg of
       # COMPILER.md M6; the 5.15 leg is in live-kernels.yml). Uses the checked-in oracles.
       - name: Test compiled programs in the same container
-        run: TEST_PROJECT=tests/Nbpf.Compiler.Tests ./eng/test-linux.sh --filter "FullyQualifiedName~Nbpf.Compiler.Tests.Kernel"
+        run: TEST_PROJECT=tests/Nbpf.Compiler.Tests ./eng/test-linux.sh --filter "FullyQualifiedName~Nbpf.Compiler.Tests.Kernel|FullyQualifiedName~HelperProbeTests"
