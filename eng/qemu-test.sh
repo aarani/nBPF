@@ -11,9 +11,10 @@
 # their results. eng/qemu-init.sh is the guest's PID 1: it mounts what a root
 # filesystem needs, runs the tests, records the exit code and powers off.
 #
-# Build the tests on the host first (dotnet build tests/Nbpf.Core.Tests -c Release):
+# Build the tests on the host first (dotnet build <test project> -c Release):
 # the guest runs them with --no-build and never touches NuGet.
 #
+#   TEST_PROJECT (default tests/Nbpf.Core.Tests): the project to run, built first
 #   QEMU_MEMORY (default 4G), QEMU_TIMEOUT seconds (default 1800)
 set -euo pipefail
 
@@ -34,7 +35,7 @@ rm -f "$state/exit" "$state/output.log"
 } > "$state/env"
 {
     printf 'cd %q\n' "$root"
-    printf 'dotnet test tests/Nbpf.Core.Tests -c Release --no-build -l %q' "console;verbosity=normal"
+    printf 'dotnet test %q -c Release --no-build -l %q' "${TEST_PROJECT:-tests/Nbpf.Core.Tests}" "console;verbosity=normal"
     printf ' %q' "$@"
     printf '\n'
 } > "$state/cmd"

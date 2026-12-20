@@ -1,0 +1,52 @@
+using Nbpf.Core;
+using Nbpf.Core.Native;
+using Xunit;
+
+namespace Nbpf.Compiler.Tests;
+
+/// <summary>
+/// A fact that needs a Linux kernel to load programs into: skipped (not failed) on other systems, without
+/// BPF privileges, or when the kernel lacks the program type. Run these with eng/test-linux.sh, which
+/// takes the test project from TEST_PROJECT.
+/// </summary>
+public sealed class KernelFactAttribute : FactAttribute
+{
+    public BpfProgType ProgType { get; set; } = BpfProgType.Xdp;
+
+    public override string? Skip
+    {
+        get => base.Skip ?? KernelRequirement.SkipReason(ProgType);
+        set => base.Skip = value;
+    }
+}
+
+/// <summary>The <see cref="TheoryAttribute"/> form of <see cref="KernelFactAttribute"/>.</summary>
+public sealed class KernelTheoryAttribute : TheoryAttribute
+{
+    public BpfProgType ProgType { get; set; } = BpfProgType.Xdp;
+
+    public override string? Skip
+    {
+        get => base.Skip ?? KernelRequirement.SkipReason(ProgType);
+        set => base.Skip = value;
+    }
+}
+
+internal static class KernelRequirement
+{
+    internal static string? SkipReason(BpfProgType progType)
+    {
+        if (!OperatingSystem.IsLinux())
+            return "bpf(2) requires Linux: run eng/test-linux.sh with TEST_PROJECT=tests/Nbpf.Compiler.Tests";
+        try
+        {
+            return KernelFeatures.Running.HasProgramType(progType)
+                ? null
+                : $"The running kernel has no {KernelFeatureCatalog.Describe(progType)}.";
+        }
+        catch (BpfPermissionException e)
+        {
+            return $"Can't probe kernel features without BPF privileges: {e.Message}";
+        }
+    }
+}

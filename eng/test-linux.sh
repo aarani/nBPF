@@ -19,4 +19,4 @@ exec "$CONTAINER_RUNTIME" run --rm "${BPF_PRIVILEGE[@]}" \
   -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
   mcr.microsoft.com/dotnet/sdk:10.0 \
   sh -c 'mount -t tracefs nodev /sys/kernel/tracing 2>/dev/null || true; exec "$@"' sh \
-  dotnet test tests/Nbpf.Core.Tests -l "console;verbosity=normal" "$@"
+  dotnet test "${TEST_PROJECT:-tests/Nbpf.Core.Tests}" -l "console;verbosity=normal" "$@"
