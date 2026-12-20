@@ -89,11 +89,10 @@ public class TracingAttachTests
             Assert.Equal((ulong)Runs, Hits(obj, 1));
         }
 
-        // Detached: the function still runs, uncounted.
-        for (int i = 0; i < Runs; i++)
-            entry.TestRunTracing();
-        Assert.Equal((ulong)Runs, Hits(obj, 0));
-        Assert.Equal((ulong)Runs, Hits(obj, 1));
+        // Detached: the function still runs, uncounted. Closing the attachment may not finish detaching before close returns
+        // (6.1 counted the next three calls too, 6 against 3; see DetachSettle), so wait until calls stop counting, and that is the check.
+        DetachSettle.Settle(() => entry.TestRunTracing(), () => Hits(obj, 0));
+        DetachSettle.Settle(() => entry.TestRunTracing(), () => Hits(obj, 1));
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Tracing)]
