@@ -57,7 +57,7 @@ internal static class KernelSurface
     /// <summary>True for a member the builder lowers by name (<c>Bpf.*</c> included).</summary>
     internal static bool IsIntrinsic(MethodRef method) =>
         OwnerOf(method) is { } owner && IsKernelAssembly(owner.Assembly)
-        && (owner.FullName == "Nbpf.Kernel.Bpf" || Intrinsics.Contains($"{owner.FullName}::{method.Name}"));
+        && (owner.FullName == "Nbpf.Kernel.Bpf" || Intrinsics.Contains($"{owner.FullName}::{method.Name}") || ContextFields.Find(method) is not null);
 
     /// <summary>The framework: never compiled, whatever is on the search path.</summary>
     internal static bool IsFrameworkAssembly(string? name) =>

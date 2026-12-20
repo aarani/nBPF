@@ -98,6 +98,16 @@ internal sealed partial class FunctionBuilder
             return false;
         var owner = KernelSurface.OwnerOf(method)!;
 
+        if (ContextFields.Find(method) is { } contextField)
+        {
+            // A field of the program's context (SkBuffContext.Len): one load at the field's own offset, of its own size, from the context pointer.
+            var type = method.Signature.ReturnType;
+            var mem = MemOf(type, out var shape)
+                ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"a context field of type '{type}' cannot be read.");
+            result = Entry.Of(Load(ValueOf(args[0]), mem, shape, contextField.Offset));
+            return true;
+        }
+
         switch ($"{owner.FullName}::{method.Name}")
         {
             case "Nbpf.Kernel.XdpContext::get_Packet" or "Nbpf.Kernel.SkBuffContext::get_Packet":
@@ -239,12 +249,17 @@ internal sealed partial class FunctionBuilder
             }
         }
 
-        if (owner.FullName == "Nbpf.Kernel.Bpf" && method.Name is "GetCurrentComm" or "CsumDiff")
+        if (owner.FullName == "Nbpf.Kernel.Bpf" && method.Name is "GetCurrentComm" or "CsumDiff" or "SkbLoadBytes")
         {
             // Helpers that take a buffer on the stack and its size: the size is the buffer type's, so no call can say a size that is not the buffer's.
             var info = HelperTable.FindByMethodName(method.Name)!;
             IrInst call;
-            if (method.Name == "GetCurrentComm")
+            if (method.Name == "SkbLoadBytes")
+            {
+                // bpf_skb_load_bytes(skb, offset, to, len)
+                call = Emit(Op.CallHelper, IrShape.I64, PopLike(args[0]), PopLike(args[1]), PopLike(args[2]), Const(IrShape.I32, SizeOfGeneric(method)));
+            }
+            else if (method.Name == "GetCurrentComm")
             {
                 // bpf_get_current_comm(buf, size_of_buf)
                 call = Emit(Op.CallHelper, IrShape.I64, PopLike(args[0]), Const(IrShape.I32, SizeOfGeneric(method)));
