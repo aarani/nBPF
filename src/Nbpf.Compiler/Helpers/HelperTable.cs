@@ -34,5 +34,12 @@ public sealed record CompilerOptions
 
     public static readonly KernelVersion Floor = new(5, 15);
 
+    /// <summary>
+    /// Whether a loop has to be proved bounded (NBPF6001) and small enough for the verifier (NBPF6002). The
+    /// verifier accepts only loops it can follow to the end, so a loop the compiler cannot bound is nearly always
+    /// refused there with an unhelpful error; turn this off only to see what the verifier says.
+    /// </summary>
+    public bool CheckLoopBounds { get; init; } = true;
+
     public static CompilerOptions Default { get; } = new();
 }
