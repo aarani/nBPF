@@ -18,6 +18,9 @@ internal sealed class IrInterpreter
     private int _stackPointer = 64;
     private int _steps;
 
+    /// <summary>Puts bytes in memory at an address, for a program to read through a pointer the test hands it.</summary>
+    internal void Poke(int address, ReadOnlySpan<byte> bytes) => bytes.CopyTo(_memory.AsSpan(address));
+
     internal long Run(IrFunction function, params long[] arguments)
     {
         var frameBase = _stackPointer;
@@ -109,6 +112,17 @@ internal sealed class IrInterpreter
                     case Op.Call:
                         var callee = (IrFunction)inst.Aux!;
                         values[inst] = Run(callee, inst.Operands.Select(V).ToArray());
+                        break;
+                    case Op.KernelFieldAddr:
+                        // Kernel memory is this memory: a test puts a structure somewhere and passes its address as the KPtr.
+                        values[inst] = V(inst.Operands[0]) + inst.Imm;
+                        break;
+                    case Op.KernelFieldValue:
+                        values[inst] = inst.Imm; // the pinned kernel's value, which is what the loader would leave if the kernel agreed
+                        break;
+                    case Op.CallHelper when (string)inst.Aux! == "bpf_probe_read_kernel":
+                        // (dst, size, src): a copy, which the kernel would zero-fill on failure and this never fails.
+                        Array.Copy(_memory, (int)V(inst.Operands[2]), _memory, (int)V(inst.Operands[0]), (int)V(inst.Operands[1]));
                         break;
                     case Op.Jump:
                         (previous, block) = (block, inst.Targets[0]);

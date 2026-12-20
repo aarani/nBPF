@@ -713,14 +713,24 @@ generating the transitive closure with pointer fields cut off (a `struct task_st
 becomes `KPtr<TaskStruct>`, materialized only if separately referenced). That fallback costs
 completion for fields the program has not yet used, so it is the second choice.
 
-**Measured.** `eng/gen-vmlinux.cs --all` on the pinned BTF (Linux 6.18.64 built with this repository's own minimal config, 7,515
-structures and unions) gives about 39,000 accessors: 11.7 MiB of C# (11.3 MiB and 39,278 accessors before enums and void pointers were generated, which is when it was compiled: an 8.6 MiB assembly in about 2.5 minutes). `task_struct`
-alone is 189 accessors, 60 KiB of source and a 46 KiB assembly, so the cost is about 220 bytes of assembly per accessor and grows
-with the kernel: a distro kernel's BTF has several times the types, and I have not generated one. Two things follow. One assembly of
-everything is tens of MiB. And BTF names no source file or subsystem, so "split by subsystem" has nothing to split on except guesses
-from names. **Open, for the maintainer:** ship the structures BPF programs actually use pre-generated (a roots list that grows by need,
-as now: `eng/vmlinux/roots.txt`) and generate the long tail on demand, which is the fallback above; or ship everything split by name
-prefix anyway. The generator already does either, since the roots are a parameter.
+**Measured.** `eng/gen-vmlinux.cs --all` on the pinned BTF (Linux 6.18.64 built with this repository's own minimal config, 7,515 structures and
+unions) gives about 47,000 accessors: 14 MiB of C#, which compiles to a 10.5 MiB assembly in 11.5 s with a peak of 1.7 GB in the compiler.
+`task_struct` and what it embeds is 58 KiB. A distro kernel's BTF has several times the types, and none has been generated. BTF names no source
+file or subsystem, so "split by subsystem" has nothing to split on except guesses from names.
+
+**What the first attempt cost, and why.** Put in one class (`Vmlinux`) the same accessors took about 2.5 minutes and, in the shared compiler server
+(`VBCSCompiler`), around 10 GB, which is more than a small development machine has. The implementation of an extension member is a static method of the
+class that holds the block, so one class meant thousands of overloads of `get_Pid`, `get_Next` and the like, and the compiler's duplicate-member
+checks grow with the square of the overloads of one name: 21,594 accessors took 44 s and 3,600 structures of them 1.6 GB, against 5.8 s and 1.1 GB
+once each structure's accessors were a static class of its own (`TaskStructAccessors`). That is what the generator does now, and the whole kernel compiles
+with no errors, which also checks the generator's output for every structure. XML doc comments were not the cost (the same peak without them). The marker
+types stay nested in `Vmlinux`. If you see a compiler server holding many GB, it is a long-lived shared one that has compiled something large:
+`dotnet build-server shutdown` frees it, and a build with `-p:UseSharedCompilation=false` does not leave one behind.
+
+**Open, for the maintainer:** with the cost of compiling everything now small, the choice is mostly about what ships. Everything pre-generated
+(10.5 MiB for this kernel, several times that for a distro's, and a longer list in every IDE's completion) or the structures BPF programs actually use
+(a roots list that grows by need, as now: `eng/vmlinux/roots.txt`) with the long tail generated on demand. The generator already does either, since the
+roots are a parameter.
 
 For the value structs host code can copy, `LayoutKind.Explicit` with `[FieldOffset]` taken from BTF
 ([§5.1](#51-structs-generated-from-btf-never-hand-written)) still applies, and the pointer-cut rule

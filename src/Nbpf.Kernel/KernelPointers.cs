@@ -81,6 +81,39 @@ public sealed class KernelFieldArrayAttribute(string structName, string member, 
 
     /// <summary>The number of elements in the pinned kernel.</summary>
     public int Length { get; } = length;
+
+    /// <summary>For an array of structures: the kernel's name for the element type. The method then returns the address of the element, a <see cref="KPtr{T}"/>.</summary>
+    public string? ElementStruct { get; init; }
+
+    /// <summary>The size of one element of an array of structures, in the pinned kernel.</summary>
+    public int ElementSize { get; init; }
+
+    /// <summary>For an array of pointers: the kernel's name for what they point to (<c>void</c> for anything that is not a structure). The method then returns the pointer read from the element.</summary>
+    public string? ElementPointee { get; init; }
+
+    /// <summary>For an array of enums: the kernel's name for the enum.</summary>
+    public string? ElementEnum { get; init; }
+}
+
+/// <summary>
+/// Marks an accessor for a bit-field (<c>unsigned in_execve:1</c>): the compiler reads the smallest naturally aligned unit that holds it and
+/// shifts the field out, with the byte offset, byte size and both shifts as CO-RE relocations, which is how libbpf reads one. The property's
+/// type is the field's declared type.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class KernelFieldBitsAttribute(string structName, string member, int bitOffset, int bitSize) : Attribute
+{
+    /// <summary>The kernel's name for the containing structure.</summary>
+    public string Struct { get; } = structName;
+
+    /// <summary>The kernel's name for the member.</summary>
+    public string Member { get; } = member;
+
+    /// <summary>The offset of the field's first bit from the start of the structure, in the pinned kernel.</summary>
+    public int BitOffset { get; } = bitOffset;
+
+    /// <summary>The width of the field in bits.</summary>
+    public int BitSize { get; } = bitSize;
 }
 
 /// <summary>

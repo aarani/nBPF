@@ -257,28 +257,31 @@ internal sealed partial class FunctionBuilder
     private IrInst EmitKernelFieldRead(MethodRef method, Entry[] args, KernelFieldInfo field)
     {
         var pointer = PopLike(args[0]);
-        if (field.Kind == KernelFieldKind.Address)
-        {
-            // An embedded structure: the member's address, no read. The same relocated add.
-            var embedded = Emit(Op.KernelFieldAddr, IrShape.Ptr, pointer);
-            embedded.Imm = field.Offset;
-            embedded.Aux = new KernelFieldRead(field, 0, false);
-            return embedded;
-        }
+        if (field.Kind == KernelFieldKind.Bits)
+            return EmitBitfieldRead(method, pointer, field);
 
         var type = method.Signature.ReturnType;
-        MemType mem;
-        IrShape shape;
+        var kind = field.Kind == KernelFieldKind.Array ? field.ElementKind : field.Kind;
         IrInst? index = null;
         if (field.Kind == KernelFieldKind.Array)
         {
             if (args.Length != 2)
                 throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel array {field.Struct}.{field.Member} is read one element at a time: {field.Member}(index).");
-            mem = MemOf(type, out shape)
-                ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel array {field.Struct}.{field.Member} has elements of type '{type}', which cannot be read yet.");
             index = PopLike(args[1]);
         }
-        else if (field.Kind == KernelFieldKind.Pointer)
+
+        if (kind == KernelFieldKind.Address)
+        {
+            // An embedded structure, or an element of an array of structures: the address, no read. The same relocated add.
+            var embedded = Emit(Op.KernelFieldAddr, IrShape.Ptr, pointer);
+            embedded.Imm = field.Offset;
+            embedded.Aux = new KernelFieldRead(field, field.ElementSize, false);
+            return index is null ? embedded : ElementAddress(embedded, index, field.ElementSize);
+        }
+
+        MemType mem;
+        IrShape shape;
+        if (kind == KernelFieldKind.Pointer)
         {
             // The pointer itself is read: eight bytes, kept as a pointer.
             (mem, shape) = (MemType.U64, IrShape.Ptr);
@@ -291,26 +294,80 @@ internal sealed partial class FunctionBuilder
                 ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel field {field.Struct}.{field.Member} has type '{type}', which cannot be read yet.");
         }
 
-        var size = mem switch { MemType.U8 or MemType.S8 => 1, MemType.U16 or MemType.S16 => 2, MemType.U32 or MemType.S32 => 4, _ => 8 };
+        var size = SizeOf(mem);
         var slot = NewSlot($"{field.Struct}.{field.Member}", 8, 8, false, null);
         var address = Emit(Op.KernelFieldAddr, IrShape.Ptr, pointer);
         address.Imm = field.Offset;
         address.Aux = new KernelFieldRead(field, size, mem is MemType.S8 or MemType.S16 or MemType.S32);
-        var source = address;
-        if (index is not null)
-        {
-            // The element: the relocated start of the array plus index * element size.
-            var wide = Convert(ConvKind.SExt64, IrShape.I64, index);
-            var scaled = size == 1 ? wide : Emit(Op.Binary, IrShape.I64, wide, Const(IrShape.I64, size));
-            if (size != 1)
-                scaled.Sub = (int)BinOp.Mul;
-            source = Emit(Op.Binary, IrShape.Ptr, address, scaled);
-            source.Sub = (int)BinOp.Add;
-        }
+        var source = index is null ? address : ElementAddress(address, index, size);
 
         var read = Emit(Op.CallHelper, IrShape.Void, StackAddr(slot, 0), Const(IrShape.I32, size), source);
         read.Aux = "bpf_probe_read_kernel";
         return Load(StackAddr(slot, 0), mem, shape, 0);
+    }
+
+    private static int SizeOf(MemType mem) => mem switch { MemType.U8 or MemType.S8 => 1, MemType.U16 or MemType.S16 => 2, MemType.U32 or MemType.S32 => 4, _ => 8 };
+
+    /// <summary>The element of an array: its relocated start plus index times the element size.</summary>
+    private IrInst ElementAddress(IrInst start, IrInst index, int elementSize)
+    {
+        var wide = Convert(ConvKind.SExt64, IrShape.I64, index);
+        var scaled = elementSize == 1 ? wide : Emit(Op.Binary, IrShape.I64, wide, Const(IrShape.I64, elementSize));
+        if (elementSize != 1)
+            scaled.Sub = (int)BinOp.Mul;
+        var element = Emit(Op.Binary, IrShape.Ptr, start, scaled);
+        element.Sub = (int)BinOp.Add;
+        return element;
+    }
+
+    /// <summary>
+    /// A bit-field, the way libbpf's BPF_CORE_READ_BITFIELD_PROBED reads one: read the smallest naturally aligned unit that holds it, whose
+    /// byte offset and size are CO-RE relocations, into a zeroed 64-bit slot; shift it left, then right (arithmetic when the field is signed),
+    /// by amounts that are relocations too. The immediates are what the same algorithm gives for the pinned kernel; the loader replaces them.
+    /// </summary>
+    private IrInst EmitBitfieldRead(MethodRef method, IrInst pointer, KernelFieldInfo field)
+    {
+        var type = method.Signature.ReturnType;
+        var mem = MemOf(type, out var shape)
+            ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel bit-field {field.Struct}.{field.Member} has type '{type}', which cannot be read yet.");
+        var typeSize = SizeOf(mem);
+        var signed = mem is MemType.S8 or MemType.S16 or MemType.S32;
+        var (bitOffset, bitSize) = ((long)field.Offset, (long)field.Length);
+
+        // The unit: the member type's size, doubled until it covers the field, aligned to itself.
+        var unit = (long)typeSize;
+        var unitOffset = bitOffset / 8 / unit * unit;
+        while (bitOffset + bitSize - unitOffset * 8 > unit * 8)
+        {
+            if (unit >= 8)
+                throw Unsupported(DiagnosticCodes.UnsupportedType, $"the kernel bit-field {field.Struct}.{field.Member} cannot be covered by one 64-bit read.");
+            unit *= 2;
+            unitOffset = bitOffset / 8 / unit * unit;
+        }
+
+        var info = new KernelFieldRead(field, typeSize, signed);
+        IrInst Relocated(int coreKind, long value, IrShape valueShape)
+        {
+            var inst = Emit(Op.KernelFieldValue, valueShape);
+            inst.Imm = value;
+            inst.Sub = coreKind;
+            inst.Aux = info;
+            return inst;
+        }
+
+        var slot = NewSlot($"{field.Struct}.{field.Member}", 8, 8, zeroInit: true, null);
+        var address = Emit(Op.KernelFieldAddr, IrShape.Ptr, pointer);
+        address.Imm = unitOffset;
+        address.Aux = info;
+        var read = Emit(Op.CallHelper, IrShape.Void, StackAddr(slot, 0), Relocated(1, unit, IrShape.I32), address); // 1: BYTE_SIZE
+        read.Aux = "bpf_probe_read_kernel";
+
+        var word = Load(StackAddr(slot, 0), MemType.U64, IrShape.I64, 0);
+        var shifted = Emit(Op.Binary, IrShape.I64, word, Relocated(4, 64 - (bitOffset + bitSize - unitOffset * 8), IrShape.I64)); // 4: LSHIFT_U64
+        shifted.Sub = (int)BinOp.Shl;
+        var field64 = Emit(Op.Binary, IrShape.I64, shifted, Relocated(5, 64 - bitSize, IrShape.I64)); // 5: RSHIFT_U64
+        field64.Sub = (int)(signed ? BinOp.SShr : BinOp.UShr);
+        return shape == IrShape.I64 ? field64 : Convert(ConvKind.ToI32, IrShape.I32, field64);
     }
 
     /// <summary>The value of an argument, which for an intrinsic is never the address of a variable.</summary>

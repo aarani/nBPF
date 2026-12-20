@@ -6,3 +6,6 @@ sched_entity
 load_weight
 # embedded in task_struct (vtime): its state is an enum, read by the kernel test where the running kernel has the member
 vtime
+# a bit-field the host tests resolve against the real 5.4 and 6.8 BTF (sk_buff.pkt_type), and the element type of task_struct's pid_links array
+sk_buff
+hlist_node

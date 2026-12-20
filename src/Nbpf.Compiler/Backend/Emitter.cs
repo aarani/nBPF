@@ -65,7 +65,7 @@ internal static class Emitter
                     continue;
                 }
 
-                if (inst.RelocKind is RelocKind.Call or RelocKind.CoreFieldOffset)
+                if (inst.RelocKind is { } coreOrCall && (coreOrCall == RelocKind.Call || coreOrCall.IsCore()))
                     relocations.Add(new Relocation(slot, inst.RelocKind.Value, inst.RelocTarget!));
 
                 var srcReg = inst.Src == MFunction.NoReg ? (byte)0 : (byte)inst.Src;

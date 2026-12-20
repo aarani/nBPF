@@ -48,6 +48,12 @@ internal sealed partial class Selector
             case Op.GlobalAddr:
                 Add(new MInst { Kind = MKind.Insn, Opcode = Isa.LdImm64, Dst = Reg(inst), RelocKind = RelocKind.GlobalData, RelocTarget = inst.Aux });
                 break;
+            case Op.KernelFieldValue:
+                // A constant the loader replaces: a mov of the pinned kernel's value, carrying the relocation.
+                var relocated = Emit(Isa.Alu64(Isa.MOV, Isa.K), Reg(inst), imm: checked((int)inst.Imm));
+                relocated.RelocKind = inst.Sub switch { 1 => RelocKind.CoreFieldSize, 4 => RelocKind.CoreFieldLShift, _ => RelocKind.CoreFieldRShift };
+                relocated.RelocTarget = inst.Aux;
+                break;
             case Op.KernelFieldAddr:
                 // pointer + offset, where the offset is the one the loader's CO-RE relocation rewrites. The add stays
                 // even for offset 0: it is what the relocation names.

@@ -998,11 +998,14 @@ Still to do, as work lands:
   - **Kernel-internal types and kfuncs:** the generator exists (`eng/gen-vmlinux.cs`, input `eng/vmlinux/*.btf.gz`, roots in
     `eng/vmlinux/roots.txt`, output `src/Nbpf.Kernel.Types/Vmlinux.g.cs`, its own assembly) and generates `task_struct` and the structures it
     embeds today: integers, enums (the integer type, with the enum named in the attribute so the object's BTF describes the member as an enum),
-    pointers to structures, to void and to integers (`task.GroupLeader` is a `KPtr`), embedded structures (the member's address), and integer
-    arrays read one element at a time (`task.Comm(0)`). Anonymous members with no name are flattened into the parent.
-    **Not generated yet:** bit-fields (they need the `LSHIFT`/`RSHIFT` relocation kinds), arrays of anything but integers, 64-bit and unnamed
-    enums, floats, named members of an unnamed struct type (`struct { ... } nanosleep;`: nothing sound can name them), and pointers to pointers
-    or functions. The pinned BTF is **arm64** (the local Apple-container kernel), so a field that exists only on arm64 (`thread_struct.fp_type`) has a
+    pointers to structures, and to anything else as a `KPtr<Vmlinux.Void>` (void, integers, pointers to pointers, functions), embedded structures
+    (the member's address), arrays read one element at a time (`task.Comm(0)`; of integers, enums, pointers, or structures, whose element is
+    its address), bit-fields (`task.InExecve`, read as libbpf does: a relocated unit, size and two shifts), and enums of every size (a 64-bit one
+    is described in the object by a 32-bit enum of the same name, a compatible kind that every kernel accepts). Anonymous members with no name are
+    flattened into the parent. Each structure's accessors are a static class of its own (`TaskStructAccessors`), which keeps the compiler's time
+    and memory near linear (DESIGN.md §6.3).
+    **Not generated yet:** floats, arrays of arrays, bit-fields of enum type, zero-length arrays, and named members of an unnamed struct type
+    (`struct { ... } nanosleep;`: nothing sound can name them). The pinned BTF is **arm64** (the local Apple-container kernel), so a field that exists only on arm64 (`thread_struct.fp_type`) has a
     relocation that is poisoned on an x86 kernel, harmless unless the program reaches it; a field that exists only on x86 is not generated at
     all. The shipping form is still open after measuring (DESIGN.md §6.3). kfuncs come from the kernel BTF's `bpf_kfunc` tags and are not started.
   - **Docs:** the generated accessors have XML docs built from names and offsets only, because BTF carries no comments. Descriptions
