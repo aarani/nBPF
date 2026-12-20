@@ -147,6 +147,36 @@ public class KernelProgramTests
         Assert.True(seen[1u] >= mono, "time moves forward between runs");
     }
 
+    // ------------------------------------------------------------ Tail calls
+
+    [KernelFact]
+    public void A_tail_call_hands_over_to_the_program_in_the_slot_in_the_kernel()
+    {
+        using var obj = Load("TailCalls");
+        var ran = obj.Maps["ran"].AsTyped<uint, ulong>();
+        var next = obj.Maps["next"].AsTyped<uint, int>();
+        long[] Counts() => Enumerable.Range(0, 4).Select(i => (long)ran[(uint)i]).ToArray();
+
+        // Nothing in the slots: every tail call fails and the fallback runs.
+        Assert.Equal(Pass, obj.Programs["Entry"].TestRun(Blank));
+        Assert.Equal([1L, 0, 0, 1], Counts());
+
+        // Entry -> Second -> Third: each counted once, nothing fell through, and the last program's verdict is the result.
+        next[1u] = obj.Programs["Second"].Handle.Fd;
+        next[2u] = obj.Programs["Third"].Handle.Fd;
+        Assert.Equal(Drop, obj.Programs["Entry"].TestRun(Blank));
+        Assert.Equal([2L, 1, 1, 1], Counts());
+
+        // Starting in the middle of the chain.
+        Assert.Equal(Drop, obj.Programs["Second"].TestRun(Blank));
+        Assert.Equal([2L, 2, 2, 1], Counts());
+
+        // A slot taken out again makes the call fail again.
+        next.Delete(2u);
+        Assert.Equal(Pass, obj.Programs["Entry"].TestRun(Blank));
+        Assert.Equal([3L, 3, 2, 2], Counts());
+    }
+
     // ------------------------------------------------------------ Globals
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]

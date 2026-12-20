@@ -18,7 +18,7 @@ then an object writer that produces a `.bpf.o` file (`obj` command) the reposito
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
 > code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M7, M7 mostly done).
+> (milestones M0 to M8, M7 mostly done and M8 not yet run on 5.15).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -555,7 +555,7 @@ hand-assembled or loaded from an already-compiled object.
 A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
 [COMPILER.md](COMPILER.md) and
 [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
-milestones M0 to M6 are done and M7 is mostly done:
+milestones M0 to M6 are done, M7 is mostly done and M8 is done on 6.8 and 6.18:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
@@ -679,6 +679,12 @@ milestones M0 to M6 are done and M7 is mostly done:
   measured (`NBPF5002`, `NBPF5003`), is an error at the C# line that names the release it needs. Nothing is
   said about program types below the oldest kernel measured, so the 5.15 floor is checked for release only
   until its CI run records a probe file. kfuncs and a program-return range check are not done.
+
+  Tail calls (M8): `[MaxEntries(n)] static ProgramArray next;` declares a program array, and
+  `next.TailCall(ctx, 1)` jumps to the program in slot 1 (`bpf_tail_call`), carrying on with the code after it when
+  the slot is empty. The host fills the slots with the programs' file descriptors after load. `TailCalls` chains three
+  XDP programs through one, and a kernel test checks it on 6.8.12 and 6.18.64, mixed with a BPF-to-BPF call; the 5.15
+  run waits for CI. Functions calling functions was done in M4 and verified in M6.
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the

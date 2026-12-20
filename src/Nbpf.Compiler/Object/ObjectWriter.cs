@@ -17,7 +17,7 @@ namespace Nbpf.Compiler.Object;
 public static class ObjectWriter
 {
     private const int MapDefinitionSize = 32; // four pointers, as in a libbpf map struct
-    private const int MapTypeHash = 1, MapTypeArray = 2;
+    private const int MapTypeHash = 1, MapTypeArray = 2, MapTypeProgArray = 3;
 
     /// <summary>Writes the object, or returns null with the reason in <paramref name="diagnostics"/>.</summary>
     public static byte[]? Write(CompiledModule module, BpfObjectModel obj, DiagnosticBag diagnostics)
@@ -195,7 +195,7 @@ public static class ObjectWriter
         for (var i = 0; i < obj.Maps.Count; i++)
         {
             var map = obj.Maps[i];
-            var mapType = map.Kind == MapKind.Hash ? MapTypeHash : MapTypeArray;
+            var mapType = map.Kind switch { MapKind.Hash => MapTypeHash, MapKind.ProgramArray => MapTypeProgArray, _ => MapTypeArray };
             var definition = btf.Struct("", MapDefinitionSize,
             [
                 new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),

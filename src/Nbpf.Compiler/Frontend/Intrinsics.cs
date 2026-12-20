@@ -160,6 +160,15 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
+            case "Nbpf.Kernel.ProgramArray::TailCall":
+            {
+                // bpf_tail_call(ctx, map, index): only returns when it fails, so the code after it is the fallback.
+                var map = PopLike(args[0]);
+                var call = Emit(Op.CallHelper, IrShape.Void, PopLike(args[1]), map, PopLike(args[2]));
+                call.Aux = "bpf_tail_call";
+                return true;
+            }
+
             case "Nbpf.Kernel.Atomic::Add" or "Nbpf.Kernel.Atomic::FetchAdd":
             {
                 var pointee = method.Signature.Parameters[0] is ByRefSig { Element: var element } ? element : method.Signature.Parameters[0];

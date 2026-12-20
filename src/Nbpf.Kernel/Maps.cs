@@ -49,3 +49,21 @@ public sealed class HashMap<TKey, TValue>
 
     public void Delete(TKey key) => throw KernelOnly.Exception();
 }
+
+/// <summary>
+/// A program array (<c>BPF_MAP_TYPE_PROG_ARRAY</c>): slots that hold programs, filled in by the host after
+/// load. Declared like <see cref="ArrayMap{TKey,TValue}"/>, with a size and no initializer:
+/// <c>[MaxEntries(4)] static ProgramArray next;</c>. <see cref="TailCall"/> jumps to the program in a slot.
+/// </summary>
+public sealed class ProgramArray
+{
+    private ProgramArray() { }
+
+    /// <summary>
+    /// Replaces this program with the one in slot <paramref name="index"/> of the array, keeping the context
+    /// (<c>bpf_tail_call</c>). It does not return when it succeeds, and the stack and registers are the new
+    /// program's. When the slot is empty or out of range, or the kernel's limit of 33 chained calls is reached,
+    /// it returns and the program carries on, so the code after it is the fallback.
+    /// </summary>
+    public void TailCall(XdpContext ctx, uint index) => throw KernelOnly.Exception();
+}
