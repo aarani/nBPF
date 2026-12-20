@@ -3,6 +3,7 @@
 //   src/Nbpf.Compiler/Helpers/HelperTable.g.cs     every BPF helper's id, name, prototype and first kernel release
 //   src/Nbpf.Compiler/Helpers/HelperPrograms.g.cs  which program types may call which helper, on the kernels probed
 //   src/Nbpf.Kernel/Bpf.g.cs                       a Bpf.* stub for each helper whose signature is only integers and the program's context
+//   src/Nbpf.Kernel/HelperFlags.g.cs               typed enums for the flags, modes and levels the helpers take (BPF_F_INGRESS, ...), with the release each value was added in
 //   src/Nbpf.Kernel/SkBuffContext.g.cs             the scalar fields of struct __sk_buff, a traffic control program's context, with offsets and releases
 //
 //
@@ -126,6 +127,62 @@ foreach (var file in probeFiles.OrderBy(f => Version("v" + Path.GetFileNameWitho
 programs.AppendLine("    ];");
 programs.AppendLine("}");
 
+// The flags, modes and levels of the helpers: the headers put each in an enum under a comment that names the helpers it is for ("BPF_FUNC_skb_store_bytes flags.",
+// "Mode for BPF_FUNC_skb_adjust_room helper."), so the enum belongs to the `flags` (or `mode`, or `level`) parameter of those helpers.
+var flagGroups = new List<FlagEnum>();           // one per distinct enum, in header order
+var flagFirstSeen = new Dictionary<string, (int Major, int Minor)>();
+foreach (var release in releases)
+    foreach (var e in ReadHelperEnums(File.ReadAllText(release.Path), helpers.Values.Select(h => h.Name).ToHashSet()))
+        foreach (var member in e.Members)
+            flagFirstSeen.TryAdd(member.Name, release.Version);
+// A header names the helpers an enum is for, and names fewer of them over time (clone_redirect's flags became "bpf_redirect and bpf_redirect_map's"):
+// an enum of the newest header belongs to every helper any release named for it.
+var everNamed = new Dictionary<(string Parameter, string First), HashSet<string>>();
+foreach (var release in releases)
+    foreach (var e in ReadHelperEnums(File.ReadAllText(release.Path), helpers.Values.Select(h => h.Name).ToHashSet()))
+    {
+        var key = (e.Parameter, e.Members[0].Name);
+        if (!everNamed.TryGetValue(key, out var names))
+            everNamed[key] = names = [];
+        names.UnionWith(e.Helpers);
+    }
+foreach (var e in ReadHelperEnums(File.ReadAllText(newest.Path), helpers.Values.Select(h => h.Name).ToHashSet()))
+{
+    foreach (var name in everNamed[(e.Parameter, e.Members[0].Name)])
+        if (!e.Helpers.Contains(name))
+            e.Helpers.Add(name);
+    flagGroups.Add(e);
+}
+
+// (helper, parameter) -> the enum for it. A helper named by two enums for one parameter (l4_csum_replace has two flags enums) gets the members of both.
+var flagByParameter = new Dictionary<(string Helper, string Parameter), FlagEnum>();
+foreach (var e in flagGroups)
+    foreach (var helper in e.Helpers.Where(h => prototypes.TryGetValue(h, out var proto) && proto.Parameters.Any(p => ParameterName(p) == e.Parameter)))
+    {
+        var key = (helper, e.Parameter);
+        flagByParameter[key] = flagByParameter.TryGetValue(key, out var existing) ? existing.Merge(e) : e;
+    }
+
+// An enum type is named for the helper's first appearance, so the same members are one type however many helpers share them.
+var flagTypes = new Dictionary<string, FlagEnum>();  // C# name -> enum
+var flagTypeOf = new Dictionary<(string Helper, string Parameter), string>();
+foreach (var (key, e) in flagByParameter.OrderBy(k => k.Value.Order).ThenBy(k => k.Key.Helper))
+{
+    var signature = string.Join(",", e.Members.Select(m => $"{m.Name}={m.Value}"));
+    var existing = flagTypes.FirstOrDefault(t => string.Join(",", t.Value.Members.Select(m => $"{m.Name}={m.Value}")) == signature && t.Value.Parameter == e.Parameter);
+    if (existing.Key is not null)
+    {
+        flagTypeOf[key] = existing.Key;
+        continue;
+    }
+
+    var name = e.TypeName(key.Helper, flagByParameter.Where(k => ReferenceEquals(k.Value, e) || k.Value.Members[0].Name == e.Members[0].Name && k.Key.Parameter == e.Parameter).Select(k => k.Key.Helper).ToList());
+    if (flagTypes.ContainsKey(name))
+        return Fail($"two different enums would both be named {name}; name one in the generator");
+    flagTypes[name] = e;
+    flagTypeOf[key] = name;
+}
+
 // Bpf.* stubs for helpers a C# method can express: integer arguments (and the program's own context, SkBuffContext or XdpContext), an integer or void result.
 var scalars = new Dictionary<string, string>
 {
@@ -148,6 +205,10 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
 {
     var (returnType, parameters) = prototypes[info.Name];
     var parsed = parameters.Select(p => ParseParameter(p, scalars, keywords)).ToList();
+    // The flags, mode or level the headers define values for are an enum, not a bare integer.
+    for (var i = 0; i < parsed.Count; i++)
+        if (parsed[i] is { } p && flagTypeOf.TryGetValue((info.Name, ParameterName(parameters[i])), out var enumName))
+            parsed[i] = ($"{enumName} {p.Declaration[(p.Declaration.IndexOf(' ') + 1)..]}", enumName);
     if (parsed.Any(p => p is null) || !(returnType == "void" || scalars.ContainsKey(returnType)))
         continue;
 
@@ -211,12 +272,58 @@ foreach (var (name, f) in skFields.OrderBy(f => f.Value.Offset))
 skBuff.Length -= Environment.NewLine.Length;
 skBuff.AppendLine("}");
 
+// The enums of the flags, one file.
+var usedFlagTypes = flagTypeOf.Values.Distinct().ToHashSet();
+var flagText = new StringBuilder();
+flagText.AppendLine("// <auto-generated>");
+flagText.AppendLine($"// By eng/gen-helpers.cs from the enums of the kernel's include/uapi/linux/bpf.h ({releases[0].Tag} to {newest.Tag}). Do not edit; rerun the generator.");
+flagText.AppendLine("// Each enum is the one the header defines for a helper's `flags`, `mode` or `level`; the helpers that take it are named in each summary.");
+flagText.AppendLine("// The kernel headers are GPL-2.0 WITH Linux-syscall-note.");
+flagText.AppendLine("// </auto-generated>");
+flagText.AppendLine("namespace Nbpf.Kernel;");
+foreach (var (name, e) in flagTypes.OrderBy(t => t.Value.Order))
+{
+    if (!usedFlagTypes.Contains(name))
+        continue;
+    var users = flagTypeOf.Where(k => k.Value == name).Select(k => $"<c>Bpf.{HelperMethod(k.Key.Helper)}</c>").Order();
+    var underlyings = flagTypeOf.Where(k => k.Value == name)
+        .Select(k => prototypes[k.Key.Helper].Parameters.Single(p => ParameterName(p) == k.Key.Parameter))
+        .Select(p => scalars[p[..p.LastIndexOf(' ')]]).Distinct().ToList();
+    if (underlyings.Count != 1)
+        return Fail($"{name} is the {e.Parameter} of helpers whose parameters are {string.Join(" and ", underlyings)}; split it in the generator");
+    var underlying = underlyings[0];
+    flagText.AppendLine();
+    flagText.AppendLine($"/// <summary>The {e.Parameter} of {string.Join(", ", users)}: the kernel's {string.Join(", ", e.Members.Take(3).Select(m => $"<c>{m.Name}</c>"))}{(e.Members.Count > 3 ? ", ..." : "")}.</summary>");
+    if (e.Parameter == "flags")
+        flagText.AppendLine("[Flags]");
+    flagText.AppendLine($"public enum {name} : {underlying}");
+    flagText.AppendLine("{");
+    var memberNames = new HashSet<string>();
+    var strip = e.StripPrefix();
+    foreach (var m in e.Members)
+    {
+        var member = string.Concat(m.Name[strip..].Split('_', StringSplitOptions.RemoveEmptyEntries).Select(part => char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant()));
+        if (member.Length == 0 || char.IsDigit(member[0]))
+            member = "F" + member;
+        if (!memberNames.Add(member))
+            return Fail($"{name}: {m.Name} would be named {member}, which another member has; name it in the generator");
+        var since = flagFirstSeen[m.Name];
+        var literal = m.Value < 10 ? m.Value.ToString() : "0x" + m.Value.ToString("X");
+        flagText.AppendLine($"    /// <summary><c>{m.Name}</c> = {literal}, added in Linux {since.Major}.{since.Minor}.</summary>");
+        flagText.AppendLine($"    [KernelConstant(\"{m.Name}\")]");
+        flagText.AppendLine($"    {member} = {literal}{(underlying == "ulong" ? "UL" : "U")},");
+    }
+
+    flagText.AppendLine("}");
+}
+
 var outputs = new (string Path, string Text)[]
 {
     (output, text.ToString()),
     (Path.Combine(root, "src", "Nbpf.Compiler", "Helpers", "HelperPrograms.g.cs"), programs.ToString()),
     (Path.Combine(root, "src", "Nbpf.Kernel", "Bpf.g.cs"), stubs.ToString()),
     (Path.Combine(root, "src", "Nbpf.Kernel", "SkBuffContext.g.cs"), skBuff.ToString()),
+    (Path.Combine(root, "src", "Nbpf.Kernel", "HelperFlags.g.cs"), flagText.ToString()),
 };
 
 if (check)
@@ -233,7 +340,7 @@ foreach (var (path, content) in outputs)
     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
     File.WriteAllText(path, content);
 }
-Console.WriteLine($"wrote {outputs.Length} files: {helpers.Count - 1} helpers ({releases[0].Tag} to {newest.Tag}), {probeFiles.Count} probed kernels, {stubCount} Bpf.* stubs, {skCount} __sk_buff fields");
+Console.WriteLine($"wrote {outputs.Length} files: {helpers.Count - 1} helpers ({releases[0].Tag} to {newest.Tag}), {probeFiles.Count} probed kernels, {stubCount} Bpf.* stubs, {skCount} __sk_buff fields, {usedFlagTypes.Count} flag enums");
 return 0;
 
 static (string Declaration, string Type)? ParseParameter(string parameter, Dictionary<string, string> scalars, HashSet<string> keywords)
@@ -298,6 +405,117 @@ static List<(string Name, string Type, int Count, int Offset, string Comment)> R
         bits += width * count;
     }
 
+    return result;
+}
+
+/// <summary>The C name of a prototype parameter: "u64 flags" is flags, "struct sk_buff *skb" is skb.</summary>
+static string ParameterName(string parameter) => Regex.Match(parameter, @"(\w+)$").Groups[1].Value;
+
+/// <summary>The C# name of a helper's method: skb_store_bytes is SkbStoreBytes.</summary>
+static string HelperMethod(string helper) => string.Concat(helper.Split('_').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
+
+/// <summary>The enums the headers define for the flags, modes and levels of helpers, each under a comment that names the helpers it is for.</summary>
+static List<FlagEnum> ReadHelperEnums(string header, HashSet<string> helperNames)
+{
+    var result = new List<FlagEnum>();
+    var order = 0;
+    foreach (Match m in Regex.Matches(header, @"/\*(?<c>(?:(?!\*/).)*?)\*/\s*\nenum\s*(?<name>\w*)\s*\{(?<b>.*?)\n\};", RegexOptions.Singleline))
+    {
+        var comment = Regex.Replace(m.Groups["c"].Value, @"\s*\n\s*\*?\s*", " ").Trim();
+        // The helpers are named in the first sentence: the rest explains the values.
+        var sentenceEnd = Regex.Match(comment, @"\.(\s|$)");
+        var sentence = sentenceEnd.Success ? comment[..sentenceEnd.Index] : comment;
+        var lower = sentence.ToLowerInvariant();
+        var parameter = lower.Contains("flags") ? "flags" : lower.StartsWith("mode for") ? "mode" : lower.Contains("level values") ? "level" : null;
+        if (parameter is null)
+            continue;
+
+        var named = new List<string>();
+        foreach (Match t in Regex.Matches(sentence, @"(?:BPF_FUNC_|\bbpf_)(?<n>[a-z0-9_]+)"))
+        {
+            var n = t.Groups["n"].Value;
+            if (n.StartsWith("bpf_"))
+                n = n["bpf_".Length..];
+            if (helperNames.Contains(n) && !named.Contains(n))
+                named.Add(n);
+        }
+
+        if (named.Count == 0)
+            continue;
+
+        var members = new List<(string Name, ulong Value)>();
+        var known = new Dictionary<string, ulong>();
+        ulong next = 0;
+        foreach (var raw in m.Groups["b"].Value.Split('\n'))
+        {
+            var line = Regex.Replace(Regex.Replace(raw, @"/\*.*?\*/", ""), @"//.*$", "").Trim();
+            var member = Regex.Match(line, @"^(?<n>[A-Z][A-Z0-9_]*)\s*(?:=\s*(?<v>[^,]+?))?\s*,?$");
+            if (!member.Success)
+                continue;
+            var value = member.Groups["v"].Success ? EvalConst(member.Groups["v"].Value, known) : next;
+            known[member.Groups["n"].Value] = value;
+            members.Add((member.Groups["n"].Value, value));
+            next = value + 1;
+        }
+
+        if (members.Count > 0)
+            result.Add(new FlagEnum(m.Groups["name"].Value, parameter, named, members, order++));
+    }
+
+    return result;
+}
+
+/// <summary>A C constant expression as the headers write them: integers (hex, with ULL), <c>&lt;&lt;</c>, <c>|</c>, parentheses and earlier names.</summary>
+static ulong EvalConst(string expression, Dictionary<string, ulong> known)
+{
+    var tokens = Regex.Matches(expression, @"0[xX][0-9a-fA-F]+[uUlL]*|\d+[uUlL]*|<<|\||\(|\)|[A-Z_][A-Z0-9_]*").Select(t => t.Value).ToList();
+    var position = 0;
+    ulong Primary()
+    {
+        var t = tokens[position++];
+        if (t == "(")
+        {
+            var inner = Or();
+            position++; // )
+            return inner;
+        }
+
+        if (char.IsDigit(t[0]))
+        {
+            var digits = t.TrimEnd('u', 'U', 'l', 'L');
+            return digits.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? Convert.ToUInt64(digits[2..], 16) : ulong.Parse(digits);
+        }
+
+        return known.TryGetValue(t, out var value) ? value : throw new InvalidOperationException($"unknown constant {t} in '{expression}'");
+    }
+
+    ulong Shift()
+    {
+        var value = Primary();
+        while (position < tokens.Count && tokens[position] == "<<")
+        {
+            position++;
+            value <<= (int)Primary();
+        }
+
+        return value;
+    }
+
+    ulong Or()
+    {
+        var value = Shift();
+        while (position < tokens.Count && tokens[position] == "|")
+        {
+            position++;
+            value |= Shift();
+        }
+
+        return value;
+    }
+
+    var result = Or();
+    if (position != tokens.Count)
+        throw new InvalidOperationException($"cannot read '{expression}'");
     return result;
 }
 
@@ -378,4 +596,73 @@ static Dictionary<string, (string ReturnType, string[] Parameters)> ReadPrototyp
         result.TryAdd(m.Groups["name"].Value, (Regex.Replace(prefix.Trim(), @"\s+", " "), parameters));
     }
     return result;
+}
+
+/// <summary>One enum of a helper's flags, mode or level, as a header defines it.</summary>
+sealed class FlagEnum(string cName, string parameter, List<string> helpers, List<(string Name, ulong Value)> members, int order)
+{
+    /// <summary>The enum's C name when it has one (<c>bpf_adj_room_mode</c>), else empty.</summary>
+    public string CName { get; } = cName;
+    public string Parameter { get; } = parameter;
+    public List<string> Helpers { get; } = helpers;
+    public List<(string Name, ulong Value)> Members { get; } = members;
+    public int Order { get; } = order;
+
+    /// <summary>The members of both, for a helper two enums are defined for.</summary>
+    public FlagEnum Merge(FlagEnum other)
+    {
+        var merged = new List<(string Name, ulong Value)>(Members);
+        foreach (var member in other.Members)
+        {
+            var known = merged.FindIndex(m => m.Name == member.Name);
+            if (known < 0)
+                merged.Add(member);
+            else if (merged[known].Value != member.Value)
+                throw new InvalidOperationException($"{member.Name} is {merged[known].Value} in one enum and {member.Value} in another");
+        }
+
+        return new FlagEnum(CName, Parameter, Helpers.Union(other.Helpers).ToList(), merged, Math.Min(Order, other.Order));
+    }
+
+    /// <summary>The C# type's name: a named enum's own (<c>bpf_adj_room_mode</c> is AdjRoomMode), else the helper's and the parameter's (SkbStoreBytesFlags).</summary>
+    public string TypeName(string helper, List<string> sharing)
+    {
+        static string Pascal(string name) => string.Concat(name.Split('_', StringSplitOptions.RemoveEmptyEntries).Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
+        if (CName.Length > 0)
+            return Pascal(CName.StartsWith("bpf_") ? CName["bpf_".Length..] : CName);
+
+        // Helpers that share an enum are named for what they share: the words they begin with (ringbuf_output, ringbuf_discard: Ringbuf), or the one whose name
+        // the others contain (redirect, clone_redirect, redirect_map: redirect), else the first of them. "get", "set" and the like name nothing.
+        var stem = helper;
+        var words = sharing.Select(h => h.Split('_')).ToList();
+        var common = 0;
+        while (words.Count > 1 && words.All(w => w.Length > common && w[common] == words[0][common]))
+            common++;
+        if (common > 0 && !(common == 1 && words[0][0] is "get" or "set" or "skb" or "sk"))
+            stem = string.Join("_", words[0].Take(common));
+        else if (sharing.FirstOrDefault(h => sharing.All(other => other.Contains(h))) is { } contained)
+            stem = contained;
+        var suffix = char.ToUpperInvariant(Parameter[0]) + Parameter[1..];
+        var type = Pascal(stem);
+        return type.EndsWith(suffix, StringComparison.Ordinal) ? type : type + suffix;
+    }
+
+    /// <summary>How many characters of each member's name are the prefix they share (<c>BPF_F_</c>, or <c>BPF_F_ADJ_ROOM_</c>), cut at an underscore.</summary>
+    public int StripPrefix()
+    {
+        var first = Members[0].Name;
+        var common = first.Length;
+        foreach (var member in Members)
+        {
+            var n = 0;
+            while (n < common && n < member.Name.Length && member.Name[n] == first[n])
+                n++;
+            common = n;
+        }
+
+        var cut = first[..common].LastIndexOf('_') + 1;
+        if (Members.Count == 1 || Members.Any(m => m.Name.Length <= cut))
+            cut = first.StartsWith("BPF_F_") ? "BPF_F_".Length : first.StartsWith("BPF_") ? "BPF_".Length : 0;
+        return cut;
+    }
 }
