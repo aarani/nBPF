@@ -663,8 +663,8 @@ the real shape of the verifier problems is known.
     from it. A check of a program's return value against what the verifier accepts for its type has no case
     yet: XDP, the only program type the surface has, is not constrained (any scalar is accepted, an unknown
     action aborts). It arrives with the first program type that has a range, such as the cgroup ones.
-  - **Helpers with pointers.** 191 of 211 helpers take a map, a buffer, a context or a kernel object and have
-    no stub; each needs the type that describes its argument. Varargs helpers (`bpf_trace_printk`) too.
+  - **Helpers with pointers.** 190 of 211 helpers take a map, a buffer, a context or a kernel object; 2 of them have a stub so far
+    (`get_current_comm` and `csum_diff`, whose buffers are a type's own size), and each of the others needs the type that describes its argument. Varargs helpers (`bpf_trace_printk`) too.
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
     reports it.
   - **5.4 program-type data.** Only 5.15, 6.8 and 6.18 are measured; the loader's 5.4 floor is below the compiler's.
@@ -988,8 +988,11 @@ Still to do, as work lands:
   grows with the paths and kernels prune differently. Needs a conservative rule so it does not fire on every loop.
 - **Surface completeness (decision 10).** The compiler reaches only part of what the kernel defines today.
   In the order I would close the gaps:
-  - **Helpers:** 191 of 211 have no `Bpf.*` stub. Stack-buffer helpers first (`get_current_comm`, `csum_diff`,
-    `skb_load_bytes`, `perf_event_output`), then ones that take a map (`redirect_map`), then the rest, including those
+  - **Helpers:** 188 of 211 have no `Bpf.*` stub (21 are generated, 2 are written: `GetCurrentComm<T>(ref T)` fills a buffer of the size of `T`,
+    and `CsumDiff<T>(in T, seed)` and `CsumDiff<TFrom, TTo>(in, in, seed)` sum words of the buffers' types, whose sizes the compiler refuses unless they are
+    a multiple of 4; both are tested on real kernels, comm as a tracepoint because XDP may not call it on 5.15). Stack-buffer helpers next:
+    `skb_load_bytes` (needs the program types' contexts, below) and `perf_event_output` (needs the perf event array map type, and the host side that
+    reads it; the ring buffer is the modern route and exists), then ones that take a map (`redirect_map`), then the rest, including those
     that take kernel pointers once `KPtr` exists. Argument kinds come from the helper prototypes, with a small curated
     table where the header says only `void *`.
   - **Program types:** only XDP has an attribute and context. Each of the others gets both, generated from the UAPI

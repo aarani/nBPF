@@ -234,6 +234,37 @@ internal sealed partial class FunctionBuilder
             }
         }
 
+        if (owner.FullName == "Nbpf.Kernel.Bpf" && method.Name is "GetCurrentComm" or "CsumDiff")
+        {
+            // Helpers that take a buffer on the stack and its size: the size is the buffer type's, so no call can say a size that is not the buffer's.
+            var info = HelperTable.FindByMethodName(method.Name)!;
+            IrInst call;
+            if (method.Name == "GetCurrentComm")
+            {
+                // bpf_get_current_comm(buf, size_of_buf)
+                call = Emit(Op.CallHelper, IrShape.I64, PopLike(args[0]), Const(IrShape.I32, SizeOfGeneric(method)));
+            }
+            else
+            {
+                // bpf_csum_diff(from, from_size, to, to_size, seed): one buffer is the checksum of that buffer, two are the difference "to" makes over "from".
+                // The helper takes sizes in whole 32-bit words.
+                var two = method.GenericArguments.Length == 2;
+                var toSize = SizeOfGeneric(method, two ? 1 : 0);
+                var fromSize = two ? SizeOfGeneric(method, 0) : 0;
+                foreach (var size in two ? new[] { fromSize, toSize } : new[] { toSize })
+                    if (size % 4 != 0)
+                        throw Unsupported(DiagnosticCodes.UnsupportedType, $"Bpf.CsumDiff takes buffers whose size is a multiple of 4 bytes (it sums 32-bit words), not {size}.");
+                var from = two ? PopLike(args[0]) : Const(IrShape.I64, 0);
+                var to = PopLike(args[two ? 1 : 0]);
+                var seed = PopLike(args[two ? 2 : 1]);
+                call = Emit(Op.CallHelper, IrShape.I64, from, Const(IrShape.I32, fromSize), to, Const(IrShape.I32, toSize), seed);
+            }
+
+            call.Aux = info.KernelName;
+            result = Entry.Of(call);
+            return true;
+        }
+
         if (owner.FullName == "Nbpf.Kernel.Bpf")
         {
             var info = HelperTable.FindByMethodName(method.Name)
@@ -374,9 +405,9 @@ internal sealed partial class FunctionBuilder
     private IrInst PopLike(Entry entry) =>
         entry.Value is { } value ? Canon(value) : throw Unsupported(DiagnosticCodes.DisallowedCall, "the address of a MapValue, Packet or XdpContext local cannot be used as an argument.");
 
-    private int SizeOfGeneric(MethodRef method)
+    private int SizeOfGeneric(MethodRef method, int argument = 0)
     {
-        var type = method.GenericArguments[0];
+        var type = method.GenericArguments[argument];
         return TypeLayouts.Of(type, out var why)?.Size
             ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{type}' cannot be read from a packet: {why}.");
     }

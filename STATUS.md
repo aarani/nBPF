@@ -580,8 +580,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
   `[MaxEntries]`; typed `ArrayMap<K,V>` and `HashMap<K,V>` whose lookups return a
-  `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (20, the helpers whose
-  arguments and result are plain integers, generated from the kernel's headers); `Atomic.*`; `XdpContext`, `XdpAction`, and a bounds-checked `Packet`
+  `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (21, the helpers whose
+  arguments and result are plain integers, generated from the kernel's headers, and two that fill or read a buffer on the stack, `GetCurrentComm` and `CsumDiff`); `Atomic.*`; `XdpContext`, `XdpAction`, and a bounds-checked `Packet`
   cursor over `EthHdr`, `Ipv4Hdr` and `UdpHdr`. The maps and helpers are stubs that
   throw on the host. The packet cursor, headers and atomics run on the host, which
   is how their layouts are tested.
