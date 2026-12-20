@@ -1065,9 +1065,13 @@ Still to do, as work lands:
   - **Tests:** every generated item has documentation, and an object contains only the BTF its program touched.
 - How P3's generated types serve both sides: settled, see "Kernel pointers (decision 9)", and the tracer bullet (`task.Pid`) showed that
   accessor-call lowering reads well (M10 is done).
-- **Interop.** Objects our compiler writes are checked by our own loader and the kernel, not by libbpf or bpftool, and our loader runs only the objects of
-  this repository (our compiler's and the clang oracles'). Both directions need a CI check: libbpf and bpftool load our objects, and our loader runs
-  objects clang and libbpf built.
+- **Interop (done, in CI's `interop` job).** One direction: `eng/interop-bpftool.sh` compiles every fixture to an object and has bpftool, which is libbpf, parse its BTF and
+  `loadall` it, which is libbpf reading the ELF, creating the maps, applying the relocations (CO-RE against the runner's BTF included) and the verifier loading each program.
+  `eng/interop-expected-failures.txt` lists the objects that are meant to be refused (one). On the first full run libbpf loaded 32 of 33. The other direction: `eng/interop-libbpf-objects.sh`
+  builds `tests/Interop/*.bpf.c`, programs written with libbpf's headers and a `vmlinux.h` made from the running kernel's BTF (a firewall with `.rodata`, `.bss`, a per-CPU array and a
+  ring buffer; a tracepoint and a `BPF_KPROBE` with a `BPF_CORE_READ`; five map types), and `InteropTests` has nBPF's loader load, attach and run them and check the values. A test that finds
+  no objects fails in the script's run. Not covered: other libbpf features (BTF-defined map-in-map, `bpf_iter`, `SEC("struct_ops")`, skeletons, `.kconfig` and `.ksyms` externs), and
+  anything on a kernel other than the runner's (7.0): the kernel matrix does not run this job.
 
 ### Everything that remains
 
@@ -1101,8 +1105,7 @@ cannot tell that a full buffer dropped its event. `Ipv6LpmKey` has no test.
 are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). Packet headers
 beyond `EthHdr`, `Ipv4Hdr` and `UdpHdr` (TCP, IPv6, ICMP...) are not written or generated. Links to docs.ebpf.io from the generated docs, with a link check, are queued.
 
-**Quality and infrastructure.** M14 (hardening: a negative suite, golden outputs, an IR interpreter to fuzz the allocator and encoder, kernel-selftest programs as shape tests) is not started. Interop CI
-in both directions (libbpf and bpftool loading our objects, our loader running theirs). M13's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
+**Quality and infrastructure.** M14 (hardening: a negative suite, golden outputs, an IR interpreter to fuzz the allocator and encoder, kernel-selftest programs as shape tests) is not started. Interop beyond the first programs (the libbpf features listed under Interop in §14, and the older kernels of the matrix). M13's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
 untested. M12's advice covers ten kinds of refusal, and the verifier's line is not always where the mistake is. The weekly workflow that refreshes the pinned kernel BTF and the helper tables is not built.
 
 **Host side.** Typed, generated access to maps and programs from host code is planned, not built.
