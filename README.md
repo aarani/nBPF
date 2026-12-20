@@ -18,7 +18,7 @@ then an object writer that produces a `.bpf.o` file (`obj` command) the reposito
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Everything past that is design, not
 > code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M9 and M11 to M13, M7 mostly done; M8, M9, M11, M12 and the M13 verify step not yet run on 5.15).
+> (milestones M0 to M9 and M11 to M13, M7 mostly done; M13's verify step not yet run on 5.15).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -670,8 +670,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   release from 3.19 to 6.18, and `dotnet run eng/gen-helpers.cs` writes all 211 helpers with their ids, prototypes
   and the release that added each into `src/Nbpf.Compiler/Helpers`, plus a `Bpf.*` stub for the 20 whose
   arguments and result are integers. Which program types may call a helper is not in any header, so
-  `eng/gen-helper-probes.sh` measures it on a running kernel (`eng/helper-probes`; recorded for 6.8.12 and
-  6.18.64 so far). The compiler targets Linux 5.15 unless told otherwise:
+  `eng/gen-helper-probes.sh` measures it on a running kernel (`eng/helper-probes`; recorded for 5.15.227,
+  6.8.12 and 6.18.64). The compiler targets Linux 5.15 unless told otherwise:
 
   ```bash
   dotnet run --project src/Nbpf.Compiler -c Release -- obj <assembly.dll> --target-kernel 6.8
@@ -679,20 +679,20 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 
   and a helper that kernel does not have (`NBPF5001`), or that the program type may not call on the kernels
   measured (`NBPF5002`, `NBPF5003`), is an error at the C# line that names the release it needs. Nothing is
-  said about program types below the oldest kernel measured, so the 5.15 floor is checked for release only
-  until its CI run records a probe file. kfuncs and a program-return range check are not done.
+  said about program types below the oldest kernel measured (5.15), and `-p:NbpfCheckHelpers=false` (`--no-helper-check`) hands the
+  decision to the verifier. XDP on 5.15 may call 58 helpers against 87 on 6.8. kfuncs and a program-return range check are not done.
 
   Tail calls (M8): `[MaxEntries(n)] static ProgramArray next;` declares a program array, and
   `next.TailCall(ctx, 1)` jumps to the program in slot 1 (`bpf_tail_call`), carrying on with the code after it when
   the slot is empty. The host fills the slots with the programs' file descriptors after load. `TailCalls` chains three
-  XDP programs through one, and a kernel test checks it on 6.8.12 and 6.18.64, mixed with a BPF-to-BPF call; the 5.15
-  run waits for CI. Functions calling functions was done in M4 and verified in M6.
+  XDP programs through one, and a kernel test checks it on 6.8.12 and 6.18.64, mixed with a BPF-to-BPF call, and on 5.15.227 in CI. Functions calling functions was done in M4 and verified in M6.
 
   Loops (M9): the verifier accepts a loop only if it can walk every iteration, so the compiler proves each loop
   bounded and reports one it cannot as `NBPF6001` at the loop, with how to bound it (a constant, a masked or
   checked limit, or a step cap in the condition), and a program whose loops would cost the verifier more than its
-  million-instruction budget as `NBPF6002`. Eleven loop shapes run on 6.8.12 and 6.18.64 against C# models, and
-  the three the compiler refuses are refused by both kernels. The compiler can refuse a loop the verifier would
+  million-instruction budget as `NBPF6002`. Eleven loop shapes run on 5.15.227, 6.8.12 and 6.18.64 against C# models, and
+  the three the compiler refuses are refused by all three kernels. A loop bounded by a range in a register gets a constant exit, because
+  5.15's verifier cannot decide that branch. The compiler can refuse a loop the verifier would
   take (a counter that doubles, a bound that is a callee's parameter); `--no-loop-check` turns the check off.
 
   Events and configuration (M11): `[MaxEntries(1 << 16)] static RingBuffer events;` declares a ring buffer, and a
@@ -700,7 +700,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   `Submit` or `Discard`; one left open on any path is `NBPF1002` at the `Reserve`, where the verifier would only say
   "Unreleased reference". On the host, `obj.Maps["events"].AsRingBuf<T>()` reads them, and
   `new BpfLoadOptions { Constants = ... }` sets the object's `static readonly` fields before the verifier sees the
-  program. A fixture checks both on 6.8.12 and 6.18.64; 5.15 waits for CI. `Output` does not say when the buffer was
+  program. A fixture checks both on 5.15.227, 6.8.12 and 6.18.64. `Output` does not say when the buffer was
   full.
 
   Verifier refusals (M12): when the kernel refuses a program, the compiler says why at the C# line.
@@ -713,7 +713,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   Mac), and prints a refusal as `file(line,col): error NBPF7nnn: ...` with advice (a helper this kernel or program type
   lacks, a GPL-only helper in a non-GPL object, a loop the verifier gives up on, a record never released, and
   others), keeping the kernel's own words at the end. It works from the object's line info, so no BTF is passed
-  to the kernel. Tested on 6.8.12 and 6.18.64 with hand-assembled refusals and compiled C#; 5.15 waits for CI. The line
+  to the kernel. Tested on 5.15.227, 6.8.12 and 6.18.64 with hand-assembled refusals and compiled C#. The line
   is where the verifier stopped, which is not always where the mistake was made.
 
   `dotnet build` (M13): import `src/Nbpf.Compiler/build/Nbpf.Compiler.targets` at the end of a project that references
