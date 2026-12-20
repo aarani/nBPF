@@ -1032,7 +1032,7 @@ Still to do, as work lands:
     and a pinned hash; BTFHub stops at Ubuntu 20.04, which is older than this, because later releases ship their BTF), so the offsets in the attributes are x86 7.0's and only defaults, and a field that exists only
     on x86 (`fpu`) has a relocation that is poisoned on an arm64 kernel, harmless unless the program reaches it; a field that exists only on arm64 is not
     generated at all. The shipping form is decided: everything, split into named packages (DESIGN.md §6.3). kfuncs come from the kernel BTF's `bpf_kfunc` tags and are not started.
-  - **Docs:** the generated accessors have XML docs built from names and offsets only, because BTF carries no comments. Descriptions
+  - **Docs:** the packages ship their XML documentation (`src/Directory.Build.props` turns on `GenerateDocumentationFile`; until then none did, so an editor showed no comments at all), and the generated accessors' docs are built from names and offsets only, because BTF carries no comments. Descriptions
     from the kernel's source (kernel-doc) are not extracted; they would need a struct-to-header mapping BTF does not have.
   - **License (decided):** the repository is GPL-2.0-only, the kernel's own license, so kernel-derived files (the generated types, the pinned
     BTF) and the rest are the same license. `REUSE.toml` states it for every file; the generated files carry an SPDX line too. The kernel

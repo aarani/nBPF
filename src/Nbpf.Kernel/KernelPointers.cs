@@ -118,6 +118,6 @@ public sealed class KernelFieldBitsAttribute(string structName, string member, i
 
 /// <summary>
 /// The context of a tracepoint program: <c>R1</c>, a pointer to the tracepoint's arguments. Nothing reads
-/// it yet; programs get at kernel data through <see cref="Bpf.CurrentTask"/>.
+/// it yet; programs get at kernel data through <c>Vmlinux.CurrentTask()</c>.
 /// </summary>
 public readonly ref struct TracepointContext;
