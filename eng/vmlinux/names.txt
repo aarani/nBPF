@@ -60,7 +60,7 @@ member fpu.__fpstate RawFpstate
 member kvm.__memslots RawMemslots
 member opal_geometry.__align RawAlign
 member stat64.__st_ino RawStIno
-member tomoyo_condition_element.equals IsEquality
+member tomoyo_condition_element.equals IsEqual
 member user_regs_struct32.__ds RawDs
 member user_regs_struct32.__es RawEs
 member user_regs_struct32.__fs RawFs
