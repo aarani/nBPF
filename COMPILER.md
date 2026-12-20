@@ -898,7 +898,12 @@ and failed one fixture: all ten cases of `LoopWhileCapped`.
 Live kernels (QEMU, x86_64) now lists eight kernels: 5.4.302, 5.10.276, 5.15.227, 6.1.196, 6.6.166, 6.12.123, 6.18.64 and 7.0.14. The kernel configuration is
 shared: `eng/kernel/nbpf.config` and `qemu-x86.config` apply to all of them, and `olddefconfig` adapts them. What differs per version is a row in
 `eng/kernel/versions.tsv` (sha256, builder image, whether the pre-6.10 fragment applies). 5.4 and 5.10 run the loader suite only; the others also run the
-compiled-program tests and record helper probes. **None of the five new kernels has been built yet.** The config step fails the build before anything
+compiled-program tests and record helper probes. **The first run of the matrix** (the five kernels from 6.1 up failed at the config step, as designed, before compiling anything): since 5.18 `CONFIG_DEBUG_INFO` is
+no longer a plain option but is selected by one member of the `DEBUG_INFO_*` choice, whose default is "none", so `olddefconfig` dropped it and `DEBUG_INFO_BTF` with it.
+The qemu flavor now takes `CONFIG_DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT=y` from 5.18 on and the plain option before (two small fragments, chosen by version). 5.10 built
+(or came from the cache) and booted, and failed one loader test: `Hand_assembled_fentry_loads_attaches_and_detaches` got ENOENT from `BPF_RAW_TRACEPOINT_OPEN` on
+`bpf_fentry_test1`. That is not explained: 5.15 passes the same test with the same fragments, and the error carries no log. It is open, not a known 5.10 limit.
+**The five kernels from 6.1 up have not been built yet.** The config step fails the build before anything
 compiles if a fragment option is dropped, so that is where a bad version shows first; the builder image for 6.1 and 6.6 (bookworm) is an expectation, not a tested
 choice. The sha256 pins come from kernel.org's `sha256sums.asc` and its signature is not verified (no `gpg` here). `HelperProbeTests` may now report
 counterexamples for kernels the helper table was never measured on; that is the intent, not a regression.

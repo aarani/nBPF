@@ -82,7 +82,13 @@ case "$flavor" in
         # The kernel's own defaults plus its KVM guest config (`make kvmconfig`
         # before 5.10, `make kvm_guest.config` after) instead of a checked-in base.
         base_config=@x86-defconfig-kvm
-        extra_fragments="$extra_fragments qemu-x86.config"
+        # How DWARF is asked for changed in 5.18 (see the two qemu-x86-dwarf-*.config fragments).
+        if [ "$(printf '%s\n' 5.18 "$kernel_version" | sort -V | head -n1)" = 5.18 ]; then
+            dwarf=qemu-x86-dwarf-choice.config
+        else
+            dwarf=qemu-x86-dwarf-plain.config
+        fi
+        extra_fragments="$extra_fragments qemu-x86.config $dwarf"
         arch=x86_64 image=arch/x86/boot/bzImage make_target=bzImage out_name=bzImage
         ;;
     *)
