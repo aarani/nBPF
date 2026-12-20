@@ -1,0 +1,75 @@
+using Nbpf.Compiler.Frontend;
+using Nbpf.Compiler.IL;
+using System.Reflection.Metadata;
+
+namespace Nbpf.Compiler.Object;
+
+/// <summary>Maps C# types to BTF types: integers by size and sign, enums as their underlying integer, structs by layout.</summary>
+internal sealed class BtfTypes(BtfBuilder btf)
+{
+    private readonly Dictionary<string, int> _structs = [];
+    private int _xdpMd;
+
+    internal int Int32 => btf.Int("int", 4, true);
+
+    /// <summary>The index type arrays in map definitions are given: libbpf's <c>__ARRAY_SIZE_TYPE__</c>.</summary>
+    internal int ArrayIndex => btf.Int("__ARRAY_SIZE_TYPE__", 4, false);
+
+    /// <summary>The BTF id for a C# type, or throws <see cref="NotSupportedException"/> for one with no BTF form here.</summary>
+    internal int For(TypeSig type)
+    {
+        switch (type)
+        {
+            case ModifiedSig m:
+                return For(m.Unmodified);
+            case PrimitiveSig p:
+                return p.Code switch
+                {
+                    PrimitiveTypeCode.Boolean => btf.Int("_Bool", 1, false, isBool: true),
+                    PrimitiveTypeCode.Byte => btf.Int("unsigned char", 1, false),
+                    PrimitiveTypeCode.SByte => btf.Int("signed char", 1, true),
+                    PrimitiveTypeCode.Char or PrimitiveTypeCode.UInt16 => btf.Int("unsigned short", 2, false),
+                    PrimitiveTypeCode.Int16 => btf.Int("short", 2, true),
+                    PrimitiveTypeCode.Int32 => btf.Int("int", 4, true),
+                    PrimitiveTypeCode.UInt32 => btf.Int("unsigned int", 4, false),
+                    PrimitiveTypeCode.Int64 or PrimitiveTypeCode.IntPtr => btf.Int("long long", 8, true),
+                    PrimitiveTypeCode.UInt64 or PrimitiveTypeCode.UIntPtr => btf.Int("unsigned long long", 8, false),
+                    _ => throw new NotSupportedException($"'{type}' has no BTF type"),
+                };
+            case ByRefSig or PointerSig:
+                var element = type is ByRefSig r ? r.Element : ((PointerSig)type).Element;
+                return btf.Pointer(element is PrimitiveSig { Code: PrimitiveTypeCode.Void } ? 0 : For(element));
+            case NamedSig named when TypeLayouts.EnumUnderlying(named) is { } underlying:
+                return For(underlying);
+            case NamedSig { IsValueType: true } named:
+                return Struct(named);
+            default:
+                throw new NotSupportedException($"'{type}' has no BTF type");
+        }
+    }
+
+    private int Struct(NamedSig type)
+    {
+        if (_structs.TryGetValue(type.FullName, out var known))
+            return known;
+
+        var layout = TypeLayouts.Of(type, out var reason) ?? throw new NotSupportedException(reason);
+        var members = layout.Fields
+            .OrderBy(f => f.Value.Offset)
+            .Select(f => new BtfMemberSpec(f.Key, For(f.Value.Type), f.Value.Offset * 8))
+            .ToList();
+        var simple = type.DisplayName[(type.DisplayName.LastIndexOfAny(['.', '+']) + 1)..];
+        return _structs[type.FullName] = btf.Struct(simple, layout.Size, members);
+    }
+
+    /// <summary><c>struct xdp_md</c>, the context an XDP program is given.</summary>
+    internal int XdpMd()
+    {
+        if (_xdpMd != 0)
+            return _xdpMd;
+
+        var u32 = btf.Int("unsigned int", 4, false);
+        string[] fields = ["data", "data_end", "data_meta", "ingress_ifindex", "rx_queue_index"];
+        return _xdpMd = btf.Struct("xdp_md", 20, fields.Select((n, i) => new BtfMemberSpec(n, u32, i * 32)).ToList());
+    }
+}

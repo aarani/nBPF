@@ -79,10 +79,14 @@ internal sealed class XdpEnvironment
     internal ArrayMapRuntime Drops => _maps["drops"];
 
     /// <summary>Runs the program on the packet and returns what it returns, as an unsigned 32-bit value.</summary>
-    internal long Run(BpfCode code, byte[] packet, IReadOnlyDictionary<string, BpfCode>? functions = null)
+    internal long Run(BpfCode code, byte[] packet, IReadOnlyDictionary<string, BpfCode>? functions = null, IReadOnlyDictionary<int, string>? descriptors = null)
     {
+        // Descriptors stand for the file descriptors a loader patches into a linked program: a descriptor is a map's name.
         var interpreter = new BpfInterpreter(Helper, ResolveMap, ResolveGlobal,
-            name => functions is not null && functions.TryGetValue(name, out var callee) ? callee : throw new BpfFault($"call to {name}"));
+            name => functions is not null && functions.TryGetValue(name, out var callee) ? callee : throw new BpfFault($"call to {name}"),
+            descriptors is null ? null : (src, fd, offset) => src == 1
+                ? ResolveMap(descriptors[fd])
+                : (ulong)(_globals.Values.First().Start + offset));
         var packetRegion = new Region("packet", PacketBase, packet.Length, writable: true, strictAlignment: false);
         packet.CopyTo(packetRegion.Data, 0);
         var context = new Region("ctx", ContextBase, 20, writable: false, strictAlignment: false);
