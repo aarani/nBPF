@@ -42,7 +42,7 @@
 #
 #   KERNEL_FLAVOR=container|qemu  see above (default container)
 #   KERNEL_VERSION=<x.y.z>  kernel to build (default below); each version needs a
-#                           pinned sha256 in the table below
+#                           line, with its pinned sha256, in eng/kernel/versions.tsv
 #   CONFIG_ONLY=1           stop after producing and checking the .config (cheap:
 #                           no compile, a good first check after editing the fragment)
 #   OUT_DIR=<dir>           where outputs go
@@ -57,54 +57,22 @@ source "$root/eng/container-runtime.sh"
 kernel_version="${KERNEL_VERSION:-6.18.64}"
 flavor="${KERNEL_FLAVOR:-container}"
 
-# version -> sha256 of linux-<version>.tar.xz (from kernel.org's signed
-# sha256sums.asc), the container flavor's base config, extra fragments, and the
-# builder image. Old kernels need an old toolchain: current gcc and pahole don't
-# build them cleanly, and a new pahole writes BTF kinds an old kernel can't read
-# back, so it would reject its own vmlinux BTF.
-extra_fragments=""  # space-separated, merged after nbpf.config
-builder_image=debian:trixie-slim
-case "$kernel_version" in
-    6.18.64)
-        tarball_sha256=020d45510c539972e6f14c5c71566878d3b7ef56fb082b3e09134f2ebaade562
-        base_config=kata-6.18.15.config
-        ;;
-    6.8.12)
-        # Last 6.8 stable; phase 2's "6.8" kernel. Kata's 6.18 config is the base:
-        # olddefconfig drops what 6.8 doesn't know, and the fragment check below
-        # catches anything BPF-related that drops with it.
-        tarball_sha256=19b31956d229b5b9ca5671fa1c74320179682a3d8d00fc86794114b21da86039
-        base_config=kata-6.18.15.config
-        extra_fragments=nbpf-pre-6.10.config
-        ;;
-    5.4.302)
-        # Last 5.4 LTS; phase 2's "5.4" kernel. Built with Debian bullseye's
-        # toolchain (gcc 10, pahole 1.20), contemporary with it. The container flavor
-        # builds and boots, but Apple's agent can't start processes on it (see the
-        # top of this file); the qemu flavor is the one that runs the tests.
-        tarball_sha256=ae6a3207f12aa4d6cfb0fa793ec9da4a6fcdfdcb57d869d63d6b77e3a8c1423d
-        base_config=kata-6.18.15.config
-        extra_fragments=nbpf-pre-6.10.config
-        builder_image=debian:bullseye-slim
-        ;;
-    5.15.227)
-        # Last 5.15 LTS; the compiler track's floor (COMPILER.md decision 4). Built with
-        # Debian bullseye's toolchain like 5.4: gcc 10 and pahole 1.20 are contemporary
-        # with it, and a newer pahole would write BTF kinds (decl_tag, type_tag) that
-        # the kernel rejects. Only the qemu flavor is exercised; whether Apple's agent can
-        # run processes on it is untested, as it is for 5.4. The sha256 was read from
-        # cdn.kernel.org's sha256sums.asc without checking its PGP signature: check it
-        # against the signed file when updating the pin.
-        tarball_sha256=e866c524090e8d268eb49431f747ed561ef7fa27030073f40c4bf2e6bc9bd5fe
-        base_config=kata-6.18.15.config
-        extra_fragments=nbpf-pre-6.10.config
-        builder_image=debian:bullseye-slim
-        ;;
-    *)
-        echo "error: no pinned sha256/base config for kernel $kernel_version; add it to $0" >&2
-        exit 1
-        ;;
-esac
+# version -> sha256, builder image, base config and extra fragments, from
+# eng/kernel/versions.tsv (which says what each column means and why old kernels
+# need old toolchains).
+tarball_sha256="" builder_image="" base_config="" extra_fragments=""
+while read -r v sha image base frag _; do
+    case "$v" in ''|'#'*) continue ;; esac
+    if [ "$v" = "$kernel_version" ]; then
+        tarball_sha256=$sha builder_image=$image base_config=$base
+        [ "$frag" = "-" ] || extra_fragments="${frag//,/ }"  # space-separated, merged after nbpf.config
+        break
+    fi
+done < "$root/eng/kernel/versions.tsv"
+if [ -z "$tarball_sha256" ]; then
+    echo "error: no pinned sha256/base config for kernel $kernel_version; add it to eng/kernel/versions.tsv" >&2
+    exit 1
+fi
 
 case "$flavor" in
     container)

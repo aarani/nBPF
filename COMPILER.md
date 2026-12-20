@@ -893,6 +893,16 @@ and failed one fixture: all ten cases of `LoopWhileCapped`.
 - **Kernels to watch.** Ubuntu 26.04 runs 7.x, so users of the compiler will too. The Live kernels workflow has no 7.x job; the runner (which runs the loader suite
   and the compiled-program tests) is the only 7.x coverage, and a 7.x kernel cannot be booted locally to reproduce a failure.
 
+### The kernel matrix
+
+Live kernels (QEMU, x86_64) now lists eight kernels: 5.4.302, 5.10.276, 5.15.227, 6.1.196, 6.6.166, 6.12.123, 6.18.64 and 7.0.14. The kernel configuration is
+shared: `eng/kernel/nbpf.config` and `qemu-x86.config` apply to all of them, and `olddefconfig` adapts them. What differs per version is a row in
+`eng/kernel/versions.tsv` (sha256, builder image, whether the pre-6.10 fragment applies). 5.4 and 5.10 run the loader suite only; the others also run the
+compiled-program tests and record helper probes. **None of the five new kernels has been built yet.** The config step fails the build before anything
+compiles if a fragment option is dropped, so that is where a bad version shows first; the builder image for 6.1 and 6.6 (bookworm) is an expectation, not a tested
+choice. The sha256 pins come from kernel.org's `sha256sums.asc` and its signature is not verified (no `gpg` here). `HelperProbeTests` may now report
+counterexamples for kernels the helper table was never measured on; that is the intent, not a regression.
+
 ## 8. Design rules to hold throughout
 
 1. **Verifier-friendly by construction.** Null check immediately after a
