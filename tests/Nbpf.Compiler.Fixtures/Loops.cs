@@ -169,7 +169,10 @@ public static partial class LoopWithCall
     }
 }
 
-/// <summary>A data-dependent loop with a step cap.</summary>
+/// <summary>A data-dependent loop with a step cap. The body is branchless on purpose: a body that
+/// branches on the data (the usual `x odd ? 3x+1 : x/2`) makes every iteration double the paths the
+/// verifier has to walk, and whether it prunes them depends on the kernel. 6.8 and 6.18 accept it in
+/// a few thousand instructions, while the ubuntu-latest runner's kernel gives up after a million.</summary>
 [BpfObject]
 public static partial class LoopWhileCapped
 {
@@ -186,7 +189,8 @@ public static partial class LoopWhileCapped
         var x = n + 3; var steps = 0;
         while (x != 1 && steps < 100)
         {
-            x = (x & 1) != 0 ? 3 * x + 1 : x / 2;
+            var odd = x & 1;
+            x = odd * (3 * x + 1) + (1 - odd) * (x / 2);
             steps++;
         }
         sum = (ulong)steps;
