@@ -6,7 +6,7 @@ eBPF for C#, with no libbpf and no native dependencies.
   buffers, and attach its programs, all from managed code. It speaks `bpf(2)` directly and parses ELF and BTF itself,
   much as [`cilium/ebpf`](https://github.com/cilium/ebpf) does for Go. This part is the mature one.
 - **A compiler (experimental).** Write the BPF program itself in C#, as a restricted subset, and `dotnet build` turns it
-  into a `.bpf.o` with no clang involved. It handles XDP programs today.
+  into a `.bpf.o` with no clang involved. It handles XDP programs, and tracepoint programs that read kernel fields, today.
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code), Anthropic's AI model, working
 > through Claude Code. Across the whole project (library code, tests, fixtures, build scripts and these docs), the
@@ -23,8 +23,8 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Load a clang-built `.bpf.o`, with maps, global data and CO-RE | Works, tested on Linux 5.4 to 7.0 |
 | Maps, ring buffers, `BPF_PROG_TEST_RUN` | Works |
 | Attach: XDP, tc, cgroup hooks, tracepoints, kprobes, uprobes, fentry/fexit | Works; [STATUS.md](STATUS.md) lists exactly which |
-| Write programs in C# | **Experimental.** XDP only, kernel 5.15 or newer, no NuGet package yet |
-| C# programs reading kernel structs (tracing, CO-RE) | Designed, not built |
+| Write programs in C# | **Experimental.** XDP programs, and tracepoint programs that read a few kernel fields; kernel 5.15 or newer, no NuGet package yet |
+| C# programs reading kernel structs (tracing, CO-RE) | Started: two `task_struct` fields, read with a CO-RE relocation. The generated kernel types are designed, not built |
 | Typed, generated access to maps and programs from host code | Planned |
 
 It is early software. Nothing here has a stable API.

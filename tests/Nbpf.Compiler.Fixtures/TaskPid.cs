@@ -3,32 +3,35 @@ using Nbpf.Kernel;
 namespace Nbpf.Compiler.Fixtures;
 
 /// <summary>
-/// The M10 tracer bullet: the first program that reads kernel memory. Each sys_enter_getpgid in the host's own
-/// process stores the running thread's <c>task_struct.pid</c> and <c>tgid</c> in a map. The offsets of those two
-/// fields differ between kernels (2264 and 2268 on Ubuntu's 5.4, 2464 and 2468 on its 6.8), so the same object
-/// is only right where the loader's CO-RE relocation has corrected them. The host sets <c>TargetTgid</c> (a
-/// .rodata value) to its own process id, so no other process's getpgid is counted.
+/// The M10 tracer bullet: the first program that reads kernel memory. On every sys_enter_getpgid it reads the running
+/// thread's <c>task_struct.pid</c> and <c>tgid</c> through a <c>KPtr</c>, and compares them with what
+/// <c>bpf_get_current_pid_tgid</c> says, which is the kernel's own answer. The offsets of those two fields differ
+/// between kernels (2264 and 2268 on Ubuntu's 5.4, 2464 and 2468 on its 6.8) and between builds of one, so the two agree
+/// only where the loader's CO-RE relocation has corrected the offsets this object was compiled with. Every process's
+/// calls are counted, so the test cannot depend on which process it was, or on the PID namespace it runs in.
 /// </summary>
 [BpfObject(License = "GPL")]
 public static partial class TaskPid
 {
-    static readonly int TargetTgid = 0;
-    [MaxEntries(2)] static ArrayMap<uint, ulong> seen;
+    /// <summary>Slot 0: calls. Slot 1: calls where both fields read through the task agreed with the helper.</summary>
+    [MaxEntries(2)] static ArrayMap<uint, ulong> counts;
 
     [Tracepoint("syscalls", "sys_enter_getpgid")]
     public static int Run(TracepointContext ctx)
     {
-        var task = Bpf.CurrentTask();
-        if (task.Tgid != TargetTgid)
-            return 0;
+        var task = Vmlinux.CurrentTask();
+        var current = Bpf.GetCurrentPidTgid();
 
-        var pid = seen.Lookup(0);
-        if (!pid.IsNull)
-            pid.Value = (ulong)task.Pid;
+        var calls = counts.Lookup(0);
+        if (!calls.IsNull)
+            Atomic.Add(ref calls.Value, 1);
 
-        var tgid = seen.Lookup(1);
-        if (!tgid.IsNull)
-            tgid.Value = (ulong)task.Tgid;
+        if ((uint)task.Pid == (uint)current && (uint)task.Tgid == (uint)(current >> 32))
+        {
+            var agreed = counts.Lookup(1);
+            if (!agreed.IsNull)
+                Atomic.Add(ref agreed.Value, 1);
+        }
 
         return 0;
     }

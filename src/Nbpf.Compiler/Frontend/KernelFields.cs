@@ -25,8 +25,12 @@ internal static class KernelFields
         if (method.Definition is not { } def || def.Handle.Kind != HandleKind.MethodDefinition)
             return null;
         var callee = def.Assembly.GetMethod((MethodDefinitionHandle)def.Handle);
-        if (callee is null)
-            return null;
+        return callee is null ? null : Find(callee);
+    }
+
+    /// <summary>The same, from the method definition itself.</summary>
+    internal static KernelFieldInfo? Find(ClrMethod callee)
+    {
         if (From(callee.CustomAttributes) is { } direct)
             return direct;
         if (!callee.IsStatic || !callee.Name.StartsWith("get_", StringComparison.Ordinal) || callee.Signature.Parameters.Length != 1)

@@ -49,7 +49,7 @@ public class RestrictionTests
         {
             var owner = stub.DeclaringType.FullName;
             Assert.True(
-                owner == "Nbpf.Kernel.Bpf" || KernelSurface.Intrinsics.Contains($"{owner}::{stub.Name}"),
+                owner == "Nbpf.Kernel.Bpf" || KernelSurface.Intrinsics.Contains($"{owner}::{stub.Name}") || KernelFields.Find(stub) is not null,
                 $"{owner}::{stub.Name} is a stub that the compiler does not lower");
         }
     }

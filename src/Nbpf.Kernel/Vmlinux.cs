@@ -10,6 +10,13 @@ public static class Vmlinux
     /// <summary><c>struct task_struct</c>.</summary>
     public struct TaskStruct;
 
+    /// <summary>
+    /// <c>bpf_get_current_task</c>, as a pointer to the running thread's <c>task_struct</c>. A raw address: every
+    /// field read through it is a <c>bpf_probe_read_kernel</c> that fails to zero, not to a fault. (A pointer-returning
+    /// helper cannot be a <c>Bpf.*</c> stub, which are the helpers one to one, so these live here.)
+    /// </summary>
+    public static KPtr<TaskStruct> CurrentTask() => throw KernelOnly.Exception();
+
     extension(KPtr<TaskStruct> task)
     {
         /// <summary><c>task_struct.pid</c>: the thread id.</summary>

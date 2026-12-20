@@ -730,6 +730,11 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   optimized (Release) builds are compiled**: a Debug build stops before the C# compiler runs (`NBPFBUILD4`), and the compiler
   refuses a Debug assembly itself (`NBPF3005`), because Debug IL hides patterns the compiler relies on and gave false errors in
   a test. There is no NuGet package yet; it comes after M10.
+
+  **M10 tracer bullet** (in progress): a `[Tracepoint]` program can read kernel fields through a `KPtr<T>`
+  (`Vmlinux.CurrentTask().Pid`), compiled to `bpf_probe_read_kernel` with a CO-RE relocation the loader resolves. Only
+  two hand-written `task_struct` fields exist; the generator for the rest, BTF-pointer loads and bitfields are not done.
+  See COMPILER.md, "Kernel pointers (decision 9)".
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the

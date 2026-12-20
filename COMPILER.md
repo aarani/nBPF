@@ -176,17 +176,24 @@ kernel read.
    `Vmlinux.XdpMd` gets one, with the pinned layout as `StructLayout`. A BPF program never holds a `T`,
    only a `KPtr<T>`, so `T` can be an empty marker when only BPF code uses it.
 
-**How the compiler lowers an accessor.** It recognizes the call by its attribute, resolves the member
-path against the pinned BTF, and emits:
+**How the compiler lowers an accessor.** It recognizes the call by its attribute and emits:
 
-- a load of the field at its default offset, with a **CO-RE relocation record** in `.BTF.ext` (field
-  byte offset, size, signedness; bitfield accessors use the left/right-shift forms), so the loader's
-  existing resolver (`Nbpf.Btf.CoreReloResolver`) rewrites the offset for the running kernel;
-- the minimal BTF for the struct, holding only the members the program touches, as clang does.
+- the read of the field at its default offset, with a **CO-RE relocation record** in `.BTF.ext` (field
+  byte offset; bitfield accessors will use the left/right-shift forms), so the loader's existing resolver
+  (`Nbpf.Btf.CoreReloResolver`) rewrites the offset for the running kernel;
+- a local BTF type for the struct, holding only the members the program touches, as clang does with
+  `preserve_access_index`. A relocation's access string is a member's index in *that* struct.
 
-The generated attribute also records the hash of the pinned BTF file it came from. The compiler reads
-that file (the `NbpfKernelBtf` property, the same repository file the generator used, per DESIGN §6.5's
-invariant) and refuses a mismatch, so the member indices in the relocation cannot drift from the types.
+**The compiler does not read the kernel's BTF.** The attribute carries the struct name, the member name and
+the default offset, and the accessor's C# type gives the member's size and sign, which is all the local type needs.
+The pinned BTF is the generator's input only (DESIGN §6.5's invariant holds without the compiler touching it), and
+the loader resolves the relocation against the running kernel's BTF at load time. This replaces what this section
+first said, that the compiler would read the pinned file and refuse a hash mismatch.
+
+**Finding the attribute.** For a C# 14 extension property, the compiler puts `[KernelField]` on the property inside
+the extension block's group type, not on the `get_Pid` method a call site names. The compiler pairs them by property
+name and receiver type (the group's marker type has one method, `<Extension>$(receiver)`). A plain method carrying the
+attribute works too. The accessor itself never runs and has no body that matters; it throws on the host.
 
 **Trusted or raw.** The program type decides how the load is made, and a pointer never changes kind:
 
@@ -203,10 +210,14 @@ invariant) and refuses a mismatch, so the member indices in the relocation canno
 - No type-existence or field-existence queries (`bpf_core_field_exists`) in M10. They come after the tracer
   bullet, as `KPtr` members with the same attribute.
 
-**First step: a tracer bullet.** Before the generator exists, M10 starts with one hand-written
-accessor, `task.Pid` on `task_struct`, compiled end to end and loaded on 5.15 and 6.8 from the same
-object, with the relocation checked against what clang emits for the same C. The generator (P3) follows once
-that shape works. It starts as a file-based script, like `eng/gen-helpers.cs`, and generates all the types, not
+**First step: a tracer bullet** (built). `Vmlinux.TaskStruct` has two hand-written accessors, `Pid` and `Tgid`;
+`Vmlinux.CurrentTask()` is `bpf_get_current_task` typed as a `KPtr`; a `[Tracepoint]` program (`TracepointContext`, a
+`void *` in BTF as clang writes it) reads both. The fixture `TaskPid` compares what it reads with
+`bpf_get_current_pid_tgid`, so it needs no host-side expected id and works inside a PID namespace. The host tests
+resolve its relocations against the 5.4 and 6.8 BTF fixtures and against clang's `core-kernels.bpf.o`; the kernel
+test needs the program to agree with the kernel on whichever kernel runs it. Only raw pointers (the probe-read path)
+exist so far: no BTF-pointer direct loads, no pointer-valued or bitfield fields, no `KPtr` locals beyond a value.
+The generator (P3) follows now that the shape works. It starts as a file-based script, like `eng/gen-helpers.cs`, and generates all the types, not
 only the fixtures' (decision 10). How the internal types ship (subsystem assemblies, or demand-driven
 generation as the fallback) is decided from a measured package size, per DESIGN.md §6.3.
 

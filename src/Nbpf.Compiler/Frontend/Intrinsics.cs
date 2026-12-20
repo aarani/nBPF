@@ -133,6 +133,15 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
+            case "Nbpf.Kernel.Vmlinux::CurrentTask":
+            {
+                // bpf_get_current_task, typed: the address of the running thread's task_struct.
+                var task = Emit(Op.CallHelper, IrShape.Ptr);
+                task.Aux = "bpf_get_current_task";
+                result = Entry.Of(task);
+                return true;
+            }
+
             case "Nbpf.Kernel.MapValue`1::get_IsNull" or "Nbpf.Kernel.KPtr`1::get_IsNull":
                 result = Entry.Of(EmitCompare(CmpOp.Eq, ValueOf(args[0]), Const(IrShape.Ptr, 0)));
                 return true;
@@ -227,15 +236,6 @@ internal sealed partial class FunctionBuilder
 
         if (owner.FullName == "Nbpf.Kernel.Bpf")
         {
-            if (method.Name == "CurrentTask")
-            {
-                // bpf_get_current_task, typed: the address of the running thread's task_struct.
-                var task = Emit(Op.CallHelper, IrShape.Ptr);
-                task.Aux = "bpf_get_current_task";
-                result = Entry.Of(task);
-                return true;
-            }
-
             var info = HelperTable.FindByMethodName(method.Name)
                 ?? throw Unsupported(DiagnosticCodes.DisallowedCall, $"'Bpf.{method.Name}' is not a kernel helper: the helper table has no bpf_ function of that name.");
             var cls = TypeClass.Classify(method.Signature.ReturnType);
