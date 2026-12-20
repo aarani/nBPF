@@ -25,6 +25,7 @@ public readonly ref struct MapValue<TValue> where TValue : unmanaged
 /// with no initializer: <c>[MaxEntries(1)] static ArrayMap&lt;uint, ulong&gt; drops;</c>.
 /// These types exist only for the compiler to recognize; their bodies are stubs.
 /// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_ARRAY/"/>
 public sealed class ArrayMap<TKey, TValue>
     where TKey : unmanaged
     where TValue : unmanaged
@@ -38,6 +39,7 @@ public sealed class ArrayMap<TKey, TValue>
 }
 
 /// <summary>A hash map (<c>BPF_MAP_TYPE_HASH</c>), declared like <see cref="ArrayMap{TKey,TValue}"/>.</summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_HASH/"/>
 public sealed class HashMap<TKey, TValue>
     where TKey : unmanaged
     where TValue : unmanaged
@@ -60,6 +62,7 @@ public sealed class HashMap<TKey, TValue>
 /// <see cref="Lookup"/> is the running CPU's copy, which only that CPU's programs write; the host reads all the copies with <c>BpfObjectMap.AsPerCpu&lt;TKey, TValue&gt;()</c>
 /// and adds them up. Declared like <see cref="ArrayMap{TKey,TValue}"/>.
 /// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_PERCPU_ARRAY/"/>
 public sealed class PerCpuArrayMap<TKey, TValue>
     where TKey : unmanaged
     where TValue : unmanaged
@@ -77,6 +80,7 @@ public sealed class PerCpuArrayMap<TKey, TValue>
 /// A per-CPU hash map (<c>BPF_MAP_TYPE_PERCPU_HASH</c>): a hash map whose every value has one copy for each CPU, so counting needs no atomic operation. See
 /// <see cref="PerCpuArrayMap{TKey,TValue}"/> for what <see cref="Lookup"/> and <see cref="Update"/> do with the copies.
 /// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_PERCPU_HASH/"/>
 public sealed class PerCpuHashMap<TKey, TValue>
     where TKey : unmanaged
     where TValue : unmanaged
@@ -96,6 +100,7 @@ public sealed class PerCpuHashMap<TKey, TValue>
 /// A hash map that evicts the entry used least recently when it is full (<c>BPF_MAP_TYPE_LRU_HASH</c>): <see cref="Update"/> of a new key always succeeds, where a
 /// <see cref="HashMap{TKey,TValue}"/> that is full refuses it. Declared like <see cref="HashMap{TKey,TValue}"/>.
 /// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_LRU_HASH/"/>
 public sealed class LruHashMap<TKey, TValue>
     where TKey : unmanaged
     where TValue : unmanaged
@@ -110,6 +115,7 @@ public sealed class LruHashMap<TKey, TValue>
 }
 
 /// <summary>A per-CPU hash map that evicts the entry used least recently (<c>BPF_MAP_TYPE_LRU_PERCPU_HASH</c>): <see cref="LruHashMap{TKey,TValue}"/> with <see cref="PerCpuHashMap{TKey,TValue}"/>'s copies.</summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_LRU_PERCPU_HASH/"/>
 public sealed class LruPerCpuHashMap<TKey, TValue>
     where TKey : unmanaged
     where TValue : unmanaged
@@ -129,6 +135,7 @@ public sealed class LruPerCpuHashMap<TKey, TValue>
 /// as its first field, then the data, with no padding between them (<c>[StructLayout(LayoutKind.Sequential, Pack = 1)]</c>), like <see cref="Ipv4LpmKey"/> and <see cref="Ipv6LpmKey"/>.
 /// Declared like <see cref="HashMap{TKey,TValue}"/>; the object asks for <c>BPF_F_NO_PREALLOC</c>, which the kernel requires of a trie.
 /// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_LPM_TRIE/"/>
 public sealed class LpmTrieMap<TKey, TValue>
     where TKey : unmanaged
     where TValue : unmanaged
@@ -150,6 +157,7 @@ public sealed class LpmTrieMap<TKey, TValue>
 /// (or <see cref="Peek"/>s at it); the host can do the same, with <c>BpfObjectMap.AsSequence&lt;T&gt;()</c>. Declared with a size and no initializer:
 /// <c>[MaxEntries(64)] static QueueMap&lt;uint&gt; work;</c>.
 /// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_QUEUE/"/>
 public sealed class QueueMap<TValue> where TValue : unmanaged
 {
     private QueueMap() { }
@@ -170,6 +178,7 @@ public sealed class QueueMap<TValue> where TValue : unmanaged
 /// <summary>
 /// A stack (<c>BPF_MAP_TYPE_STACK</c>, Linux 4.20): values in last-in, first-out order, with no keys. <see cref="QueueMap{TValue}"/> with the newest value coming out first.
 /// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_STACK/"/>
 public sealed class StackMap<TValue> where TValue : unmanaged
 {
     private StackMap() { }
@@ -189,6 +198,7 @@ public sealed class StackMap<TValue> where TValue : unmanaged
 /// load. Declared like <see cref="ArrayMap{TKey,TValue}"/>, with a size and no initializer:
 /// <c>[MaxEntries(4)] static ProgramArray next;</c>. <see cref="TailCall"/> jumps to the program in a slot.
 /// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_PROG_ARRAY/"/>
 public sealed class ProgramArray
 {
     private ProgramArray() { }
@@ -208,6 +218,7 @@ public sealed class ProgramArray
 /// power of two, a multiple of the page size) and no initializer: <c>[MaxEntries(1 &lt;&lt; 16)] static RingBuffer events;</c>.
 /// The host reads it with <c>BpfObjectMap.AsRingBuf&lt;T&gt;()</c>.
 /// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_RINGBUF/"/>
 public sealed class RingBuffer
 {
     private RingBuffer() { }

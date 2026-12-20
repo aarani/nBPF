@@ -29,6 +29,7 @@ public sealed class MaxEntriesAttribute(int maxEntries) : Attribute
 }
 
 /// <summary>An XDP program (section <c>xdp</c>). Signature: <c>XdpAction Name(XdpContext ctx)</c>.</summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_XDP/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class XdpAttribute : Attribute;
 
@@ -36,6 +37,7 @@ public sealed class XdpAttribute : Attribute;
 /// A traffic control classifier program (section <c>tc</c>, <c>BPF_PROG_TYPE_SCHED_CLS</c>), attached to the ingress or egress of an interface.
 /// Signature: <c>TcAction Name(SkBuffContext ctx)</c>.
 /// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_SCHED_CLS/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class TcAttribute : Attribute;
 
@@ -60,6 +62,7 @@ public sealed class KernelConstantAttribute(string name) : Attribute
 }
 
 /// <summary>A tracepoint program (section <c>tracepoint/group/name</c>).</summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_TRACEPOINT/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class TracepointAttribute(string group, string name) : Attribute
 {
@@ -68,6 +71,7 @@ public sealed class TracepointAttribute(string group, string name) : Attribute
 }
 
 /// <summary>A kprobe program (section <c>kprobe/function</c>): it runs when the function is entered. Signature: <c>int Name(KprobeContext ctx)</c>.</summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class KprobeAttribute(string function) : Attribute
 {
@@ -78,6 +82,7 @@ public sealed class KprobeAttribute(string function) : Attribute
 /// A kretprobe program (section <c>kretprobe/function</c>): it runs when the function returns, and its context has the return value in the return register.
 /// Signature: <c>int Name(KprobeContext ctx)</c>.
 /// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class KretprobeAttribute(string function) : Attribute
 {
@@ -85,6 +90,7 @@ public sealed class KretprobeAttribute(string function) : Attribute
 }
 
 /// <summary>An fentry program (section <c>fentry/function</c>). Its parameters are kernel BTF pointers.</summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_TRACING/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class FentryAttribute(string function) : Attribute
 {
@@ -92,6 +98,7 @@ public sealed class FentryAttribute(string function) : Attribute
 }
 
 /// <summary>An fexit program (section <c>fexit/function</c>). Its parameters are kernel BTF pointers.</summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_TRACING/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class FexitAttribute(string function) : Attribute
 {

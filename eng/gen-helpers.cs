@@ -248,7 +248,7 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
 
     var method = string.Concat(info.Name.Split('_').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
     var result = returnType == "void" ? "void" : scalars[returnType];
-    stubs.AppendLine($"    /// <summary><c>bpf_{info.Name}</c> (helper {id}), added in Linux {info.Since.Major}.{info.Since.Minor}. See the kernel's bpf-helpers(7).</summary>");
+    stubs.AppendLine($"    /// <summary><c>bpf_{info.Name}</c> (helper {id}), added in Linux {info.Since.Major}.{info.Since.Minor}. See <see href=\"https://docs.ebpf.io/linux/helper-function/bpf_{info.Name}/\">bpf_{info.Name} on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>");
     stubs.AppendLine($"    public static {result} {method}({string.Join(", ", parsed.Select(p => p!.Value.Declaration))}) => throw KernelOnly.Exception();");
     stubs.AppendLine();
     stubCount++;
