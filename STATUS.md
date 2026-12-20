@@ -58,8 +58,10 @@ src/Nbpf.Btf/         BTF parser and type graph (netstandard2.0)
 src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
 src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
                       helper stubs, XDP context, packet cursor, header types (net10.0)
-src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinned BTF by eng/gen-vmlinux.cs), its own
-                      assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
+src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinned BTF by eng/gen-vmlinux.cs): every structure's marker type and the
+                      curated accessors, its own assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
+src/Nbpf.Kernel.Types.Groups/  The same generator's other accessors, one package per group named for what is in it (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...),
+                      generated at build time by eng/build-kernel-types.sh; the map from structure names to groups is eng/vmlinux/groups.txt
 src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR front end (Frontend/, Ir/, Analysis/),
                       backend to BPF instructions (Backend/), object writer (Object/), verifier log translation
                       (Verify/), helper table (Helpers/), and the MSBuild targets (build/) (net10.0)
@@ -78,7 +80,8 @@ eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
 eng/fetch-uapi.sh      Downloads the kernel's bpf.h at every release (the helper table's input)
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
-eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs) from the pinned BTF in eng/vmlinux/ (dotnet run)
+eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
+eng/build-kernel-types.sh  Builds the group packages (Nbpf.Kernel.Types.Net, ...) from it
 eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
 eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
 eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots eight of them

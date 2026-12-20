@@ -1,0 +1,44 @@
+<Project>
+  <!-- The intermediate directory depends on the group, so the packages can be built one after another without each one's incremental clean deleting the previous one's
+       files, and it is outside the project so that the default globbing cannot compile it. It is set here, before the SDK, because a global property of the same name
+       would be passed on to the projects this one references. -->
+  <PropertyGroup>
+    <Group Condition="'$(Group)' == ''">Net</Group>
+    <BaseIntermediateOutputPath>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', 'artifacts', 'obj', 'groups', '$(Group)'))</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <!--
+    One package of the generated kernel types: the accessors of the kernel's structures in a group (Net, Fs, Mm, ...), named for what is in it.
+    The same project builds every group: Group=Name sets the group and the assembly's name (Nbpf.Kernel.Types.Name). Which structure is in which
+    group is eng/vmlinux/groups.txt; the generator's where option, given a structure name, says. The source is generated here, at build time, from
+    the pinned BTF in eng/vmlinux, so the repository holds none of it; the marker types it names are in Nbpf.Kernel.Types, the core. Build them all
+    with eng/build-kernel-types.sh.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Nbpf.Kernel</RootNamespace>
+    <AssemblyName>Nbpf.Kernel.Types.$(Group)</AssemblyName>
+    <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</RepoRoot>
+    <!-- Under the intermediate directory, which the script keeps outside the project (see it): next to the project the default globbing would compile it. -->
+    <GroupSource>$(BaseIntermediateOutputPath)Vmlinux.$(Group).g.cs</GroupSource>
+    <!-- The generated source is large and short-lived: do not leave a compiler server holding it. -->
+    <UseSharedCompilation>false</UseSharedCompilation>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Nbpf.Kernel/Nbpf.Kernel.csproj" />
+    <ProjectReference Include="../Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <GeneratorInput Include="$(RepoRoot)eng/gen-vmlinux.cs;$(RepoRoot)eng/vmlinux/roots.txt;$(RepoRoot)eng/vmlinux/groups.txt;$(RepoRoot)eng/vmlinux/vmlinux-6.18.64-nbpf.btf.gz" />
+  </ItemGroup>
+  <Target Name="GenerateKernelTypesGroup" BeforeTargets="CoreCompile;BeforeCompile" Inputs="@(GeneratorInput)" Outputs="$(GroupSource)">
+    <MakeDir Directories="$(BaseIntermediateOutputPath)" />
+    <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; run &quot;$(RepoRoot)eng/gen-vmlinux.cs&quot; -- --group $(Group) --out &quot;$(GroupSource)&quot;" WorkingDirectory="$(RepoRoot)" />
+  </Target>
+  <Target Name="IncludeGeneratedGroup" BeforeTargets="CoreCompile" DependsOnTargets="GenerateKernelTypesGroup">
+    <ItemGroup>
+      <Compile Include="$(GroupSource)" />
+    </ItemGroup>
+  </Target>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>

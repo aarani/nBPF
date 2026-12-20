@@ -5,6 +5,10 @@ Linux 6.18.64): the names of kernel structures and their fields, their sizes and
 GPL-2.0, and these files are `SPDX-License-Identifier: GPL-2.0-only`, which is also the license of the whole repository (see
 `LICENSE` and `REUSE.toml`).
 
+It is the core of a family: this assembly has the marker type of every kernel structure and the accessors of a curated few, and the accessors of the rest are in
+packages named for what is in them (`Nbpf.Kernel.Types.Net`, `.Fs`, `.Mm`, ...), generated at build time by `eng/build-kernel-types.sh` from the pinned BTF
+(`src/Nbpf.Kernel.Types.Groups`). They have the same origin and the same license.
+
 It is still a separate assembly, on purpose: `Nbpf.Kernel` has the authoring surface (maps, helpers, attributes, `KPtr<T>`) and takes
 from the kernel only what its UAPI headers publish (helper ids, `xdp_action`), which the kernel licenses `GPL-2.0 WITH Linux-syscall-note`.
 Only a program that reads kernel structures references this assembly, so that is the only place kernel internals enter a build.

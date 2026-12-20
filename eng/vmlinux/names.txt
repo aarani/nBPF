@@ -1,0 +1,39 @@
+# Spellings the PascalCase rule cannot give, because two kernel names would come out the same (sk_buff and __sk_buff both lose their underscores) or one would
+# come out as nothing. The generator never numbers or invents a name: where the rule fails it stops and asks for a line here, and the name should say what tells
+# the two apart. Lines:
+#   type <kernel struct or union name> <C# name>
+#   member <kernel struct>.<kernel member> <C# name>
+#
+# A leading underscore is the kernel's marker for the raw, lower-level form of a name, so where it needs telling apart it becomes a Raw prefix. A double
+# underscore inside a name marks something else, spelled out below for each.
+
+# __sk_buff is the struct tc and cgroup_skb programs see, defined in the kernel's UAPI header: not the kernel's own sk_buff.
+type __sk_buff UapiSkBuff
+
+# struct bpf_iter__X is the context a BPF iterator program for X receives; struct bpf_iter_X is the open-coded iterator state.
+type bpf_iter__kmem_cache BpfIterKmemCacheCtx
+type bpf_iter__task BpfIterTaskCtx
+type bpf_iter__task_vma BpfIterTaskVmaCtx
+
+# neigh__update is a tracepoint event class (DECLARE_EVENT_CLASS), shared by the events neigh_update and neigh_update_done.
+type trace_event_data_offsets_neigh__update TraceEventDataOffsetsNeighUpdateClass
+type trace_event_raw_neigh__update TraceEventRawNeighUpdateClass
+
+# The raw form of a name that also has a plain one.
+type _bpf_dtab_netdev RawBpfDtabNetdev
+type _strp_msg RawStrpMsg
+type __hmac_sha256_ctx RawHmacSha256Ctx
+type __hmac_sha256_key RawHmacSha256Key
+type __hmac_sha512_ctx RawHmacSha512Ctx
+type __hmac_sha512_key RawHmacSha512Key
+type __nft_expr RawNftExpr
+type __sha256_ctx RawSha256Ctx
+type __sha512_ctx RawSha512Ctx
+type __xfsstats RawXfsstats
+
+# Members that are the raw (writable or aliased) form of one that has a plain name.
+member dentry.__d_name RawDName
+member file.__f_path RawFPath
+member inode.__i_nlink RawINlink
+member resource_entry.__res RawRes
+member vm_area_struct.__vm_flags RawVmFlags

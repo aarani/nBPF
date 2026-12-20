@@ -13,9 +13,17 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
     <ProjectReference Include="../../src/Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
+    <!-- A package of the kernel types that is not the core: the fixtures read mm_struct fields, which are in Nbpf.Kernel.Types.Mm. It is built by
+         eng/build-kernel-types.sh, here only if it is not there yet. -->
+    <Reference Include="Nbpf.Kernel.Types.Mm">
+      <HintPath>$(MSBuildThisFileDirectory)../../artifacts/kernel-types/Nbpf.Kernel.Types.Mm.dll</HintPath>
+    </Reference>
   </ItemGroup>
   <ItemGroup>
     <!-- Checked in; eng/gen-oracles.sh regenerates them from the .bpf.c next to them. -->
     <None Include="Oracles/*.bpf.o" CopyToOutputDirectory="PreserveNewest" LinkBase="Oracles" />
   </ItemGroup>
+  <Target Name="BuildKernelTypesMm" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(MSBuildThisFileDirectory)../../artifacts/kernel-types/Nbpf.Kernel.Types.Mm.dll')">
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)../../eng/build-kernel-types.sh&quot; Release Mm" />
+  </Target>
 </Project>

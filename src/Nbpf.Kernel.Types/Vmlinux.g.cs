@@ -12,83 +12,10307 @@ public static partial class Vmlinux
     /// <summary>What a pointer to <c>void</c> or to a plain integer points to: an address that can be compared with null and passed on, and not followed.</summary>
     public struct Void;
 
+    /// <summary><c>struct AdmissionConfirm</c>.</summary>
+    public struct AdmissionConfirm;
+
+    /// <summary><c>struct AdmissionRequest</c>.</summary>
+    public struct AdmissionRequest;
+
+    /// <summary><c>struct Alerting_UUIE</c>.</summary>
+    public struct AlertingUUIE;
+
+    /// <summary><c>struct Alerting_UUIE_fastStart</c>.</summary>
+    public struct AlertingUUIEFastStart;
+
+    /// <summary><c>struct CallProceeding_UUIE</c>.</summary>
+    public struct CallProceedingUUIE;
+
+    /// <summary><c>struct CallProceeding_UUIE_fastStart</c>.</summary>
+    public struct CallProceedingUUIEFastStart;
+
+    /// <summary><c>struct Connect_UUIE</c>.</summary>
+    public struct ConnectUUIE;
+
+    /// <summary><c>struct Connect_UUIE_fastStart</c>.</summary>
+    public struct ConnectUUIEFastStart;
+
+    /// <summary><c>struct DataApplicationCapability</c>.</summary>
+    public struct DataApplicationCapability;
+
+    /// <summary><c>struct DataApplicationCapability_application</c>.</summary>
+    public struct DataApplicationCapabilityApplication;
+
+    /// <summary><c>struct DataProtocolCapability</c>.</summary>
+    public struct DataProtocolCapability;
+
+    /// <summary><c>struct DataType</c>.</summary>
+    public struct DataType;
+
+    /// <summary><c>struct FacilityReason</c>.</summary>
+    public struct FacilityReason;
+
+    /// <summary><c>struct Facility_UUIE</c>.</summary>
+    public struct FacilityUUIE;
+
+    /// <summary><c>struct Facility_UUIE_fastStart</c>.</summary>
+    public struct FacilityUUIEFastStart;
+
+    /// <summary><c>struct GatekeeperConfirm</c>.</summary>
+    public struct GatekeeperConfirm;
+
+    /// <summary><c>struct GatekeeperRequest</c>.</summary>
+    public struct GatekeeperRequest;
+
+    /// <summary><c>struct H2250LogicalChannelAckParameters</c>.</summary>
+    public struct H2250LogicalChannelAckParameters;
+
+    /// <summary><c>struct H2250LogicalChannelParameters</c>.</summary>
+    public struct H2250LogicalChannelParameters;
+
+    /// <summary><c>struct H245_TransportAddress</c>.</summary>
+    public struct H245TransportAddress;
+
+    /// <summary><c>struct H323_UU_PDU</c>.</summary>
+    public struct H323UUPDU;
+
+    /// <summary><c>struct H323_UU_PDU_h245Control</c>.</summary>
+    public struct H323UUPDUH245Control;
+
+    /// <summary><c>struct H323_UU_PDU_h323_message_body</c>.</summary>
+    public struct H323UUPDUH323MessageBody;
+
+    /// <summary><c>struct H323_UserInformation</c>.</summary>
+    public struct H323UserInformation;
+
+    /// <summary><c>struct InfoRequestResponse</c>.</summary>
+    public struct InfoRequestResponse;
+
+    /// <summary><c>struct InfoRequestResponse_callSignalAddress</c>.</summary>
+    public struct InfoRequestResponseCallSignalAddress;
+
+    /// <summary><c>struct LocationConfirm</c>.</summary>
+    public struct LocationConfirm;
+
+    /// <summary><c>struct LocationRequest</c>.</summary>
+    public struct LocationRequest;
+
+    /// <summary><c>struct MultimediaSystemControlMessage</c>.</summary>
+    public struct MultimediaSystemControlMessage;
+
+    /// <summary><c>struct NetworkAccessParameters</c>.</summary>
+    public struct NetworkAccessParameters;
+
+    /// <summary><c>struct NetworkAccessParameters_networkAddress</c>.</summary>
+    public struct NetworkAccessParametersNetworkAddress;
+
+    /// <summary><c>struct OpenLogicalChannel</c>.</summary>
+    public struct OpenLogicalChannel;
+
+    /// <summary><c>struct OpenLogicalChannelAck</c>.</summary>
+    public struct OpenLogicalChannelAck;
+
+    /// <summary><c>struct OpenLogicalChannelAck_forwardMultiplexAckParameters</c>.</summary>
+    public struct OpenLogicalChannelAckForwardMultiplexAckParameters;
+
+    /// <summary><c>struct OpenLogicalChannelAck_reverseLogicalChannelParameters</c>.</summary>
+    public struct OpenLogicalChannelAckReverseLogicalChannelParameters;
+
+    /// <summary><c>struct OpenLogicalChannelAck_reverseLogicalChannelParameters_multiplexParameters</c>.</summary>
+    public struct OpenLogicalChannelAckReverseLogicalChannelParametersMultiplexParameters;
+
+    /// <summary><c>struct OpenLogicalChannel_forwardLogicalChannelParameters</c>.</summary>
+    public struct OpenLogicalChannelForwardLogicalChannelParameters;
+
+    /// <summary><c>struct OpenLogicalChannel_forwardLogicalChannelParameters_multiplexParameters</c>.</summary>
+    public struct OpenLogicalChannelForwardLogicalChannelParametersMultiplexParameters;
+
+    /// <summary><c>struct OpenLogicalChannel_reverseLogicalChannelParameters</c>.</summary>
+    public struct OpenLogicalChannelReverseLogicalChannelParameters;
+
+    /// <summary><c>struct OpenLogicalChannel_reverseLogicalChannelParameters_multiplexParameters</c>.</summary>
+    public struct OpenLogicalChannelReverseLogicalChannelParametersMultiplexParameters;
+
+    /// <summary><c>struct PptpCallDisconnectNotify</c>.</summary>
+    public struct PptpCallDisconnectNotify;
+
+    /// <summary><c>struct PptpClearCallRequest</c>.</summary>
+    public struct PptpClearCallRequest;
+
+    /// <summary><c>struct PptpControlHeader</c>.</summary>
+    public struct PptpControlHeader;
+
+    /// <summary><c>struct PptpInCallConnected</c>.</summary>
+    public struct PptpInCallConnected;
+
+    /// <summary><c>struct PptpInCallReply</c>.</summary>
+    public struct PptpInCallReply;
+
+    /// <summary><c>struct PptpInCallRequest</c>.</summary>
+    public struct PptpInCallRequest;
+
+    /// <summary><c>struct PptpOutCallReply</c>.</summary>
+    public struct PptpOutCallReply;
+
+    /// <summary><c>struct PptpOutCallRequest</c>.</summary>
+    public struct PptpOutCallRequest;
+
+    /// <summary><c>struct PptpSetLinkInfo</c>.</summary>
+    public struct PptpSetLinkInfo;
+
+    /// <summary><c>struct PptpStartSessionReply</c>.</summary>
+    public struct PptpStartSessionReply;
+
+    /// <summary><c>struct PptpStartSessionRequest</c>.</summary>
+    public struct PptpStartSessionRequest;
+
+    /// <summary><c>struct PptpStopSessionReply</c>.</summary>
+    public struct PptpStopSessionReply;
+
+    /// <summary><c>struct PptpStopSessionRequest</c>.</summary>
+    public struct PptpStopSessionRequest;
+
+    /// <summary><c>struct PptpWanErrorNotify</c>.</summary>
+    public struct PptpWanErrorNotify;
+
+    /// <summary><c>struct Progress_UUIE</c>.</summary>
+    public struct ProgressUUIE;
+
+    /// <summary><c>struct Progress_UUIE_fastStart</c>.</summary>
+    public struct ProgressUUIEFastStart;
+
+    /// <summary><c>struct Qdisc</c>.</summary>
+    public struct Qdisc;
+
+    /// <summary><c>struct Qdisc_class_common</c>.</summary>
+    public struct QdiscClassCommon;
+
+    /// <summary><c>struct Qdisc_class_hash</c>.</summary>
+    public struct QdiscClassHash;
+
+    /// <summary><c>struct Qdisc_class_ops</c>.</summary>
+    public struct QdiscClassOps;
+
+    /// <summary><c>struct Qdisc_ops</c>.</summary>
+    public struct QdiscOps;
+
+    /// <summary><c>struct RasMessage</c>.</summary>
+    public struct RasMessage;
+
+    /// <summary><c>struct RegistrationConfirm</c>.</summary>
+    public struct RegistrationConfirm;
+
+    /// <summary><c>struct RegistrationConfirm_callSignalAddress</c>.</summary>
+    public struct RegistrationConfirmCallSignalAddress;
+
+    /// <summary><c>struct RegistrationRequest</c>.</summary>
+    public struct RegistrationRequest;
+
+    /// <summary><c>struct RegistrationRequest_callSignalAddress</c>.</summary>
+    public struct RegistrationRequestCallSignalAddress;
+
+    /// <summary><c>struct RegistrationRequest_rasAddress</c>.</summary>
+    public struct RegistrationRequestRasAddress;
+
+    /// <summary><c>struct RequestMessage</c>.</summary>
+    public struct RequestMessage;
+
+    /// <summary><c>struct ResponseMessage</c>.</summary>
+    public struct ResponseMessage;
+
+    /// <summary><c>struct Scsi_Host</c>.</summary>
+    public struct ScsiHost;
+
+    /// <summary><c>struct Setup_UUIE</c>.</summary>
+    public struct SetupUUIE;
+
+    /// <summary><c>struct Setup_UUIE_fastStart</c>.</summary>
+    public struct SetupUUIEFastStart;
+
+    /// <summary><c>struct TransportAddress</c>.</summary>
+    public struct TransportAddress;
+
+    /// <summary><c>struct TransportAddress_ip6Address</c>.</summary>
+    public struct TransportAddressIp6Address;
+
+    /// <summary><c>struct TransportAddress_ipAddress</c>.</summary>
+    public struct TransportAddressIpAddress;
+
+    /// <summary><c>struct UnicastAddress</c>.</summary>
+    public struct UnicastAddress;
+
+    /// <summary><c>struct UnicastAddress_iP6Address</c>.</summary>
+    public struct UnicastAddressIP6Address;
+
+    /// <summary><c>struct UnicastAddress_iPAddress</c>.</summary>
+    public struct UnicastAddressIPAddress;
+
+    /// <summary><c>struct UnregistrationRequest</c>.</summary>
+    public struct UnregistrationRequest;
+
+    /// <summary><c>struct UnregistrationRequest_callSignalAddress</c>.</summary>
+    public struct UnregistrationRequestCallSignalAddress;
+
+    /// <summary><c>struct __aio_sigset</c>.</summary>
+    public struct AioSigset;
+
+    /// <summary><c>struct __arch_ftrace_regs</c>.</summary>
+    public struct ArchFtraceRegs;
+
+    /// <summary><c>struct __bridge_info</c>.</summary>
+    public struct BridgeInfo;
+
+    /// <summary><c>struct __call_single_data</c>.</summary>
+    public struct CallSingleData;
+
     /// <summary><c>struct __call_single_node</c>.</summary>
     public struct CallSingleNode;
+
+    /// <summary><c>struct __class_idr</c>.</summary>
+    public struct ClassIdr;
+
+    /// <summary><c>struct __cmp_key</c>.</summary>
+    public struct CmpKey;
+
+    /// <summary><c>struct __fdb_entry</c>.</summary>
+    public struct FdbEntry;
+
+    /// <summary><c>struct __ftr_reg_entry</c>.</summary>
+    public struct FtrRegEntry;
+
+    /// <summary><c>struct __genradix</c>.</summary>
+    public struct Genradix;
+
+    /// <summary><c>struct __group_key</c>.</summary>
+    public struct GroupKey;
+
+    /// <summary><c>struct __hmac_sha256_ctx</c>.</summary>
+    public struct RawHmacSha256Ctx;
+
+    /// <summary><c>struct __hmac_sha256_key</c>.</summary>
+    public struct RawHmacSha256Key;
+
+    /// <summary><c>struct __hmac_sha512_ctx</c>.</summary>
+    public struct RawHmacSha512Ctx;
+
+    /// <summary><c>struct __hmac_sha512_key</c>.</summary>
+    public struct RawHmacSha512Key;
+
+    /// <summary><c>struct __ip6_tnl_parm</c>.</summary>
+    public struct Ip6TnlParm;
+
+    /// <summary><c>struct __kernel_itimerspec</c>.</summary>
+    public struct KernelItimerspec;
+
+    /// <summary><c>struct __kernel_old_itimerval</c>.</summary>
+    public struct KernelOldItimerval;
+
+    /// <summary><c>struct __kernel_old_timespec</c>.</summary>
+    public struct KernelOldTimespec;
+
+    /// <summary><c>struct __kernel_old_timeval</c>.</summary>
+    public struct KernelOldTimeval;
+
+    /// <summary><c>struct __kernel_sock_timeval</c>.</summary>
+    public struct KernelSockTimeval;
+
+    /// <summary><c>struct __kernel_sockaddr_storage</c>.</summary>
+    public struct KernelSockaddrStorage;
+
+    /// <summary><c>struct __kernel_timespec</c>.</summary>
+    public struct KernelTimespec;
+
+    /// <summary><c>struct __kernel_timex</c>.</summary>
+    public struct KernelTimex;
+
+    /// <summary><c>struct __kernel_timex_timeval</c>.</summary>
+    public struct KernelTimexTimeval;
+
+    /// <summary><c>struct __kfifo</c>.</summary>
+    public struct Kfifo;
+
+    /// <summary><c>struct __nft_expr</c>.</summary>
+    public struct RawNftExpr;
+
+    /// <summary><c>struct __port_info</c>.</summary>
+    public struct PortInfo;
+
+    /// <summary><c>struct __sha256_ctx</c>.</summary>
+    public struct RawSha256Ctx;
+
+    /// <summary><c>struct __sha512_ctx</c>.</summary>
+    public struct RawSha512Ctx;
+
+    /// <summary><c>union __sifields</c>.</summary>
+    public struct Sifields;
+
+    /// <summary><c>struct __sk_buff</c>.</summary>
+    public struct UapiSkBuff;
+
+    /// <summary><c>struct __track_dentry_update_args</c>.</summary>
+    public struct TrackDentryUpdateArgs;
+
+    /// <summary><c>struct __track_range_args</c>.</summary>
+    public struct TrackRangeArgs;
+
+    /// <summary><c>union __u128_halves</c>.</summary>
+    public struct U128Halves;
+
+    /// <summary><c>struct __uprobe_key</c>.</summary>
+    public struct UprobeKey;
+
+    /// <summary><c>struct __user_cap_data_struct</c>.</summary>
+    public struct UserCapDataStruct;
+
+    /// <summary><c>struct __user_cap_header_struct</c>.</summary>
+    public struct UserCapHeaderStruct;
+
+    /// <summary><c>struct __va_list</c>.</summary>
+    public struct VaList;
+
+    /// <summary><c>struct __xfsstats</c>.</summary>
+    public struct RawXfsstats;
+
+    /// <summary><c>struct _aarch64_ctx</c>.</summary>
+    public struct Aarch64Ctx;
+
+    /// <summary><c>struct _bpf_dtab_netdev</c>.</summary>
+    public struct RawBpfDtabNetdev;
+
+    /// <summary><c>struct _flow_keys_digest_data</c>.</summary>
+    public struct FlowKeysDigestData;
+
+    /// <summary><c>struct _gpt_entry</c>.</summary>
+    public struct GptEntry;
+
+    /// <summary><c>struct _gpt_entry_attributes</c>.</summary>
+    public struct GptEntryAttributes;
+
+    /// <summary><c>struct _gpt_header</c>.</summary>
+    public struct GptHeader;
+
+    /// <summary><c>struct _gpt_mbr_record</c>.</summary>
+    public struct GptMbrRecord;
+
+    /// <summary><c>struct _legacy_mbr</c>.</summary>
+    public struct LegacyMbr;
+
+    /// <summary><c>struct _strp_msg</c>.</summary>
+    public struct RawStrpMsg;
+
+    /// <summary><c>struct aarch64_insn_patch</c>.</summary>
+    public struct Aarch64InsnPatch;
+
+    /// <summary><c>struct ac6_iter_state</c>.</summary>
+    public struct Ac6IterState;
+
+    /// <summary><c>struct access_coordinate</c>.</summary>
+    public struct AccessCoordinate;
+
+    /// <summary><c>struct ack_sample</c>.</summary>
+    public struct AckSample;
+
+    /// <summary><c>struct acomp_alg</c>.</summary>
+    public struct AcompAlg;
+
+    /// <summary><c>struct acomp_req</c>.</summary>
+    public struct AcompReq;
+
+    /// <summary><c>struct acomp_req_chain</c>.</summary>
+    public struct AcompReqChain;
+
+    /// <summary><c>struct acomp_walk</c>.</summary>
+    public struct AcompWalk;
+
+    /// <summary><c>struct acpi_address16_attribute</c>.</summary>
+    public struct AcpiAddress16Attribute;
+
+    /// <summary><c>struct acpi_address32_attribute</c>.</summary>
+    public struct AcpiAddress32Attribute;
+
+    /// <summary><c>struct acpi_address64_attribute</c>.</summary>
+    public struct AcpiAddress64Attribute;
+
+    /// <summary><c>struct acpi_address_range</c>.</summary>
+    public struct AcpiAddressRange;
+
+    /// <summary><c>struct acpi_apmt_node</c>.</summary>
+    public struct AcpiApmtNode;
+
+    /// <summary><c>struct acpi_buffer</c>.</summary>
+    public struct AcpiBuffer;
+
+    /// <summary><c>struct acpi_bus_event</c>.</summary>
+    public struct AcpiBusEvent;
+
+    /// <summary><c>struct acpi_bus_type</c>.</summary>
+    public struct AcpiBusType;
+
+    /// <summary><c>struct acpi_button</c>.</summary>
+    public struct AcpiButton;
+
+    /// <summary><c>struct acpi_cdat_header</c>.</summary>
+    public struct AcpiCdatHeader;
+
+    /// <summary><c>struct acpi_cedt_cfmws</c>.</summary>
+    public struct AcpiCedtCfmws;
+
+    /// <summary><c>struct acpi_cedt_header</c>.</summary>
+    public struct AcpiCedtHeader;
+
+    /// <summary><c>struct acpi_comment_node</c>.</summary>
+    public struct AcpiCommentNode;
+
+    /// <summary><c>struct acpi_common_descriptor</c>.</summary>
+    public struct AcpiCommonDescriptor;
+
+    /// <summary><c>struct acpi_common_state</c>.</summary>
+    public struct AcpiCommonState;
+
+    /// <summary><c>struct acpi_connection_info</c>.</summary>
+    public struct AcpiConnectionInfo;
+
+    /// <summary><c>struct acpi_control_state</c>.</summary>
+    public struct AcpiControlState;
+
+    /// <summary><c>struct acpi_create_field_info</c>.</summary>
+    public struct AcpiCreateFieldInfo;
+
+    /// <summary><c>struct acpi_data_attr</c>.</summary>
+    public struct AcpiDataAttr;
+
+    /// <summary><c>struct acpi_data_node</c>.</summary>
+    public struct AcpiDataNode;
+
+    /// <summary><c>struct acpi_data_node_attr</c>.</summary>
+    public struct AcpiDataNodeAttr;
+
+    /// <summary><c>struct acpi_data_obj</c>.</summary>
+    public struct AcpiDataObj;
+
+    /// <summary><c>struct acpi_data_table_mapping</c>.</summary>
+    public struct AcpiDataTableMapping;
+
+    /// <summary><c>struct acpi_dep_data</c>.</summary>
+    public struct AcpiDepData;
+
+    /// <summary><c>union acpi_descriptor</c>.</summary>
+    public struct AcpiDescriptor;
+
+    /// <summary><c>struct acpi_dev_match_info</c>.</summary>
+    public struct AcpiDevMatchInfo;
+
+    /// <summary><c>struct acpi_dev_walk_context</c>.</summary>
+    public struct AcpiDevWalkContext;
+
+    /// <summary><c>struct acpi_device</c>.</summary>
+    public struct AcpiDevice;
+
+    /// <summary><c>struct acpi_device_bus_id</c>.</summary>
+    public struct AcpiDeviceBusId;
+
+    /// <summary><c>struct acpi_device_data</c>.</summary>
+    public struct AcpiDeviceData;
+
+    /// <summary><c>struct acpi_device_dir</c>.</summary>
+    public struct AcpiDeviceDir;
+
+    /// <summary><c>struct acpi_device_flags</c>.</summary>
+    public struct AcpiDeviceFlags;
+
+    /// <summary><c>struct acpi_device_id</c>.</summary>
+    public struct AcpiDeviceId;
+
+    /// <summary><c>struct acpi_device_info</c>.</summary>
+    public struct AcpiDeviceInfo;
+
+    /// <summary><c>struct acpi_device_ops</c>.</summary>
+    public struct AcpiDeviceOps;
+
+    /// <summary><c>struct acpi_device_perf</c>.</summary>
+    public struct AcpiDevicePerf;
+
+    /// <summary><c>struct acpi_device_perf_flags</c>.</summary>
+    public struct AcpiDevicePerfFlags;
+
+    /// <summary><c>struct acpi_device_perf_state</c>.</summary>
+    public struct AcpiDevicePerfState;
+
+    /// <summary><c>struct acpi_device_physical_node</c>.</summary>
+    public struct AcpiDevicePhysicalNode;
+
+    /// <summary><c>struct acpi_device_pnp</c>.</summary>
+    public struct AcpiDevicePnp;
+
+    /// <summary><c>struct acpi_device_power</c>.</summary>
+    public struct AcpiDevicePower;
+
+    /// <summary><c>struct acpi_device_power_flags</c>.</summary>
+    public struct AcpiDevicePowerFlags;
+
+    /// <summary><c>struct acpi_device_power_state</c>.</summary>
+    public struct AcpiDevicePowerState;
+
+    /// <summary><c>struct acpi_device_properties</c>.</summary>
+    public struct AcpiDeviceProperties;
+
+    /// <summary><c>struct acpi_device_software_node_port</c>.</summary>
+    public struct AcpiDeviceSoftwareNodePort;
+
+    /// <summary><c>struct acpi_device_software_nodes</c>.</summary>
+    public struct AcpiDeviceSoftwareNodes;
+
+    /// <summary><c>struct acpi_device_status</c>.</summary>
+    public struct AcpiDeviceStatus;
+
+    /// <summary><c>struct acpi_device_wakeup</c>.</summary>
+    public struct AcpiDeviceWakeup;
+
+    /// <summary><c>struct acpi_device_wakeup_context</c>.</summary>
+    public struct AcpiDeviceWakeupContext;
+
+    /// <summary><c>struct acpi_device_wakeup_flags</c>.</summary>
+    public struct AcpiDeviceWakeupFlags;
+
+    /// <summary><c>struct acpi_device_walk_info</c>.</summary>
+    public struct AcpiDeviceWalkInfo;
+
+    /// <summary><c>struct acpi_driver</c>.</summary>
+    public struct AcpiDriver;
+
+    /// <summary><c>struct acpi_evaluate_info</c>.</summary>
+    public struct AcpiEvaluateInfo;
+
+    /// <summary><c>struct acpi_exception_info</c>.</summary>
+    public struct AcpiExceptionInfo;
+
+    /// <summary><c>struct acpi_fadt_info</c>.</summary>
+    public struct AcpiFadtInfo;
+
+    /// <summary><c>struct acpi_fadt_pm_info</c>.</summary>
+    public struct AcpiFadtPmInfo;
+
+    /// <summary><c>struct acpi_ffh_info</c>.</summary>
+    public struct AcpiFfhInfo;
+
+    /// <summary><c>struct acpi_ged_device</c>.</summary>
+    public struct AcpiGedDevice;
+
+    /// <summary><c>struct acpi_ged_event</c>.</summary>
+    public struct AcpiGedEvent;
+
+    /// <summary><c>struct acpi_ged_handler_info</c>.</summary>
+    public struct AcpiGedHandlerInfo;
+
+    /// <summary><c>struct acpi_generic_address</c>.</summary>
+    public struct AcpiGenericAddress;
+
+    /// <summary><c>union acpi_generic_state</c>.</summary>
+    public struct AcpiGenericState;
+
+    /// <summary><c>struct acpi_genl_event</c>.</summary>
+    public struct AcpiGenlEvent;
+
+    /// <summary><c>struct acpi_get_devices_info</c>.</summary>
+    public struct AcpiGetDevicesInfo;
+
+    /// <summary><c>struct acpi_global_notify_handler</c>.</summary>
+    public struct AcpiGlobalNotifyHandler;
+
+    /// <summary><c>struct acpi_gpe_address</c>.</summary>
+    public struct AcpiGpeAddress;
+
+    /// <summary><c>struct acpi_gpe_block_info</c>.</summary>
+    public struct AcpiGpeBlockInfo;
+
+    /// <summary><c>union acpi_gpe_dispatch_info</c>.</summary>
+    public struct AcpiGpeDispatchInfo;
+
+    /// <summary><c>struct acpi_gpe_event_info</c>.</summary>
+    public struct AcpiGpeEventInfo;
+
+    /// <summary><c>struct acpi_gpe_handler_info</c>.</summary>
+    public struct AcpiGpeHandlerInfo;
+
+    /// <summary><c>struct acpi_gpe_notify_info</c>.</summary>
+    public struct AcpiGpeNotifyInfo;
+
+    /// <summary><c>struct acpi_gpe_register_info</c>.</summary>
+    public struct AcpiGpeRegisterInfo;
+
+    /// <summary><c>struct acpi_gpe_xrupt_info</c>.</summary>
+    public struct AcpiGpeXruptInfo;
+
+    /// <summary><c>struct acpi_gpio_mapping</c>.</summary>
+    public struct AcpiGpioMapping;
+
+    /// <summary><c>struct acpi_gpio_params</c>.</summary>
+    public struct AcpiGpioParams;
+
+    /// <summary><c>struct acpi_gtdt_descriptor</c>.</summary>
+    public struct AcpiGtdtDescriptor;
+
+    /// <summary><c>struct acpi_gtdt_header</c>.</summary>
+    public struct AcpiGtdtHeader;
+
+    /// <summary><c>struct acpi_gtdt_timer_block</c>.</summary>
+    public struct AcpiGtdtTimerBlock;
+
+    /// <summary><c>struct acpi_gtdt_timer_entry</c>.</summary>
+    public struct AcpiGtdtTimerEntry;
+
+    /// <summary><c>struct acpi_gtdt_watchdog</c>.</summary>
+    public struct AcpiGtdtWatchdog;
+
+    /// <summary><c>struct acpi_handle_list</c>.</summary>
+    public struct AcpiHandleList;
+
+    /// <summary><c>struct acpi_hardware_id</c>.</summary>
+    public struct AcpiHardwareId;
+
+    /// <summary><c>struct acpi_hmat_structure</c>.</summary>
+    public struct AcpiHmatStructure;
+
+    /// <summary><c>struct acpi_hotplug_context</c>.</summary>
+    public struct AcpiHotplugContext;
+
+    /// <summary><c>struct acpi_hotplug_profile</c>.</summary>
+    public struct AcpiHotplugProfile;
+
+    /// <summary><c>struct acpi_hp_work</c>.</summary>
+    public struct AcpiHpWork;
+
+    /// <summary><c>struct acpi_init_walk_info</c>.</summary>
+    public struct AcpiInitWalkInfo;
+
+    /// <summary><c>struct acpi_interface_info</c>.</summary>
+    public struct AcpiInterfaceInfo;
+
+    /// <summary><c>struct acpi_io_attribute</c>.</summary>
+    public struct AcpiIoAttribute;
+
+    /// <summary><c>struct acpi_ioremap</c>.</summary>
+    public struct AcpiIoremap;
+
+    /// <summary><c>struct acpi_iort_id_mapping</c>.</summary>
+    public struct AcpiIortIdMapping;
+
+    /// <summary><c>struct acpi_iort_its_group</c>.</summary>
+    public struct AcpiIortItsGroup;
+
+    /// <summary><c>struct acpi_iort_memory_access</c>.</summary>
+    public struct AcpiIortMemoryAccess;
+
+    /// <summary><c>struct acpi_iort_named_component</c>.</summary>
+    public struct AcpiIortNamedComponent;
+
+    /// <summary><c>struct acpi_iort_node</c>.</summary>
+    public struct AcpiIortNode;
+
+    /// <summary><c>struct acpi_iort_pmcg</c>.</summary>
+    public struct AcpiIortPmcg;
+
+    /// <summary><c>struct acpi_iort_rmr</c>.</summary>
+    public struct AcpiIortRmr;
+
+    /// <summary><c>struct acpi_iort_rmr_desc</c>.</summary>
+    public struct AcpiIortRmrDesc;
+
+    /// <summary><c>struct acpi_iort_root_complex</c>.</summary>
+    public struct AcpiIortRootComplex;
+
+    /// <summary><c>struct acpi_iort_smmu</c>.</summary>
+    public struct AcpiIortSmmu;
+
+    /// <summary><c>struct acpi_iort_smmu_v3</c>.</summary>
+    public struct AcpiIortSmmuV3;
+
+    /// <summary><c>struct acpi_irq_parse_one_ctx</c>.</summary>
+    public struct AcpiIrqParseOneCtx;
+
+    /// <summary><c>struct acpi_lpat</c>.</summary>
+    public struct AcpiLpat;
+
+    /// <summary><c>struct acpi_lpat_conversion_table</c>.</summary>
+    public struct AcpiLpatConversionTable;
+
+    /// <summary><c>struct acpi_lpi_state</c>.</summary>
+    public struct AcpiLpiState;
+
+    /// <summary><c>struct acpi_lpi_states_array</c>.</summary>
+    public struct AcpiLpiStatesArray;
+
+    /// <summary><c>struct acpi_madt_core_pic</c>.</summary>
+    public struct AcpiMadtCorePic;
+
+    /// <summary><c>struct acpi_madt_generic_distributor</c>.</summary>
+    public struct AcpiMadtGenericDistributor;
+
+    /// <summary><c>struct acpi_madt_generic_interrupt</c>.</summary>
+    public struct AcpiMadtGenericInterrupt;
+
+    /// <summary><c>struct acpi_madt_generic_msi_frame</c>.</summary>
+    public struct AcpiMadtGenericMsiFrame;
+
+    /// <summary><c>struct acpi_madt_generic_redistributor</c>.</summary>
+    public struct AcpiMadtGenericRedistributor;
+
+    /// <summary><c>struct acpi_madt_generic_translator</c>.</summary>
+    public struct AcpiMadtGenericTranslator;
+
+    /// <summary><c>struct acpi_madt_interrupt_override</c>.</summary>
+    public struct AcpiMadtInterruptOverride;
+
+    /// <summary><c>struct acpi_madt_interrupt_source</c>.</summary>
+    public struct AcpiMadtInterruptSource;
+
+    /// <summary><c>struct acpi_madt_io_apic</c>.</summary>
+    public struct AcpiMadtIoApic;
+
+    /// <summary><c>struct acpi_madt_io_sapic</c>.</summary>
+    public struct AcpiMadtIoSapic;
+
+    /// <summary><c>struct acpi_madt_local_apic</c>.</summary>
+    public struct AcpiMadtLocalApic;
+
+    /// <summary><c>struct acpi_madt_local_apic_nmi</c>.</summary>
+    public struct AcpiMadtLocalApicNmi;
+
+    /// <summary><c>struct acpi_madt_local_apic_override</c>.</summary>
+    public struct AcpiMadtLocalApicOverride;
+
+    /// <summary><c>struct acpi_madt_local_sapic</c>.</summary>
+    public struct AcpiMadtLocalSapic;
+
+    /// <summary><c>struct acpi_madt_local_x2apic</c>.</summary>
+    public struct AcpiMadtLocalX2apic;
+
+    /// <summary><c>struct acpi_madt_local_x2apic_nmi</c>.</summary>
+    public struct AcpiMadtLocalX2apicNmi;
+
+    /// <summary><c>struct acpi_madt_multiproc_wakeup</c>.</summary>
+    public struct AcpiMadtMultiprocWakeup;
+
+    /// <summary><c>struct acpi_madt_nmi_source</c>.</summary>
+    public struct AcpiMadtNmiSource;
+
+    /// <summary><c>struct acpi_madt_rintc</c>.</summary>
+    public struct AcpiMadtRintc;
+
+    /// <summary><c>struct acpi_mcfg_allocation</c>.</summary>
+    public struct AcpiMcfgAllocation;
+
+    /// <summary><c>struct acpi_mem_mapping</c>.</summary>
+    public struct AcpiMemMapping;
+
+    /// <summary><c>struct acpi_mem_space_context</c>.</summary>
+    public struct AcpiMemSpaceContext;
+
+    /// <summary><c>struct acpi_memory_attribute</c>.</summary>
+    public struct AcpiMemoryAttribute;
+
+    /// <summary><c>struct acpi_memory_device</c>.</summary>
+    public struct AcpiMemoryDevice;
+
+    /// <summary><c>struct acpi_memory_info</c>.</summary>
+    public struct AcpiMemoryInfo;
+
+    /// <summary><c>struct acpi_mutex_info</c>.</summary>
+    public struct AcpiMutexInfo;
+
+    /// <summary><c>struct acpi_name_info</c>.</summary>
+    public struct AcpiNameInfo;
+
+    /// <summary><c>union acpi_name_union</c>.</summary>
+    public struct AcpiNameUnion;
+
+    /// <summary><c>struct acpi_namespace_node</c>.</summary>
+    public struct AcpiNamespaceNode;
+
+    /// <summary><c>struct acpi_namestring_info</c>.</summary>
+    public struct AcpiNamestringInfo;
+
+    /// <summary><c>struct acpi_nfit_capabilities</c>.</summary>
+    public struct AcpiNfitCapabilities;
+
+    /// <summary><c>struct acpi_nfit_control_region</c>.</summary>
+    public struct AcpiNfitControlRegion;
+
+    /// <summary><c>struct acpi_nfit_data_region</c>.</summary>
+    public struct AcpiNfitDataRegion;
+
+    /// <summary><c>struct acpi_nfit_desc</c>.</summary>
+    public struct AcpiNfitDesc;
+
+    /// <summary><c>struct acpi_nfit_flush_address</c>.</summary>
+    public struct AcpiNfitFlushAddress;
+
+    /// <summary><c>struct acpi_nfit_header</c>.</summary>
+    public struct AcpiNfitHeader;
+
+    /// <summary><c>struct acpi_nfit_interleave</c>.</summary>
+    public struct AcpiNfitInterleave;
+
+    /// <summary><c>struct acpi_nfit_memory_map</c>.</summary>
+    public struct AcpiNfitMemoryMap;
+
+    /// <summary><c>struct acpi_nfit_system_address</c>.</summary>
+    public struct AcpiNfitSystemAddress;
+
+    /// <summary><c>struct acpi_notify_handler_devres</c>.</summary>
+    public struct AcpiNotifyHandlerDevres;
+
+    /// <summary><c>struct acpi_notify_info</c>.</summary>
+    public struct AcpiNotifyInfo;
+
+    /// <summary><c>union acpi_object</c>.</summary>
+    public struct AcpiObject;
+
+    /// <summary><c>struct acpi_object_addr_handler</c>.</summary>
+    public struct AcpiObjectAddrHandler;
+
+    /// <summary><c>struct acpi_object_bank_field</c>.</summary>
+    public struct AcpiObjectBankField;
+
+    /// <summary><c>struct acpi_object_buffer</c>.</summary>
+    public struct AcpiObjectBuffer;
+
+    /// <summary><c>struct acpi_object_buffer_field</c>.</summary>
+    public struct AcpiObjectBufferField;
+
+    /// <summary><c>struct acpi_object_cache_list</c>.</summary>
+    public struct AcpiObjectCacheList;
+
+    /// <summary><c>struct acpi_object_common</c>.</summary>
+    public struct AcpiObjectCommon;
+
+    /// <summary><c>struct acpi_object_data</c>.</summary>
+    public struct AcpiObjectData;
+
+    /// <summary><c>struct acpi_object_device</c>.</summary>
+    public struct AcpiObjectDevice;
+
+    /// <summary><c>struct acpi_object_event</c>.</summary>
+    public struct AcpiObjectEvent;
+
+    /// <summary><c>struct acpi_object_extra</c>.</summary>
+    public struct AcpiObjectExtra;
+
+    /// <summary><c>struct acpi_object_field_common</c>.</summary>
+    public struct AcpiObjectFieldCommon;
+
+    /// <summary><c>struct acpi_object_index_field</c>.</summary>
+    public struct AcpiObjectIndexField;
+
+    /// <summary><c>struct acpi_object_integer</c>.</summary>
+    public struct AcpiObjectInteger;
+
+    /// <summary><c>struct acpi_object_list</c>.</summary>
+    public struct AcpiObjectList;
+
+    /// <summary><c>struct acpi_object_method</c>.</summary>
+    public struct AcpiObjectMethod;
+
+    /// <summary><c>struct acpi_object_mutex</c>.</summary>
+    public struct AcpiObjectMutex;
+
+    /// <summary><c>struct acpi_object_notify_common</c>.</summary>
+    public struct AcpiObjectNotifyCommon;
+
+    /// <summary><c>struct acpi_object_notify_handler</c>.</summary>
+    public struct AcpiObjectNotifyHandler;
+
+    /// <summary><c>struct acpi_object_package</c>.</summary>
+    public struct AcpiObjectPackage;
+
+    /// <summary><c>struct acpi_object_power_resource</c>.</summary>
+    public struct AcpiObjectPowerResource;
+
+    /// <summary><c>struct acpi_object_processor</c>.</summary>
+    public struct AcpiObjectProcessor;
+
+    /// <summary><c>struct acpi_object_reference</c>.</summary>
+    public struct AcpiObjectReference;
+
+    /// <summary><c>struct acpi_object_region</c>.</summary>
+    public struct AcpiObjectRegion;
+
+    /// <summary><c>struct acpi_object_region_field</c>.</summary>
+    public struct AcpiObjectRegionField;
+
+    /// <summary><c>struct acpi_object_string</c>.</summary>
+    public struct AcpiObjectString;
+
+    /// <summary><c>struct acpi_object_thermal_zone</c>.</summary>
+    public struct AcpiObjectThermalZone;
+
+    /// <summary><c>struct acpi_opcode_info</c>.</summary>
+    public struct AcpiOpcodeInfo;
+
+    /// <summary><c>union acpi_operand_object</c>.</summary>
+    public struct AcpiOperandObject;
+
+    /// <summary><c>struct acpi_os_dpc</c>.</summary>
+    public struct AcpiOsDpc;
+
+    /// <summary><c>struct acpi_osc_context</c>.</summary>
+    public struct AcpiOscContext;
+
+    /// <summary><c>struct acpi_osi_config</c>.</summary>
+    public struct AcpiOsiConfig;
+
+    /// <summary><c>struct acpi_osi_entry</c>.</summary>
+    public struct AcpiOsiEntry;
+
+    /// <summary><c>struct acpi_package_info</c>.</summary>
+    public struct AcpiPackageInfo;
+
+    /// <summary><c>struct acpi_package_info2</c>.</summary>
+    public struct AcpiPackageInfo2;
+
+    /// <summary><c>struct acpi_package_info3</c>.</summary>
+    public struct AcpiPackageInfo3;
+
+    /// <summary><c>struct acpi_package_info4</c>.</summary>
+    public struct AcpiPackageInfo4;
+
+    /// <summary><c>struct acpi_parse_obj_asl</c>.</summary>
+    public struct AcpiParseObjAsl;
+
+    /// <summary><c>struct acpi_parse_obj_common</c>.</summary>
+    public struct AcpiParseObjCommon;
+
+    /// <summary><c>struct acpi_parse_obj_named</c>.</summary>
+    public struct AcpiParseObjNamed;
+
+    /// <summary><c>union acpi_parse_object</c>.</summary>
+    public struct AcpiParseObject;
+
+    /// <summary><c>struct acpi_parse_state</c>.</summary>
+    public struct AcpiParseState;
+
+    /// <summary><c>union acpi_parse_value</c>.</summary>
+    public struct AcpiParseValue;
+
+    /// <summary><c>struct acpi_pcc_info</c>.</summary>
+    public struct AcpiPccInfo;
+
+    /// <summary><c>struct acpi_pci_device</c>.</summary>
+    public struct AcpiPciDevice;
+
+    /// <summary><c>struct acpi_pci_generic_root_info</c>.</summary>
+    public struct AcpiPciGenericRootInfo;
+
+    /// <summary><c>struct acpi_pci_id</c>.</summary>
+    public struct AcpiPciId;
+
+    /// <summary><c>struct acpi_pci_link</c>.</summary>
+    public struct AcpiPciLink;
+
+    /// <summary><c>struct acpi_pci_link_irq</c>.</summary>
+    public struct AcpiPciLinkIrq;
+
+    /// <summary><c>struct acpi_pci_root</c>.</summary>
+    public struct AcpiPciRoot;
+
+    /// <summary><c>struct acpi_pci_root_info</c>.</summary>
+    public struct AcpiPciRootInfo;
+
+    /// <summary><c>struct acpi_pci_root_ops</c>.</summary>
+    public struct AcpiPciRootOps;
+
+    /// <summary><c>struct acpi_pci_routing_table</c>.</summary>
+    public struct AcpiPciRoutingTable;
+
+    /// <summary><c>struct acpi_pci_slot</c>.</summary>
+    public struct AcpiPciSlot;
+
+    /// <summary><c>struct acpi_pct_register</c>.</summary>
+    public struct AcpiPctRegister;
+
+    /// <summary><c>struct acpi_pkg_info</c>.</summary>
+    public struct AcpiPkgInfo;
+
+    /// <summary><c>struct acpi_pkg_state</c>.</summary>
+    public struct AcpiPkgState;
+
+    /// <summary><c>struct acpi_platform_list</c>.</summary>
+    public struct AcpiPlatformList;
+
+    /// <summary><c>struct acpi_pld_info</c>.</summary>
+    public struct AcpiPldInfo;
+
+    /// <summary><c>struct acpi_pnp_device_id</c>.</summary>
+    public struct AcpiPnpDeviceId;
+
+    /// <summary><c>struct acpi_pnp_device_id_list</c>.</summary>
+    public struct AcpiPnpDeviceIdList;
+
+    /// <summary><c>struct acpi_pnp_type</c>.</summary>
+    public struct AcpiPnpType;
+
+    /// <summary><c>struct acpi_port_info</c>.</summary>
+    public struct AcpiPortInfo;
+
+    /// <summary><c>struct acpi_power_dependent_device</c>.</summary>
+    public struct AcpiPowerDependentDevice;
+
+    /// <summary><c>struct acpi_power_register</c>.</summary>
+    public struct AcpiPowerRegister;
+
+    /// <summary><c>struct acpi_power_resource</c>.</summary>
+    public struct AcpiPowerResource;
+
+    /// <summary><c>struct acpi_power_resource_entry</c>.</summary>
+    public struct AcpiPowerResourceEntry;
+
+    /// <summary><c>struct acpi_pptt_cache</c>.</summary>
+    public struct AcpiPpttCache;
+
+    /// <summary><c>struct acpi_pptt_cache_v1</c>.</summary>
+    public struct AcpiPpttCacheV1;
+
+    /// <summary><c>struct acpi_pptt_processor</c>.</summary>
+    public struct AcpiPpttProcessor;
+
+    /// <summary><c>union acpi_predefined_info</c>.</summary>
+    public struct AcpiPredefinedInfo;
+
+    /// <summary><c>struct acpi_predefined_names</c>.</summary>
+    public struct AcpiPredefinedNames;
+
+    /// <summary><c>struct acpi_prmt_module_header</c>.</summary>
+    public struct AcpiPrmtModuleHeader;
+
+    /// <summary><c>struct acpi_probe_entry</c>.</summary>
+    public struct AcpiProbeEntry;
+
+    /// <summary><c>struct acpi_processor</c>.</summary>
+    public struct AcpiProcessor;
+
+    /// <summary><c>struct acpi_processor_cx</c>.</summary>
+    public struct AcpiProcessorCx;
+
+    /// <summary><c>struct acpi_processor_errata</c>.</summary>
+    public struct AcpiProcessorErrata;
+
+    /// <summary><c>struct acpi_processor_flags</c>.</summary>
+    public struct AcpiProcessorFlags;
+
+    /// <summary><c>struct acpi_processor_limit</c>.</summary>
+    public struct AcpiProcessorLimit;
+
+    /// <summary><c>struct acpi_processor_lx</c>.</summary>
+    public struct AcpiProcessorLx;
+
+    /// <summary><c>struct acpi_processor_performance</c>.</summary>
+    public struct AcpiProcessorPerformance;
+
+    /// <summary><c>struct acpi_processor_power</c>.</summary>
+    public struct AcpiProcessorPower;
+
+    /// <summary><c>struct acpi_processor_px</c>.</summary>
+    public struct AcpiProcessorPx;
+
+    /// <summary><c>struct acpi_processor_throttling</c>.</summary>
+    public struct AcpiProcessorThrottling;
+
+    /// <summary><c>struct acpi_processor_tx</c>.</summary>
+    public struct AcpiProcessorTx;
+
+    /// <summary><c>struct acpi_processor_tx_tss</c>.</summary>
+    public struct AcpiProcessorTxTss;
+
+    /// <summary><c>struct acpi_prt_entry</c>.</summary>
+    public struct AcpiPrtEntry;
+
+    /// <summary><c>struct acpi_pscope_state</c>.</summary>
+    public struct AcpiPscopeState;
+
+    /// <summary><c>struct acpi_psd_package</c>.</summary>
+    public struct AcpiPsdPackage;
+
+    /// <summary><c>struct acpi_reg_walk_info</c>.</summary>
+    public struct AcpiRegWalkInfo;
+
+    /// <summary><c>struct acpi_repair_info</c>.</summary>
+    public struct AcpiRepairInfo;
+
+    /// <summary><c>struct acpi_resource</c>.</summary>
+    public struct AcpiResource;
+
+    /// <summary><c>struct acpi_resource_address</c>.</summary>
+    public struct AcpiResourceAddress;
+
+    /// <summary><c>struct acpi_resource_address16</c>.</summary>
+    public struct AcpiResourceAddress16;
+
+    /// <summary><c>struct acpi_resource_address32</c>.</summary>
+    public struct AcpiResourceAddress32;
+
+    /// <summary><c>struct acpi_resource_address64</c>.</summary>
+    public struct AcpiResourceAddress64;
+
+    /// <summary><c>union acpi_resource_attribute</c>.</summary>
+    public struct AcpiResourceAttribute;
+
+    /// <summary><c>struct acpi_resource_clock_input</c>.</summary>
+    public struct AcpiResourceClockInput;
+
+    /// <summary><c>struct acpi_resource_common_serialbus</c>.</summary>
+    public struct AcpiResourceCommonSerialbus;
+
+    /// <summary><c>struct acpi_resource_csi2_serialbus</c>.</summary>
+    public struct AcpiResourceCsi2Serialbus;
+
+    /// <summary><c>union acpi_resource_data</c>.</summary>
+    public struct AcpiResourceData;
+
+    /// <summary><c>struct acpi_resource_dma</c>.</summary>
+    public struct AcpiResourceDma;
+
+    /// <summary><c>struct acpi_resource_end_tag</c>.</summary>
+    public struct AcpiResourceEndTag;
+
+    /// <summary><c>struct acpi_resource_extended_address64</c>.</summary>
+    public struct AcpiResourceExtendedAddress64;
+
+    /// <summary><c>struct acpi_resource_extended_irq</c>.</summary>
+    public struct AcpiResourceExtendedIrq;
+
+    /// <summary><c>struct acpi_resource_fixed_dma</c>.</summary>
+    public struct AcpiResourceFixedDma;
+
+    /// <summary><c>struct acpi_resource_fixed_io</c>.</summary>
+    public struct AcpiResourceFixedIo;
+
+    /// <summary><c>struct acpi_resource_fixed_memory32</c>.</summary>
+    public struct AcpiResourceFixedMemory32;
+
+    /// <summary><c>struct acpi_resource_generic_register</c>.</summary>
+    public struct AcpiResourceGenericRegister;
+
+    /// <summary><c>struct acpi_resource_gpio</c>.</summary>
+    public struct AcpiResourceGpio;
+
+    /// <summary><c>struct acpi_resource_i2c_serialbus</c>.</summary>
+    public struct AcpiResourceI2cSerialbus;
+
+    /// <summary><c>struct acpi_resource_io</c>.</summary>
+    public struct AcpiResourceIo;
+
+    /// <summary><c>struct acpi_resource_irq</c>.</summary>
+    public struct AcpiResourceIrq;
+
+    /// <summary><c>struct acpi_resource_label</c>.</summary>
+    public struct AcpiResourceLabel;
+
+    /// <summary><c>struct acpi_resource_memory24</c>.</summary>
+    public struct AcpiResourceMemory24;
+
+    /// <summary><c>struct acpi_resource_memory32</c>.</summary>
+    public struct AcpiResourceMemory32;
+
+    /// <summary><c>struct acpi_resource_pin_config</c>.</summary>
+    public struct AcpiResourcePinConfig;
+
+    /// <summary><c>struct acpi_resource_pin_function</c>.</summary>
+    public struct AcpiResourcePinFunction;
+
+    /// <summary><c>struct acpi_resource_pin_group</c>.</summary>
+    public struct AcpiResourcePinGroup;
+
+    /// <summary><c>struct acpi_resource_pin_group_config</c>.</summary>
+    public struct AcpiResourcePinGroupConfig;
+
+    /// <summary><c>struct acpi_resource_pin_group_function</c>.</summary>
+    public struct AcpiResourcePinGroupFunction;
+
+    /// <summary><c>struct acpi_resource_source</c>.</summary>
+    public struct AcpiResourceSource;
+
+    /// <summary><c>struct acpi_resource_spi_serialbus</c>.</summary>
+    public struct AcpiResourceSpiSerialbus;
+
+    /// <summary><c>struct acpi_resource_start_dependent</c>.</summary>
+    public struct AcpiResourceStartDependent;
+
+    /// <summary><c>struct acpi_resource_uart_serialbus</c>.</summary>
+    public struct AcpiResourceUartSerialbus;
+
+    /// <summary><c>struct acpi_resource_vendor</c>.</summary>
+    public struct AcpiResourceVendor;
+
+    /// <summary><c>struct acpi_resource_vendor_typed</c>.</summary>
+    public struct AcpiResourceVendorTyped;
+
+    /// <summary><c>struct acpi_result_values</c>.</summary>
+    public struct AcpiResultValues;
+
+    /// <summary><c>struct acpi_rsconvert_info</c>.</summary>
+    public struct AcpiRsconvertInfo;
+
+    /// <summary><c>struct acpi_rw_lock</c>.</summary>
+    public struct AcpiRwLock;
+
+    /// <summary><c>struct acpi_scan_handler</c>.</summary>
+    public struct AcpiScanHandler;
+
+    /// <summary><c>struct acpi_sci_handler_info</c>.</summary>
+    public struct AcpiSciHandlerInfo;
+
+    /// <summary><c>struct acpi_scope_state</c>.</summary>
+    public struct AcpiScopeState;
+
+    /// <summary><c>struct acpi_signal_fatal_info</c>.</summary>
+    public struct AcpiSignalFatalInfo;
+
+    /// <summary><c>struct acpi_simple_repair_info</c>.</summary>
+    public struct AcpiSimpleRepairInfo;
+
+    /// <summary><c>struct acpi_srat_cpu_affinity</c>.</summary>
+    public struct AcpiSratCpuAffinity;
+
+    /// <summary><c>struct acpi_srat_generic_affinity</c>.</summary>
+    public struct AcpiSratGenericAffinity;
+
+    /// <summary><c>struct acpi_srat_gic_its_affinity</c>.</summary>
+    public struct AcpiSratGicItsAffinity;
+
+    /// <summary><c>struct acpi_srat_gicc_affinity</c>.</summary>
+    public struct AcpiSratGiccAffinity;
+
+    /// <summary><c>struct acpi_srat_mem_affinity</c>.</summary>
+    public struct AcpiSratMemAffinity;
+
+    /// <summary><c>struct acpi_srat_rintc_affinity</c>.</summary>
+    public struct AcpiSratRintcAffinity;
+
+    /// <summary><c>struct acpi_srat_x2apic_cpu_affinity</c>.</summary>
+    public struct AcpiSratX2apicCpuAffinity;
+
+    /// <summary><c>struct acpi_subtable_entry</c>.</summary>
+    public struct AcpiSubtableEntry;
+
+    /// <summary><c>struct acpi_subtable_header</c>.</summary>
+    public struct AcpiSubtableHeader;
+
+    /// <summary><c>union acpi_subtable_headers</c>.</summary>
+    public struct AcpiSubtableHeaders;
+
+    /// <summary><c>struct acpi_subtable_proc</c>.</summary>
+    public struct AcpiSubtableProc;
+
+    /// <summary><c>struct acpi_table_apmt</c>.</summary>
+    public struct AcpiTableApmt;
+
+    /// <summary><c>struct acpi_table_attr</c>.</summary>
+    public struct AcpiTableAttr;
+
+    /// <summary><c>struct acpi_table_bert</c>.</summary>
+    public struct AcpiTableBert;
+
+    /// <summary><c>struct acpi_table_ccel</c>.</summary>
+    public struct AcpiTableCcel;
+
+    /// <summary><c>struct acpi_table_cdat</c>.</summary>
+    public struct AcpiTableCdat;
+
+    /// <summary><c>struct acpi_table_desc</c>.</summary>
+    public struct AcpiTableDesc;
+
+    /// <summary><c>struct acpi_table_facs</c>.</summary>
+    public struct AcpiTableFacs;
+
+    /// <summary><c>struct acpi_table_fadt</c>.</summary>
+    public struct AcpiTableFadt;
+
+    /// <summary><c>struct acpi_table_gtdt</c>.</summary>
+    public struct AcpiTableGtdt;
+
+    /// <summary><c>struct acpi_table_header</c>.</summary>
+    public struct AcpiTableHeader;
+
+    /// <summary><c>struct acpi_table_iort</c>.</summary>
+    public struct AcpiTableIort;
+
+    /// <summary><c>struct acpi_table_list</c>.</summary>
+    public struct AcpiTableList;
+
+    /// <summary><c>struct acpi_table_madt</c>.</summary>
+    public struct AcpiTableMadt;
+
+    /// <summary><c>struct acpi_table_mcfg</c>.</summary>
+    public struct AcpiTableMcfg;
+
+    /// <summary><c>struct acpi_table_rsdp</c>.</summary>
+    public struct AcpiTableRsdp;
+
+    /// <summary><c>struct acpi_table_slit</c>.</summary>
+    public struct AcpiTableSlit;
+
+    /// <summary><c>struct acpi_table_spcr</c>.</summary>
+    public struct AcpiTableSpcr;
+
+    /// <summary><c>struct acpi_table_srat</c>.</summary>
+    public struct AcpiTableSrat;
+
+    /// <summary><c>struct acpi_table_stao</c>.</summary>
+    public struct AcpiTableStao;
+
+    /// <summary><c>struct acpi_thread_state</c>.</summary>
+    public struct AcpiThreadState;
+
+    /// <summary><c>struct acpi_tsd_package</c>.</summary>
+    public struct AcpiTsdPackage;
+
+    /// <summary><c>struct acpi_update_state</c>.</summary>
+    public struct AcpiUpdateState;
+
+    /// <summary><c>struct acpi_vendor_uuid</c>.</summary>
+    public struct AcpiVendorUuid;
+
+    /// <summary><c>struct acpi_vendor_walk_info</c>.</summary>
+    public struct AcpiVendorWalkInfo;
+
+    /// <summary><c>struct acpi_wakeup_handler</c>.</summary>
+    public struct AcpiWakeupHandler;
+
+    /// <summary><c>struct acpi_walk_state</c>.</summary>
+    public struct AcpiWalkState;
+
+    /// <summary><c>struct acpiphp_attention_info</c>.</summary>
+    public struct AcpiphpAttentionInfo;
+
+    /// <summary><c>struct acpiphp_bridge</c>.</summary>
+    public struct AcpiphpBridge;
+
+    /// <summary><c>struct acpiphp_context</c>.</summary>
+    public struct AcpiphpContext;
+
+    /// <summary><c>struct acpiphp_func</c>.</summary>
+    public struct AcpiphpFunc;
+
+    /// <summary><c>struct acpiphp_root_context</c>.</summary>
+    public struct AcpiphpRootContext;
+
+    /// <summary><c>struct acpiphp_slot</c>.</summary>
+    public struct AcpiphpSlot;
+
+    /// <summary><c>struct acpipnp_parse_option_s</c>.</summary>
+    public struct AcpipnpParseOptionS;
+
+    /// <summary><c>struct action_cache</c>.</summary>
+    public struct ActionCache;
+
+    /// <summary><c>struct action_devres</c>.</summary>
+    public struct ActionDevres;
+
+    /// <summary><c>struct action_gate_entry</c>.</summary>
+    public struct ActionGateEntry;
 
     /// <summary><c>struct address_space</c>.</summary>
     public struct AddressSpace;
 
+    /// <summary><c>struct address_space_operations</c>.</summary>
+    public struct AddressSpaceOperations;
+
+    /// <summary><c>struct adjtimex_result</c>.</summary>
+    public struct AdjtimexResult;
+
+    /// <summary><c>struct aead_alg</c>.</summary>
+    public struct AeadAlg;
+
+    /// <summary><c>struct aead_geniv_ctx</c>.</summary>
+    public struct AeadGenivCtx;
+
+    /// <summary><c>struct aead_instance</c>.</summary>
+    public struct AeadInstance;
+
+    /// <summary><c>struct aead_request</c>.</summary>
+    public struct AeadRequest;
+
+    /// <summary><c>struct aead_slow_tests_ctx</c>.</summary>
+    public struct AeadSlowTestsCtx;
+
+    /// <summary><c>struct aead_test_suite</c>.</summary>
+    public struct AeadTestSuite;
+
+    /// <summary><c>struct aead_testvec</c>.</summary>
+    public struct AeadTestvec;
+
+    /// <summary><c>struct aes_block</c>.</summary>
+    public struct AesBlock;
+
+    /// <summary><c>struct af_alg_async_req</c>.</summary>
+    public struct AfAlgAsyncReq;
+
+    /// <summary><c>struct af_alg_control</c>.</summary>
+    public struct AfAlgControl;
+
+    /// <summary><c>struct af_alg_ctx</c>.</summary>
+    public struct AfAlgCtx;
+
+    /// <summary><c>struct af_alg_iv</c>.</summary>
+    public struct AfAlgIv;
+
+    /// <summary><c>struct af_alg_rsgl</c>.</summary>
+    public struct AfAlgRsgl;
+
+    /// <summary><c>struct af_alg_sgl</c>.</summary>
+    public struct AfAlgSgl;
+
+    /// <summary><c>struct af_alg_tsgl</c>.</summary>
+    public struct AfAlgTsgl;
+
+    /// <summary><c>struct af_alg_type</c>.</summary>
+    public struct AfAlgType;
+
+    /// <summary><c>struct af_vsockmon_hdr</c>.</summary>
+    public struct AfVsockmonHdr;
+
+    /// <summary><c>struct affinity_context</c>.</summary>
+    public struct AffinityContext;
+
+    /// <summary><c>struct aggregate_control</c>.</summary>
+    public struct AggregateControl;
+
+    /// <summary><c>struct aggregate_device</c>.</summary>
+    public struct AggregateDevice;
+
+    /// <summary><c>struct aghdr_init_data</c>.</summary>
+    public struct AghdrInitData;
+
+    /// <summary><c>struct ahash_alg</c>.</summary>
+    public struct AhashAlg;
+
+    /// <summary><c>struct ahash_hmac_ctx</c>.</summary>
+    public struct AhashHmacCtx;
+
+    /// <summary><c>struct ahash_instance</c>.</summary>
+    public struct AhashInstance;
+
+    /// <summary><c>struct ahash_request</c>.</summary>
+    public struct AhashRequest;
+
+    /// <summary><c>struct aio_kiocb</c>.</summary>
+    public struct AioKiocb;
+
+    /// <summary><c>struct aio_poll_table</c>.</summary>
+    public struct AioPollTable;
+
+    /// <summary><c>struct aio_ring</c>.</summary>
+    public struct AioRing;
+
+    /// <summary><c>struct aio_waiter</c>.</summary>
+    public struct AioWaiter;
+
+    /// <summary><c>struct akcipher_alg</c>.</summary>
+    public struct AkcipherAlg;
+
+    /// <summary><c>struct akcipher_instance</c>.</summary>
+    public struct AkcipherInstance;
+
+    /// <summary><c>struct akcipher_request</c>.</summary>
+    public struct AkcipherRequest;
+
+    /// <summary><c>struct akcipher_test_suite</c>.</summary>
+    public struct AkcipherTestSuite;
+
+    /// <summary><c>struct akcipher_testvec</c>.</summary>
+    public struct AkcipherTestvec;
+
+    /// <summary><c>struct al_pcie_acpi</c>.</summary>
+    public struct AlPcieAcpi;
+
+    /// <summary><c>struct alarm</c>.</summary>
+    public struct Alarm;
+
+    /// <summary><c>struct alarm_base</c>.</summary>
+    public struct AlarmBase;
+
+    /// <summary><c>struct alg_sock</c>.</summary>
+    public struct AlgSock;
+
+    /// <summary><c>struct alg_test_desc</c>.</summary>
+    public struct AlgTestDesc;
+
+    /// <summary><c>struct alg_type_list</c>.</summary>
+    public struct AlgTypeList;
+
+    /// <summary><c>struct alias_prop</c>.</summary>
+    public struct AliasProp;
+
+    /// <summary><c>struct aligned_lock</c>.</summary>
+    public struct AlignedLock;
+
+    /// <summary><c>struct alloc_context</c>.</summary>
+    public struct AllocContext;
+
+    /// <summary><c>struct alloc_tag</c>.</summary>
+    public struct AllocTag;
+
+    /// <summary><c>struct alloc_tag_counters</c>.</summary>
+    public struct AllocTagCounters;
+
+    /// <summary><c>struct alt_instr</c>.</summary>
+    public struct AltInstr;
+
+    /// <summary><c>struct alt_region</c>.</summary>
+    public struct AltRegion;
+
+    /// <summary><c>struct amba_cs_uci_id</c>.</summary>
+    public struct AmbaCsUciId;
+
+    /// <summary><c>struct amba_device</c>.</summary>
+    public struct AmbaDevice;
+
+    /// <summary><c>struct amba_driver</c>.</summary>
+    public struct AmbaDriver;
+
+    /// <summary><c>struct amba_id</c>.</summary>
+    public struct AmbaId;
+
+    /// <summary><c>struct amba_pl011_data</c>.</summary>
+    public struct AmbaPl011Data;
+
+    /// <summary><c>union aml_resource</c>.</summary>
+    public struct AmlResource;
+
+    /// <summary><c>struct aml_resource_address</c>.</summary>
+    public struct AmlResourceAddress;
+
+    /// <summary><c>struct aml_resource_address16</c>.</summary>
+    public struct AmlResourceAddress16;
+
+    /// <summary><c>struct aml_resource_address32</c>.</summary>
+    public struct AmlResourceAddress32;
+
+    /// <summary><c>struct aml_resource_address64</c>.</summary>
+    public struct AmlResourceAddress64;
+
+    /// <summary><c>struct aml_resource_clock_input</c>.</summary>
+    public struct AmlResourceClockInput;
+
+    /// <summary><c>struct aml_resource_common_serialbus</c>.</summary>
+    public struct AmlResourceCommonSerialbus;
+
+    /// <summary><c>struct aml_resource_csi2_serialbus</c>.</summary>
+    public struct AmlResourceCsi2Serialbus;
+
+    /// <summary><c>struct aml_resource_dma</c>.</summary>
+    public struct AmlResourceDma;
+
+    /// <summary><c>struct aml_resource_end_dependent</c>.</summary>
+    public struct AmlResourceEndDependent;
+
+    /// <summary><c>struct aml_resource_end_tag</c>.</summary>
+    public struct AmlResourceEndTag;
+
+    /// <summary><c>struct aml_resource_extended_address64</c>.</summary>
+    public struct AmlResourceExtendedAddress64;
+
+    /// <summary><c>struct aml_resource_extended_irq</c>.</summary>
+    public struct AmlResourceExtendedIrq;
+
+    /// <summary><c>struct aml_resource_fixed_dma</c>.</summary>
+    public struct AmlResourceFixedDma;
+
+    /// <summary><c>struct aml_resource_fixed_io</c>.</summary>
+    public struct AmlResourceFixedIo;
+
+    /// <summary><c>struct aml_resource_fixed_memory32</c>.</summary>
+    public struct AmlResourceFixedMemory32;
+
+    /// <summary><c>struct aml_resource_generic_register</c>.</summary>
+    public struct AmlResourceGenericRegister;
+
+    /// <summary><c>struct aml_resource_gpio</c>.</summary>
+    public struct AmlResourceGpio;
+
+    /// <summary><c>struct aml_resource_i2c_serialbus</c>.</summary>
+    public struct AmlResourceI2cSerialbus;
+
+    /// <summary><c>struct aml_resource_io</c>.</summary>
+    public struct AmlResourceIo;
+
+    /// <summary><c>struct aml_resource_irq</c>.</summary>
+    public struct AmlResourceIrq;
+
+    /// <summary><c>struct aml_resource_large_header</c>.</summary>
+    public struct AmlResourceLargeHeader;
+
+    /// <summary><c>struct aml_resource_memory24</c>.</summary>
+    public struct AmlResourceMemory24;
+
+    /// <summary><c>struct aml_resource_memory32</c>.</summary>
+    public struct AmlResourceMemory32;
+
+    /// <summary><c>struct aml_resource_pin_config</c>.</summary>
+    public struct AmlResourcePinConfig;
+
+    /// <summary><c>struct aml_resource_pin_function</c>.</summary>
+    public struct AmlResourcePinFunction;
+
+    /// <summary><c>struct aml_resource_pin_group</c>.</summary>
+    public struct AmlResourcePinGroup;
+
+    /// <summary><c>struct aml_resource_pin_group_config</c>.</summary>
+    public struct AmlResourcePinGroupConfig;
+
+    /// <summary><c>struct aml_resource_pin_group_function</c>.</summary>
+    public struct AmlResourcePinGroupFunction;
+
+    /// <summary><c>struct aml_resource_small_header</c>.</summary>
+    public struct AmlResourceSmallHeader;
+
+    /// <summary><c>struct aml_resource_spi_serialbus</c>.</summary>
+    public struct AmlResourceSpiSerialbus;
+
+    /// <summary><c>struct aml_resource_start_dependent</c>.</summary>
+    public struct AmlResourceStartDependent;
+
+    /// <summary><c>struct aml_resource_uart_serialbus</c>.</summary>
+    public struct AmlResourceUartSerialbus;
+
+    /// <summary><c>struct aml_resource_vendor_large</c>.</summary>
+    public struct AmlResourceVendorLarge;
+
+    /// <summary><c>struct aml_resource_vendor_small</c>.</summary>
+    public struct AmlResourceVendorSmall;
+
+    /// <summary><c>struct amu_cntr_sample</c>.</summary>
+    public struct AmuCntrSample;
+
+    /// <summary><c>struct anon_transport_class</c>.</summary>
+    public struct AnonTransportClass;
+
+    /// <summary><c>struct anon_vma</c>.</summary>
+    public struct AnonVma;
+
+    /// <summary><c>struct anon_vma_chain</c>.</summary>
+    public struct AnonVmaChain;
+
+    /// <summary><c>struct anon_vma_name</c>.</summary>
+    public struct AnonVmaName;
+
+    /// <summary><c>struct apd_device_desc</c>.</summary>
+    public struct ApdDeviceDesc;
+
+    /// <summary><c>struct apd_private_data</c>.</summary>
+    public struct ApdPrivateData;
+
+    /// <summary><c>struct apply_wqattrs_ctx</c>.</summary>
+    public struct ApplyWqattrsCtx;
+
+    /// <summary><c>struct arch_elf_state</c>.</summary>
+    public struct ArchElfState;
+
+    /// <summary><c>struct arch_hw_breakpoint</c>.</summary>
+    public struct ArchHwBreakpoint;
+
+    /// <summary><c>struct arch_hw_breakpoint_ctrl</c>.</summary>
+    public struct ArchHwBreakpointCtrl;
+
+    /// <summary><c>struct arch_io_reserve_memtype_wc_devres</c>.</summary>
+    public struct ArchIoReserveMemtypeWcDevres;
+
+    /// <summary><c>struct arch_msi_msg_addr_hi</c>.</summary>
+    public struct ArchMsiMsgAddrHi;
+
+    /// <summary><c>struct arch_msi_msg_addr_lo</c>.</summary>
+    public struct ArchMsiMsgAddrLo;
+
+    /// <summary><c>struct arch_msi_msg_data</c>.</summary>
+    public struct ArchMsiMsgData;
+
+    /// <summary><c>struct arch_probe_insn</c>.</summary>
+    public struct ArchProbeInsn;
+
+    /// <summary><c>struct arch_specific_insn</c>.</summary>
+    public struct ArchSpecificInsn;
+
+    /// <summary><c>struct arch_timer</c>.</summary>
+    public struct ArchTimer;
+
+    /// <summary><c>struct arch_timer_kvm_info</c>.</summary>
+    public struct ArchTimerKvmInfo;
+
+    /// <summary><c>struct arch_timer_mem</c>.</summary>
+    public struct ArchTimerMem;
+
+    /// <summary><c>struct arch_timer_mem_frame</c>.</summary>
+    public struct ArchTimerMemFrame;
+
+    /// <summary><c>struct arch_tlbflush_unmap_batch</c>.</summary>
+    public struct ArchTlbflushUnmapBatch;
+
+    /// <summary><c>struct arch_uprobe</c>.</summary>
+    public struct ArchUprobe;
+
+    /// <summary><c>struct arch_uprobe_task</c>.</summary>
+    public struct ArchUprobeTask;
+
+    /// <summary><c>struct arch_vdso_time_data</c>.</summary>
+    public struct ArchVdsoTimeData;
+
+    /// <summary><c>struct arena_info</c>.</summary>
+    public struct ArenaInfo;
+
+    /// <summary><c>struct arg_aux</c>.</summary>
+    public struct ArgAux;
+
+    /// <summary><c>struct arg_dev_net_ip</c>.</summary>
+    public struct ArgDevNetIp;
+
+    /// <summary><c>struct arg_netdev_event</c>.</summary>
+    public struct ArgNetdevEvent;
+
+    /// <summary><c>struct args_askumount</c>.</summary>
+    public struct ArgsAskumount;
+
+    /// <summary><c>struct args_expire</c>.</summary>
+    public struct ArgsExpire;
+
+    /// <summary><c>struct args_fail</c>.</summary>
+    public struct ArgsFail;
+
+    /// <summary><c>struct args_in</c>.</summary>
+    public struct ArgsIn;
+
+    /// <summary><c>struct args_ismountpoint</c>.</summary>
+    public struct ArgsIsmountpoint;
+
+    /// <summary><c>struct args_openmount</c>.</summary>
+    public struct ArgsOpenmount;
+
+    /// <summary><c>struct args_out</c>.</summary>
+    public struct ArgsOut;
+
+    /// <summary><c>struct args_protosubver</c>.</summary>
+    public struct ArgsProtosubver;
+
+    /// <summary><c>struct args_protover</c>.</summary>
+    public struct ArgsProtover;
+
+    /// <summary><c>struct args_ready</c>.</summary>
+    public struct ArgsReady;
+
+    /// <summary><c>struct args_requester</c>.</summary>
+    public struct ArgsRequester;
+
+    /// <summary><c>struct args_setpipefd</c>.</summary>
+    public struct ArgsSetpipefd;
+
+    /// <summary><c>struct args_timeout</c>.</summary>
+    public struct ArgsTimeout;
+
+    /// <summary><c>struct arm64_cpu_capabilities</c>.</summary>
+    public struct Arm64CpuCapabilities;
+
+    /// <summary><c>struct arm64_ftr_bits</c>.</summary>
+    public struct Arm64FtrBits;
+
+    /// <summary><c>struct arm64_ftr_override</c>.</summary>
+    public struct Arm64FtrOverride;
+
+    /// <summary><c>struct arm64_ftr_reg</c>.</summary>
+    public struct Arm64FtrReg;
+
+    /// <summary><c>struct arm64_jit_data</c>.</summary>
+    public struct Arm64JitData;
+
+    /// <summary><c>struct arm64_mem_crypt_ops</c>.</summary>
+    public struct Arm64MemCryptOps;
+
+    /// <summary><c>struct arm64_midr_revidr</c>.</summary>
+    public struct Arm64MidrRevidr;
+
+    /// <summary><c>struct arm_cpuidle_irq_context</c>.</summary>
+    public struct ArmCpuidleIrqContext;
+
+    /// <summary><c>struct arm_smccc_quirk</c>.</summary>
+    public struct ArmSmcccQuirk;
+
+    /// <summary><c>struct arm_smccc_res</c>.</summary>
+    public struct ArmSmcccRes;
+
+    /// <summary><c>struct arphdr</c>.</summary>
+    public struct Arphdr;
+
+    /// <summary><c>struct arppayload</c>.</summary>
+    public struct Arppayload;
+
+    /// <summary><c>struct arpreq</c>.</summary>
+    public struct Arpreq;
+
+    /// <summary><c>struct arpt_arp</c>.</summary>
+    public struct ArptArp;
+
+    /// <summary><c>struct arpt_devaddr_info</c>.</summary>
+    public struct ArptDevaddrInfo;
+
+    /// <summary><c>struct arpt_entry</c>.</summary>
+    public struct ArptEntry;
+
+    /// <summary><c>struct arpt_error</c>.</summary>
+    public struct ArptError;
+
+    /// <summary><c>struct arpt_get_entries</c>.</summary>
+    public struct ArptGetEntries;
+
+    /// <summary><c>struct arpt_getinfo</c>.</summary>
+    public struct ArptGetinfo;
+
+    /// <summary><c>struct arpt_mangle</c>.</summary>
+    public struct ArptMangle;
+
+    /// <summary><c>struct arpt_replace</c>.</summary>
+    public struct ArptReplace;
+
+    /// <summary><c>struct arpt_standard</c>.</summary>
+    public struct ArptStandard;
+
+    /// <summary><c>struct array_buffer</c>.</summary>
+    public struct ArrayBuffer;
+
+    /// <summary><c>struct asn1_decoder</c>.</summary>
+    public struct Asn1Decoder;
+
+    /// <summary><c>struct assoc_array</c>.</summary>
+    public struct AssocArray;
+
+    /// <summary><c>struct assoc_array_delete_collapse_context</c>.</summary>
+    public struct AssocArrayDeleteCollapseContext;
+
+    /// <summary><c>struct assoc_array_edit</c>.</summary>
+    public struct AssocArrayEdit;
+
+    /// <summary><c>struct assoc_array_node</c>.</summary>
+    public struct AssocArrayNode;
+
+    /// <summary><c>struct assoc_array_ops</c>.</summary>
+    public struct AssocArrayOps;
+
+    /// <summary><c>struct assoc_array_shortcut</c>.</summary>
+    public struct AssocArrayShortcut;
+
+    /// <summary><c>struct assoc_array_walk_result</c>.</summary>
+    public struct AssocArrayWalkResult;
+
+    /// <summary><c>struct asym_cap_data</c>.</summary>
+    public struct AsymCapData;
+
+    /// <summary><c>struct async_domain</c>.</summary>
+    public struct AsyncDomain;
+
+    /// <summary><c>struct async_entry</c>.</summary>
+    public struct AsyncEntry;
+
+    /// <summary><c>struct async_poll</c>.</summary>
+    public struct AsyncPoll;
+
+    /// <summary><c>struct async_scan_data</c>.</summary>
+    public struct AsyncScanData;
+
+    /// <summary><c>struct atomic_notifier_head</c>.</summary>
+    public struct AtomicNotifierHead;
+
+    /// <summary><c>struct attribute</c>.</summary>
+    public struct Attribute;
+
+    /// <summary><c>struct attribute_container</c>.</summary>
+    public struct AttributeContainer;
+
+    /// <summary><c>struct attribute_group</c>.</summary>
+    public struct AttributeGroup;
+
+    /// <summary><c>struct audit_aux_data</c>.</summary>
+    public struct AuditAuxData;
+
+    /// <summary><c>struct audit_aux_data_bprm_fcaps</c>.</summary>
+    public struct AuditAuxDataBprmFcaps;
+
+    /// <summary><c>struct audit_aux_data_pids</c>.</summary>
+    public struct AuditAuxDataPids;
+
+    /// <summary><c>struct audit_buffer</c>.</summary>
+    public struct AuditBuffer;
+
+    /// <summary><c>struct audit_cap_data</c>.</summary>
+    public struct AuditCapData;
+
+    /// <summary><c>struct audit_chunk</c>.</summary>
+    public struct AuditChunk;
+
     /// <summary><c>struct audit_context</c>.</summary>
     public struct AuditContext;
+
+    /// <summary><c>struct audit_ctl_mutex</c>.</summary>
+    public struct AuditCtlMutex;
+
+    /// <summary><c>struct audit_entry</c>.</summary>
+    public struct AuditEntry;
+
+    /// <summary><c>struct audit_features</c>.</summary>
+    public struct AuditFeatures;
+
+    /// <summary><c>struct audit_field</c>.</summary>
+    public struct AuditField;
+
+    /// <summary><c>struct audit_fsnotify_mark</c>.</summary>
+    public struct AuditFsnotifyMark;
+
+    /// <summary><c>struct audit_krule</c>.</summary>
+    public struct AuditKrule;
+
+    /// <summary><c>struct audit_names</c>.</summary>
+    public struct AuditNames;
+
+    /// <summary><c>struct audit_net</c>.</summary>
+    public struct AuditNet;
+
+    /// <summary><c>struct audit_netlink_list</c>.</summary>
+    public struct AuditNetlinkList;
+
+    /// <summary><c>struct audit_nfcfgop_tab</c>.</summary>
+    public struct AuditNfcfgopTab;
+
+    /// <summary><c>struct audit_node</c>.</summary>
+    public struct AuditNode;
+
+    /// <summary><c>struct audit_ntp_data</c>.</summary>
+    public struct AuditNtpData;
+
+    /// <summary><c>struct audit_ntp_val</c>.</summary>
+    public struct AuditNtpVal;
+
+    /// <summary><c>struct audit_parent</c>.</summary>
+    public struct AuditParent;
+
+    /// <summary><c>struct audit_proctitle</c>.</summary>
+    public struct AuditProctitle;
+
+    /// <summary><c>struct audit_reply</c>.</summary>
+    public struct AuditReply;
+
+    /// <summary><c>struct audit_rule_data</c>.</summary>
+    public struct AuditRuleData;
+
+    /// <summary><c>struct audit_sig_info</c>.</summary>
+    public struct AuditSigInfo;
+
+    /// <summary><c>struct audit_stamp</c>.</summary>
+    public struct AuditStamp;
+
+    /// <summary><c>struct audit_status</c>.</summary>
+    public struct AuditStatus;
+
+    /// <summary><c>struct audit_tree</c>.</summary>
+    public struct AuditTree;
+
+    /// <summary><c>struct audit_tree_mark</c>.</summary>
+    public struct AuditTreeMark;
+
+    /// <summary><c>struct audit_tree_refs</c>.</summary>
+    public struct AuditTreeRefs;
+
+    /// <summary><c>struct audit_tty_status</c>.</summary>
+    public struct AuditTtyStatus;
+
+    /// <summary><c>struct audit_watch</c>.</summary>
+    public struct AuditWatch;
+
+    /// <summary><c>struct audit_watch_ctx</c>.</summary>
+    public struct AuditWatchCtx;
+
+    /// <summary><c>struct auditd_connection</c>.</summary>
+    public struct AuditdConnection;
+
+    /// <summary><c>struct authenc_esn_instance_ctx</c>.</summary>
+    public struct AuthencEsnInstanceCtx;
+
+    /// <summary><c>struct authenc_esn_request_ctx</c>.</summary>
+    public struct AuthencEsnRequestCtx;
+
+    /// <summary><c>struct authenc_instance_ctx</c>.</summary>
+    public struct AuthencInstanceCtx;
+
+    /// <summary><c>struct authenc_request_ctx</c>.</summary>
+    public struct AuthencRequestCtx;
+
+    /// <summary><c>struct auto_movable_group_stats</c>.</summary>
+    public struct AutoMovableGroupStats;
+
+    /// <summary><c>struct auto_movable_stats</c>.</summary>
+    public struct AutoMovableStats;
+
+    /// <summary><c>struct autofs_dev_ioctl</c>.</summary>
+    public struct AutofsDevIoctl;
+
+    /// <summary><c>struct autofs_fs_context</c>.</summary>
+    public struct AutofsFsContext;
+
+    /// <summary><c>struct autofs_info</c>.</summary>
+    public struct AutofsInfo;
+
+    /// <summary><c>struct autofs_packet_expire</c>.</summary>
+    public struct AutofsPacketExpire;
+
+    /// <summary><c>struct autofs_packet_expire_multi</c>.</summary>
+    public struct AutofsPacketExpireMulti;
+
+    /// <summary><c>struct autofs_packet_hdr</c>.</summary>
+    public struct AutofsPacketHdr;
+
+    /// <summary><c>struct autofs_packet_missing</c>.</summary>
+    public struct AutofsPacketMissing;
+
+    /// <summary><c>union autofs_packet_union</c>.</summary>
+    public struct AutofsPacketUnion;
+
+    /// <summary><c>struct autofs_sb_info</c>.</summary>
+    public struct AutofsSbInfo;
+
+    /// <summary><c>struct autofs_v5_packet</c>.</summary>
+    public struct AutofsV5Packet;
+
+    /// <summary><c>union autofs_v5_packet_union</c>.</summary>
+    public struct AutofsV5PacketUnion;
+
+    /// <summary><c>struct autofs_wait_queue</c>.</summary>
+    public struct AutofsWaitQueue;
+
+    /// <summary><c>struct av_decision</c>.</summary>
+    public struct AvDecision;
+
+    /// <summary><c>struct avc_cache</c>.</summary>
+    public struct AvcCache;
+
+    /// <summary><c>struct avc_callback_node</c>.</summary>
+    public struct AvcCallbackNode;
+
+    /// <summary><c>struct avc_entry</c>.</summary>
+    public struct AvcEntry;
+
+    /// <summary><c>struct avc_node</c>.</summary>
+    public struct AvcNode;
+
+    /// <summary><c>struct avc_xperms_decision_node</c>.</summary>
+    public struct AvcXpermsDecisionNode;
+
+    /// <summary><c>struct avc_xperms_node</c>.</summary>
+    public struct AvcXpermsNode;
+
+    /// <summary><c>struct avdc_entry</c>.</summary>
+    public struct AvdcEntry;
+
+    /// <summary><c>struct avtab</c>.</summary>
+    public struct Avtab;
+
+    /// <summary><c>struct avtab_datum</c>.</summary>
+    public struct AvtabDatum;
+
+    /// <summary><c>struct avtab_extended_perms</c>.</summary>
+    public struct AvtabExtendedPerms;
+
+    /// <summary><c>struct avtab_key</c>.</summary>
+    public struct AvtabKey;
+
+    /// <summary><c>struct avtab_node</c>.</summary>
+    public struct AvtabNode;
+
+    /// <summary><c>struct backing_aio</c>.</summary>
+    public struct BackingAio;
+
+    /// <summary><c>struct backing_dev_info</c>.</summary>
+    public struct BackingDevInfo;
+
+    /// <summary><c>struct backing_file</c>.</summary>
+    public struct BackingFile;
+
+    /// <summary><c>struct backing_file_ctx</c>.</summary>
+    public struct BackingFileCtx;
+
+    /// <summary><c>struct backing_file_security_layer</c>.</summary>
+    public struct BackingFileSecurityLayer;
+
+    /// <summary><c>struct backing_file_security_struct</c>.</summary>
+    public struct BackingFileSecurityStruct;
+
+    /// <summary><c>struct backtrack_state</c>.</summary>
+    public struct BacktrackState;
+
+    /// <summary><c>struct badblocks</c>.</summary>
+    public struct Badblocks;
+
+    /// <summary><c>struct badblocks_context</c>.</summary>
+    public struct BadblocksContext;
+
+    /// <summary><c>struct badrange</c>.</summary>
+    public struct Badrange;
+
+    /// <summary><c>struct badrange_entry</c>.</summary>
+    public struct BadrangeEntry;
+
+    /// <summary><c>struct balance_callback</c>.</summary>
+    public struct BalanceCallback;
+
+    /// <summary><c>struct balloon_dev_info</c>.</summary>
+    public struct BalloonDevInfo;
+
+    /// <summary><c>struct batadv_unicast_packet</c>.</summary>
+    public struct BatadvUnicastPacket;
+
+    /// <summary><c>struct batch_u16</c>.</summary>
+    public struct BatchU16;
+
+    /// <summary><c>struct batch_u32</c>.</summary>
+    public struct BatchU32;
+
+    /// <summary><c>struct batch_u64</c>.</summary>
+    public struct BatchU64;
+
+    /// <summary><c>struct batch_u8</c>.</summary>
+    public struct BatchU8;
+
+    /// <summary><c>struct bbr</c>.</summary>
+    public struct Bbr;
+
+    /// <summary><c>struct bdev_inode</c>.</summary>
+    public struct BdevInode;
+
+    /// <summary><c>struct bdi_writeback</c>.</summary>
+    public struct BdiWriteback;
+
+    /// <summary><c>struct bgl_lock</c>.</summary>
+    public struct BglLock;
+
+    /// <summary><c>struct bh_accounting</c>.</summary>
+    public struct BhAccounting;
+
+    /// <summary><c>struct bh_lru</c>.</summary>
+    public struct BhLru;
+
+    /// <summary><c>struct bin_attribute</c>.</summary>
+    public struct BinAttribute;
+
+    /// <summary><c>struct binfmt_misc</c>.</summary>
+    public struct BinfmtMisc;
+
+    /// <summary><c>struct bio</c>.</summary>
+    public struct Bio;
+
+    /// <summary><c>struct bio_alloc_cache</c>.</summary>
+    public struct BioAllocCache;
+
+    /// <summary><c>struct bio_integrity_payload</c>.</summary>
+    public struct BioIntegrityPayload;
 
     /// <summary><c>struct bio_list</c>.</summary>
     public struct BioList;
 
+    /// <summary><c>struct bio_map_data</c>.</summary>
+    public struct BioMapData;
+
+    /// <summary><c>struct bio_post_read_ctx</c>.</summary>
+    public struct BioPostReadCtx;
+
+    /// <summary><c>struct bio_set</c>.</summary>
+    public struct BioSet;
+
+    /// <summary><c>struct bio_slab</c>.</summary>
+    public struct BioSlab;
+
+    /// <summary><c>struct bio_vec</c>.</summary>
+    public struct BioVec;
+
+    /// <summary><c>struct biovec_slab</c>.</summary>
+    public struct BiovecSlab;
+
+    /// <summary><c>struct bitmap_ip</c>.</summary>
+    public struct BitmapIp;
+
+    /// <summary><c>struct bitmap_ip_adt_elem</c>.</summary>
+    public struct BitmapIpAdtElem;
+
+    /// <summary><c>struct bitmap_ip_elem</c>.</summary>
+    public struct BitmapIpElem;
+
+    /// <summary><c>struct bitmap_ipmac</c>.</summary>
+    public struct BitmapIpmac;
+
+    /// <summary><c>struct bitmap_ipmac_adt_elem</c>.</summary>
+    public struct BitmapIpmacAdtElem;
+
+    /// <summary><c>struct bitmap_ipmac_elem</c>.</summary>
+    public struct BitmapIpmacElem;
+
+    /// <summary><c>struct bitmap_port</c>.</summary>
+    public struct BitmapPort;
+
+    /// <summary><c>struct bitmap_port_adt_elem</c>.</summary>
+    public struct BitmapPortAdtElem;
+
+    /// <summary><c>struct bitmap_port_elem</c>.</summary>
+    public struct BitmapPortElem;
+
+    /// <summary><c>struct bitstr</c>.</summary>
+    public struct Bitstr;
+
+    /// <summary><c>struct blacklist_entry</c>.</summary>
+    public struct BlacklistEntry;
+
+    /// <summary><c>struct blake2s_state</c>.</summary>
+    public struct Blake2sState;
+
+    /// <summary><c>struct blk_dma_iter</c>.</summary>
+    public struct BlkDmaIter;
+
+    /// <summary><c>struct blk_expired_data</c>.</summary>
+    public struct BlkExpiredData;
+
+    /// <summary><c>struct blk_flush_queue</c>.</summary>
+    public struct BlkFlushQueue;
+
+    /// <summary><c>struct blk_holder_ops</c>.</summary>
+    public struct BlkHolderOps;
+
+    /// <summary><c>struct blk_ia_range_sysfs_entry</c>.</summary>
+    public struct BlkIaRangeSysfsEntry;
+
+    /// <summary><c>struct blk_independent_access_range</c>.</summary>
+    public struct BlkIndependentAccessRange;
+
+    /// <summary><c>struct blk_independent_access_ranges</c>.</summary>
+    public struct BlkIndependentAccessRanges;
+
+    /// <summary><c>struct blk_integrity</c>.</summary>
+    public struct BlkIntegrity;
+
+    /// <summary><c>struct blk_iou_cmd</c>.</summary>
+    public struct BlkIouCmd;
+
+    /// <summary><c>struct blk_major_name</c>.</summary>
+    public struct BlkMajorName;
+
+    /// <summary><c>struct blk_map_iter</c>.</summary>
+    public struct BlkMapIter;
+
+    /// <summary><c>struct blk_mq_alloc_data</c>.</summary>
+    public struct BlkMqAllocData;
+
+    /// <summary><c>struct blk_mq_ctx</c>.</summary>
+    public struct BlkMqCtx;
+
+    /// <summary><c>struct blk_mq_ctxs</c>.</summary>
+    public struct BlkMqCtxs;
+
+    /// <summary><c>struct blk_mq_hw_ctx</c>.</summary>
+    public struct BlkMqHwCtx;
+
+    /// <summary><c>struct blk_mq_hw_ctx_sysfs_entry</c>.</summary>
+    public struct BlkMqHwCtxSysfsEntry;
+
+    /// <summary><c>struct blk_mq_ops</c>.</summary>
+    public struct BlkMqOps;
+
+    /// <summary><c>struct blk_mq_queue_data</c>.</summary>
+    public struct BlkMqQueueData;
+
+    /// <summary><c>struct blk_mq_queue_map</c>.</summary>
+    public struct BlkMqQueueMap;
+
+    /// <summary><c>struct blk_mq_tag_set</c>.</summary>
+    public struct BlkMqTagSet;
+
+    /// <summary><c>struct blk_mq_tags</c>.</summary>
+    public struct BlkMqTags;
+
     /// <summary><c>struct blk_plug</c>.</summary>
     public struct BlkPlug;
+
+    /// <summary><c>struct blk_plug_cb</c>.</summary>
+    public struct BlkPlugCb;
+
+    /// <summary><c>struct blk_queue_stats</c>.</summary>
+    public struct BlkQueueStats;
+
+    /// <summary><c>struct blk_rq_stat</c>.</summary>
+    public struct BlkRqStat;
+
+    /// <summary><c>struct blk_rq_wait</c>.</summary>
+    public struct BlkRqWait;
+
+    /// <summary><c>struct blk_stat_callback</c>.</summary>
+    public struct BlkStatCallback;
+
+    /// <summary><c>struct blk_zone</c>.</summary>
+    public struct BlkZone;
+
+    /// <summary><c>struct blkcg</c>.</summary>
+    public struct Blkcg;
+
+    /// <summary><c>struct blkcg_gq</c>.</summary>
+    public struct BlkcgGq;
+
+    /// <summary><c>struct blkcg_policy</c>.</summary>
+    public struct BlkcgPolicy;
+
+    /// <summary><c>struct blkcg_policy_data</c>.</summary>
+    public struct BlkcgPolicyData;
+
+    /// <summary><c>struct blkdev_dio</c>.</summary>
+    public struct BlkdevDio;
+
+    /// <summary><c>struct blkg_conf_ctx</c>.</summary>
+    public struct BlkgConfCtx;
+
+    /// <summary><c>struct blkg_iostat</c>.</summary>
+    public struct BlkgIostat;
+
+    /// <summary><c>struct blkg_iostat_set</c>.</summary>
+    public struct BlkgIostatSet;
+
+    /// <summary><c>struct blkg_policy_data</c>.</summary>
+    public struct BlkgPolicyData;
+
+    /// <summary><c>struct blkg_rwstat</c>.</summary>
+    public struct BlkgRwstat;
+
+    /// <summary><c>struct blkg_rwstat_sample</c>.</summary>
+    public struct BlkgRwstatSample;
+
+    /// <summary><c>struct blkpg_ioctl_arg</c>.</summary>
+    public struct BlkpgIoctlArg;
+
+    /// <summary><c>struct blkpg_partition</c>.</summary>
+    public struct BlkpgPartition;
+
+    /// <summary><c>struct block_device</c>.</summary>
+    public struct BlockDevice;
+
+    /// <summary><c>struct block_device_operations</c>.</summary>
+    public struct BlockDeviceOperations;
+
+    /// <summary><c>struct blockgroup_lock</c>.</summary>
+    public struct BlockgroupLock;
+
+    /// <summary><c>struct blocking_notifier_head</c>.</summary>
+    public struct BlockingNotifierHead;
+
+    /// <summary><c>struct boot_triggers</c>.</summary>
+    public struct BootTriggers;
+
+    /// <summary><c>struct bootp_pkt</c>.</summary>
+    public struct BootpPkt;
+
+    /// <summary><c>struct bp_cpuinfo</c>.</summary>
+    public struct BpCpuinfo;
+
+    /// <summary><c>struct bp_hardening_data</c>.</summary>
+    public struct BpHardeningData;
+
+    /// <summary><c>struct bp_slots_histogram</c>.</summary>
+    public struct BpSlotsHistogram;
+
+    /// <summary><c>struct bpf_arena</c>.</summary>
+    public struct BpfArena;
+
+    /// <summary><c>struct bpf_array</c>.</summary>
+    public struct BpfArray;
+
+    /// <summary><c>struct bpf_array_aux</c>.</summary>
+    public struct BpfArrayAux;
+
+    /// <summary><c>struct bpf_async_cb</c>.</summary>
+    public struct BpfAsyncCb;
+
+    /// <summary><c>struct bpf_async_kern</c>.</summary>
+    public struct BpfAsyncKern;
+
+    /// <summary><c>struct bpf_attach_target_info</c>.</summary>
+    public struct BpfAttachTargetInfo;
+
+    /// <summary><c>union bpf_attr</c>.</summary>
+    public struct BpfAttr;
+
+    /// <summary><c>struct bpf_binary_header</c>.</summary>
+    public struct BpfBinaryHeader;
+
+    /// <summary><c>struct bpf_bloom_filter</c>.</summary>
+    public struct BpfBloomFilter;
+
+    /// <summary><c>struct bpf_bprintf_buffers</c>.</summary>
+    public struct BpfBprintfBuffers;
+
+    /// <summary><c>struct bpf_bprintf_data</c>.</summary>
+    public struct BpfBprintfData;
+
+    /// <summary><c>struct bpf_btf_info</c>.</summary>
+    public struct BpfBtfInfo;
+
+    /// <summary><c>struct bpf_call_arg_meta</c>.</summary>
+    public struct BpfCallArgMeta;
+
+    /// <summary><c>struct bpf_cand_cache</c>.</summary>
+    public struct BpfCandCache;
+
+    /// <summary><c>struct bpf_cg_run_ctx</c>.</summary>
+    public struct BpfCgRunCtx;
+
+    /// <summary><c>struct bpf_cgroup_dev_ctx</c>.</summary>
+    public struct BpfCgroupDevCtx;
+
+    /// <summary><c>struct bpf_cgroup_link</c>.</summary>
+    public struct BpfCgroupLink;
+
+    /// <summary><c>struct bpf_cgroup_storage</c>.</summary>
+    public struct BpfCgroupStorage;
+
+    /// <summary><c>struct bpf_cgroup_storage_key</c>.</summary>
+    public struct BpfCgroupStorageKey;
+
+    /// <summary><c>struct bpf_cgroup_storage_map</c>.</summary>
+    public struct BpfCgroupStorageMap;
+
+    /// <summary><c>struct bpf_common_lru</c>.</summary>
+    public struct BpfCommonLru;
+
+    /// <summary><c>struct bpf_core_accessor</c>.</summary>
+    public struct BpfCoreAccessor;
+
+    /// <summary><c>struct bpf_core_cand</c>.</summary>
+    public struct BpfCoreCand;
+
+    /// <summary><c>struct bpf_core_cand_list</c>.</summary>
+    public struct BpfCoreCandList;
+
+    /// <summary><c>struct bpf_core_ctx</c>.</summary>
+    public struct BpfCoreCtx;
+
+    /// <summary><c>struct bpf_core_relo</c>.</summary>
+    public struct BpfCoreRelo;
+
+    /// <summary><c>struct bpf_core_relo_res</c>.</summary>
+    public struct BpfCoreReloRes;
+
+    /// <summary><c>struct bpf_core_spec</c>.</summary>
+    public struct BpfCoreSpec;
+
+    /// <summary><c>struct bpf_cpu_map</c>.</summary>
+    public struct BpfCpuMap;
+
+    /// <summary><c>struct bpf_cpu_map_entry</c>.</summary>
+    public struct BpfCpuMapEntry;
+
+    /// <summary><c>struct bpf_cpumap_val</c>.</summary>
+    public struct BpfCpumapVal;
+
+    /// <summary><c>struct bpf_cpumask</c>.</summary>
+    public struct BpfCpumask;
+
+    /// <summary><c>struct bpf_crypto_ctx</c>.</summary>
+    public struct BpfCryptoCtx;
+
+    /// <summary><c>struct bpf_crypto_params</c>.</summary>
+    public struct BpfCryptoParams;
+
+    /// <summary><c>struct bpf_crypto_type</c>.</summary>
+    public struct BpfCryptoType;
+
+    /// <summary><c>struct bpf_crypto_type_list</c>.</summary>
+    public struct BpfCryptoTypeList;
+
+    /// <summary><c>struct bpf_ct_opts</c>.</summary>
+    public struct BpfCtOpts;
+
+    /// <summary><c>struct bpf_ctx_arg_aux</c>.</summary>
+    public struct BpfCtxArgAux;
+
+    /// <summary><c>struct bpf_ctx_convert</c>.</summary>
+    public struct BpfCtxConvert;
+
+    /// <summary><c>struct bpf_devmap_val</c>.</summary>
+    public struct BpfDevmapVal;
+
+    /// <summary><c>struct bpf_dispatcher</c>.</summary>
+    public struct BpfDispatcher;
+
+    /// <summary><c>struct bpf_dispatcher_prog</c>.</summary>
+    public struct BpfDispatcherProg;
+
+    /// <summary><c>struct bpf_dtab</c>.</summary>
+    public struct BpfDtab;
+
+    /// <summary><c>struct bpf_dtab_netdev</c>.</summary>
+    public struct BpfDtabNetdev;
+
+    /// <summary><c>struct bpf_dummy_ops</c>.</summary>
+    public struct BpfDummyOps;
+
+    /// <summary><c>struct bpf_dummy_ops_state</c>.</summary>
+    public struct BpfDummyOpsState;
+
+    /// <summary><c>struct bpf_dummy_ops_test_args</c>.</summary>
+    public struct BpfDummyOpsTestArgs;
+
+    /// <summary><c>struct bpf_dynptr</c>.</summary>
+    public struct BpfDynptr;
+
+    /// <summary><c>struct bpf_dynptr_kern</c>.</summary>
+    public struct BpfDynptrKern;
+
+    /// <summary><c>struct bpf_empty_prog_array</c>.</summary>
+    public struct BpfEmptyProgArray;
+
+    /// <summary><c>struct bpf_event_entry</c>.</summary>
+    public struct BpfEventEntry;
+
+    /// <summary><c>struct bpf_fentry_test_t</c>.</summary>
+    public struct BpfFentryTestT;
+
+    /// <summary><c>struct bpf_fib_lookup</c>.</summary>
+    public struct BpfFibLookup;
+
+    /// <summary><c>struct bpf_flow_dissector</c>.</summary>
+    public struct BpfFlowDissector;
+
+    /// <summary><c>struct bpf_flow_keys</c>.</summary>
+    public struct BpfFlowKeys;
+
+    /// <summary><c>struct bpf_func_info</c>.</summary>
+    public struct BpfFuncInfo;
+
+    /// <summary><c>struct bpf_func_info_aux</c>.</summary>
+    public struct BpfFuncInfoAux;
+
+    /// <summary><c>struct bpf_func_proto</c>.</summary>
+    public struct BpfFuncProto;
+
+    /// <summary><c>struct bpf_func_state</c>.</summary>
+    public struct BpfFuncState;
+
+    /// <summary><c>struct bpf_hrtimer</c>.</summary>
+    public struct BpfHrtimer;
+
+    /// <summary><c>struct bpf_htab</c>.</summary>
+    public struct BpfHtab;
+
+    /// <summary><c>struct bpf_id_pair</c>.</summary>
+    public struct BpfIdPair;
+
+    /// <summary><c>struct bpf_idmap</c>.</summary>
+    public struct BpfIdmap;
+
+    /// <summary><c>struct bpf_idset</c>.</summary>
+    public struct BpfIdset;
+
+    /// <summary><c>struct bpf_insn</c>.</summary>
+    public struct BpfInsn;
+
+    /// <summary><c>struct bpf_insn_access_aux</c>.</summary>
+    public struct BpfInsnAccessAux;
+
+    /// <summary><c>struct bpf_insn_aux_data</c>.</summary>
+    public struct BpfInsnAuxData;
+
+    /// <summary><c>struct bpf_insn_cbs</c>.</summary>
+    public struct BpfInsnCbs;
+
+    /// <summary><c>struct bpf_iter__bpf_link</c>.</summary>
+    public struct BpfIterBpfLink;
+
+    /// <summary><c>struct bpf_iter__bpf_map</c>.</summary>
+    public struct BpfIterBpfMap;
+
+    /// <summary><c>struct bpf_iter__bpf_map_elem</c>.</summary>
+    public struct BpfIterBpfMapElem;
+
+    /// <summary><c>struct bpf_iter__bpf_prog</c>.</summary>
+    public struct BpfIterBpfProg;
+
+    /// <summary><c>struct bpf_iter__bpf_sk_storage_map</c>.</summary>
+    public struct BpfIterBpfSkStorageMap;
+
+    /// <summary><c>struct bpf_iter__cgroup</c>.</summary>
+    public struct BpfIterCgroup;
+
+    /// <summary><c>struct bpf_iter__ipv6_route</c>.</summary>
+    public struct BpfIterIpv6Route;
+
+    /// <summary><c>struct bpf_iter__kmem_cache</c>.</summary>
+    public struct BpfIterKmemCacheCtx;
+
+    /// <summary><c>struct bpf_iter__ksym</c>.</summary>
+    public struct BpfIterKsym;
+
+    /// <summary><c>struct bpf_iter__netlink</c>.</summary>
+    public struct BpfIterNetlink;
+
+    /// <summary><c>struct bpf_iter__sockmap</c>.</summary>
+    public struct BpfIterSockmap;
+
+    /// <summary><c>struct bpf_iter__task</c>.</summary>
+    public struct BpfIterTaskCtx;
+
+    /// <summary><c>struct bpf_iter__task__safe_trusted</c>.</summary>
+    public struct BpfIterTaskSafeTrusted;
+
+    /// <summary><c>struct bpf_iter__task_file</c>.</summary>
+    public struct BpfIterTaskFile;
+
+    /// <summary><c>struct bpf_iter__task_vma</c>.</summary>
+    public struct BpfIterTaskVmaCtx;
+
+    /// <summary><c>struct bpf_iter__tcp</c>.</summary>
+    public struct BpfIterTcp;
+
+    /// <summary><c>struct bpf_iter__udp</c>.</summary>
+    public struct BpfIterUdp;
+
+    /// <summary><c>struct bpf_iter__unix</c>.</summary>
+    public struct BpfIterUnix;
+
+    /// <summary><c>struct bpf_iter_aux_info</c>.</summary>
+    public struct BpfIterAuxInfo;
+
+    /// <summary><c>struct bpf_iter_bits</c>.</summary>
+    public struct BpfIterBits;
+
+    /// <summary><c>struct bpf_iter_bits_kern</c>.</summary>
+    public struct BpfIterBitsKern;
+
+    /// <summary><c>struct bpf_iter_css</c>.</summary>
+    public struct BpfIterCss;
+
+    /// <summary><c>struct bpf_iter_css_kern</c>.</summary>
+    public struct BpfIterCssKern;
+
+    /// <summary><c>struct bpf_iter_css_task</c>.</summary>
+    public struct BpfIterCssTask;
+
+    /// <summary><c>struct bpf_iter_css_task_kern</c>.</summary>
+    public struct BpfIterCssTaskKern;
+
+    /// <summary><c>struct bpf_iter_kmem_cache</c>.</summary>
+    public struct BpfIterKmemCache;
+
+    /// <summary><c>struct bpf_iter_kmem_cache_kern</c>.</summary>
+    public struct BpfIterKmemCacheKern;
+
+    /// <summary><c>struct bpf_iter_link</c>.</summary>
+    public struct BpfIterLink;
+
+    /// <summary><c>union bpf_iter_link_info</c>.</summary>
+    public struct BpfIterLinkInfo;
+
+    /// <summary><c>struct bpf_iter_meta</c>.</summary>
+    public struct BpfIterMeta;
+
+    /// <summary><c>struct bpf_iter_meta__safe_trusted</c>.</summary>
+    public struct BpfIterMetaSafeTrusted;
+
+    /// <summary><c>struct bpf_iter_num</c>.</summary>
+    public struct BpfIterNum;
+
+    /// <summary><c>struct bpf_iter_num_kern</c>.</summary>
+    public struct BpfIterNumKern;
+
+    /// <summary><c>struct bpf_iter_priv_data</c>.</summary>
+    public struct BpfIterPrivData;
+
+    /// <summary><c>struct bpf_iter_reg</c>.</summary>
+    public struct BpfIterReg;
+
+    /// <summary><c>struct bpf_iter_seq_array_map_info</c>.</summary>
+    public struct BpfIterSeqArrayMapInfo;
+
+    /// <summary><c>struct bpf_iter_seq_hash_map_info</c>.</summary>
+    public struct BpfIterSeqHashMapInfo;
+
+    /// <summary><c>struct bpf_iter_seq_info</c>.</summary>
+    public struct BpfIterSeqInfo;
+
+    /// <summary><c>struct bpf_iter_seq_link_info</c>.</summary>
+    public struct BpfIterSeqLinkInfo;
+
+    /// <summary><c>struct bpf_iter_seq_map_info</c>.</summary>
+    public struct BpfIterSeqMapInfo;
+
+    /// <summary><c>struct bpf_iter_seq_prog_info</c>.</summary>
+    public struct BpfIterSeqProgInfo;
+
+    /// <summary><c>struct bpf_iter_seq_sk_storage_map_info</c>.</summary>
+    public struct BpfIterSeqSkStorageMapInfo;
+
+    /// <summary><c>struct bpf_iter_seq_task_common</c>.</summary>
+    public struct BpfIterSeqTaskCommon;
+
+    /// <summary><c>struct bpf_iter_seq_task_file_info</c>.</summary>
+    public struct BpfIterSeqTaskFileInfo;
+
+    /// <summary><c>struct bpf_iter_seq_task_info</c>.</summary>
+    public struct BpfIterSeqTaskInfo;
+
+    /// <summary><c>struct bpf_iter_seq_task_vma_info</c>.</summary>
+    public struct BpfIterSeqTaskVmaInfo;
+
+    /// <summary><c>struct bpf_iter_target_info</c>.</summary>
+    public struct BpfIterTargetInfo;
+
+    /// <summary><c>struct bpf_iter_task</c>.</summary>
+    public struct BpfIterTask;
+
+    /// <summary><c>struct bpf_iter_task_kern</c>.</summary>
+    public struct BpfIterTaskKern;
+
+    /// <summary><c>struct bpf_iter_task_vma</c>.</summary>
+    public struct BpfIterTaskVma;
+
+    /// <summary><c>struct bpf_iter_task_vma_kern</c>.</summary>
+    public struct BpfIterTaskVmaKern;
+
+    /// <summary><c>struct bpf_iter_task_vma_kern_data</c>.</summary>
+    public struct BpfIterTaskVmaKernData;
+
+    /// <summary><c>struct bpf_jit_poke_descriptor</c>.</summary>
+    public struct BpfJitPokeDescriptor;
+
+    /// <summary><c>struct bpf_jmp_history_entry</c>.</summary>
+    public struct BpfJmpHistoryEntry;
+
+    /// <summary><c>struct bpf_key</c>.</summary>
+    public struct BpfKey;
+
+    /// <summary><c>struct bpf_kfunc_btf</c>.</summary>
+    public struct BpfKfuncBtf;
+
+    /// <summary><c>struct bpf_kfunc_btf_tab</c>.</summary>
+    public struct BpfKfuncBtfTab;
+
+    /// <summary><c>struct bpf_kfunc_call_arg_meta</c>.</summary>
+    public struct BpfKfuncCallArgMeta;
+
+    /// <summary><c>struct bpf_kfunc_desc</c>.</summary>
+    public struct BpfKfuncDesc;
+
+    /// <summary><c>struct bpf_kfunc_desc_tab</c>.</summary>
+    public struct BpfKfuncDescTab;
+
+    /// <summary><c>struct bpf_ksym</c>.</summary>
+    public struct BpfKsym;
+
+    /// <summary><c>struct bpf_line_info</c>.</summary>
+    public struct BpfLineInfo;
+
+    /// <summary><c>struct bpf_link</c>.</summary>
+    public struct BpfLink;
+
+    /// <summary><c>struct bpf_link_info</c>.</summary>
+    public struct BpfLinkInfo;
+
+    /// <summary><c>struct bpf_link_ops</c>.</summary>
+    public struct BpfLinkOps;
+
+    /// <summary><c>struct bpf_link_primer</c>.</summary>
+    public struct BpfLinkPrimer;
+
+    /// <summary><c>struct bpf_list_head</c>.</summary>
+    public struct BpfListHead;
+
+    /// <summary><c>struct bpf_list_node</c>.</summary>
+    public struct BpfListNode;
+
+    /// <summary><c>struct bpf_list_node_kern</c>.</summary>
+    public struct BpfListNodeKern;
+
+    /// <summary><c>struct bpf_liveness</c>.</summary>
+    public struct BpfLiveness;
 
     /// <summary><c>struct bpf_local_storage</c>.</summary>
     public struct BpfLocalStorage;
 
+    /// <summary><c>struct bpf_local_storage_cache</c>.</summary>
+    public struct BpfLocalStorageCache;
+
+    /// <summary><c>struct bpf_local_storage_data</c>.</summary>
+    public struct BpfLocalStorageData;
+
+    /// <summary><c>struct bpf_local_storage_elem</c>.</summary>
+    public struct BpfLocalStorageElem;
+
+    /// <summary><c>struct bpf_local_storage_map</c>.</summary>
+    public struct BpfLocalStorageMap;
+
+    /// <summary><c>struct bpf_local_storage_map_bucket</c>.</summary>
+    public struct BpfLocalStorageMapBucket;
+
+    /// <summary><c>struct bpf_loop_inline_state</c>.</summary>
+    public struct BpfLoopInlineState;
+
+    /// <summary><c>struct bpf_lpm_trie_key_hdr</c>.</summary>
+    public struct BpfLpmTrieKeyHdr;
+
+    /// <summary><c>struct bpf_lpm_trie_key_u8</c>.</summary>
+    public struct BpfLpmTrieKeyU8;
+
+    /// <summary><c>struct bpf_lru</c>.</summary>
+    public struct BpfLru;
+
+    /// <summary><c>struct bpf_lru_list</c>.</summary>
+    public struct BpfLruList;
+
+    /// <summary><c>struct bpf_lru_locallist</c>.</summary>
+    public struct BpfLruLocallist;
+
+    /// <summary><c>struct bpf_lru_node</c>.</summary>
+    public struct BpfLruNode;
+
+    /// <summary><c>struct bpf_map</c>.</summary>
+    public struct BpfMap;
+
+    /// <summary><c>struct bpf_map_desc</c>.</summary>
+    public struct BpfMapDesc;
+
+    /// <summary><c>struct bpf_map_dev_ops</c>.</summary>
+    public struct BpfMapDevOps;
+
+    /// <summary><c>struct bpf_map_info</c>.</summary>
+    public struct BpfMapInfo;
+
+    /// <summary><c>struct bpf_map_ops</c>.</summary>
+    public struct BpfMapOps;
+
+    /// <summary><c>struct bpf_map_owner</c>.</summary>
+    public struct BpfMapOwner;
+
+    /// <summary><c>struct bpf_map_ptr_state</c>.</summary>
+    public struct BpfMapPtrState;
+
+    /// <summary><c>struct bpf_mem_alloc</c>.</summary>
+    public struct BpfMemAlloc;
+
+    /// <summary><c>struct bpf_mem_cache</c>.</summary>
+    public struct BpfMemCache;
+
+    /// <summary><c>struct bpf_mem_caches</c>.</summary>
+    public struct BpfMemCaches;
+
+    /// <summary><c>struct bpf_mount_opts</c>.</summary>
+    public struct BpfMountOpts;
+
+    /// <summary><c>struct bpf_mprog_bundle</c>.</summary>
+    public struct BpfMprogBundle;
+
+    /// <summary><c>struct bpf_mprog_cp</c>.</summary>
+    public struct BpfMprogCp;
+
+    /// <summary><c>struct bpf_mprog_entry</c>.</summary>
+    public struct BpfMprogEntry;
+
+    /// <summary><c>struct bpf_mprog_fp</c>.</summary>
+    public struct BpfMprogFp;
+
+    /// <summary><c>struct bpf_nested_pt_regs</c>.</summary>
+    public struct BpfNestedPtRegs;
+
     /// <summary><c>struct bpf_net_context</c>.</summary>
     public struct BpfNetContext;
+
+    /// <summary><c>struct bpf_netns_link</c>.</summary>
+    public struct BpfNetnsLink;
+
+    /// <summary><c>struct bpf_nf_ctx</c>.</summary>
+    public struct BpfNfCtx;
+
+    /// <summary><c>struct bpf_nf_link</c>.</summary>
+    public struct BpfNfLink;
+
+    /// <summary><c>struct bpf_nh_params</c>.</summary>
+    public struct BpfNhParams;
+
+    /// <summary><c>struct bpf_offload_dev</c>.</summary>
+    public struct BpfOffloadDev;
+
+    /// <summary><c>struct bpf_offload_netdev</c>.</summary>
+    public struct BpfOffloadNetdev;
+
+    /// <summary><c>struct bpf_offloaded_map</c>.</summary>
+    public struct BpfOffloadedMap;
+
+    /// <summary><c>struct bpf_perf_event_data</c>.</summary>
+    public struct BpfPerfEventData;
+
+    /// <summary><c>struct bpf_perf_event_data_kern</c>.</summary>
+    public struct BpfPerfEventDataKern;
+
+    /// <summary><c>struct bpf_perf_event_value</c>.</summary>
+    public struct BpfPerfEventValue;
+
+    /// <summary><c>struct bpf_perf_link</c>.</summary>
+    public struct BpfPerfLink;
+
+    /// <summary><c>struct bpf_pidns_info</c>.</summary>
+    public struct BpfPidnsInfo;
+
+    /// <summary><c>struct bpf_plt</c>.</summary>
+    public struct BpfPlt;
+
+    /// <summary><c>struct bpf_preload_info</c>.</summary>
+    public struct BpfPreloadInfo;
+
+    /// <summary><c>struct bpf_preload_ops</c>.</summary>
+    public struct BpfPreloadOps;
+
+    /// <summary><c>struct bpf_prog</c>.</summary>
+    public struct BpfProg;
+
+    /// <summary><c>struct bpf_prog_array</c>.</summary>
+    public struct BpfProgArray;
+
+    /// <summary><c>struct bpf_prog_array_item</c>.</summary>
+    public struct BpfProgArrayItem;
+
+    /// <summary><c>struct bpf_prog_aux</c>.</summary>
+    public struct BpfProgAux;
+
+    /// <summary><c>struct bpf_prog_dummy</c>.</summary>
+    public struct BpfProgDummy;
+
+    /// <summary><c>struct bpf_prog_info</c>.</summary>
+    public struct BpfProgInfo;
+
+    /// <summary><c>struct bpf_prog_kstats</c>.</summary>
+    public struct BpfProgKstats;
+
+    /// <summary><c>struct bpf_prog_list</c>.</summary>
+    public struct BpfProgList;
+
+    /// <summary><c>struct bpf_prog_offload</c>.</summary>
+    public struct BpfProgOffload;
+
+    /// <summary><c>struct bpf_prog_offload_ops</c>.</summary>
+    public struct BpfProgOffloadOps;
+
+    /// <summary><c>struct bpf_prog_ops</c>.</summary>
+    public struct BpfProgOps;
+
+    /// <summary><c>struct bpf_prog_pack</c>.</summary>
+    public struct BpfProgPack;
+
+    /// <summary><c>struct bpf_prog_stats</c>.</summary>
+    public struct BpfProgStats;
+
+    /// <summary><c>struct bpf_queue_stack</c>.</summary>
+    public struct BpfQueueStack;
+
+    /// <summary><c>struct bpf_raw_event_map</c>.</summary>
+    public struct BpfRawEventMap;
+
+    /// <summary><c>struct bpf_raw_tp_link</c>.</summary>
+    public struct BpfRawTpLink;
+
+    /// <summary><c>struct bpf_raw_tp_null_args</c>.</summary>
+    public struct BpfRawTpNullArgs;
+
+    /// <summary><c>struct bpf_raw_tp_regs</c>.</summary>
+    public struct BpfRawTpRegs;
+
+    /// <summary><c>struct bpf_raw_tp_test_run_info</c>.</summary>
+    public struct BpfRawTpTestRunInfo;
+
+    /// <summary><c>struct bpf_raw_tracepoint_args</c>.</summary>
+    public struct BpfRawTracepointArgs;
+
+    /// <summary><c>struct bpf_rb_node</c>.</summary>
+    public struct BpfRbNode;
+
+    /// <summary><c>struct bpf_rb_node_kern</c>.</summary>
+    public struct BpfRbNodeKern;
+
+    /// <summary><c>struct bpf_rb_root</c>.</summary>
+    public struct BpfRbRoot;
+
+    /// <summary><c>struct bpf_redir_neigh</c>.</summary>
+    public struct BpfRedirNeigh;
+
+    /// <summary><c>struct bpf_redirect_info</c>.</summary>
+    public struct BpfRedirectInfo;
+
+    /// <summary><c>struct bpf_refcount</c>.</summary>
+    public struct BpfRefcount;
+
+    /// <summary><c>struct bpf_reference_state</c>.</summary>
+    public struct BpfReferenceState;
+
+    /// <summary><c>struct bpf_reg_state</c>.</summary>
+    public struct BpfRegState;
+
+    /// <summary><c>struct bpf_reg_types</c>.</summary>
+    public struct BpfRegTypes;
+
+    /// <summary><c>struct bpf_res_spin_lock</c>.</summary>
+    public struct BpfResSpinLock;
+
+    /// <summary><c>struct bpf_retval_range</c>.</summary>
+    public struct BpfRetvalRange;
+
+    /// <summary><c>struct bpf_ringbuf</c>.</summary>
+    public struct BpfRingbuf;
+
+    /// <summary><c>struct bpf_ringbuf_hdr</c>.</summary>
+    public struct BpfRingbufHdr;
+
+    /// <summary><c>struct bpf_ringbuf_map</c>.</summary>
+    public struct BpfRingbufMap;
 
     /// <summary><c>struct bpf_run_ctx</c>.</summary>
     public struct BpfRunCtx;
 
+    /// <summary><c>struct bpf_sanitize_info</c>.</summary>
+    public struct BpfSanitizeInfo;
+
+    /// <summary><c>struct bpf_scc_backedge</c>.</summary>
+    public struct BpfSccBackedge;
+
+    /// <summary><c>struct bpf_scc_callchain</c>.</summary>
+    public struct BpfSccCallchain;
+
+    /// <summary><c>struct bpf_scc_info</c>.</summary>
+    public struct BpfSccInfo;
+
+    /// <summary><c>struct bpf_scc_visit</c>.</summary>
+    public struct BpfSccVisit;
+
+    /// <summary><c>struct bpf_security_struct</c>.</summary>
+    public struct BpfSecurityStruct;
+
+    /// <summary><c>struct bpf_session_run_ctx</c>.</summary>
+    public struct BpfSessionRunCtx;
+
+    /// <summary><c>struct bpf_shtab</c>.</summary>
+    public struct BpfShtab;
+
+    /// <summary><c>struct bpf_shtab_bucket</c>.</summary>
+    public struct BpfShtabBucket;
+
+    /// <summary><c>struct bpf_shtab_elem</c>.</summary>
+    public struct BpfShtabElem;
+
+    /// <summary><c>struct bpf_sk_lookup</c>.</summary>
+    public struct BpfSkLookup;
+
+    /// <summary><c>struct bpf_sk_lookup_kern</c>.</summary>
+    public struct BpfSkLookupKern;
+
+    /// <summary><c>struct bpf_sk_storage_diag</c>.</summary>
+    public struct BpfSkStorageDiag;
+
+    /// <summary><c>struct bpf_skb_data_end</c>.</summary>
+    public struct BpfSkbDataEnd;
+
+    /// <summary><c>struct bpf_sock</c>.</summary>
+    public struct BpfSock;
+
+    /// <summary><c>struct bpf_sock_addr</c>.</summary>
+    public struct BpfSockAddr;
+
+    /// <summary><c>struct bpf_sock_addr_kern</c>.</summary>
+    public struct BpfSockAddrKern;
+
+    /// <summary><c>struct bpf_sock_ops</c>.</summary>
+    public struct BpfSockOps;
+
+    /// <summary><c>struct bpf_sock_ops_kern</c>.</summary>
+    public struct BpfSockOpsKern;
+
+    /// <summary><c>struct bpf_sock_tuple</c>.</summary>
+    public struct BpfSockTuple;
+
+    /// <summary><c>struct bpf_sockopt</c>.</summary>
+    public struct BpfSockopt;
+
+    /// <summary><c>struct bpf_sockopt_buf</c>.</summary>
+    public struct BpfSockoptBuf;
+
+    /// <summary><c>struct bpf_sockopt_kern</c>.</summary>
+    public struct BpfSockoptKern;
+
+    /// <summary><c>struct bpf_spin_lock</c>.</summary>
+    public struct BpfSpinLock;
+
+    /// <summary><c>struct bpf_stab</c>.</summary>
+    public struct BpfStab;
+
+    /// <summary><c>struct bpf_stack_build_id</c>.</summary>
+    public struct BpfStackBuildId;
+
+    /// <summary><c>struct bpf_stack_map</c>.</summary>
+    public struct BpfStackMap;
+
+    /// <summary><c>struct bpf_stack_state</c>.</summary>
+    public struct BpfStackState;
+
+    /// <summary><c>struct bpf_storage_buffer</c>.</summary>
+    public struct BpfStorageBuffer;
+
+    /// <summary><c>struct bpf_stream</c>.</summary>
+    public struct BpfStream;
+
+    /// <summary><c>struct bpf_stream_elem</c>.</summary>
+    public struct BpfStreamElem;
+
+    /// <summary><c>struct bpf_stream_page</c>.</summary>
+    public struct BpfStreamPage;
+
+    /// <summary><c>struct bpf_stream_stage</c>.</summary>
+    public struct BpfStreamStage;
+
+    /// <summary><c>struct bpf_struct_ops</c>.</summary>
+    public struct BpfStructOps;
+
+    /// <summary><c>struct bpf_struct_ops_arg_info</c>.</summary>
+    public struct BpfStructOpsArgInfo;
+
+    /// <summary><c>struct bpf_struct_ops_bpf_dummy_ops</c>.</summary>
+    public struct BpfStructOpsBpfDummyOps;
+
+    /// <summary><c>struct bpf_struct_ops_common_value</c>.</summary>
+    public struct BpfStructOpsCommonValue;
+
+    /// <summary><c>struct bpf_struct_ops_desc</c>.</summary>
+    public struct BpfStructOpsDesc;
+
+    /// <summary><c>struct bpf_struct_ops_link</c>.</summary>
+    public struct BpfStructOpsLink;
+
+    /// <summary><c>struct bpf_struct_ops_map</c>.</summary>
+    public struct BpfStructOpsMap;
+
+    /// <summary><c>struct bpf_struct_ops_tcp_congestion_ops</c>.</summary>
+    public struct BpfStructOpsTcpCongestionOps;
+
+    /// <summary><c>struct bpf_struct_ops_value</c>.</summary>
+    public struct BpfStructOpsValue;
+
+    /// <summary><c>struct bpf_subprog_arg_info</c>.</summary>
+    public struct BpfSubprogArgInfo;
+
+    /// <summary><c>struct bpf_subprog_call_depth_info</c>.</summary>
+    public struct BpfSubprogCallDepthInfo;
+
+    /// <summary><c>struct bpf_subprog_info</c>.</summary>
+    public struct BpfSubprogInfo;
+
+    /// <summary><c>struct bpf_sysctl</c>.</summary>
+    public struct BpfSysctl;
+
+    /// <summary><c>struct bpf_sysctl_kern</c>.</summary>
+    public struct BpfSysctlKern;
+
+    /// <summary><c>struct bpf_task_work</c>.</summary>
+    public struct BpfTaskWork;
+
+    /// <summary><c>struct bpf_task_work_ctx</c>.</summary>
+    public struct BpfTaskWorkCtx;
+
+    /// <summary><c>struct bpf_task_work_kern</c>.</summary>
+    public struct BpfTaskWorkKern;
+
+    /// <summary><c>union bpf_tcp_iter_batch_item</c>.</summary>
+    public struct BpfTcpIterBatchItem;
+
+    /// <summary><c>struct bpf_tcp_iter_state</c>.</summary>
+    public struct BpfTcpIterState;
+
+    /// <summary><c>struct bpf_tcp_req_attrs</c>.</summary>
+    public struct BpfTcpReqAttrs;
+
+    /// <summary><c>struct bpf_tcp_sock</c>.</summary>
+    public struct BpfTcpSock;
+
+    /// <summary><c>struct bpf_test_timer</c>.</summary>
+    public struct BpfTestTimer;
+
+    /// <summary><c>struct bpf_throw_ctx</c>.</summary>
+    public struct BpfThrowCtx;
+
+    /// <summary><c>struct bpf_timed_may_goto</c>.</summary>
+    public struct BpfTimedMayGoto;
+
+    /// <summary><c>struct bpf_timer</c>.</summary>
+    public struct BpfTimer;
+
+    /// <summary><c>struct bpf_token</c>.</summary>
+    public struct BpfToken;
+
+    /// <summary><c>struct bpf_token_info</c>.</summary>
+    public struct BpfTokenInfo;
+
+    /// <summary><c>struct bpf_trace_run_ctx</c>.</summary>
+    public struct BpfTraceRunCtx;
+
+    /// <summary><c>struct bpf_trace_sample_data</c>.</summary>
+    public struct BpfTraceSampleData;
+
+    /// <summary><c>struct bpf_tracing_link</c>.</summary>
+    public struct BpfTracingLink;
+
+    /// <summary><c>struct bpf_tramp_image</c>.</summary>
+    public struct BpfTrampImage;
+
+    /// <summary><c>struct bpf_tramp_link</c>.</summary>
+    public struct BpfTrampLink;
+
+    /// <summary><c>struct bpf_tramp_links</c>.</summary>
+    public struct BpfTrampLinks;
+
+    /// <summary><c>struct bpf_tramp_run_ctx</c>.</summary>
+    public struct BpfTrampRunCtx;
+
+    /// <summary><c>struct bpf_trampoline</c>.</summary>
+    public struct BpfTrampoline;
+
+    /// <summary><c>struct bpf_tunnel_key</c>.</summary>
+    public struct BpfTunnelKey;
+
+    /// <summary><c>struct bpf_tuple</c>.</summary>
+    public struct BpfTuple;
+
+    /// <summary><c>union bpf_udp_iter_batch_item</c>.</summary>
+    public struct BpfUdpIterBatchItem;
+
+    /// <summary><c>struct bpf_udp_iter_state</c>.</summary>
+    public struct BpfUdpIterState;
+
+    /// <summary><c>struct bpf_unix_iter_state</c>.</summary>
+    public struct BpfUnixIterState;
+
+    /// <summary><c>struct bpf_unwind_consume_entry_data</c>.</summary>
+    public struct BpfUnwindConsumeEntryData;
+
+    /// <summary><c>struct bpf_uprobe</c>.</summary>
+    public struct BpfUprobe;
+
+    /// <summary><c>struct bpf_uprobe_multi_link</c>.</summary>
+    public struct BpfUprobeMultiLink;
+
+    /// <summary><c>struct bpf_uprobe_multi_run_ctx</c>.</summary>
+    public struct BpfUprobeMultiRunCtx;
+
+    /// <summary><c>struct bpf_verifier_env</c>.</summary>
+    public struct BpfVerifierEnv;
+
+    /// <summary><c>struct bpf_verifier_log</c>.</summary>
+    public struct BpfVerifierLog;
+
+    /// <summary><c>struct bpf_verifier_ops</c>.</summary>
+    public struct BpfVerifierOps;
+
+    /// <summary><c>struct bpf_verifier_stack_elem</c>.</summary>
+    public struct BpfVerifierStackElem;
+
+    /// <summary><c>struct bpf_verifier_state</c>.</summary>
+    public struct BpfVerifierState;
+
+    /// <summary><c>struct bpf_verifier_state_list</c>.</summary>
+    public struct BpfVerifierStateList;
+
+    /// <summary><c>struct bpf_work</c>.</summary>
+    public struct BpfWork;
+
+    /// <summary><c>struct bpf_wq</c>.</summary>
+    public struct BpfWq;
+
+    /// <summary><c>struct bpf_xdp_entity</c>.</summary>
+    public struct BpfXdpEntity;
+
+    /// <summary><c>struct bpf_xdp_link</c>.</summary>
+    public struct BpfXdpLink;
+
+    /// <summary><c>struct bpf_xdp_sock</c>.</summary>
+    public struct BpfXdpSock;
+
+    /// <summary><c>struct bpf_xfrm_state</c>.</summary>
+    public struct BpfXfrmState;
+
+    /// <summary><c>struct bpf_xfrm_state_opts</c>.</summary>
+    public struct BpfXfrmStateOpts;
+
+    /// <summary><c>struct bpffs_btf_enums</c>.</summary>
+    public struct BpffsBtfEnums;
+
+    /// <summary><c>struct bprint_entry</c>.</summary>
+    public struct BprintEntry;
+
+    /// <summary><c>struct bputs_entry</c>.</summary>
+    public struct BputsEntry;
+
+    /// <summary><c>struct br_boolopt_multi</c>.</summary>
+    public struct BrBooloptMulti;
+
+    /// <summary><c>struct br_config_bpdu</c>.</summary>
+    public struct BrConfigBpdu;
+
+    /// <summary><c>struct br_input_skb_cb</c>.</summary>
+    public struct BrInputSkbCb;
+
+    /// <summary><c>struct br_ip</c>.</summary>
+    public struct BrIp;
+
+    /// <summary><c>struct br_ip_list</c>.</summary>
+    public struct BrIpList;
+
+    /// <summary><c>struct br_mcast_stats</c>.</summary>
+    public struct BrMcastStats;
+
+    /// <summary><c>struct br_mdb_config</c>.</summary>
+    public struct BrMdbConfig;
+
+    /// <summary><c>struct br_mdb_entry</c>.</summary>
+    public struct BrMdbEntry;
+
+    /// <summary><c>struct br_mdb_flush_desc</c>.</summary>
+    public struct BrMdbFlushDesc;
+
+    /// <summary><c>struct br_mdb_src_entry</c>.</summary>
+    public struct BrMdbSrcEntry;
+
+    /// <summary><c>struct br_port_msg</c>.</summary>
+    public struct BrPortMsg;
+
+    /// <summary><c>struct br_switchdev_mdb_complete_info</c>.</summary>
+    public struct BrSwitchdevMdbCompleteInfo;
+
+    /// <summary><c>struct br_tunnel_info</c>.</summary>
+    public struct BrTunnelInfo;
+
+    /// <summary><c>struct brd_device</c>.</summary>
+    public struct BrdDevice;
+
+    /// <summary><c>struct bridge_id</c>.</summary>
+    public struct BridgeId;
+
+    /// <summary><c>struct bridge_mcast_other_query</c>.</summary>
+    public struct BridgeMcastOtherQuery;
+
+    /// <summary><c>struct bridge_mcast_own_query</c>.</summary>
+    public struct BridgeMcastOwnQuery;
+
+    /// <summary><c>struct bridge_mcast_querier</c>.</summary>
+    public struct BridgeMcastQuerier;
+
+    /// <summary><c>struct bridge_mcast_stats</c>.</summary>
+    public struct BridgeMcastStats;
+
+    /// <summary><c>struct bridge_stp_xstats</c>.</summary>
+    public struct BridgeStpXstats;
+
+    /// <summary><c>struct bridge_vlan_info</c>.</summary>
+    public struct BridgeVlanInfo;
+
+    /// <summary><c>struct bridge_vlan_xstats</c>.</summary>
+    public struct BridgeVlanXstats;
+
+    /// <summary><c>struct brnf_frag_data</c>.</summary>
+    public struct BrnfFragData;
+
+    /// <summary><c>struct brnf_net</c>.</summary>
+    public struct BrnfNet;
+
+    /// <summary><c>struct broadcast_sk</c>.</summary>
+    public struct BroadcastSk;
+
+    /// <summary><c>struct brport_attribute</c>.</summary>
+    public struct BrportAttribute;
+
+    /// <summary><c>struct bsg_device</c>.</summary>
+    public struct BsgDevice;
+
+    /// <summary><c>struct bt_iter_data</c>.</summary>
+    public struct BtIterData;
+
+    /// <summary><c>struct bt_tags_iter_data</c>.</summary>
+    public struct BtTagsIterData;
+
+    /// <summary><c>struct btf</c>.</summary>
+    public struct Btf;
+
+    /// <summary><c>struct btf_anon_stack</c>.</summary>
+    public struct BtfAnonStack;
+
+    /// <summary><c>struct btf_array</c>.</summary>
+    public struct BtfArray;
+
+    /// <summary><c>struct btf_decl_tag</c>.</summary>
+    public struct BtfDeclTag;
+
+    /// <summary><c>struct btf_enum</c>.</summary>
+    public struct BtfEnum;
+
+    /// <summary><c>struct btf_enum64</c>.</summary>
+    public struct BtfEnum64;
+
+    /// <summary><c>struct btf_field</c>.</summary>
+    public struct BtfField;
+
+    /// <summary><c>struct btf_field_desc</c>.</summary>
+    public struct BtfFieldDesc;
+
+    /// <summary><c>struct btf_field_graph_root</c>.</summary>
+    public struct BtfFieldGraphRoot;
+
+    /// <summary><c>struct btf_field_info</c>.</summary>
+    public struct BtfFieldInfo;
+
+    /// <summary><c>struct btf_field_iter</c>.</summary>
+    public struct BtfFieldIter;
+
+    /// <summary><c>struct btf_field_kptr</c>.</summary>
+    public struct BtfFieldKptr;
+
+    /// <summary><c>struct btf_func_model</c>.</summary>
+    public struct BtfFuncModel;
+
+    /// <summary><c>struct btf_header</c>.</summary>
+    public struct BtfHeader;
+
+    /// <summary><c>struct btf_id_dtor_kfunc</c>.</summary>
+    public struct BtfIdDtorKfunc;
+
+    /// <summary><c>struct btf_id_dtor_kfunc_tab</c>.</summary>
+    public struct BtfIdDtorKfuncTab;
+
+    /// <summary><c>struct btf_id_set</c>.</summary>
+    public struct BtfIdSet;
+
+    /// <summary><c>struct btf_id_set8</c>.</summary>
+    public struct BtfIdSet8;
+
+    /// <summary><c>struct btf_kfunc_hook_filter</c>.</summary>
+    public struct BtfKfuncHookFilter;
+
+    /// <summary><c>struct btf_kfunc_id_set</c>.</summary>
+    public struct BtfKfuncIdSet;
+
+    /// <summary><c>struct btf_kfunc_set_tab</c>.</summary>
+    public struct BtfKfuncSetTab;
+
+    /// <summary><c>struct btf_kind_operations</c>.</summary>
+    public struct BtfKindOperations;
+
+    /// <summary><c>struct btf_member</c>.</summary>
+    public struct BtfMember;
+
+    /// <summary><c>struct btf_mod_pair</c>.</summary>
+    public struct BtfModPair;
+
+    /// <summary><c>struct btf_name_info</c>.</summary>
+    public struct BtfNameInfo;
+
+    /// <summary><c>struct btf_param</c>.</summary>
+    public struct BtfParam;
+
+    /// <summary><c>struct btf_ptr</c>.</summary>
+    public struct BtfPtr;
+
+    /// <summary><c>struct btf_record</c>.</summary>
+    public struct BtfRecord;
+
+    /// <summary><c>struct btf_relocate</c>.</summary>
+    public struct BtfRelocate;
+
+    /// <summary><c>struct btf_sec_info</c>.</summary>
+    public struct BtfSecInfo;
+
+    /// <summary><c>struct btf_show</c>.</summary>
+    public struct BtfShow;
+
+    /// <summary><c>struct btf_show_snprintf</c>.</summary>
+    public struct BtfShowSnprintf;
+
+    /// <summary><c>struct btf_struct_meta</c>.</summary>
+    public struct BtfStructMeta;
+
+    /// <summary><c>struct btf_struct_metas</c>.</summary>
+    public struct BtfStructMetas;
+
+    /// <summary><c>struct btf_struct_ops_tab</c>.</summary>
+    public struct BtfStructOpsTab;
+
+    /// <summary><c>struct btf_type</c>.</summary>
+    public struct BtfType;
+
+    /// <summary><c>struct btf_var</c>.</summary>
+    public struct BtfVar;
+
+    /// <summary><c>struct btf_var_secinfo</c>.</summary>
+    public struct BtfVarSecinfo;
+
+    /// <summary><c>struct btf_verifier_env</c>.</summary>
+    public struct BtfVerifierEnv;
+
+    /// <summary><c>struct btt</c>.</summary>
+    public struct Btt;
+
+    /// <summary><c>struct btt_sb</c>.</summary>
+    public struct BttSb;
+
+    /// <summary><c>struct bucket</c>.</summary>
+    public struct Bucket;
+
+    /// <summary><c>struct bucket_table</c>.</summary>
+    public struct BucketTable;
+
+    /// <summary><c>struct buf_sel_arg</c>.</summary>
+    public struct BufSelArg;
+
+    /// <summary><c>struct buffer_data_page</c>.</summary>
+    public struct BufferDataPage;
+
+    /// <summary><c>struct buffer_data_read_page</c>.</summary>
+    public struct BufferDataReadPage;
+
+    /// <summary><c>struct buffer_head</c>.</summary>
+    public struct BufferHead;
+
+    /// <summary><c>struct buffer_page</c>.</summary>
+    public struct BufferPage;
+
+    /// <summary><c>struct buffer_ref</c>.</summary>
+    public struct BufferRef;
+
+    /// <summary><c>struct bug_entry</c>.</summary>
+    public struct BugEntry;
+
+    /// <summary><c>struct builtin_fw</c>.</summary>
+    public struct BuiltinFw;
+
+    /// <summary><c>struct bus_attribute</c>.</summary>
+    public struct BusAttribute;
+
+    /// <summary><c>struct bus_dma_region</c>.</summary>
+    public struct BusDmaRegion;
+
+    /// <summary><c>struct bus_type</c>.</summary>
+    public struct BusType;
+
+    /// <summary><c>struct bvec_iter</c>.</summary>
+    public struct BvecIter;
+
+    /// <summary><c>struct bvec_iter_all</c>.</summary>
+    public struct BvecIterAll;
+
+    /// <summary><c>struct cache_type_info</c>.</summary>
+    public struct CacheTypeInfo;
+
+    /// <summary><c>struct cacheinfo</c>.</summary>
+    public struct Cacheinfo;
+
+    /// <summary><c>struct cacheline_padding</c>.</summary>
+    public struct CachelinePadding;
+
+    /// <summary><c>struct cachestat</c>.</summary>
+    public struct Cachestat;
+
+    /// <summary><c>struct cachestat_range</c>.</summary>
+    public struct CachestatRange;
+
+    /// <summary><c>struct call_function_data</c>.</summary>
+    public struct CallFunctionData;
+
+    /// <summary><c>struct call_summary</c>.</summary>
+    public struct CallSummary;
+
     /// <summary><c>struct callback_head</c>.</summary>
     public struct CallbackHead;
+
+    /// <summary><c>struct callchain</c>.</summary>
+    public struct Callchain;
+
+    /// <summary><c>struct callchain_cpus_entries</c>.</summary>
+    public struct CallchainCpusEntries;
 
     /// <summary><c>struct capture_control</c>.</summary>
     public struct CaptureControl;
 
+    /// <summary><c>struct cat_datum</c>.</summary>
+    public struct CatDatum;
+
+    /// <summary><c>struct cdev</c>.</summary>
+    public struct Cdev;
+
+    /// <summary><c>struct cdrom_generic_command</c>.</summary>
+    public struct CdromGenericCommand;
+
+    /// <summary><c>struct ce_unbind</c>.</summary>
+    public struct CeUnbind;
+
+    /// <summary><c>struct cfs_bandwidth</c>.</summary>
+    public struct CfsBandwidth;
+
     /// <summary><c>struct cfs_rq</c>.</summary>
     public struct CfsRq;
+
+    /// <summary><c>struct cfs_schedulable_data</c>.</summary>
+    public struct CfsSchedulableData;
+
+    /// <summary><c>struct cftype</c>.</summary>
+    public struct Cftype;
+
+    /// <summary><c>struct cgroup</c>.</summary>
+    public struct Cgroup;
+
+    /// <summary><c>struct cgroup__safe_rcu</c>.</summary>
+    public struct CgroupSafeRcu;
+
+    /// <summary><c>struct cgroup_base_stat</c>.</summary>
+    public struct CgroupBaseStat;
+
+    /// <summary><c>struct cgroup_bpf</c>.</summary>
+    public struct CgroupBpf;
+
+    /// <summary><c>struct cgroup_cls_state</c>.</summary>
+    public struct CgroupClsState;
+
+    /// <summary><c>struct cgroup_file</c>.</summary>
+    public struct CgroupFile;
+
+    /// <summary><c>struct cgroup_file_ctx</c>.</summary>
+    public struct CgroupFileCtx;
+
+    /// <summary><c>struct cgroup_freezer_state</c>.</summary>
+    public struct CgroupFreezerState;
+
+    /// <summary><c>struct cgroup_fs_context</c>.</summary>
+    public struct CgroupFsContext;
+
+    /// <summary><c>struct cgroup_iter_priv</c>.</summary>
+    public struct CgroupIterPriv;
+
+    /// <summary><c>struct cgroup_mgctx</c>.</summary>
+    public struct CgroupMgctx;
+
+    /// <summary><c>struct cgroup_namespace</c>.</summary>
+    public struct CgroupNamespace;
+
+    /// <summary><c>struct cgroup_of_peak</c>.</summary>
+    public struct CgroupOfPeak;
+
+    /// <summary><c>struct cgroup_pidlist</c>.</summary>
+    public struct CgroupPidlist;
+
+    /// <summary><c>struct cgroup_root</c>.</summary>
+    public struct CgroupRoot;
+
+    /// <summary><c>struct cgroup_rstat_base_cpu</c>.</summary>
+    public struct CgroupRstatBaseCpu;
+
+    /// <summary><c>struct cgroup_subsys</c>.</summary>
+    public struct CgroupSubsys;
+
+    /// <summary><c>struct cgroup_subsys_state</c>.</summary>
+    public struct CgroupSubsysState;
+
+    /// <summary><c>struct cgroup_subsys_state__safe_rcu</c>.</summary>
+    public struct CgroupSubsysStateSafeRcu;
+
+    /// <summary><c>struct cgroup_taskset</c>.</summary>
+    public struct CgroupTaskset;
+
+    /// <summary><c>struct cgroupstats</c>.</summary>
+    public struct Cgroupstats;
+
+    /// <summary><c>struct cgrp_cset_link</c>.</summary>
+    public struct CgrpCsetLink;
+
+    /// <summary><c>struct chacha_state</c>.</summary>
+    public struct ChachaState;
+
+    /// <summary><c>struct char_device_struct</c>.</summary>
+    public struct CharDeviceStruct;
+
+    /// <summary><c>struct check_loop_arg</c>.</summary>
+    public struct CheckLoopArg;
+
+    /// <summary><c>struct check_mount</c>.</summary>
+    public struct CheckMount;
+
+    /// <summary><c>struct cipher_alg</c>.</summary>
+    public struct CipherAlg;
+
+    /// <summary><c>struct cipher_context</c>.</summary>
+    public struct CipherContext;
+
+    /// <summary><c>struct cipher_test_sglists</c>.</summary>
+    public struct CipherTestSglists;
+
+    /// <summary><c>struct cipher_test_suite</c>.</summary>
+    public struct CipherTestSuite;
+
+    /// <summary><c>struct cipher_testvec</c>.</summary>
+    public struct CipherTestvec;
+
+    /// <summary><c>struct class</c>.</summary>
+    public struct Class;
+
+    /// <summary><c>struct class_attribute</c>.</summary>
+    public struct ClassAttribute;
+
+    /// <summary><c>struct class_attribute_string</c>.</summary>
+    public struct ClassAttributeString;
+
+    /// <summary><c>struct class_compat</c>.</summary>
+    public struct ClassCompat;
+
+    /// <summary><c>struct class_datum</c>.</summary>
+    public struct ClassDatum;
+
+    /// <summary><c>struct class_dev_iter</c>.</summary>
+    public struct ClassDevIter;
+
+    /// <summary><c>struct class_dir</c>.</summary>
+    public struct ClassDir;
+
+    /// <summary><c>struct class_interface</c>.</summary>
+    public struct ClassInterface;
+
+    /// <summary><c>struct clear_badblocks_context</c>.</summary>
+    public struct ClearBadblocksContext;
+
+    /// <summary><c>struct clear_refs_private</c>.</summary>
+    public struct ClearRefsPrivate;
+
+    /// <summary><c>struct clk</c>.</summary>
+    public struct Clk;
+
+    /// <summary><c>struct clk_bulk_data</c>.</summary>
+    public struct ClkBulkData;
+
+    /// <summary><c>struct clk_bulk_devres</c>.</summary>
+    public struct ClkBulkDevres;
+
+    /// <summary><c>struct clk_composite</c>.</summary>
+    public struct ClkComposite;
+
+    /// <summary><c>struct clk_core</c>.</summary>
+    public struct ClkCore;
+
+    /// <summary><c>struct clk_div_table</c>.</summary>
+    public struct ClkDivTable;
+
+    /// <summary><c>struct clk_divider</c>.</summary>
+    public struct ClkDivider;
+
+    /// <summary><c>struct clk_duty</c>.</summary>
+    public struct ClkDuty;
+
+    /// <summary><c>struct clk_fixed_factor</c>.</summary>
+    public struct ClkFixedFactor;
+
+    /// <summary><c>struct clk_fixed_rate</c>.</summary>
+    public struct ClkFixedRate;
+
+    /// <summary><c>struct clk_fractional_divider</c>.</summary>
+    public struct ClkFractionalDivider;
+
+    /// <summary><c>struct clk_gate</c>.</summary>
+    public struct ClkGate;
+
+    /// <summary><c>struct clk_gated_fixed</c>.</summary>
+    public struct ClkGatedFixed;
+
+    /// <summary><c>struct clk_gpio</c>.</summary>
+    public struct ClkGpio;
+
+    /// <summary><c>struct clk_hw</c>.</summary>
+    public struct ClkHw;
+
+    /// <summary><c>struct clk_hw_onecell_data</c>.</summary>
+    public struct ClkHwOnecellData;
+
+    /// <summary><c>struct clk_init_data</c>.</summary>
+    public struct ClkInitData;
+
+    /// <summary><c>struct clk_lookup</c>.</summary>
+    public struct ClkLookup;
+
+    /// <summary><c>struct clk_lookup_alloc</c>.</summary>
+    public struct ClkLookupAlloc;
+
+    /// <summary><c>struct clk_multiplier</c>.</summary>
+    public struct ClkMultiplier;
+
+    /// <summary><c>struct clk_mux</c>.</summary>
+    public struct ClkMux;
+
+    /// <summary><c>struct clk_notifier</c>.</summary>
+    public struct ClkNotifier;
+
+    /// <summary><c>struct clk_notifier_data</c>.</summary>
+    public struct ClkNotifierData;
+
+    /// <summary><c>struct clk_notifier_devres</c>.</summary>
+    public struct ClkNotifierDevres;
+
+    /// <summary><c>struct clk_onecell_data</c>.</summary>
+    public struct ClkOnecellData;
+
+    /// <summary><c>struct clk_ops</c>.</summary>
+    public struct ClkOps;
+
+    /// <summary><c>struct clk_parent_data</c>.</summary>
+    public struct ClkParentData;
+
+    /// <summary><c>struct clk_parent_map</c>.</summary>
+    public struct ClkParentMap;
+
+    /// <summary><c>struct clk_rate_request</c>.</summary>
+    public struct ClkRateRequest;
+
+    /// <summary><c>struct clock_data</c>.</summary>
+    public struct ClockData;
+
+    /// <summary><c>struct clock_event_device</c>.</summary>
+    public struct ClockEventDevice;
+
+    /// <summary><c>struct clock_identity</c>.</summary>
+    public struct ClockIdentity;
+
+    /// <summary><c>struct clock_provider</c>.</summary>
+    public struct ClockProvider;
+
+    /// <summary><c>struct clock_read_data</c>.</summary>
+    public struct ClockReadData;
+
+    /// <summary><c>struct clocksource</c>.</summary>
+    public struct Clocksource;
+
+    /// <summary><c>struct clocksource_base</c>.</summary>
+    public struct ClocksourceBase;
+
+    /// <summary><c>struct clone_args</c>.</summary>
+    public struct CloneArgs;
+
+    /// <summary><c>struct cls_bpf_head</c>.</summary>
+    public struct ClsBpfHead;
+
+    /// <summary><c>struct cls_bpf_prog</c>.</summary>
+    public struct ClsBpfProg;
+
+    /// <summary><c>struct cls_cgroup_head</c>.</summary>
+    public struct ClsCgroupHead;
+
+    /// <summary><c>struct clsact_sched_data</c>.</summary>
+    public struct ClsactSchedData;
+
+    /// <summary><c>struct cmsghdr</c>.</summary>
+    public struct Cmsghdr;
+
+    /// <summary><c>struct codel_params</c>.</summary>
+    public struct CodelParams;
+
+    /// <summary><c>struct codel_skb_cb</c>.</summary>
+    public struct CodelSkbCb;
+
+    /// <summary><c>struct codel_stats</c>.</summary>
+    public struct CodelStats;
+
+    /// <summary><c>struct codel_vars</c>.</summary>
+    public struct CodelVars;
+
+    /// <summary><c>struct codetag</c>.</summary>
+    public struct Codetag;
+
+    /// <summary><c>struct commit_header</c>.</summary>
+    public struct CommitHeader;
+
+    /// <summary><c>struct common_audit_data</c>.</summary>
+    public struct CommonAuditData;
+
+    /// <summary><c>struct common_datum</c>.</summary>
+    public struct CommonDatum;
+
+    /// <summary><c>struct comp_alg_common</c>.</summary>
+    public struct CompAlgCommon;
+
+    /// <summary><c>struct comp_test_suite</c>.</summary>
+    public struct CompTestSuite;
+
+    /// <summary><c>struct comp_testvec</c>.</summary>
+    public struct CompTestvec;
+
+    /// <summary><c>struct compact_control</c>.</summary>
+    public struct CompactControl;
+
+    /// <summary><c>struct compare_key</c>.</summary>
+    public struct CompareKey;
+
+    /// <summary><c>struct compat_group_filter</c>.</summary>
+    public struct CompatGroupFilter;
+
+    /// <summary><c>struct compat_group_req</c>.</summary>
+    public struct CompatGroupReq;
+
+    /// <summary><c>struct compat_group_source_req</c>.</summary>
+    public struct CompatGroupSourceReq;
+
+    /// <summary><c>struct compat_if_settings</c>.</summary>
+    public struct CompatIfSettings;
+
+    /// <summary><c>struct compat_ifconf</c>.</summary>
+    public struct CompatIfconf;
+
+    /// <summary><c>struct compat_ifmap</c>.</summary>
+    public struct CompatIfmap;
+
+    /// <summary><c>struct compat_ifreq</c>.</summary>
+    public struct CompatIfreq;
+
+    /// <summary><c>struct compat_iovec</c>.</summary>
+    public struct CompatIovec;
+
+    /// <summary><c>struct compat_mmsghdr</c>.</summary>
+    public struct CompatMmsghdr;
+
+    /// <summary><c>struct compat_msghdr</c>.</summary>
+    public struct CompatMsghdr;
+
+    /// <summary><c>struct compat_siginfo</c>.</summary>
+    public struct CompatSiginfo;
+
+    /// <summary><c>union compat_sigval</c>.</summary>
+    public struct CompatSigval;
+
+    /// <summary><c>struct compat_sock_fprog</c>.</summary>
+    public struct CompatSockFprog;
 
     /// <summary><c>struct completion</c>.</summary>
     public struct Completion;
 
+    /// <summary><c>struct component</c>.</summary>
+    public struct Component;
+
+    /// <summary><c>struct component_master_ops</c>.</summary>
+    public struct ComponentMasterOps;
+
+    /// <summary><c>struct component_match</c>.</summary>
+    public struct ComponentMatch;
+
+    /// <summary><c>struct component_match_array</c>.</summary>
+    public struct ComponentMatchArray;
+
+    /// <summary><c>struct component_ops</c>.</summary>
+    public struct ComponentOps;
+
+    /// <summary><c>struct compress_format</c>.</summary>
+    public struct CompressFormat;
+
+    /// <summary><c>struct con_driver</c>.</summary>
+    public struct ConDriver;
+
+    /// <summary><c>struct cond_av_list</c>.</summary>
+    public struct CondAvList;
+
+    /// <summary><c>struct cond_bool_datum</c>.</summary>
+    public struct CondBoolDatum;
+
+    /// <summary><c>struct cond_expr</c>.</summary>
+    public struct CondExpr;
+
+    /// <summary><c>struct cond_expr_node</c>.</summary>
+    public struct CondExprNode;
+
+    /// <summary><c>struct cond_insertf_data</c>.</summary>
+    public struct CondInsertfData;
+
+    /// <summary><c>struct cond_node</c>.</summary>
+    public struct CondNode;
+
+    /// <summary><c>struct config_s</c>.</summary>
+    public struct ConfigS;
+
+    /// <summary><c>struct conntrack_gc_work</c>.</summary>
+    public struct ConntrackGcWork;
+
+    /// <summary><c>struct console</c>.</summary>
+    public struct Console;
+
+    /// <summary><c>struct console_cmdline</c>.</summary>
+    public struct ConsoleCmdline;
+
+    /// <summary><c>struct console_flush_type</c>.</summary>
+    public struct ConsoleFlushType;
+
+    /// <summary><c>struct console_font</c>.</summary>
+    public struct ConsoleFont;
+
+    /// <summary><c>struct console_font_op</c>.</summary>
+    public struct ConsoleFontOp;
+
+    /// <summary><c>struct constant_table</c>.</summary>
+    public struct ConstantTable;
+
+    /// <summary><c>struct constraint_expr</c>.</summary>
+    public struct ConstraintExpr;
+
+    /// <summary><c>struct constraint_node</c>.</summary>
+    public struct ConstraintNode;
+
+    /// <summary><c>struct consw</c>.</summary>
+    public struct Consw;
+
+    /// <summary><c>struct container_dev</c>.</summary>
+    public struct ContainerDev;
+
+    /// <summary><c>struct context</c>.</summary>
+    public struct Context;
+
+    /// <summary><c>struct context_tracking</c>.</summary>
+    public struct ContextTracking;
+
+    /// <summary><c>struct contig_page_info</c>.</summary>
+    public struct ContigPageInfo;
+
+    /// <summary><c>struct control_buf</c>.</summary>
+    public struct ControlBuf;
+
+    /// <summary><c>struct controller</c>.</summary>
+    public struct Controller;
+
+    /// <summary><c>struct convert_context_args</c>.</summary>
+    public struct ConvertContextArgs;
+
+    /// <summary><c>struct cooling_spec</c>.</summary>
+    public struct CoolingSpec;
+
+    /// <summary><c>struct copy_subpage_arg</c>.</summary>
+    public struct CopySubpageArg;
+
+    /// <summary><c>struct core_name</c>.</summary>
+    public struct CoreName;
+
+    /// <summary><c>struct core_state</c>.</summary>
+    public struct CoreState;
+
+    /// <summary><c>struct core_thread</c>.</summary>
+    public struct CoreThread;
+
+    /// <summary><c>struct core_vma_metadata</c>.</summary>
+    public struct CoreVmaMetadata;
+
+    /// <summary><c>struct coredump_ack</c>.</summary>
+    public struct CoredumpAck;
+
+    /// <summary><c>struct coredump_params</c>.</summary>
+    public struct CoredumpParams;
+
+    /// <summary><c>struct coredump_req</c>.</summary>
+    public struct CoredumpReq;
+
+    /// <summary><c>struct cpio_data</c>.</summary>
+    public struct CpioData;
+
+    /// <summary><c>struct cprng_test_suite</c>.</summary>
+    public struct CprngTestSuite;
+
+    /// <summary><c>struct cprng_testvec</c>.</summary>
+    public struct CprngTestvec;
+
+    /// <summary><c>struct cpu</c>.</summary>
+    public struct Cpu;
+
+    /// <summary><c>struct cpu_attr</c>.</summary>
+    public struct CpuAttr;
+
+    /// <summary><c>struct cpu_cacheinfo</c>.</summary>
+    public struct CpuCacheinfo;
+
+    /// <summary><c>struct cpu_context</c>.</summary>
+    public struct CpuContext;
+
+    /// <summary><c>struct cpu_down_work</c>.</summary>
+    public struct CpuDownWork;
+
+    /// <summary><c>struct cpu_fbatches</c>.</summary>
+    public struct CpuFbatches;
+
+    /// <summary><c>struct cpu_feature</c>.</summary>
+    public struct CpuFeature;
+
+    /// <summary><c>struct cpu_fp_state</c>.</summary>
+    public struct CpuFpState;
+
+    /// <summary><c>struct cpu_itimer</c>.</summary>
+    public struct CpuItimer;
+
+    /// <summary><c>struct cpu_lpi_count</c>.</summary>
+    public struct CpuLpiCount;
+
+    /// <summary><c>struct cpu_map_ret</c>.</summary>
+    public struct CpuMapRet;
+
+    /// <summary><c>struct cpu_operations</c>.</summary>
+    public struct CpuOperations;
+
+    /// <summary><c>struct cpu_rmap</c>.</summary>
+    public struct CpuRmap;
+
+    /// <summary><c>struct cpu_smt_info</c>.</summary>
+    public struct CpuSmtInfo;
+
+    /// <summary><c>struct cpu_stop_done</c>.</summary>
+    public struct CpuStopDone;
+
+    /// <summary><c>struct cpu_stop_work</c>.</summary>
+    public struct CpuStopWork;
+
+    /// <summary><c>struct cpu_stopper</c>.</summary>
+    public struct CpuStopper;
+
+    /// <summary><c>struct cpu_suspend_ctx</c>.</summary>
+    public struct CpuSuspendCtx;
+
+    /// <summary><c>struct cpu_timer</c>.</summary>
+    public struct CpuTimer;
+
+    /// <summary><c>struct cpu_topology</c>.</summary>
+    public struct CpuTopology;
+
+    /// <summary><c>struct cpu_vfs_cap_data</c>.</summary>
+    public struct CpuVfsCapData;
+
+    /// <summary><c>struct cpuacct</c>.</summary>
+    public struct Cpuacct;
+
+    /// <summary><c>struct cpudl</c>.</summary>
+    public struct Cpudl;
+
+    /// <summary><c>struct cpudl_item</c>.</summary>
+    public struct CpudlItem;
+
+    /// <summary><c>struct cpufreq_cpuinfo</c>.</summary>
+    public struct CpufreqCpuinfo;
+
+    /// <summary><c>struct cpufreq_driver</c>.</summary>
+    public struct CpufreqDriver;
+
+    /// <summary><c>struct cpufreq_freqs</c>.</summary>
+    public struct CpufreqFreqs;
+
+    /// <summary><c>struct cpufreq_frequency_table</c>.</summary>
+    public struct CpufreqFrequencyTable;
+
+    /// <summary><c>struct cpufreq_governor</c>.</summary>
+    public struct CpufreqGovernor;
+
+    /// <summary><c>struct cpufreq_policy</c>.</summary>
+    public struct CpufreqPolicy;
+
+    /// <summary><c>struct cpufreq_policy_data</c>.</summary>
+    public struct CpufreqPolicyData;
+
+    /// <summary><c>struct cpuhp_cpu_state</c>.</summary>
+    public struct CpuhpCpuState;
+
+    /// <summary><c>struct cpuhp_step</c>.</summary>
+    public struct CpuhpStep;
+
+    /// <summary><c>struct cpuidle_attr</c>.</summary>
+    public struct CpuidleAttr;
+
+    /// <summary><c>struct cpuidle_device</c>.</summary>
+    public struct CpuidleDevice;
+
+    /// <summary><c>struct cpuidle_device_kobj</c>.</summary>
+    public struct CpuidleDeviceKobj;
+
+    /// <summary><c>struct cpuidle_driver</c>.</summary>
+    public struct CpuidleDriver;
+
+    /// <summary><c>struct cpuidle_governor</c>.</summary>
+    public struct CpuidleGovernor;
+
+    /// <summary><c>struct cpuidle_state</c>.</summary>
+    public struct CpuidleState;
+
+    /// <summary><c>struct cpuidle_state_attr</c>.</summary>
+    public struct CpuidleStateAttr;
+
+    /// <summary><c>struct cpuidle_state_kobj</c>.</summary>
+    public struct CpuidleStateKobj;
+
+    /// <summary><c>struct cpuidle_state_usage</c>.</summary>
+    public struct CpuidleStateUsage;
+
+    /// <summary><c>struct cpuinfo_32bit</c>.</summary>
+    public struct Cpuinfo32bit;
+
+    /// <summary><c>struct cpuinfo_arm64</c>.</summary>
+    public struct CpuinfoArm64;
+
     /// <summary><c>struct cpumask</c>.</summary>
     public struct Cpumask;
+
+    /// <summary><c>union cpumask_rcuhead</c>.</summary>
+    public struct CpumaskRcuhead;
+
+    /// <summary><c>struct cpupri</c>.</summary>
+    public struct Cpupri;
+
+    /// <summary><c>struct cpupri_vec</c>.</summary>
+    public struct CpupriVec;
+
+    /// <summary><c>struct cpuset</c>.</summary>
+    public struct Cpuset;
+
+    /// <summary><c>struct cpuset_migrate_mm_work</c>.</summary>
+    public struct CpusetMigrateMmWork;
+
+    /// <summary><c>struct cramfs_info</c>.</summary>
+    public struct CramfsInfo;
+
+    /// <summary><c>struct cramfs_inode</c>.</summary>
+    public struct CramfsInode;
+
+    /// <summary><c>struct cramfs_super</c>.</summary>
+    public struct CramfsSuper;
 
     /// <summary><c>struct cred</c>.</summary>
     public struct Cred;
 
+    /// <summary><c>struct cred_security_struct</c>.</summary>
+    public struct CredSecurityStruct;
+
+    /// <summary><c>struct crng</c>.</summary>
+    public struct Crng;
+
+    /// <summary><c>struct crs_csi2</c>.</summary>
+    public struct CrsCsi2;
+
+    /// <summary><c>struct crs_csi2_connection</c>.</summary>
+    public struct CrsCsi2Connection;
+
+    /// <summary><c>struct crypto_acomp</c>.</summary>
+    public struct CryptoAcomp;
+
+    /// <summary><c>struct crypto_acomp_stream</c>.</summary>
+    public struct CryptoAcompStream;
+
+    /// <summary><c>struct crypto_acomp_streams</c>.</summary>
+    public struct CryptoAcompStreams;
+
+    /// <summary><c>struct crypto_aead</c>.</summary>
+    public struct CryptoAead;
+
+    /// <summary><c>struct crypto_aead_spawn</c>.</summary>
+    public struct CryptoAeadSpawn;
+
+    /// <summary><c>struct crypto_aes_ctx</c>.</summary>
+    public struct CryptoAesCtx;
+
+    /// <summary><c>struct crypto_ahash</c>.</summary>
+    public struct CryptoAhash;
+
+    /// <summary><c>struct crypto_ahash_spawn</c>.</summary>
+    public struct CryptoAhashSpawn;
+
+    /// <summary><c>struct crypto_akcipher</c>.</summary>
+    public struct CryptoAkcipher;
+
+    /// <summary><c>struct crypto_akcipher_spawn</c>.</summary>
+    public struct CryptoAkcipherSpawn;
+
+    /// <summary><c>struct crypto_akcipher_sync_data</c>.</summary>
+    public struct CryptoAkcipherSyncData;
+
+    /// <summary><c>struct crypto_alg</c>.</summary>
+    public struct CryptoAlg;
+
+    /// <summary><c>struct crypto_async_request</c>.</summary>
+    public struct CryptoAsyncRequest;
+
+    /// <summary><c>struct crypto_attr_alg</c>.</summary>
+    public struct CryptoAttrAlg;
+
+    /// <summary><c>struct crypto_attr_type</c>.</summary>
+    public struct CryptoAttrType;
+
+    /// <summary><c>struct crypto_authenc_ctx</c>.</summary>
+    public struct CryptoAuthencCtx;
+
+    /// <summary><c>struct crypto_authenc_esn_ctx</c>.</summary>
+    public struct CryptoAuthencEsnCtx;
+
+    /// <summary><c>struct crypto_authenc_key_param</c>.</summary>
+    public struct CryptoAuthencKeyParam;
+
+    /// <summary><c>struct crypto_authenc_keys</c>.</summary>
+    public struct CryptoAuthencKeys;
+
+    /// <summary><c>struct crypto_cipher</c>.</summary>
+    public struct CryptoCipher;
+
+    /// <summary><c>struct crypto_cipher_spawn</c>.</summary>
+    public struct CryptoCipherSpawn;
+
+    /// <summary><c>struct crypto_gcm_ctx</c>.</summary>
+    public struct CryptoGcmCtx;
+
+    /// <summary><c>struct crypto_gcm_ghash_ctx</c>.</summary>
+    public struct CryptoGcmGhashCtx;
+
+    /// <summary><c>struct crypto_gcm_req_priv_ctx</c>.</summary>
+    public struct CryptoGcmReqPrivCtx;
+
+    /// <summary><c>struct crypto_hash_walk</c>.</summary>
+    public struct CryptoHashWalk;
+
+    /// <summary><c>struct crypto_instance</c>.</summary>
+    public struct CryptoInstance;
+
+    /// <summary><c>struct crypto_kpp</c>.</summary>
+    public struct CryptoKpp;
+
+    /// <summary><c>struct crypto_kpp_spawn</c>.</summary>
+    public struct CryptoKppSpawn;
+
+    /// <summary><c>struct crypto_larval</c>.</summary>
+    public struct CryptoLarval;
+
+    /// <summary><c>struct crypto_lskcipher</c>.</summary>
+    public struct CryptoLskcipher;
+
+    /// <summary><c>struct crypto_lskcipher_spawn</c>.</summary>
+    public struct CryptoLskcipherSpawn;
+
+    /// <summary><c>struct crypto_queue</c>.</summary>
+    public struct CryptoQueue;
+
+    /// <summary><c>struct crypto_rfc3686_ctx</c>.</summary>
+    public struct CryptoRfc3686Ctx;
+
+    /// <summary><c>struct crypto_rfc3686_req_ctx</c>.</summary>
+    public struct CryptoRfc3686ReqCtx;
+
+    /// <summary><c>struct crypto_rfc4106_ctx</c>.</summary>
+    public struct CryptoRfc4106Ctx;
+
+    /// <summary><c>struct crypto_rfc4106_req_ctx</c>.</summary>
+    public struct CryptoRfc4106ReqCtx;
+
+    /// <summary><c>struct crypto_rfc4543_ctx</c>.</summary>
+    public struct CryptoRfc4543Ctx;
+
+    /// <summary><c>struct crypto_rfc4543_instance_ctx</c>.</summary>
+    public struct CryptoRfc4543InstanceCtx;
+
+    /// <summary><c>struct crypto_rfc4543_req_ctx</c>.</summary>
+    public struct CryptoRfc4543ReqCtx;
+
+    /// <summary><c>struct crypto_rng</c>.</summary>
+    public struct CryptoRng;
+
+    /// <summary><c>struct crypto_scomp</c>.</summary>
+    public struct CryptoScomp;
+
+    /// <summary><c>struct crypto_shash</c>.</summary>
+    public struct CryptoShash;
+
+    /// <summary><c>struct crypto_shash_spawn</c>.</summary>
+    public struct CryptoShashSpawn;
+
+    /// <summary><c>struct crypto_sig</c>.</summary>
+    public struct CryptoSig;
+
+    /// <summary><c>struct crypto_sig_spawn</c>.</summary>
+    public struct CryptoSigSpawn;
+
+    /// <summary><c>struct crypto_skcipher</c>.</summary>
+    public struct CryptoSkcipher;
+
+    /// <summary><c>struct crypto_skcipher_spawn</c>.</summary>
+    public struct CryptoSkcipherSpawn;
+
+    /// <summary><c>struct crypto_spawn</c>.</summary>
+    public struct CryptoSpawn;
+
+    /// <summary><c>struct crypto_sync_skcipher</c>.</summary>
+    public struct CryptoSyncSkcipher;
+
+    /// <summary><c>struct crypto_template</c>.</summary>
+    public struct CryptoTemplate;
+
+    /// <summary><c>struct crypto_test_param</c>.</summary>
+    public struct CryptoTestParam;
+
+    /// <summary><c>struct crypto_tfm</c>.</summary>
+    public struct CryptoTfm;
+
+    /// <summary><c>struct crypto_type</c>.</summary>
+    public struct CryptoType;
+
+    /// <summary><c>struct crypto_wait</c>.</summary>
+    public struct CryptoWait;
+
+    /// <summary><c>struct cryptomgr_param</c>.</summary>
+    public struct CryptomgrParam;
+
+    /// <summary><c>struct csi2_resources_walk_data</c>.</summary>
+    public struct Csi2ResourcesWalkData;
+
+    /// <summary><c>struct css_rstat_cpu</c>.</summary>
+    public struct CssRstatCpu;
+
     /// <summary><c>struct css_set</c>.</summary>
     public struct CssSet;
+
+    /// <summary><c>struct css_set__safe_rcu</c>.</summary>
+    public struct CssSetSafeRcu;
+
+    /// <summary><c>struct css_task_iter</c>.</summary>
+    public struct CssTaskIter;
+
+    /// <summary><c>struct csum_state</c>.</summary>
+    public struct CsumState;
+
+    /// <summary><c>struct ct_data_s</c>.</summary>
+    public struct CtDataS;
+
+    /// <summary><c>struct ctl_dir</c>.</summary>
+    public struct CtlDir;
+
+    /// <summary><c>struct ctl_node</c>.</summary>
+    public struct CtlNode;
+
+    /// <summary><c>struct ctl_table</c>.</summary>
+    public struct CtlTable;
+
+    /// <summary><c>struct ctl_table_header</c>.</summary>
+    public struct CtlTableHeader;
+
+    /// <summary><c>struct ctl_table_poll</c>.</summary>
+    public struct CtlTablePoll;
+
+    /// <summary><c>struct ctl_table_root</c>.</summary>
+    public struct CtlTableRoot;
+
+    /// <summary><c>struct ctl_table_set</c>.</summary>
+    public struct CtlTableSet;
+
+    /// <summary><c>struct ctnetlink_filter</c>.</summary>
+    public struct CtnetlinkFilter;
+
+    /// <summary><c>struct ctnetlink_filter_u32</c>.</summary>
+    public struct CtnetlinkFilterU32;
+
+    /// <summary><c>struct ctnetlink_list_dump_ctx</c>.</summary>
+    public struct CtnetlinkListDumpCtx;
+
+    /// <summary><c>struct ctnl_timeout</c>.</summary>
+    public struct CtnlTimeout;
+
+    /// <summary><c>struct ctrl_dump_policy_ctx</c>.</summary>
+    public struct CtrlDumpPolicyCtx;
+
+    /// <summary><c>struct ctrl_pos</c>.</summary>
+    public struct CtrlPos;
+
+    /// <summary><c>struct ctx_rq_wait</c>.</summary>
+    public struct CtxRqWait;
+
+    /// <summary><c>struct ctx_switch_entry</c>.</summary>
+    public struct CtxSwitchEntry;
+
+    /// <summary><c>struct cyclecounter</c>.</summary>
+    public struct Cyclecounter;
+
+    /// <summary><c>struct dahash_test</c>.</summary>
+    public struct DahashTest;
+
+    /// <summary><c>struct data_chunk</c>.</summary>
+    public struct DataChunk;
+
+    /// <summary><c>struct datalink_proto</c>.</summary>
+    public struct DatalinkProto;
+
+    /// <summary><c>struct dax_device</c>.</summary>
+    public struct DaxDevice;
+
+    /// <summary><c>struct dax_device_driver</c>.</summary>
+    public struct DaxDeviceDriver;
+
+    /// <summary><c>struct dax_holder_operations</c>.</summary>
+    public struct DaxHolderOperations;
+
+    /// <summary><c>struct dax_id</c>.</summary>
+    public struct DaxId;
+
+    /// <summary><c>struct dax_mapping</c>.</summary>
+    public struct DaxMapping;
+
+    /// <summary><c>struct dax_operations</c>.</summary>
+    public struct DaxOperations;
+
+    /// <summary><c>struct dax_region</c>.</summary>
+    public struct DaxRegion;
+
+    /// <summary><c>struct dccp_hdr</c>.</summary>
+    public struct DccpHdr;
+
+    /// <summary><c>struct debug_info</c>.</summary>
+    public struct DebugInfo;
+
+    /// <summary><c>struct debugfs_blob_wrapper</c>.</summary>
+    public struct DebugfsBlobWrapper;
+
+    /// <summary><c>struct debugfs_cancellation</c>.</summary>
+    public struct DebugfsCancellation;
+
+    /// <summary><c>struct debugfs_devm_entry</c>.</summary>
+    public struct DebugfsDevmEntry;
+
+    /// <summary><c>struct debugfs_fs_info</c>.</summary>
+    public struct DebugfsFsInfo;
+
+    /// <summary><c>struct debugfs_fsdata</c>.</summary>
+    public struct DebugfsFsdata;
+
+    /// <summary><c>struct debugfs_inode_info</c>.</summary>
+    public struct DebugfsInodeInfo;
+
+    /// <summary><c>struct debugfs_reg32</c>.</summary>
+    public struct DebugfsReg32;
+
+    /// <summary><c>struct debugfs_regset32</c>.</summary>
+    public struct DebugfsRegset32;
+
+    /// <summary><c>struct debugfs_short_fops</c>.</summary>
+    public struct DebugfsShortFops;
+
+    /// <summary><c>struct debugfs_u32_array</c>.</summary>
+    public struct DebugfsU32Array;
+
+    /// <summary><c>struct defer_free</c>.</summary>
+    public struct DeferFree;
+
+    /// <summary><c>struct deflate_state</c>.</summary>
+    public struct DeflateState;
+
+    /// <summary><c>struct deflate_stream</c>.</summary>
+    public struct DeflateStream;
+
+    /// <summary><c>struct deflate_workspace</c>.</summary>
+    public struct DeflateWorkspace;
+
+    /// <summary><c>struct delayed_call</c>.</summary>
+    public struct DelayedCall;
+
+    /// <summary><c>struct delayed_uprobe</c>.</summary>
+    public struct DelayedUprobe;
+
+    /// <summary><c>struct delayed_work</c>.</summary>
+    public struct DelayedWork;
+
+    /// <summary><c>struct demotion_nodes</c>.</summary>
+    public struct DemotionNodes;
+
+    /// <summary><c>struct dentry</c>.</summary>
+    public struct Dentry;
+
+    /// <summary><c>struct dentry__safe_trusted_or_null</c>.</summary>
+    public struct DentrySafeTrustedOrNull;
+
+    /// <summary><c>struct dentry_info_args</c>.</summary>
+    public struct DentryInfoArgs;
+
+    /// <summary><c>struct dentry_operations</c>.</summary>
+    public struct DentryOperations;
+
+    /// <summary><c>struct dentry_stat_t</c>.</summary>
+    public struct DentryStatT;
+
+    /// <summary><c>struct detached_freelist</c>.</summary>
+    public struct DetachedFreelist;
+
+    /// <summary><c>struct dev_archdata</c>.</summary>
+    public struct DevArchdata;
+
+    /// <summary><c>struct dev_cgroup</c>.</summary>
+    public struct DevCgroup;
+
+    /// <summary><c>struct dev_dax</c>.</summary>
+    public struct DevDax;
+
+    /// <summary><c>struct dev_dax_data</c>.</summary>
+    public struct DevDaxData;
+
+    /// <summary><c>struct dev_dax_range</c>.</summary>
+    public struct DevDaxRange;
+
+    /// <summary><c>struct dev_exception_item</c>.</summary>
+    public struct DevExceptionItem;
+
+    /// <summary><c>struct dev_ext_attribute</c>.</summary>
+    public struct DevExtAttribute;
+
+    /// <summary><c>struct dev_ifalias</c>.</summary>
+    public struct DevIfalias;
+
+    /// <summary><c>struct dev_iommu</c>.</summary>
+    public struct DevIommu;
+
+    /// <summary><c>struct dev_kfree_skb_cb</c>.</summary>
+    public struct DevKfreeSkbCb;
+
+    /// <summary><c>struct dev_links_info</c>.</summary>
+    public struct DevLinksInfo;
+
+    /// <summary><c>struct dev_msi_info</c>.</summary>
+    public struct DevMsiInfo;
+
+    /// <summary><c>struct dev_pagemap</c>.</summary>
+    public struct DevPagemap;
+
+    /// <summary><c>struct dev_pagemap_ops</c>.</summary>
+    public struct DevPagemapOps;
+
+    /// <summary><c>struct dev_pm_domain</c>.</summary>
+    public struct DevPmDomain;
+
+    /// <summary><c>struct dev_pm_info</c>.</summary>
+    public struct DevPmInfo;
+
+    /// <summary><c>struct dev_pm_ops</c>.</summary>
+    public struct DevPmOps;
+
+    /// <summary><c>struct dev_pm_qos</c>.</summary>
+    public struct DevPmQos;
+
+    /// <summary><c>struct dev_pm_qos_request</c>.</summary>
+    public struct DevPmQosRequest;
+
+    /// <summary><c>struct dev_printk_info</c>.</summary>
+    public struct DevPrintkInfo;
+
+    /// <summary><c>struct device</c>.</summary>
+    public struct Device;
+
+    /// <summary><c>struct device_attach_data</c>.</summary>
+    public struct DeviceAttachData;
+
+    /// <summary><c>union device_attr_group_devres</c>.</summary>
+    public struct DeviceAttrGroupDevres;
+
+    /// <summary><c>struct device_attribute</c>.</summary>
+    public struct DeviceAttribute;
+
+    /// <summary><c>struct device_dma_parameters</c>.</summary>
+    public struct DeviceDmaParameters;
+
+    /// <summary><c>struct device_driver</c>.</summary>
+    public struct DeviceDriver;
+
+    /// <summary><c>struct device_link</c>.</summary>
+    public struct DeviceLink;
+
+    /// <summary><c>struct device_node</c>.</summary>
+    public struct DeviceNode;
+
+    /// <summary><c>struct device_physical_location</c>.</summary>
+    public struct DevicePhysicalLocation;
+
+    /// <summary><c>struct device_private</c>.</summary>
+    public struct DevicePrivate;
+
+    /// <summary><c>struct device_type</c>.</summary>
+    public struct DeviceType;
+
+    /// <summary><c>struct devinet_sysctl_table</c>.</summary>
+    public struct DevinetSysctlTable;
+
+    /// <summary><c>struct devkmsg_user</c>.</summary>
+    public struct DevkmsgUser;
+
+    /// <summary><c>struct devlink_port</c>.</summary>
+    public struct DevlinkPort;
+
+    /// <summary><c>struct devlink_port_attrs</c>.</summary>
+    public struct DevlinkPortAttrs;
+
+    /// <summary><c>struct devlink_port_ops</c>.</summary>
+    public struct DevlinkPortOps;
+
+    /// <summary><c>struct devlink_port_pci_pf_attrs</c>.</summary>
+    public struct DevlinkPortPciPfAttrs;
+
+    /// <summary><c>struct devlink_port_pci_sf_attrs</c>.</summary>
+    public struct DevlinkPortPciSfAttrs;
+
+    /// <summary><c>struct devlink_port_pci_vf_attrs</c>.</summary>
+    public struct DevlinkPortPciVfAttrs;
+
+    /// <summary><c>struct devlink_port_phys_attrs</c>.</summary>
+    public struct DevlinkPortPhysAttrs;
+
+    /// <summary><c>struct devlink_rate</c>.</summary>
+    public struct DevlinkRate;
+
+    /// <summary><c>struct devm_clk_state</c>.</summary>
+    public struct DevmClkState;
+
+    /// <summary><c>struct devres</c>.</summary>
+    public struct Devres;
+
+    /// <summary><c>struct devres_group</c>.</summary>
+    public struct DevresGroup;
+
+    /// <summary><c>struct devres_node</c>.</summary>
+    public struct DevresNode;
+
+    /// <summary><c>struct devtmpfs_context</c>.</summary>
+    public struct DevtmpfsContext;
+
+    /// <summary><c>struct dictionary</c>.</summary>
+    public struct Dictionary;
+
+    /// <summary><c>struct die_args</c>.</summary>
+    public struct DieArgs;
+
+    /// <summary><c>struct dim</c>.</summary>
+    public struct Dim;
+
+    /// <summary><c>struct dim_cq_moder</c>.</summary>
+    public struct DimCqModer;
+
+    /// <summary><c>struct dim_irq_moder</c>.</summary>
+    public struct DimIrqModer;
+
+    /// <summary><c>struct dim_sample</c>.</summary>
+    public struct DimSample;
+
+    /// <summary><c>struct dim_stats</c>.</summary>
+    public struct DimStats;
+
+    /// <summary><c>struct dioattr</c>.</summary>
+    public struct Dioattr;
+
+    /// <summary><c>struct dir_context</c>.</summary>
+    public struct DirContext;
+
+    /// <summary><c>struct dir_private_info</c>.</summary>
+    public struct DirPrivateInfo;
+
+    /// <summary><c>struct dirty_throttle_control</c>.</summary>
+    public struct DirtyThrottleControl;
+
+    /// <summary><c>struct disk_events</c>.</summary>
+    public struct DiskEvents;
+
+    /// <summary><c>struct disk_stats</c>.</summary>
+    public struct DiskStats;
+
+    /// <summary><c>struct dispatch_rq_data</c>.</summary>
+    public struct DispatchRqData;
+
+    /// <summary><c>struct dl_bw</c>.</summary>
+    public struct DlBw;
+
+    /// <summary><c>struct dl_rq</c>.</summary>
+    public struct DlRq;
+
+    /// <summary><c>struct dma_async_tx_descriptor</c>.</summary>
+    public struct DmaAsyncTxDescriptor;
+
+    /// <summary><c>struct dma_block</c>.</summary>
+    public struct DmaBlock;
+
+    /// <summary><c>struct dma_buf</c>.</summary>
+    public struct DmaBuf;
+
+    /// <summary><c>struct dma_buf_attach_ops</c>.</summary>
+    public struct DmaBufAttachOps;
+
+    /// <summary><c>struct dma_buf_attachment</c>.</summary>
+    public struct DmaBufAttachment;
+
+    /// <summary><c>struct dma_buf_ops</c>.</summary>
+    public struct DmaBufOps;
+
+    /// <summary><c>struct dma_buf_poll_cb_t</c>.</summary>
+    public struct DmaBufPollCbT;
+
+    /// <summary><c>struct dma_chan</c>.</summary>
+    public struct DmaChan;
+
+    /// <summary><c>struct dma_chan_dev</c>.</summary>
+    public struct DmaChanDev;
+
+    /// <summary><c>struct dma_chan_percpu</c>.</summary>
+    public struct DmaChanPercpu;
+
+    /// <summary><c>struct dma_coherent_mem</c>.</summary>
+    public struct DmaCoherentMem;
+
+    /// <summary><c>struct dma_descriptor_metadata_ops</c>.</summary>
+    public struct DmaDescriptorMetadataOps;
+
+    /// <summary><c>struct dma_device</c>.</summary>
+    public struct DmaDevice;
+
+    /// <summary><c>struct dma_devres</c>.</summary>
+    public struct DmaDevres;
+
+    /// <summary><c>struct dma_fence</c>.</summary>
+    public struct DmaFence;
+
+    /// <summary><c>struct dma_fence_cb</c>.</summary>
+    public struct DmaFenceCb;
+
+    /// <summary><c>struct dma_fence_ops</c>.</summary>
+    public struct DmaFenceOps;
+
+    /// <summary><c>struct dma_filter</c>.</summary>
+    public struct DmaFilter;
+
+    /// <summary><c>struct dma_interleaved_template</c>.</summary>
+    public struct DmaInterleavedTemplate;
+
+    /// <summary><c>struct dma_iova_state</c>.</summary>
+    public struct DmaIovaState;
+
+    /// <summary><c>struct dma_map_ops</c>.</summary>
+    public struct DmaMapOps;
+
+    /// <summary><c>struct dma_page</c>.</summary>
+    public struct DmaPage;
+
+    /// <summary><c>struct dma_pool</c>.</summary>
+    public struct DmaPool;
+
+    /// <summary><c>struct dma_router</c>.</summary>
+    public struct DmaRouter;
+
+    /// <summary><c>struct dma_sgt_handle</c>.</summary>
+    public struct DmaSgtHandle;
+
+    /// <summary><c>struct dma_slave_caps</c>.</summary>
+    public struct DmaSlaveCaps;
+
+    /// <summary><c>struct dma_slave_config</c>.</summary>
+    public struct DmaSlaveConfig;
+
+    /// <summary><c>struct dma_slave_map</c>.</summary>
+    public struct DmaSlaveMap;
+
+    /// <summary><c>struct dma_tx_state</c>.</summary>
+    public struct DmaTxState;
+
+    /// <summary><c>struct dma_vec</c>.</summary>
+    public struct DmaVec;
+
+    /// <summary><c>struct dmabuf_cmsg</c>.</summary>
+    public struct DmabufCmsg;
+
+    /// <summary><c>struct dmabuf_token</c>.</summary>
+    public struct DmabufToken;
+
+    /// <summary><c>struct dmaengine_result</c>.</summary>
+    public struct DmaengineResult;
+
+    /// <summary><c>struct dmaengine_unmap_data</c>.</summary>
+    public struct DmaengineUnmapData;
+
+    /// <summary><c>struct dmi_strmatch</c>.</summary>
+    public struct DmiStrmatch;
+
+    /// <summary><c>struct dmi_system_id</c>.</summary>
+    public struct DmiSystemId;
+
+    /// <summary><c>struct dnotify_mark</c>.</summary>
+    public struct DnotifyMark;
+
+    /// <summary><c>struct dnotify_struct</c>.</summary>
+    public struct DnotifyStruct;
+
+    /// <summary><c>struct do_proc_dointvec_minmax_conv_param</c>.</summary>
+    public struct DoProcDointvecMinmaxConvParam;
+
+    /// <summary><c>struct do_proc_douintvec_minmax_conv_param</c>.</summary>
+    public struct DoProcDouintvecMinmaxConvParam;
+
+    /// <summary><c>struct dotl_iattr_map</c>.</summary>
+    public struct DotlIattrMap;
+
+    /// <summary><c>struct dotl_openflag_map</c>.</summary>
+    public struct DotlOpenflagMap;
+
+    /// <summary><c>struct dql</c>.</summary>
+    public struct Dql;
+
+    /// <summary><c>struct dquot</c>.</summary>
+    public struct Dquot;
+
+    /// <summary><c>struct dquot_operations</c>.</summary>
+    public struct DquotOperations;
+
+    /// <summary><c>struct drbg_core</c>.</summary>
+    public struct DrbgCore;
+
+    /// <summary><c>struct drbg_state</c>.</summary>
+    public struct DrbgState;
+
+    /// <summary><c>struct drbg_state_ops</c>.</summary>
+    public struct DrbgStateOps;
+
+    /// <summary><c>struct drbg_string</c>.</summary>
+    public struct DrbgString;
+
+    /// <summary><c>struct drbg_test_data</c>.</summary>
+    public struct DrbgTestData;
+
+    /// <summary><c>struct drbg_test_suite</c>.</summary>
+    public struct DrbgTestSuite;
+
+    /// <summary><c>struct drbg_testvec</c>.</summary>
+    public struct DrbgTestvec;
+
+    /// <summary><c>struct driver_attribute</c>.</summary>
+    public struct DriverAttribute;
+
+    /// <summary><c>struct driver_private</c>.</summary>
+    public struct DriverPrivate;
+
+    /// <summary><c>struct drop_reason_list</c>.</summary>
+    public struct DropReasonList;
+
+    /// <summary><c>struct drv_dev_and_id</c>.</summary>
+    public struct DrvDevAndId;
+
+    /// <summary><c>struct dst_cache</c>.</summary>
+    public struct DstCache;
+
+    /// <summary><c>struct dst_cache_pcpu</c>.</summary>
+    public struct DstCachePcpu;
+
+    /// <summary><c>struct dst_entry</c>.</summary>
+    public struct DstEntry;
+
+    /// <summary><c>struct dst_metrics</c>.</summary>
+    public struct DstMetrics;
+
+    /// <summary><c>struct dst_ops</c>.</summary>
+    public struct DstOps;
+
+    /// <summary><c>struct dsthash_dst</c>.</summary>
+    public struct DsthashDst;
+
+    /// <summary><c>struct dsthash_ent</c>.</summary>
+    public struct DsthashEnt;
+
+    /// <summary><c>struct dump_stack_ctx</c>.</summary>
+    public struct DumpStackCtx;
+
+    /// <summary><c>struct dx_countlimit</c>.</summary>
+    public struct DxCountlimit;
+
+    /// <summary><c>struct dx_entry</c>.</summary>
+    public struct DxEntry;
+
+    /// <summary><c>struct dx_frame</c>.</summary>
+    public struct DxFrame;
+
+    /// <summary><c>struct dx_hash_info</c>.</summary>
+    public struct DxHashInfo;
+
+    /// <summary><c>struct dx_map_entry</c>.</summary>
+    public struct DxMapEntry;
+
+    /// <summary><c>struct dx_node</c>.</summary>
+    public struct DxNode;
+
+    /// <summary><c>struct dx_root</c>.</summary>
+    public struct DxRoot;
+
+    /// <summary><c>struct dx_root_info</c>.</summary>
+    public struct DxRootInfo;
+
+    /// <summary><c>struct dx_tail</c>.</summary>
+    public struct DxTail;
+
+    /// <summary><c>struct dyn_arch_ftrace</c>.</summary>
+    public struct DynArchFtrace;
+
+    /// <summary><c>struct dyn_event</c>.</summary>
+    public struct DynEvent;
+
+    /// <summary><c>struct dyn_event_operations</c>.</summary>
+    public struct DynEventOperations;
+
+    /// <summary><c>struct dyn_ftrace</c>.</summary>
+    public struct DynFtrace;
+
+    /// <summary><c>struct dynevent_arg</c>.</summary>
+    public struct DyneventArg;
+
+    /// <summary><c>struct dynevent_arg_pair</c>.</summary>
+    public struct DyneventArgPair;
+
+    /// <summary><c>struct dynevent_cmd</c>.</summary>
+    public struct DyneventCmd;
+
+    /// <summary><c>struct earlycon_device</c>.</summary>
+    public struct EarlyconDevice;
+
+    /// <summary><c>struct earlycon_id</c>.</summary>
+    public struct EarlyconId;
+
+    /// <summary><c>struct ebitmap</c>.</summary>
+    public struct Ebitmap;
+
+    /// <summary><c>struct ebitmap_node</c>.</summary>
+    public struct EbitmapNode;
+
+    /// <summary><c>struct ebt_entry</c>.</summary>
+    public struct EbtEntry;
+
+    /// <summary><c>struct eee_config</c>.</summary>
+    public struct EeeConfig;
+
+    /// <summary><c>struct efi</c>.</summary>
+    public struct Efi;
+
+    /// <summary><c>struct efi_boot_memmap</c>.</summary>
+    public struct EfiBootMemmap;
+
+    /// <summary><c>union efi_boot_services</c>.</summary>
+    public struct EfiBootServices;
+
+    /// <summary><c>struct efi_cc_event</c>.</summary>
+    public struct EfiCcEvent;
+
+    /// <summary><c>union efi_cc_protocol</c>.</summary>
+    public struct EfiCcProtocol;
+
+    /// <summary><c>union efi_device_path_from_text_protocol</c>.</summary>
+    public struct EfiDevicePathFromTextProtocol;
+
+    /// <summary><c>struct efi_file_path_dev_path</c>.</summary>
+    public struct EfiFilePathDevPath;
+
+    /// <summary><c>union efi_file_protocol</c>.</summary>
+    public struct EfiFileProtocol;
+
+    /// <summary><c>struct efi_generic_dev_path</c>.</summary>
+    public struct EfiGenericDevPath;
+
+    /// <summary><c>union efi_graphics_output_protocol</c>.</summary>
+    public struct EfiGraphicsOutputProtocol;
+
+    /// <summary><c>union efi_graphics_output_protocol_mode</c>.</summary>
+    public struct EfiGraphicsOutputProtocolMode;
+
+    /// <summary><c>union efi_load_file_protocol</c>.</summary>
+    public struct EfiLoadFileProtocol;
+
+    /// <summary><c>union efi_memory_attribute_protocol</c>.</summary>
+    public struct EfiMemoryAttributeProtocol;
+
+    /// <summary><c>struct efi_memory_map</c>.</summary>
+    public struct EfiMemoryMap;
+
+    /// <summary><c>struct efi_memory_map_data</c>.</summary>
+    public struct EfiMemoryMapData;
+
+    /// <summary><c>union efi_pci_io_protocol</c>.</summary>
+    public struct EfiPciIoProtocol;
+
+    /// <summary><c>union efi_rng_protocol</c>.</summary>
+    public struct EfiRngProtocol;
+
+    /// <summary><c>union efi_rts_args</c>.</summary>
+    public struct EfiRtsArgs;
+
+    /// <summary><c>struct efi_runtime_work</c>.</summary>
+    public struct EfiRuntimeWork;
+
+    /// <summary><c>union efi_simple_file_system_protocol</c>.</summary>
+    public struct EfiSimpleFileSystemProtocol;
+
+    /// <summary><c>union efi_simple_text_input_protocol</c>.</summary>
+    public struct EfiSimpleTextInputProtocol;
+
+    /// <summary><c>union efi_simple_text_output_protocol</c>.</summary>
+    public struct EfiSimpleTextOutputProtocol;
+
+    /// <summary><c>union efi_smbios_protocol</c>.</summary>
+    public struct EfiSmbiosProtocol;
+
+    /// <summary><c>struct efi_smbios_record</c>.</summary>
+    public struct EfiSmbiosRecord;
+
+    /// <summary><c>struct efi_smbios_type4_record</c>.</summary>
+    public struct EfiSmbiosType4Record;
+
+    /// <summary><c>struct efi_system_resource_entry_v1</c>.</summary>
+    public struct EfiSystemResourceEntryV1;
+
+    /// <summary><c>struct efi_system_resource_table</c>.</summary>
+    public struct EfiSystemResourceTable;
+
+    /// <summary><c>struct efi_tcg2_event</c>.</summary>
+    public struct EfiTcg2Event;
+
+    /// <summary><c>struct efi_tcg2_final_events_table</c>.</summary>
+    public struct EfiTcg2FinalEventsTable;
+
+    /// <summary><c>union efi_tcg2_protocol</c>.</summary>
+    public struct EfiTcg2Protocol;
+
+    /// <summary><c>struct efi_unaccepted_memory</c>.</summary>
+    public struct EfiUnacceptedMemory;
+
+    /// <summary><c>struct efi_vendor_dev_path</c>.</summary>
+    public struct EfiVendorDevPath;
+
+    /// <summary><c>union efistub_event</c>.</summary>
+    public struct EfistubEvent;
+
+    /// <summary><c>struct efistub_measured_event</c>.</summary>
+    public struct EfistubMeasuredEvent;
+
+    /// <summary><c>struct efivar_operations</c>.</summary>
+    public struct EfivarOperations;
+
+    /// <summary><c>struct efivars</c>.</summary>
+    public struct Efivars;
+
+    /// <summary><c>struct elevator_mq_ops</c>.</summary>
+    public struct ElevatorMqOps;
+
+    /// <summary><c>struct elevator_queue</c>.</summary>
+    public struct ElevatorQueue;
+
+    /// <summary><c>struct elevator_resources</c>.</summary>
+    public struct ElevatorResources;
+
+    /// <summary><c>struct elevator_tags</c>.</summary>
+    public struct ElevatorTags;
+
+    /// <summary><c>struct elevator_type</c>.</summary>
+    public struct ElevatorType;
+
+    /// <summary><c>struct elf32_hdr</c>.</summary>
+    public struct Elf32Hdr;
+
+    /// <summary><c>struct elf32_note</c>.</summary>
+    public struct Elf32Note;
+
+    /// <summary><c>struct elf32_phdr</c>.</summary>
+    public struct Elf32Phdr;
+
+    /// <summary><c>struct elf64_hdr</c>.</summary>
+    public struct Elf64Hdr;
+
+    /// <summary><c>struct elf64_note</c>.</summary>
+    public struct Elf64Note;
+
+    /// <summary><c>struct elf64_phdr</c>.</summary>
+    public struct Elf64Phdr;
+
+    /// <summary><c>struct elf64_rela</c>.</summary>
+    public struct Elf64Rela;
+
+    /// <summary><c>struct elf64_shdr</c>.</summary>
+    public struct Elf64Shdr;
+
+    /// <summary><c>struct elf64_sym</c>.</summary>
+    public struct Elf64Sym;
+
+    /// <summary><c>struct elf_note_info</c>.</summary>
+    public struct ElfNoteInfo;
+
+    /// <summary><c>struct elf_prpsinfo</c>.</summary>
+    public struct ElfPrpsinfo;
+
+    /// <summary><c>struct elf_prstatus</c>.</summary>
+    public struct ElfPrstatus;
+
+    /// <summary><c>struct elf_prstatus_common</c>.</summary>
+    public struct ElfPrstatusCommon;
+
+    /// <summary><c>struct elf_siginfo</c>.</summary>
+    public struct ElfSiginfo;
+
+    /// <summary><c>struct elf_thread_core_info</c>.</summary>
+    public struct ElfThreadCoreInfo;
+
+    /// <summary><c>struct elv_change_ctx</c>.</summary>
+    public struct ElvChangeCtx;
+
+    /// <summary><c>struct elv_fs_entry</c>.</summary>
+    public struct ElvFsEntry;
+
+    /// <summary><c>struct em_perf_domain</c>.</summary>
+    public struct EmPerfDomain;
+
+    /// <summary><c>struct em_perf_state</c>.</summary>
+    public struct EmPerfState;
+
+    /// <summary><c>struct em_perf_table</c>.</summary>
+    public struct EmPerfTable;
+
+    /// <summary><c>struct enable_trigger_data</c>.</summary>
+    public struct EnableTriggerData;
+
+    /// <summary><c>struct energy_env</c>.</summary>
+    public struct EnergyEnv;
+
+    /// <summary><c>struct entropy_timer_state</c>.</summary>
+    public struct EntropyTimerState;
+
+    /// <summary><c>struct ep_pqueue</c>.</summary>
+    public struct EpPqueue;
+
+    /// <summary><c>struct epitem</c>.</summary>
+    public struct Epitem;
+
+    /// <summary><c>struct epitems_head</c>.</summary>
+    public struct EpitemsHead;
+
+    /// <summary><c>struct epoll_event</c>.</summary>
+    public struct EpollEvent;
+
+    /// <summary><c>struct epoll_filefd</c>.</summary>
+    public struct EpollFilefd;
+
+    /// <summary><c>struct epoll_params</c>.</summary>
+    public struct EpollParams;
+
+    /// <summary><c>struct eppoll_entry</c>.</summary>
+    public struct EppollEntry;
+
+    /// <summary><c>struct eprobe_data</c>.</summary>
+    public struct EprobeData;
+
+    /// <summary><c>struct eprobe_trace_entry_head</c>.</summary>
+    public struct EprobeTraceEntryHead;
+
+    /// <summary><c>struct erofs_attr</c>.</summary>
+    public struct ErofsAttr;
+
+    /// <summary><c>struct erofs_buf</c>.</summary>
+    public struct ErofsBuf;
+
+    /// <summary><c>struct erofs_dev_context</c>.</summary>
+    public struct ErofsDevContext;
+
+    /// <summary><c>struct erofs_device_info</c>.</summary>
+    public struct ErofsDeviceInfo;
+
+    /// <summary><c>struct erofs_deviceslot</c>.</summary>
+    public struct ErofsDeviceslot;
+
+    /// <summary><c>struct erofs_dirent</c>.</summary>
+    public struct ErofsDirent;
+
+    /// <summary><c>struct erofs_domain</c>.</summary>
+    public struct ErofsDomain;
+
+    /// <summary><c>struct erofs_fscache</c>.</summary>
+    public struct ErofsFscache;
+
+    /// <summary><c>struct erofs_inode</c>.</summary>
+    public struct ErofsInode;
+
+    /// <summary><c>struct erofs_inode_chunk_index</c>.</summary>
+    public struct ErofsInodeChunkIndex;
+
+    /// <summary><c>struct erofs_inode_chunk_info</c>.</summary>
+    public struct ErofsInodeChunkInfo;
+
+    /// <summary><c>struct erofs_inode_compact</c>.</summary>
+    public struct ErofsInodeCompact;
+
+    /// <summary><c>struct erofs_inode_extended</c>.</summary>
+    public struct ErofsInodeExtended;
+
+    /// <summary><c>union erofs_inode_i_nb</c>.</summary>
+    public struct ErofsInodeINb;
+
+    /// <summary><c>union erofs_inode_i_u</c>.</summary>
+    public struct ErofsInodeIU;
+
+    /// <summary><c>struct erofs_map_blocks</c>.</summary>
+    public struct ErofsMapBlocks;
+
+    /// <summary><c>struct erofs_map_dev</c>.</summary>
+    public struct ErofsMapDev;
+
+    /// <summary><c>struct erofs_mount_opts</c>.</summary>
+    public struct ErofsMountOpts;
+
+    /// <summary><c>struct erofs_qstr</c>.</summary>
+    public struct ErofsQstr;
+
+    /// <summary><c>struct erofs_sb_info</c>.</summary>
+    public struct ErofsSbInfo;
+
+    /// <summary><c>struct erofs_sb_lz4_info</c>.</summary>
+    public struct ErofsSbLz4Info;
+
+    /// <summary><c>struct erofs_super_block</c>.</summary>
+    public struct ErofsSuperBlock;
+
+    /// <summary><c>struct erofs_xattr_entry</c>.</summary>
+    public struct ErofsXattrEntry;
+
+    /// <summary><c>struct erofs_xattr_ibody_header</c>.</summary>
+    public struct ErofsXattrIbodyHeader;
+
+    /// <summary><c>struct erofs_xattr_iter</c>.</summary>
+    public struct ErofsXattrIter;
+
+    /// <summary><c>struct erofs_xattr_long_prefix</c>.</summary>
+    public struct ErofsXattrLongPrefix;
+
+    /// <summary><c>struct erofs_xattr_prefix_item</c>.</summary>
+    public struct ErofsXattrPrefixItem;
+
+    /// <summary><c>struct err_info</c>.</summary>
+    public struct ErrInfo;
+
+    /// <summary><c>struct errormap</c>.</summary>
+    public struct Errormap;
+
+    /// <summary><c>struct erspan_md2</c>.</summary>
+    public struct ErspanMd2;
+
+    /// <summary><c>struct erspan_metadata</c>.</summary>
+    public struct ErspanMetadata;
+
+    /// <summary><c>struct esp_info</c>.</summary>
+    public struct EspInfo;
+
+    /// <summary><c>struct esp_output_extra</c>.</summary>
+    public struct EspOutputExtra;
+
+    /// <summary><c>struct esp_skb_cb</c>.</summary>
+    public struct EspSkbCb;
+
+    /// <summary><c>struct esr_context</c>.</summary>
+    public struct EsrContext;
+
+    /// <summary><c>struct esre_attribute</c>.</summary>
+    public struct EsreAttribute;
+
+    /// <summary><c>struct esre_entry</c>.</summary>
+    public struct EsreEntry;
+
+    /// <summary><c>struct ethhdr</c>.</summary>
+    public struct Ethhdr;
+
+    /// <summary><c>struct ethtool_ah_espip4_spec</c>.</summary>
+    public struct EthtoolAhEspip4Spec;
+
+    /// <summary><c>struct ethtool_ah_espip6_spec</c>.</summary>
+    public struct EthtoolAhEspip6Spec;
+
+    /// <summary><c>struct ethtool_channels</c>.</summary>
+    public struct EthtoolChannels;
+
+    /// <summary><c>struct ethtool_cmd</c>.</summary>
+    public struct EthtoolCmd;
+
+    /// <summary><c>struct ethtool_coalesce</c>.</summary>
+    public struct EthtoolCoalesce;
+
+    /// <summary><c>struct ethtool_devlink_compat</c>.</summary>
+    public struct EthtoolDevlinkCompat;
+
+    /// <summary><c>struct ethtool_drvinfo</c>.</summary>
+    public struct EthtoolDrvinfo;
+
+    /// <summary><c>struct ethtool_dump</c>.</summary>
+    public struct EthtoolDump;
+
+    /// <summary><c>struct ethtool_eee</c>.</summary>
+    public struct EthtoolEee;
+
+    /// <summary><c>struct ethtool_eeprom</c>.</summary>
+    public struct EthtoolEeprom;
+
+    /// <summary><c>struct ethtool_eth_ctrl_stats</c>.</summary>
+    public struct EthtoolEthCtrlStats;
+
+    /// <summary><c>struct ethtool_eth_mac_stats</c>.</summary>
+    public struct EthtoolEthMacStats;
+
+    /// <summary><c>struct ethtool_eth_phy_stats</c>.</summary>
+    public struct EthtoolEthPhyStats;
+
+    /// <summary><c>struct ethtool_fec_hist</c>.</summary>
+    public struct EthtoolFecHist;
+
+    /// <summary><c>struct ethtool_fec_hist_range</c>.</summary>
+    public struct EthtoolFecHistRange;
+
+    /// <summary><c>struct ethtool_fec_hist_value</c>.</summary>
+    public struct EthtoolFecHistValue;
+
+    /// <summary><c>struct ethtool_fec_stat</c>.</summary>
+    public struct EthtoolFecStat;
+
+    /// <summary><c>struct ethtool_fec_stats</c>.</summary>
+    public struct EthtoolFecStats;
+
+    /// <summary><c>struct ethtool_fecparam</c>.</summary>
+    public struct EthtoolFecparam;
+
+    /// <summary><c>struct ethtool_flash</c>.</summary>
+    public struct EthtoolFlash;
+
+    /// <summary><c>struct ethtool_flow_ext</c>.</summary>
+    public struct EthtoolFlowExt;
+
+    /// <summary><c>union ethtool_flow_union</c>.</summary>
+    public struct EthtoolFlowUnion;
+
+    /// <summary><c>struct ethtool_forced_speed_map</c>.</summary>
+    public struct EthtoolForcedSpeedMap;
+
+    /// <summary><c>struct ethtool_get_features_block</c>.</summary>
+    public struct EthtoolGetFeaturesBlock;
+
+    /// <summary><c>struct ethtool_gfeatures</c>.</summary>
+    public struct EthtoolGfeatures;
+
+    /// <summary><c>struct ethtool_gstrings</c>.</summary>
+    public struct EthtoolGstrings;
+
+    /// <summary><c>struct ethtool_keee</c>.</summary>
+    public struct EthtoolKeee;
+
+    /// <summary><c>struct ethtool_link_ext_state_info</c>.</summary>
+    public struct EthtoolLinkExtStateInfo;
+
+    /// <summary><c>struct ethtool_link_ext_stats</c>.</summary>
+    public struct EthtoolLinkExtStats;
+
+    /// <summary><c>struct ethtool_link_ksettings</c>.</summary>
+    public struct EthtoolLinkKsettings;
+
+    /// <summary><c>struct ethtool_link_settings</c>.</summary>
+    public struct EthtoolLinkSettings;
+
+    /// <summary><c>struct ethtool_link_usettings</c>.</summary>
+    public struct EthtoolLinkUsettings;
+
+    /// <summary><c>struct ethtool_mm_cfg</c>.</summary>
+    public struct EthtoolMmCfg;
+
+    /// <summary><c>struct ethtool_mm_state</c>.</summary>
+    public struct EthtoolMmState;
+
+    /// <summary><c>struct ethtool_mm_stats</c>.</summary>
+    public struct EthtoolMmStats;
+
+    /// <summary><c>struct ethtool_modinfo</c>.</summary>
+    public struct EthtoolModinfo;
+
+    /// <summary><c>struct ethtool_module_eeprom</c>.</summary>
+    public struct EthtoolModuleEeprom;
+
+    /// <summary><c>struct ethtool_module_power_mode_params</c>.</summary>
+    public struct EthtoolModulePowerModeParams;
+
+    /// <summary><c>struct ethtool_netdev_state</c>.</summary>
+    public struct EthtoolNetdevState;
+
+    /// <summary><c>struct ethtool_ops</c>.</summary>
+    public struct EthtoolOps;
+
+    /// <summary><c>struct ethtool_pause_stats</c>.</summary>
+    public struct EthtoolPauseStats;
+
+    /// <summary><c>struct ethtool_pauseparam</c>.</summary>
+    public struct EthtoolPauseparam;
+
+    /// <summary><c>struct ethtool_per_queue_op</c>.</summary>
+    public struct EthtoolPerQueueOp;
+
+    /// <summary><c>struct ethtool_perm_addr</c>.</summary>
+    public struct EthtoolPermAddr;
+
+    /// <summary><c>struct ethtool_phy_ops</c>.</summary>
+    public struct EthtoolPhyOps;
+
+    /// <summary><c>struct ethtool_phy_stats</c>.</summary>
+    public struct EthtoolPhyStats;
+
+    /// <summary><c>struct ethtool_regs</c>.</summary>
+    public struct EthtoolRegs;
+
+    /// <summary><c>struct ethtool_ringparam</c>.</summary>
+    public struct EthtoolRingparam;
+
+    /// <summary><c>struct ethtool_rmon_hist_range</c>.</summary>
+    public struct EthtoolRmonHistRange;
+
+    /// <summary><c>struct ethtool_rmon_stats</c>.</summary>
+    public struct EthtoolRmonStats;
+
+    /// <summary><c>struct ethtool_rx_flow_key</c>.</summary>
+    public struct EthtoolRxFlowKey;
+
+    /// <summary><c>struct ethtool_rx_flow_match</c>.</summary>
+    public struct EthtoolRxFlowMatch;
+
+    /// <summary><c>struct ethtool_rx_flow_rule</c>.</summary>
+    public struct EthtoolRxFlowRule;
+
+    /// <summary><c>struct ethtool_rx_flow_spec</c>.</summary>
+    public struct EthtoolRxFlowSpec;
+
+    /// <summary><c>struct ethtool_rx_flow_spec_input</c>.</summary>
+    public struct EthtoolRxFlowSpecInput;
+
+    /// <summary><c>struct ethtool_rxfh</c>.</summary>
+    public struct EthtoolRxfh;
+
+    /// <summary><c>struct ethtool_rxfh_context</c>.</summary>
+    public struct EthtoolRxfhContext;
+
+    /// <summary><c>struct ethtool_rxfh_fields</c>.</summary>
+    public struct EthtoolRxfhFields;
+
+    /// <summary><c>struct ethtool_rxfh_param</c>.</summary>
+    public struct EthtoolRxfhParam;
+
+    /// <summary><c>struct ethtool_rxnfc</c>.</summary>
+    public struct EthtoolRxnfc;
+
+    /// <summary><c>struct ethtool_set_features_block</c>.</summary>
+    public struct EthtoolSetFeaturesBlock;
+
+    /// <summary><c>struct ethtool_sfeatures</c>.</summary>
+    public struct EthtoolSfeatures;
+
+    /// <summary><c>struct ethtool_sset_info</c>.</summary>
+    public struct EthtoolSsetInfo;
+
+    /// <summary><c>struct ethtool_stats</c>.</summary>
+    public struct EthtoolStats;
+
+    /// <summary><c>struct ethtool_tcpip4_spec</c>.</summary>
+    public struct EthtoolTcpip4Spec;
+
+    /// <summary><c>struct ethtool_tcpip6_spec</c>.</summary>
+    public struct EthtoolTcpip6Spec;
+
+    /// <summary><c>struct ethtool_test</c>.</summary>
+    public struct EthtoolTest;
+
+    /// <summary><c>struct ethtool_ts_info</c>.</summary>
+    public struct EthtoolTsInfo;
+
+    /// <summary><c>struct ethtool_ts_stats</c>.</summary>
+    public struct EthtoolTsStats;
+
+    /// <summary><c>struct ethtool_tunable</c>.</summary>
+    public struct EthtoolTunable;
+
+    /// <summary><c>struct ethtool_usrip4_spec</c>.</summary>
+    public struct EthtoolUsrip4Spec;
+
+    /// <summary><c>struct ethtool_usrip6_spec</c>.</summary>
+    public struct EthtoolUsrip6Spec;
+
+    /// <summary><c>struct ethtool_value</c>.</summary>
+    public struct EthtoolValue;
+
+    /// <summary><c>struct ethtool_wolinfo</c>.</summary>
+    public struct EthtoolWolinfo;
+
+    /// <summary><c>struct event_command</c>.</summary>
+    public struct EventCommand;
+
+    /// <summary><c>struct event_counter</c>.</summary>
+    public struct EventCounter;
+
+    /// <summary><c>struct event_file_link</c>.</summary>
+    public struct EventFileLink;
+
+    /// <summary><c>struct event_filter</c>.</summary>
+    public struct EventFilter;
+
+    /// <summary><c>struct event_function_struct</c>.</summary>
+    public struct EventFunctionStruct;
+
+    /// <summary><c>struct event_lpi_map</c>.</summary>
+    public struct EventLpiMap;
+
+    /// <summary><c>struct event_probe_data</c>.</summary>
+    public struct EventProbeData;
+
+    /// <summary><c>struct event_subsystem</c>.</summary>
+    public struct EventSubsystem;
+
+    /// <summary><c>struct event_trigger_data</c>.</summary>
+    public struct EventTriggerData;
+
+    /// <summary><c>struct eventfd_ctx</c>.</summary>
+    public struct EventfdCtx;
+
+    /// <summary><c>struct eventfs_attr</c>.</summary>
+    public struct EventfsAttr;
+
+    /// <summary><c>struct eventfs_entry</c>.</summary>
+    public struct EventfsEntry;
+
+    /// <summary><c>struct eventfs_inode</c>.</summary>
+    public struct EventfsInode;
+
+    /// <summary><c>struct eventfs_root_inode</c>.</summary>
+    public struct EventfsRootInode;
+
+    /// <summary><c>struct eventpoll</c>.</summary>
+    public struct Eventpoll;
+
+    /// <summary><c>struct ewma_pkt_len</c>.</summary>
+    public struct EwmaPktLen;
+
+    /// <summary><c>struct exception_table_entry</c>.</summary>
+    public struct ExceptionTableEntry;
+
+    /// <summary><c>struct exceptional_entry_key</c>.</summary>
+    public struct ExceptionalEntryKey;
+
+    /// <summary><c>struct execmem_info</c>.</summary>
+    public struct ExecmemInfo;
+
+    /// <summary><c>struct execmem_range</c>.</summary>
+    public struct ExecmemRange;
+
+    /// <summary><c>struct execute_work</c>.</summary>
+    public struct ExecuteWork;
+
+    /// <summary><c>struct exit_boot_struct</c>.</summary>
+    public struct ExitBootStruct;
+
+    /// <summary><c>struct export_operations</c>.</summary>
+    public struct ExportOperations;
+
+    /// <summary><c>struct exportfs_block_ops</c>.</summary>
+    public struct ExportfsBlockOps;
+
+    /// <summary><c>struct ext4_allocation_context</c>.</summary>
+    public struct Ext4AllocationContext;
+
+    /// <summary><c>struct ext4_allocation_request</c>.</summary>
+    public struct Ext4AllocationRequest;
+
+    /// <summary><c>struct ext4_attr</c>.</summary>
+    public struct Ext4Attr;
+
+    /// <summary><c>struct ext4_buddy</c>.</summary>
+    public struct Ext4Buddy;
+
+    /// <summary><c>struct ext4_dir_entry</c>.</summary>
+    public struct Ext4DirEntry;
+
+    /// <summary><c>struct ext4_dir_entry_2</c>.</summary>
+    public struct Ext4DirEntry2;
+
+    /// <summary><c>struct ext4_dir_entry_hash</c>.</summary>
+    public struct Ext4DirEntryHash;
+
+    /// <summary><c>struct ext4_dir_entry_tail</c>.</summary>
+    public struct Ext4DirEntryTail;
+
+    /// <summary><c>struct ext4_err_translation</c>.</summary>
+    public struct Ext4ErrTranslation;
+
+    /// <summary><c>struct ext4_es_stats</c>.</summary>
+    public struct Ext4EsStats;
+
+    /// <summary><c>struct ext4_es_tree</c>.</summary>
+    public struct Ext4EsTree;
+
+    /// <summary><c>struct ext4_ext_path</c>.</summary>
+    public struct Ext4ExtPath;
+
+    /// <summary><c>struct ext4_extent</c>.</summary>
+    public struct Ext4Extent;
+
+    /// <summary><c>struct ext4_extent_header</c>.</summary>
+    public struct Ext4ExtentHeader;
+
+    /// <summary><c>struct ext4_extent_idx</c>.</summary>
+    public struct Ext4ExtentIdx;
+
+    /// <summary><c>struct ext4_extent_tail</c>.</summary>
+    public struct Ext4ExtentTail;
+
+    /// <summary><c>struct ext4_fc_add_range</c>.</summary>
+    public struct Ext4FcAddRange;
+
+    /// <summary><c>struct ext4_fc_alloc_region</c>.</summary>
+    public struct Ext4FcAllocRegion;
+
+    /// <summary><c>struct ext4_fc_del_range</c>.</summary>
+    public struct Ext4FcDelRange;
+
+    /// <summary><c>struct ext4_fc_dentry_info</c>.</summary>
+    public struct Ext4FcDentryInfo;
+
+    /// <summary><c>struct ext4_fc_dentry_update</c>.</summary>
+    public struct Ext4FcDentryUpdate;
+
+    /// <summary><c>struct ext4_fc_head</c>.</summary>
+    public struct Ext4FcHead;
+
+    /// <summary><c>struct ext4_fc_inode</c>.</summary>
+    public struct Ext4FcInode;
+
+    /// <summary><c>struct ext4_fc_replay_state</c>.</summary>
+    public struct Ext4FcReplayState;
+
+    /// <summary><c>struct ext4_fc_stats</c>.</summary>
+    public struct Ext4FcStats;
+
+    /// <summary><c>struct ext4_fc_tail</c>.</summary>
+    public struct Ext4FcTail;
+
+    /// <summary><c>struct ext4_fc_tl</c>.</summary>
+    public struct Ext4FcTl;
+
+    /// <summary><c>struct ext4_fc_tl_mem</c>.</summary>
+    public struct Ext4FcTlMem;
+
+    /// <summary><c>struct ext4_filename</c>.</summary>
+    public struct Ext4Filename;
+
+    /// <summary><c>struct ext4_free_data</c>.</summary>
+    public struct Ext4FreeData;
+
+    /// <summary><c>struct ext4_free_extent</c>.</summary>
+    public struct Ext4FreeExtent;
+
+    /// <summary><c>struct ext4_fs_context</c>.</summary>
+    public struct Ext4FsContext;
+
+    /// <summary><c>struct ext4_fsmap</c>.</summary>
+    public struct Ext4Fsmap;
+
+    /// <summary><c>struct ext4_fsmap_head</c>.</summary>
+    public struct Ext4FsmapHead;
+
+    /// <summary><c>struct ext4_getfsmap_dev</c>.</summary>
+    public struct Ext4GetfsmapDev;
+
+    /// <summary><c>struct ext4_getfsmap_info</c>.</summary>
+    public struct Ext4GetfsmapInfo;
+
+    /// <summary><c>struct ext4_group_desc</c>.</summary>
+    public struct Ext4GroupDesc;
+
+    /// <summary><c>struct ext4_group_info</c>.</summary>
+    public struct Ext4GroupInfo;
+
+    /// <summary><c>struct ext4_iloc</c>.</summary>
+    public struct Ext4Iloc;
+
+    /// <summary><c>struct ext4_inode</c>.</summary>
+    public struct Ext4Inode;
+
+    /// <summary><c>struct ext4_inode_info</c>.</summary>
+    public struct Ext4InodeInfo;
+
+    /// <summary><c>struct ext4_io_end</c>.</summary>
+    public struct Ext4IoEnd;
+
+    /// <summary><c>struct ext4_io_end_vec</c>.</summary>
+    public struct Ext4IoEndVec;
+
+    /// <summary><c>struct ext4_io_submit</c>.</summary>
+    public struct Ext4IoSubmit;
+
+    /// <summary><c>struct ext4_journal_trigger</c>.</summary>
+    public struct Ext4JournalTrigger;
+
+    /// <summary><c>struct ext4_lazy_init</c>.</summary>
+    public struct Ext4LazyInit;
+
+    /// <summary><c>struct ext4_li_request</c>.</summary>
+    public struct Ext4LiRequest;
+
+    /// <summary><c>struct ext4_locality_group</c>.</summary>
+    public struct Ext4LocalityGroup;
+
+    /// <summary><c>struct ext4_map_blocks</c>.</summary>
+    public struct Ext4MapBlocks;
+
+    /// <summary><c>struct ext4_mount_options</c>.</summary>
+    public struct Ext4MountOptions;
+
+    /// <summary><c>struct ext4_new_flex_group_data</c>.</summary>
+    public struct Ext4NewFlexGroupData;
+
+    /// <summary><c>struct ext4_new_group_data</c>.</summary>
+    public struct Ext4NewGroupData;
+
+    /// <summary><c>struct ext4_new_group_input</c>.</summary>
+    public struct Ext4NewGroupInput;
+
+    /// <summary><c>struct ext4_orphan_block</c>.</summary>
+    public struct Ext4OrphanBlock;
+
+    /// <summary><c>struct ext4_orphan_block_tail</c>.</summary>
+    public struct Ext4OrphanBlockTail;
+
+    /// <summary><c>struct ext4_orphan_info</c>.</summary>
+    public struct Ext4OrphanInfo;
+
+    /// <summary><c>struct ext4_pending_tree</c>.</summary>
+    public struct Ext4PendingTree;
+
+    /// <summary><c>struct ext4_prealloc_space</c>.</summary>
+    public struct Ext4PreallocSpace;
+
+    /// <summary><c>struct ext4_rcu_ptr</c>.</summary>
+    public struct Ext4RcuPtr;
+
+    /// <summary><c>struct ext4_renament</c>.</summary>
+    public struct Ext4Renament;
+
+    /// <summary><c>struct ext4_sb_info</c>.</summary>
+    public struct Ext4SbInfo;
+
+    /// <summary><c>struct ext4_super_block</c>.</summary>
+    public struct Ext4SuperBlock;
+
+    /// <summary><c>struct ext4_system_blocks</c>.</summary>
+    public struct Ext4SystemBlocks;
+
+    /// <summary><c>struct ext4_system_zone</c>.</summary>
+    public struct Ext4SystemZone;
+
+    /// <summary><c>struct ext4_tune_sb_params</c>.</summary>
+    public struct Ext4TuneSbParams;
+
+    /// <summary><c>struct ext4_xattr_block_find</c>.</summary>
+    public struct Ext4XattrBlockFind;
+
+    /// <summary><c>struct ext4_xattr_entry</c>.</summary>
+    public struct Ext4XattrEntry;
+
+    /// <summary><c>struct ext4_xattr_header</c>.</summary>
+    public struct Ext4XattrHeader;
+
+    /// <summary><c>struct ext4_xattr_ibody_find</c>.</summary>
+    public struct Ext4XattrIbodyFind;
+
+    /// <summary><c>struct ext4_xattr_ibody_header</c>.</summary>
+    public struct Ext4XattrIbodyHeader;
+
+    /// <summary><c>struct ext4_xattr_info</c>.</summary>
+    public struct Ext4XattrInfo;
+
+    /// <summary><c>struct ext4_xattr_inode_array</c>.</summary>
+    public struct Ext4XattrInodeArray;
+
+    /// <summary><c>struct ext4_xattr_search</c>.</summary>
+    public struct Ext4XattrSearch;
+
+    /// <summary><c>struct ext_arg</c>.</summary>
+    public struct ExtArg;
+
+    /// <summary><c>struct ext_wait_queue</c>.</summary>
+    public struct ExtWaitQueue;
+
+    /// <summary><c>struct extended_perms</c>.</summary>
+    public struct ExtendedPerms;
+
+    /// <summary><c>struct extended_perms_data</c>.</summary>
+    public struct ExtendedPermsData;
+
+    /// <summary><c>struct extended_perms_decision</c>.</summary>
+    public struct ExtendedPermsDecision;
+
+    /// <summary><c>struct extent_status</c>.</summary>
+    public struct ExtentStatus;
+
+    /// <summary><c>struct external_name</c>.</summary>
+    public struct ExternalName;
+
+    /// <summary><c>struct extra_context</c>.</summary>
+    public struct ExtraContext;
+
+    /// <summary><c>struct f815xxa_data</c>.</summary>
+    public struct F815xxaData;
+
+    /// <summary><c>struct f_owner_ex</c>.</summary>
+    public struct FOwnerEx;
+
+    /// <summary><c>struct failover</c>.</summary>
+    public struct Failover;
+
+    /// <summary><c>struct failover_ops</c>.</summary>
+    public struct FailoverOps;
+
+    /// <summary><c>struct fake_dirent</c>.</summary>
+    public struct FakeDirent;
+
+    /// <summary><c>struct fan_fsid</c>.</summary>
+    public struct FanFsid;
+
+    /// <summary><c>struct fanotify_error_event</c>.</summary>
+    public struct FanotifyErrorEvent;
+
+    /// <summary><c>struct fanotify_event</c>.</summary>
+    public struct FanotifyEvent;
+
+    /// <summary><c>struct fanotify_event_info_error</c>.</summary>
+    public struct FanotifyEventInfoError;
+
+    /// <summary><c>struct fanotify_event_info_fid</c>.</summary>
+    public struct FanotifyEventInfoFid;
+
+    /// <summary><c>struct fanotify_event_info_header</c>.</summary>
+    public struct FanotifyEventInfoHeader;
+
+    /// <summary><c>struct fanotify_event_info_mnt</c>.</summary>
+    public struct FanotifyEventInfoMnt;
+
+    /// <summary><c>struct fanotify_event_info_pidfd</c>.</summary>
+    public struct FanotifyEventInfoPidfd;
+
+    /// <summary><c>struct fanotify_event_info_range</c>.</summary>
+    public struct FanotifyEventInfoRange;
+
+    /// <summary><c>struct fanotify_event_metadata</c>.</summary>
+    public struct FanotifyEventMetadata;
+
+    /// <summary><c>struct fanotify_fh</c>.</summary>
+    public struct FanotifyFh;
+
+    /// <summary><c>struct fanotify_fid_event</c>.</summary>
+    public struct FanotifyFidEvent;
+
+    /// <summary><c>struct fanotify_group_private_data</c>.</summary>
+    public struct FanotifyGroupPrivateData;
+
+    /// <summary><c>struct fanotify_info</c>.</summary>
+    public struct FanotifyInfo;
+
+    /// <summary><c>struct fanotify_mark</c>.</summary>
+    public struct FanotifyMark;
+
+    /// <summary><c>struct fanotify_mnt_event</c>.</summary>
+    public struct FanotifyMntEvent;
+
+    /// <summary><c>struct fanotify_name_event</c>.</summary>
+    public struct FanotifyNameEvent;
+
+    /// <summary><c>struct fanotify_path_event</c>.</summary>
+    public struct FanotifyPathEvent;
+
+    /// <summary><c>struct fanotify_perm_event</c>.</summary>
+    public struct FanotifyPermEvent;
+
+    /// <summary><c>struct fanotify_response</c>.</summary>
+    public struct FanotifyResponse;
+
+    /// <summary><c>struct fanotify_response_info_audit_rule</c>.</summary>
+    public struct FanotifyResponseInfoAuditRule;
+
+    /// <summary><c>struct fanotify_response_info_header</c>.</summary>
+    public struct FanotifyResponseInfoHeader;
+
+    /// <summary><c>struct fanout_args</c>.</summary>
+    public struct FanoutArgs;
+
+    /// <summary><c>struct fast_pool</c>.</summary>
+    public struct FastPool;
+
+    /// <summary><c>struct fastopen_queue</c>.</summary>
+    public struct FastopenQueue;
+
+    /// <summary><c>struct fasync_struct</c>.</summary>
+    public struct FasyncStruct;
+
+    /// <summary><c>struct fat_boot_sector</c>.</summary>
+    public struct FatBootSector;
+
+    /// <summary><c>struct fault_info</c>.</summary>
+    public struct FaultInfo;
+
+    /// <summary><c>struct faux_device</c>.</summary>
+    public struct FauxDevice;
+
+    /// <summary><c>struct faux_device_ops</c>.</summary>
+    public struct FauxDeviceOps;
+
+    /// <summary><c>struct faux_object</c>.</summary>
+    public struct FauxObject;
+
+    /// <summary><c>struct fc_log</c>.</summary>
+    public struct FcLog;
+
+    /// <summary><c>struct fd</c>.</summary>
+    public struct Fd;
+
+    /// <summary><c>struct fd_data</c>.</summary>
+    public struct FdData;
+
+    /// <summary><c>struct fd_range</c>.</summary>
+    public struct FdRange;
+
+    /// <summary><c>struct fdt_errtabent</c>.</summary>
+    public struct FdtErrtabent;
+
+    /// <summary><c>struct fdt_header</c>.</summary>
+    public struct FdtHeader;
+
+    /// <summary><c>struct fdt_node_header</c>.</summary>
+    public struct FdtNodeHeader;
+
+    /// <summary><c>struct fdt_property</c>.</summary>
+    public struct FdtProperty;
+
+    /// <summary><c>struct fdt_reserve_entry</c>.</summary>
+    public struct FdtReserveEntry;
+
+    /// <summary><c>struct fdtable</c>.</summary>
+    public struct Fdtable;
+
+    /// <summary><c>struct fetch_insn</c>.</summary>
+    public struct FetchInsn;
+
+    /// <summary><c>struct fetch_type</c>.</summary>
+    public struct FetchType;
+
+    /// <summary><c>struct ff_condition_effect</c>.</summary>
+    public struct FfConditionEffect;
+
+    /// <summary><c>struct ff_constant_effect</c>.</summary>
+    public struct FfConstantEffect;
+
+    /// <summary><c>struct ff_device</c>.</summary>
+    public struct FfDevice;
+
+    /// <summary><c>struct ff_effect</c>.</summary>
+    public struct FfEffect;
+
+    /// <summary><c>struct ff_envelope</c>.</summary>
+    public struct FfEnvelope;
+
+    /// <summary><c>struct ff_haptic_effect</c>.</summary>
+    public struct FfHapticEffect;
+
+    /// <summary><c>struct ff_periodic_effect</c>.</summary>
+    public struct FfPeriodicEffect;
+
+    /// <summary><c>struct ff_ramp_effect</c>.</summary>
+    public struct FfRampEffect;
+
+    /// <summary><c>struct ff_replay</c>.</summary>
+    public struct FfReplay;
+
+    /// <summary><c>struct ff_rumble_effect</c>.</summary>
+    public struct FfRumbleEffect;
+
+    /// <summary><c>struct ff_trigger</c>.</summary>
+    public struct FfTrigger;
+
+    /// <summary><c>struct fgraph_cpu_data</c>.</summary>
+    public struct FgraphCpuData;
+
+    /// <summary><c>struct fgraph_data</c>.</summary>
+    public struct FgraphData;
+
+    /// <summary><c>struct fgraph_ent_args</c>.</summary>
+    public struct FgraphEntArgs;
+
+    /// <summary><c>struct fgraph_ops</c>.</summary>
+    public struct FgraphOps;
+
+    /// <summary><c>struct fgraph_times</c>.</summary>
+    public struct FgraphTimes;
+
+    /// <summary><c>struct fib4_rule</c>.</summary>
+    public struct Fib4Rule;
+
+    /// <summary><c>struct fib6_cleaner</c>.</summary>
+    public struct Fib6Cleaner;
+
+    /// <summary><c>struct fib6_config</c>.</summary>
+    public struct Fib6Config;
+
+    /// <summary><c>struct fib6_dump_arg</c>.</summary>
+    public struct Fib6DumpArg;
+
+    /// <summary><c>struct fib6_entry_notifier_info</c>.</summary>
+    public struct Fib6EntryNotifierInfo;
+
+    /// <summary><c>struct fib6_gc_args</c>.</summary>
+    public struct Fib6GcArgs;
+
+    /// <summary><c>struct fib6_info</c>.</summary>
+    public struct Fib6Info;
+
+    /// <summary><c>struct fib6_nh</c>.</summary>
+    public struct Fib6Nh;
+
+    /// <summary><c>struct fib6_nh_age_excptn_arg</c>.</summary>
+    public struct Fib6NhAgeExcptnArg;
+
+    /// <summary><c>struct fib6_nh_del_cached_rt_arg</c>.</summary>
+    public struct Fib6NhDelCachedRtArg;
+
+    /// <summary><c>struct fib6_nh_dm_arg</c>.</summary>
+    public struct Fib6NhDmArg;
+
+    /// <summary><c>struct fib6_nh_exception_dump_walker</c>.</summary>
+    public struct Fib6NhExceptionDumpWalker;
+
+    /// <summary><c>struct fib6_nh_excptn_arg</c>.</summary>
+    public struct Fib6NhExcptnArg;
+
+    /// <summary><c>struct fib6_nh_frl_arg</c>.</summary>
+    public struct Fib6NhFrlArg;
+
+    /// <summary><c>struct fib6_nh_match_arg</c>.</summary>
+    public struct Fib6NhMatchArg;
+
+    /// <summary><c>struct fib6_nh_rd_arg</c>.</summary>
+    public struct Fib6NhRdArg;
+
+    /// <summary><c>struct fib6_node</c>.</summary>
+    public struct Fib6Node;
+
+    /// <summary><c>struct fib6_result</c>.</summary>
+    public struct Fib6Result;
+
+    /// <summary><c>struct fib6_rule</c>.</summary>
+    public struct Fib6Rule;
+
+    /// <summary><c>struct fib6_table</c>.</summary>
+    public struct Fib6Table;
+
+    /// <summary><c>struct fib6_walker</c>.</summary>
+    public struct Fib6Walker;
+
+    /// <summary><c>struct fib_alias</c>.</summary>
+    public struct FibAlias;
+
+    /// <summary><c>struct fib_config</c>.</summary>
+    public struct FibConfig;
+
+    /// <summary><c>struct fib_dump_filter</c>.</summary>
+    public struct FibDumpFilter;
+
+    /// <summary><c>struct fib_entry_notifier_info</c>.</summary>
+    public struct FibEntryNotifierInfo;
+
+    /// <summary><c>struct fib_info</c>.</summary>
+    public struct FibInfo;
+
+    /// <summary><c>struct fib_kuid_range</c>.</summary>
+    public struct FibKuidRange;
+
+    /// <summary><c>struct fib_lookup_arg</c>.</summary>
+    public struct FibLookupArg;
+
+    /// <summary><c>struct fib_nh</c>.</summary>
+    public struct FibNh;
+
+    /// <summary><c>struct fib_nh_common</c>.</summary>
+    public struct FibNhCommon;
+
+    /// <summary><c>struct fib_nh_exception</c>.</summary>
+    public struct FibNhException;
+
+    /// <summary><c>struct fib_nh_notifier_info</c>.</summary>
+    public struct FibNhNotifierInfo;
+
+    /// <summary><c>struct fib_notifier_info</c>.</summary>
+    public struct FibNotifierInfo;
+
+    /// <summary><c>struct fib_notifier_net</c>.</summary>
+    public struct FibNotifierNet;
+
+    /// <summary><c>struct fib_notifier_ops</c>.</summary>
+    public struct FibNotifierOps;
+
+    /// <summary><c>struct fib_prop</c>.</summary>
+    public struct FibProp;
+
+    /// <summary><c>struct fib_result</c>.</summary>
+    public struct FibResult;
+
+    /// <summary><c>struct fib_result_nl</c>.</summary>
+    public struct FibResultNl;
+
+    /// <summary><c>struct fib_route_iter</c>.</summary>
+    public struct FibRouteIter;
+
+    /// <summary><c>struct fib_rt_info</c>.</summary>
+    public struct FibRtInfo;
+
+    /// <summary><c>struct fib_rule</c>.</summary>
+    public struct FibRule;
+
+    /// <summary><c>struct fib_rule_hdr</c>.</summary>
+    public struct FibRuleHdr;
+
+    /// <summary><c>struct fib_rule_notifier_info</c>.</summary>
+    public struct FibRuleNotifierInfo;
+
+    /// <summary><c>struct fib_rule_port_range</c>.</summary>
+    public struct FibRulePortRange;
+
+    /// <summary><c>struct fib_rule_uid_range</c>.</summary>
+    public struct FibRuleUidRange;
+
+    /// <summary><c>struct fib_rules_ops</c>.</summary>
+    public struct FibRulesOps;
+
+    /// <summary><c>struct fib_table</c>.</summary>
+    public struct FibTable;
+
+    /// <summary><c>struct fib_trie_iter</c>.</summary>
+    public struct FibTrieIter;
+
+    /// <summary><c>struct fid</c>.</summary>
+    public struct Fid;
+
+    /// <summary><c>struct field_t</c>.</summary>
+    public struct FieldT;
+
+    /// <summary><c>struct fiemap</c>.</summary>
+    public struct Fiemap;
+
+    /// <summary><c>struct fiemap_extent</c>.</summary>
+    public struct FiemapExtent;
+
+    /// <summary><c>struct fiemap_extent_info</c>.</summary>
+    public struct FiemapExtentInfo;
+
+    /// <summary><c>struct file</c>.</summary>
+    public struct File;
+
+    /// <summary><c>struct file__safe_trusted</c>.</summary>
+    public struct FileSafeTrusted;
+
+    /// <summary><c>struct file_attr</c>.</summary>
+    public struct FileAttr;
+
+    /// <summary><c>struct file_clone_range</c>.</summary>
+    public struct FileCloneRange;
+
+    /// <summary><c>struct file_dedupe_range</c>.</summary>
+    public struct FileDedupeRange;
+
+    /// <summary><c>struct file_dedupe_range_info</c>.</summary>
+    public struct FileDedupeRangeInfo;
+
+    /// <summary><c>struct file_handle</c>.</summary>
+    public struct FileHandle;
+
+    /// <summary><c>struct file_kattr</c>.</summary>
+    public struct FileKattr;
+
+    /// <summary><c>struct file_lease</c>.</summary>
+    public struct FileLease;
+
+    /// <summary><c>struct file_lock</c>.</summary>
+    public struct FileLock;
+
+    /// <summary><c>struct file_lock_context</c>.</summary>
+    public struct FileLockContext;
+
+    /// <summary><c>struct file_lock_core</c>.</summary>
+    public struct FileLockCore;
+
+    /// <summary><c>struct file_lock_list_struct</c>.</summary>
+    public struct FileLockListStruct;
+
+    /// <summary><c>struct file_lock_operations</c>.</summary>
+    public struct FileLockOperations;
+
+    /// <summary><c>struct file_operations</c>.</summary>
+    public struct FileOperations;
+
+    /// <summary><c>struct file_ra_state</c>.</summary>
+    public struct FileRaState;
+
+    /// <summary><c>struct file_range</c>.</summary>
+    public struct FileRange;
+
+    /// <summary><c>struct file_region</c>.</summary>
+    public struct FileRegion;
+
+    /// <summary><c>struct file_security_struct</c>.</summary>
+    public struct FileSecurityStruct;
+
+    /// <summary><c>struct file_system_type</c>.</summary>
+    public struct FileSystemType;
+
+    /// <summary><c>struct filename</c>.</summary>
+    public struct Filename;
+
+    /// <summary><c>struct filename_trans_datum</c>.</summary>
+    public struct FilenameTransDatum;
+
+    /// <summary><c>struct filename_trans_key</c>.</summary>
+    public struct FilenameTransKey;
+
+    /// <summary><c>struct files_stat_struct</c>.</summary>
+    public struct FilesStatStruct;
 
     /// <summary><c>struct files_struct</c>.</summary>
     public struct FilesStruct;
 
+    /// <summary><c>struct filter_head</c>.</summary>
+    public struct FilterHead;
+
+    /// <summary><c>struct filter_list</c>.</summary>
+    public struct FilterList;
+
+    /// <summary><c>struct filter_parse_error</c>.</summary>
+    public struct FilterParseError;
+
+    /// <summary><c>struct filter_pred</c>.</summary>
+    public struct FilterPred;
+
+    /// <summary><c>struct find_child_walk_data</c>.</summary>
+    public struct FindChildWalkData;
+
+    /// <summary><c>struct finfo</c>.</summary>
+    public struct Finfo;
+
+    /// <summary><c>struct firmware</c>.</summary>
+    public struct Firmware;
+
+    /// <summary><c>struct firmware_cache</c>.</summary>
+    public struct FirmwareCache;
+
+    /// <summary><c>struct firmware_work</c>.</summary>
+    public struct FirmwareWork;
+
+    /// <summary><c>struct flex_groups</c>.</summary>
+    public struct FlexGroups;
+
+    /// <summary><c>struct flock</c>.</summary>
+    public struct Flock;
+
+    /// <summary><c>struct flock64</c>.</summary>
+    public struct Flock64;
+
+    /// <summary><c>struct flow_action</c>.</summary>
+    public struct FlowAction;
+
+    /// <summary><c>struct flow_action_cookie</c>.</summary>
+    public struct FlowActionCookie;
+
+    /// <summary><c>struct flow_action_entry</c>.</summary>
+    public struct FlowActionEntry;
+
+    /// <summary><c>struct flow_block</c>.</summary>
+    public struct FlowBlock;
+
+    /// <summary><c>struct flow_block_cb</c>.</summary>
+    public struct FlowBlockCb;
+
+    /// <summary><c>struct flow_block_indr</c>.</summary>
+    public struct FlowBlockIndr;
+
+    /// <summary><c>struct flow_block_offload</c>.</summary>
+    public struct FlowBlockOffload;
+
+    /// <summary><c>struct flow_cls_common_offload</c>.</summary>
+    public struct FlowClsCommonOffload;
+
+    /// <summary><c>struct flow_cls_offload</c>.</summary>
+    public struct FlowClsOffload;
+
+    /// <summary><c>struct flow_dissector</c>.</summary>
+    public struct FlowDissector;
+
+    /// <summary><c>struct flow_dissector_key</c>.</summary>
+    public struct FlowDissectorKey;
+
+    /// <summary><c>struct flow_dissector_key_addrs</c>.</summary>
+    public struct FlowDissectorKeyAddrs;
+
+    /// <summary><c>struct flow_dissector_key_arp</c>.</summary>
+    public struct FlowDissectorKeyArp;
+
+    /// <summary><c>struct flow_dissector_key_basic</c>.</summary>
+    public struct FlowDissectorKeyBasic;
+
+    /// <summary><c>struct flow_dissector_key_cfm</c>.</summary>
+    public struct FlowDissectorKeyCfm;
+
+    /// <summary><c>struct flow_dissector_key_control</c>.</summary>
+    public struct FlowDissectorKeyControl;
+
+    /// <summary><c>struct flow_dissector_key_ct</c>.</summary>
+    public struct FlowDissectorKeyCt;
+
+    /// <summary><c>struct flow_dissector_key_enc_opts</c>.</summary>
+    public struct FlowDissectorKeyEncOpts;
+
+    /// <summary><c>struct flow_dissector_key_eth_addrs</c>.</summary>
+    public struct FlowDissectorKeyEthAddrs;
+
+    /// <summary><c>struct flow_dissector_key_hash</c>.</summary>
+    public struct FlowDissectorKeyHash;
+
+    /// <summary><c>struct flow_dissector_key_icmp</c>.</summary>
+    public struct FlowDissectorKeyIcmp;
+
+    /// <summary><c>struct flow_dissector_key_ip</c>.</summary>
+    public struct FlowDissectorKeyIp;
+
+    /// <summary><c>struct flow_dissector_key_ipsec</c>.</summary>
+    public struct FlowDissectorKeyIpsec;
+
+    /// <summary><c>struct flow_dissector_key_ipv4_addrs</c>.</summary>
+    public struct FlowDissectorKeyIpv4Addrs;
+
+    /// <summary><c>struct flow_dissector_key_ipv6_addrs</c>.</summary>
+    public struct FlowDissectorKeyIpv6Addrs;
+
+    /// <summary><c>struct flow_dissector_key_keyid</c>.</summary>
+    public struct FlowDissectorKeyKeyid;
+
+    /// <summary><c>struct flow_dissector_key_l2tpv3</c>.</summary>
+    public struct FlowDissectorKeyL2tpv3;
+
+    /// <summary><c>struct flow_dissector_key_meta</c>.</summary>
+    public struct FlowDissectorKeyMeta;
+
+    /// <summary><c>struct flow_dissector_key_mpls</c>.</summary>
+    public struct FlowDissectorKeyMpls;
+
+    /// <summary><c>struct flow_dissector_key_num_of_vlans</c>.</summary>
+    public struct FlowDissectorKeyNumOfVlans;
+
+    /// <summary><c>struct flow_dissector_key_ports</c>.</summary>
+    public struct FlowDissectorKeyPorts;
+
+    /// <summary><c>struct flow_dissector_key_ports_range</c>.</summary>
+    public struct FlowDissectorKeyPortsRange;
+
+    /// <summary><c>struct flow_dissector_key_pppoe</c>.</summary>
+    public struct FlowDissectorKeyPppoe;
+
+    /// <summary><c>struct flow_dissector_key_tags</c>.</summary>
+    public struct FlowDissectorKeyTags;
+
+    /// <summary><c>struct flow_dissector_key_tcp</c>.</summary>
+    public struct FlowDissectorKeyTcp;
+
+    /// <summary><c>struct flow_dissector_key_tipc</c>.</summary>
+    public struct FlowDissectorKeyTipc;
+
+    /// <summary><c>struct flow_dissector_key_vlan</c>.</summary>
+    public struct FlowDissectorKeyVlan;
+
+    /// <summary><c>struct flow_dissector_mpls_lse</c>.</summary>
+    public struct FlowDissectorMplsLse;
+
+    /// <summary><c>struct flow_indir_dev_info</c>.</summary>
+    public struct FlowIndirDevInfo;
+
+    /// <summary><c>struct flow_indr_dev</c>.</summary>
+    public struct FlowIndrDev;
+
+    /// <summary><c>struct flow_keys</c>.</summary>
+    public struct FlowKeys;
+
+    /// <summary><c>struct flow_keys_basic</c>.</summary>
+    public struct FlowKeysBasic;
+
+    /// <summary><c>struct flow_keys_digest</c>.</summary>
+    public struct FlowKeysDigest;
+
+    /// <summary><c>struct flow_match</c>.</summary>
+    public struct FlowMatch;
+
+    /// <summary><c>struct flow_match_arp</c>.</summary>
+    public struct FlowMatchArp;
+
+    /// <summary><c>struct flow_match_basic</c>.</summary>
+    public struct FlowMatchBasic;
+
+    /// <summary><c>struct flow_match_control</c>.</summary>
+    public struct FlowMatchControl;
+
+    /// <summary><c>struct flow_match_ct</c>.</summary>
+    public struct FlowMatchCt;
+
+    /// <summary><c>struct flow_match_enc_keyid</c>.</summary>
+    public struct FlowMatchEncKeyid;
+
+    /// <summary><c>struct flow_match_enc_opts</c>.</summary>
+    public struct FlowMatchEncOpts;
+
+    /// <summary><c>struct flow_match_eth_addrs</c>.</summary>
+    public struct FlowMatchEthAddrs;
+
+    /// <summary><c>struct flow_match_icmp</c>.</summary>
+    public struct FlowMatchIcmp;
+
+    /// <summary><c>struct flow_match_ip</c>.</summary>
+    public struct FlowMatchIp;
+
+    /// <summary><c>struct flow_match_ipsec</c>.</summary>
+    public struct FlowMatchIpsec;
+
+    /// <summary><c>struct flow_match_ipv4_addrs</c>.</summary>
+    public struct FlowMatchIpv4Addrs;
+
+    /// <summary><c>struct flow_match_ipv6_addrs</c>.</summary>
+    public struct FlowMatchIpv6Addrs;
+
+    /// <summary><c>struct flow_match_l2tpv3</c>.</summary>
+    public struct FlowMatchL2tpv3;
+
+    /// <summary><c>struct flow_match_meta</c>.</summary>
+    public struct FlowMatchMeta;
+
+    /// <summary><c>struct flow_match_mpls</c>.</summary>
+    public struct FlowMatchMpls;
+
+    /// <summary><c>struct flow_match_ports</c>.</summary>
+    public struct FlowMatchPorts;
+
+    /// <summary><c>struct flow_match_ports_range</c>.</summary>
+    public struct FlowMatchPortsRange;
+
+    /// <summary><c>struct flow_match_pppoe</c>.</summary>
+    public struct FlowMatchPppoe;
+
+    /// <summary><c>struct flow_match_tcp</c>.</summary>
+    public struct FlowMatchTcp;
+
+    /// <summary><c>struct flow_match_vlan</c>.</summary>
+    public struct FlowMatchVlan;
+
+    /// <summary><c>struct flow_offload</c>.</summary>
+    public struct FlowOffload;
+
+    /// <summary><c>struct flow_offload_action</c>.</summary>
+    public struct FlowOffloadAction;
+
+    /// <summary><c>struct flow_offload_tuple</c>.</summary>
+    public struct FlowOffloadTuple;
+
+    /// <summary><c>struct flow_offload_tuple_rhash</c>.</summary>
+    public struct FlowOffloadTupleRhash;
+
+    /// <summary><c>struct flow_rule</c>.</summary>
+    public struct FlowRule;
+
+    /// <summary><c>struct flow_stats</c>.</summary>
+    public struct FlowStats;
+
+    /// <summary><c>struct flowi</c>.</summary>
+    public struct Flowi;
+
+    /// <summary><c>struct flowi4</c>.</summary>
+    public struct Flowi4;
+
+    /// <summary><c>struct flowi6</c>.</summary>
+    public struct Flowi6;
+
+    /// <summary><c>struct flowi_common</c>.</summary>
+    public struct FlowiCommon;
+
+    /// <summary><c>struct flowi_tunnel</c>.</summary>
+    public struct FlowiTunnel;
+
+    /// <summary><c>union flowi_uli</c>.</summary>
+    public struct FlowiUli;
+
+    /// <summary><c>struct flush_backlogs</c>.</summary>
+    public struct FlushBacklogs;
+
+    /// <summary><c>struct flush_busy_ctx_data</c>.</summary>
+    public struct FlushBusyCtxData;
+
+    /// <summary><c>struct fmeter</c>.</summary>
+    public struct Fmeter;
+
+    /// <summary><c>struct fmt</c>.</summary>
+    public struct Fmt;
+
+    /// <summary><c>struct fname</c>.</summary>
+    public struct Fname;
+
+    /// <summary><c>struct fnhe_hash_bucket</c>.</summary>
+    public struct FnheHashBucket;
+
+    /// <summary><c>struct folio</c>.</summary>
+    public struct Folio;
+
+    /// <summary><c>struct folio_batch</c>.</summary>
+    public struct FolioBatch;
+
+    /// <summary><c>struct folio_iter</c>.</summary>
+    public struct FolioIter;
+
+    /// <summary><c>struct folio_queue</c>.</summary>
+    public struct FolioQueue;
+
+    /// <summary><c>struct folio_referenced_arg</c>.</summary>
+    public struct FolioReferencedArg;
+
+    /// <summary><c>struct folio_walk</c>.</summary>
+    public struct FolioWalk;
+
+    /// <summary><c>struct follow_pfnmap_args</c>.</summary>
+    public struct FollowPfnmapArgs;
+
+    /// <summary><c>struct font_data</c>.</summary>
+    public struct FontData;
+
+    /// <summary><c>struct font_desc</c>.</summary>
+    public struct FontDesc;
+
+    /// <summary><c>struct for_each_memory_block_cb_data</c>.</summary>
+    public struct ForEachMemoryBlockCbData;
+
+    /// <summary><c>struct format_state</c>.</summary>
+    public struct FormatState;
+
+    /// <summary><c>struct fown_struct</c>.</summary>
+    public struct FownStruct;
+
+    /// <summary><c>struct fpmr_context</c>.</summary>
+    public struct FpmrContext;
+
+    /// <summary><c>struct fprop_global</c>.</summary>
+    public struct FpropGlobal;
+
+    /// <summary><c>struct fprop_local_percpu</c>.</summary>
+    public struct FpropLocalPercpu;
+
+    /// <summary><c>struct fpsimd_context</c>.</summary>
+    public struct FpsimdContext;
+
+    /// <summary><c>struct fq_codel_flow</c>.</summary>
+    public struct FqCodelFlow;
+
+    /// <summary><c>struct fq_codel_sched_data</c>.</summary>
+    public struct FqCodelSchedData;
+
+    /// <summary><c>struct fq_flow</c>.</summary>
+    public struct FqFlow;
+
+    /// <summary><c>struct fq_flow_head</c>.</summary>
+    public struct FqFlowHead;
+
+    /// <summary><c>struct fq_perband_flows</c>.</summary>
+    public struct FqPerbandFlows;
+
+    /// <summary><c>struct fq_sched_data</c>.</summary>
+    public struct FqSchedData;
+
+    /// <summary><c>struct fq_skb_cb</c>.</summary>
+    public struct FqSkbCb;
+
+    /// <summary><c>struct fqdir</c>.</summary>
+    public struct Fqdir;
+
+    /// <summary><c>struct frag_hdr</c>.</summary>
+    public struct FragHdr;
+
+    /// <summary><c>struct frag_queue</c>.</summary>
+    public struct FragQueue;
+
+    /// <summary><c>struct frag_v4_compare_key</c>.</summary>
+    public struct FragV4CompareKey;
+
+    /// <summary><c>struct frag_v6_compare_key</c>.</summary>
+    public struct FragV6CompareKey;
+
+    /// <summary><c>struct frame_record</c>.</summary>
+    public struct FrameRecord;
+
+    /// <summary><c>struct frame_record_meta</c>.</summary>
+    public struct FrameRecordMeta;
+
+    /// <summary><c>struct frame_tail</c>.</summary>
+    public struct FrameTail;
+
+    /// <summary><c>struct freader</c>.</summary>
+    public struct Freader;
+
+    /// <summary><c>struct free_area</c>.</summary>
+    public struct FreeArea;
+
+    /// <summary><c>struct free_entry</c>.</summary>
+    public struct FreeEntry;
+
+    /// <summary><c>struct freezer</c>.</summary>
+    public struct Freezer;
+
+    /// <summary><c>struct fregs_offset</c>.</summary>
+    public struct FregsOffset;
+
+    /// <summary><c>struct freq_attr</c>.</summary>
+    public struct FreqAttr;
+
+    /// <summary><c>struct freq_constraints</c>.</summary>
+    public struct FreqConstraints;
+
+    /// <summary><c>struct freq_qos_request</c>.</summary>
+    public struct FreqQosRequest;
+
+    /// <summary><c>struct fs_context</c>.</summary>
+    public struct FsContext;
+
+    /// <summary><c>struct fs_context_operations</c>.</summary>
+    public struct FsContextOperations;
+
+    /// <summary><c>struct fs_error_report</c>.</summary>
+    public struct FsErrorReport;
+
+    /// <summary><c>struct fs_parameter</c>.</summary>
+    public struct FsParameter;
+
+    /// <summary><c>struct fs_parameter_spec</c>.</summary>
+    public struct FsParameterSpec;
+
+    /// <summary><c>struct fs_parse_result</c>.</summary>
+    public struct FsParseResult;
+
+    /// <summary><c>struct fs_pin</c>.</summary>
+    public struct FsPin;
+
     /// <summary><c>struct fs_struct</c>.</summary>
     public struct FsStruct;
+
+    /// <summary><c>struct fs_sysfs_path</c>.</summary>
+    public struct FsSysfsPath;
+
+    /// <summary><c>struct fscache_cache</c>.</summary>
+    public struct FscacheCache;
+
+    /// <summary><c>struct fscache_cache_ops</c>.</summary>
+    public struct FscacheCacheOps;
+
+    /// <summary><c>struct fscache_cookie</c>.</summary>
+    public struct FscacheCookie;
+
+    /// <summary><c>struct fscache_volume</c>.</summary>
+    public struct FscacheVolume;
+
+    /// <summary><c>struct fscrypt_dummy_policy</c>.</summary>
+    public struct FscryptDummyPolicy;
+
+    /// <summary><c>struct fscrypt_name</c>.</summary>
+    public struct FscryptName;
+
+    /// <summary><c>struct fscrypt_str</c>.</summary>
+    public struct FscryptStr;
+
+    /// <summary><c>struct fsl8250_data</c>.</summary>
+    public struct Fsl8250Data;
+
+    /// <summary><c>struct fsl_mc_device</c>.</summary>
+    public struct FslMcDevice;
+
+    /// <summary><c>struct fsl_mc_device_irq</c>.</summary>
+    public struct FslMcDeviceIrq;
+
+    /// <summary><c>struct fsl_mc_io</c>.</summary>
+    public struct FslMcIo;
+
+    /// <summary><c>struct fsl_mc_obj_desc</c>.</summary>
+    public struct FslMcObjDesc;
+
+    /// <summary><c>struct fsl_mc_resource</c>.</summary>
+    public struct FslMcResource;
+
+    /// <summary><c>struct fsmap</c>.</summary>
+    public struct Fsmap;
+
+    /// <summary><c>struct fsmap_head</c>.</summary>
+    public struct FsmapHead;
+
+    /// <summary><c>struct fsnotify_event</c>.</summary>
+    public struct FsnotifyEvent;
+
+    /// <summary><c>struct fsnotify_group</c>.</summary>
+    public struct FsnotifyGroup;
+
+    /// <summary><c>struct fsnotify_iter_info</c>.</summary>
+    public struct FsnotifyIterInfo;
+
+    /// <summary><c>struct fsnotify_mark</c>.</summary>
+    public struct FsnotifyMark;
+
+    /// <summary><c>struct fsnotify_mark_connector</c>.</summary>
+    public struct FsnotifyMarkConnector;
+
+    /// <summary><c>struct fsnotify_mnt</c>.</summary>
+    public struct FsnotifyMnt;
+
+    /// <summary><c>struct fsnotify_ops</c>.</summary>
+    public struct FsnotifyOps;
+
+    /// <summary><c>struct fsnotify_sb_info</c>.</summary>
+    public struct FsnotifySbInfo;
+
+    /// <summary><c>struct fstrim_range</c>.</summary>
+    public struct FstrimRange;
+
+    /// <summary><c>struct fsuuid</c>.</summary>
+    public struct Fsuuid;
+
+    /// <summary><c>struct fsuuid2</c>.</summary>
+    public struct Fsuuid2;
+
+    /// <summary><c>struct fsverity_digest</c>.</summary>
+    public struct FsverityDigest;
+
+    /// <summary><c>struct fsverity_enable_arg</c>.</summary>
+    public struct FsverityEnableArg;
+
+    /// <summary><c>struct fsxattr</c>.</summary>
+    public struct Fsxattr;
+
+    /// <summary><c>struct fsync_iocb</c>.</summary>
+    public struct FsyncIocb;
+
+    /// <summary><c>struct ftp_search</c>.</summary>
+    public struct FtpSearch;
+
+    /// <summary><c>struct ftr_set_desc</c>.</summary>
+    public struct FtrSetDesc;
+
+    /// <summary><c>struct ftrace_buffer_info</c>.</summary>
+    public struct FtraceBufferInfo;
+
+    /// <summary><c>struct ftrace_entry</c>.</summary>
+    public struct FtraceEntry;
+
+    /// <summary><c>struct ftrace_event_field</c>.</summary>
+    public struct FtraceEventField;
+
+    /// <summary><c>struct ftrace_func_command</c>.</summary>
+    public struct FtraceFuncCommand;
+
+    /// <summary><c>struct ftrace_func_entry</c>.</summary>
+    public struct FtraceFuncEntry;
+
+    /// <summary><c>struct ftrace_func_map</c>.</summary>
+    public struct FtraceFuncMap;
+
+    /// <summary><c>struct ftrace_func_mapper</c>.</summary>
+    public struct FtraceFuncMapper;
+
+    /// <summary><c>struct ftrace_func_probe</c>.</summary>
+    public struct FtraceFuncProbe;
+
+    /// <summary><c>struct ftrace_glob</c>.</summary>
+    public struct FtraceGlob;
+
+    /// <summary><c>struct ftrace_graph_data</c>.</summary>
+    public struct FtraceGraphData;
+
+    /// <summary><c>struct ftrace_graph_ent</c>.</summary>
+    public struct FtraceGraphEnt;
+
+    /// <summary><c>struct ftrace_graph_ent_entry</c>.</summary>
+    public struct FtraceGraphEntEntry;
+
+    /// <summary><c>struct ftrace_graph_ret</c>.</summary>
+    public struct FtraceGraphRet;
+
+    /// <summary><c>struct ftrace_graph_ret_entry</c>.</summary>
+    public struct FtraceGraphRetEntry;
+
+    /// <summary><c>struct ftrace_hash</c>.</summary>
+    public struct FtraceHash;
+
+    /// <summary><c>struct ftrace_init_func</c>.</summary>
+    public struct FtraceInitFunc;
+
+    /// <summary><c>struct ftrace_iterator</c>.</summary>
+    public struct FtraceIterator;
+
+    /// <summary><c>struct ftrace_mod_load</c>.</summary>
+    public struct FtraceModLoad;
+
+    /// <summary><c>struct ftrace_mod_map</c>.</summary>
+    public struct FtraceModMap;
+
+    /// <summary><c>struct ftrace_ops</c>.</summary>
+    public struct FtraceOps;
+
+    /// <summary><c>struct ftrace_ops_hash</c>.</summary>
+    public struct FtraceOpsHash;
+
+    /// <summary><c>struct ftrace_page</c>.</summary>
+    public struct FtracePage;
+
+    /// <summary><c>struct ftrace_probe_ops</c>.</summary>
+    public struct FtraceProbeOps;
+
+    /// <summary><c>struct ftrace_rec_iter</c>.</summary>
+    public struct FtraceRecIter;
+
+    /// <summary><c>struct ftrace_regs</c>.</summary>
+    public struct FtraceRegs;
+
+    /// <summary><c>struct ftrace_ret_stack</c>.</summary>
+    public struct FtraceRetStack;
+
+    /// <summary><c>struct ftrace_stack</c>.</summary>
+    public struct FtraceStack;
+
+    /// <summary><c>struct ftrace_stacks</c>.</summary>
+    public struct FtraceStacks;
+
+    /// <summary><c>struct func_instance</c>.</summary>
+    public struct FuncInstance;
+
+    /// <summary><c>struct func_repeats_entry</c>.</summary>
+    public struct FuncRepeatsEntry;
+
+    /// <summary><c>struct function_filter_data</c>.</summary>
+    public struct FunctionFilterData;
+
+    /// <summary><c>struct fuse_access_in</c>.</summary>
+    public struct FuseAccessIn;
+
+    /// <summary><c>struct fuse_arg</c>.</summary>
+    public struct FuseArg;
+
+    /// <summary><c>struct fuse_args</c>.</summary>
+    public struct FuseArgs;
+
+    /// <summary><c>struct fuse_args_pages</c>.</summary>
+    public struct FuseArgsPages;
+
+    /// <summary><c>struct fuse_attr</c>.</summary>
+    public struct FuseAttr;
+
+    /// <summary><c>struct fuse_attr_out</c>.</summary>
+    public struct FuseAttrOut;
+
+    /// <summary><c>struct fuse_backing</c>.</summary>
+    public struct FuseBacking;
+
+    /// <summary><c>struct fuse_backing_map</c>.</summary>
+    public struct FuseBackingMap;
+
+    /// <summary><c>struct fuse_batch_forget_in</c>.</summary>
+    public struct FuseBatchForgetIn;
+
+    /// <summary><c>struct fuse_bmap_in</c>.</summary>
+    public struct FuseBmapIn;
+
+    /// <summary><c>struct fuse_bmap_out</c>.</summary>
+    public struct FuseBmapOut;
+
+    /// <summary><c>struct fuse_conn</c>.</summary>
+    public struct FuseConn;
+
+    /// <summary><c>struct fuse_conn_dax</c>.</summary>
+    public struct FuseConnDax;
+
+    /// <summary><c>struct fuse_copy_file_range_in</c>.</summary>
+    public struct FuseCopyFileRangeIn;
+
+    /// <summary><c>struct fuse_copy_file_range_out</c>.</summary>
+    public struct FuseCopyFileRangeOut;
+
+    /// <summary><c>struct fuse_copy_state</c>.</summary>
+    public struct FuseCopyState;
+
+    /// <summary><c>struct fuse_create_in</c>.</summary>
+    public struct FuseCreateIn;
+
+    /// <summary><c>struct fuse_dax_mapping</c>.</summary>
+    public struct FuseDaxMapping;
+
+    /// <summary><c>struct fuse_dev</c>.</summary>
+    public struct FuseDev;
+
+    /// <summary><c>struct fuse_dirent</c>.</summary>
+    public struct FuseDirent;
+
+    /// <summary><c>struct fuse_direntplus</c>.</summary>
+    public struct FuseDirentplus;
+
+    /// <summary><c>struct fuse_entry_out</c>.</summary>
+    public struct FuseEntryOut;
+
+    /// <summary><c>struct fuse_ext_header</c>.</summary>
+    public struct FuseExtHeader;
+
+    /// <summary><c>struct fuse_fallocate_in</c>.</summary>
+    public struct FuseFallocateIn;
+
+    /// <summary><c>struct fuse_file</c>.</summary>
+    public struct FuseFile;
+
+    /// <summary><c>union fuse_file_args</c>.</summary>
+    public struct FuseFileArgs;
+
+    /// <summary><c>struct fuse_file_lock</c>.</summary>
+    public struct FuseFileLock;
+
+    /// <summary><c>struct fuse_fill_wb_data</c>.</summary>
+    public struct FuseFillWbData;
+
+    /// <summary><c>struct fuse_flush_in</c>.</summary>
+    public struct FuseFlushIn;
+
+    /// <summary><c>struct fuse_folio_desc</c>.</summary>
+    public struct FuseFolioDesc;
+
+    /// <summary><c>struct fuse_forget_in</c>.</summary>
+    public struct FuseForgetIn;
+
+    /// <summary><c>struct fuse_forget_link</c>.</summary>
+    public struct FuseForgetLink;
+
+    /// <summary><c>struct fuse_forget_one</c>.</summary>
+    public struct FuseForgetOne;
+
+    /// <summary><c>struct fuse_fs_context</c>.</summary>
+    public struct FuseFsContext;
+
+    /// <summary><c>struct fuse_fsync_in</c>.</summary>
+    public struct FuseFsyncIn;
+
+    /// <summary><c>struct fuse_getattr_in</c>.</summary>
+    public struct FuseGetattrIn;
+
+    /// <summary><c>struct fuse_getxattr_in</c>.</summary>
+    public struct FuseGetxattrIn;
+
+    /// <summary><c>struct fuse_getxattr_out</c>.</summary>
+    public struct FuseGetxattrOut;
+
+    /// <summary><c>struct fuse_in_arg</c>.</summary>
+    public struct FuseInArg;
+
+    /// <summary><c>struct fuse_in_header</c>.</summary>
+    public struct FuseInHeader;
+
+    /// <summary><c>struct fuse_init_args</c>.</summary>
+    public struct FuseInitArgs;
+
+    /// <summary><c>struct fuse_init_in</c>.</summary>
+    public struct FuseInitIn;
+
+    /// <summary><c>struct fuse_init_out</c>.</summary>
+    public struct FuseInitOut;
+
+    /// <summary><c>struct fuse_inode</c>.</summary>
+    public struct FuseInode;
+
+    /// <summary><c>struct fuse_inode_dax</c>.</summary>
+    public struct FuseInodeDax;
+
+    /// <summary><c>struct fuse_inode_handle</c>.</summary>
+    public struct FuseInodeHandle;
+
+    /// <summary><c>struct fuse_interrupt_in</c>.</summary>
+    public struct FuseInterruptIn;
+
+    /// <summary><c>struct fuse_io_args</c>.</summary>
+    public struct FuseIoArgs;
+
+    /// <summary><c>struct fuse_io_priv</c>.</summary>
+    public struct FuseIoPriv;
+
+    /// <summary><c>struct fuse_ioctl_in</c>.</summary>
+    public struct FuseIoctlIn;
+
+    /// <summary><c>struct fuse_ioctl_iovec</c>.</summary>
+    public struct FuseIoctlIovec;
+
+    /// <summary><c>struct fuse_ioctl_out</c>.</summary>
+    public struct FuseIoctlOut;
+
+    /// <summary><c>struct fuse_iqueue</c>.</summary>
+    public struct FuseIqueue;
+
+    /// <summary><c>struct fuse_iqueue_ops</c>.</summary>
+    public struct FuseIqueueOps;
+
+    /// <summary><c>struct fuse_kstatfs</c>.</summary>
+    public struct FuseKstatfs;
+
+    /// <summary><c>struct fuse_link_in</c>.</summary>
+    public struct FuseLinkIn;
+
+    /// <summary><c>struct fuse_lk_in</c>.</summary>
+    public struct FuseLkIn;
+
+    /// <summary><c>struct fuse_lk_out</c>.</summary>
+    public struct FuseLkOut;
+
+    /// <summary><c>struct fuse_lseek_in</c>.</summary>
+    public struct FuseLseekIn;
+
+    /// <summary><c>struct fuse_lseek_out</c>.</summary>
+    public struct FuseLseekOut;
+
+    /// <summary><c>struct fuse_mkdir_in</c>.</summary>
+    public struct FuseMkdirIn;
+
+    /// <summary><c>struct fuse_mknod_in</c>.</summary>
+    public struct FuseMknodIn;
+
+    /// <summary><c>struct fuse_mount</c>.</summary>
+    public struct FuseMount;
+
+    /// <summary><c>struct fuse_notify_delete_out</c>.</summary>
+    public struct FuseNotifyDeleteOut;
+
+    /// <summary><c>struct fuse_notify_inval_entry_out</c>.</summary>
+    public struct FuseNotifyInvalEntryOut;
+
+    /// <summary><c>struct fuse_notify_inval_inode_out</c>.</summary>
+    public struct FuseNotifyInvalInodeOut;
+
+    /// <summary><c>struct fuse_notify_poll_wakeup_out</c>.</summary>
+    public struct FuseNotifyPollWakeupOut;
+
+    /// <summary><c>struct fuse_notify_prune_out</c>.</summary>
+    public struct FuseNotifyPruneOut;
+
+    /// <summary><c>struct fuse_notify_retrieve_in</c>.</summary>
+    public struct FuseNotifyRetrieveIn;
+
+    /// <summary><c>struct fuse_notify_retrieve_out</c>.</summary>
+    public struct FuseNotifyRetrieveOut;
+
+    /// <summary><c>struct fuse_notify_store_out</c>.</summary>
+    public struct FuseNotifyStoreOut;
+
+    /// <summary><c>struct fuse_open_in</c>.</summary>
+    public struct FuseOpenIn;
+
+    /// <summary><c>struct fuse_open_out</c>.</summary>
+    public struct FuseOpenOut;
+
+    /// <summary><c>struct fuse_out_header</c>.</summary>
+    public struct FuseOutHeader;
+
+    /// <summary><c>struct fuse_poll_in</c>.</summary>
+    public struct FusePollIn;
+
+    /// <summary><c>struct fuse_poll_out</c>.</summary>
+    public struct FusePollOut;
+
+    /// <summary><c>struct fuse_pqueue</c>.</summary>
+    public struct FusePqueue;
+
+    /// <summary><c>struct fuse_read_in</c>.</summary>
+    public struct FuseReadIn;
+
+    /// <summary><c>struct fuse_release_args</c>.</summary>
+    public struct FuseReleaseArgs;
+
+    /// <summary><c>struct fuse_release_in</c>.</summary>
+    public struct FuseReleaseIn;
+
+    /// <summary><c>struct fuse_removemapping_in</c>.</summary>
+    public struct FuseRemovemappingIn;
+
+    /// <summary><c>struct fuse_removemapping_one</c>.</summary>
+    public struct FuseRemovemappingOne;
+
+    /// <summary><c>struct fuse_rename2_in</c>.</summary>
+    public struct FuseRename2In;
+
+    /// <summary><c>struct fuse_req</c>.</summary>
+    public struct FuseReq;
+
+    /// <summary><c>struct fuse_retrieve_args</c>.</summary>
+    public struct FuseRetrieveArgs;
+
+    /// <summary><c>struct fuse_secctx</c>.</summary>
+    public struct FuseSecctx;
+
+    /// <summary><c>struct fuse_secctx_header</c>.</summary>
+    public struct FuseSecctxHeader;
+
+    /// <summary><c>struct fuse_setattr_in</c>.</summary>
+    public struct FuseSetattrIn;
+
+    /// <summary><c>struct fuse_setupmapping_in</c>.</summary>
+    public struct FuseSetupmappingIn;
+
+    /// <summary><c>struct fuse_setxattr_in</c>.</summary>
+    public struct FuseSetxattrIn;
+
+    /// <summary><c>struct fuse_statfs_out</c>.</summary>
+    public struct FuseStatfsOut;
+
+    /// <summary><c>struct fuse_statx</c>.</summary>
+    public struct FuseStatx;
+
+    /// <summary><c>struct fuse_statx_in</c>.</summary>
+    public struct FuseStatxIn;
+
+    /// <summary><c>struct fuse_statx_out</c>.</summary>
+    public struct FuseStatxOut;
+
+    /// <summary><c>struct fuse_submount_lookup</c>.</summary>
+    public struct FuseSubmountLookup;
+
+    /// <summary><c>struct fuse_supp_groups</c>.</summary>
+    public struct FuseSuppGroups;
+
+    /// <summary><c>struct fuse_sx_time</c>.</summary>
+    public struct FuseSxTime;
+
+    /// <summary><c>struct fuse_sync_bucket</c>.</summary>
+    public struct FuseSyncBucket;
+
+    /// <summary><c>struct fuse_syncfs_in</c>.</summary>
+    public struct FuseSyncfsIn;
+
+    /// <summary><c>struct fuse_write_in</c>.</summary>
+    public struct FuseWriteIn;
+
+    /// <summary><c>struct fuse_write_out</c>.</summary>
+    public struct FuseWriteOut;
+
+    /// <summary><c>struct fuse_writepage_args</c>.</summary>
+    public struct FuseWritepageArgs;
+
+    /// <summary><c>struct futex_bucket_ref</c>.</summary>
+    public struct FutexBucketRef;
+
+    /// <summary><c>struct futex_hash_bucket</c>.</summary>
+    public struct FutexHashBucket;
+
+    /// <summary><c>union futex_key</c>.</summary>
+    public struct FutexKey;
 
     /// <summary><c>struct futex_pi_state</c>.</summary>
     public struct FutexPiState;
 
+    /// <summary><c>struct futex_private_hash</c>.</summary>
+    public struct FutexPrivateHash;
+
+    /// <summary><c>struct futex_q</c>.</summary>
+    public struct FutexQ;
+
+    /// <summary><c>struct futex_vector</c>.</summary>
+    public struct FutexVector;
+
+    /// <summary><c>struct futex_waitv</c>.</summary>
+    public struct FutexWaitv;
+
+    /// <summary><c>struct fw_priv</c>.</summary>
+    public struct FwPriv;
+
+    /// <summary><c>struct fw_state</c>.</summary>
+    public struct FwState;
+
+    /// <summary><c>union fw_table_header</c>.</summary>
+    public struct FwTableHeader;
+
+    /// <summary><c>union fwnet_hwaddr</c>.</summary>
+    public struct FwnetHwaddr;
+
+    /// <summary><c>struct fwnode_endpoint</c>.</summary>
+    public struct FwnodeEndpoint;
+
+    /// <summary><c>struct fwnode_handle</c>.</summary>
+    public struct FwnodeHandle;
+
+    /// <summary><c>struct fwnode_link</c>.</summary>
+    public struct FwnodeLink;
+
+    /// <summary><c>struct fwnode_operations</c>.</summary>
+    public struct FwnodeOperations;
+
+    /// <summary><c>struct fwnode_reference_args</c>.</summary>
+    public struct FwnodeReferenceArgs;
+
+    /// <summary><c>struct gcm_instance_ctx</c>.</summary>
+    public struct GcmInstanceCtx;
+
+    /// <summary><c>struct gcs_context</c>.</summary>
+    public struct GcsContext;
+
+    /// <summary><c>struct gen_cookie</c>.</summary>
+    public struct GenCookie;
+
+    /// <summary><c>struct gen_pool</c>.</summary>
+    public struct GenPool;
+
+    /// <summary><c>struct gen_pool_chunk</c>.</summary>
+    public struct GenPoolChunk;
+
     /// <summary><c>struct gendisk</c>.</summary>
     public struct Gendisk;
+
+    /// <summary><c>struct geneve_opt</c>.</summary>
+    public struct GeneveOpt;
+
+    /// <summary><c>struct genevehdr</c>.</summary>
+    public struct Genevehdr;
+
+    /// <summary><c>struct genfs</c>.</summary>
+    public struct Genfs;
+
+    /// <summary><c>struct genl_dumpit_info</c>.</summary>
+    public struct GenlDumpitInfo;
+
+    /// <summary><c>struct genl_family</c>.</summary>
+    public struct GenlFamily;
+
+    /// <summary><c>struct genl_info</c>.</summary>
+    public struct GenlInfo;
+
+    /// <summary><c>struct genl_multicast_group</c>.</summary>
+    public struct GenlMulticastGroup;
+
+    /// <summary><c>struct genl_op_iter</c>.</summary>
+    public struct GenlOpIter;
+
+    /// <summary><c>struct genl_ops</c>.</summary>
+    public struct GenlOps;
+
+    /// <summary><c>struct genl_small_ops</c>.</summary>
+    public struct GenlSmallOps;
+
+    /// <summary><c>struct genl_split_ops</c>.</summary>
+    public struct GenlSplitOps;
+
+    /// <summary><c>struct genl_start_context</c>.</summary>
+    public struct GenlStartContext;
+
+    /// <summary><c>struct genlmsghdr</c>.</summary>
+    public struct Genlmsghdr;
+
+    /// <summary><c>struct genpool_data_align</c>.</summary>
+    public struct GenpoolDataAlign;
+
+    /// <summary><c>struct genpool_data_fixed</c>.</summary>
+    public struct GenpoolDataFixed;
+
+    /// <summary><c>struct genradix_iter</c>.</summary>
+    public struct GenradixIter;
+
+    /// <summary><c>struct genradix_node</c>.</summary>
+    public struct GenradixNode;
+
+    /// <summary><c>struct getbmapx</c>.</summary>
+    public struct Getbmapx;
+
+    /// <summary><c>struct getcpu_cache</c>.</summary>
+    public struct GetcpuCache;
+
+    /// <summary><c>struct getdents_callback</c>.</summary>
+    public struct GetdentsCallback;
+
+    /// <summary><c>struct getdents_callback64</c>.</summary>
+    public struct GetdentsCallback64;
+
+    /// <summary><c>struct getfsmap_info</c>.</summary>
+    public struct GetfsmapInfo;
+
+    /// <summary><c>struct getset_keycode_data</c>.</summary>
+    public struct GetsetKeycodeData;
+
+    /// <summary><c>struct gf128mul_4k</c>.</summary>
+    public struct Gf128mul4k;
+
+    /// <summary><c>struct gf128mul_64k</c>.</summary>
+    public struct Gf128mul64k;
+
+    /// <summary><c>struct ghash_ctx</c>.</summary>
+    public struct GhashCtx;
+
+    /// <summary><c>struct ghash_desc_ctx</c>.</summary>
+    public struct GhashDescCtx;
+
+    /// <summary><c>union gic_base</c>.</summary>
+    public struct GicBase;
+
+    /// <summary><c>struct gic_chip_data</c>.</summary>
+    public struct GicChipData;
+
+    /// <summary><c>struct gic_kvm_info</c>.</summary>
+    public struct GicKvmInfo;
+
+    /// <summary><c>struct gic_quirk</c>.</summary>
+    public struct GicQuirk;
+
+    /// <summary><c>struct gicv5_chip_data</c>.</summary>
+    public struct Gicv5ChipData;
+
+    /// <summary><c>struct gicv5_irs_chip_data</c>.</summary>
+    public struct Gicv5IrsChipData;
+
+    /// <summary><c>struct gicv5_its_chip_data</c>.</summary>
+    public struct Gicv5ItsChipData;
+
+    /// <summary><c>struct gicv5_its_dev</c>.</summary>
+    public struct Gicv5ItsDev;
+
+    /// <summary><c>struct gicv5_its_devtab_cfg</c>.</summary>
+    public struct Gicv5ItsDevtabCfg;
+
+    /// <summary><c>struct gicv5_its_itt_cfg</c>.</summary>
+    public struct Gicv5ItsIttCfg;
+
+    /// <summary><c>struct gicv5_iwb_chip_data</c>.</summary>
+    public struct Gicv5IwbChipData;
+
+    /// <summary><c>struct gnet_dump</c>.</summary>
+    public struct GnetDump;
+
+    /// <summary><c>struct gnet_estimator</c>.</summary>
+    public struct GnetEstimator;
+
+    /// <summary><c>struct gnet_stats_basic</c>.</summary>
+    public struct GnetStatsBasic;
+
+    /// <summary><c>struct gnet_stats_basic_sync</c>.</summary>
+    public struct GnetStatsBasicSync;
+
+    /// <summary><c>struct gnet_stats_queue</c>.</summary>
+    public struct GnetStatsQueue;
+
+    /// <summary><c>struct gnet_stats_rate_est</c>.</summary>
+    public struct GnetStatsRateEst;
+
+    /// <summary><c>struct gnet_stats_rate_est64</c>.</summary>
+    public struct GnetStatsRateEst64;
+
+    /// <summary><c>struct gnu_property</c>.</summary>
+    public struct GnuProperty;
+
+    /// <summary><c>struct gre_base_hdr</c>.</summary>
+    public struct GreBaseHdr;
+
+    /// <summary><c>struct gre_full_hdr</c>.</summary>
+    public struct GreFullHdr;
+
+    /// <summary><c>struct gro_cell</c>.</summary>
+    public struct GroCell;
+
+    /// <summary><c>struct gro_cells</c>.</summary>
+    public struct GroCells;
+
+    /// <summary><c>struct gro_list</c>.</summary>
+    public struct GroList;
+
+    /// <summary><c>struct gro_node</c>.</summary>
+    public struct GroNode;
+
+    /// <summary><c>struct gro_remcsum</c>.</summary>
+    public struct GroRemcsum;
+
+    /// <summary><c>struct group_device</c>.</summary>
+    public struct GroupDevice;
+
+    /// <summary><c>struct group_filter</c>.</summary>
+    public struct GroupFilter;
+
+    /// <summary><c>struct group_for_pci_data</c>.</summary>
+    public struct GroupForPciData;
+
+    /// <summary><c>struct group_info</c>.</summary>
+    public struct GroupInfo;
+
+    /// <summary><c>struct group_req</c>.</summary>
+    public struct GroupReq;
+
+    /// <summary><c>struct group_source_req</c>.</summary>
+    public struct GroupSourceReq;
+
+    /// <summary><c>struct guehdr</c>.</summary>
+    public struct Guehdr;
+
+    /// <summary><c>union handle_parts</c>.</summary>
+    public struct HandleParts;
+
+    /// <summary><c>struct handle_to_path_ctx</c>.</summary>
+    public struct HandleToPathCtx;
+
+    /// <summary><c>struct hash</c>.</summary>
+    public struct Hash;
+
+    /// <summary><c>struct hash_alg_common</c>.</summary>
+    public struct HashAlgCommon;
+
+    /// <summary><c>struct hash_ctx</c>.</summary>
+    public struct HashCtx;
+
+    /// <summary><c>struct hash_ip4</c>.</summary>
+    public struct HashIp4;
+
+    /// <summary><c>struct hash_ip4_elem</c>.</summary>
+    public struct HashIp4Elem;
+
+    /// <summary><c>struct hash_ip4_resize_ad</c>.</summary>
+    public struct HashIp4ResizeAd;
+
+    /// <summary><c>struct hash_ip6</c>.</summary>
+    public struct HashIp6;
+
+    /// <summary><c>struct hash_ip6_elem</c>.</summary>
+    public struct HashIp6Elem;
+
+    /// <summary><c>struct hash_ip6_resize_ad</c>.</summary>
+    public struct HashIp6ResizeAd;
+
+    /// <summary><c>struct hash_ipmark4</c>.</summary>
+    public struct HashIpmark4;
+
+    /// <summary><c>struct hash_ipmark4_elem</c>.</summary>
+    public struct HashIpmark4Elem;
+
+    /// <summary><c>struct hash_ipmark4_resize_ad</c>.</summary>
+    public struct HashIpmark4ResizeAd;
+
+    /// <summary><c>struct hash_ipmark6</c>.</summary>
+    public struct HashIpmark6;
+
+    /// <summary><c>struct hash_ipmark6_elem</c>.</summary>
+    public struct HashIpmark6Elem;
+
+    /// <summary><c>struct hash_ipmark6_resize_ad</c>.</summary>
+    public struct HashIpmark6ResizeAd;
+
+    /// <summary><c>struct hash_ipport4</c>.</summary>
+    public struct HashIpport4;
+
+    /// <summary><c>struct hash_ipport4_elem</c>.</summary>
+    public struct HashIpport4Elem;
+
+    /// <summary><c>struct hash_ipport4_resize_ad</c>.</summary>
+    public struct HashIpport4ResizeAd;
+
+    /// <summary><c>struct hash_ipport6</c>.</summary>
+    public struct HashIpport6;
+
+    /// <summary><c>struct hash_ipport6_elem</c>.</summary>
+    public struct HashIpport6Elem;
+
+    /// <summary><c>struct hash_ipport6_resize_ad</c>.</summary>
+    public struct HashIpport6ResizeAd;
+
+    /// <summary><c>struct hash_ipportip4</c>.</summary>
+    public struct HashIpportip4;
+
+    /// <summary><c>struct hash_ipportip4_elem</c>.</summary>
+    public struct HashIpportip4Elem;
+
+    /// <summary><c>struct hash_ipportip4_resize_ad</c>.</summary>
+    public struct HashIpportip4ResizeAd;
+
+    /// <summary><c>struct hash_ipportip6</c>.</summary>
+    public struct HashIpportip6;
+
+    /// <summary><c>struct hash_ipportip6_elem</c>.</summary>
+    public struct HashIpportip6Elem;
+
+    /// <summary><c>struct hash_ipportip6_resize_ad</c>.</summary>
+    public struct HashIpportip6ResizeAd;
+
+    /// <summary><c>struct hash_ipportnet4</c>.</summary>
+    public struct HashIpportnet4;
+
+    /// <summary><c>struct hash_ipportnet4_elem</c>.</summary>
+    public struct HashIpportnet4Elem;
+
+    /// <summary><c>struct hash_ipportnet4_resize_ad</c>.</summary>
+    public struct HashIpportnet4ResizeAd;
+
+    /// <summary><c>struct hash_ipportnet6</c>.</summary>
+    public struct HashIpportnet6;
+
+    /// <summary><c>struct hash_ipportnet6_elem</c>.</summary>
+    public struct HashIpportnet6Elem;
+
+    /// <summary><c>struct hash_ipportnet6_resize_ad</c>.</summary>
+    public struct HashIpportnet6ResizeAd;
+
+    /// <summary><c>struct hash_mac4</c>.</summary>
+    public struct HashMac4;
+
+    /// <summary><c>struct hash_mac4_elem</c>.</summary>
+    public struct HashMac4Elem;
+
+    /// <summary><c>struct hash_mac4_resize_ad</c>.</summary>
+    public struct HashMac4ResizeAd;
+
+    /// <summary><c>struct hash_net4</c>.</summary>
+    public struct HashNet4;
+
+    /// <summary><c>struct hash_net4_elem</c>.</summary>
+    public struct HashNet4Elem;
+
+    /// <summary><c>struct hash_net4_resize_ad</c>.</summary>
+    public struct HashNet4ResizeAd;
+
+    /// <summary><c>struct hash_net6</c>.</summary>
+    public struct HashNet6;
+
+    /// <summary><c>struct hash_net6_elem</c>.</summary>
+    public struct HashNet6Elem;
+
+    /// <summary><c>struct hash_net6_resize_ad</c>.</summary>
+    public struct HashNet6ResizeAd;
+
+    /// <summary><c>struct hash_netiface4</c>.</summary>
+    public struct HashNetiface4;
+
+    /// <summary><c>struct hash_netiface4_elem</c>.</summary>
+    public struct HashNetiface4Elem;
+
+    /// <summary><c>struct hash_netiface4_resize_ad</c>.</summary>
+    public struct HashNetiface4ResizeAd;
+
+    /// <summary><c>struct hash_netiface6</c>.</summary>
+    public struct HashNetiface6;
+
+    /// <summary><c>struct hash_netiface6_elem</c>.</summary>
+    public struct HashNetiface6Elem;
+
+    /// <summary><c>struct hash_netiface6_resize_ad</c>.</summary>
+    public struct HashNetiface6ResizeAd;
+
+    /// <summary><c>struct hash_netnet4</c>.</summary>
+    public struct HashNetnet4;
+
+    /// <summary><c>struct hash_netnet4_elem</c>.</summary>
+    public struct HashNetnet4Elem;
+
+    /// <summary><c>struct hash_netnet4_resize_ad</c>.</summary>
+    public struct HashNetnet4ResizeAd;
+
+    /// <summary><c>struct hash_netnet6</c>.</summary>
+    public struct HashNetnet6;
+
+    /// <summary><c>struct hash_netnet6_elem</c>.</summary>
+    public struct HashNetnet6Elem;
+
+    /// <summary><c>struct hash_netnet6_resize_ad</c>.</summary>
+    public struct HashNetnet6ResizeAd;
+
+    /// <summary><c>struct hash_netport4</c>.</summary>
+    public struct HashNetport4;
+
+    /// <summary><c>struct hash_netport4_elem</c>.</summary>
+    public struct HashNetport4Elem;
+
+    /// <summary><c>struct hash_netport4_resize_ad</c>.</summary>
+    public struct HashNetport4ResizeAd;
+
+    /// <summary><c>struct hash_netport6</c>.</summary>
+    public struct HashNetport6;
+
+    /// <summary><c>struct hash_netport6_elem</c>.</summary>
+    public struct HashNetport6Elem;
+
+    /// <summary><c>struct hash_netport6_resize_ad</c>.</summary>
+    public struct HashNetport6ResizeAd;
+
+    /// <summary><c>struct hash_netportnet4</c>.</summary>
+    public struct HashNetportnet4;
+
+    /// <summary><c>struct hash_netportnet4_elem</c>.</summary>
+    public struct HashNetportnet4Elem;
+
+    /// <summary><c>struct hash_netportnet4_resize_ad</c>.</summary>
+    public struct HashNetportnet4ResizeAd;
+
+    /// <summary><c>struct hash_netportnet6</c>.</summary>
+    public struct HashNetportnet6;
+
+    /// <summary><c>struct hash_netportnet6_elem</c>.</summary>
+    public struct HashNetportnet6Elem;
+
+    /// <summary><c>struct hash_netportnet6_resize_ad</c>.</summary>
+    public struct HashNetportnet6ResizeAd;
+
+    /// <summary><c>struct hash_test_suite</c>.</summary>
+    public struct HashTestSuite;
+
+    /// <summary><c>struct hash_testvec</c>.</summary>
+    public struct HashTestvec;
+
+    /// <summary><c>struct hashlimit_cfg1</c>.</summary>
+    public struct HashlimitCfg1;
+
+    /// <summary><c>struct hashlimit_cfg2</c>.</summary>
+    public struct HashlimitCfg2;
+
+    /// <summary><c>struct hashlimit_cfg3</c>.</summary>
+    public struct HashlimitCfg3;
+
+    /// <summary><c>struct hashlimit_net</c>.</summary>
+    public struct HashlimitNet;
+
+    /// <summary><c>struct hashtab</c>.</summary>
+    public struct Hashtab;
+
+    /// <summary><c>struct hashtab_key_params</c>.</summary>
+    public struct HashtabKeyParams;
+
+    /// <summary><c>struct hashtab_node</c>.</summary>
+    public struct HashtabNode;
+
+    /// <summary><c>struct hbucket</c>.</summary>
+    public struct Hbucket;
+
+    /// <summary><c>struct hd_geometry</c>.</summary>
+    public struct HdGeometry;
+
+    /// <summary><c>struct header_ops</c>.</summary>
+    public struct HeaderOps;
+
+    /// <summary><c>struct hh_cache</c>.</summary>
+    public struct HhCache;
+
+    /// <summary><c>struct hisi_pcie</c>.</summary>
+    public struct HisiPcie;
+
+    /// <summary><c>struct hlist_bl_head</c>.</summary>
+    public struct HlistBlHead;
+
+    /// <summary><c>struct hlist_bl_node</c>.</summary>
+    public struct HlistBlNode;
+
+    /// <summary><c>struct hlist_head</c>.</summary>
+    public struct HlistHead;
 
     /// <summary><c>struct hlist_node</c>.</summary>
     public struct HlistNode;
 
+    /// <summary><c>struct hlist_nulls_head</c>.</summary>
+    public struct HlistNullsHead;
+
+    /// <summary><c>struct hlist_nulls_node</c>.</summary>
+    public struct HlistNullsNode;
+
+    /// <summary><c>struct hmac_ctx</c>.</summary>
+    public struct HmacCtx;
+
+    /// <summary><c>struct hmac_md5_ctx</c>.</summary>
+    public struct HmacMd5Ctx;
+
+    /// <summary><c>struct hmac_md5_key</c>.</summary>
+    public struct HmacMd5Key;
+
+    /// <summary><c>struct hmac_sha1_ctx</c>.</summary>
+    public struct HmacSha1Ctx;
+
+    /// <summary><c>struct hmac_sha1_key</c>.</summary>
+    public struct HmacSha1Key;
+
+    /// <summary><c>struct hmac_sha224_ctx</c>.</summary>
+    public struct HmacSha224Ctx;
+
+    /// <summary><c>struct hmac_sha224_key</c>.</summary>
+    public struct HmacSha224Key;
+
+    /// <summary><c>struct hmac_sha256_ctx</c>.</summary>
+    public struct HmacSha256Ctx;
+
+    /// <summary><c>struct hmac_sha256_key</c>.</summary>
+    public struct HmacSha256Key;
+
+    /// <summary><c>struct hmac_sha384_ctx</c>.</summary>
+    public struct HmacSha384Ctx;
+
+    /// <summary><c>struct hmac_sha384_key</c>.</summary>
+    public struct HmacSha384Key;
+
+    /// <summary><c>struct hmac_sha512_ctx</c>.</summary>
+    public struct HmacSha512Ctx;
+
+    /// <summary><c>struct hmac_sha512_key</c>.</summary>
+    public struct HmacSha512Key;
+
+    /// <summary><c>union hmark_ports</c>.</summary>
+    public struct HmarkPorts;
+
+    /// <summary><c>struct hmark_tuple</c>.</summary>
+    public struct HmarkTuple;
+
+    /// <summary><c>struct hop_jumbo_hdr</c>.</summary>
+    public struct HopJumboHdr;
+
+    /// <summary><c>struct hotplug_slot</c>.</summary>
+    public struct HotplugSlot;
+
+    /// <summary><c>struct hotplug_slot_ops</c>.</summary>
+    public struct HotplugSlotOps;
+
+    /// <summary><c>struct housekeeping</c>.</summary>
+    public struct Housekeeping;
+
+    /// <summary><c>struct hprobe</c>.</summary>
+    public struct Hprobe;
+
+    /// <summary><c>struct hpx_type0</c>.</summary>
+    public struct HpxType0;
+
+    /// <summary><c>struct hpx_type1</c>.</summary>
+    public struct HpxType1;
+
+    /// <summary><c>struct hpx_type2</c>.</summary>
+    public struct HpxType2;
+
+    /// <summary><c>struct hpx_type3</c>.</summary>
+    public struct HpxType3;
+
+    /// <summary><c>struct hrtimer</c>.</summary>
+    public struct Hrtimer;
+
+    /// <summary><c>struct hrtimer_clock_base</c>.</summary>
+    public struct HrtimerClockBase;
+
+    /// <summary><c>struct hrtimer_cpu_base</c>.</summary>
+    public struct HrtimerCpuBase;
+
+    /// <summary><c>struct hrtimer_sleeper</c>.</summary>
+    public struct HrtimerSleeper;
+
+    /// <summary><c>struct hsr_tag</c>.</summary>
+    public struct HsrTag;
+
+    /// <summary><c>struct hstate</c>.</summary>
+    public struct Hstate;
+
+    /// <summary><c>struct htab_btf_record</c>.</summary>
+    public struct HtabBtfRecord;
+
+    /// <summary><c>struct htab_elem</c>.</summary>
+    public struct HtabElem;
+
+    /// <summary><c>struct htable</c>.</summary>
+    public struct Htable;
+
+    /// <summary><c>struct htable_gc</c>.</summary>
+    public struct HtableGc;
+
+    /// <summary><c>struct huge_bootmem_page</c>.</summary>
+    public struct HugeBootmemPage;
+
+    /// <summary><c>struct hugepage_subpool</c>.</summary>
+    public struct HugepageSubpool;
+
+    /// <summary><c>struct hugetlb_cgroup</c>.</summary>
+    public struct HugetlbCgroup;
+
+    /// <summary><c>struct hugetlb_cgroup_per_node</c>.</summary>
+    public struct HugetlbCgroupPerNode;
+
+    /// <summary><c>struct hugetlb_cmdline</c>.</summary>
+    public struct HugetlbCmdline;
+
+    /// <summary><c>struct hugetlb_vma_lock</c>.</summary>
+    public struct HugetlbVmaLock;
+
+    /// <summary><c>struct hugetlbfs_fs_context</c>.</summary>
+    public struct HugetlbfsFsContext;
+
+    /// <summary><c>struct hugetlbfs_inode_info</c>.</summary>
+    public struct HugetlbfsInodeInfo;
+
+    /// <summary><c>struct hugetlbfs_sb_info</c>.</summary>
+    public struct HugetlbfsSbInfo;
+
+    /// <summary><c>struct hv_ops</c>.</summary>
+    public struct HvOps;
+
+    /// <summary><c>struct hvc_struct</c>.</summary>
+    public struct HvcStruct;
+
+    /// <summary><c>struct hw_perf_event</c>.</summary>
+    public struct HwPerfEvent;
+
+    /// <summary><c>struct hw_perf_event_extra</c>.</summary>
+    public struct HwPerfEventExtra;
+
+    /// <summary><c>struct hw_port_info</c>.</summary>
+    public struct HwPortInfo;
+
+    /// <summary><c>struct hwlat_entry</c>.</summary>
+    public struct HwlatEntry;
+
+    /// <summary><c>struct hwrng</c>.</summary>
+    public struct Hwrng;
+
+    /// <summary><c>struct hwtstamp_config</c>.</summary>
+    public struct HwtstampConfig;
+
+    /// <summary><c>struct hwtstamp_provider</c>.</summary>
+    public struct HwtstampProvider;
+
+    /// <summary><c>struct hwtstamp_provider_desc</c>.</summary>
+    public struct HwtstampProviderDesc;
+
+    /// <summary><c>struct iaffid_entry</c>.</summary>
+    public struct IaffidEntry;
+
+    /// <summary><c>struct iattr</c>.</summary>
+    public struct Iattr;
+
+    /// <summary><c>struct ic_device</c>.</summary>
+    public struct IcDevice;
+
+    /// <summary><c>struct icmp6_err</c>.</summary>
+    public struct Icmp6Err;
+
+    /// <summary><c>struct icmp6_filter</c>.</summary>
+    public struct Icmp6Filter;
+
+    /// <summary><c>struct icmp6hdr</c>.</summary>
+    public struct Icmp6hdr;
+
+    /// <summary><c>struct icmp_bxm</c>.</summary>
+    public struct IcmpBxm;
+
+    /// <summary><c>struct icmp_control</c>.</summary>
+    public struct IcmpControl;
+
+    /// <summary><c>struct icmp_err</c>.</summary>
+    public struct IcmpErr;
+
+    /// <summary><c>struct icmp_ext_echo_ctype3_hdr</c>.</summary>
+    public struct IcmpExtEchoCtype3Hdr;
+
+    /// <summary><c>struct icmp_ext_echo_iio</c>.</summary>
+    public struct IcmpExtEchoIio;
+
+    /// <summary><c>struct icmp_ext_hdr</c>.</summary>
+    public struct IcmpExtHdr;
+
+    /// <summary><c>struct icmp_extobj_hdr</c>.</summary>
+    public struct IcmpExtobjHdr;
+
+    /// <summary><c>struct icmp_filter</c>.</summary>
+    public struct IcmpFilter;
+
+    /// <summary><c>struct icmp_mib</c>.</summary>
+    public struct IcmpMib;
+
+    /// <summary><c>struct icmphdr</c>.</summary>
+    public struct Icmphdr;
+
+    /// <summary><c>struct icmpmsg_mib</c>.</summary>
+    public struct IcmpmsgMib;
+
+    /// <summary><c>struct icmpv6_echo</c>.</summary>
+    public struct Icmpv6Echo;
+
+    /// <summary><c>struct icmpv6_mib</c>.</summary>
+    public struct Icmpv6Mib;
+
+    /// <summary><c>struct icmpv6_mib_device</c>.</summary>
+    public struct Icmpv6MibDevice;
+
+    /// <summary><c>struct icmpv6_msg</c>.</summary>
+    public struct Icmpv6Msg;
+
+    /// <summary><c>struct icmpv6_nd_advt</c>.</summary>
+    public struct Icmpv6NdAdvt;
+
+    /// <summary><c>struct icmpv6_nd_ra</c>.</summary>
+    public struct Icmpv6NdRa;
+
+    /// <summary><c>struct icmpv6msg_mib</c>.</summary>
+    public struct Icmpv6msgMib;
+
+    /// <summary><c>struct icmpv6msg_mib_device</c>.</summary>
+    public struct Icmpv6msgMibDevice;
+
+    /// <summary><c>struct ida</c>.</summary>
+    public struct Ida;
+
+    /// <summary><c>struct ida_bitmap</c>.</summary>
+    public struct IdaBitmap;
+
+    /// <summary><c>struct idle_timer</c>.</summary>
+    public struct IdleTimer;
+
+    /// <summary><c>struct idletimer_tg</c>.</summary>
+    public struct IdletimerTg;
+
+    /// <summary><c>struct idletimer_tg_info</c>.</summary>
+    public struct IdletimerTgInfo;
+
+    /// <summary><c>struct idletimer_tg_info_v1</c>.</summary>
+    public struct IdletimerTgInfoV1;
+
+    /// <summary><c>struct idmap_key</c>.</summary>
+    public struct IdmapKey;
+
+    /// <summary><c>struct idr</c>.</summary>
+    public struct Idr;
+
+    /// <summary><c>struct if6_iter_state</c>.</summary>
+    public struct If6IterState;
+
+    /// <summary><c>struct if_settings</c>.</summary>
+    public struct IfSettings;
+
+    /// <summary><c>struct if_stats_msg</c>.</summary>
+    public struct IfStatsMsg;
+
+    /// <summary><c>struct ifa6_config</c>.</summary>
+    public struct Ifa6Config;
+
+    /// <summary><c>struct ifa_cacheinfo</c>.</summary>
+    public struct IfaCacheinfo;
+
+    /// <summary><c>struct ifacaddr6</c>.</summary>
+    public struct Ifacaddr6;
+
+    /// <summary><c>struct ifaddrlblmsg</c>.</summary>
+    public struct Ifaddrlblmsg;
+
+    /// <summary><c>struct ifaddrmsg</c>.</summary>
+    public struct Ifaddrmsg;
+
+    /// <summary><c>struct ifbond</c>.</summary>
+    public struct Ifbond;
+
+    /// <summary><c>struct ifconf</c>.</summary>
+    public struct Ifconf;
+
+    /// <summary><c>struct ifinfomsg</c>.</summary>
+    public struct Ifinfomsg;
+
+    /// <summary><c>struct ifla_cacheinfo</c>.</summary>
+    public struct IflaCacheinfo;
+
+    /// <summary><c>struct ifla_vf_broadcast</c>.</summary>
+    public struct IflaVfBroadcast;
+
+    /// <summary><c>struct ifla_vf_guid</c>.</summary>
+    public struct IflaVfGuid;
+
+    /// <summary><c>struct ifla_vf_info</c>.</summary>
+    public struct IflaVfInfo;
+
+    /// <summary><c>struct ifla_vf_link_state</c>.</summary>
+    public struct IflaVfLinkState;
+
+    /// <summary><c>struct ifla_vf_mac</c>.</summary>
+    public struct IflaVfMac;
+
+    /// <summary><c>struct ifla_vf_rate</c>.</summary>
+    public struct IflaVfRate;
+
+    /// <summary><c>struct ifla_vf_rss_query_en</c>.</summary>
+    public struct IflaVfRssQueryEn;
+
+    /// <summary><c>struct ifla_vf_spoofchk</c>.</summary>
+    public struct IflaVfSpoofchk;
+
+    /// <summary><c>struct ifla_vf_stats</c>.</summary>
+    public struct IflaVfStats;
+
+    /// <summary><c>struct ifla_vf_trust</c>.</summary>
+    public struct IflaVfTrust;
+
+    /// <summary><c>struct ifla_vf_tx_rate</c>.</summary>
+    public struct IflaVfTxRate;
+
+    /// <summary><c>struct ifla_vf_vlan</c>.</summary>
+    public struct IflaVfVlan;
+
+    /// <summary><c>struct ifla_vf_vlan_info</c>.</summary>
+    public struct IflaVfVlanInfo;
+
+    /// <summary><c>struct ifla_vxlan_port_range</c>.</summary>
+    public struct IflaVxlanPortRange;
+
+    /// <summary><c>struct ifmap</c>.</summary>
+    public struct Ifmap;
+
+    /// <summary><c>struct ifmcaddr6</c>.</summary>
+    public struct Ifmcaddr6;
+
+    /// <summary><c>struct ifreq</c>.</summary>
+    public struct Ifreq;
+
+    /// <summary><c>struct ifslave</c>.</summary>
+    public struct Ifslave;
+
+    /// <summary><c>struct igmp6_mc_iter_state</c>.</summary>
+    public struct Igmp6McIterState;
+
+    /// <summary><c>struct igmp6_mcf_iter_state</c>.</summary>
+    public struct Igmp6McfIterState;
+
+    /// <summary><c>struct igmp_mc_iter_state</c>.</summary>
+    public struct IgmpMcIterState;
+
+    /// <summary><c>struct igmp_mcf_iter_state</c>.</summary>
+    public struct IgmpMcfIterState;
+
+    /// <summary><c>struct igmphdr</c>.</summary>
+    public struct Igmphdr;
+
+    /// <summary><c>struct igmpv3_grec</c>.</summary>
+    public struct Igmpv3Grec;
+
+    /// <summary><c>struct igmpv3_query</c>.</summary>
+    public struct Igmpv3Query;
+
+    /// <summary><c>struct igmpv3_report</c>.</summary>
+    public struct Igmpv3Report;
+
+    /// <summary><c>struct in6_addr</c>.</summary>
+    public struct In6Addr;
+
+    /// <summary><c>struct in6_flowlabel_req</c>.</summary>
+    public struct In6FlowlabelReq;
+
+    /// <summary><c>struct in6_ifreq</c>.</summary>
+    public struct In6Ifreq;
+
+    /// <summary><c>struct in6_pktinfo</c>.</summary>
+    public struct In6Pktinfo;
+
+    /// <summary><c>struct in6_rtmsg</c>.</summary>
+    public struct In6Rtmsg;
+
+    /// <summary><c>struct in6_validator_info</c>.</summary>
+    public struct In6ValidatorInfo;
+
+    /// <summary><c>struct in_addr</c>.</summary>
+    public struct InAddr;
+
+    /// <summary><c>struct in_device</c>.</summary>
+    public struct InDevice;
+
+    /// <summary><c>struct in_ifaddr</c>.</summary>
+    public struct InIfaddr;
+
+    /// <summary><c>struct in_pktinfo</c>.</summary>
+    public struct InPktinfo;
+
+    /// <summary><c>struct in_validator_info</c>.</summary>
+    public struct InValidatorInfo;
+
+    /// <summary><c>struct inet6_cork</c>.</summary>
+    public struct Inet6Cork;
+
+    /// <summary><c>struct inet6_dev</c>.</summary>
+    public struct Inet6Dev;
+
+    /// <summary><c>struct inet6_fill_args</c>.</summary>
+    public struct Inet6FillArgs;
+
+    /// <summary><c>struct inet6_ifaddr</c>.</summary>
+    public struct Inet6Ifaddr;
+
+    /// <summary><c>struct inet6_protocol</c>.</summary>
+    public struct Inet6Protocol;
+
+    /// <summary><c>struct inet6_skb_parm</c>.</summary>
+    public struct Inet6SkbParm;
+
+    /// <summary><c>struct inet_bind2_bucket</c>.</summary>
+    public struct InetBind2Bucket;
+
+    /// <summary><c>struct inet_bind_bucket</c>.</summary>
+    public struct InetBindBucket;
+
+    /// <summary><c>struct inet_bind_hashbucket</c>.</summary>
+    public struct InetBindHashbucket;
+
+    /// <summary><c>struct inet_connection_sock</c>.</summary>
+    public struct InetConnectionSock;
+
+    /// <summary><c>struct inet_connection_sock_af_ops</c>.</summary>
+    public struct InetConnectionSockAfOps;
+
+    /// <summary><c>struct inet_cork</c>.</summary>
+    public struct InetCork;
+
+    /// <summary><c>struct inet_cork_full</c>.</summary>
+    public struct InetCorkFull;
+
+    /// <summary><c>struct inet_ehash_bucket</c>.</summary>
+    public struct InetEhashBucket;
+
+    /// <summary><c>struct inet_fill_args</c>.</summary>
+    public struct InetFillArgs;
+
+    /// <summary><c>struct inet_frag_queue</c>.</summary>
+    public struct InetFragQueue;
+
+    /// <summary><c>struct inet_frags</c>.</summary>
+    public struct InetFrags;
+
+    /// <summary><c>struct inet_hashinfo</c>.</summary>
+    public struct InetHashinfo;
+
+    /// <summary><c>struct inet_listen_hashbucket</c>.</summary>
+    public struct InetListenHashbucket;
+
+    /// <summary><c>struct inet_peer</c>.</summary>
+    public struct InetPeer;
+
+    /// <summary><c>struct inet_peer_base</c>.</summary>
+    public struct InetPeerBase;
+
+    /// <summary><c>struct inet_protosw</c>.</summary>
+    public struct InetProtosw;
+
+    /// <summary><c>struct inet_request_sock</c>.</summary>
+    public struct InetRequestSock;
+
+    /// <summary><c>struct inet_skb_parm</c>.</summary>
+    public struct InetSkbParm;
+
+    /// <summary><c>struct inet_sock</c>.</summary>
+    public struct InetSock;
+
+    /// <summary><c>struct inet_timewait_death_row</c>.</summary>
+    public struct InetTimewaitDeathRow;
+
+    /// <summary><c>struct inet_timewait_sock</c>.</summary>
+    public struct InetTimewaitSock;
+
+    /// <summary><c>struct inetpeer_addr</c>.</summary>
+    public struct InetpeerAddr;
+
+    /// <summary><c>struct inflate_state</c>.</summary>
+    public struct InflateState;
+
+    /// <summary><c>struct inflate_workspace</c>.</summary>
+    public struct InflateWorkspace;
+
+    /// <summary><c>struct ingress_sched_data</c>.</summary>
+    public struct IngressSchedData;
+
+    /// <summary><c>struct inode</c>.</summary>
+    public struct Inode;
+
+    /// <summary><c>struct inode_operations</c>.</summary>
+    public struct InodeOperations;
+
+    /// <summary><c>struct inode_security_struct</c>.</summary>
+    public struct InodeSecurityStruct;
+
+    /// <summary><c>struct inode_switch_wbs_context</c>.</summary>
+    public struct InodeSwitchWbsContext;
+
+    /// <summary><c>struct inodes_stat_t</c>.</summary>
+    public struct InodesStatT;
+
+    /// <summary><c>struct inotify_event</c>.</summary>
+    public struct InotifyEvent;
+
+    /// <summary><c>struct inotify_event_info</c>.</summary>
+    public struct InotifyEventInfo;
+
+    /// <summary><c>struct inotify_group_private_data</c>.</summary>
+    public struct InotifyGroupPrivateData;
+
+    /// <summary><c>struct inotify_inode_mark</c>.</summary>
+    public struct InotifyInodeMark;
+
+    /// <summary><c>struct input_absinfo</c>.</summary>
+    public struct InputAbsinfo;
+
+    /// <summary><c>struct input_dev</c>.</summary>
+    public struct InputDev;
+
+    /// <summary><c>struct input_dev_poller</c>.</summary>
+    public struct InputDevPoller;
+
+    /// <summary><c>struct input_device_id</c>.</summary>
+    public struct InputDeviceId;
+
+    /// <summary><c>struct input_devres</c>.</summary>
+    public struct InputDevres;
+
+    /// <summary><c>struct input_event</c>.</summary>
+    public struct InputEvent;
+
+    /// <summary><c>struct input_handle</c>.</summary>
+    public struct InputHandle;
+
+    /// <summary><c>struct input_handler</c>.</summary>
+    public struct InputHandler;
+
+    /// <summary><c>struct input_id</c>.</summary>
+    public struct InputId;
+
+    /// <summary><c>struct input_keymap_entry</c>.</summary>
+    public struct InputKeymapEntry;
+
+    /// <summary><c>struct input_mt</c>.</summary>
+    public struct InputMt;
+
+    /// <summary><c>struct input_mt_pos</c>.</summary>
+    public struct InputMtPos;
+
+    /// <summary><c>struct input_mt_slot</c>.</summary>
+    public struct InputMtSlot;
+
+    /// <summary><c>struct input_seq_state</c>.</summary>
+    public struct InputSeqState;
+
+    /// <summary><c>struct input_value</c>.</summary>
+    public struct InputValue;
+
+    /// <summary><c>struct insn_live_regs</c>.</summary>
+    public struct InsnLiveRegs;
+
+    /// <summary><c>struct internal_container</c>.</summary>
+    public struct InternalContainer;
+
+    /// <summary><c>struct internal_state</c>.</summary>
+    public struct InternalState;
+
+    /// <summary><c>struct interval_tree_node</c>.</summary>
+    public struct IntervalTreeNode;
+
+    /// <summary><c>struct io_accept</c>.</summary>
+    public struct IoAccept;
+
+    /// <summary><c>struct io_alloc_cache</c>.</summary>
+    public struct IoAllocCache;
+
+    /// <summary><c>struct io_async_cmd</c>.</summary>
+    public struct IoAsyncCmd;
+
+    /// <summary><c>struct io_async_msghdr</c>.</summary>
+    public struct IoAsyncMsghdr;
+
+    /// <summary><c>struct io_async_rw</c>.</summary>
+    public struct IoAsyncRw;
+
+    /// <summary><c>struct io_big_cqe</c>.</summary>
+    public struct IoBigCqe;
+
+    /// <summary><c>struct io_bind</c>.</summary>
+    public struct IoBind;
+
+    /// <summary><c>struct io_br_sel</c>.</summary>
+    public struct IoBrSel;
+
+    /// <summary><c>struct io_buffer</c>.</summary>
+    public struct IoBuffer;
+
+    /// <summary><c>struct io_buffer_list</c>.</summary>
+    public struct IoBufferList;
+
+    /// <summary><c>struct io_cancel</c>.</summary>
+    public struct IoCancel;
+
+    /// <summary><c>struct io_cancel_data</c>.</summary>
+    public struct IoCancelData;
+
+    /// <summary><c>struct io_cb_cancel_data</c>.</summary>
+    public struct IoCbCancelData;
+
+    /// <summary><c>struct io_close</c>.</summary>
+    public struct IoClose;
+
+    /// <summary><c>struct io_cmd_data</c>.</summary>
+    public struct IoCmdData;
+
+    /// <summary><c>struct io_cold_def</c>.</summary>
+    public struct IoColdDef;
+
+    /// <summary><c>struct io_comp_batch</c>.</summary>
+    public struct IoCompBatch;
+
+    /// <summary><c>struct io_connect</c>.</summary>
+    public struct IoConnect;
+
     /// <summary><c>struct io_context</c>.</summary>
     public struct IoContext;
+
+    /// <summary><c>struct io_copy_cache</c>.</summary>
+    public struct IoCopyCache;
+
+    /// <summary><c>struct io_cq</c>.</summary>
+    public struct IoCq;
+
+    /// <summary><c>struct io_cqe</c>.</summary>
+    public struct IoCqe;
+
+    /// <summary><c>struct io_cqring_offsets</c>.</summary>
+    public struct IoCqringOffsets;
+
+    /// <summary><c>struct io_defer_entry</c>.</summary>
+    public struct IoDeferEntry;
+
+    /// <summary><c>struct io_epoll</c>.</summary>
+    public struct IoEpoll;
+
+    /// <summary><c>struct io_epoll_wait</c>.</summary>
+    public struct IoEpollWait;
+
+    /// <summary><c>struct io_ev_fd</c>.</summary>
+    public struct IoEvFd;
+
+    /// <summary><c>struct io_event</c>.</summary>
+    public struct IoEvent;
+
+    /// <summary><c>struct io_fadvise</c>.</summary>
+    public struct IoFadvise;
+
+    /// <summary><c>struct io_file_table</c>.</summary>
+    public struct IoFileTable;
+
+    /// <summary><c>struct io_fixed_install</c>.</summary>
+    public struct IoFixedInstall;
+
+    /// <summary><c>struct io_ftrunc</c>.</summary>
+    public struct IoFtrunc;
+
+    /// <summary><c>struct io_futex</c>.</summary>
+    public struct IoFutex;
+
+    /// <summary><c>struct io_futex_data</c>.</summary>
+    public struct IoFutexData;
+
+    /// <summary><c>struct io_hash_bucket</c>.</summary>
+    public struct IoHashBucket;
+
+    /// <summary><c>struct io_hash_table</c>.</summary>
+    public struct IoHashTable;
+
+    /// <summary><c>struct io_imu_folio_data</c>.</summary>
+    public struct IoImuFolioData;
+
+    /// <summary><c>struct io_issue_def</c>.</summary>
+    public struct IoIssueDef;
+
+    /// <summary><c>struct io_kiocb</c>.</summary>
+    public struct IoKiocb;
+
+    /// <summary><c>struct io_link</c>.</summary>
+    public struct IoLink;
+
+    /// <summary><c>struct io_listen</c>.</summary>
+    public struct IoListen;
+
+    /// <summary><c>struct io_madvise</c>.</summary>
+    public struct IoMadvise;
+
+    /// <summary><c>struct io_mapped_region</c>.</summary>
+    public struct IoMappedRegion;
+
+    /// <summary><c>struct io_mapped_ubuf</c>.</summary>
+    public struct IoMappedUbuf;
+
+    /// <summary><c>struct io_meta_state</c>.</summary>
+    public struct IoMetaState;
+
+    /// <summary><c>struct io_mkdir</c>.</summary>
+    public struct IoMkdir;
+
+    /// <summary><c>struct io_msg</c>.</summary>
+    public struct IoMsg;
+
+    /// <summary><c>struct io_napi_entry</c>.</summary>
+    public struct IoNapiEntry;
+
+    /// <summary><c>struct io_nop</c>.</summary>
+    public struct IoNop;
+
+    /// <summary><c>struct io_notif_data</c>.</summary>
+    public struct IoNotifData;
+
+    /// <summary><c>struct io_open</c>.</summary>
+    public struct IoOpen;
+
+    /// <summary><c>struct io_overflow_cqe</c>.</summary>
+    public struct IoOverflowCqe;
+
+    /// <summary><c>struct io_pipe</c>.</summary>
+    public struct IoPipe;
+
+    /// <summary><c>struct io_poll</c>.</summary>
+    public struct IoPoll;
+
+    /// <summary><c>struct io_poll_table</c>.</summary>
+    public struct IoPollTable;
+
+    /// <summary><c>struct io_poll_update</c>.</summary>
+    public struct IoPollUpdate;
+
+    /// <summary><c>struct io_provide_buf</c>.</summary>
+    public struct IoProvideBuf;
+
+    /// <summary><c>struct io_recvmsg_multishot_hdr</c>.</summary>
+    public struct IoRecvmsgMultishotHdr;
+
+    /// <summary><c>struct io_recvzc</c>.</summary>
+    public struct IoRecvzc;
+
+    /// <summary><c>struct io_rename</c>.</summary>
+    public struct IoRename;
+
+    /// <summary><c>struct io_restriction</c>.</summary>
+    public struct IoRestriction;
+
+    /// <summary><c>struct io_ring_ctx</c>.</summary>
+    public struct IoRingCtx;
+
+    /// <summary><c>struct io_ring_ctx_rings</c>.</summary>
+    public struct IoRingCtxRings;
+
+    /// <summary><c>struct io_rings</c>.</summary>
+    public struct IoRings;
+
+    /// <summary><c>struct io_rsrc_data</c>.</summary>
+    public struct IoRsrcData;
+
+    /// <summary><c>struct io_rsrc_node</c>.</summary>
+    public struct IoRsrcNode;
+
+    /// <summary><c>struct io_rsrc_update</c>.</summary>
+    public struct IoRsrcUpdate;
+
+    /// <summary><c>struct io_rw</c>.</summary>
+    public struct IoRw;
+
+    /// <summary><c>struct io_shutdown</c>.</summary>
+    public struct IoShutdown;
+
+    /// <summary><c>struct io_socket</c>.</summary>
+    public struct IoSocket;
+
+    /// <summary><c>struct io_splice</c>.</summary>
+    public struct IoSplice;
+
+    /// <summary><c>struct io_sq_data</c>.</summary>
+    public struct IoSqData;
+
+    /// <summary><c>struct io_sq_time</c>.</summary>
+    public struct IoSqTime;
+
+    /// <summary><c>struct io_sqring_offsets</c>.</summary>
+    public struct IoSqringOffsets;
+
+    /// <summary><c>struct io_sr_msg</c>.</summary>
+    public struct IoSrMsg;
+
+    /// <summary><c>struct io_statx</c>.</summary>
+    public struct IoStatx;
+
+    /// <summary><c>struct io_submit_link</c>.</summary>
+    public struct IoSubmitLink;
+
+    /// <summary><c>struct io_submit_state</c>.</summary>
+    public struct IoSubmitState;
+
+    /// <summary><c>struct io_sync</c>.</summary>
+    public struct IoSync;
+
+    /// <summary><c>struct io_task_cancel</c>.</summary>
+    public struct IoTaskCancel;
+
+    /// <summary><c>struct io_task_work</c>.</summary>
+    public struct IoTaskWork;
+
+    /// <summary><c>struct io_tctx_exit</c>.</summary>
+    public struct IoTctxExit;
+
+    /// <summary><c>struct io_tctx_node</c>.</summary>
+    public struct IoTctxNode;
+
+    /// <summary><c>struct io_timeout</c>.</summary>
+    public struct IoTimeout;
+
+    /// <summary><c>struct io_timeout_data</c>.</summary>
+    public struct IoTimeoutData;
+
+    /// <summary><c>struct io_timeout_rem</c>.</summary>
+    public struct IoTimeoutRem;
+
+    /// <summary><c>struct io_timespec</c>.</summary>
+    public struct IoTimespec;
+
+    /// <summary><c>struct io_tlb_area</c>.</summary>
+    public struct IoTlbArea;
+
+    /// <summary><c>struct io_tlb_mem</c>.</summary>
+    public struct IoTlbMem;
+
+    /// <summary><c>struct io_tlb_pool</c>.</summary>
+    public struct IoTlbPool;
+
+    /// <summary><c>struct io_tlb_slot</c>.</summary>
+    public struct IoTlbSlot;
+
+    /// <summary><c>struct io_tw_req</c>.</summary>
+    public struct IoTwReq;
+
+    /// <summary><c>struct io_tw_state</c>.</summary>
+    public struct IoTwState;
+
+    /// <summary><c>struct io_unlink</c>.</summary>
+    public struct IoUnlink;
+
+    /// <summary><c>struct io_uring</c>.</summary>
+    public struct IoUring;
+
+    /// <summary><c>struct io_uring_attr_pi</c>.</summary>
+    public struct IoUringAttrPi;
+
+    /// <summary><c>struct io_uring_buf</c>.</summary>
+    public struct IoUringBuf;
+
+    /// <summary><c>struct io_uring_buf_reg</c>.</summary>
+    public struct IoUringBufReg;
+
+    /// <summary><c>struct io_uring_buf_ring</c>.</summary>
+    public struct IoUringBufRing;
+
+    /// <summary><c>struct io_uring_buf_status</c>.</summary>
+    public struct IoUringBufStatus;
+
+    /// <summary><c>struct io_uring_clock_register</c>.</summary>
+    public struct IoUringClockRegister;
+
+    /// <summary><c>struct io_uring_clone_buffers</c>.</summary>
+    public struct IoUringCloneBuffers;
+
+    /// <summary><c>struct io_uring_cmd</c>.</summary>
+    public struct IoUringCmd;
+
+    /// <summary><c>struct io_uring_cqe</c>.</summary>
+    public struct IoUringCqe;
+
+    /// <summary><c>struct io_uring_file_index_range</c>.</summary>
+    public struct IoUringFileIndexRange;
+
+    /// <summary><c>struct io_uring_getevents_arg</c>.</summary>
+    public struct IoUringGeteventsArg;
+
+    /// <summary><c>struct io_uring_mem_region_reg</c>.</summary>
+    public struct IoUringMemRegionReg;
+
+    /// <summary><c>struct io_uring_napi</c>.</summary>
+    public struct IoUringNapi;
+
+    /// <summary><c>struct io_uring_params</c>.</summary>
+    public struct IoUringParams;
+
+    /// <summary><c>struct io_uring_probe</c>.</summary>
+    public struct IoUringProbe;
+
+    /// <summary><c>struct io_uring_probe_op</c>.</summary>
+    public struct IoUringProbeOp;
+
+    /// <summary><c>struct io_uring_query_hdr</c>.</summary>
+    public struct IoUringQueryHdr;
+
+    /// <summary><c>struct io_uring_query_opcode</c>.</summary>
+    public struct IoUringQueryOpcode;
+
+    /// <summary><c>struct io_uring_recvmsg_out</c>.</summary>
+    public struct IoUringRecvmsgOut;
+
+    /// <summary><c>struct io_uring_reg_wait</c>.</summary>
+    public struct IoUringRegWait;
+
+    /// <summary><c>struct io_uring_region_desc</c>.</summary>
+    public struct IoUringRegionDesc;
+
+    /// <summary><c>struct io_uring_restriction</c>.</summary>
+    public struct IoUringRestriction;
+
+    /// <summary><c>struct io_uring_rsrc_register</c>.</summary>
+    public struct IoUringRsrcRegister;
+
+    /// <summary><c>struct io_uring_rsrc_update</c>.</summary>
+    public struct IoUringRsrcUpdate;
+
+    /// <summary><c>struct io_uring_rsrc_update2</c>.</summary>
+    public struct IoUringRsrcUpdate2;
+
+    /// <summary><c>struct io_uring_sqe</c>.</summary>
+    public struct IoUringSqe;
+
+    /// <summary><c>struct io_uring_sync_cancel_reg</c>.</summary>
+    public struct IoUringSyncCancelReg;
 
     /// <summary><c>struct io_uring_task</c>.</summary>
     public struct IoUringTask;
 
+    /// <summary><c>struct io_uring_zcrx_area_reg</c>.</summary>
+    public struct IoUringZcrxAreaReg;
+
+    /// <summary><c>struct io_uring_zcrx_cqe</c>.</summary>
+    public struct IoUringZcrxCqe;
+
+    /// <summary><c>struct io_uring_zcrx_ifq_reg</c>.</summary>
+    public struct IoUringZcrxIfqReg;
+
+    /// <summary><c>struct io_uring_zcrx_offsets</c>.</summary>
+    public struct IoUringZcrxOffsets;
+
+    /// <summary><c>struct io_uring_zcrx_rqe</c>.</summary>
+    public struct IoUringZcrxRqe;
+
+    /// <summary><c>struct io_wait_queue</c>.</summary>
+    public struct IoWaitQueue;
+
+    /// <summary><c>struct io_waitid</c>.</summary>
+    public struct IoWaitid;
+
+    /// <summary><c>struct io_waitid_async</c>.</summary>
+    public struct IoWaitidAsync;
+
+    /// <summary><c>struct io_worker</c>.</summary>
+    public struct IoWorker;
+
+    /// <summary><c>struct io_wq</c>.</summary>
+    public struct IoWq;
+
+    /// <summary><c>struct io_wq_acct</c>.</summary>
+    public struct IoWqAcct;
+
+    /// <summary><c>struct io_wq_data</c>.</summary>
+    public struct IoWqData;
+
+    /// <summary><c>struct io_wq_hash</c>.</summary>
+    public struct IoWqHash;
+
+    /// <summary><c>struct io_wq_work</c>.</summary>
+    public struct IoWqWork;
+
+    /// <summary><c>struct io_wq_work_list</c>.</summary>
+    public struct IoWqWorkList;
+
+    /// <summary><c>struct io_wq_work_node</c>.</summary>
+    public struct IoWqWorkNode;
+
+    /// <summary><c>struct io_xattr</c>.</summary>
+    public struct IoXattr;
+
+    /// <summary><c>struct io_zcrx_area</c>.</summary>
+    public struct IoZcrxArea;
+
+    /// <summary><c>struct io_zcrx_args</c>.</summary>
+    public struct IoZcrxArgs;
+
+    /// <summary><c>struct io_zcrx_ifq</c>.</summary>
+    public struct IoZcrxIfq;
+
+    /// <summary><c>struct io_zcrx_mem</c>.</summary>
+    public struct IoZcrxMem;
+
+    /// <summary><c>struct ioam6_hdr</c>.</summary>
+    public struct Ioam6Hdr;
+
+    /// <summary><c>struct ioam6_namespace</c>.</summary>
+    public struct Ioam6Namespace;
+
+    /// <summary><c>struct ioam6_pernet_data</c>.</summary>
+    public struct Ioam6PernetData;
+
+    /// <summary><c>struct ioam6_schema</c>.</summary>
+    public struct Ioam6Schema;
+
+    /// <summary><c>struct ioam6_trace_hdr</c>.</summary>
+    public struct Ioam6TraceHdr;
+
+    /// <summary><c>struct iocb</c>.</summary>
+    public struct Iocb;
+
+    /// <summary><c>struct ioctl_sick_map</c>.</summary>
+    public struct IoctlSickMap;
+
+    /// <summary><c>struct iomap</c>.</summary>
+    public struct Iomap;
+
+    /// <summary><c>struct iomap_dio</c>.</summary>
+    public struct IomapDio;
+
+    /// <summary><c>struct iomap_dio_ops</c>.</summary>
+    public struct IomapDioOps;
+
+    /// <summary><c>struct iomap_folio_state</c>.</summary>
+    public struct IomapFolioState;
+
+    /// <summary><c>struct iomap_ioend</c>.</summary>
+    public struct IomapIoend;
+
+    /// <summary><c>struct iomap_iter</c>.</summary>
+    public struct IomapIter;
+
+    /// <summary><c>struct iomap_ops</c>.</summary>
+    public struct IomapOps;
+
+    /// <summary><c>struct iomap_readpage_ctx</c>.</summary>
+    public struct IomapReadpageCtx;
+
+    /// <summary><c>struct iomap_swapfile_info</c>.</summary>
+    public struct IomapSwapfileInfo;
+
+    /// <summary><c>struct iomap_write_ops</c>.</summary>
+    public struct IomapWriteOps;
+
+    /// <summary><c>struct iomap_writeback_ops</c>.</summary>
+    public struct IomapWritebackOps;
+
+    /// <summary><c>struct iomap_writepage_ctx</c>.</summary>
+    public struct IomapWritepageCtx;
+
+    /// <summary><c>struct iommu_attach_handle</c>.</summary>
+    public struct IommuAttachHandle;
+
+    /// <summary><c>struct iommu_device</c>.</summary>
+    public struct IommuDevice;
+
+    /// <summary><c>struct iommu_dirty_bitmap</c>.</summary>
+    public struct IommuDirtyBitmap;
+
+    /// <summary><c>struct iommu_dirty_ops</c>.</summary>
+    public struct IommuDirtyOps;
+
+    /// <summary><c>struct iommu_dma_cookie</c>.</summary>
+    public struct IommuDmaCookie;
+
+    /// <summary><c>struct iommu_dma_msi_cookie</c>.</summary>
+    public struct IommuDmaMsiCookie;
+
+    /// <summary><c>struct iommu_dma_msi_page</c>.</summary>
+    public struct IommuDmaMsiPage;
+
+    /// <summary><c>struct iommu_dma_options</c>.</summary>
+    public struct IommuDmaOptions;
+
+    /// <summary><c>struct iommu_domain</c>.</summary>
+    public struct IommuDomain;
+
+    /// <summary><c>struct iommu_domain_geometry</c>.</summary>
+    public struct IommuDomainGeometry;
+
+    /// <summary><c>struct iommu_domain_ops</c>.</summary>
+    public struct IommuDomainOps;
+
+    /// <summary><c>struct iommu_fault</c>.</summary>
+    public struct IommuFault;
+
+    /// <summary><c>struct iommu_fault_page_request</c>.</summary>
+    public struct IommuFaultPageRequest;
+
+    /// <summary><c>struct iommu_fault_param</c>.</summary>
+    public struct IommuFaultParam;
+
+    /// <summary><c>struct iommu_fwspec</c>.</summary>
+    public struct IommuFwspec;
+
+    /// <summary><c>struct iommu_group</c>.</summary>
+    public struct IommuGroup;
+
+    /// <summary><c>struct iommu_group_attribute</c>.</summary>
+    public struct IommuGroupAttribute;
+
+    /// <summary><c>struct iommu_iort_rmr_data</c>.</summary>
+    public struct IommuIortRmrData;
+
+    /// <summary><c>struct iommu_iotlb_gather</c>.</summary>
+    public struct IommuIotlbGather;
+
+    /// <summary><c>struct iommu_ops</c>.</summary>
+    public struct IommuOps;
+
+    /// <summary><c>struct iommu_page_response</c>.</summary>
+    public struct IommuPageResponse;
+
+    /// <summary><c>struct iommu_pages_list</c>.</summary>
+    public struct IommuPagesList;
+
+    /// <summary><c>struct iommu_resv_region</c>.</summary>
+    public struct IommuResvRegion;
+
+    /// <summary><c>struct iommu_user_data</c>.</summary>
+    public struct IommuUserData;
+
+    /// <summary><c>struct iommu_user_data_array</c>.</summary>
+    public struct IommuUserDataArray;
+
+    /// <summary><c>struct iommufd_hw_queue</c>.</summary>
+    public struct IommufdHwQueue;
+
+    /// <summary><c>struct iommufd_object</c>.</summary>
+    public struct IommufdObject;
+
+    /// <summary><c>struct iommufd_vdevice</c>.</summary>
+    public struct IommufdVdevice;
+
+    /// <summary><c>struct iommufd_viommu</c>.</summary>
+    public struct IommufdViommu;
+
+    /// <summary><c>struct iommufd_viommu_ops</c>.</summary>
+    public struct IommufdViommuOps;
+
+    /// <summary><c>struct iopf_fault</c>.</summary>
+    public struct IopfFault;
+
+    /// <summary><c>struct iopf_group</c>.</summary>
+    public struct IopfGroup;
+
+    /// <summary><c>struct iopf_queue</c>.</summary>
+    public struct IopfQueue;
+
+    /// <summary><c>struct ioptdesc</c>.</summary>
+    public struct Ioptdesc;
+
+    /// <summary><c>struct iort_dev_config</c>.</summary>
+    public struct IortDevConfig;
+
+    /// <summary><c>struct iort_fwnode</c>.</summary>
+    public struct IortFwnode;
+
+    /// <summary><c>struct iort_its_msi_chip</c>.</summary>
+    public struct IortItsMsiChip;
+
+    /// <summary><c>struct iort_pci_alias_info</c>.</summary>
+    public struct IortPciAliasInfo;
+
+    /// <summary><c>struct iosys_map</c>.</summary>
+    public struct IosysMap;
+
+    /// <summary><c>struct iou_vec</c>.</summary>
+    public struct IouVec;
+
+    /// <summary><c>struct iov_iter</c>.</summary>
+    public struct IovIter;
+
+    /// <summary><c>struct iov_iter_state</c>.</summary>
+    public struct IovIterState;
+
+    /// <summary><c>struct iova</c>.</summary>
+    public struct Iova;
+
+    /// <summary><c>struct iova_cpu_rcache</c>.</summary>
+    public struct IovaCpuRcache;
+
+    /// <summary><c>struct iova_domain</c>.</summary>
+    public struct IovaDomain;
+
+    /// <summary><c>struct iova_fq</c>.</summary>
+    public struct IovaFq;
+
+    /// <summary><c>struct iova_fq_entry</c>.</summary>
+    public struct IovaFqEntry;
+
+    /// <summary><c>struct iova_magazine</c>.</summary>
+    public struct IovaMagazine;
+
+    /// <summary><c>struct iova_rcache</c>.</summary>
+    public struct IovaRcache;
+
+    /// <summary><c>struct iovec</c>.</summary>
+    public struct Iovec;
+
+    /// <summary><c>struct ip6_flowlabel</c>.</summary>
+    public struct Ip6Flowlabel;
+
+    /// <summary><c>struct ip6_frag_state</c>.</summary>
+    public struct Ip6FragState;
+
+    /// <summary><c>struct ip6_fraglist_iter</c>.</summary>
+    public struct Ip6FraglistIter;
+
+    /// <summary><c>struct ip6_mh</c>.</summary>
+    public struct Ip6Mh;
+
+    /// <summary><c>struct ip6_mtuinfo</c>.</summary>
+    public struct Ip6Mtuinfo;
+
+    /// <summary><c>struct ip6_ra_chain</c>.</summary>
+    public struct Ip6RaChain;
+
+    /// <summary><c>struct ip6_rt_info</c>.</summary>
+    public struct Ip6RtInfo;
+
+    /// <summary><c>struct ip6_sf_list</c>.</summary>
+    public struct Ip6SfList;
+
+    /// <summary><c>struct ip6_sf_socklist</c>.</summary>
+    public struct Ip6SfSocklist;
+
+    /// <summary><c>struct ip6_tnl</c>.</summary>
+    public struct Ip6Tnl;
+
+    /// <summary><c>struct ip6_tnl_encap_ops</c>.</summary>
+    public struct Ip6TnlEncapOps;
+
+    /// <summary><c>struct ip6addrlbl_entry</c>.</summary>
+    public struct Ip6addrlblEntry;
+
+    /// <summary><c>struct ip6addrlbl_init_table</c>.</summary>
+    public struct Ip6addrlblInitTable;
+
+    /// <summary><c>struct ip6fl_iter_state</c>.</summary>
+    public struct Ip6flIterState;
+
+    /// <summary><c>struct ip6rd_flowi</c>.</summary>
+    public struct Ip6rdFlowi;
+
+    /// <summary><c>struct ip6t_HL_info</c>.</summary>
+    public struct Ip6tHLInfo;
+
+    /// <summary><c>struct ip6t_ah</c>.</summary>
+    public struct Ip6tAh;
+
+    /// <summary><c>struct ip6t_entry</c>.</summary>
+    public struct Ip6tEntry;
+
+    /// <summary><c>struct ip6t_error</c>.</summary>
+    public struct Ip6tError;
+
+    /// <summary><c>struct ip6t_frag</c>.</summary>
+    public struct Ip6tFrag;
+
+    /// <summary><c>struct ip6t_get_entries</c>.</summary>
+    public struct Ip6tGetEntries;
+
+    /// <summary><c>struct ip6t_getinfo</c>.</summary>
+    public struct Ip6tGetinfo;
+
+    /// <summary><c>struct ip6t_hl_info</c>.</summary>
+    public struct Ip6tHlInfo;
+
+    /// <summary><c>struct ip6t_icmp</c>.</summary>
+    public struct Ip6tIcmp;
+
+    /// <summary><c>struct ip6t_ip6</c>.</summary>
+    public struct Ip6tIp6;
+
+    /// <summary><c>struct ip6t_ipv6header_info</c>.</summary>
+    public struct Ip6tIpv6headerInfo;
+
+    /// <summary><c>struct ip6t_mh</c>.</summary>
+    public struct Ip6tMh;
+
+    /// <summary><c>struct ip6t_npt_tginfo</c>.</summary>
+    public struct Ip6tNptTginfo;
+
+    /// <summary><c>struct ip6t_opts</c>.</summary>
+    public struct Ip6tOpts;
+
+    /// <summary><c>struct ip6t_reject_info</c>.</summary>
+    public struct Ip6tRejectInfo;
+
+    /// <summary><c>struct ip6t_replace</c>.</summary>
+    public struct Ip6tReplace;
+
+    /// <summary><c>struct ip6t_rt</c>.</summary>
+    public struct Ip6tRt;
+
+    /// <summary><c>struct ip6t_srh</c>.</summary>
+    public struct Ip6tSrh;
+
+    /// <summary><c>struct ip6t_srh1</c>.</summary>
+    public struct Ip6tSrh1;
+
+    /// <summary><c>struct ip6t_standard</c>.</summary>
+    public struct Ip6tStandard;
+
+    /// <summary><c>struct ip6table_nat_pernet</c>.</summary>
+    public struct Ip6tableNatPernet;
+
+    /// <summary><c>struct ip_auth_hdr</c>.</summary>
+    public struct IpAuthHdr;
+
+    /// <summary><c>struct ip_beet_phdr</c>.</summary>
+    public struct IpBeetPhdr;
+
+    /// <summary><c>struct ip_comp_hdr</c>.</summary>
+    public struct IpCompHdr;
+
+    /// <summary><c>struct ip_conntrack_stat</c>.</summary>
+    public struct IpConntrackStat;
+
+    /// <summary><c>struct ip_ct_sctp</c>.</summary>
+    public struct IpCtSctp;
+
+    /// <summary><c>struct ip_ct_tcp</c>.</summary>
+    public struct IpCtTcp;
+
+    /// <summary><c>struct ip_ct_tcp_state</c>.</summary>
+    public struct IpCtTcpState;
+
+    /// <summary><c>struct ip_esp_hdr</c>.</summary>
+    public struct IpEspHdr;
+
+    /// <summary><c>struct ip_frag_state</c>.</summary>
+    public struct IpFragState;
+
+    /// <summary><c>struct ip_fraglist_iter</c>.</summary>
+    public struct IpFraglistIter;
+
+    /// <summary><c>struct ip_mc_list</c>.</summary>
+    public struct IpMcList;
+
+    /// <summary><c>struct ip_mc_socklist</c>.</summary>
+    public struct IpMcSocklist;
+
+    /// <summary><c>struct ip_mreq_source</c>.</summary>
+    public struct IpMreqSource;
+
+    /// <summary><c>struct ip_mreqn</c>.</summary>
+    public struct IpMreqn;
+
+    /// <summary><c>struct ip_msfilter</c>.</summary>
+    public struct IpMsfilter;
+
+    /// <summary><c>struct ip_options</c>.</summary>
+    public struct IpOptions;
+
+    /// <summary><c>struct ip_options_data</c>.</summary>
+    public struct IpOptionsData;
+
+    /// <summary><c>struct ip_options_rcu</c>.</summary>
+    public struct IpOptionsRcu;
+
+    /// <summary><c>struct ip_ra_chain</c>.</summary>
+    public struct IpRaChain;
+
+    /// <summary><c>struct ip_reply_arg</c>.</summary>
+    public struct IpReplyArg;
+
+    /// <summary><c>struct ip_rt_acct</c>.</summary>
+    public struct IpRtAcct;
+
+    /// <summary><c>struct ip_rt_info</c>.</summary>
+    public struct IpRtInfo;
+
+    /// <summary><c>struct ip_set</c>.</summary>
+    public struct IpSet;
+
+    /// <summary><c>struct ip_set_adt_opt</c>.</summary>
+    public struct IpSetAdtOpt;
+
+    /// <summary><c>struct ip_set_comment</c>.</summary>
+    public struct IpSetComment;
+
+    /// <summary><c>struct ip_set_comment_rcu</c>.</summary>
+    public struct IpSetCommentRcu;
+
+    /// <summary><c>struct ip_set_counter</c>.</summary>
+    public struct IpSetCounter;
+
+    /// <summary><c>struct ip_set_counter_match</c>.</summary>
+    public struct IpSetCounterMatch;
+
+    /// <summary><c>struct ip_set_counter_match0</c>.</summary>
+    public struct IpSetCounterMatch0;
+
+    /// <summary><c>struct ip_set_ext</c>.</summary>
+    public struct IpSetExt;
+
+    /// <summary><c>struct ip_set_ext_type</c>.</summary>
+    public struct IpSetExtType;
+
+    /// <summary><c>union ip_set_name_index</c>.</summary>
+    public struct IpSetNameIndex;
+
+    /// <summary><c>struct ip_set_net</c>.</summary>
+    public struct IpSetNet;
+
+    /// <summary><c>struct ip_set_region</c>.</summary>
+    public struct IpSetRegion;
+
+    /// <summary><c>struct ip_set_req_get_set</c>.</summary>
+    public struct IpSetReqGetSet;
+
+    /// <summary><c>struct ip_set_req_get_set_family</c>.</summary>
+    public struct IpSetReqGetSetFamily;
+
+    /// <summary><c>struct ip_set_req_version</c>.</summary>
+    public struct IpSetReqVersion;
+
+    /// <summary><c>struct ip_set_skbinfo</c>.</summary>
+    public struct IpSetSkbinfo;
+
+    /// <summary><c>struct ip_set_type</c>.</summary>
+    public struct IpSetType;
+
+    /// <summary><c>struct ip_set_type_variant</c>.</summary>
+    public struct IpSetTypeVariant;
+
+    /// <summary><c>struct ip_sf_list</c>.</summary>
+    public struct IpSfList;
+
+    /// <summary><c>struct ip_sf_socklist</c>.</summary>
+    public struct IpSfSocklist;
+
+    /// <summary><c>struct ip_tunnel</c>.</summary>
+    public struct IpTunnel;
+
+    /// <summary><c>struct ip_tunnel_encap</c>.</summary>
+    public struct IpTunnelEncap;
+
+    /// <summary><c>struct ip_tunnel_encap_ops</c>.</summary>
+    public struct IpTunnelEncapOps;
+
+    /// <summary><c>struct ip_tunnel_info</c>.</summary>
+    public struct IpTunnelInfo;
+
+    /// <summary><c>struct ip_tunnel_key</c>.</summary>
+    public struct IpTunnelKey;
+
+    /// <summary><c>struct ip_tunnel_net</c>.</summary>
+    public struct IpTunnelNet;
+
+    /// <summary><c>struct ip_tunnel_parm</c>.</summary>
+    public struct IpTunnelParm;
+
+    /// <summary><c>struct ip_tunnel_parm_kern</c>.</summary>
+    public struct IpTunnelParmKern;
+
+    /// <summary><c>struct ip_tunnel_prl_entry</c>.</summary>
+    public struct IpTunnelPrlEntry;
+
+    /// <summary><c>struct ip_vs_aligned_lock</c>.</summary>
+    public struct IpVsAlignedLock;
+
+    /// <summary><c>struct ip_vs_app</c>.</summary>
+    public struct IpVsApp;
+
+    /// <summary><c>struct ip_vs_conn</c>.</summary>
+    public struct IpVsConn;
+
+    /// <summary><c>struct ip_vs_conn_param</c>.</summary>
+    public struct IpVsConnParam;
+
+    /// <summary><c>struct ip_vs_counters</c>.</summary>
+    public struct IpVsCounters;
+
+    /// <summary><c>struct ip_vs_cpu_stats</c>.</summary>
+    public struct IpVsCpuStats;
+
+    /// <summary><c>struct ip_vs_daemon_user</c>.</summary>
+    public struct IpVsDaemonUser;
+
+    /// <summary><c>struct ip_vs_dest</c>.</summary>
+    public struct IpVsDest;
+
+    /// <summary><c>struct ip_vs_dest_dst</c>.</summary>
+    public struct IpVsDestDst;
+
+    /// <summary><c>struct ip_vs_dest_entry</c>.</summary>
+    public struct IpVsDestEntry;
+
+    /// <summary><c>struct ip_vs_dest_set</c>.</summary>
+    public struct IpVsDestSet;
+
+    /// <summary><c>struct ip_vs_dest_set_elem</c>.</summary>
+    public struct IpVsDestSetElem;
+
+    /// <summary><c>struct ip_vs_dest_user</c>.</summary>
+    public struct IpVsDestUser;
+
+    /// <summary><c>struct ip_vs_dest_user_kern</c>.</summary>
+    public struct IpVsDestUserKern;
+
+    /// <summary><c>struct ip_vs_dh_bucket</c>.</summary>
+    public struct IpVsDhBucket;
+
+    /// <summary><c>struct ip_vs_dh_state</c>.</summary>
+    public struct IpVsDhState;
+
+    /// <summary><c>struct ip_vs_est_kt_data</c>.</summary>
+    public struct IpVsEstKtData;
+
+    /// <summary><c>struct ip_vs_est_tick_data</c>.</summary>
+    public struct IpVsEstTickData;
+
+    /// <summary><c>struct ip_vs_estimator</c>.</summary>
+    public struct IpVsEstimator;
+
+    /// <summary><c>struct ip_vs_flags</c>.</summary>
+    public struct IpVsFlags;
+
+    /// <summary><c>struct ip_vs_get_dests</c>.</summary>
+    public struct IpVsGetDests;
+
+    /// <summary><c>struct ip_vs_get_services</c>.</summary>
+    public struct IpVsGetServices;
+
+    /// <summary><c>struct ip_vs_getinfo</c>.</summary>
+    public struct IpVsGetinfo;
+
+    /// <summary><c>struct ip_vs_iphdr</c>.</summary>
+    public struct IpVsIphdr;
+
+    /// <summary><c>struct ip_vs_iter</c>.</summary>
+    public struct IpVsIter;
+
+    /// <summary><c>struct ip_vs_iter_state</c>.</summary>
+    public struct IpVsIterState;
+
+    /// <summary><c>struct ip_vs_kstats</c>.</summary>
+    public struct IpVsKstats;
+
+    /// <summary><c>struct ip_vs_lblc_entry</c>.</summary>
+    public struct IpVsLblcEntry;
+
+    /// <summary><c>struct ip_vs_lblc_table</c>.</summary>
+    public struct IpVsLblcTable;
+
+    /// <summary><c>struct ip_vs_lblcr_entry</c>.</summary>
+    public struct IpVsLblcrEntry;
+
+    /// <summary><c>struct ip_vs_lblcr_table</c>.</summary>
+    public struct IpVsLblcrTable;
+
+    /// <summary><c>struct ip_vs_pe</c>.</summary>
+    public struct IpVsPe;
+
+    /// <summary><c>struct ip_vs_proto_data</c>.</summary>
+    public struct IpVsProtoData;
+
+    /// <summary><c>struct ip_vs_protocol</c>.</summary>
+    public struct IpVsProtocol;
+
+    /// <summary><c>struct ip_vs_scheduler</c>.</summary>
+    public struct IpVsScheduler;
+
+    /// <summary><c>struct ip_vs_seq</c>.</summary>
+    public struct IpVsSeq;
+
+    /// <summary><c>struct ip_vs_service</c>.</summary>
+    public struct IpVsService;
+
+    /// <summary><c>struct ip_vs_service_entry</c>.</summary>
+    public struct IpVsServiceEntry;
+
+    /// <summary><c>struct ip_vs_service_user</c>.</summary>
+    public struct IpVsServiceUser;
+
+    /// <summary><c>struct ip_vs_service_user_kern</c>.</summary>
+    public struct IpVsServiceUserKern;
+
+    /// <summary><c>struct ip_vs_sh_bucket</c>.</summary>
+    public struct IpVsShBucket;
+
+    /// <summary><c>struct ip_vs_sh_state</c>.</summary>
+    public struct IpVsShState;
+
+    /// <summary><c>struct ip_vs_stats</c>.</summary>
+    public struct IpVsStats;
+
+    /// <summary><c>struct ip_vs_stats_rcu</c>.</summary>
+    public struct IpVsStatsRcu;
+
+    /// <summary><c>struct ip_vs_stats_user</c>.</summary>
+    public struct IpVsStatsUser;
+
+    /// <summary><c>struct ip_vs_sync_buff</c>.</summary>
+    public struct IpVsSyncBuff;
+
+    /// <summary><c>union ip_vs_sync_conn</c>.</summary>
+    public struct IpVsSyncConn;
+
+    /// <summary><c>struct ip_vs_sync_conn_options</c>.</summary>
+    public struct IpVsSyncConnOptions;
+
+    /// <summary><c>struct ip_vs_sync_conn_v0</c>.</summary>
+    public struct IpVsSyncConnV0;
+
+    /// <summary><c>struct ip_vs_sync_mesg</c>.</summary>
+    public struct IpVsSyncMesg;
+
+    /// <summary><c>struct ip_vs_sync_mesg_v0</c>.</summary>
+    public struct IpVsSyncMesgV0;
+
+    /// <summary><c>struct ip_vs_sync_thread_data</c>.</summary>
+    public struct IpVsSyncThreadData;
+
+    /// <summary><c>struct ip_vs_sync_v4</c>.</summary>
+    public struct IpVsSyncV4;
+
+    /// <summary><c>struct ip_vs_sync_v6</c>.</summary>
+    public struct IpVsSyncV6;
+
+    /// <summary><c>struct ip_vs_timeout_user</c>.</summary>
+    public struct IpVsTimeoutUser;
+
+    /// <summary><c>struct ip_vs_wrr_mark</c>.</summary>
+    public struct IpVsWrrMark;
+
+    /// <summary><c>struct ipc64_perm</c>.</summary>
+    public struct Ipc64Perm;
+
+    /// <summary><c>struct ipc_ids</c>.</summary>
+    public struct IpcIds;
+
+    /// <summary><c>struct ipc_namespace</c>.</summary>
+    public struct IpcNamespace;
+
+    /// <summary><c>struct ipc_ops</c>.</summary>
+    public struct IpcOps;
+
+    /// <summary><c>struct ipc_params</c>.</summary>
+    public struct IpcParams;
+
+    /// <summary><c>struct ipc_perm</c>.</summary>
+    public struct IpcPerm;
+
+    /// <summary><c>struct ipc_proc_iface</c>.</summary>
+    public struct IpcProcIface;
+
+    /// <summary><c>struct ipc_proc_iter</c>.</summary>
+    public struct IpcProcIter;
+
+    /// <summary><c>struct ipc_security_struct</c>.</summary>
+    public struct IpcSecurityStruct;
+
+    /// <summary><c>struct ipcm6_cookie</c>.</summary>
+    public struct Ipcm6Cookie;
+
+    /// <summary><c>struct ipcm_cookie</c>.</summary>
+    public struct IpcmCookie;
+
+    /// <summary><c>struct ipfrag_skb_cb</c>.</summary>
+    public struct IpfragSkbCb;
+
+    /// <summary><c>struct iphdr</c>.</summary>
+    public struct Iphdr;
+
+    /// <summary><c>struct ipi_descs</c>.</summary>
+    public struct IpiDescs;
+
+    /// <summary><c>struct ipq</c>.</summary>
+    public struct Ipq;
+
+    /// <summary><c>struct ipstats_mib</c>.</summary>
+    public struct IpstatsMib;
+
+    /// <summary><c>struct ipt_ECN_info</c>.</summary>
+    public struct IptECNInfo;
+
+    /// <summary><c>struct ipt_TTL_info</c>.</summary>
+    public struct IptTTLInfo;
+
+    /// <summary><c>struct ipt_ah</c>.</summary>
+    public struct IptAh;
+
+    /// <summary><c>struct ipt_entry</c>.</summary>
+    public struct IptEntry;
+
+    /// <summary><c>struct ipt_error</c>.</summary>
+    public struct IptError;
+
+    /// <summary><c>struct ipt_get_entries</c>.</summary>
+    public struct IptGetEntries;
+
+    /// <summary><c>struct ipt_getinfo</c>.</summary>
+    public struct IptGetinfo;
+
+    /// <summary><c>struct ipt_icmp</c>.</summary>
+    public struct IptIcmp;
+
+    /// <summary><c>struct ipt_ip</c>.</summary>
+    public struct IptIp;
+
+    /// <summary><c>struct ipt_reject_info</c>.</summary>
+    public struct IptRejectInfo;
+
+    /// <summary><c>struct ipt_replace</c>.</summary>
+    public struct IptReplace;
+
+    /// <summary><c>struct ipt_standard</c>.</summary>
+    public struct IptStandard;
+
+    /// <summary><c>struct ipt_ttl_info</c>.</summary>
+    public struct IptTtlInfo;
+
+    /// <summary><c>struct iptable_nat_pernet</c>.</summary>
+    public struct IptableNatPernet;
+
+    /// <summary><c>struct ipv4_addr_key</c>.</summary>
+    public struct Ipv4AddrKey;
+
+    /// <summary><c>struct ipv4_devconf</c>.</summary>
+    public struct Ipv4Devconf;
+
+    /// <summary><c>struct ipv6_ac_socklist</c>.</summary>
+    public struct Ipv6AcSocklist;
+
+    /// <summary><c>struct ipv6_bpf_stub</c>.</summary>
+    public struct Ipv6BpfStub;
+
+    /// <summary><c>struct ipv6_devconf</c>.</summary>
+    public struct Ipv6Devconf;
+
+    /// <summary><c>struct ipv6_devstat</c>.</summary>
+    public struct Ipv6Devstat;
+
+    /// <summary><c>struct ipv6_fl_socklist</c>.</summary>
+    public struct Ipv6FlSocklist;
+
+    /// <summary><c>struct ipv6_mc_socklist</c>.</summary>
+    public struct Ipv6McSocklist;
+
+    /// <summary><c>struct ipv6_mreq</c>.</summary>
+    public struct Ipv6Mreq;
+
+    /// <summary><c>struct ipv6_opt_hdr</c>.</summary>
+    public struct Ipv6OptHdr;
+
+    /// <summary><c>struct ipv6_params</c>.</summary>
+    public struct Ipv6Params;
+
+    /// <summary><c>struct ipv6_pinfo</c>.</summary>
+    public struct Ipv6Pinfo;
+
+    /// <summary><c>struct ipv6_route_iter</c>.</summary>
+    public struct Ipv6RouteIter;
+
+    /// <summary><c>struct ipv6_rpl_sr_hdr</c>.</summary>
+    public struct Ipv6RplSrHdr;
+
+    /// <summary><c>struct ipv6_rt_hdr</c>.</summary>
+    public struct Ipv6RtHdr;
+
+    /// <summary><c>struct ipv6_saddr_dst</c>.</summary>
+    public struct Ipv6SaddrDst;
+
+    /// <summary><c>struct ipv6_saddr_score</c>.</summary>
+    public struct Ipv6SaddrScore;
+
+    /// <summary><c>struct ipv6_sr_hdr</c>.</summary>
+    public struct Ipv6SrHdr;
+
+    /// <summary><c>struct ipv6_stable_secret</c>.</summary>
+    public struct Ipv6StableSecret;
+
+    /// <summary><c>struct ipv6_stub</c>.</summary>
+    public struct Ipv6Stub;
+
+    /// <summary><c>struct ipv6_txoptions</c>.</summary>
+    public struct Ipv6Txoptions;
+
+    /// <summary><c>struct ipv6hdr</c>.</summary>
+    public struct Ipv6hdr;
+
+    /// <summary><c>struct ipvs_master_sync_state</c>.</summary>
+    public struct IpvsMasterSyncState;
+
+    /// <summary><c>union ipvs_sockaddr</c>.</summary>
+    public struct IpvsSockaddr;
+
+    /// <summary><c>struct ipvs_sync_daemon_cfg</c>.</summary>
+    public struct IpvsSyncDaemonCfg;
+
+    /// <summary><c>struct irq_affinity</c>.</summary>
+    public struct IrqAffinity;
+
+    /// <summary><c>struct irq_affinity_desc</c>.</summary>
+    public struct IrqAffinityDesc;
+
+    /// <summary><c>struct irq_affinity_devres</c>.</summary>
+    public struct IrqAffinityDevres;
+
+    /// <summary><c>struct irq_affinity_notify</c>.</summary>
+    public struct IrqAffinityNotify;
+
+    /// <summary><c>struct irq_bypass_consumer</c>.</summary>
+    public struct IrqBypassConsumer;
+
+    /// <summary><c>struct irq_bypass_producer</c>.</summary>
+    public struct IrqBypassProducer;
+
+    /// <summary><c>struct irq_chip</c>.</summary>
+    public struct IrqChip;
+
+    /// <summary><c>struct irq_chip_generic</c>.</summary>
+    public struct IrqChipGeneric;
+
+    /// <summary><c>struct irq_chip_regs</c>.</summary>
+    public struct IrqChipRegs;
+
+    /// <summary><c>struct irq_chip_type</c>.</summary>
+    public struct IrqChipType;
+
+    /// <summary><c>struct irq_common_data</c>.</summary>
+    public struct IrqCommonData;
+
+    /// <summary><c>struct irq_data</c>.</summary>
+    public struct IrqData;
+
+    /// <summary><c>struct irq_desc</c>.</summary>
+    public struct IrqDesc;
+
+    /// <summary><c>struct irq_desc_devres</c>.</summary>
+    public struct IrqDescDevres;
+
+    /// <summary><c>struct irq_devres</c>.</summary>
+    public struct IrqDevres;
+
+    /// <summary><c>struct irq_domain</c>.</summary>
+    public struct IrqDomain;
+
+    /// <summary><c>struct irq_domain_chip_generic</c>.</summary>
+    public struct IrqDomainChipGeneric;
+
+    /// <summary><c>struct irq_domain_chip_generic_info</c>.</summary>
+    public struct IrqDomainChipGenericInfo;
+
+    /// <summary><c>struct irq_domain_info</c>.</summary>
+    public struct IrqDomainInfo;
+
+    /// <summary><c>struct irq_domain_ops</c>.</summary>
+    public struct IrqDomainOps;
+
+    /// <summary><c>struct irq_fwspec</c>.</summary>
+    public struct IrqFwspec;
+
+    /// <summary><c>struct irq_glue</c>.</summary>
+    public struct IrqGlue;
+
+    /// <summary><c>struct irq_info</c>.</summary>
+    public struct IrqInfo;
+
+    /// <summary><c>struct irq_override_cmp</c>.</summary>
+    public struct IrqOverrideCmp;
+
+    /// <summary><c>struct irq_work</c>.</summary>
+    public struct IrqWork;
+
+    /// <summary><c>struct irqaction</c>.</summary>
+    public struct Irqaction;
+
+    /// <summary><c>struct irqchip_fwid</c>.</summary>
+    public struct IrqchipFwid;
+
+    /// <summary><c>struct irqentry_state</c>.</summary>
+    public struct IrqentryState;
+
+    /// <summary><c>struct irqstat</c>.</summary>
+    public struct Irqstat;
+
+    /// <summary><c>struct iter_state</c>.</summary>
+    public struct IterState;
+
+    /// <summary><c>struct itimerspec64</c>.</summary>
+    public struct Itimerspec64;
+
+    /// <summary><c>struct its_baser</c>.</summary>
+    public struct ItsBaser;
+
+    /// <summary><c>struct its_cmd_block</c>.</summary>
+    public struct ItsCmdBlock;
+
+    /// <summary><c>struct its_cmd_desc</c>.</summary>
+    public struct ItsCmdDesc;
+
+    /// <summary><c>struct its_cmd_info</c>.</summary>
+    public struct ItsCmdInfo;
+
+    /// <summary><c>struct its_collection</c>.</summary>
+    public struct ItsCollection;
+
+    /// <summary><c>struct its_device</c>.</summary>
+    public struct ItsDevice;
+
+    /// <summary><c>struct its_node</c>.</summary>
+    public struct ItsNode;
+
+    /// <summary><c>struct its_srat_map</c>.</summary>
+    public struct ItsSratMap;
+
+    /// <summary><c>struct its_vlpi_map</c>.</summary>
+    public struct ItsVlpiMap;
+
+    /// <summary><c>struct its_vm</c>.</summary>
+    public struct ItsVm;
+
+    /// <summary><c>struct its_vpe</c>.</summary>
+    public struct ItsVpe;
+
+    /// <summary><c>struct iw_node_attr</c>.</summary>
+    public struct IwNodeAttr;
+
+    /// <summary><c>struct jbd2_buffer_trigger_type</c>.</summary>
+    public struct Jbd2BufferTriggerType;
+
+    /// <summary><c>struct jbd2_inode</c>.</summary>
+    public struct Jbd2Inode;
+
+    /// <summary><c>struct jbd2_journal_block_tail</c>.</summary>
+    public struct Jbd2JournalBlockTail;
+
+    /// <summary><c>struct jbd2_journal_handle</c>.</summary>
+    public struct Jbd2JournalHandle;
+
+    /// <summary><c>struct jbd2_journal_revoke_header_s</c>.</summary>
+    public struct Jbd2JournalRevokeHeaderS;
+
+    /// <summary><c>struct jbd2_revoke_record_s</c>.</summary>
+    public struct Jbd2RevokeRecordS;
+
+    /// <summary><c>struct jbd2_revoke_table_s</c>.</summary>
+    public struct Jbd2RevokeTableS;
+
+    /// <summary><c>struct jbd2_stats_proc_session</c>.</summary>
+    public struct Jbd2StatsProcSession;
+
+    /// <summary><c>struct jit_ctx</c>.</summary>
+    public struct JitCtx;
+
+    /// <summary><c>struct jitterentropy</c>.</summary>
+    public struct Jitterentropy;
+
+    /// <summary><c>struct journal_block_tag3_s</c>.</summary>
+    public struct JournalBlockTag3S;
+
+    /// <summary><c>struct journal_block_tag_s</c>.</summary>
+    public struct JournalBlockTagS;
+
+    /// <summary><c>struct journal_head</c>.</summary>
+    public struct JournalHead;
+
+    /// <summary><c>struct journal_header_s</c>.</summary>
+    public struct JournalHeaderS;
+
+    /// <summary><c>struct journal_s</c>.</summary>
+    public struct JournalS;
+
+    /// <summary><c>struct journal_superblock_s</c>.</summary>
+    public struct JournalSuperblockS;
+
+    /// <summary><c>struct jump_entry</c>.</summary>
+    public struct JumpEntry;
+
+    /// <summary><c>struct k_clock</c>.</summary>
+    public struct KClock;
+
+    /// <summary><c>struct k_itimer</c>.</summary>
+    public struct KItimer;
+
+    /// <summary><c>struct k_sigaction</c>.</summary>
+    public struct KSigaction;
+
+    /// <summary><c>struct kallsym_iter</c>.</summary>
+    public struct KallsymIter;
+
+    /// <summary><c>struct kallsyms_data</c>.</summary>
+    public struct KallsymsData;
+
+    /// <summary><c>struct kbd_repeat</c>.</summary>
+    public struct KbdRepeat;
+
+    /// <summary><c>struct kbd_struct</c>.</summary>
+    public struct KbdStruct;
+
+    /// <summary><c>struct kbdiacr</c>.</summary>
+    public struct Kbdiacr;
+
+    /// <summary><c>struct kbdiacrs</c>.</summary>
+    public struct Kbdiacrs;
+
+    /// <summary><c>struct kbdiacrsuc</c>.</summary>
+    public struct Kbdiacrsuc;
+
+    /// <summary><c>struct kbdiacruc</c>.</summary>
+    public struct Kbdiacruc;
+
+    /// <summary><c>struct kbentry</c>.</summary>
+    public struct Kbentry;
+
+    /// <summary><c>struct kbkeycode</c>.</summary>
+    public struct Kbkeycode;
+
+    /// <summary><c>struct kbsentry</c>.</summary>
+    public struct Kbsentry;
+
+    /// <summary><c>struct kcsan_scoped_access</c>.</summary>
+    public struct KcsanScopedAccess;
+
+    /// <summary><c>struct kern_ipc_perm</c>.</summary>
+    public struct KernIpcPerm;
+
+    /// <summary><c>struct kernel_clone_args</c>.</summary>
+    public struct KernelCloneArgs;
+
+    /// <summary><c>struct kernel_cpustat</c>.</summary>
+    public struct KernelCpustat;
+
+    /// <summary><c>struct kernel_ethtool_coalesce</c>.</summary>
+    public struct KernelEthtoolCoalesce;
+
+    /// <summary><c>struct kernel_ethtool_ringparam</c>.</summary>
+    public struct KernelEthtoolRingparam;
+
+    /// <summary><c>struct kernel_ethtool_ts_info</c>.</summary>
+    public struct KernelEthtoolTsInfo;
+
+    /// <summary><c>struct kernel_hwtstamp_config</c>.</summary>
+    public struct KernelHwtstampConfig;
+
+    /// <summary><c>struct kernel_param</c>.</summary>
+    public struct KernelParam;
+
+    /// <summary><c>struct kernel_param_ops</c>.</summary>
+    public struct KernelParamOps;
+
+    /// <summary><c>struct kernel_pkey_params</c>.</summary>
+    public struct KernelPkeyParams;
+
+    /// <summary><c>struct kernel_pkey_query</c>.</summary>
+    public struct KernelPkeyQuery;
+
     /// <summary><c>struct kernel_siginfo</c>.</summary>
     public struct KernelSiginfo;
+
+    /// <summary><c>struct kernel_stat</c>.</summary>
+    public struct KernelStat;
+
+    /// <summary><c>struct kernel_xattr_ctx</c>.</summary>
+    public struct KernelXattrCtx;
+
+    /// <summary><c>struct kernfs_elem_attr</c>.</summary>
+    public struct KernfsElemAttr;
+
+    /// <summary><c>struct kernfs_elem_dir</c>.</summary>
+    public struct KernfsElemDir;
+
+    /// <summary><c>struct kernfs_elem_symlink</c>.</summary>
+    public struct KernfsElemSymlink;
+
+    /// <summary><c>struct kernfs_fs_context</c>.</summary>
+    public struct KernfsFsContext;
+
+    /// <summary><c>struct kernfs_global_locks</c>.</summary>
+    public struct KernfsGlobalLocks;
+
+    /// <summary><c>struct kernfs_iattrs</c>.</summary>
+    public struct KernfsIattrs;
+
+    /// <summary><c>struct kernfs_node</c>.</summary>
+    public struct KernfsNode;
+
+    /// <summary><c>struct kernfs_open_file</c>.</summary>
+    public struct KernfsOpenFile;
+
+    /// <summary><c>struct kernfs_open_node</c>.</summary>
+    public struct KernfsOpenNode;
+
+    /// <summary><c>struct kernfs_ops</c>.</summary>
+    public struct KernfsOps;
+
+    /// <summary><c>struct kernfs_root</c>.</summary>
+    public struct KernfsRoot;
+
+    /// <summary><c>struct kernfs_super_info</c>.</summary>
+    public struct KernfsSuperInfo;
+
+    /// <summary><c>struct kernfs_syscall_ops</c>.</summary>
+    public struct KernfsSyscallOps;
 
     /// <summary><c>struct key</c>.</summary>
     public struct Key;
 
+    /// <summary><c>struct key_match_data</c>.</summary>
+    public struct KeyMatchData;
+
+    /// <summary><c>union key_payload</c>.</summary>
+    public struct KeyPayload;
+
+    /// <summary><c>struct key_preparsed_payload</c>.</summary>
+    public struct KeyPreparsedPayload;
+
+    /// <summary><c>struct key_restriction</c>.</summary>
+    public struct KeyRestriction;
+
+    /// <summary><c>struct key_security_struct</c>.</summary>
+    public struct KeySecurityStruct;
+
+    /// <summary><c>struct key_tag</c>.</summary>
+    public struct KeyTag;
+
+    /// <summary><c>struct key_type</c>.</summary>
+    public struct KeyType;
+
+    /// <summary><c>struct key_user</c>.</summary>
+    public struct KeyUser;
+
+    /// <summary><c>struct key_vector</c>.</summary>
+    public struct KeyVector;
+
+    /// <summary><c>struct keyboard_notifier_param</c>.</summary>
+    public struct KeyboardNotifierParam;
+
+    /// <summary><c>struct keyctl_dh_params</c>.</summary>
+    public struct KeyctlDhParams;
+
+    /// <summary><c>struct keyctl_kdf_params</c>.</summary>
+    public struct KeyctlKdfParams;
+
+    /// <summary><c>struct keyctl_pkey_params</c>.</summary>
+    public struct KeyctlPkeyParams;
+
+    /// <summary><c>struct keyctl_pkey_query</c>.</summary>
+    public struct KeyctlPkeyQuery;
+
+    /// <summary><c>struct keyring_index_key</c>.</summary>
+    public struct KeyringIndexKey;
+
+    /// <summary><c>struct keyring_read_iterator_context</c>.</summary>
+    public struct KeyringReadIteratorContext;
+
+    /// <summary><c>struct keyring_search_context</c>.</summary>
+    public struct KeyringSearchContext;
+
+    /// <summary><c>struct kfree_rcu_cpu</c>.</summary>
+    public struct KfreeRcuCpu;
+
+    /// <summary><c>struct kfree_rcu_cpu_work</c>.</summary>
+    public struct KfreeRcuCpuWork;
+
+    /// <summary><c>struct kgetbmap</c>.</summary>
+    public struct Kgetbmap;
+
+    /// <summary><c>struct kiocb</c>.</summary>
+    public struct Kiocb;
+
+    /// <summary><c>struct kioctx</c>.</summary>
+    public struct Kioctx;
+
+    /// <summary><c>struct kioctx_cpu</c>.</summary>
+    public struct KioctxCpu;
+
+    /// <summary><c>struct kioctx_table</c>.</summary>
+    public struct KioctxTable;
+
+    /// <summary><c>struct klist</c>.</summary>
+    public struct Klist;
+
+    /// <summary><c>struct klist_iter</c>.</summary>
+    public struct KlistIter;
+
+    /// <summary><c>struct klist_node</c>.</summary>
+    public struct KlistNode;
+
+    /// <summary><c>struct klist_waiter</c>.</summary>
+    public struct KlistWaiter;
+
+    /// <summary><c>struct klistmount</c>.</summary>
+    public struct Klistmount;
+
+    /// <summary><c>struct km_event</c>.</summary>
+    public struct KmEvent;
+
+    /// <summary><c>struct kmalloc_info_struct</c>.</summary>
+    public struct KmallocInfoStruct;
+
+    /// <summary><c>struct kmalloced_param</c>.</summary>
+    public struct KmallocedParam;
+
     /// <summary><c>struct kmap_ctrl</c>.</summary>
     public struct KmapCtrl;
 
+    /// <summary><c>struct kmem_cache</c>.</summary>
+    public struct KmemCache;
+
+    /// <summary><c>struct kmem_cache_args</c>.</summary>
+    public struct KmemCacheArgs;
+
+    /// <summary><c>struct kmem_cache_cpu</c>.</summary>
+    public struct KmemCacheCpu;
+
+    /// <summary><c>union kmem_cache_iter_priv</c>.</summary>
+    public struct KmemCacheIterPriv;
+
+    /// <summary><c>struct kmem_cache_node</c>.</summary>
+    public struct KmemCacheNode;
+
+    /// <summary><c>struct kmem_cache_order_objects</c>.</summary>
+    public struct KmemCacheOrderObjects;
+
+    /// <summary><c>struct kmem_obj_info</c>.</summary>
+    public struct KmemObjInfo;
+
+    /// <summary><c>struct kmsg_dump_detail</c>.</summary>
+    public struct KmsgDumpDetail;
+
+    /// <summary><c>struct kmsg_dump_iter</c>.</summary>
+    public struct KmsgDumpIter;
+
+    /// <summary><c>struct kmsg_dumper</c>.</summary>
+    public struct KmsgDumper;
+
+    /// <summary><c>struct kobj_attribute</c>.</summary>
+    public struct KobjAttribute;
+
+    /// <summary><c>struct kobj_map</c>.</summary>
+    public struct KobjMap;
+
+    /// <summary><c>struct kobj_ns_type_operations</c>.</summary>
+    public struct KobjNsTypeOperations;
+
+    /// <summary><c>struct kobj_type</c>.</summary>
+    public struct KobjType;
+
+    /// <summary><c>struct kobj_uevent_env</c>.</summary>
+    public struct KobjUeventEnv;
+
+    /// <summary><c>struct kobject</c>.</summary>
+    public struct Kobject;
+
+    /// <summary><c>struct kparam_array</c>.</summary>
+    public struct KparamArray;
+
+    /// <summary><c>struct kparam_string</c>.</summary>
+    public struct KparamString;
+
+    /// <summary><c>struct kpp_alg</c>.</summary>
+    public struct KppAlg;
+
+    /// <summary><c>struct kpp_instance</c>.</summary>
+    public struct KppInstance;
+
+    /// <summary><c>struct kpp_request</c>.</summary>
+    public struct KppRequest;
+
+    /// <summary><c>struct kpp_test_suite</c>.</summary>
+    public struct KppTestSuite;
+
+    /// <summary><c>struct kpp_testvec</c>.</summary>
+    public struct KppTestvec;
+
+    /// <summary><c>struct kprobe</c>.</summary>
+    public struct Kprobe;
+
+    /// <summary><c>struct kprobe_blacklist_entry</c>.</summary>
+    public struct KprobeBlacklistEntry;
+
+    /// <summary><c>struct kprobe_ctlblk</c>.</summary>
+    public struct KprobeCtlblk;
+
+    /// <summary><c>struct kprobe_insn_cache</c>.</summary>
+    public struct KprobeInsnCache;
+
+    /// <summary><c>struct kprobe_insn_page</c>.</summary>
+    public struct KprobeInsnPage;
+
+    /// <summary><c>struct kprobe_trace_entry_head</c>.</summary>
+    public struct KprobeTraceEntryHead;
+
+    /// <summary><c>struct kqid</c>.</summary>
+    public struct Kqid;
+
+    /// <summary><c>struct kref</c>.</summary>
+    public struct Kref;
+
+    /// <summary><c>struct kretprobe</c>.</summary>
+    public struct Kretprobe;
+
+    /// <summary><c>struct kretprobe_holder</c>.</summary>
+    public struct KretprobeHolder;
+
+    /// <summary><c>struct kretprobe_instance</c>.</summary>
+    public struct KretprobeInstance;
+
+    /// <summary><c>struct kretprobe_trace_entry_head</c>.</summary>
+    public struct KretprobeTraceEntryHead;
+
+    /// <summary><c>struct kset</c>.</summary>
+    public struct Kset;
+
+    /// <summary><c>struct kset_uevent_ops</c>.</summary>
+    public struct KsetUeventOps;
+
+    /// <summary><c>struct ksignal</c>.</summary>
+    public struct Ksignal;
+
+    /// <summary><c>struct kstat</c>.</summary>
+    public struct Kstat;
+
+    /// <summary><c>struct kstatfs</c>.</summary>
+    public struct Kstatfs;
+
+    /// <summary><c>struct kstatmount</c>.</summary>
+    public struct Kstatmount;
+
+    /// <summary><c>struct ktermios</c>.</summary>
+    public struct Ktermios;
+
+    /// <summary><c>struct kthread</c>.</summary>
+    public struct Kthread;
+
+    /// <summary><c>struct kthread_create_info</c>.</summary>
+    public struct KthreadCreateInfo;
+
+    /// <summary><c>struct kthread_delayed_work</c>.</summary>
+    public struct KthreadDelayedWork;
+
+    /// <summary><c>struct kthread_flush_work</c>.</summary>
+    public struct KthreadFlushWork;
+
+    /// <summary><c>struct kthread_work</c>.</summary>
+    public struct KthreadWork;
+
+    /// <summary><c>struct kthread_worker</c>.</summary>
+    public struct KthreadWorker;
+
+    /// <summary><c>struct kunwind_consume_entry_data</c>.</summary>
+    public struct KunwindConsumeEntryData;
+
+    /// <summary><c>struct kunwind_state</c>.</summary>
+    public struct KunwindState;
+
+    /// <summary><c>struct kvec</c>.</summary>
+    public struct Kvec;
+
+    /// <summary><c>struct kvfree_rcu_bulk_data</c>.</summary>
+    public struct KvfreeRcuBulkData;
+
+    /// <summary><c>struct kvm_ptp_clock</c>.</summary>
+    public struct KvmPtpClock;
+
+    /// <summary><c>struct l2tp_data</c>.</summary>
+    public struct L2tpData;
+
+    /// <summary><c>union l2tp_val</c>.</summary>
+    public struct L2tpVal;
+
+    /// <summary><c>struct latch_tree_node</c>.</summary>
+    public struct LatchTreeNode;
+
+    /// <summary><c>struct latch_tree_ops</c>.</summary>
+    public struct LatchTreeOps;
+
+    /// <summary><c>struct latch_tree_root</c>.</summary>
+    public struct LatchTreeRoot;
+
+    /// <summary><c>struct latched_seq</c>.</summary>
+    public struct LatchedSeq;
+
+    /// <summary><c>struct lb_env</c>.</summary>
+    public struct LbEnv;
+
+    /// <summary><c>struct ld_semaphore</c>.</summary>
+    public struct LdSemaphore;
+
+    /// <summary><c>struct ldsem_waiter</c>.</summary>
+    public struct LdsemWaiter;
+
+    /// <summary><c>struct lease_manager_operations</c>.</summary>
+    public struct LeaseManagerOperations;
+
+    /// <summary><c>struct legacy_fs_context</c>.</summary>
+    public struct LegacyFsContext;
+
+    /// <summary><c>struct level_datum</c>.</summary>
+    public struct LevelDatum;
+
+    /// <summary><c>struct limit_names</c>.</summary>
+    public struct LimitNames;
+
+    /// <summary><c>struct linger</c>.</summary>
+    public struct Linger;
+
+    /// <summary><c>struct link_mode_info</c>.</summary>
+    public struct LinkModeInfo;
+
+    /// <summary><c>struct linked_reg</c>.</summary>
+    public struct LinkedReg;
+
+    /// <summary><c>struct linked_regs</c>.</summary>
+    public struct LinkedRegs;
+
+    /// <summary><c>struct linux_binfmt</c>.</summary>
+    public struct LinuxBinfmt;
+
+    /// <summary><c>struct linux_binprm</c>.</summary>
+    public struct LinuxBinprm;
+
+    /// <summary><c>struct linux_binprm__safe_trusted</c>.</summary>
+    public struct LinuxBinprmSafeTrusted;
+
+    /// <summary><c>struct linux_dirent</c>.</summary>
+    public struct LinuxDirent;
+
+    /// <summary><c>struct linux_dirent64</c>.</summary>
+    public struct LinuxDirent64;
+
+    /// <summary><c>struct linux_efi_initrd</c>.</summary>
+    public struct LinuxEfiInitrd;
+
+    /// <summary><c>struct linux_efi_memreserve</c>.</summary>
+    public struct LinuxEfiMemreserve;
+
+    /// <summary><c>struct linux_efi_random_seed</c>.</summary>
+    public struct LinuxEfiRandomSeed;
+
+    /// <summary><c>struct linux_efi_tpm_eventlog</c>.</summary>
+    public struct LinuxEfiTpmEventlog;
+
+    /// <summary><c>struct linux_mib</c>.</summary>
+    public struct LinuxMib;
+
     /// <summary><c>struct list_head</c>.</summary>
     public struct ListHead;
+
+    /// <summary><c>struct list_lru</c>.</summary>
+    public struct ListLru;
+
+    /// <summary><c>struct list_lru_memcg</c>.</summary>
+    public struct ListLruMemcg;
+
+    /// <summary><c>struct list_lru_node</c>.</summary>
+    public struct ListLruNode;
+
+    /// <summary><c>struct list_lru_one</c>.</summary>
+    public struct ListLruOne;
+
+    /// <summary><c>struct list_set</c>.</summary>
+    public struct ListSet;
+
+    /// <summary><c>struct listener</c>.</summary>
+    public struct Listener;
+
+    /// <summary><c>struct listener_list</c>.</summary>
+    public struct ListenerList;
+
+    /// <summary><c>struct listeners</c>.</summary>
+    public struct Listeners;
+
+    /// <summary><c>struct live_stack_query</c>.</summary>
+    public struct LiveStackQuery;
+
+    /// <summary><c>struct llc_addr</c>.</summary>
+    public struct LlcAddr;
+
+    /// <summary><c>struct llc_pdu_sn</c>.</summary>
+    public struct LlcPduSn;
+
+    /// <summary><c>struct llc_pdu_un</c>.</summary>
+    public struct LlcPduUn;
+
+    /// <summary><c>struct llc_sap</c>.</summary>
+    public struct LlcSap;
 
     /// <summary><c>struct llist_head</c>.</summary>
     public struct LlistHead;
@@ -99,47 +10323,3497 @@ public static partial class Vmlinux
     /// <summary><c>struct load_weight</c>.</summary>
     public struct LoadWeight;
 
+    /// <summary><c>struct loc_track</c>.</summary>
+    public struct LocTrack;
+
+    /// <summary><c>struct local_ports</c>.</summary>
+    public struct LocalPorts;
+
+    /// <summary><c>struct location</c>.</summary>
+    public struct Location;
+
+    /// <summary><c>struct lock_class_key</c>.</summary>
+    public struct LockClassKey;
+
+    /// <summary><c>struct lock_manager_operations</c>.</summary>
+    public struct LockManagerOperations;
+
+    /// <summary><c>struct lockdep_map</c>.</summary>
+    public struct LockdepMap;
+
+    /// <summary><c>struct lockref</c>.</summary>
+    public struct Lockref;
+
+    /// <summary><c>struct locks_iterator</c>.</summary>
+    public struct LocksIterator;
+
+    /// <summary><c>struct log_entry</c>.</summary>
+    public struct LogEntry;
+
+    /// <summary><c>struct log_group</c>.</summary>
+    public struct LogGroup;
+
+    /// <summary><c>struct logic_pio_host_ops</c>.</summary>
+    public struct LogicPioHostOps;
+
+    /// <summary><c>struct logic_pio_hwaddr</c>.</summary>
+    public struct LogicPioHwaddr;
+
+    /// <summary><c>struct logical_block_metadata_cap</c>.</summary>
+    public struct LogicalBlockMetadataCap;
+
+    /// <summary><c>struct lookup_args</c>.</summary>
+    public struct LookupArgs;
+
+    /// <summary><c>struct loop_cmd</c>.</summary>
+    public struct LoopCmd;
+
+    /// <summary><c>struct loop_config</c>.</summary>
+    public struct LoopConfig;
+
+    /// <summary><c>struct loop_device</c>.</summary>
+    public struct LoopDevice;
+
+    /// <summary><c>struct loop_info</c>.</summary>
+    public struct LoopInfo;
+
+    /// <summary><c>struct loop_info64</c>.</summary>
+    public struct LoopInfo64;
+
+    /// <summary><c>struct loop_worker</c>.</summary>
+    public struct LoopWorker;
+
+    /// <summary><c>union lower_chunk</c>.</summary>
+    public struct LowerChunk;
+
+    /// <summary><c>struct lpi_range</c>.</summary>
+    public struct LpiRange;
+
+    /// <summary><c>struct lpm_trie</c>.</summary>
+    public struct LpmTrie;
+
+    /// <summary><c>struct lpm_trie_node</c>.</summary>
+    public struct LpmTrieNode;
+
+    /// <summary><c>struct lru_gen_folio</c>.</summary>
+    public struct LruGenFolio;
+
+    /// <summary><c>struct lru_gen_memcg</c>.</summary>
+    public struct LruGenMemcg;
+
+    /// <summary><c>struct lru_gen_mm_list</c>.</summary>
+    public struct LruGenMmList;
+
+    /// <summary><c>struct lru_gen_mm_state</c>.</summary>
+    public struct LruGenMmState;
+
+    /// <summary><c>struct lru_gen_mm_walk</c>.</summary>
+    public struct LruGenMmWalk;
+
+    /// <summary><c>struct lruvec</c>.</summary>
+    public struct Lruvec;
+
+    /// <summary><c>struct lruvec_stats</c>.</summary>
+    public struct LruvecStats;
+
+    /// <summary><c>struct lruvec_stats_percpu</c>.</summary>
+    public struct LruvecStatsPercpu;
+
+    /// <summary><c>struct lskcipher_alg</c>.</summary>
+    public struct LskcipherAlg;
+
+    /// <summary><c>struct lskcipher_instance</c>.</summary>
+    public struct LskcipherInstance;
+
+    /// <summary><c>struct lsm_blob_sizes</c>.</summary>
+    public struct LsmBlobSizes;
+
+    /// <summary><c>struct lsm_context</c>.</summary>
+    public struct LsmContext;
+
+    /// <summary><c>struct lsm_ctx</c>.</summary>
+    public struct LsmCtx;
+
+    /// <summary><c>struct lsm_ibendport_audit</c>.</summary>
+    public struct LsmIbendportAudit;
+
+    /// <summary><c>struct lsm_ibpkey_audit</c>.</summary>
+    public struct LsmIbpkeyAudit;
+
+    /// <summary><c>struct lsm_id</c>.</summary>
+    public struct LsmId;
+
+    /// <summary><c>struct lsm_info</c>.</summary>
+    public struct LsmInfo;
+
+    /// <summary><c>struct lsm_ioctlop_audit</c>.</summary>
+    public struct LsmIoctlopAudit;
+
+    /// <summary><c>struct lsm_network_audit</c>.</summary>
+    public struct LsmNetworkAudit;
+
+    /// <summary><c>struct lsm_prop</c>.</summary>
+    public struct LsmProp;
+
+    /// <summary><c>struct lsm_prop_apparmor</c>.</summary>
+    public struct LsmPropApparmor;
+
+    /// <summary><c>struct lsm_prop_bpf</c>.</summary>
+    public struct LsmPropBpf;
+
+    /// <summary><c>struct lsm_prop_selinux</c>.</summary>
+    public struct LsmPropSelinux;
+
+    /// <summary><c>struct lsm_prop_smack</c>.</summary>
+    public struct LsmPropSmack;
+
+    /// <summary><c>struct lsm_static_call</c>.</summary>
+    public struct LsmStaticCall;
+
+    /// <summary><c>struct lsm_static_calls_table</c>.</summary>
+    public struct LsmStaticCallsTable;
+
+    /// <summary><c>struct lwq</c>.</summary>
+    public struct Lwq;
+
+    /// <summary><c>struct lwtunnel_encap_ops</c>.</summary>
+    public struct LwtunnelEncapOps;
+
+    /// <summary><c>struct lwtunnel_state</c>.</summary>
+    public struct LwtunnelState;
+
+    /// <summary><c>struct lzma2_dec</c>.</summary>
+    public struct Lzma2Dec;
+
+    /// <summary><c>struct lzma_dec</c>.</summary>
+    public struct LzmaDec;
+
+    /// <summary><c>struct lzma_len_dec</c>.</summary>
+    public struct LzmaLenDec;
+
+    /// <summary><c>struct ma_state</c>.</summary>
+    public struct MaState;
+
+    /// <summary><c>struct ma_topiary</c>.</summary>
+    public struct MaTopiary;
+
+    /// <summary><c>struct ma_wr_state</c>.</summary>
+    public struct MaWrState;
+
+    /// <summary><c>struct mac_addr</c>.</summary>
+    public struct MacAddr;
+
+    /// <summary><c>struct macsec_info</c>.</summary>
+    public struct MacsecInfo;
+
+    /// <summary><c>struct macvlan_dev</c>.</summary>
+    public struct MacvlanDev;
+
+    /// <summary><c>struct macvlan_port</c>.</summary>
+    public struct MacvlanPort;
+
+    /// <summary><c>struct macvlan_skb_cb</c>.</summary>
+    public struct MacvlanSkbCb;
+
+    /// <summary><c>struct macvlan_source_entry</c>.</summary>
+    public struct MacvlanSourceEntry;
+
+    /// <summary><c>struct macvtap_dev</c>.</summary>
+    public struct MacvtapDev;
+
+    /// <summary><c>struct madvise_behavior</c>.</summary>
+    public struct MadviseBehavior;
+
+    /// <summary><c>struct madvise_behavior_range</c>.</summary>
+    public struct MadviseBehaviorRange;
+
+    /// <summary><c>struct madvise_walk_private</c>.</summary>
+    public struct MadviseWalkPrivate;
+
+    /// <summary><c>struct major_info</c>.</summary>
+    public struct MajorInfo;
+
+    /// <summary><c>struct map_files_info</c>.</summary>
+    public struct MapFilesInfo;
+
+    /// <summary><c>struct map_info</c>.</summary>
+    public struct MapInfo;
+
+    /// <summary><c>struct map_iter</c>.</summary>
+    public struct MapIter;
+
+    /// <summary><c>struct maple_alloc</c>.</summary>
+    public struct MapleAlloc;
+
+    /// <summary><c>struct maple_arange_64</c>.</summary>
+    public struct MapleArange64;
+
+    /// <summary><c>struct maple_big_node</c>.</summary>
+    public struct MapleBigNode;
+
+    /// <summary><c>struct maple_metadata</c>.</summary>
+    public struct MapleMetadata;
+
+    /// <summary><c>struct maple_node</c>.</summary>
+    public struct MapleNode;
+
+    /// <summary><c>struct maple_range_64</c>.</summary>
+    public struct MapleRange64;
+
+    /// <summary><c>struct maple_subtree_state</c>.</summary>
+    public struct MapleSubtreeState;
+
+    /// <summary><c>struct maple_topiary</c>.</summary>
+    public struct MapleTopiary;
+
+    /// <summary><c>struct maple_tree</c>.</summary>
+    public struct MapleTree;
+
+    /// <summary><c>struct masq_dev_work</c>.</summary>
+    public struct MasqDevWork;
+
+    /// <summary><c>struct match</c>.</summary>
+    public struct Match;
+
+    /// <summary><c>struct match_token</c>.</summary>
+    public struct MatchToken;
+
+    /// <summary><c>struct mb_cache</c>.</summary>
+    public struct MbCache;
+
+    /// <summary><c>struct mb_cache_entry</c>.</summary>
+    public struct MbCacheEntry;
+
+    /// <summary><c>struct mbi_range</c>.</summary>
+    public struct MbiRange;
+
+    /// <summary><c>struct mcfg_entry</c>.</summary>
+    public struct McfgEntry;
+
+    /// <summary><c>struct mcfg_fixup</c>.</summary>
+    public struct McfgFixup;
+
+    /// <summary><c>struct mcs_spinlock</c>.</summary>
+    public struct McsSpinlock;
+
+    /// <summary><c>struct md5_block_state</c>.</summary>
+    public struct Md5BlockState;
+
+    /// <summary><c>struct md5_ctx</c>.</summary>
+    public struct Md5Ctx;
+
+    /// <summary><c>struct mdio_bus_stats</c>.</summary>
+    public struct MdioBusStats;
+
+    /// <summary><c>struct mdio_device</c>.</summary>
+    public struct MdioDevice;
+
+    /// <summary><c>struct mdio_driver_common</c>.</summary>
+    public struct MdioDriverCommon;
+
     /// <summary><c>struct mem_cgroup</c>.</summary>
     public struct MemCgroup;
+
+    /// <summary><c>struct mem_cgroup_id</c>.</summary>
+    public struct MemCgroupId;
+
+    /// <summary><c>struct mem_cgroup_per_node</c>.</summary>
+    public struct MemCgroupPerNode;
+
+    /// <summary><c>struct mem_cgroup_reclaim_cookie</c>.</summary>
+    public struct MemCgroupReclaimCookie;
+
+    /// <summary><c>struct mem_cgroup_reclaim_iter</c>.</summary>
+    public struct MemCgroupReclaimIter;
+
+    /// <summary><c>struct mem_dqblk</c>.</summary>
+    public struct MemDqblk;
+
+    /// <summary><c>struct mem_dqinfo</c>.</summary>
+    public struct MemDqinfo;
+
+    /// <summary><c>struct mem_section</c>.</summary>
+    public struct MemSection;
+
+    /// <summary><c>struct mem_section_usage</c>.</summary>
+    public struct MemSectionUsage;
+
+    /// <summary><c>struct mem_size_stats</c>.</summary>
+    public struct MemSizeStats;
+
+    /// <summary><c>struct memblock</c>.</summary>
+    public struct Memblock;
+
+    /// <summary><c>struct memblock_region</c>.</summary>
+    public struct MemblockRegion;
+
+    /// <summary><c>struct memblock_type</c>.</summary>
+    public struct MemblockType;
+
+    /// <summary><c>struct membuf</c>.</summary>
+    public struct Membuf;
+
+    /// <summary><c>struct memcg_cgwb_frn</c>.</summary>
+    public struct MemcgCgwbFrn;
+
+    /// <summary><c>struct memcg_stock_pcp</c>.</summary>
+    public struct MemcgStockPcp;
+
+    /// <summary><c>struct memcg_vmstats</c>.</summary>
+    public struct MemcgVmstats;
+
+    /// <summary><c>struct memcg_vmstats_percpu</c>.</summary>
+    public struct MemcgVmstatsPercpu;
+
+    /// <summary><c>struct memdev</c>.</summary>
+    public struct Memdev;
+
+    /// <summary><c>struct memelfnote</c>.</summary>
+    public struct Memelfnote;
+
+    /// <summary><c>struct memory_block</c>.</summary>
+    public struct MemoryBlock;
+
+    /// <summary><c>struct memory_dev_type</c>.</summary>
+    public struct MemoryDevType;
+
+    /// <summary><c>struct memory_group</c>.</summary>
+    public struct MemoryGroup;
+
+    /// <summary><c>struct memory_notify</c>.</summary>
+    public struct MemoryNotify;
+
+    /// <summary><c>struct memory_provider_ops</c>.</summary>
+    public struct MemoryProviderOps;
+
+    /// <summary><c>struct memory_stat</c>.</summary>
+    public struct MemoryStat;
+
+    /// <summary><c>struct memory_tier</c>.</summary>
+    public struct MemoryTier;
 
     /// <summary><c>struct mempolicy</c>.</summary>
     public struct Mempolicy;
 
+    /// <summary><c>struct mempolicy_operations</c>.</summary>
+    public struct MempolicyOperations;
+
+    /// <summary><c>struct mempool</c>.</summary>
+    public struct Mempool;
+
+    /// <summary><c>struct menu_device</c>.</summary>
+    public struct MenuDevice;
+
+    /// <summary><c>struct metadata_dst</c>.</summary>
+    public struct MetadataDst;
+
+    /// <summary><c>struct mhp_params</c>.</summary>
+    public struct MhpParams;
+
+    /// <summary><c>struct midr_range</c>.</summary>
+    public struct MidrRange;
+
+    /// <summary><c>struct migrate_pages_stats</c>.</summary>
+    public struct MigratePagesStats;
+
+    /// <summary><c>struct migrate_struct</c>.</summary>
+    public struct MigrateStruct;
+
+    /// <summary><c>struct migrate_vma</c>.</summary>
+    public struct MigrateVma;
+
+    /// <summary><c>struct migration_arg</c>.</summary>
+    public struct MigrationArg;
+
+    /// <summary><c>struct migration_mpol</c>.</summary>
+    public struct MigrationMpol;
+
+    /// <summary><c>struct migration_target_control</c>.</summary>
+    public struct MigrationTargetControl;
+
+    /// <summary><c>struct mii_bus</c>.</summary>
+    public struct MiiBus;
+
+    /// <summary><c>struct mii_timestamper</c>.</summary>
+    public struct MiiTimestamper;
+
+    /// <summary><c>struct min_heap_callbacks</c>.</summary>
+    public struct MinHeapCallbacks;
+
+    /// <summary><c>struct min_heap_char</c>.</summary>
+    public struct MinHeapChar;
+
+    /// <summary><c>struct mini_Qdisc</c>.</summary>
+    public struct MiniQdisc;
+
+    /// <summary><c>struct mini_Qdisc_pair</c>.</summary>
+    public struct MiniQdiscPair;
+
+    /// <summary><c>struct minix_super_block</c>.</summary>
+    public struct MinixSuperBlock;
+
+    /// <summary><c>struct minmax</c>.</summary>
+    public struct Minmax;
+
+    /// <summary><c>struct minmax_sample</c>.</summary>
+    public struct MinmaxSample;
+
+    /// <summary><c>struct miscdevice</c>.</summary>
+    public struct Miscdevice;
+
+    /// <summary><c>struct mld2_grec</c>.</summary>
+    public struct Mld2Grec;
+
+    /// <summary><c>struct mld2_query</c>.</summary>
+    public struct Mld2Query;
+
+    /// <summary><c>struct mld2_report</c>.</summary>
+    public struct Mld2Report;
+
+    /// <summary><c>struct mld_msg</c>.</summary>
+    public struct MldMsg;
+
+    /// <summary><c>struct mlock_fbatch</c>.</summary>
+    public struct MlockFbatch;
+
+    /// <summary><c>struct mls_level</c>.</summary>
+    public struct MlsLevel;
+
+    /// <summary><c>struct mls_range</c>.</summary>
+    public struct MlsRange;
+
+    /// <summary><c>struct mm_cid</c>.</summary>
+    public struct MmCid;
+
     /// <summary><c>struct mm_struct</c>.</summary>
     public struct MmStruct;
+
+    /// <summary><c>struct mm_struct__safe_rcu_or_null</c>.</summary>
+    public struct MmStructSafeRcuOrNull;
+
+    /// <summary><c>struct mm_walk</c>.</summary>
+    public struct MmWalk;
+
+    /// <summary><c>struct mm_walk_ops</c>.</summary>
+    public struct MmWalkOps;
+
+    /// <summary><c>struct mmap_state</c>.</summary>
+    public struct MmapState;
+
+    /// <summary><c>struct mmap_unlock_irq_work</c>.</summary>
+    public struct MmapUnlockIrqWork;
+
+    /// <summary><c>struct mminit_pfnnid_cache</c>.</summary>
+    public struct MminitPfnnidCache;
+
+    /// <summary><c>struct mmp_struct</c>.</summary>
+    public struct MmpStruct;
+
+    /// <summary><c>struct mmpin</c>.</summary>
+    public struct Mmpin;
+
+    /// <summary><c>struct mmsghdr</c>.</summary>
+    public struct Mmsghdr;
+
+    /// <summary><c>struct mmu_gather</c>.</summary>
+    public struct MmuGather;
+
+    /// <summary><c>struct mmu_gather_batch</c>.</summary>
+    public struct MmuGatherBatch;
+
+    /// <summary><c>struct mmu_notifier_range</c>.</summary>
+    public struct MmuNotifierRange;
+
+    /// <summary><c>struct mmu_table_batch</c>.</summary>
+    public struct MmuTableBatch;
+
+    /// <summary><c>struct mnt_id_req</c>.</summary>
+    public struct MntIdReq;
+
+    /// <summary><c>struct mnt_idmap</c>.</summary>
+    public struct MntIdmap;
+
+    /// <summary><c>struct mnt_namespace</c>.</summary>
+    public struct MntNamespace;
+
+    /// <summary><c>struct mnt_ns_info</c>.</summary>
+    public struct MntNsInfo;
+
+    /// <summary><c>struct mnt_pcp</c>.</summary>
+    public struct MntPcp;
+
+    /// <summary><c>struct mod_arch_specific</c>.</summary>
+    public struct ModArchSpecific;
+
+    /// <summary><c>struct mod_kallsyms</c>.</summary>
+    public struct ModKallsyms;
+
+    /// <summary><c>struct mod_plt_sec</c>.</summary>
+    public struct ModPltSec;
+
+    /// <summary><c>struct module</c>.</summary>
+    public struct Module;
+
+    /// <summary><c>struct module_attribute</c>.</summary>
+    public struct ModuleAttribute;
+
+    /// <summary><c>struct module_kobject</c>.</summary>
+    public struct ModuleKobject;
+
+    /// <summary><c>struct module_memory</c>.</summary>
+    public struct ModuleMemory;
+
+    /// <summary><c>struct module_param_attrs</c>.</summary>
+    public struct ModuleParamAttrs;
+
+    /// <summary><c>struct module_string</c>.</summary>
+    public struct ModuleString;
+
+    /// <summary><c>struct module_version_attribute</c>.</summary>
+    public struct ModuleVersionAttribute;
+
+    /// <summary><c>struct mount</c>.</summary>
+    public struct Mount;
+
+    /// <summary><c>struct mount_attr</c>.</summary>
+    public struct MountAttr;
+
+    /// <summary><c>struct mount_kattr</c>.</summary>
+    public struct MountKattr;
+
+    /// <summary><c>struct mount_opts</c>.</summary>
+    public struct MountOpts;
+
+    /// <summary><c>struct mountpoint</c>.</summary>
+    public struct Mountpoint;
+
+    /// <summary><c>struct movable_operations</c>.</summary>
+    public struct MovableOperations;
+
+    /// <summary><c>struct move_extent</c>.</summary>
+    public struct MoveExtent;
+
+    /// <summary><c>struct mpage_da_data</c>.</summary>
+    public struct MpageDaData;
+
+    /// <summary><c>struct mpage_data</c>.</summary>
+    public struct MpageData;
+
+    /// <summary><c>struct mpage_readpage_args</c>.</summary>
+    public struct MpageReadpageArgs;
+
+    /// <summary><c>struct mpidr_hash</c>.</summary>
+    public struct MpidrHash;
+
+    /// <summary><c>struct mpls_label</c>.</summary>
+    public struct MplsLabel;
+
+    /// <summary><c>struct mpls_shim_hdr</c>.</summary>
+    public struct MplsShimHdr;
+
+    /// <summary><c>struct mptcp_out_options</c>.</summary>
+    public struct MptcpOutOptions;
+
+    /// <summary><c>struct mptcp_sock</c>.</summary>
+    public struct MptcpSock;
+
+    /// <summary><c>struct mq_attr</c>.</summary>
+    public struct MqAttr;
+
+    /// <summary><c>struct mq_inflight</c>.</summary>
+    public struct MqInflight;
+
+    /// <summary><c>struct mq_sched</c>.</summary>
+    public struct MqSched;
+
+    /// <summary><c>struct mqueue_fs_context</c>.</summary>
+    public struct MqueueFsContext;
+
+    /// <summary><c>struct mqueue_inode_info</c>.</summary>
+    public struct MqueueInodeInfo;
+
+    /// <summary><c>struct msdos_partition</c>.</summary>
+    public struct MsdosPartition;
+
+    /// <summary><c>struct msg_msg</c>.</summary>
+    public struct MsgMsg;
+
+    /// <summary><c>struct msg_msgseg</c>.</summary>
+    public struct MsgMsgseg;
+
+    /// <summary><c>struct msg_queue</c>.</summary>
+    public struct MsgQueue;
+
+    /// <summary><c>struct msg_receiver</c>.</summary>
+    public struct MsgReceiver;
+
+    /// <summary><c>struct msg_security_struct</c>.</summary>
+    public struct MsgSecurityStruct;
+
+    /// <summary><c>struct msg_sender</c>.</summary>
+    public struct MsgSender;
+
+    /// <summary><c>struct msgbuf</c>.</summary>
+    public struct Msgbuf;
+
+    /// <summary><c>struct msghdr</c>.</summary>
+    public struct Msghdr;
+
+    /// <summary><c>struct msginfo</c>.</summary>
+    public struct Msginfo;
+
+    /// <summary><c>struct msi_alloc_info</c>.</summary>
+    public struct MsiAllocInfo;
+
+    /// <summary><c>struct msi_ctrl</c>.</summary>
+    public struct MsiCtrl;
+
+    /// <summary><c>struct msi_desc</c>.</summary>
+    public struct MsiDesc;
+
+    /// <summary><c>struct msi_desc_data</c>.</summary>
+    public struct MsiDescData;
+
+    /// <summary><c>struct msi_dev_domain</c>.</summary>
+    public struct MsiDevDomain;
+
+    /// <summary><c>struct msi_device_data</c>.</summary>
+    public struct MsiDeviceData;
+
+    /// <summary><c>union msi_domain_cookie</c>.</summary>
+    public struct MsiDomainCookie;
+
+    /// <summary><c>struct msi_domain_info</c>.</summary>
+    public struct MsiDomainInfo;
+
+    /// <summary><c>struct msi_domain_ops</c>.</summary>
+    public struct MsiDomainOps;
+
+    /// <summary><c>struct msi_domain_template</c>.</summary>
+    public struct MsiDomainTemplate;
+
+    /// <summary><c>union msi_instance_cookie</c>.</summary>
+    public struct MsiInstanceCookie;
+
+    /// <summary><c>struct msi_map</c>.</summary>
+    public struct MsiMap;
+
+    /// <summary><c>struct msi_msg</c>.</summary>
+    public struct MsiMsg;
+
+    /// <summary><c>struct msi_parent_ops</c>.</summary>
+    public struct MsiParentOps;
+
+    /// <summary><c>struct msix_entry</c>.</summary>
+    public struct MsixEntry;
+
+    /// <summary><c>struct msqid64_ds</c>.</summary>
+    public struct Msqid64Ds;
+
+    /// <summary><c>struct msqid_ds</c>.</summary>
+    public struct MsqidDs;
+
+    /// <summary><c>struct multi_stop_data</c>.</summary>
+    public struct MultiStopData;
+
+    /// <summary><c>struct multiprocess_signals</c>.</summary>
+    public struct MultiprocessSignals;
+
+    /// <summary><c>struct multiq_sched_data</c>.</summary>
+    public struct MultiqSchedData;
 
     /// <summary><c>struct mutex</c>.</summary>
     public struct Mutex;
 
+    /// <summary><c>struct mutex_waiter</c>.</summary>
+    public struct MutexWaiter;
+
+    /// <summary><c>struct n_tty_data</c>.</summary>
+    public struct NTtyData;
+
+    /// <summary><c>struct name_snapshot</c>.</summary>
+    public struct NameSnapshot;
+
     /// <summary><c>struct nameidata</c>.</summary>
     public struct Nameidata;
+
+    /// <summary><c>struct napi_alloc_cache</c>.</summary>
+    public struct NapiAllocCache;
+
+    /// <summary><c>struct napi_config</c>.</summary>
+    public struct NapiConfig;
+
+    /// <summary><c>struct napi_gro_cb</c>.</summary>
+    public struct NapiGroCb;
+
+    /// <summary><c>struct napi_struct</c>.</summary>
+    public struct NapiStruct;
+
+    /// <summary><c>struct nat_keepalive</c>.</summary>
+    public struct NatKeepalive;
+
+    /// <summary><c>struct nat_keepalive_work_ctx</c>.</summary>
+    public struct NatKeepaliveWorkCtx;
+
+    /// <summary><c>struct nat_net</c>.</summary>
+    public struct NatNet;
+
+    /// <summary><c>struct nbcon_context</c>.</summary>
+    public struct NbconContext;
+
+    /// <summary><c>struct nbcon_state</c>.</summary>
+    public struct NbconState;
+
+    /// <summary><c>struct nbcon_write_context</c>.</summary>
+    public struct NbconWriteContext;
+
+    /// <summary><c>struct nd_ars_record</c>.</summary>
+    public struct NdArsRecord;
+
+    /// <summary><c>struct nd_btt</c>.</summary>
+    public struct NdBtt;
+
+    /// <summary><c>struct nd_cmd_ars_cap</c>.</summary>
+    public struct NdCmdArsCap;
+
+    /// <summary><c>struct nd_cmd_ars_start</c>.</summary>
+    public struct NdCmdArsStart;
+
+    /// <summary><c>struct nd_cmd_ars_status</c>.</summary>
+    public struct NdCmdArsStatus;
+
+    /// <summary><c>struct nd_cmd_clear_error</c>.</summary>
+    public struct NdCmdClearError;
+
+    /// <summary><c>struct nd_cmd_desc</c>.</summary>
+    public struct NdCmdDesc;
+
+    /// <summary><c>struct nd_cmd_get_config_data_hdr</c>.</summary>
+    public struct NdCmdGetConfigDataHdr;
+
+    /// <summary><c>struct nd_cmd_get_config_size</c>.</summary>
+    public struct NdCmdGetConfigSize;
+
+    /// <summary><c>struct nd_cmd_pkg</c>.</summary>
+    public struct NdCmdPkg;
+
+    /// <summary><c>struct nd_cmd_set_config_hdr</c>.</summary>
+    public struct NdCmdSetConfigHdr;
+
+    /// <summary><c>struct nd_cmd_vendor_hdr</c>.</summary>
+    public struct NdCmdVendorHdr;
+
+    /// <summary><c>struct nd_dax</c>.</summary>
+    public struct NdDax;
+
+    /// <summary><c>struct nd_device_driver</c>.</summary>
+    public struct NdDeviceDriver;
+
+    /// <summary><c>struct nd_gen_sb</c>.</summary>
+    public struct NdGenSb;
+
+    /// <summary><c>struct nd_intel_bus_fw_activate</c>.</summary>
+    public struct NdIntelBusFwActivate;
+
+    /// <summary><c>struct nd_intel_bus_fw_activate_businfo</c>.</summary>
+    public struct NdIntelBusFwActivateBusinfo;
+
+    /// <summary><c>struct nd_intel_disable_passphrase</c>.</summary>
+    public struct NdIntelDisablePassphrase;
+
+    /// <summary><c>struct nd_intel_freeze_lock</c>.</summary>
+    public struct NdIntelFreezeLock;
+
+    /// <summary><c>struct nd_intel_fw_activate_arm</c>.</summary>
+    public struct NdIntelFwActivateArm;
+
+    /// <summary><c>struct nd_intel_fw_activate_dimminfo</c>.</summary>
+    public struct NdIntelFwActivateDimminfo;
+
+    /// <summary><c>struct nd_intel_get_security_state</c>.</summary>
+    public struct NdIntelGetSecurityState;
+
+    /// <summary><c>struct nd_intel_set_passphrase</c>.</summary>
+    public struct NdIntelSetPassphrase;
+
+    /// <summary><c>struct nd_intel_smart</c>.</summary>
+    public struct NdIntelSmart;
+
+    /// <summary><c>struct nd_interleave_set</c>.</summary>
+    public struct NdInterleaveSet;
+
+    /// <summary><c>struct nd_label_ent</c>.</summary>
+    public struct NdLabelEnt;
+
+    /// <summary><c>struct nd_label_id</c>.</summary>
+    public struct NdLabelId;
+
+    /// <summary><c>struct nd_lane</c>.</summary>
+    public struct NdLane;
+
+    /// <summary><c>struct nd_mapping</c>.</summary>
+    public struct NdMapping;
+
+    /// <summary><c>struct nd_mapping_desc</c>.</summary>
+    public struct NdMappingDesc;
+
+    /// <summary><c>struct nd_msg</c>.</summary>
+    public struct NdMsg;
+
+    /// <summary><c>struct nd_namespace_common</c>.</summary>
+    public struct NdNamespaceCommon;
+
+    /// <summary><c>struct nd_namespace_index</c>.</summary>
+    public struct NdNamespaceIndex;
+
+    /// <summary><c>struct nd_namespace_io</c>.</summary>
+    public struct NdNamespaceIo;
+
+    /// <summary><c>struct nd_namespace_label</c>.</summary>
+    public struct NdNamespaceLabel;
+
+    /// <summary><c>struct nd_namespace_pmem</c>.</summary>
+    public struct NdNamespacePmem;
+
+    /// <summary><c>struct nd_opt_hdr</c>.</summary>
+    public struct NdOptHdr;
+
+    /// <summary><c>struct nd_pfn</c>.</summary>
+    public struct NdPfn;
+
+    /// <summary><c>struct nd_pfn_sb</c>.</summary>
+    public struct NdPfnSb;
+
+    /// <summary><c>struct nd_region</c>.</summary>
+    public struct NdRegion;
+
+    /// <summary><c>struct nd_region_data</c>.</summary>
+    public struct NdRegionData;
+
+    /// <summary><c>struct nd_region_desc</c>.</summary>
+    public struct NdRegionDesc;
+
+    /// <summary><c>struct nda_cacheinfo</c>.</summary>
+    public struct NdaCacheinfo;
+
+    /// <summary><c>struct ndisc_ops</c>.</summary>
+    public struct NdiscOps;
+
+    /// <summary><c>struct ndisc_options</c>.</summary>
+    public struct NdiscOptions;
+
+    /// <summary><c>struct ndmsg</c>.</summary>
+    public struct Ndmsg;
+
+    /// <summary><c>struct ndo_fdb_dump_context</c>.</summary>
+    public struct NdoFdbDumpContext;
+
+    /// <summary><c>struct ndt_config</c>.</summary>
+    public struct NdtConfig;
+
+    /// <summary><c>struct ndt_stats</c>.</summary>
+    public struct NdtStats;
+
+    /// <summary><c>struct ndtmsg</c>.</summary>
+    public struct Ndtmsg;
+
+    /// <summary><c>struct nduseroptmsg</c>.</summary>
+    public struct Nduseroptmsg;
+
+    /// <summary><c>struct neigh_dump_filter</c>.</summary>
+    public struct NeighDumpFilter;
+
+    /// <summary><c>struct neigh_hash_table</c>.</summary>
+    public struct NeighHashTable;
+
+    /// <summary><c>struct neigh_ops</c>.</summary>
+    public struct NeighOps;
+
+    /// <summary><c>struct neigh_parms</c>.</summary>
+    public struct NeighParms;
+
+    /// <summary><c>struct neigh_seq_state</c>.</summary>
+    public struct NeighSeqState;
+
+    /// <summary><c>struct neigh_statistics</c>.</summary>
+    public struct NeighStatistics;
+
+    /// <summary><c>struct neigh_sysctl_table</c>.</summary>
+    public struct NeighSysctlTable;
+
+    /// <summary><c>struct neigh_table</c>.</summary>
+    public struct NeighTable;
+
+    /// <summary><c>struct neighbour</c>.</summary>
+    public struct Neighbour;
+
+    /// <summary><c>struct neighbour_cb</c>.</summary>
+    public struct NeighbourCb;
+
+    /// <summary><c>union nested_table</c>.</summary>
+    public struct NestedTable;
+
+    /// <summary><c>struct net</c>.</summary>
+    public struct Net;
+
+    /// <summary><c>struct net_aligned_data</c>.</summary>
+    public struct NetAlignedData;
+
+    /// <summary><c>struct net_bridge</c>.</summary>
+    public struct NetBridge;
+
+    /// <summary><c>union net_bridge_eht_addr</c>.</summary>
+    public struct NetBridgeEhtAddr;
+
+    /// <summary><c>struct net_bridge_fdb_entry</c>.</summary>
+    public struct NetBridgeFdbEntry;
+
+    /// <summary><c>struct net_bridge_fdb_flush_desc</c>.</summary>
+    public struct NetBridgeFdbFlushDesc;
+
+    /// <summary><c>struct net_bridge_fdb_key</c>.</summary>
+    public struct NetBridgeFdbKey;
+
+    /// <summary><c>struct net_bridge_group_eht_host</c>.</summary>
+    public struct NetBridgeGroupEhtHost;
+
+    /// <summary><c>struct net_bridge_group_eht_set</c>.</summary>
+    public struct NetBridgeGroupEhtSet;
+
+    /// <summary><c>struct net_bridge_group_eht_set_entry</c>.</summary>
+    public struct NetBridgeGroupEhtSetEntry;
+
+    /// <summary><c>struct net_bridge_group_src</c>.</summary>
+    public struct NetBridgeGroupSrc;
+
+    /// <summary><c>struct net_bridge_mcast</c>.</summary>
+    public struct NetBridgeMcast;
+
+    /// <summary><c>struct net_bridge_mcast_gc</c>.</summary>
+    public struct NetBridgeMcastGc;
+
+    /// <summary><c>struct net_bridge_mcast_port</c>.</summary>
+    public struct NetBridgeMcastPort;
+
+    /// <summary><c>struct net_bridge_mdb_entry</c>.</summary>
+    public struct NetBridgeMdbEntry;
+
+    /// <summary><c>struct net_bridge_port</c>.</summary>
+    public struct NetBridgePort;
+
+    /// <summary><c>struct net_bridge_port_group</c>.</summary>
+    public struct NetBridgePortGroup;
+
+    /// <summary><c>struct net_bridge_port_group_sg_key</c>.</summary>
+    public struct NetBridgePortGroupSgKey;
+
+    /// <summary><c>struct net_bridge_vlan</c>.</summary>
+    public struct NetBridgeVlan;
+
+    /// <summary><c>struct net_bridge_vlan_group</c>.</summary>
+    public struct NetBridgeVlanGroup;
 
     /// <summary><c>struct net_device</c>.</summary>
     public struct NetDevice;
 
+    /// <summary><c>struct net_device_core_stats</c>.</summary>
+    public struct NetDeviceCoreStats;
+
+    /// <summary><c>struct net_device_devres</c>.</summary>
+    public struct NetDeviceDevres;
+
+    /// <summary><c>struct net_device_ops</c>.</summary>
+    public struct NetDeviceOps;
+
+    /// <summary><c>struct net_device_path</c>.</summary>
+    public struct NetDevicePath;
+
+    /// <summary><c>struct net_device_path_ctx</c>.</summary>
+    public struct NetDevicePathCtx;
+
+    /// <summary><c>struct net_device_path_stack</c>.</summary>
+    public struct NetDevicePathStack;
+
+    /// <summary><c>struct net_device_stats</c>.</summary>
+    public struct NetDeviceStats;
+
+    /// <summary><c>struct net_devmem_dmabuf_binding</c>.</summary>
+    public struct NetDevmemDmabufBinding;
+
+    /// <summary><c>struct net_failover_info</c>.</summary>
+    public struct NetFailoverInfo;
+
+    /// <summary><c>struct net_fill_args</c>.</summary>
+    public struct NetFillArgs;
+
+    /// <summary><c>struct net_generic</c>.</summary>
+    public struct NetGeneric;
+
+    /// <summary><c>struct net_hotdata</c>.</summary>
+    public struct NetHotdata;
+
+    /// <summary><c>struct net_iov</c>.</summary>
+    public struct NetIov;
+
+    /// <summary><c>struct net_iov_area</c>.</summary>
+    public struct NetIovArea;
+
+    /// <summary><c>struct net_offload</c>.</summary>
+    public struct NetOffload;
+
+    /// <summary><c>struct net_prefixes</c>.</summary>
+    public struct NetPrefixes;
+
+    /// <summary><c>struct net_proto_family</c>.</summary>
+    public struct NetProtoFamily;
+
+    /// <summary><c>struct net_protocol</c>.</summary>
+    public struct NetProtocol;
+
+    /// <summary><c>struct net_rate_estimator</c>.</summary>
+    public struct NetRateEstimator;
+
+    /// <summary><c>struct netconfmsg</c>.</summary>
+    public struct Netconfmsg;
+
+    /// <summary><c>struct netdev_adjacent</c>.</summary>
+    public struct NetdevAdjacent;
+
+    /// <summary><c>struct netdev_bonding_info</c>.</summary>
+    public struct NetdevBondingInfo;
+
+    /// <summary><c>struct netdev_bpf</c>.</summary>
+    public struct NetdevBpf;
+
+    /// <summary><c>struct netdev_config</c>.</summary>
+    public struct NetdevConfig;
+
+    /// <summary><c>struct netdev_hw_addr</c>.</summary>
+    public struct NetdevHwAddr;
+
+    /// <summary><c>struct netdev_hw_addr_list</c>.</summary>
+    public struct NetdevHwAddrList;
+
+    /// <summary><c>struct netdev_lag_lower_state_info</c>.</summary>
+    public struct NetdevLagLowerStateInfo;
+
+    /// <summary><c>struct netdev_lag_upper_info</c>.</summary>
+    public struct NetdevLagUpperInfo;
+
+    /// <summary><c>struct netdev_name_node</c>.</summary>
+    public struct NetdevNameNode;
+
+    /// <summary><c>struct netdev_nested_priv</c>.</summary>
+    public struct NetdevNestedPriv;
+
+    /// <summary><c>struct netdev_net_notifier</c>.</summary>
+    public struct NetdevNetNotifier;
+
+    /// <summary><c>struct netdev_nl_dump_ctx</c>.</summary>
+    public struct NetdevNlDumpCtx;
+
+    /// <summary><c>struct netdev_nl_sock</c>.</summary>
+    public struct NetdevNlSock;
+
+    /// <summary><c>struct netdev_notifier_bonding_info</c>.</summary>
+    public struct NetdevNotifierBondingInfo;
+
+    /// <summary><c>struct netdev_notifier_change_info</c>.</summary>
+    public struct NetdevNotifierChangeInfo;
+
+    /// <summary><c>struct netdev_notifier_changelowerstate_info</c>.</summary>
+    public struct NetdevNotifierChangelowerstateInfo;
+
+    /// <summary><c>struct netdev_notifier_changeupper_info</c>.</summary>
+    public struct NetdevNotifierChangeupperInfo;
+
+    /// <summary><c>struct netdev_notifier_info</c>.</summary>
+    public struct NetdevNotifierInfo;
+
+    /// <summary><c>struct netdev_notifier_info_ext</c>.</summary>
+    public struct NetdevNotifierInfoExt;
+
+    /// <summary><c>struct netdev_notifier_offload_xstats_info</c>.</summary>
+    public struct NetdevNotifierOffloadXstatsInfo;
+
+    /// <summary><c>struct netdev_notifier_offload_xstats_rd</c>.</summary>
+    public struct NetdevNotifierOffloadXstatsRd;
+
+    /// <summary><c>struct netdev_notifier_offload_xstats_ru</c>.</summary>
+    public struct NetdevNotifierOffloadXstatsRu;
+
+    /// <summary><c>struct netdev_notifier_pre_changeaddr_info</c>.</summary>
+    public struct NetdevNotifierPreChangeaddrInfo;
+
+    /// <summary><c>struct netdev_phys_item_id</c>.</summary>
+    public struct NetdevPhysItemId;
+
+    /// <summary><c>struct netdev_queue</c>.</summary>
+    public struct NetdevQueue;
+
+    /// <summary><c>struct netdev_queue_attribute</c>.</summary>
+    public struct NetdevQueueAttribute;
+
+    /// <summary><c>struct netdev_queue_config</c>.</summary>
+    public struct NetdevQueueConfig;
+
+    /// <summary><c>struct netdev_queue_mgmt_ops</c>.</summary>
+    public struct NetdevQueueMgmtOps;
+
+    /// <summary><c>struct netdev_queue_stats_rx</c>.</summary>
+    public struct NetdevQueueStatsRx;
+
+    /// <summary><c>struct netdev_queue_stats_tx</c>.</summary>
+    public struct NetdevQueueStatsTx;
+
+    /// <summary><c>struct netdev_rx_queue</c>.</summary>
+    public struct NetdevRxQueue;
+
+    /// <summary><c>struct netdev_stat_ops</c>.</summary>
+    public struct NetdevStatOps;
+
+    /// <summary><c>struct netdev_tc_txq</c>.</summary>
+    public struct NetdevTcTxq;
+
+    /// <summary><c>struct netdev_xmit</c>.</summary>
+    public struct NetdevXmit;
+
+    /// <summary><c>struct netevent_redirect</c>.</summary>
+    public struct NeteventRedirect;
+
+    /// <summary><c>struct netfs_cache_ops</c>.</summary>
+    public struct NetfsCacheOps;
+
+    /// <summary><c>struct netfs_cache_resources</c>.</summary>
+    public struct NetfsCacheResources;
+
+    /// <summary><c>struct netfs_folio</c>.</summary>
+    public struct NetfsFolio;
+
+    /// <summary><c>struct netfs_group</c>.</summary>
+    public struct NetfsGroup;
+
+    /// <summary><c>struct netfs_inode</c>.</summary>
+    public struct NetfsInode;
+
+    /// <summary><c>struct netfs_io_request</c>.</summary>
+    public struct NetfsIoRequest;
+
+    /// <summary><c>struct netfs_io_stream</c>.</summary>
+    public struct NetfsIoStream;
+
+    /// <summary><c>struct netfs_io_subrequest</c>.</summary>
+    public struct NetfsIoSubrequest;
+
+    /// <summary><c>struct netfs_request_ops</c>.</summary>
+    public struct NetfsRequestOps;
+
+    /// <summary><c>struct netif_security_struct</c>.</summary>
+    public struct NetifSecurityStruct;
+
+    /// <summary><c>struct netlink_broadcast_data</c>.</summary>
+    public struct NetlinkBroadcastData;
+
+    /// <summary><c>struct netlink_callback</c>.</summary>
+    public struct NetlinkCallback;
+
+    /// <summary><c>struct netlink_compare_arg</c>.</summary>
+    public struct NetlinkCompareArg;
+
+    /// <summary><c>struct netlink_dump_control</c>.</summary>
+    public struct NetlinkDumpControl;
+
+    /// <summary><c>struct netlink_ext_ack</c>.</summary>
+    public struct NetlinkExtAck;
+
+    /// <summary><c>struct netlink_kernel_cfg</c>.</summary>
+    public struct NetlinkKernelCfg;
+
+    /// <summary><c>struct netlink_notify</c>.</summary>
+    public struct NetlinkNotify;
+
+    /// <summary><c>struct netlink_policy_dump_state</c>.</summary>
+    public struct NetlinkPolicyDumpState;
+
+    /// <summary><c>struct netlink_range_validation</c>.</summary>
+    public struct NetlinkRangeValidation;
+
+    /// <summary><c>struct netlink_range_validation_signed</c>.</summary>
+    public struct NetlinkRangeValidationSigned;
+
+    /// <summary><c>struct netlink_set_err_data</c>.</summary>
+    public struct NetlinkSetErrData;
+
+    /// <summary><c>struct netlink_skb_parms</c>.</summary>
+    public struct NetlinkSkbParms;
+
+    /// <summary><c>struct netlink_sock</c>.</summary>
+    public struct NetlinkSock;
+
+    /// <summary><c>struct netlink_table</c>.</summary>
+    public struct NetlinkTable;
+
+    /// <summary><c>struct netlink_tap</c>.</summary>
+    public struct NetlinkTap;
+
+    /// <summary><c>struct netlink_tap_net</c>.</summary>
+    public struct NetlinkTapNet;
+
+    /// <summary><c>struct netmem_desc</c>.</summary>
+    public struct NetmemDesc;
+
+    /// <summary><c>struct netnode_security_struct</c>.</summary>
+    public struct NetnodeSecurityStruct;
+
+    /// <summary><c>struct netns_bpf</c>.</summary>
+    public struct NetnsBpf;
+
+    /// <summary><c>struct netns_core</c>.</summary>
+    public struct NetnsCore;
+
+    /// <summary><c>struct netns_ct</c>.</summary>
+    public struct NetnsCt;
+
+    /// <summary><c>struct netns_ipv4</c>.</summary>
+    public struct NetnsIpv4;
+
+    /// <summary><c>struct netns_ipv6</c>.</summary>
+    public struct NetnsIpv6;
+
+    /// <summary><c>struct netns_ipvs</c>.</summary>
+    public struct NetnsIpvs;
+
+    /// <summary><c>struct netns_mib</c>.</summary>
+    public struct NetnsMib;
+
+    /// <summary><c>struct netns_nexthop</c>.</summary>
+    public struct NetnsNexthop;
+
+    /// <summary><c>struct netns_nf</c>.</summary>
+    public struct NetnsNf;
+
+    /// <summary><c>struct netns_nftables</c>.</summary>
+    public struct NetnsNftables;
+
+    /// <summary><c>struct netns_packet</c>.</summary>
+    public struct NetnsPacket;
+
+    /// <summary><c>struct netns_sysctl_ipv6</c>.</summary>
+    public struct NetnsSysctlIpv6;
+
+    /// <summary><c>struct netns_unix</c>.</summary>
+    public struct NetnsUnix;
+
+    /// <summary><c>struct netns_xdp</c>.</summary>
+    public struct NetnsXdp;
+
+    /// <summary><c>struct netns_xfrm</c>.</summary>
+    public struct NetnsXfrm;
+
+    /// <summary><c>struct netport_security_struct</c>.</summary>
+    public struct NetportSecurityStruct;
+
+    /// <summary><c>struct netprio_map</c>.</summary>
+    public struct NetprioMap;
+
+    /// <summary><c>struct new_utsname</c>.</summary>
+    public struct NewUtsname;
+
+    /// <summary><c>struct nexthop</c>.</summary>
+    public struct Nexthop;
+
+    /// <summary><c>struct nexthop_grp</c>.</summary>
+    public struct NexthopGrp;
+
+    /// <summary><c>struct nf_acct</c>.</summary>
+    public struct NfAcct;
+
+    /// <summary><c>struct nf_br_ops</c>.</summary>
+    public struct NfBrOps;
+
+    /// <summary><c>struct nf_bridge_info</c>.</summary>
+    public struct NfBridgeInfo;
+
+    /// <summary><c>struct nf_conn</c>.</summary>
+    public struct NfConn;
+
+    /// <summary><c>struct nf_conn___init</c>.</summary>
+    public struct NfConnInit;
+
+    /// <summary><c>struct nf_conn_acct</c>.</summary>
+    public struct NfConnAcct;
+
+    /// <summary><c>struct nf_conn_counter</c>.</summary>
+    public struct NfConnCounter;
+
+    /// <summary><c>struct nf_conn_help</c>.</summary>
+    public struct NfConnHelp;
+
+    /// <summary><c>struct nf_conn_labels</c>.</summary>
+    public struct NfConnLabels;
+
+    /// <summary><c>struct nf_conn_nat</c>.</summary>
+    public struct NfConnNat;
+
+    /// <summary><c>struct nf_conn_seqadj</c>.</summary>
+    public struct NfConnSeqadj;
+
+    /// <summary><c>struct nf_conn_synproxy</c>.</summary>
+    public struct NfConnSynproxy;
+
+    /// <summary><c>struct nf_conn_timeout</c>.</summary>
+    public struct NfConnTimeout;
+
+    /// <summary><c>struct nf_conn_tstamp</c>.</summary>
+    public struct NfConnTstamp;
+
+    /// <summary><c>struct nf_conncount_data</c>.</summary>
+    public struct NfConncountData;
+
+    /// <summary><c>struct nf_conncount_list</c>.</summary>
+    public struct NfConncountList;
+
+    /// <summary><c>struct nf_conncount_rb</c>.</summary>
+    public struct NfConncountRb;
+
+    /// <summary><c>struct nf_conncount_tuple</c>.</summary>
+    public struct NfConncountTuple;
+
+    /// <summary><c>struct nf_conntrack</c>.</summary>
+    public struct NfConntrack;
+
+    /// <summary><c>struct nf_conntrack_ecache</c>.</summary>
+    public struct NfConntrackEcache;
+
+    /// <summary><c>struct nf_conntrack_expect</c>.</summary>
+    public struct NfConntrackExpect;
+
+    /// <summary><c>struct nf_conntrack_expect_policy</c>.</summary>
+    public struct NfConntrackExpectPolicy;
+
+    /// <summary><c>struct nf_conntrack_helper</c>.</summary>
+    public struct NfConntrackHelper;
+
+    /// <summary><c>struct nf_conntrack_l4proto</c>.</summary>
+    public struct NfConntrackL4proto;
+
+    /// <summary><c>struct nf_conntrack_man</c>.</summary>
+    public struct NfConntrackMan;
+
+    /// <summary><c>union nf_conntrack_man_proto</c>.</summary>
+    public struct NfConntrackManProto;
+
+    /// <summary><c>union nf_conntrack_nat_help</c>.</summary>
+    public struct NfConntrackNatHelp;
+
+    /// <summary><c>struct nf_conntrack_nat_helper</c>.</summary>
+    public struct NfConntrackNatHelper;
+
+    /// <summary><c>struct nf_conntrack_net</c>.</summary>
+    public struct NfConntrackNet;
+
+    /// <summary><c>struct nf_conntrack_net_ecache</c>.</summary>
+    public struct NfConntrackNetEcache;
+
+    /// <summary><c>union nf_conntrack_proto</c>.</summary>
+    public struct NfConntrackProto;
+
+    /// <summary><c>struct nf_conntrack_tuple</c>.</summary>
+    public struct NfConntrackTuple;
+
+    /// <summary><c>struct nf_conntrack_tuple_hash</c>.</summary>
+    public struct NfConntrackTupleHash;
+
+    /// <summary><c>struct nf_conntrack_tuple_mask</c>.</summary>
+    public struct NfConntrackTupleMask;
+
+    /// <summary><c>struct nf_conntrack_zone</c>.</summary>
+    public struct NfConntrackZone;
+
+    /// <summary><c>struct nf_ct_bridge_info</c>.</summary>
+    public struct NfCtBridgeInfo;
+
+    /// <summary><c>struct nf_ct_event</c>.</summary>
+    public struct NfCtEvent;
+
+    /// <summary><c>struct nf_ct_event_notifier</c>.</summary>
+    public struct NfCtEventNotifier;
+
+    /// <summary><c>struct nf_ct_ext</c>.</summary>
+    public struct NfCtExt;
+
+    /// <summary><c>struct nf_ct_ftp_master</c>.</summary>
+    public struct NfCtFtpMaster;
+
+    /// <summary><c>struct nf_ct_gre</c>.</summary>
+    public struct NfCtGre;
+
+    /// <summary><c>struct nf_ct_gre_keymap</c>.</summary>
+    public struct NfCtGreKeymap;
+
+    /// <summary><c>struct nf_ct_h323_master</c>.</summary>
+    public struct NfCtH323Master;
+
+    /// <summary><c>struct nf_ct_helper_expectfn</c>.</summary>
+    public struct NfCtHelperExpectfn;
+
+    /// <summary><c>struct nf_ct_hook</c>.</summary>
+    public struct NfCtHook;
+
+    /// <summary><c>struct nf_ct_iter_data</c>.</summary>
+    public struct NfCtIterData;
+
+    /// <summary><c>struct nf_ct_pptp_master</c>.</summary>
+    public struct NfCtPptpMaster;
+
+    /// <summary><c>struct nf_ct_sane_master</c>.</summary>
+    public struct NfCtSaneMaster;
+
+    /// <summary><c>struct nf_ct_seqadj</c>.</summary>
+    public struct NfCtSeqadj;
+
+    /// <summary><c>struct nf_ct_sip_master</c>.</summary>
+    public struct NfCtSipMaster;
+
+    /// <summary><c>struct nf_ct_tcp_flags</c>.</summary>
+    public struct NfCtTcpFlags;
+
+    /// <summary><c>struct nf_ct_timeout</c>.</summary>
+    public struct NfCtTimeout;
+
+    /// <summary><c>struct nf_ct_timeout_hooks</c>.</summary>
+    public struct NfCtTimeoutHooks;
+
+    /// <summary><c>struct nf_ct_udp</c>.</summary>
+    public struct NfCtUdp;
+
+    /// <summary><c>struct nf_defrag_hook</c>.</summary>
+    public struct NfDefragHook;
+
+    /// <summary><c>struct nf_exp_event</c>.</summary>
+    public struct NfExpEvent;
+
+    /// <summary><c>struct nf_flow_key</c>.</summary>
+    public struct NfFlowKey;
+
+    /// <summary><c>struct nf_flow_match</c>.</summary>
+    public struct NfFlowMatch;
+
+    /// <summary><c>struct nf_flow_rule</c>.</summary>
+    public struct NfFlowRule;
+
+    /// <summary><c>struct nf_flowtable</c>.</summary>
+    public struct NfFlowtable;
+
+    /// <summary><c>struct nf_flowtable_type</c>.</summary>
+    public struct NfFlowtableType;
+
+    /// <summary><c>struct nf_generic_net</c>.</summary>
+    public struct NfGenericNet;
+
+    /// <summary><c>struct nf_gre_net</c>.</summary>
+    public struct NfGreNet;
+
+    /// <summary><c>struct nf_hook_entries</c>.</summary>
+    public struct NfHookEntries;
+
+    /// <summary><c>struct nf_hook_entries_rcu_head</c>.</summary>
+    public struct NfHookEntriesRcuHead;
+
+    /// <summary><c>struct nf_hook_entry</c>.</summary>
+    public struct NfHookEntry;
+
+    /// <summary><c>struct nf_hook_ops</c>.</summary>
+    public struct NfHookOps;
+
+    /// <summary><c>struct nf_hook_state</c>.</summary>
+    public struct NfHookState;
+
+    /// <summary><c>struct nf_icmp_net</c>.</summary>
+    public struct NfIcmpNet;
+
+    /// <summary><c>union nf_inet_addr</c>.</summary>
+    public struct NfInetAddr;
+
+    /// <summary><c>struct nf_ip_net</c>.</summary>
+    public struct NfIpNet;
+
+    /// <summary><c>struct nf_ipv6_ops</c>.</summary>
+    public struct NfIpv6Ops;
+
+    /// <summary><c>struct nf_log_buf</c>.</summary>
+    public struct NfLogBuf;
+
+    /// <summary><c>struct nf_logger</c>.</summary>
+    public struct NfLogger;
+
+    /// <summary><c>struct nf_loginfo</c>.</summary>
+    public struct NfLoginfo;
+
+    /// <summary><c>struct nf_mttg_trav</c>.</summary>
+    public struct NfMttgTrav;
+
+    /// <summary><c>struct nf_nat_hook</c>.</summary>
+    public struct NfNatHook;
+
+    /// <summary><c>struct nf_nat_hooks_net</c>.</summary>
+    public struct NfNatHooksNet;
+
+    /// <summary><c>struct nf_nat_ipv4_multi_range_compat</c>.</summary>
+    public struct NfNatIpv4MultiRangeCompat;
+
+    /// <summary><c>struct nf_nat_ipv4_range</c>.</summary>
+    public struct NfNatIpv4Range;
+
+    /// <summary><c>struct nf_nat_lookup_hook_priv</c>.</summary>
+    public struct NfNatLookupHookPriv;
+
+    /// <summary><c>struct nf_nat_pptp</c>.</summary>
+    public struct NfNatPptp;
+
+    /// <summary><c>struct nf_nat_pptp_hook</c>.</summary>
+    public struct NfNatPptpHook;
+
+    /// <summary><c>struct nf_nat_proto_clean</c>.</summary>
+    public struct NfNatProtoClean;
+
+    /// <summary><c>struct nf_nat_range</c>.</summary>
+    public struct NfNatRange;
+
+    /// <summary><c>struct nf_nat_range2</c>.</summary>
+    public struct NfNatRange2;
+
+    /// <summary><c>struct nf_nat_sip_hooks</c>.</summary>
+    public struct NfNatSipHooks;
+
+    /// <summary><c>struct nf_osf_data</c>.</summary>
+    public struct NfOsfData;
+
+    /// <summary><c>struct nf_osf_finger</c>.</summary>
+    public struct NfOsfFinger;
+
+    /// <summary><c>struct nf_osf_hdr_ctx</c>.</summary>
+    public struct NfOsfHdrCtx;
+
+    /// <summary><c>struct nf_osf_info</c>.</summary>
+    public struct NfOsfInfo;
+
+    /// <summary><c>struct nf_osf_opt</c>.</summary>
+    public struct NfOsfOpt;
+
+    /// <summary><c>struct nf_osf_user_finger</c>.</summary>
+    public struct NfOsfUserFinger;
+
+    /// <summary><c>struct nf_osf_wc</c>.</summary>
+    public struct NfOsfWc;
+
+    /// <summary><c>struct nf_queue_entry</c>.</summary>
+    public struct NfQueueEntry;
+
+    /// <summary><c>struct nf_queue_handler</c>.</summary>
+    public struct NfQueueHandler;
+
+    /// <summary><c>struct nf_sctp_net</c>.</summary>
+    public struct NfSctpNet;
+
+    /// <summary><c>struct nf_sockopt_ops</c>.</summary>
+    public struct NfSockoptOps;
+
+    /// <summary><c>struct nf_synproxy_info</c>.</summary>
+    public struct NfSynproxyInfo;
+
+    /// <summary><c>struct nf_tcp_invalid_log</c>.</summary>
+    public struct NfTcpInvalidLog;
+
+    /// <summary><c>struct nf_tcp_net</c>.</summary>
+    public struct NfTcpNet;
+
+    /// <summary><c>struct nf_udp_net</c>.</summary>
+    public struct NfUdpNet;
+
+    /// <summary><c>struct nfacct_filter</c>.</summary>
+    public struct NfacctFilter;
+
+    /// <summary><c>struct nfct_h323_nat_hooks</c>.</summary>
+    public struct NfctH323NatHooks;
+
+    /// <summary><c>struct nfct_timeout_pernet</c>.</summary>
+    public struct NfctTimeoutPernet;
+
+    /// <summary><c>struct nfgenmsg</c>.</summary>
+    public struct Nfgenmsg;
+
+    /// <summary><c>struct nfit_bdw</c>.</summary>
+    public struct NfitBdw;
+
+    /// <summary><c>struct nfit_dcr</c>.</summary>
+    public struct NfitDcr;
+
+    /// <summary><c>struct nfit_flush</c>.</summary>
+    public struct NfitFlush;
+
+    /// <summary><c>struct nfit_idt</c>.</summary>
+    public struct NfitIdt;
+
+    /// <summary><c>struct nfit_mem</c>.</summary>
+    public struct NfitMem;
+
+    /// <summary><c>struct nfit_memdev</c>.</summary>
+    public struct NfitMemdev;
+
+    /// <summary><c>struct nfit_set_info</c>.</summary>
+    public struct NfitSetInfo;
+
+    /// <summary><c>struct nfit_set_info2</c>.</summary>
+    public struct NfitSetInfo2;
+
+    /// <summary><c>struct nfit_spa</c>.</summary>
+    public struct NfitSpa;
+
+    /// <summary><c>struct nfit_table_prev</c>.</summary>
+    public struct NfitTablePrev;
+
+    /// <summary><c>struct nfnetlink_subsystem</c>.</summary>
+    public struct NfnetlinkSubsystem;
+
+    /// <summary><c>struct nfnl_acct_net</c>.</summary>
+    public struct NfnlAcctNet;
+
+    /// <summary><c>struct nfnl_callback</c>.</summary>
+    public struct NfnlCallback;
+
+    /// <summary><c>struct nfnl_ct_hook</c>.</summary>
+    public struct NfnlCtHook;
+
+    /// <summary><c>struct nfnl_cthelper</c>.</summary>
+    public struct NfnlCthelper;
+
+    /// <summary><c>struct nfnl_err</c>.</summary>
+    public struct NfnlErr;
+
+    /// <summary><c>struct nfnl_info</c>.</summary>
+    public struct NfnlInfo;
+
+    /// <summary><c>struct nfnl_log_net</c>.</summary>
+    public struct NfnlLogNet;
+
+    /// <summary><c>struct nfnl_net</c>.</summary>
+    public struct NfnlNet;
+
+    /// <summary><c>struct nfnl_queue_net</c>.</summary>
+    public struct NfnlQueueNet;
+
+    /// <summary><c>struct nfqnl_instance</c>.</summary>
+    public struct NfqnlInstance;
+
+    /// <summary><c>struct nfqnl_msg_config_cmd</c>.</summary>
+    public struct NfqnlMsgConfigCmd;
+
+    /// <summary><c>struct nfqnl_msg_config_params</c>.</summary>
+    public struct NfqnlMsgConfigParams;
+
+    /// <summary><c>struct nfqnl_msg_packet_hdr</c>.</summary>
+    public struct NfqnlMsgPacketHdr;
+
+    /// <summary><c>struct nfqnl_msg_packet_hw</c>.</summary>
+    public struct NfqnlMsgPacketHw;
+
+    /// <summary><c>struct nfqnl_msg_packet_timestamp</c>.</summary>
+    public struct NfqnlMsgPacketTimestamp;
+
+    /// <summary><c>struct nfqnl_msg_verdict_hdr</c>.</summary>
+    public struct NfqnlMsgVerdictHdr;
+
+    /// <summary><c>struct nfs4_lock_info</c>.</summary>
+    public struct Nfs4LockInfo;
+
+    /// <summary><c>struct nfs_lock_info</c>.</summary>
+    public struct NfsLockInfo;
+
+    /// <summary><c>struct nft_array</c>.</summary>
+    public struct NftArray;
+
+    /// <summary><c>struct nft_array_get_ctx</c>.</summary>
+    public struct NftArrayGetCtx;
+
+    /// <summary><c>struct nft_array_interval</c>.</summary>
+    public struct NftArrayInterval;
+
+    /// <summary><c>struct nft_array_lookup_ctx</c>.</summary>
+    public struct NftArrayLookupCtx;
+
+    /// <summary><c>struct nft_audit_data</c>.</summary>
+    public struct NftAuditData;
+
+    /// <summary><c>struct nft_base_chain</c>.</summary>
+    public struct NftBaseChain;
+
+    /// <summary><c>struct nft_bitmap</c>.</summary>
+    public struct NftBitmap;
+
+    /// <summary><c>struct nft_bitmap_elem</c>.</summary>
+    public struct NftBitmapElem;
+
+    /// <summary><c>struct nft_bitwise</c>.</summary>
+    public struct NftBitwise;
+
+    /// <summary><c>struct nft_bitwise_fast_expr</c>.</summary>
+    public struct NftBitwiseFastExpr;
+
+    /// <summary><c>struct nft_byteorder</c>.</summary>
+    public struct NftByteorder;
+
+    /// <summary><c>struct nft_chain</c>.</summary>
+    public struct NftChain;
+
+    /// <summary><c>struct nft_chain_hook</c>.</summary>
+    public struct NftChainHook;
+
+    /// <summary><c>struct nft_chain_type</c>.</summary>
+    public struct NftChainType;
+
+    /// <summary><c>struct nft_chain_validate_state</c>.</summary>
+    public struct NftChainValidateState;
+
+    /// <summary><c>struct nft_cmp16_fast_expr</c>.</summary>
+    public struct NftCmp16FastExpr;
+
+    /// <summary><c>struct nft_cmp_expr</c>.</summary>
+    public struct NftCmpExpr;
+
+    /// <summary><c>struct nft_cmp_fast_expr</c>.</summary>
+    public struct NftCmpFastExpr;
+
+    /// <summary><c>union nft_cmp_offload_data</c>.</summary>
+    public struct NftCmpOffloadData;
+
+    /// <summary><c>struct nft_connlimit</c>.</summary>
+    public struct NftConnlimit;
+
+    /// <summary><c>struct nft_counter</c>.</summary>
+    public struct NftCounter;
+
+    /// <summary><c>struct nft_counter_percpu_priv</c>.</summary>
+    public struct NftCounterPercpuPriv;
+
+    /// <summary><c>struct nft_counter_tot</c>.</summary>
+    public struct NftCounterTot;
+
+    /// <summary><c>struct nft_ct</c>.</summary>
+    public struct NftCt;
+
+    /// <summary><c>struct nft_ct_expect_obj</c>.</summary>
+    public struct NftCtExpectObj;
+
+    /// <summary><c>struct nft_ct_frag6_pernet</c>.</summary>
+    public struct NftCtFrag6Pernet;
+
+    /// <summary><c>struct nft_ct_helper_obj</c>.</summary>
+    public struct NftCtHelperObj;
+
+    /// <summary><c>struct nft_ct_timeout_obj</c>.</summary>
+    public struct NftCtTimeoutObj;
+
+    /// <summary><c>struct nft_ctx</c>.</summary>
+    public struct NftCtx;
+
+    /// <summary><c>struct nft_data</c>.</summary>
+    public struct NftData;
+
+    /// <summary><c>struct nft_data_desc</c>.</summary>
+    public struct NftDataDesc;
+
+    /// <summary><c>struct nft_dup_ipv4</c>.</summary>
+    public struct NftDupIpv4;
+
+    /// <summary><c>struct nft_dup_ipv6</c>.</summary>
+    public struct NftDupIpv6;
+
+    /// <summary><c>struct nft_dup_netdev</c>.</summary>
+    public struct NftDupNetdev;
+
+    /// <summary><c>struct nft_dynset</c>.</summary>
+    public struct NftDynset;
+
+    /// <summary><c>struct nft_elem_priv</c>.</summary>
+    public struct NftElemPriv;
+
+    /// <summary><c>struct nft_elem_update</c>.</summary>
+    public struct NftElemUpdate;
+
+    /// <summary><c>union nft_entry</c>.</summary>
+    public struct NftEntry;
+
+    /// <summary><c>struct nft_expr</c>.</summary>
+    public struct NftExpr;
+
+    /// <summary><c>struct nft_expr_info</c>.</summary>
+    public struct NftExprInfo;
+
+    /// <summary><c>struct nft_expr_ops</c>.</summary>
+    public struct NftExprOps;
+
+    /// <summary><c>struct nft_expr_type</c>.</summary>
+    public struct NftExprType;
+
+    /// <summary><c>struct nft_exthdr</c>.</summary>
+    public struct NftExthdr;
+
+    /// <summary><c>struct nft_fib</c>.</summary>
+    public struct NftFib;
+
+    /// <summary><c>struct nft_flow_key</c>.</summary>
+    public struct NftFlowKey;
+
+    /// <summary><c>struct nft_flow_match</c>.</summary>
+    public struct NftFlowMatch;
+
+    /// <summary><c>struct nft_flow_rule</c>.</summary>
+    public struct NftFlowRule;
+
+    /// <summary><c>struct nft_flowtable</c>.</summary>
+    public struct NftFlowtable;
+
+    /// <summary><c>struct nft_flowtable_filter</c>.</summary>
+    public struct NftFlowtableFilter;
+
+    /// <summary><c>struct nft_flowtable_hook</c>.</summary>
+    public struct NftFlowtableHook;
+
+    /// <summary><c>struct nft_fwd_neigh</c>.</summary>
+    public struct NftFwdNeigh;
+
+    /// <summary><c>struct nft_fwd_netdev</c>.</summary>
+    public struct NftFwdNetdev;
+
+    /// <summary><c>struct nft_hash</c>.</summary>
+    public struct NftHash;
+
+    /// <summary><c>struct nft_hash_elem</c>.</summary>
+    public struct NftHashElem;
+
+    /// <summary><c>struct nft_hook</c>.</summary>
+    public struct NftHook;
+
+    /// <summary><c>struct nft_hook_dump_ctx</c>.</summary>
+    public struct NftHookDumpCtx;
+
+    /// <summary><c>struct nft_immediate_expr</c>.</summary>
+    public struct NftImmediateExpr;
+
+    /// <summary><c>struct nft_inner</c>.</summary>
+    public struct NftInner;
+
+    /// <summary><c>struct nft_inner_tun_ctx</c>.</summary>
+    public struct NftInnerTunCtx;
+
+    /// <summary><c>struct nft_inner_tun_ctx_locked</c>.</summary>
+    public struct NftInnerTunCtxLocked;
+
+    /// <summary><c>struct nft_jhash</c>.</summary>
+    public struct NftJhash;
+
+    /// <summary><c>struct nft_jumpstack</c>.</summary>
+    public struct NftJumpstack;
+
+    /// <summary><c>struct nft_last</c>.</summary>
+    public struct NftLast;
+
+    /// <summary><c>struct nft_last_priv</c>.</summary>
+    public struct NftLastPriv;
+
+    /// <summary><c>struct nft_limit</c>.</summary>
+    public struct NftLimit;
+
+    /// <summary><c>struct nft_limit_priv</c>.</summary>
+    public struct NftLimitPriv;
+
+    /// <summary><c>struct nft_limit_priv_pkts</c>.</summary>
+    public struct NftLimitPrivPkts;
+
+    /// <summary><c>struct nft_log</c>.</summary>
+    public struct NftLog;
+
+    /// <summary><c>struct nft_lookup</c>.</summary>
+    public struct NftLookup;
+
+    /// <summary><c>struct nft_masq</c>.</summary>
+    public struct NftMasq;
+
+    /// <summary><c>struct nft_meta</c>.</summary>
+    public struct NftMeta;
+
+    /// <summary><c>struct nft_module_request</c>.</summary>
+    public struct NftModuleRequest;
+
+    /// <summary><c>struct nft_nat</c>.</summary>
+    public struct NftNat;
+
+    /// <summary><c>struct nft_ng_inc</c>.</summary>
+    public struct NftNgInc;
+
+    /// <summary><c>struct nft_ng_random</c>.</summary>
+    public struct NftNgRandom;
+
+    /// <summary><c>struct nft_obj_dump_ctx</c>.</summary>
+    public struct NftObjDumpCtx;
+
+    /// <summary><c>struct nft_object</c>.</summary>
+    public struct NftObject;
+
+    /// <summary><c>struct nft_object_hash_key</c>.</summary>
+    public struct NftObjectHashKey;
+
+    /// <summary><c>struct nft_object_ops</c>.</summary>
+    public struct NftObjectOps;
+
+    /// <summary><c>struct nft_object_type</c>.</summary>
+    public struct NftObjectType;
+
+    /// <summary><c>struct nft_objref_map</c>.</summary>
+    public struct NftObjrefMap;
+
+    /// <summary><c>struct nft_offload_ctx</c>.</summary>
+    public struct NftOffloadCtx;
+
+    /// <summary><c>struct nft_offload_ethertype</c>.</summary>
+    public struct NftOffloadEthertype;
+
+    /// <summary><c>struct nft_offload_reg</c>.</summary>
+    public struct NftOffloadReg;
+
+    /// <summary><c>struct nft_osf</c>.</summary>
+    public struct NftOsf;
+
+    /// <summary><c>struct nft_payload</c>.</summary>
+    public struct NftPayload;
+
+    /// <summary><c>struct nft_payload_set</c>.</summary>
+    public struct NftPayloadSet;
+
+    /// <summary><c>struct nft_payload_vlan_hdr</c>.</summary>
+    public struct NftPayloadVlanHdr;
+
+    /// <summary><c>struct nft_pipapo</c>.</summary>
+    public struct NftPipapo;
+
+    /// <summary><c>struct nft_pipapo_elem</c>.</summary>
+    public struct NftPipapoElem;
+
+    /// <summary><c>struct nft_pipapo_field</c>.</summary>
+    public struct NftPipapoField;
+
+    /// <summary><c>union nft_pipapo_map_bucket</c>.</summary>
+    public struct NftPipapoMapBucket;
+
+    /// <summary><c>struct nft_pipapo_match</c>.</summary>
+    public struct NftPipapoMatch;
+
+    /// <summary><c>struct nft_pipapo_scratch</c>.</summary>
+    public struct NftPipapoScratch;
+
+    /// <summary><c>struct nft_pktinfo</c>.</summary>
+    public struct NftPktinfo;
+
+    /// <summary><c>struct nft_queue</c>.</summary>
+    public struct NftQueue;
+
+    /// <summary><c>struct nft_quota</c>.</summary>
+    public struct NftQuota;
+
+    /// <summary><c>struct nft_range_expr</c>.</summary>
+    public struct NftRangeExpr;
+
+    /// <summary><c>struct nft_rbtree</c>.</summary>
+    public struct NftRbtree;
+
+    /// <summary><c>struct nft_rbtree_elem</c>.</summary>
+    public struct NftRbtreeElem;
+
+    /// <summary><c>struct nft_redir</c>.</summary>
+    public struct NftRedir;
+
+    /// <summary><c>struct nft_regs</c>.</summary>
+    public struct NftRegs;
+
+    /// <summary><c>struct nft_reject</c>.</summary>
+    public struct NftReject;
+
+    /// <summary><c>struct nft_rhash</c>.</summary>
+    public struct NftRhash;
+
+    /// <summary><c>struct nft_rhash_cmp_arg</c>.</summary>
+    public struct NftRhashCmpArg;
+
+    /// <summary><c>struct nft_rhash_ctx</c>.</summary>
+    public struct NftRhashCtx;
+
+    /// <summary><c>struct nft_rhash_elem</c>.</summary>
+    public struct NftRhashElem;
+
+    /// <summary><c>struct nft_rt</c>.</summary>
+    public struct NftRt;
+
+    /// <summary><c>struct nft_rule</c>.</summary>
+    public struct NftRule;
+
+    /// <summary><c>struct nft_rule_blob</c>.</summary>
+    public struct NftRuleBlob;
+
+    /// <summary><c>struct nft_rule_dp</c>.</summary>
+    public struct NftRuleDp;
+
+    /// <summary><c>struct nft_rule_dp_last</c>.</summary>
+    public struct NftRuleDpLast;
+
+    /// <summary><c>struct nft_rule_dump_ctx</c>.</summary>
+    public struct NftRuleDumpCtx;
+
+    /// <summary><c>struct nft_secmark</c>.</summary>
+    public struct NftSecmark;
+
+    /// <summary><c>struct nft_set</c>.</summary>
+    public struct NftSet;
+
+    /// <summary><c>struct nft_set_binding</c>.</summary>
+    public struct NftSetBinding;
+
+    /// <summary><c>struct nft_set_desc</c>.</summary>
+    public struct NftSetDesc;
+
+    /// <summary><c>struct nft_set_dump_args</c>.</summary>
+    public struct NftSetDumpArgs;
+
+    /// <summary><c>struct nft_set_dump_ctx</c>.</summary>
+    public struct NftSetDumpCtx;
+
+    /// <summary><c>struct nft_set_elem</c>.</summary>
+    public struct NftSetElem;
+
+    /// <summary><c>struct nft_set_elem_catchall</c>.</summary>
+    public struct NftSetElemCatchall;
+
+    /// <summary><c>struct nft_set_elem_expr</c>.</summary>
+    public struct NftSetElemExpr;
+
+    /// <summary><c>struct nft_set_estimate</c>.</summary>
+    public struct NftSetEstimate;
+
+    /// <summary><c>struct nft_set_ext</c>.</summary>
+    public struct NftSetExt;
+
+    /// <summary><c>struct nft_set_ext_tmpl</c>.</summary>
+    public struct NftSetExtTmpl;
+
+    /// <summary><c>struct nft_set_ext_type</c>.</summary>
+    public struct NftSetExtType;
+
+    /// <summary><c>struct nft_set_iter</c>.</summary>
+    public struct NftSetIter;
+
+    /// <summary><c>struct nft_set_ops</c>.</summary>
+    public struct NftSetOps;
+
+    /// <summary><c>struct nft_set_type</c>.</summary>
+    public struct NftSetType;
+
+    /// <summary><c>struct nft_socket</c>.</summary>
+    public struct NftSocket;
+
+    /// <summary><c>struct nft_stats</c>.</summary>
+    public struct NftStats;
+
+    /// <summary><c>struct nft_symhash</c>.</summary>
+    public struct NftSymhash;
+
+    /// <summary><c>struct nft_synproxy</c>.</summary>
+    public struct NftSynproxy;
+
+    /// <summary><c>struct nft_table</c>.</summary>
+    public struct NftTable;
+
+    /// <summary><c>struct nft_timeout</c>.</summary>
+    public struct NftTimeout;
+
+    /// <summary><c>struct nft_tproxy</c>.</summary>
+    public struct NftTproxy;
+
+    /// <summary><c>struct nft_traceinfo</c>.</summary>
+    public struct NftTraceinfo;
+
+    /// <summary><c>struct nft_trans</c>.</summary>
+    public struct NftTrans;
+
+    /// <summary><c>struct nft_trans_binding</c>.</summary>
+    public struct NftTransBinding;
+
+    /// <summary><c>struct nft_trans_chain</c>.</summary>
+    public struct NftTransChain;
+
+    /// <summary><c>struct nft_trans_elem</c>.</summary>
+    public struct NftTransElem;
+
+    /// <summary><c>struct nft_trans_flowtable</c>.</summary>
+    public struct NftTransFlowtable;
+
+    /// <summary><c>struct nft_trans_gc</c>.</summary>
+    public struct NftTransGc;
+
+    /// <summary><c>struct nft_trans_hook</c>.</summary>
+    public struct NftTransHook;
+
+    /// <summary><c>struct nft_trans_obj</c>.</summary>
+    public struct NftTransObj;
+
+    /// <summary><c>struct nft_trans_one_elem</c>.</summary>
+    public struct NftTransOneElem;
+
+    /// <summary><c>struct nft_trans_rule</c>.</summary>
+    public struct NftTransRule;
+
+    /// <summary><c>struct nft_trans_set</c>.</summary>
+    public struct NftTransSet;
+
+    /// <summary><c>struct nft_trans_table</c>.</summary>
+    public struct NftTransTable;
+
+    /// <summary><c>struct nft_tunnel</c>.</summary>
+    public struct NftTunnel;
+
+    /// <summary><c>struct nft_tunnel_obj</c>.</summary>
+    public struct NftTunnelObj;
+
+    /// <summary><c>struct nft_tunnel_opts</c>.</summary>
+    public struct NftTunnelOpts;
+
+    /// <summary><c>struct nft_userdata</c>.</summary>
+    public struct NftUserdata;
+
+    /// <summary><c>struct nft_verdict</c>.</summary>
+    public struct NftVerdict;
+
+    /// <summary><c>struct nft_xfrm</c>.</summary>
+    public struct NftXfrm;
+
+    /// <summary><c>struct nft_xt_match_priv</c>.</summary>
+    public struct NftXtMatchPriv;
+
+    /// <summary><c>struct nftables_pernet</c>.</summary>
+    public struct NftablesPernet;
+
+    /// <summary><c>struct nftnl_skb_parms</c>.</summary>
+    public struct NftnlSkbParms;
+
+    /// <summary><c>struct nfulnl_instance</c>.</summary>
+    public struct NfulnlInstance;
+
+    /// <summary><c>struct nfulnl_msg_config_cmd</c>.</summary>
+    public struct NfulnlMsgConfigCmd;
+
+    /// <summary><c>struct nfulnl_msg_config_mode</c>.</summary>
+    public struct NfulnlMsgConfigMode;
+
+    /// <summary><c>struct nfulnl_msg_packet_hdr</c>.</summary>
+    public struct NfulnlMsgPacketHdr;
+
+    /// <summary><c>struct nfulnl_msg_packet_hw</c>.</summary>
+    public struct NfulnlMsgPacketHw;
+
+    /// <summary><c>struct nfulnl_msg_packet_timestamp</c>.</summary>
+    public struct NfulnlMsgPacketTimestamp;
+
+    /// <summary><c>struct nh_config</c>.</summary>
+    public struct NhConfig;
+
+    /// <summary><c>struct nh_dump_filter</c>.</summary>
+    public struct NhDumpFilter;
+
+    /// <summary><c>struct nh_group</c>.</summary>
+    public struct NhGroup;
+
+    /// <summary><c>struct nh_grp_entry</c>.</summary>
+    public struct NhGrpEntry;
+
+    /// <summary><c>struct nh_grp_entry_stats</c>.</summary>
+    public struct NhGrpEntryStats;
+
+    /// <summary><c>struct nh_info</c>.</summary>
+    public struct NhInfo;
+
+    /// <summary><c>struct nh_notifier_grp_entry_info</c>.</summary>
+    public struct NhNotifierGrpEntryInfo;
+
+    /// <summary><c>struct nh_notifier_grp_hw_stats_entry_info</c>.</summary>
+    public struct NhNotifierGrpHwStatsEntryInfo;
+
+    /// <summary><c>struct nh_notifier_grp_hw_stats_info</c>.</summary>
+    public struct NhNotifierGrpHwStatsInfo;
+
+    /// <summary><c>struct nh_notifier_grp_info</c>.</summary>
+    public struct NhNotifierGrpInfo;
+
+    /// <summary><c>struct nh_notifier_info</c>.</summary>
+    public struct NhNotifierInfo;
+
+    /// <summary><c>struct nh_notifier_res_bucket_info</c>.</summary>
+    public struct NhNotifierResBucketInfo;
+
+    /// <summary><c>struct nh_notifier_res_table_info</c>.</summary>
+    public struct NhNotifierResTableInfo;
+
+    /// <summary><c>struct nh_notifier_single_info</c>.</summary>
+    public struct NhNotifierSingleInfo;
+
+    /// <summary><c>struct nh_res_bucket</c>.</summary>
+    public struct NhResBucket;
+
+    /// <summary><c>struct nh_res_table</c>.</summary>
+    public struct NhResTable;
+
+    /// <summary><c>struct nhmsg</c>.</summary>
+    public struct Nhmsg;
+
+    /// <summary><c>struct nl_info</c>.</summary>
+    public struct NlInfo;
+
+    /// <summary><c>struct nl_pktinfo</c>.</summary>
+    public struct NlPktinfo;
+
+    /// <summary><c>struct nl_seq_iter</c>.</summary>
+    public struct NlSeqIter;
+
+    /// <summary><c>struct nla_bitfield32</c>.</summary>
+    public struct NlaBitfield32;
+
+    /// <summary><c>struct nla_policy</c>.</summary>
+    public struct NlaPolicy;
+
+    /// <summary><c>struct nlattr</c>.</summary>
+    public struct Nlattr;
+
+    /// <summary><c>struct nlmsg_perm</c>.</summary>
+    public struct NlmsgPerm;
+
+    /// <summary><c>struct nlmsgerr</c>.</summary>
+    public struct Nlmsgerr;
+
+    /// <summary><c>struct nlmsghdr</c>.</summary>
+    public struct Nlmsghdr;
+
+    /// <summary><c>struct nls_table</c>.</summary>
+    public struct NlsTable;
+
+    /// <summary><c>struct nmi_ctx</c>.</summary>
+    public struct NmiCtx;
+
+    /// <summary><c>struct node</c>.</summary>
+    public struct Node;
+
+    /// <summary><c>struct node_access_nodes</c>.</summary>
+    public struct NodeAccessNodes;
+
+    /// <summary><c>struct node_attr</c>.</summary>
+    public struct NodeAttr;
+
+    /// <summary><c>struct node_barn</c>.</summary>
+    public struct NodeBarn;
+
+    /// <summary><c>struct node_groups</c>.</summary>
+    public struct NodeGroups;
+
+    /// <summary><c>struct node_hstate</c>.</summary>
+    public struct NodeHstate;
+
+    /// <summary><c>struct node_memory_type_map</c>.</summary>
+    public struct NodeMemoryTypeMap;
+
+    /// <summary><c>struct node_notify</c>.</summary>
+    public struct NodeNotify;
+
+    /// <summary><c>struct nodemask_scratch</c>.</summary>
+    public struct NodemaskScratch;
+
+    /// <summary><c>struct notification</c>.</summary>
+    public struct Notification;
+
+    /// <summary><c>struct notifier_block</c>.</summary>
+    public struct NotifierBlock;
+
+    /// <summary><c>struct ns_common</c>.</summary>
+    public struct NsCommon;
+
+    /// <summary><c>struct ns_get_path_bpf_map_args</c>.</summary>
+    public struct NsGetPathBpfMapArgs;
+
+    /// <summary><c>struct ns_get_path_bpf_prog_args</c>.</summary>
+    public struct NsGetPathBpfProgArgs;
+
+    /// <summary><c>struct ns_get_path_task_args</c>.</summary>
+    public struct NsGetPathTaskArgs;
+
+    /// <summary><c>struct ns_tree</c>.</summary>
+    public struct NsTree;
+
+    /// <summary><c>struct nsfs_file_handle</c>.</summary>
+    public struct NsfsFileHandle;
+
     /// <summary><c>struct nsproxy</c>.</summary>
     public struct Nsproxy;
+
+    /// <summary><c>struct nsset</c>.</summary>
+    public struct Nsset;
+
+    /// <summary><c>struct nt_partition_info</c>.</summary>
+    public struct NtPartitionInfo;
+
+    /// <summary><c>struct ntb_ctrl_regs</c>.</summary>
+    public struct NtbCtrlRegs;
+
+    /// <summary><c>struct ntb_info_regs</c>.</summary>
+    public struct NtbInfoRegs;
+
+    /// <summary><c>struct ntp_data</c>.</summary>
+    public struct NtpData;
+
+    /// <summary><c>struct numa_drop_counters</c>.</summary>
+    public struct NumaDropCounters;
+
+    /// <summary><c>struct numa_maps</c>.</summary>
+    public struct NumaMaps;
+
+    /// <summary><c>struct numa_maps_private</c>.</summary>
+    public struct NumaMapsPrivate;
+
+    /// <summary><c>struct numa_memblk</c>.</summary>
+    public struct NumaMemblk;
+
+    /// <summary><c>struct numa_meminfo</c>.</summary>
+    public struct NumaMeminfo;
+
+    /// <summary><c>struct nvdimm</c>.</summary>
+    public struct Nvdimm;
+
+    /// <summary><c>struct nvdimm_bus</c>.</summary>
+    public struct NvdimmBus;
+
+    /// <summary><c>struct nvdimm_bus_descriptor</c>.</summary>
+    public struct NvdimmBusDescriptor;
+
+    /// <summary><c>struct nvdimm_bus_fw_ops</c>.</summary>
+    public struct NvdimmBusFwOps;
+
+    /// <summary><c>struct nvdimm_cxl_label</c>.</summary>
+    public struct NvdimmCxlLabel;
+
+    /// <summary><c>struct nvdimm_drvdata</c>.</summary>
+    public struct NvdimmDrvdata;
+
+    /// <summary><c>struct nvdimm_efi_label</c>.</summary>
+    public struct NvdimmEfiLabel;
+
+    /// <summary><c>struct nvdimm_fw_ops</c>.</summary>
+    public struct NvdimmFwOps;
+
+    /// <summary><c>struct nvdimm_key_data</c>.</summary>
+    public struct NvdimmKeyData;
+
+    /// <summary><c>struct nvdimm_map</c>.</summary>
+    public struct NvdimmMap;
+
+    /// <summary><c>struct nvdimm_pmu</c>.</summary>
+    public struct NvdimmPmu;
+
+    /// <summary><c>struct nvdimm_security_ops</c>.</summary>
+    public struct NvdimmSecurityOps;
+
+    /// <summary><c>struct nvmem_cell</c>.</summary>
+    public struct NvmemCell;
+
+    /// <summary><c>struct nvmem_cell_entry</c>.</summary>
+    public struct NvmemCellEntry;
+
+    /// <summary><c>struct nvmem_cell_info</c>.</summary>
+    public struct NvmemCellInfo;
+
+    /// <summary><c>struct nvmem_cell_lookup</c>.</summary>
+    public struct NvmemCellLookup;
+
+    /// <summary><c>struct nvmem_config</c>.</summary>
+    public struct NvmemConfig;
+
+    /// <summary><c>struct nvmem_device</c>.</summary>
+    public struct NvmemDevice;
+
+    /// <summary><c>struct nvmem_keepout</c>.</summary>
+    public struct NvmemKeepout;
+
+    /// <summary><c>struct nvmem_layout</c>.</summary>
+    public struct NvmemLayout;
+
+    /// <summary><c>struct nvmem_layout_driver</c>.</summary>
+    public struct NvmemLayoutDriver;
+
+    /// <summary><c>struct nvs_region</c>.</summary>
+    public struct NvsRegion;
 
     /// <summary><c>struct obj_cgroup</c>.</summary>
     public struct ObjCgroup;
 
+    /// <summary><c>struct obj_stock_pcp</c>.</summary>
+    public struct ObjStockPcp;
+
+    /// <summary><c>struct objpool_head</c>.</summary>
+    public struct ObjpoolHead;
+
+    /// <summary><c>struct objpool_slot</c>.</summary>
+    public struct ObjpoolSlot;
+
+    /// <summary><c>struct obs_kernel_param</c>.</summary>
+    public struct ObsKernelParam;
+
+    /// <summary><c>struct ocontext</c>.</summary>
+    public struct Ocontext;
+
+    /// <summary><c>struct of_bus</c>.</summary>
+    public struct OfBus;
+
+    /// <summary><c>struct of_clk_provider</c>.</summary>
+    public struct OfClkProvider;
+
+    /// <summary><c>struct of_dev_auxdata</c>.</summary>
+    public struct OfDevAuxdata;
+
+    /// <summary><c>struct of_device_id</c>.</summary>
+    public struct OfDeviceId;
+
+    /// <summary><c>struct of_endpoint</c>.</summary>
+    public struct OfEndpoint;
+
+    /// <summary><c>struct of_intc_desc</c>.</summary>
+    public struct OfIntcDesc;
+
+    /// <summary><c>struct of_pci_iommu_alias_info</c>.</summary>
+    public struct OfPciIommuAliasInfo;
+
+    /// <summary><c>struct of_pci_range</c>.</summary>
+    public struct OfPciRange;
+
+    /// <summary><c>struct of_pci_range_parser</c>.</summary>
+    public struct OfPciRangeParser;
+
+    /// <summary><c>struct of_phandle_args</c>.</summary>
+    public struct OfPhandleArgs;
+
+    /// <summary><c>struct of_phandle_iterator</c>.</summary>
+    public struct OfPhandleIterator;
+
+    /// <summary><c>struct of_pmem_private</c>.</summary>
+    public struct OfPmemPrivate;
+
+    /// <summary><c>struct of_serial_info</c>.</summary>
+    public struct OfSerialInfo;
+
+    /// <summary><c>struct of_timer_base</c>.</summary>
+    public struct OfTimerBase;
+
+    /// <summary><c>struct of_timer_clk</c>.</summary>
+    public struct OfTimerClk;
+
+    /// <summary><c>struct of_timer_irq</c>.</summary>
+    public struct OfTimerIrq;
+
+    /// <summary><c>struct offload_callbacks</c>.</summary>
+    public struct OffloadCallbacks;
+
+    /// <summary><c>struct offset_ctx</c>.</summary>
+    public struct OffsetCtx;
+
+    /// <summary><c>struct old_itimerspec32</c>.</summary>
+    public struct OldItimerspec32;
+
+    /// <summary><c>struct old_serial_port</c>.</summary>
+    public struct OldSerialPort;
+
+    /// <summary><c>struct old_timespec32</c>.</summary>
+    public struct OldTimespec32;
+
+    /// <summary><c>struct old_timeval32</c>.</summary>
+    public struct OldTimeval32;
+
+    /// <summary><c>struct once_work</c>.</summary>
+    public struct OnceWork;
+
+    /// <summary><c>struct online_data</c>.</summary>
+    public struct OnlineData;
+
+    /// <summary><c>struct oom_control</c>.</summary>
+    public struct OomControl;
+
+    /// <summary><c>struct opcode_info</c>.</summary>
+    public struct OpcodeInfo;
+
+    /// <summary><c>struct open_flags</c>.</summary>
+    public struct OpenFlags;
+
+    /// <summary><c>struct open_how</c>.</summary>
+    public struct OpenHow;
+
+    /// <summary><c>struct optimistic_spin_node</c>.</summary>
+    public struct OptimisticSpinNode;
+
+    /// <summary><c>struct optimistic_spin_queue</c>.</summary>
+    public struct OptimisticSpinQueue;
+
+    /// <summary><c>struct orlov_stats</c>.</summary>
+    public struct OrlovStats;
+
+    /// <summary><c>struct osnoise_entry</c>.</summary>
+    public struct OsnoiseEntry;
+
+    /// <summary><c>struct ovl_cache_entry</c>.</summary>
+    public struct OvlCacheEntry;
+
+    /// <summary><c>struct ovl_cattr</c>.</summary>
+    public struct OvlCattr;
+
+    /// <summary><c>struct ovl_config</c>.</summary>
+    public struct OvlConfig;
+
+    /// <summary><c>struct ovl_copy_up_ctx</c>.</summary>
+    public struct OvlCopyUpCtx;
+
+    /// <summary><c>struct ovl_cu_creds</c>.</summary>
+    public struct OvlCuCreds;
+
+    /// <summary><c>struct ovl_dir_cache</c>.</summary>
+    public struct OvlDirCache;
+
+    /// <summary><c>struct ovl_dir_file</c>.</summary>
+    public struct OvlDirFile;
+
+    /// <summary><c>struct ovl_entry</c>.</summary>
+    public struct OvlEntry;
+
+    /// <summary><c>struct ovl_fb</c>.</summary>
+    public struct OvlFb;
+
+    /// <summary><c>struct ovl_fh</c>.</summary>
+    public struct OvlFh;
+
+    /// <summary><c>struct ovl_file</c>.</summary>
+    public struct OvlFile;
+
+    /// <summary><c>struct ovl_fs</c>.</summary>
+    public struct OvlFs;
+
+    /// <summary><c>struct ovl_fs_context</c>.</summary>
+    public struct OvlFsContext;
+
+    /// <summary><c>struct ovl_fs_context_layer</c>.</summary>
+    public struct OvlFsContextLayer;
+
+    /// <summary><c>struct ovl_inode</c>.</summary>
+    public struct OvlInode;
+
+    /// <summary><c>struct ovl_inode_params</c>.</summary>
+    public struct OvlInodeParams;
+
+    /// <summary><c>struct ovl_layer</c>.</summary>
+    public struct OvlLayer;
+
+    /// <summary><c>struct ovl_lookup_data</c>.</summary>
+    public struct OvlLookupData;
+
+    /// <summary><c>struct ovl_metacopy</c>.</summary>
+    public struct OvlMetacopy;
+
+    /// <summary><c>struct ovl_opt_set</c>.</summary>
+    public struct OvlOptSet;
+
+    /// <summary><c>struct ovl_path</c>.</summary>
+    public struct OvlPath;
+
+    /// <summary><c>struct ovl_readdir_data</c>.</summary>
+    public struct OvlReaddirData;
+
+    /// <summary><c>struct ovl_readdir_translate</c>.</summary>
+    public struct OvlReaddirTranslate;
+
+    /// <summary><c>struct ovl_sb</c>.</summary>
+    public struct OvlSb;
+
+    /// <summary><c>struct p9_client</c>.</summary>
+    public struct P9Client;
+
+    /// <summary><c>struct p9_dirent</c>.</summary>
+    public struct P9Dirent;
+
+    /// <summary><c>struct p9_fcall</c>.</summary>
+    public struct P9Fcall;
+
+    /// <summary><c>struct p9_fid</c>.</summary>
+    public struct P9Fid;
+
+    /// <summary><c>struct p9_flock</c>.</summary>
+    public struct P9Flock;
+
+    /// <summary><c>struct p9_getlock</c>.</summary>
+    public struct P9Getlock;
+
+    /// <summary><c>struct p9_iattr_dotl</c>.</summary>
+    public struct P9IattrDotl;
+
+    /// <summary><c>struct p9_qid</c>.</summary>
+    public struct P9Qid;
+
+    /// <summary><c>struct p9_rdir</c>.</summary>
+    public struct P9Rdir;
+
+    /// <summary><c>struct p9_req_t</c>.</summary>
+    public struct P9ReqT;
+
+    /// <summary><c>struct p9_rstatfs</c>.</summary>
+    public struct P9Rstatfs;
+
+    /// <summary><c>struct p9_stat_dotl</c>.</summary>
+    public struct P9StatDotl;
+
+    /// <summary><c>struct p9_trans_module</c>.</summary>
+    public struct P9TransModule;
+
+    /// <summary><c>struct p9_wstat</c>.</summary>
+    public struct P9Wstat;
+
+    /// <summary><c>struct p_log</c>.</summary>
+    public struct PLog;
+
+    /// <summary><c>struct packet_diag_info</c>.</summary>
+    public struct PacketDiagInfo;
+
+    /// <summary><c>struct packet_diag_mclist</c>.</summary>
+    public struct PacketDiagMclist;
+
+    /// <summary><c>struct packet_diag_msg</c>.</summary>
+    public struct PacketDiagMsg;
+
+    /// <summary><c>struct packet_diag_req</c>.</summary>
+    public struct PacketDiagReq;
+
+    /// <summary><c>struct packet_diag_ring</c>.</summary>
+    public struct PacketDiagRing;
+
+    /// <summary><c>struct packet_fanout</c>.</summary>
+    public struct PacketFanout;
+
+    /// <summary><c>struct packet_mclist</c>.</summary>
+    public struct PacketMclist;
+
+    /// <summary><c>struct packet_mreq_max</c>.</summary>
+    public struct PacketMreqMax;
+
+    /// <summary><c>struct packet_offload</c>.</summary>
+    public struct PacketOffload;
+
+    /// <summary><c>struct packet_pg_vec</c>.</summary>
+    public struct PacketPgVec;
+
+    /// <summary><c>struct packet_pg_vec_free</c>.</summary>
+    public struct PacketPgVecFree;
+
+    /// <summary><c>struct packet_ring_buffer</c>.</summary>
+    public struct PacketRingBuffer;
+
+    /// <summary><c>struct packet_rollover</c>.</summary>
+    public struct PacketRollover;
+
+    /// <summary><c>struct packet_skb_cb</c>.</summary>
+    public struct PacketSkbCb;
+
+    /// <summary><c>struct packet_sock</c>.</summary>
+    public struct PacketSock;
+
+    /// <summary><c>struct packet_type</c>.</summary>
+    public struct PacketType;
+
+    /// <summary><c>struct padata_cpumask</c>.</summary>
+    public struct PadataCpumask;
+
+    /// <summary><c>struct padata_instance</c>.</summary>
+    public struct PadataInstance;
+
+    /// <summary><c>struct padata_list</c>.</summary>
+    public struct PadataList;
+
+    /// <summary><c>struct padata_mt_job</c>.</summary>
+    public struct PadataMtJob;
+
+    /// <summary><c>struct padata_mt_job_state</c>.</summary>
+    public struct PadataMtJobState;
+
+    /// <summary><c>struct padata_priv</c>.</summary>
+    public struct PadataPriv;
+
+    /// <summary><c>struct padata_serial_queue</c>.</summary>
+    public struct PadataSerialQueue;
+
+    /// <summary><c>struct padata_shell</c>.</summary>
+    public struct PadataShell;
+
+    /// <summary><c>struct padata_sysfs_entry</c>.</summary>
+    public struct PadataSysfsEntry;
+
+    /// <summary><c>struct padata_work</c>.</summary>
+    public struct PadataWork;
+
+    /// <summary><c>struct page</c>.</summary>
+    public struct Page;
+
+    /// <summary><c>struct page_change_data</c>.</summary>
+    public struct PageChangeData;
+
+    /// <summary><c>struct page_counter</c>.</summary>
+    public struct PageCounter;
+
+    /// <summary><c>struct page_flags_fields</c>.</summary>
+    public struct PageFlagsFields;
+
     /// <summary><c>struct page_frag</c>.</summary>
     public struct PageFrag;
+
+    /// <summary><c>struct page_frag_cache</c>.</summary>
+    public struct PageFragCache;
+
+    /// <summary><c>struct page_pool</c>.</summary>
+    public struct PagePool;
+
+    /// <summary><c>struct page_pool_bh</c>.</summary>
+    public struct PagePoolBh;
+
+    /// <summary><c>struct page_pool_dump_cb</c>.</summary>
+    public struct PagePoolDumpCb;
+
+    /// <summary><c>struct page_pool_params</c>.</summary>
+    public struct PagePoolParams;
+
+    /// <summary><c>struct page_pool_params_fast</c>.</summary>
+    public struct PagePoolParamsFast;
+
+    /// <summary><c>struct page_pool_params_slow</c>.</summary>
+    public struct PagePoolParamsSlow;
+
+    /// <summary><c>struct page_region</c>.</summary>
+    public struct PageRegion;
+
+    /// <summary><c>struct page_reporting_dev_info</c>.</summary>
+    public struct PageReportingDevInfo;
+
+    /// <summary><c>struct page_snapshot</c>.</summary>
+    public struct PageSnapshot;
+
+    /// <summary><c>struct page_vma_mapped_walk</c>.</summary>
+    public struct PageVmaMappedWalk;
+
+    /// <summary><c>struct pagemap_scan_private</c>.</summary>
+    public struct PagemapScanPrivate;
+
+    /// <summary><c>struct pagemapread</c>.</summary>
+    public struct Pagemapread;
+
+    /// <summary><c>struct pages_devres</c>.</summary>
+    public struct PagesDevres;
+
+    /// <summary><c>struct pages_or_folios</c>.</summary>
+    public struct PagesOrFolios;
+
+    /// <summary><c>struct pagetable_move_control</c>.</summary>
+    public struct PagetableMoveControl;
+
+    /// <summary><c>struct parallel_data</c>.</summary>
+    public struct ParallelData;
+
+    /// <summary><c>struct param_attribute</c>.</summary>
+    public struct ParamAttribute;
+
+    /// <summary><c>struct parsed_desc</c>.</summary>
+    public struct ParsedDesc;
+
+    /// <summary><c>struct parsed_partitions</c>.</summary>
+    public struct ParsedPartitions;
+
+    /// <summary><c>struct partial_cluster</c>.</summary>
+    public struct PartialCluster;
+
+    /// <summary><c>struct partial_context</c>.</summary>
+    public struct PartialContext;
+
+    /// <summary><c>struct partial_page</c>.</summary>
+    public struct PartialPage;
+
+    /// <summary><c>struct partition_affinity</c>.</summary>
+    public struct PartitionAffinity;
+
+    /// <summary><c>struct partition_desc</c>.</summary>
+    public struct PartitionDesc;
+
+    /// <summary><c>struct partition_meta_info</c>.</summary>
+    public struct PartitionMetaInfo;
+
+    /// <summary><c>struct path</c>.</summary>
+    public struct Path;
+
+    /// <summary><c>struct pci_acs</c>.</summary>
+    public struct PciAcs;
+
+    /// <summary><c>struct pci_bus</c>.</summary>
+    public struct PciBus;
+
+    /// <summary><c>struct pci_bus_region</c>.</summary>
+    public struct PciBusRegion;
+
+    /// <summary><c>struct pci_bus_resource</c>.</summary>
+    public struct PciBusResource;
+
+    /// <summary><c>struct pci_cap_saved_data</c>.</summary>
+    public struct PciCapSavedData;
+
+    /// <summary><c>struct pci_cap_saved_state</c>.</summary>
+    public struct PciCapSavedState;
+
+    /// <summary><c>struct pci_config_window</c>.</summary>
+    public struct PciConfigWindow;
+
+    /// <summary><c>struct pci_dev</c>.</summary>
+    public struct PciDev;
+
+    /// <summary><c>struct pci_dev_acs_enabled</c>.</summary>
+    public struct PciDevAcsEnabled;
+
+    /// <summary><c>struct pci_dev_acs_ops</c>.</summary>
+    public struct PciDevAcsOps;
+
+    /// <summary><c>struct pci_dev_reset_methods</c>.</summary>
+    public struct PciDevResetMethods;
+
+    /// <summary><c>struct pci_dev_resource</c>.</summary>
+    public struct PciDevResource;
+
+    /// <summary><c>struct pci_device_id</c>.</summary>
+    public struct PciDeviceId;
+
+    /// <summary><c>struct pci_domain_busn_res</c>.</summary>
+    public struct PciDomainBusnRes;
+
+    /// <summary><c>struct pci_driver</c>.</summary>
+    public struct PciDriver;
+
+    /// <summary><c>struct pci_dynid</c>.</summary>
+    public struct PciDynid;
+
+    /// <summary><c>struct pci_dynids</c>.</summary>
+    public struct PciDynids;
+
+    /// <summary><c>struct pci_ecam_ops</c>.</summary>
+    public struct PciEcamOps;
+
+    /// <summary><c>struct pci_eq_presets</c>.</summary>
+    public struct PciEqPresets;
+
+    /// <summary><c>struct pci_error_handlers</c>.</summary>
+    public struct PciErrorHandlers;
+
+    /// <summary><c>struct pci_fixup</c>.</summary>
+    public struct PciFixup;
+
+    /// <summary><c>struct pci_host_bridge</c>.</summary>
+    public struct PciHostBridge;
+
+    /// <summary><c>struct pci_msi_desc</c>.</summary>
+    public struct PciMsiDesc;
+
+    /// <summary><c>struct pci_ops</c>.</summary>
+    public struct PciOps;
+
+    /// <summary><c>struct pci_osc_bit_struct</c>.</summary>
+    public struct PciOscBitStruct;
+
+    /// <summary><c>struct pci_p2pdma_map_state</c>.</summary>
+    public struct PciP2pdmaMapState;
+
+    /// <summary><c>struct pci_pme_device</c>.</summary>
+    public struct PciPmeDevice;
+
+    /// <summary><c>struct pci_reset_fn_method</c>.</summary>
+    public struct PciResetFnMethod;
+
+    /// <summary><c>struct pci_saved_state</c>.</summary>
+    public struct PciSavedState;
+
+    /// <summary><c>struct pci_serial_quirk</c>.</summary>
+    public struct PciSerialQuirk;
+
+    /// <summary><c>struct pci_slot</c>.</summary>
+    public struct PciSlot;
+
+    /// <summary><c>struct pci_slot_attribute</c>.</summary>
+    public struct PciSlotAttribute;
+
+    /// <summary><c>struct pci_vpd</c>.</summary>
+    public struct PciVpd;
+
+    /// <summary><c>struct pcie_bwctrl_data</c>.</summary>
+    public struct PcieBwctrlData;
+
+    /// <summary><c>struct pcie_device</c>.</summary>
+    public struct PcieDevice;
+
+    /// <summary><c>struct pcie_link_state</c>.</summary>
+    public struct PcieLinkState;
+
+    /// <summary><c>struct pcie_port_service_driver</c>.</summary>
+    public struct PciePortServiceDriver;
+
+    /// <summary><c>struct pcim_addr_devres</c>.</summary>
+    public struct PcimAddrDevres;
+
+    /// <summary><c>struct pcim_intx_devres</c>.</summary>
+    public struct PcimIntxDevres;
+
+    /// <summary><c>struct pcim_iomap_devres</c>.</summary>
+    public struct PcimIomapDevres;
+
+    /// <summary><c>struct pciserial_board</c>.</summary>
+    public struct PciserialBoard;
+
+    /// <summary><c>struct pcpu_alloc_info</c>.</summary>
+    public struct PcpuAllocInfo;
+
+    /// <summary><c>struct pcpu_block_md</c>.</summary>
+    public struct PcpuBlockMd;
+
+    /// <summary><c>struct pcpu_chunk</c>.</summary>
+    public struct PcpuChunk;
+
+    /// <summary><c>struct pcpu_dstats</c>.</summary>
+    public struct PcpuDstats;
+
+    /// <summary><c>struct pcpu_freelist</c>.</summary>
+    public struct PcpuFreelist;
+
+    /// <summary><c>struct pcpu_freelist_head</c>.</summary>
+    public struct PcpuFreelistHead;
+
+    /// <summary><c>struct pcpu_freelist_node</c>.</summary>
+    public struct PcpuFreelistNode;
+
+    /// <summary><c>struct pcpu_gen_cookie</c>.</summary>
+    public struct PcpuGenCookie;
+
+    /// <summary><c>struct pcpu_group_info</c>.</summary>
+    public struct PcpuGroupInfo;
+
+    /// <summary><c>struct pcpu_lstats</c>.</summary>
+    public struct PcpuLstats;
+
+    /// <summary><c>struct pcpu_sw_netstats</c>.</summary>
+    public struct PcpuSwNetstats;
+
+    /// <summary><c>struct pcpuobj_ext</c>.</summary>
+    public struct PcpuobjExt;
+
+    /// <summary><c>struct pde_opener</c>.</summary>
+    public struct PdeOpener;
+
+    /// <summary><c>struct pdev_archdata</c>.</summary>
+    public struct PdevArchdata;
+
+    /// <summary><c>struct pending_reservation</c>.</summary>
+    public struct PendingReservation;
+
+    /// <summary><c>struct per_cpu_nodestat</c>.</summary>
+    public struct PerCpuNodestat;
+
+    /// <summary><c>struct per_cpu_pages</c>.</summary>
+    public struct PerCpuPages;
+
+    /// <summary><c>struct per_cpu_zonestat</c>.</summary>
+    public struct PerCpuZonestat;
+
+    /// <summary><c>struct per_frame_masks</c>.</summary>
+    public struct PerFrameMasks;
+
+    /// <summary><c>struct percpu_counter</c>.</summary>
+    public struct PercpuCounter;
+
+    /// <summary><c>struct percpu_free_defer</c>.</summary>
+    public struct PercpuFreeDefer;
+
+    /// <summary><c>struct percpu_ref</c>.</summary>
+    public struct PercpuRef;
+
+    /// <summary><c>struct percpu_ref_data</c>.</summary>
+    public struct PercpuRefData;
+
+    /// <summary><c>struct percpu_rw_semaphore</c>.</summary>
+    public struct PercpuRwSemaphore;
+
+    /// <summary><c>struct percpu_swap_cluster</c>.</summary>
+    public struct PercpuSwapCluster;
+
+    /// <summary><c>struct perf_addr_filter</c>.</summary>
+    public struct PerfAddrFilter;
+
+    /// <summary><c>struct perf_addr_filter_range</c>.</summary>
+    public struct PerfAddrFilterRange;
+
+    /// <summary><c>struct perf_addr_filters_head</c>.</summary>
+    public struct PerfAddrFiltersHead;
+
+    /// <summary><c>struct perf_aux_event</c>.</summary>
+    public struct PerfAuxEvent;
+
+    /// <summary><c>struct perf_bpf_event</c>.</summary>
+    public struct PerfBpfEvent;
+
+    /// <summary><c>struct perf_branch_entry</c>.</summary>
+    public struct PerfBranchEntry;
+
+    /// <summary><c>struct perf_branch_stack</c>.</summary>
+    public struct PerfBranchStack;
+
+    /// <summary><c>struct perf_buffer</c>.</summary>
+    public struct PerfBuffer;
+
+    /// <summary><c>struct perf_callchain_entry</c>.</summary>
+    public struct PerfCallchainEntry;
+
+    /// <summary><c>struct perf_callchain_entry_ctx</c>.</summary>
+    public struct PerfCallchainEntryCtx;
+
+    /// <summary><c>struct perf_cgroup</c>.</summary>
+    public struct PerfCgroup;
+
+    /// <summary><c>struct perf_cgroup_event</c>.</summary>
+    public struct PerfCgroupEvent;
+
+    /// <summary><c>struct perf_cgroup_info</c>.</summary>
+    public struct PerfCgroupInfo;
+
+    /// <summary><c>struct perf_comm_event</c>.</summary>
+    public struct PerfCommEvent;
+
+    /// <summary><c>struct perf_cpu_context</c>.</summary>
+    public struct PerfCpuContext;
+
+    /// <summary><c>struct perf_cpu_pmu_context</c>.</summary>
+    public struct PerfCpuPmuContext;
 
     /// <summary><c>struct perf_ctx_data</c>.</summary>
     public struct PerfCtxData;
 
+    /// <summary><c>struct perf_domain</c>.</summary>
+    public struct PerfDomain;
+
+    /// <summary><c>struct perf_event</c>.</summary>
+    public struct PerfEvent;
+
+    /// <summary><c>struct perf_event_attr</c>.</summary>
+    public struct PerfEventAttr;
+
     /// <summary><c>struct perf_event_context</c>.</summary>
     public struct PerfEventContext;
+
+    /// <summary><c>struct perf_event_groups</c>.</summary>
+    public struct PerfEventGroups;
+
+    /// <summary><c>struct perf_event_header</c>.</summary>
+    public struct PerfEventHeader;
+
+    /// <summary><c>struct perf_event_min_heap</c>.</summary>
+    public struct PerfEventMinHeap;
+
+    /// <summary><c>struct perf_event_mmap_page</c>.</summary>
+    public struct PerfEventMmapPage;
+
+    /// <summary><c>struct perf_event_pmu_context</c>.</summary>
+    public struct PerfEventPmuContext;
+
+    /// <summary><c>struct perf_event_query_bpf</c>.</summary>
+    public struct PerfEventQueryBpf;
+
+    /// <summary><c>struct perf_event_security_struct</c>.</summary>
+    public struct PerfEventSecurityStruct;
+
+    /// <summary><c>struct perf_ksymbol_event</c>.</summary>
+    public struct PerfKsymbolEvent;
+
+    /// <summary><c>union perf_mem_data_src</c>.</summary>
+    public struct PerfMemDataSrc;
+
+    /// <summary><c>struct perf_mmap_event</c>.</summary>
+    public struct PerfMmapEvent;
+
+    /// <summary><c>struct perf_namespaces_event</c>.</summary>
+    public struct PerfNamespacesEvent;
+
+    /// <summary><c>struct perf_ns_link_info</c>.</summary>
+    public struct PerfNsLinkInfo;
+
+    /// <summary><c>struct perf_output_handle</c>.</summary>
+    public struct PerfOutputHandle;
+
+    /// <summary><c>struct perf_pmu_events_attr</c>.</summary>
+    public struct PerfPmuEventsAttr;
+
+    /// <summary><c>struct perf_raw_frag</c>.</summary>
+    public struct PerfRawFrag;
+
+    /// <summary><c>struct perf_raw_record</c>.</summary>
+    public struct PerfRawRecord;
+
+    /// <summary><c>struct perf_read_data</c>.</summary>
+    public struct PerfReadData;
+
+    /// <summary><c>struct perf_read_event</c>.</summary>
+    public struct PerfReadEvent;
+
+    /// <summary><c>struct perf_regs</c>.</summary>
+    public struct PerfRegs;
+
+    /// <summary><c>struct perf_sample_data</c>.</summary>
+    public struct PerfSampleData;
+
+    /// <summary><c>union perf_sample_weight</c>.</summary>
+    public struct PerfSampleWeight;
+
+    /// <summary><c>struct perf_switch_event</c>.</summary>
+    public struct PerfSwitchEvent;
+
+    /// <summary><c>struct perf_task_event</c>.</summary>
+    public struct PerfTaskEvent;
+
+    /// <summary><c>struct perf_text_poke_event</c>.</summary>
+    public struct PerfTextPokeEvent;
+
+    /// <summary><c>struct perm_bits</c>.</summary>
+    public struct PermBits;
+
+    /// <summary><c>struct perm_datum</c>.</summary>
+    public struct PermDatum;
+
+    /// <summary><c>struct pernet_operations</c>.</summary>
+    public struct PernetOperations;
+
+    /// <summary><c>struct pfifo_fast_priv</c>.</summary>
+    public struct PfifoFastPriv;
+
+    /// <summary><c>struct pglist_data</c>.</summary>
+    public struct PglistData;
+
+    /// <summary><c>struct pgv</c>.</summary>
+    public struct Pgv;
+
+    /// <summary><c>struct phy_c45_device_ids</c>.</summary>
+    public struct PhyC45DeviceIds;
+
+    /// <summary><c>struct phy_device</c>.</summary>
+    public struct PhyDevice;
+
+    /// <summary><c>struct phy_device_node</c>.</summary>
+    public struct PhyDeviceNode;
+
+    /// <summary><c>struct phy_driver</c>.</summary>
+    public struct PhyDriver;
+
+    /// <summary><c>struct phy_link_topology</c>.</summary>
+    public struct PhyLinkTopology;
+
+    /// <summary><c>struct phy_plca_cfg</c>.</summary>
+    public struct PhyPlcaCfg;
+
+    /// <summary><c>struct phy_plca_status</c>.</summary>
+    public struct PhyPlcaStatus;
+
+    /// <summary><c>struct phy_tdr_config</c>.</summary>
+    public struct PhyTdrConfig;
+
+    /// <summary><c>struct phys_vec</c>.</summary>
+    public struct PhysVec;
 
     /// <summary><c>struct pid</c>.</summary>
     public struct Pid;
 
+    /// <summary><c>struct pid_entry</c>.</summary>
+    public struct PidEntry;
+
+    /// <summary><c>struct pid_namespace</c>.</summary>
+    public struct PidNamespace;
+
+    /// <summary><c>struct pidfd_info</c>.</summary>
+    public struct PidfdInfo;
+
+    /// <summary><c>struct pidfs_attr</c>.</summary>
+    public struct PidfsAttr;
+
+    /// <summary><c>struct pidfs_exit_info</c>.</summary>
+    public struct PidfsExitInfo;
+
+    /// <summary><c>struct pids_cgroup</c>.</summary>
+    public struct PidsCgroup;
+
+    /// <summary><c>struct pimhdr</c>.</summary>
+    public struct Pimhdr;
+
+    /// <summary><c>struct pin_cookie</c>.</summary>
+    public struct PinCookie;
+
+    /// <summary><c>struct ping_group_range</c>.</summary>
+    public struct PingGroupRange;
+
+    /// <summary><c>struct ping_iter_state</c>.</summary>
+    public struct PingIterState;
+
+    /// <summary><c>struct ping_table</c>.</summary>
+    public struct PingTable;
+
+    /// <summary><c>struct pingfakehdr</c>.</summary>
+    public struct Pingfakehdr;
+
+    /// <summary><c>struct pingv6_ops</c>.</summary>
+    public struct Pingv6Ops;
+
+    /// <summary><c>struct pinned_mountpoint</c>.</summary>
+    public struct PinnedMountpoint;
+
+    /// <summary><c>struct pipe_buf_operations</c>.</summary>
+    public struct PipeBufOperations;
+
+    /// <summary><c>struct pipe_buffer</c>.</summary>
+    public struct PipeBuffer;
+
+    /// <summary><c>union pipe_index</c>.</summary>
+    public struct PipeIndex;
+
     /// <summary><c>struct pipe_inode_info</c>.</summary>
     public struct PipeInodeInfo;
 
+    /// <summary><c>struct pipe_wait</c>.</summary>
+    public struct PipeWait;
+
+    /// <summary><c>struct pl031_local</c>.</summary>
+    public struct Pl031Local;
+
+    /// <summary><c>struct pl031_vendor_data</c>.</summary>
+    public struct Pl031VendorData;
+
+    /// <summary><c>struct plat_serial8250_port</c>.</summary>
+    public struct PlatSerial8250Port;
+
+    /// <summary><c>struct platform_device</c>.</summary>
+    public struct PlatformDevice;
+
+    /// <summary><c>struct platform_device_id</c>.</summary>
+    public struct PlatformDeviceId;
+
+    /// <summary><c>struct platform_device_info</c>.</summary>
+    public struct PlatformDeviceInfo;
+
+    /// <summary><c>struct platform_driver</c>.</summary>
+    public struct PlatformDriver;
+
+    /// <summary><c>struct platform_object</c>.</summary>
+    public struct PlatformObject;
+
+    /// <summary><c>struct platform_suspend_ops</c>.</summary>
+    public struct PlatformSuspendOps;
+
+    /// <summary><c>struct plist_head</c>.</summary>
+    public struct PlistHead;
+
     /// <summary><c>struct plist_node</c>.</summary>
     public struct PlistNode;
+
+    /// <summary><c>struct plt_entry</c>.</summary>
+    public struct PltEntry;
+
+    /// <summary><c>struct pm_clk_notifier_block</c>.</summary>
+    public struct PmClkNotifierBlock;
+
+    /// <summary><c>struct pm_message</c>.</summary>
+    public struct PmMessage;
+
+    /// <summary><c>struct pm_qos_constraints</c>.</summary>
+    public struct PmQosConstraints;
+
+    /// <summary><c>struct pm_qos_flags</c>.</summary>
+    public struct PmQosFlags;
+
+    /// <summary><c>struct pm_qos_flags_request</c>.</summary>
+    public struct PmQosFlagsRequest;
+
+    /// <summary><c>struct pm_qos_request</c>.</summary>
+    public struct PmQosRequest;
+
+    /// <summary><c>struct pm_scan_arg</c>.</summary>
+    public struct PmScanArg;
+
+    /// <summary><c>struct pm_subsys_data</c>.</summary>
+    public struct PmSubsysData;
+
+    /// <summary><c>struct pmem_device</c>.</summary>
+    public struct PmemDevice;
+
+    /// <summary><c>struct pmu</c>.</summary>
+    public struct Pmu;
+
+    /// <summary><c>struct pmu_event_list</c>.</summary>
+    public struct PmuEventList;
+
+    /// <summary><c>struct pneigh_entry</c>.</summary>
+    public struct PneighEntry;
+
+    /// <summary><c>struct pnp_card</c>.</summary>
+    public struct PnpCard;
+
+    /// <summary><c>struct pnp_card_device_id</c>.</summary>
+    public struct PnpCardDeviceId;
+
+    /// <summary><c>struct pnp_card_driver</c>.</summary>
+    public struct PnpCardDriver;
+
+    /// <summary><c>struct pnp_card_link</c>.</summary>
+    public struct PnpCardLink;
+
+    /// <summary><c>struct pnp_dev</c>.</summary>
+    public struct PnpDev;
+
+    /// <summary><c>struct pnp_device_id</c>.</summary>
+    public struct PnpDeviceId;
+
+    /// <summary><c>struct pnp_dma</c>.</summary>
+    public struct PnpDma;
+
+    /// <summary><c>struct pnp_driver</c>.</summary>
+    public struct PnpDriver;
+
+    /// <summary><c>struct pnp_fixup</c>.</summary>
+    public struct PnpFixup;
+
+    /// <summary><c>struct pnp_id</c>.</summary>
+    public struct PnpId;
+
+    /// <summary><c>struct pnp_info_buffer</c>.</summary>
+    public struct PnpInfoBuffer;
+
+    /// <summary><c>struct pnp_irq</c>.</summary>
+    public struct PnpIrq;
+
+    /// <summary><c>struct pnp_mem</c>.</summary>
+    public struct PnpMem;
+
+    /// <summary><c>struct pnp_option</c>.</summary>
+    public struct PnpOption;
+
+    /// <summary><c>struct pnp_port</c>.</summary>
+    public struct PnpPort;
+
+    /// <summary><c>struct pnp_protocol</c>.</summary>
+    public struct PnpProtocol;
+
+    /// <summary><c>struct pnp_resource</c>.</summary>
+    public struct PnpResource;
+
+    /// <summary><c>struct poe_context</c>.</summary>
+    public struct PoeContext;
+
+    /// <summary><c>struct policy_data</c>.</summary>
+    public struct PolicyData;
+
+    /// <summary><c>struct policy_file</c>.</summary>
+    public struct PolicyFile;
+
+    /// <summary><c>struct policy_load_memory</c>.</summary>
+    public struct PolicyLoadMemory;
+
+    /// <summary><c>struct policydb</c>.</summary>
+    public struct Policydb;
+
+    /// <summary><c>struct policydb_compat_info</c>.</summary>
+    public struct PolicydbCompatInfo;
+
+    /// <summary><c>struct poll_iocb</c>.</summary>
+    public struct PollIocb;
+
+    /// <summary><c>struct poll_list</c>.</summary>
+    public struct PollList;
+
+    /// <summary><c>struct poll_table_entry</c>.</summary>
+    public struct PollTableEntry;
+
+    /// <summary><c>struct poll_table_page</c>.</summary>
+    public struct PollTablePage;
+
+    /// <summary><c>struct poll_table_struct</c>.</summary>
+    public struct PollTableStruct;
+
+    /// <summary><c>struct poll_wqueues</c>.</summary>
+    public struct PollWqueues;
+
+    /// <summary><c>struct pollfd</c>.</summary>
+    public struct Pollfd;
+
+    /// <summary><c>struct pool_workqueue</c>.</summary>
+    public struct PoolWorkqueue;
+
+    /// <summary><c>struct port</c>.</summary>
+    public struct Port;
+
+    /// <summary><c>struct port_buffer</c>.</summary>
+    public struct PortBuffer;
+
+    /// <summary><c>struct port_identity</c>.</summary>
+    public struct PortIdentity;
+
+    /// <summary><c>struct port_stats</c>.</summary>
+    public struct PortStats;
+
+    /// <summary><c>struct portdrv_service_data</c>.</summary>
+    public struct PortdrvServiceData;
+
+    /// <summary><c>struct ports_device</c>.</summary>
+    public struct PortsDevice;
+
+    /// <summary><c>struct ports_driver_data</c>.</summary>
+    public struct PortsDriverData;
+
+    /// <summary><c>struct posix_acl</c>.</summary>
+    public struct PosixAcl;
+
+    /// <summary><c>struct posix_acl_entry</c>.</summary>
+    public struct PosixAclEntry;
+
+    /// <summary><c>struct posix_acl_hdr</c>.</summary>
+    public struct PosixAclHdr;
+
+    /// <summary><c>struct posix_acl_xattr_entry</c>.</summary>
+    public struct PosixAclXattrEntry;
+
+    /// <summary><c>struct posix_acl_xattr_header</c>.</summary>
+    public struct PosixAclXattrHeader;
+
+    /// <summary><c>struct posix_clock</c>.</summary>
+    public struct PosixClock;
+
+    /// <summary><c>struct posix_clock_context</c>.</summary>
+    public struct PosixClockContext;
+
+    /// <summary><c>struct posix_clock_desc</c>.</summary>
+    public struct PosixClockDesc;
+
+    /// <summary><c>struct posix_clock_operations</c>.</summary>
+    public struct PosixClockOperations;
+
+    /// <summary><c>struct posix_cputimer_base</c>.</summary>
+    public struct PosixCputimerBase;
 
     /// <summary><c>struct posix_cputimers</c>.</summary>
     public struct PosixCputimers;
@@ -147,41 +13821,1151 @@ public static partial class Vmlinux
     /// <summary><c>struct posix_cputimers_work</c>.</summary>
     public struct PosixCputimersWork;
 
+    /// <summary><c>struct posix_msg_tree_node</c>.</summary>
+    public struct PosixMsgTreeNode;
+
+    /// <summary><c>struct postprocess_bh_ctx</c>.</summary>
+    public struct PostprocessBhCtx;
+
+    /// <summary><c>struct power_supply</c>.</summary>
+    public struct PowerSupply;
+
+    /// <summary><c>struct power_supply_attr</c>.</summary>
+    public struct PowerSupplyAttr;
+
+    /// <summary><c>struct power_supply_battery_info</c>.</summary>
+    public struct PowerSupplyBatteryInfo;
+
+    /// <summary><c>struct power_supply_battery_ocv_table</c>.</summary>
+    public struct PowerSupplyBatteryOcvTable;
+
+    /// <summary><c>struct power_supply_config</c>.</summary>
+    public struct PowerSupplyConfig;
+
+    /// <summary><c>struct power_supply_desc</c>.</summary>
+    public struct PowerSupplyDesc;
+
+    /// <summary><c>struct power_supply_ext</c>.</summary>
+    public struct PowerSupplyExt;
+
+    /// <summary><c>struct power_supply_ext_registration</c>.</summary>
+    public struct PowerSupplyExtRegistration;
+
+    /// <summary><c>struct power_supply_maintenance_charge_table</c>.</summary>
+    public struct PowerSupplyMaintenanceChargeTable;
+
+    /// <summary><c>union power_supply_propval</c>.</summary>
+    public struct PowerSupplyPropval;
+
+    /// <summary><c>struct power_supply_resistance_temp_table</c>.</summary>
+    public struct PowerSupplyResistanceTempTable;
+
+    /// <summary><c>struct power_supply_vbat_ri_table</c>.</summary>
+    public struct PowerSupplyVbatRiTable;
+
+    /// <summary><c>struct pp_alloc_cache</c>.</summary>
+    public struct PpAllocCache;
+
+    /// <summary><c>struct pp_memory_provider_params</c>.</summary>
+    public struct PpMemoryProviderParams;
+
+    /// <summary><c>struct pppoe_hdr</c>.</summary>
+    public struct PppoeHdr;
+
+    /// <summary><c>struct pppoe_tag</c>.</summary>
+    public struct PppoeTag;
+
+    /// <summary><c>struct pps_bind_args</c>.</summary>
+    public struct PpsBindArgs;
+
+    /// <summary><c>struct pps_device</c>.</summary>
+    public struct PpsDevice;
+
+    /// <summary><c>struct pps_event_time</c>.</summary>
+    public struct PpsEventTime;
+
+    /// <summary><c>struct pps_fdata</c>.</summary>
+    public struct PpsFdata;
+
+    /// <summary><c>struct pps_kinfo</c>.</summary>
+    public struct PpsKinfo;
+
+    /// <summary><c>struct pps_kparams</c>.</summary>
+    public struct PpsKparams;
+
+    /// <summary><c>struct pps_ktime</c>.</summary>
+    public struct PpsKtime;
+
+    /// <summary><c>struct pps_source_info</c>.</summary>
+    public struct PpsSourceInfo;
+
+    /// <summary><c>union pptp_ctrl_union</c>.</summary>
+    public struct PptpCtrlUnion;
+
+    /// <summary><c>struct pptp_gre_header</c>.</summary>
+    public struct PptpGreHeader;
+
+    /// <summary><c>struct pptp_pkt_hdr</c>.</summary>
+    public struct PptpPktHdr;
+
+    /// <summary><c>struct pr_clear</c>.</summary>
+    public struct PrClear;
+
+    /// <summary><c>struct pr_cont_work_struct</c>.</summary>
+    public struct PrContWorkStruct;
+
+    /// <summary><c>struct pr_held_reservation</c>.</summary>
+    public struct PrHeldReservation;
+
+    /// <summary><c>struct pr_keys</c>.</summary>
+    public struct PrKeys;
+
+    /// <summary><c>struct pr_ops</c>.</summary>
+    public struct PrOps;
+
+    /// <summary><c>struct pr_preempt</c>.</summary>
+    public struct PrPreempt;
+
+    /// <summary><c>struct pr_registration</c>.</summary>
+    public struct PrRegistration;
+
+    /// <summary><c>struct pr_reservation</c>.</summary>
+    public struct PrReservation;
+
+    /// <summary><c>struct prb_data_blk_lpos</c>.</summary>
+    public struct PrbDataBlkLpos;
+
+    /// <summary><c>struct prb_data_block</c>.</summary>
+    public struct PrbDataBlock;
+
+    /// <summary><c>struct prb_data_ring</c>.</summary>
+    public struct PrbDataRing;
+
+    /// <summary><c>struct prb_desc</c>.</summary>
+    public struct PrbDesc;
+
+    /// <summary><c>struct prb_desc_ring</c>.</summary>
+    public struct PrbDescRing;
+
+    /// <summary><c>struct prb_reserved_entry</c>.</summary>
+    public struct PrbReservedEntry;
+
+    /// <summary><c>struct prctl_mm_map</c>.</summary>
+    public struct PrctlMmMap;
+
+    /// <summary><c>struct prefix_cacheinfo</c>.</summary>
+    public struct PrefixCacheinfo;
+
+    /// <summary><c>struct prefix_info</c>.</summary>
+    public struct PrefixInfo;
+
+    /// <summary><c>struct prefixmsg</c>.</summary>
+    public struct Prefixmsg;
+
+    /// <summary><c>struct prepend_buffer</c>.</summary>
+    public struct PrependBuffer;
+
     /// <summary><c>struct prev_cputime</c>.</summary>
     public struct PrevCputime;
+
+    /// <summary><c>struct prev_kprobe</c>.</summary>
+    public struct PrevKprobe;
+
+    /// <summary><c>struct print_entry</c>.</summary>
+    public struct PrintEntry;
+
+    /// <summary><c>struct printf_spec</c>.</summary>
+    public struct PrintfSpec;
+
+    /// <summary><c>struct printk_buffers</c>.</summary>
+    public struct PrintkBuffers;
+
+    /// <summary><c>struct printk_info</c>.</summary>
+    public struct PrintkInfo;
+
+    /// <summary><c>struct printk_message</c>.</summary>
+    public struct PrintkMessage;
+
+    /// <summary><c>struct printk_record</c>.</summary>
+    public struct PrintkRecord;
+
+    /// <summary><c>struct printk_ringbuffer</c>.</summary>
+    public struct PrintkRingbuffer;
+
+    /// <summary><c>struct prng_context</c>.</summary>
+    public struct PrngContext;
+
+    /// <summary><c>struct probe</c>.</summary>
+    public struct Probe;
+
+    /// <summary><c>struct probe_arg</c>.</summary>
+    public struct ProbeArg;
+
+    /// <summary><c>struct probe_entry_arg</c>.</summary>
+    public struct ProbeEntryArg;
+
+    /// <summary><c>struct proc_dir_entry</c>.</summary>
+    public struct ProcDirEntry;
+
+    /// <summary><c>struct proc_fs_context</c>.</summary>
+    public struct ProcFsContext;
+
+    /// <summary><c>struct proc_fs_info</c>.</summary>
+    public struct ProcFsInfo;
+
+    /// <summary><c>struct proc_fs_opts</c>.</summary>
+    public struct ProcFsOpts;
+
+    /// <summary><c>struct proc_inode</c>.</summary>
+    public struct ProcInode;
+
+    /// <summary><c>struct proc_maps_locking_ctx</c>.</summary>
+    public struct ProcMapsLockingCtx;
+
+    /// <summary><c>struct proc_maps_private</c>.</summary>
+    public struct ProcMapsPrivate;
+
+    /// <summary><c>struct proc_mounts</c>.</summary>
+    public struct ProcMounts;
+
+    /// <summary><c>struct proc_ns_operations</c>.</summary>
+    public struct ProcNsOperations;
+
+    /// <summary><c>union proc_op</c>.</summary>
+    public struct ProcOp;
+
+    /// <summary><c>struct proc_ops</c>.</summary>
+    public struct ProcOps;
+
+    /// <summary><c>struct proc_xfs_info</c>.</summary>
+    public struct ProcXfsInfo;
+
+    /// <summary><c>struct process_timer</c>.</summary>
+    public struct ProcessTimer;
+
+    /// <summary><c>struct procmap_query</c>.</summary>
+    public struct ProcmapQuery;
+
+    /// <summary><c>struct prog_entry</c>.</summary>
+    public struct ProgEntry;
+
+    /// <summary><c>struct prog_poke_elem</c>.</summary>
+    public struct ProgPokeElem;
+
+    /// <summary><c>struct prog_test_member</c>.</summary>
+    public struct ProgTestMember;
+
+    /// <summary><c>struct prog_test_member1</c>.</summary>
+    public struct ProgTestMember1;
+
+    /// <summary><c>struct prog_test_ref_kfunc</c>.</summary>
+    public struct ProgTestRefKfunc;
+
+    /// <summary><c>struct property</c>.</summary>
+    public struct Property;
+
+    /// <summary><c>struct property_entry</c>.</summary>
+    public struct PropertyEntry;
+
+    /// <summary><c>struct prot_inuse</c>.</summary>
+    public struct ProtInuse;
+
+    /// <summary><c>struct proto</c>.</summary>
+    public struct Proto;
+
+    /// <summary><c>struct proto_accept_arg</c>.</summary>
+    public struct ProtoAcceptArg;
+
+    /// <summary><c>struct proto_ops</c>.</summary>
+    public struct ProtoOps;
+
+    /// <summary><c>struct prt_quirk</c>.</summary>
+    public struct PrtQuirk;
+
+    /// <summary><c>struct psample_group</c>.</summary>
+    public struct PsampleGroup;
+
+    /// <summary><c>struct psched_pktrate</c>.</summary>
+    public struct PschedPktrate;
+
+    /// <summary><c>struct psched_ratecfg</c>.</summary>
+    public struct PschedRatecfg;
+
+    /// <summary><c>struct psci_0_1_function_ids</c>.</summary>
+    public struct Psci01FunctionIds;
+
+    /// <summary><c>struct psci_operations</c>.</summary>
+    public struct PsciOperations;
+
+    /// <summary><c>struct pseudo_fs_context</c>.</summary>
+    public struct PseudoFsContext;
+
+    /// <summary><c>struct psi_group</c>.</summary>
+    public struct PsiGroup;
+
+    /// <summary><c>struct psi_group_cpu</c>.</summary>
+    public struct PsiGroupCpu;
+
+    /// <summary><c>struct psi_trigger</c>.</summary>
+    public struct PsiTrigger;
+
+    /// <summary><c>struct psi_window</c>.</summary>
+    public struct PsiWindow;
+
+    /// <summary><c>struct psp_assoc</c>.</summary>
+    public struct PspAssoc;
+
+    /// <summary><c>struct psp_dev</c>.</summary>
+    public struct PspDev;
+
+    /// <summary><c>struct psp_dev_caps</c>.</summary>
+    public struct PspDevCaps;
+
+    /// <summary><c>struct psp_dev_config</c>.</summary>
+    public struct PspDevConfig;
+
+    /// <summary><c>struct psp_dev_ops</c>.</summary>
+    public struct PspDevOps;
+
+    /// <summary><c>struct psp_key_parsed</c>.</summary>
+    public struct PspKeyParsed;
+
+    /// <summary><c>struct psy_am_i_supplied_data</c>.</summary>
+    public struct PsyAmISuppliedData;
+
+    /// <summary><c>struct psy_for_each_psy_cb_data</c>.</summary>
+    public struct PsyForEachPsyCbData;
+
+    /// <summary><c>struct psy_get_supplier_prop_data</c>.</summary>
+    public struct PsyGetSupplierPropData;
+
+    /// <summary><c>struct pt_regs</c>.</summary>
+    public struct PtRegs;
+
+    /// <summary><c>struct pt_regs_offset</c>.</summary>
+    public struct PtRegsOffset;
+
+    /// <summary><c>struct ptdesc</c>.</summary>
+    public struct Ptdesc;
+
+    /// <summary><c>struct ptp_clock</c>.</summary>
+    public struct PtpClock;
+
+    /// <summary><c>struct ptp_clock_caps</c>.</summary>
+    public struct PtpClockCaps;
+
+    /// <summary><c>struct ptp_clock_event</c>.</summary>
+    public struct PtpClockEvent;
+
+    /// <summary><c>struct ptp_clock_info</c>.</summary>
+    public struct PtpClockInfo;
+
+    /// <summary><c>struct ptp_clock_request</c>.</summary>
+    public struct PtpClockRequest;
+
+    /// <summary><c>struct ptp_clock_time</c>.</summary>
+    public struct PtpClockTime;
+
+    /// <summary><c>struct ptp_extts_event</c>.</summary>
+    public struct PtpExttsEvent;
+
+    /// <summary><c>struct ptp_extts_request</c>.</summary>
+    public struct PtpExttsRequest;
+
+    /// <summary><c>struct ptp_header</c>.</summary>
+    public struct PtpHeader;
+
+    /// <summary><c>struct ptp_perout_request</c>.</summary>
+    public struct PtpPeroutRequest;
+
+    /// <summary><c>struct ptp_pin_desc</c>.</summary>
+    public struct PtpPinDesc;
+
+    /// <summary><c>struct ptp_sys_offset</c>.</summary>
+    public struct PtpSysOffset;
+
+    /// <summary><c>struct ptp_sys_offset_extended</c>.</summary>
+    public struct PtpSysOffsetExtended;
+
+    /// <summary><c>struct ptp_sys_offset_precise</c>.</summary>
+    public struct PtpSysOffsetPrecise;
+
+    /// <summary><c>struct ptp_system_timestamp</c>.</summary>
+    public struct PtpSystemTimestamp;
+
+    /// <summary><c>struct ptp_vclock</c>.</summary>
+    public struct PtpVclock;
+
+    /// <summary><c>struct ptr_ring</c>.</summary>
+    public struct PtrRing;
+
+    /// <summary><c>struct ptrace_peeksiginfo_args</c>.</summary>
+    public struct PtracePeeksiginfoArgs;
+
+    /// <summary><c>struct ptrace_rseq_configuration</c>.</summary>
+    public struct PtraceRseqConfiguration;
+
+    /// <summary><c>struct ptrace_syscall_info</c>.</summary>
+    public struct PtraceSyscallInfo;
+
+    /// <summary><c>struct pts_fs_info</c>.</summary>
+    public struct PtsFsInfo;
+
+    /// <summary><c>struct pts_mount_opts</c>.</summary>
+    public struct PtsMountOpts;
+
+    /// <summary><c>struct ptype_iter_state</c>.</summary>
+    public struct PtypeIterState;
+
+    /// <summary><c>struct pv_time_stolen_time_region</c>.</summary>
+    public struct PvTimeStolenTimeRegion;
+
+    /// <summary><c>struct pvclock_vcpu_stolen_time</c>.</summary>
+    public struct PvclockVcpuStolenTime;
+
+    /// <summary><c>struct qc_dqblk</c>.</summary>
+    public struct QcDqblk;
+
+    /// <summary><c>struct qc_info</c>.</summary>
+    public struct QcInfo;
+
+    /// <summary><c>struct qc_state</c>.</summary>
+    public struct QcState;
+
+    /// <summary><c>struct qc_type_state</c>.</summary>
+    public struct QcTypeState;
+
+    /// <summary><c>struct qdisc_dump_args</c>.</summary>
+    public struct QdiscDumpArgs;
+
+    /// <summary><c>struct qdisc_rate_table</c>.</summary>
+    public struct QdiscRateTable;
+
+    /// <summary><c>struct qdisc_size_table</c>.</summary>
+    public struct QdiscSizeTable;
+
+    /// <summary><c>struct qdisc_skb_cb</c>.</summary>
+    public struct QdiscSkbCb;
+
+    /// <summary><c>struct qdisc_skb_head</c>.</summary>
+    public struct QdiscSkbHead;
+
+    /// <summary><c>struct qdisc_walker</c>.</summary>
+    public struct QdiscWalker;
+
+    /// <summary><c>struct qdisc_watchdog</c>.</summary>
+    public struct QdiscWatchdog;
+
+    /// <summary><c>struct qnode</c>.</summary>
+    public struct Qnode;
+
+    /// <summary><c>struct qrwlock</c>.</summary>
+    public struct Qrwlock;
+
+    /// <summary><c>struct qspinlock</c>.</summary>
+    public struct Qspinlock;
+
+    /// <summary><c>struct qstr</c>.</summary>
+    public struct Qstr;
+
+    /// <summary><c>struct queue_limits</c>.</summary>
+    public struct QueueLimits;
+
+    /// <summary><c>struct queue_pages</c>.</summary>
+    public struct QueuePages;
+
+    /// <summary><c>struct queue_sysfs_entry</c>.</summary>
+    public struct QueueSysfsEntry;
+
+    /// <summary><c>struct quota_format_ops</c>.</summary>
+    public struct QuotaFormatOps;
+
+    /// <summary><c>struct quota_format_type</c>.</summary>
+    public struct QuotaFormatType;
+
+    /// <summary><c>struct quota_info</c>.</summary>
+    public struct QuotaInfo;
+
+    /// <summary><c>struct quotactl_ops</c>.</summary>
+    public struct QuotactlOps;
+
+    /// <summary><c>struct ra_msg</c>.</summary>
+    public struct RaMsg;
+
+    /// <summary><c>struct radix_tree_iter</c>.</summary>
+    public struct RadixTreeIter;
+
+    /// <summary><c>struct radix_tree_preload</c>.</summary>
+    public struct RadixTreePreload;
+
+    /// <summary><c>struct ramfs_fs_info</c>.</summary>
+    public struct RamfsFsInfo;
+
+    /// <summary><c>struct ramfs_mount_opts</c>.</summary>
+    public struct RamfsMountOpts;
+
+    /// <summary><c>struct rand_data</c>.</summary>
+    public struct RandData;
+
+    /// <summary><c>struct range</c>.</summary>
+    public struct Range;
+
+    /// <summary><c>struct range_node</c>.</summary>
+    public struct RangeNode;
+
+    /// <summary><c>struct range_trans</c>.</summary>
+    public struct RangeTrans;
+
+    /// <summary><c>struct range_tree</c>.</summary>
+    public struct RangeTree;
+
+    /// <summary><c>struct rate_sample</c>.</summary>
+    public struct RateSample;
+
+    /// <summary><c>struct ratelimit_state</c>.</summary>
+    public struct RatelimitState;
+
+    /// <summary><c>struct raw6_frag_vec</c>.</summary>
+    public struct Raw6FragVec;
+
+    /// <summary><c>struct raw6_sock</c>.</summary>
+    public struct Raw6Sock;
+
+    /// <summary><c>struct raw_data_entry</c>.</summary>
+    public struct RawDataEntry;
+
+    /// <summary><c>struct raw_frag_vec</c>.</summary>
+    public struct RawFragVec;
+
+    /// <summary><c>struct raw_hashinfo</c>.</summary>
+    public struct RawHashinfo;
+
+    /// <summary><c>struct raw_iter_state</c>.</summary>
+    public struct RawIterState;
+
+    /// <summary><c>struct raw_notifier_head</c>.</summary>
+    public struct RawNotifierHead;
+
+    /// <summary><c>struct raw_sock</c>.</summary>
+    public struct RawSock;
 
     /// <summary><c>struct raw_spinlock</c>.</summary>
     public struct RawSpinlock;
 
+    /// <summary><c>struct rb_augment_callbacks</c>.</summary>
+    public struct RbAugmentCallbacks;
+
+    /// <summary><c>struct rb_event_info</c>.</summary>
+    public struct RbEventInfo;
+
+    /// <summary><c>struct rb_irq_work</c>.</summary>
+    public struct RbIrqWork;
+
+    /// <summary><c>struct rb_list</c>.</summary>
+    public struct RbList;
+
     /// <summary><c>struct rb_node</c>.</summary>
     public struct RbNode;
+
+    /// <summary><c>struct rb_root</c>.</summary>
+    public struct RbRoot;
 
     /// <summary><c>struct rb_root_cached</c>.</summary>
     public struct RbRootCached;
 
+    /// <summary><c>struct rb_time_struct</c>.</summary>
+    public struct RbTimeStruct;
+
+    /// <summary><c>struct rb_wait_data</c>.</summary>
+    public struct RbWaitData;
+
+    /// <summary><c>struct rc_dec</c>.</summary>
+    public struct RcDec;
+
+    /// <summary><c>struct rcec_ea</c>.</summary>
+    public struct RcecEa;
+
+    /// <summary><c>struct rcu_cblist</c>.</summary>
+    public struct RcuCblist;
+
+    /// <summary><c>struct rcu_data</c>.</summary>
+    public struct RcuData;
+
+    /// <summary><c>struct rcu_exp_work</c>.</summary>
+    public struct RcuExpWork;
+
+    /// <summary><c>struct rcu_gp_oldstate</c>.</summary>
+    public struct RcuGpOldstate;
+
+    /// <summary><c>struct rcu_node</c>.</summary>
+    public struct RcuNode;
+
+    /// <summary><c>union rcu_noqs</c>.</summary>
+    public struct RcuNoqs;
+
+    /// <summary><c>struct rcu_segcblist</c>.</summary>
+    public struct RcuSegcblist;
+
+    /// <summary><c>struct rcu_snap_record</c>.</summary>
+    public struct RcuSnapRecord;
+
     /// <summary><c>union rcu_special</c>.</summary>
     public struct RcuSpecial;
+
+    /// <summary><c>struct rcu_state</c>.</summary>
+    public struct RcuState;
+
+    /// <summary><c>struct rcu_sync</c>.</summary>
+    public struct RcuSync;
+
+    /// <summary><c>struct rcu_synchronize</c>.</summary>
+    public struct RcuSynchronize;
+
+    /// <summary><c>struct rcu_tasks</c>.</summary>
+    public struct RcuTasks;
+
+    /// <summary><c>struct rcu_tasks_percpu</c>.</summary>
+    public struct RcuTasksPercpu;
+
+    /// <summary><c>struct rcu_work</c>.</summary>
+    public struct RcuWork;
+
+    /// <summary><c>struct rcuwait</c>.</summary>
+    public struct Rcuwait;
+
+    /// <summary><c>struct rd_msg</c>.</summary>
+    public struct RdMsg;
+
+    /// <summary><c>struct rdists</c>.</summary>
+    public struct Rdists;
+
+    /// <summary><c>struct readahead_control</c>.</summary>
+    public struct ReadaheadControl;
+
+    /// <summary><c>struct realm_config</c>.</summary>
+    public struct RealmConfig;
+
+    /// <summary><c>struct receive_queue</c>.</summary>
+    public struct ReceiveQueue;
+
+    /// <summary><c>struct recent_entry</c>.</summary>
+    public struct RecentEntry;
+
+    /// <summary><c>struct recent_iter_state</c>.</summary>
+    public struct RecentIterState;
+
+    /// <summary><c>struct recent_net</c>.</summary>
+    public struct RecentNet;
+
+    /// <summary><c>struct recent_table</c>.</summary>
+    public struct RecentTable;
+
+    /// <summary><c>struct reciprocal_value</c>.</summary>
+    public struct ReciprocalValue;
+
+    /// <summary><c>struct reciprocal_value_adv</c>.</summary>
+    public struct ReciprocalValueAdv;
+
+    /// <summary><c>struct reclaim_stat</c>.</summary>
+    public struct ReclaimStat;
 
     /// <summary><c>struct reclaim_state</c>.</summary>
     public struct ReclaimState;
 
+    /// <summary><c>struct recovery_info</c>.</summary>
+    public struct RecoveryInfo;
+
+    /// <summary><c>struct redist_region</c>.</summary>
+    public struct RedistRegion;
+
+    /// <summary><c>struct ref_tracker_dir</c>.</summary>
+    public struct RefTrackerDir;
+
     /// <summary><c>struct refcount_struct</c>.</summary>
     public struct RefcountStruct;
+
+    /// <summary><c>struct regex</c>.</summary>
+    public struct Regex;
+
+    /// <summary><c>struct region</c>.</summary>
+    public struct Region;
+
+    /// <summary><c>struct region_devres</c>.</summary>
+    public struct RegionDevres;
+
+    /// <summary><c>struct release_task_post</c>.</summary>
+    public struct ReleaseTaskPost;
+
+    /// <summary><c>struct remote_function_call</c>.</summary>
+    public struct RemoteFunctionCall;
+
+    /// <summary><c>struct remote_output</c>.</summary>
+    public struct RemoteOutput;
+
+    /// <summary><c>struct renamedata</c>.</summary>
+    public struct Renamedata;
+
+    /// <summary><c>struct req</c>.</summary>
+    public struct Req;
+
+    /// <summary><c>struct req_iterator</c>.</summary>
+    public struct ReqIterator;
+
+    /// <summary><c>struct request</c>.</summary>
+    public struct Request;
+
+    /// <summary><c>struct request_key_auth</c>.</summary>
+    public struct RequestKeyAuth;
+
+    /// <summary><c>struct request_queue</c>.</summary>
+    public struct RequestQueue;
+
+    /// <summary><c>struct request_sense</c>.</summary>
+    public struct RequestSense;
+
+    /// <summary><c>struct request_sock</c>.</summary>
+    public struct RequestSock;
+
+    /// <summary><c>struct request_sock__safe_rcu_or_null</c>.</summary>
+    public struct RequestSockSafeRcuOrNull;
+
+    /// <summary><c>struct request_sock_ops</c>.</summary>
+    public struct RequestSockOps;
+
+    /// <summary><c>struct request_sock_queue</c>.</summary>
+    public struct RequestSockQueue;
+
+    /// <summary><c>struct res_proc_context</c>.</summary>
+    public struct ResProcContext;
+
+    /// <summary><c>struct reserve_mem_table</c>.</summary>
+    public struct ReserveMemTable;
+
+    /// <summary><c>struct reserved_mem</c>.</summary>
+    public struct ReservedMem;
+
+    /// <summary><c>struct reserved_mem_ops</c>.</summary>
+    public struct ReservedMemOps;
+
+    /// <summary><c>struct resolve_vertex</c>.</summary>
+    public struct ResolveVertex;
+
+    /// <summary><c>struct resource</c>.</summary>
+    public struct Resource;
+
+    /// <summary><c>struct resource_constraint</c>.</summary>
+    public struct ResourceConstraint;
+
+    /// <summary><c>struct resource_entry</c>.</summary>
+    public struct ResourceEntry;
+
+    /// <summary><c>struct resource_win</c>.</summary>
+    public struct ResourceWin;
 
     /// <summary><c>struct restart_block</c>.</summary>
     public struct RestartBlock;
 
+    /// <summary><c>struct resv_map</c>.</summary>
+    public struct ResvMap;
+
+    /// <summary><c>struct return_address_data</c>.</summary>
+    public struct ReturnAddressData;
+
+    /// <summary><c>struct return_consumer</c>.</summary>
+    public struct ReturnConsumer;
+
+    /// <summary><c>struct return_instance</c>.</summary>
+    public struct ReturnInstance;
+
+    /// <summary><c>struct reuseport_array</c>.</summary>
+    public struct ReuseportArray;
+
+    /// <summary><c>struct rgb</c>.</summary>
+    public struct Rgb;
+
+    /// <summary><c>struct rhash_head</c>.</summary>
+    public struct RhashHead;
+
+    /// <summary><c>struct rhash_lock_head</c>.</summary>
+    public struct RhashLockHead;
+
+    /// <summary><c>struct rhashtable</c>.</summary>
+    public struct Rhashtable;
+
+    /// <summary><c>struct rhashtable_compare_arg</c>.</summary>
+    public struct RhashtableCompareArg;
+
+    /// <summary><c>struct rhashtable_iter</c>.</summary>
+    public struct RhashtableIter;
+
+    /// <summary><c>struct rhashtable_params</c>.</summary>
+    public struct RhashtableParams;
+
+    /// <summary><c>struct rhashtable_walker</c>.</summary>
+    public struct RhashtableWalker;
+
+    /// <summary><c>struct rhlist_head</c>.</summary>
+    public struct RhlistHead;
+
+    /// <summary><c>struct rhltable</c>.</summary>
+    public struct Rhltable;
+
+    /// <summary><c>struct ring_buffer_cpu_meta</c>.</summary>
+    public struct RingBufferCpuMeta;
+
+    /// <summary><c>struct ring_buffer_event</c>.</summary>
+    public struct RingBufferEvent;
+
+    /// <summary><c>struct ring_buffer_iter</c>.</summary>
+    public struct RingBufferIter;
+
+    /// <summary><c>struct ring_buffer_meta</c>.</summary>
+    public struct RingBufferMeta;
+
+    /// <summary><c>struct ring_buffer_per_cpu</c>.</summary>
+    public struct RingBufferPerCpu;
+
+    /// <summary><c>struct rlimit</c>.</summary>
+    public struct Rlimit;
+
+    /// <summary><c>struct rlimit64</c>.</summary>
+    public struct Rlimit64;
+
+    /// <summary><c>struct rmap_walk_arg</c>.</summary>
+    public struct RmapWalkArg;
+
+    /// <summary><c>struct rmap_walk_control</c>.</summary>
+    public struct RmapWalkControl;
+
+    /// <summary><c>struct rmem_assigned_device</c>.</summary>
+    public struct RmemAssignedDevice;
+
+    /// <summary><c>struct rnd_state</c>.</summary>
+    public struct RndState;
+
+    /// <summary><c>struct rng_alg</c>.</summary>
+    public struct RngAlg;
+
+    /// <summary><c>struct robust_list</c>.</summary>
+    public struct RobustList;
+
     /// <summary><c>struct robust_list_head</c>.</summary>
     public struct RobustListHead;
+
+    /// <summary><c>struct role_allow</c>.</summary>
+    public struct RoleAllow;
+
+    /// <summary><c>struct role_datum</c>.</summary>
+    public struct RoleDatum;
+
+    /// <summary><c>struct role_trans_datum</c>.</summary>
+    public struct RoleTransDatum;
+
+    /// <summary><c>struct role_trans_key</c>.</summary>
+    public struct RoleTransKey;
+
+    /// <summary><c>struct rolling_buffer</c>.</summary>
+    public struct RollingBuffer;
+
+    /// <summary><c>struct romfs_super_block</c>.</summary>
+    public struct RomfsSuperBlock;
+
+    /// <summary><c>struct root_device</c>.</summary>
+    public struct RootDevice;
+
+    /// <summary><c>struct root_domain</c>.</summary>
+    public struct RootDomain;
+
+    /// <summary><c>struct rps_dev_flow</c>.</summary>
+    public struct RpsDevFlow;
+
+    /// <summary><c>struct rps_dev_flow_table</c>.</summary>
+    public struct RpsDevFlowTable;
+
+    /// <summary><c>struct rps_map</c>.</summary>
+    public struct RpsMap;
+
+    /// <summary><c>struct rps_sock_flow_table</c>.</summary>
+    public struct RpsSockFlowTable;
+
+    /// <summary><c>struct rq</c>.</summary>
+    public struct Rq;
+
+    /// <summary><c>struct rq_depth</c>.</summary>
+    public struct RqDepth;
+
+    /// <summary><c>struct rq_flags</c>.</summary>
+    public struct RqFlags;
+
+    /// <summary><c>struct rq_iter_data</c>.</summary>
+    public struct RqIterData;
+
+    /// <summary><c>struct rq_list</c>.</summary>
+    public struct RqList;
+
+    /// <summary><c>struct rq_map_data</c>.</summary>
+    public struct RqMapData;
+
+    /// <summary><c>struct rq_qos</c>.</summary>
+    public struct RqQos;
+
+    /// <summary><c>struct rq_qos_ops</c>.</summary>
+    public struct RqQosOps;
+
+    /// <summary><c>struct rq_qos_wait_data</c>.</summary>
+    public struct RqQosWaitData;
+
+    /// <summary><c>struct rq_wait</c>.</summary>
+    public struct RqWait;
+
+    /// <summary><c>struct rqspinlock_held</c>.</summary>
+    public struct RqspinlockHeld;
+
+    /// <summary><c>struct rqspinlock_timeout</c>.</summary>
+    public struct RqspinlockTimeout;
+
+    /// <summary><c>struct rs_msg</c>.</summary>
+    public struct RsMsg;
 
     /// <summary><c>struct rseq</c>.</summary>
     public struct Rseq;
 
+    /// <summary><c>struct rseq_cs</c>.</summary>
+    public struct RseqCs;
+
+    /// <summary><c>struct rsvd_count</c>.</summary>
+    public struct RsvdCount;
+
+    /// <summary><c>struct rt0_hdr</c>.</summary>
+    public struct Rt0Hdr;
+
+    /// <summary><c>struct rt6_exception</c>.</summary>
+    public struct Rt6Exception;
+
+    /// <summary><c>struct rt6_exception_bucket</c>.</summary>
+    public struct Rt6ExceptionBucket;
+
+    /// <summary><c>struct rt6_info</c>.</summary>
+    public struct Rt6Info;
+
+    /// <summary><c>struct rt6_mtu_change_arg</c>.</summary>
+    public struct Rt6MtuChangeArg;
+
+    /// <summary><c>struct rt6_nh</c>.</summary>
+    public struct Rt6Nh;
+
+    /// <summary><c>struct rt6_rtnl_dump_arg</c>.</summary>
+    public struct Rt6RtnlDumpArg;
+
+    /// <summary><c>struct rt6_statistics</c>.</summary>
+    public struct Rt6Statistics;
+
+    /// <summary><c>struct rt6key</c>.</summary>
+    public struct Rt6key;
+
+    /// <summary><c>struct rt_cache_stat</c>.</summary>
+    public struct RtCacheStat;
+
+    /// <summary><c>struct rt_mutex</c>.</summary>
+    public struct RtMutex;
+
+    /// <summary><c>struct rt_mutex_base</c>.</summary>
+    public struct RtMutexBase;
+
     /// <summary><c>struct rt_mutex_waiter</c>.</summary>
     public struct RtMutexWaiter;
 
+    /// <summary><c>struct rt_prio_array</c>.</summary>
+    public struct RtPrioArray;
+
+    /// <summary><c>struct rt_rq</c>.</summary>
+    public struct RtRq;
+
+    /// <summary><c>struct rt_sigframe</c>.</summary>
+    public struct RtSigframe;
+
+    /// <summary><c>struct rt_sigframe_user_layout</c>.</summary>
+    public struct RtSigframeUserLayout;
+
+    /// <summary><c>struct rt_waiter_node</c>.</summary>
+    public struct RtWaiterNode;
+
+    /// <summary><c>struct rt_wake_q_head</c>.</summary>
+    public struct RtWakeQHead;
+
+    /// <summary><c>struct rta_cacheinfo</c>.</summary>
+    public struct RtaCacheinfo;
+
+    /// <summary><c>struct rtable</c>.</summary>
+    public struct Rtable;
+
+    /// <summary><c>struct rtattr</c>.</summary>
+    public struct Rtattr;
+
+    /// <summary><c>struct rtc_class_ops</c>.</summary>
+    public struct RtcClassOps;
+
+    /// <summary><c>struct rtc_device</c>.</summary>
+    public struct RtcDevice;
+
+    /// <summary><c>struct rtc_param</c>.</summary>
+    public struct RtcParam;
+
+    /// <summary><c>struct rtc_time</c>.</summary>
+    public struct RtcTime;
+
+    /// <summary><c>struct rtc_timer</c>.</summary>
+    public struct RtcTimer;
+
+    /// <summary><c>struct rtc_wkalrm</c>.</summary>
+    public struct RtcWkalrm;
+
+    /// <summary><c>struct rtentry</c>.</summary>
+    public struct Rtentry;
+
+    /// <summary><c>struct rtgenmsg</c>.</summary>
+    public struct Rtgenmsg;
+
+    /// <summary><c>struct rtm_dump_nexthop_bucket_data</c>.</summary>
+    public struct RtmDumpNexthopBucketData;
+
+    /// <summary><c>struct rtm_dump_nh_ctx</c>.</summary>
+    public struct RtmDumpNhCtx;
+
+    /// <summary><c>struct rtm_dump_res_bucket_ctx</c>.</summary>
+    public struct RtmDumpResBucketCtx;
+
+    /// <summary><c>struct rtmsg</c>.</summary>
+    public struct Rtmsg;
+
+    /// <summary><c>struct rtnexthop</c>.</summary>
+    public struct Rtnexthop;
+
+    /// <summary><c>struct rtnl_af_ops</c>.</summary>
+    public struct RtnlAfOps;
+
+    /// <summary><c>struct rtnl_hw_stats64</c>.</summary>
+    public struct RtnlHwStats64;
+
+    /// <summary><c>struct rtnl_link</c>.</summary>
+    public struct RtnlLink;
+
+    /// <summary><c>struct rtnl_link_ifmap</c>.</summary>
+    public struct RtnlLinkIfmap;
+
+    /// <summary><c>struct rtnl_link_ops</c>.</summary>
+    public struct RtnlLinkOps;
+
+    /// <summary><c>struct rtnl_link_stats</c>.</summary>
+    public struct RtnlLinkStats;
+
+    /// <summary><c>struct rtnl_link_stats64</c>.</summary>
+    public struct RtnlLinkStats64;
+
+    /// <summary><c>struct rtnl_mdb_dump_ctx</c>.</summary>
+    public struct RtnlMdbDumpCtx;
+
+    /// <summary><c>struct rtnl_msg_handler</c>.</summary>
+    public struct RtnlMsgHandler;
+
+    /// <summary><c>struct rtnl_net_dump_cb</c>.</summary>
+    public struct RtnlNetDumpCb;
+
+    /// <summary><c>struct rtnl_nets</c>.</summary>
+    public struct RtnlNets;
+
+    /// <summary><c>struct rtnl_newlink_params</c>.</summary>
+    public struct RtnlNewlinkParams;
+
+    /// <summary><c>struct rtnl_newlink_tbs</c>.</summary>
+    public struct RtnlNewlinkTbs;
+
+    /// <summary><c>struct rtnl_offload_xstats_request_used</c>.</summary>
+    public struct RtnlOffloadXstatsRequestUsed;
+
+    /// <summary><c>struct rtnl_stats_dump_filters</c>.</summary>
+    public struct RtnlStatsDumpFilters;
+
+    /// <summary><c>struct rtvia</c>.</summary>
+    public struct Rtvia;
+
+    /// <summary><c>struct rusage</c>.</summary>
+    public struct Rusage;
+
+    /// <summary><c>struct rw_semaphore</c>.</summary>
+    public struct RwSemaphore;
+
+    /// <summary><c>struct rwsem_waiter</c>.</summary>
+    public struct RwsemWaiter;
+
+    /// <summary><c>struct rx_queue_attribute</c>.</summary>
+    public struct RxQueueAttribute;
+
+    /// <summary><c>struct s_data</c>.</summary>
+    public struct SData;
+
+    /// <summary><c>struct sadb_alg</c>.</summary>
+    public struct SadbAlg;
+
+    /// <summary><c>struct sane_reply_net_start</c>.</summary>
+    public struct SaneReplyNetStart;
+
+    /// <summary><c>struct sane_request</c>.</summary>
+    public struct SaneRequest;
+
+    /// <summary><c>struct saved</c>.</summary>
+    public struct Saved;
+
+    /// <summary><c>struct saved_alias</c>.</summary>
+    public struct SavedAlias;
+
+    /// <summary><c>struct saved_cmdlines_buffer</c>.</summary>
+    public struct SavedCmdlinesBuffer;
+
+    /// <summary><c>struct saved_syn</c>.</summary>
+    public struct SavedSyn;
+
+    /// <summary><c>struct sb_writers</c>.</summary>
+    public struct SbWriters;
+
+    /// <summary><c>struct sbitmap</c>.</summary>
+    public struct Sbitmap;
+
+    /// <summary><c>struct sbitmap_queue</c>.</summary>
+    public struct SbitmapQueue;
+
+    /// <summary><c>struct sbitmap_word</c>.</summary>
+    public struct SbitmapWord;
+
+    /// <summary><c>struct sbq_wait</c>.</summary>
+    public struct SbqWait;
+
+    /// <summary><c>struct sbq_wait_state</c>.</summary>
+    public struct SbqWaitState;
+
+    /// <summary><c>struct scale_freq_data</c>.</summary>
+    public struct ScaleFreqData;
+
+    /// <summary><c>struct scan_control</c>.</summary>
+    public struct ScanControl;
+
+    /// <summary><c>struct scatter_walk</c>.</summary>
+    public struct ScatterWalk;
+
+    /// <summary><c>struct scatterlist</c>.</summary>
+    public struct Scatterlist;
+
+    /// <summary><c>struct sch_frag_data</c>.</summary>
+    public struct SchFragData;
+
+    /// <summary><c>struct sched_attr</c>.</summary>
+    public struct SchedAttr;
+
     /// <summary><c>struct sched_avg</c>.</summary>
     public struct SchedAvg;
+
+    /// <summary><c>struct sched_change_ctx</c>.</summary>
+    public struct SchedChangeCtx;
 
     /// <summary><c>struct sched_class</c>.</summary>
     public struct SchedClass;
@@ -189,11 +14973,32 @@ public static partial class Vmlinux
     /// <summary><c>struct sched_dl_entity</c>.</summary>
     public struct SchedDlEntity;
 
+    /// <summary><c>struct sched_domain</c>.</summary>
+    public struct SchedDomain;
+
+    /// <summary><c>struct sched_domain_attr</c>.</summary>
+    public struct SchedDomainAttr;
+
+    /// <summary><c>struct sched_domain_shared</c>.</summary>
+    public struct SchedDomainShared;
+
+    /// <summary><c>struct sched_domain_topology_level</c>.</summary>
+    public struct SchedDomainTopologyLevel;
+
     /// <summary><c>struct sched_entity</c>.</summary>
     public struct SchedEntity;
 
+    /// <summary><c>struct sched_group</c>.</summary>
+    public struct SchedGroup;
+
+    /// <summary><c>struct sched_group_capacity</c>.</summary>
+    public struct SchedGroupCapacity;
+
     /// <summary><c>struct sched_info</c>.</summary>
     public struct SchedInfo;
+
+    /// <summary><c>struct sched_param</c>.</summary>
+    public struct SchedParam;
 
     /// <summary><c>struct sched_rt_entity</c>.</summary>
     public struct SchedRtEntity;
@@ -201,44 +15006,1382 @@ public static partial class Vmlinux
     /// <summary><c>struct sched_statistics</c>.</summary>
     public struct SchedStatistics;
 
+    /// <summary><c>struct scm_cookie</c>.</summary>
+    public struct ScmCookie;
+
+    /// <summary><c>struct scm_creds</c>.</summary>
+    public struct ScmCreds;
+
+    /// <summary><c>struct scm_fp_list</c>.</summary>
+    public struct ScmFpList;
+
+    /// <summary><c>struct scm_stat</c>.</summary>
+    public struct ScmStat;
+
+    /// <summary><c>struct scm_timestamping</c>.</summary>
+    public struct ScmTimestamping;
+
+    /// <summary><c>struct scm_timestamping64</c>.</summary>
+    public struct ScmTimestamping64;
+
+    /// <summary><c>struct scm_timestamping_internal</c>.</summary>
+    public struct ScmTimestampingInternal;
+
+    /// <summary><c>struct scm_ts_pktinfo</c>.</summary>
+    public struct ScmTsPktinfo;
+
+    /// <summary><c>struct scomp_alg</c>.</summary>
+    public struct ScompAlg;
+
+    /// <summary><c>struct scomp_scratch</c>.</summary>
+    public struct ScompScratch;
+
+    /// <summary><c>struct scratches_to_free</c>.</summary>
+    public struct ScratchesToFree;
+
+    /// <summary><c>struct screen_info</c>.</summary>
+    public struct ScreenInfo;
+
+    /// <summary><c>struct scsi_cmnd</c>.</summary>
+    public struct ScsiCmnd;
+
+    /// <summary><c>struct scsi_data_buffer</c>.</summary>
+    public struct ScsiDataBuffer;
+
+    /// <summary><c>struct scsi_dev_info_list</c>.</summary>
+    public struct ScsiDevInfoList;
+
+    /// <summary><c>struct scsi_dev_info_list_table</c>.</summary>
+    public struct ScsiDevInfoListTable;
+
+    /// <summary><c>struct scsi_device</c>.</summary>
+    public struct ScsiDevice;
+
+    /// <summary><c>struct scsi_device_handler</c>.</summary>
+    public struct ScsiDeviceHandler;
+
+    /// <summary><c>struct scsi_disk</c>.</summary>
+    public struct ScsiDisk;
+
+    /// <summary><c>struct scsi_driver</c>.</summary>
+    public struct ScsiDriver;
+
+    /// <summary><c>struct scsi_eh_save</c>.</summary>
+    public struct ScsiEhSave;
+
+    /// <summary><c>struct scsi_event</c>.</summary>
+    public struct ScsiEvent;
+
+    /// <summary><c>struct scsi_exec_args</c>.</summary>
+    public struct ScsiExecArgs;
+
+    /// <summary><c>struct scsi_failure</c>.</summary>
+    public struct ScsiFailure;
+
+    /// <summary><c>struct scsi_failures</c>.</summary>
+    public struct ScsiFailures;
+
+    /// <summary><c>struct scsi_host_busy_iter_data</c>.</summary>
+    public struct ScsiHostBusyIterData;
+
+    /// <summary><c>struct scsi_host_template</c>.</summary>
+    public struct ScsiHostTemplate;
+
+    /// <summary><c>struct scsi_idlun</c>.</summary>
+    public struct ScsiIdlun;
+
+    /// <summary><c>struct scsi_io_group_descriptor</c>.</summary>
+    public struct ScsiIoGroupDescriptor;
+
+    /// <summary><c>struct scsi_ioctl_command</c>.</summary>
+    public struct ScsiIoctlCommand;
+
+    /// <summary><c>struct scsi_lun</c>.</summary>
+    public struct ScsiLun;
+
+    /// <summary><c>struct scsi_mode_data</c>.</summary>
+    public struct ScsiModeData;
+
+    /// <summary><c>struct scsi_sense_hdr</c>.</summary>
+    public struct ScsiSenseHdr;
+
+    /// <summary><c>struct scsi_stream_status</c>.</summary>
+    public struct ScsiStreamStatus;
+
+    /// <summary><c>struct scsi_stream_status_header</c>.</summary>
+    public struct ScsiStreamStatusHeader;
+
+    /// <summary><c>struct scsi_target</c>.</summary>
+    public struct ScsiTarget;
+
+    /// <summary><c>struct scsi_transport_template</c>.</summary>
+    public struct ScsiTransportTemplate;
+
+    /// <summary><c>struct scsi_varlen_cdb_hdr</c>.</summary>
+    public struct ScsiVarlenCdbHdr;
+
+    /// <summary><c>struct scsi_vpd</c>.</summary>
+    public struct ScsiVpd;
+
+    /// <summary><c>struct sctp_adaptation_ind_param</c>.</summary>
+    public struct SctpAdaptationIndParam;
+
+    /// <summary><c>struct sctp_addip_param</c>.</summary>
+    public struct SctpAddipParam;
+
+    /// <summary><c>struct sctp_addiphdr</c>.</summary>
+    public struct SctpAddiphdr;
+
+    /// <summary><c>union sctp_addr</c>.</summary>
+    public struct SctpAddr;
+
+    /// <summary><c>union sctp_addr_param</c>.</summary>
+    public struct SctpAddrParam;
+
+    /// <summary><c>struct sctp_af</c>.</summary>
+    public struct SctpAf;
+
+    /// <summary><c>struct sctp_association</c>.</summary>
+    public struct SctpAssociation;
+
+    /// <summary><c>struct sctp_assocparams</c>.</summary>
+    public struct SctpAssocparams;
+
+    /// <summary><c>struct sctp_auth_bytes</c>.</summary>
+    public struct SctpAuthBytes;
+
+    /// <summary><c>struct sctp_authhdr</c>.</summary>
+    public struct SctpAuthhdr;
+
+    /// <summary><c>struct sctp_bind_addr</c>.</summary>
+    public struct SctpBindAddr;
+
+    /// <summary><c>struct sctp_bind_bucket</c>.</summary>
+    public struct SctpBindBucket;
+
+    /// <summary><c>struct sctp_chunk</c>.</summary>
+    public struct SctpChunk;
+
+    /// <summary><c>struct sctp_chunkhdr</c>.</summary>
+    public struct SctpChunkhdr;
+
+    /// <summary><c>struct sctp_chunks_param</c>.</summary>
+    public struct SctpChunksParam;
+
+    /// <summary><c>struct sctp_cookie</c>.</summary>
+    public struct SctpCookie;
+
+    /// <summary><c>struct sctp_cookie_param</c>.</summary>
+    public struct SctpCookieParam;
+
+    /// <summary><c>struct sctp_cookie_preserve_param</c>.</summary>
+    public struct SctpCookiePreserveParam;
+
+    /// <summary><c>struct sctp_cwrhdr</c>.</summary>
+    public struct SctpCwrhdr;
+
+    /// <summary><c>struct sctp_datahdr</c>.</summary>
+    public struct SctpDatahdr;
+
+    /// <summary><c>struct sctp_datamsg</c>.</summary>
+    public struct SctpDatamsg;
+
+    /// <summary><c>struct sctp_ecnehdr</c>.</summary>
+    public struct SctpEcnehdr;
+
+    /// <summary><c>struct sctp_endpoint</c>.</summary>
+    public struct SctpEndpoint;
+
+    /// <summary><c>struct sctp_ep_common</c>.</summary>
+    public struct SctpEpCommon;
+
+    /// <summary><c>struct sctp_errhdr</c>.</summary>
+    public struct SctpErrhdr;
+
+    /// <summary><c>struct sctp_fwdtsn_hdr</c>.</summary>
+    public struct SctpFwdtsnHdr;
+
+    /// <summary><c>struct sctp_heartbeathdr</c>.</summary>
+    public struct SctpHeartbeathdr;
+
+    /// <summary><c>struct sctp_hmac_algo_param</c>.</summary>
+    public struct SctpHmacAlgoParam;
+
+    /// <summary><c>struct sctp_hostname_param</c>.</summary>
+    public struct SctpHostnameParam;
+
+    /// <summary><c>struct sctp_idatahdr</c>.</summary>
+    public struct SctpIdatahdr;
+
+    /// <summary><c>struct sctp_ifwdtsn_hdr</c>.</summary>
+    public struct SctpIfwdtsnHdr;
+
+    /// <summary><c>struct sctp_inithdr</c>.</summary>
+    public struct SctpInithdr;
+
+    /// <summary><c>struct sctp_inithdr_host</c>.</summary>
+    public struct SctpInithdrHost;
+
+    /// <summary><c>struct sctp_initmsg</c>.</summary>
+    public struct SctpInitmsg;
+
+    /// <summary><c>struct sctp_inq</c>.</summary>
+    public struct SctpInq;
+
+    /// <summary><c>struct sctp_ipv4addr_param</c>.</summary>
+    public struct SctpIpv4addrParam;
+
+    /// <summary><c>struct sctp_ipv6addr_param</c>.</summary>
+    public struct SctpIpv6addrParam;
+
+    /// <summary><c>struct sctp_outq</c>.</summary>
+    public struct SctpOutq;
+
+    /// <summary><c>struct sctp_packet</c>.</summary>
+    public struct SctpPacket;
+
+    /// <summary><c>struct sctp_paddrparams</c>.</summary>
+    public struct SctpPaddrparams;
+
+    /// <summary><c>struct sctp_paramhdr</c>.</summary>
+    public struct SctpParamhdr;
+
+    /// <summary><c>union sctp_params</c>.</summary>
+    public struct SctpParams;
+
+    /// <summary><c>struct sctp_pf</c>.</summary>
+    public struct SctpPf;
+
+    /// <summary><c>struct sctp_priv_assoc_stats</c>.</summary>
+    public struct SctpPrivAssocStats;
+
+    /// <summary><c>struct sctp_random_param</c>.</summary>
+    public struct SctpRandomParam;
+
+    /// <summary><c>struct sctp_rtoinfo</c>.</summary>
+    public struct SctpRtoinfo;
+
+    /// <summary><c>struct sctp_sackhdr</c>.</summary>
+    public struct SctpSackhdr;
+
+    /// <summary><c>struct sctp_sender_hb_info</c>.</summary>
+    public struct SctpSenderHbInfo;
+
+    /// <summary><c>struct sctp_shared_key</c>.</summary>
+    public struct SctpSharedKey;
+
+    /// <summary><c>struct sctp_shutdownhdr</c>.</summary>
+    public struct SctpShutdownhdr;
+
+    /// <summary><c>struct sctp_signed_cookie</c>.</summary>
+    public struct SctpSignedCookie;
+
+    /// <summary><c>struct sctp_sndrcvinfo</c>.</summary>
+    public struct SctpSndrcvinfo;
+
+    /// <summary><c>struct sctp_sock</c>.</summary>
+    public struct SctpSock;
+
+    /// <summary><c>struct sctp_stream</c>.</summary>
+    public struct SctpStream;
+
+    /// <summary><c>struct sctp_stream_in</c>.</summary>
+    public struct SctpStreamIn;
+
+    /// <summary><c>struct sctp_stream_interleave</c>.</summary>
+    public struct SctpStreamInterleave;
+
+    /// <summary><c>struct sctp_stream_out</c>.</summary>
+    public struct SctpStreamOut;
+
+    /// <summary><c>struct sctp_stream_out_ext</c>.</summary>
+    public struct SctpStreamOutExt;
+
+    /// <summary><c>struct sctp_stream_priorities</c>.</summary>
+    public struct SctpStreamPriorities;
+
+    /// <summary><c>struct sctp_supported_addrs_param</c>.</summary>
+    public struct SctpSupportedAddrsParam;
+
+    /// <summary><c>struct sctp_supported_ext_param</c>.</summary>
+    public struct SctpSupportedExtParam;
+
+    /// <summary><c>struct sctp_transport</c>.</summary>
+    public struct SctpTransport;
+
+    /// <summary><c>struct sctp_tsnmap</c>.</summary>
+    public struct SctpTsnmap;
+
+    /// <summary><c>struct sctp_ulpevent</c>.</summary>
+    public struct SctpUlpevent;
+
+    /// <summary><c>struct sctp_ulpq</c>.</summary>
+    public struct SctpUlpq;
+
+    /// <summary><c>struct sctphdr</c>.</summary>
+    public struct Sctphdr;
+
+    /// <summary><c>struct scx_task_group</c>.</summary>
+    public struct ScxTaskGroup;
+
+    /// <summary><c>struct sd_data</c>.</summary>
+    public struct SdData;
+
+    /// <summary><c>struct sd_flag_debug</c>.</summary>
+    public struct SdFlagDebug;
+
+    /// <summary><c>struct sd_flow_limit</c>.</summary>
+    public struct SdFlowLimit;
+
+    /// <summary><c>struct sd_lb_stats</c>.</summary>
+    public struct SdLbStats;
+
+    /// <summary><c>struct sdesc</c>.</summary>
+    public struct Sdesc;
+
+    /// <summary><c>struct sdp_media_type</c>.</summary>
+    public struct SdpMediaType;
+
+    /// <summary><c>struct sec_path</c>.</summary>
+    public struct SecPath;
+
     /// <summary><c>struct seccomp</c>.</summary>
     public struct Seccomp;
+
+    /// <summary><c>struct seccomp_data</c>.</summary>
+    public struct SeccompData;
+
+    /// <summary><c>struct seccomp_filter</c>.</summary>
+    public struct SeccompFilter;
+
+    /// <summary><c>struct seccomp_kaddfd</c>.</summary>
+    public struct SeccompKaddfd;
+
+    /// <summary><c>struct seccomp_knotif</c>.</summary>
+    public struct SeccompKnotif;
+
+    /// <summary><c>struct seccomp_log_name</c>.</summary>
+    public struct SeccompLogName;
+
+    /// <summary><c>struct seccomp_notif</c>.</summary>
+    public struct SeccompNotif;
+
+    /// <summary><c>struct seccomp_notif_addfd</c>.</summary>
+    public struct SeccompNotifAddfd;
+
+    /// <summary><c>struct seccomp_notif_resp</c>.</summary>
+    public struct SeccompNotifResp;
+
+    /// <summary><c>struct seccomp_notif_sizes</c>.</summary>
+    public struct SeccompNotifSizes;
+
+    /// <summary><c>struct secondary_data</c>.</summary>
+    public struct SecondaryData;
+
+    /// <summary><c>struct secretmem_inode_state</c>.</summary>
+    public struct SecretmemInodeState;
+
+    /// <summary><c>struct security_class_mapping</c>.</summary>
+    public struct SecurityClassMapping;
+
+    /// <summary><c>struct security_hook_list</c>.</summary>
+    public struct SecurityHookList;
+
+    /// <summary><c>union security_list_options</c>.</summary>
+    public struct SecurityListOptions;
+
+    /// <summary><c>struct seg6_pernet_data</c>.</summary>
+    public struct Seg6PernetData;
+
+    /// <summary><c>struct sel_netif</c>.</summary>
+    public struct SelNetif;
+
+    /// <summary><c>struct sel_netnode</c>.</summary>
+    public struct SelNetnode;
+
+    /// <summary><c>struct sel_netnode_bkt</c>.</summary>
+    public struct SelNetnodeBkt;
+
+    /// <summary><c>struct sel_netport</c>.</summary>
+    public struct SelNetport;
+
+    /// <summary><c>struct sel_netport_bkt</c>.</summary>
+    public struct SelNetportBkt;
+
+    /// <summary><c>struct select_data</c>.</summary>
+    public struct SelectData;
+
+    /// <summary><c>struct selinux_audit_data</c>.</summary>
+    public struct SelinuxAuditData;
+
+    /// <summary><c>struct selinux_audit_rule</c>.</summary>
+    public struct SelinuxAuditRule;
+
+    /// <summary><c>struct selinux_avc</c>.</summary>
+    public struct SelinuxAvc;
+
+    /// <summary><c>struct selinux_fs_info</c>.</summary>
+    public struct SelinuxFsInfo;
+
+    /// <summary><c>struct selinux_kernel_status</c>.</summary>
+    public struct SelinuxKernelStatus;
+
+    /// <summary><c>struct selinux_load_state</c>.</summary>
+    public struct SelinuxLoadState;
+
+    /// <summary><c>struct selinux_map</c>.</summary>
+    public struct SelinuxMap;
+
+    /// <summary><c>struct selinux_mapping</c>.</summary>
+    public struct SelinuxMapping;
+
+    /// <summary><c>struct selinux_mnt_opts</c>.</summary>
+    public struct SelinuxMntOpts;
+
+    /// <summary><c>struct selinux_policy</c>.</summary>
+    public struct SelinuxPolicy;
+
+    /// <summary><c>struct selinux_policy_convert_data</c>.</summary>
+    public struct SelinuxPolicyConvertData;
+
+    /// <summary><c>struct selinux_state</c>.</summary>
+    public struct SelinuxState;
+
+    /// <summary><c>struct selnl_msg_policyload</c>.</summary>
+    public struct SelnlMsgPolicyload;
+
+    /// <summary><c>struct selnl_msg_setenforce</c>.</summary>
+    public struct SelnlMsgSetenforce;
+
+    /// <summary><c>struct sem</c>.</summary>
+    public struct Sem;
+
+    /// <summary><c>struct sem_array</c>.</summary>
+    public struct SemArray;
+
+    /// <summary><c>struct sem_queue</c>.</summary>
+    public struct SemQueue;
+
+    /// <summary><c>struct sem_undo</c>.</summary>
+    public struct SemUndo;
+
+    /// <summary><c>struct sem_undo_list</c>.</summary>
+    public struct SemUndoList;
+
+    /// <summary><c>struct semaphore</c>.</summary>
+    public struct Semaphore;
+
+    /// <summary><c>struct semaphore_waiter</c>.</summary>
+    public struct SemaphoreWaiter;
+
+    /// <summary><c>struct sembuf</c>.</summary>
+    public struct Sembuf;
+
+    /// <summary><c>struct semid64_ds</c>.</summary>
+    public struct Semid64Ds;
+
+    /// <summary><c>struct semid_ds</c>.</summary>
+    public struct SemidDs;
+
+    /// <summary><c>struct seminfo</c>.</summary>
+    public struct Seminfo;
+
+    /// <summary><c>struct send_queue</c>.</summary>
+    public struct SendQueue;
+
+    /// <summary><c>struct send_signal_irq_work</c>.</summary>
+    public struct SendSignalIrqWork;
+
+    /// <summary><c>struct seq_buf</c>.</summary>
+    public struct SeqBuf;
+
+    /// <summary><c>struct seq_file</c>.</summary>
+    public struct SeqFile;
+
+    /// <summary><c>struct seq_net_private</c>.</summary>
+    public struct SeqNetPrivate;
+
+    /// <summary><c>struct seq_operations</c>.</summary>
+    public struct SeqOperations;
 
     /// <summary><c>struct seqcount</c>.</summary>
     public struct Seqcount;
 
+    /// <summary><c>struct seqcount_raw_spinlock</c>.</summary>
+    public struct SeqcountRawSpinlock;
+
+    /// <summary><c>struct seqcount_rwlock</c>.</summary>
+    public struct SeqcountRwlock;
+
     /// <summary><c>struct seqcount_spinlock</c>.</summary>
     public struct SeqcountSpinlock;
+
+    /// <summary><c>struct serial8250_config</c>.</summary>
+    public struct Serial8250Config;
+
+    /// <summary><c>struct serial_ctrl_device</c>.</summary>
+    public struct SerialCtrlDevice;
+
+    /// <summary><c>struct serial_icounter_struct</c>.</summary>
+    public struct SerialIcounterStruct;
+
+    /// <summary><c>struct serial_iso7816</c>.</summary>
+    public struct SerialIso7816;
+
+    /// <summary><c>struct serial_port_device</c>.</summary>
+    public struct SerialPortDevice;
+
+    /// <summary><c>struct serial_private</c>.</summary>
+    public struct SerialPrivate;
+
+    /// <summary><c>struct serial_rs485</c>.</summary>
+    public struct SerialRs485;
+
+    /// <summary><c>struct serial_struct</c>.</summary>
+    public struct SerialStruct;
+
+    /// <summary><c>struct set_adt_elem</c>.</summary>
+    public struct SetAdtElem;
+
+    /// <summary><c>struct set_affinity_pending</c>.</summary>
+    public struct SetAffinityPending;
+
+    /// <summary><c>struct set_elem</c>.</summary>
+    public struct SetElem;
+
+    /// <summary><c>struct set_event_iter</c>.</summary>
+    public struct SetEventIter;
+
+    /// <summary><c>struct set_perm_data</c>.</summary>
+    public struct SetPermData;
+
+    /// <summary><c>struct sg_append_table</c>.</summary>
+    public struct SgAppendTable;
+
+    /// <summary><c>struct sg_dma_page_iter</c>.</summary>
+    public struct SgDmaPageIter;
+
+    /// <summary><c>struct sg_io_hdr</c>.</summary>
+    public struct SgIoHdr;
+
+    /// <summary><c>struct sg_io_v4</c>.</summary>
+    public struct SgIoV4;
+
+    /// <summary><c>struct sg_lb_stats</c>.</summary>
+    public struct SgLbStats;
+
+    /// <summary><c>struct sg_list</c>.</summary>
+    public struct SgList;
+
+    /// <summary><c>struct sg_mapping_iter</c>.</summary>
+    public struct SgMappingIter;
+
+    /// <summary><c>struct sg_page_iter</c>.</summary>
+    public struct SgPageIter;
+
+    /// <summary><c>struct sg_pool</c>.</summary>
+    public struct SgPool;
+
+    /// <summary><c>struct sg_table</c>.</summary>
+    public struct SgTable;
+
+    /// <summary><c>struct sha1_block_state</c>.</summary>
+    public struct Sha1BlockState;
+
+    /// <summary><c>struct sha1_ctx</c>.</summary>
+    public struct Sha1Ctx;
+
+    /// <summary><c>struct sha224_ctx</c>.</summary>
+    public struct Sha224Ctx;
+
+    /// <summary><c>struct sha256_block_state</c>.</summary>
+    public struct Sha256BlockState;
+
+    /// <summary><c>struct sha256_ctx</c>.</summary>
+    public struct Sha256Ctx;
+
+    /// <summary><c>struct sha384_ctx</c>.</summary>
+    public struct Sha384Ctx;
+
+    /// <summary><c>struct sha3_state</c>.</summary>
+    public struct Sha3State;
+
+    /// <summary><c>struct sha512_block_state</c>.</summary>
+    public struct Sha512BlockState;
+
+    /// <summary><c>struct sha512_ctx</c>.</summary>
+    public struct Sha512Ctx;
+
+    /// <summary><c>struct shared_policy</c>.</summary>
+    public struct SharedPolicy;
+
+    /// <summary><c>struct shash_alg</c>.</summary>
+    public struct ShashAlg;
+
+    /// <summary><c>struct shash_desc</c>.</summary>
+    public struct ShashDesc;
+
+    /// <summary><c>struct shash_instance</c>.</summary>
+    public struct ShashInstance;
+
+    /// <summary><c>struct shm_file_data</c>.</summary>
+    public struct ShmFileData;
+
+    /// <summary><c>struct shm_info</c>.</summary>
+    public struct ShmInfo;
+
+    /// <summary><c>struct shmem_falloc</c>.</summary>
+    public struct ShmemFalloc;
+
+    /// <summary><c>struct shmem_inode_info</c>.</summary>
+    public struct ShmemInodeInfo;
+
+    /// <summary><c>struct shmem_options</c>.</summary>
+    public struct ShmemOptions;
+
+    /// <summary><c>struct shmem_quota_limits</c>.</summary>
+    public struct ShmemQuotaLimits;
+
+    /// <summary><c>struct shmem_sb_info</c>.</summary>
+    public struct ShmemSbInfo;
+
+    /// <summary><c>struct shmid64_ds</c>.</summary>
+    public struct Shmid64Ds;
+
+    /// <summary><c>struct shmid_ds</c>.</summary>
+    public struct ShmidDs;
+
+    /// <summary><c>struct shmid_kernel</c>.</summary>
+    public struct ShmidKernel;
+
+    /// <summary><c>struct shminfo</c>.</summary>
+    public struct Shminfo;
+
+    /// <summary><c>struct shminfo64</c>.</summary>
+    public struct Shminfo64;
+
+    /// <summary><c>union shortname_store</c>.</summary>
+    public struct ShortnameStore;
+
+    /// <summary><c>struct shrink_control</c>.</summary>
+    public struct ShrinkControl;
+
+    /// <summary><c>struct shrinker</c>.</summary>
+    public struct Shrinker;
+
+    /// <summary><c>struct shrinker_info</c>.</summary>
+    public struct ShrinkerInfo;
+
+    /// <summary><c>struct shrinker_info_unit</c>.</summary>
+    public struct ShrinkerInfoUnit;
+
+    /// <summary><c>struct sidtab</c>.</summary>
+    public struct Sidtab;
+
+    /// <summary><c>struct sidtab_convert_params</c>.</summary>
+    public struct SidtabConvertParams;
+
+    /// <summary><c>struct sidtab_entry</c>.</summary>
+    public struct SidtabEntry;
+
+    /// <summary><c>union sidtab_entry_inner</c>.</summary>
+    public struct SidtabEntryInner;
+
+    /// <summary><c>struct sidtab_isid_entry</c>.</summary>
+    public struct SidtabIsidEntry;
+
+    /// <summary><c>struct sidtab_node_inner</c>.</summary>
+    public struct SidtabNodeInner;
+
+    /// <summary><c>struct sidtab_node_leaf</c>.</summary>
+    public struct SidtabNodeLeaf;
+
+    /// <summary><c>struct sidtab_str_cache</c>.</summary>
+    public struct SidtabStrCache;
+
+    /// <summary><c>struct sig_alg</c>.</summary>
+    public struct SigAlg;
+
+    /// <summary><c>struct sig_instance</c>.</summary>
+    public struct SigInstance;
+
+    /// <summary><c>struct sig_test_suite</c>.</summary>
+    public struct SigTestSuite;
+
+    /// <summary><c>struct sig_testvec</c>.</summary>
+    public struct SigTestvec;
+
+    /// <summary><c>struct sigaction</c>.</summary>
+    public struct Sigaction;
+
+    /// <summary><c>struct sigaltstack</c>.</summary>
+    public struct Sigaltstack;
+
+    /// <summary><c>struct sigcontext</c>.</summary>
+    public struct Sigcontext;
+
+    /// <summary><c>struct sigevent</c>.</summary>
+    public struct Sigevent;
 
     /// <summary><c>struct sighand_struct</c>.</summary>
     public struct SighandStruct;
 
+    /// <summary><c>struct siginfo</c>.</summary>
+    public struct Siginfo;
+
     /// <summary><c>struct signal_struct</c>.</summary>
     public struct SignalStruct;
+
+    /// <summary><c>struct signalfd_ctx</c>.</summary>
+    public struct SignalfdCtx;
+
+    /// <summary><c>struct signalfd_siginfo</c>.</summary>
+    public struct SignalfdSiginfo;
 
     /// <summary><c>struct sigpending</c>.</summary>
     public struct Sigpending;
 
+    /// <summary><c>struct sigpool_entry</c>.</summary>
+    public struct SigpoolEntry;
+
+    /// <summary><c>struct sigpool_scratch</c>.</summary>
+    public struct SigpoolScratch;
+
+    /// <summary><c>struct sigqueue</c>.</summary>
+    public struct Sigqueue;
+
+    /// <summary><c>struct sigset_argpack</c>.</summary>
+    public struct SigsetArgpack;
+
+    /// <summary><c>union sigval</c>.</summary>
+    public struct Sigval;
+
+    /// <summary><c>struct simple_attr</c>.</summary>
+    public struct SimpleAttr;
+
+    /// <summary><c>struct simple_pm_bus</c>.</summary>
+    public struct SimplePmBus;
+
+    /// <summary><c>struct simple_transaction_argresp</c>.</summary>
+    public struct SimpleTransactionArgresp;
+
+    /// <summary><c>struct simple_xattr</c>.</summary>
+    public struct SimpleXattr;
+
+    /// <summary><c>struct simple_xattrs</c>.</summary>
+    public struct SimpleXattrs;
+
+    /// <summary><c>struct sip_handler</c>.</summary>
+    public struct SipHandler;
+
+    /// <summary><c>struct sip_header</c>.</summary>
+    public struct SipHeader;
+
     /// <summary><c>struct sk_buff</c>.</summary>
     public struct SkBuff;
+
+    /// <summary><c>struct sk_buff__safe_rcu_or_null</c>.</summary>
+    public struct SkBuffSafeRcuOrNull;
+
+    /// <summary><c>struct sk_buff_fclones</c>.</summary>
+    public struct SkBuffFclones;
+
+    /// <summary><c>struct sk_buff_head</c>.</summary>
+    public struct SkBuffHead;
+
+    /// <summary><c>struct sk_buff_list</c>.</summary>
+    public struct SkBuffList;
+
+    /// <summary><c>struct sk_filter</c>.</summary>
+    public struct SkFilter;
+
+    /// <summary><c>struct sk_msg</c>.</summary>
+    public struct SkMsg;
+
+    /// <summary><c>struct sk_msg_md</c>.</summary>
+    public struct SkMsgMd;
+
+    /// <summary><c>struct sk_msg_sg</c>.</summary>
+    public struct SkMsgSg;
+
+    /// <summary><c>struct sk_psock</c>.</summary>
+    public struct SkPsock;
+
+    /// <summary><c>struct sk_psock_link</c>.</summary>
+    public struct SkPsockLink;
+
+    /// <summary><c>struct sk_psock_progs</c>.</summary>
+    public struct SkPsockProgs;
+
+    /// <summary><c>struct sk_psock_work_state</c>.</summary>
+    public struct SkPsockWorkState;
+
+    /// <summary><c>struct sk_reuseport_kern</c>.</summary>
+    public struct SkReuseportKern;
+
+    /// <summary><c>struct sk_reuseport_md</c>.</summary>
+    public struct SkReuseportMd;
+
+    /// <summary><c>struct sk_security_struct</c>.</summary>
+    public struct SkSecurityStruct;
+
+    /// <summary><c>struct sk_skb_cb</c>.</summary>
+    public struct SkSkbCb;
+
+    /// <summary><c>struct skb_array</c>.</summary>
+    public struct SkbArray;
+
+    /// <summary><c>struct skb_defer_node</c>.</summary>
+    public struct SkbDeferNode;
 
     /// <summary><c>struct skb_ext</c>.</summary>
     public struct SkbExt;
 
+    /// <summary><c>struct skb_frag</c>.</summary>
+    public struct SkbFrag;
+
+    /// <summary><c>struct skb_free_array</c>.</summary>
+    public struct SkbFreeArray;
+
+    /// <summary><c>struct skb_gso_cb</c>.</summary>
+    public struct SkbGsoCb;
+
+    /// <summary><c>struct skb_seq_state</c>.</summary>
+    public struct SkbSeqState;
+
+    /// <summary><c>struct skb_shared_hwtstamps</c>.</summary>
+    public struct SkbSharedHwtstamps;
+
+    /// <summary><c>struct skb_shared_info</c>.</summary>
+    public struct SkbSharedInfo;
+
+    /// <summary><c>struct skcipher_alg</c>.</summary>
+    public struct SkcipherAlg;
+
+    /// <summary><c>struct skcipher_alg_common</c>.</summary>
+    public struct SkcipherAlgCommon;
+
+    /// <summary><c>struct skcipher_ctx_simple</c>.</summary>
+    public struct SkcipherCtxSimple;
+
+    /// <summary><c>struct skcipher_instance</c>.</summary>
+    public struct SkcipherInstance;
+
+    /// <summary><c>struct skcipher_request</c>.</summary>
+    public struct SkcipherRequest;
+
+    /// <summary><c>struct skcipher_walk</c>.</summary>
+    public struct SkcipherWalk;
+
+    /// <summary><c>struct slab</c>.</summary>
+    public struct Slab;
+
+    /// <summary><c>struct slab_attribute</c>.</summary>
+    public struct SlabAttribute;
+
+    /// <summary><c>struct slab_sheaf</c>.</summary>
+    public struct SlabSheaf;
+
+    /// <summary><c>struct slabinfo</c>.</summary>
+    public struct Slabinfo;
+
+    /// <summary><c>struct slabobj_ext</c>.</summary>
+    public struct SlabobjExt;
+
+    /// <summary><c>struct sleep_stack_data</c>.</summary>
+    public struct SleepStackData;
+
+    /// <summary><c>struct slot</c>.</summary>
+    public struct Slot;
+
+    /// <summary><c>struct slub_flush_work</c>.</summary>
+    public struct SlubFlushWork;
+
+    /// <summary><c>struct slub_percpu_sheaves</c>.</summary>
+    public struct SlubPercpuSheaves;
+
+    /// <summary><c>struct smp_call_on_cpu_struct</c>.</summary>
+    public struct SmpCallOnCpuStruct;
+
+    /// <summary><c>struct smp_hotplug_thread</c>.</summary>
+    public struct SmpHotplugThread;
+
+    /// <summary><c>struct smpboot_thread_data</c>.</summary>
+    public struct SmpbootThreadData;
+
+    /// <summary><c>struct snmp_ctx</c>.</summary>
+    public struct SnmpCtx;
+
+    /// <summary><c>struct snmp_mib</c>.</summary>
+    public struct SnmpMib;
+
+    /// <summary><c>struct so_timestamping</c>.</summary>
+    public struct SoTimestamping;
+
     /// <summary><c>struct sock</c>.</summary>
     public struct Sock;
+
+    /// <summary><c>struct sock_bh_locked</c>.</summary>
+    public struct SockBhLocked;
+
+    /// <summary><c>struct sock_cgroup_data</c>.</summary>
+    public struct SockCgroupData;
+
+    /// <summary><c>struct sock_common</c>.</summary>
+    public struct SockCommon;
+
+    /// <summary><c>struct sock_diag_handler</c>.</summary>
+    public struct SockDiagHandler;
+
+    /// <summary><c>struct sock_diag_inet_compat</c>.</summary>
+    public struct SockDiagInetCompat;
+
+    /// <summary><c>struct sock_diag_req</c>.</summary>
+    public struct SockDiagReq;
+
+    /// <summary><c>struct sock_ee_data_rfc4884</c>.</summary>
+    public struct SockEeDataRfc4884;
+
+    /// <summary><c>struct sock_extended_err</c>.</summary>
+    public struct SockExtendedErr;
+
+    /// <summary><c>struct sock_exterr_skb</c>.</summary>
+    public struct SockExterrSkb;
+
+    /// <summary><c>struct sock_filter</c>.</summary>
+    public struct SockFilter;
+
+    /// <summary><c>struct sock_fprog</c>.</summary>
+    public struct SockFprog;
+
+    /// <summary><c>struct sock_fprog_kern</c>.</summary>
+    public struct SockFprogKern;
+
+    /// <summary><c>struct sock_hash_seq_info</c>.</summary>
+    public struct SockHashSeqInfo;
+
+    /// <summary><c>struct sock_map_seq_info</c>.</summary>
+    public struct SockMapSeqInfo;
+
+    /// <summary><c>struct sock_reuseport</c>.</summary>
+    public struct SockReuseport;
+
+    /// <summary><c>struct sock_skb_cb</c>.</summary>
+    public struct SockSkbCb;
+
+    /// <summary><c>struct sock_txtime</c>.</summary>
+    public struct SockTxtime;
+
+    /// <summary><c>struct sockaddr</c>.</summary>
+    public struct Sockaddr;
+
+    /// <summary><c>struct sockaddr_alg_new</c>.</summary>
+    public struct SockaddrAlgNew;
+
+    /// <summary><c>struct sockaddr_in</c>.</summary>
+    public struct SockaddrIn;
+
+    /// <summary><c>struct sockaddr_in6</c>.</summary>
+    public struct SockaddrIn6;
+
+    /// <summary><c>struct sockaddr_inet</c>.</summary>
+    public struct SockaddrInet;
+
+    /// <summary><c>struct sockaddr_ll</c>.</summary>
+    public struct SockaddrLl;
+
+    /// <summary><c>struct sockaddr_nl</c>.</summary>
+    public struct SockaddrNl;
+
+    /// <summary><c>struct sockaddr_pkt</c>.</summary>
+    public struct SockaddrPkt;
+
+    /// <summary><c>struct sockaddr_un</c>.</summary>
+    public struct SockaddrUn;
+
+    /// <summary><c>struct sockaddr_vm</c>.</summary>
+    public struct SockaddrVm;
+
+    /// <summary><c>struct sockaddr_xdp</c>.</summary>
+    public struct SockaddrXdp;
+
+    /// <summary><c>struct sockcm_cookie</c>.</summary>
+    public struct SockcmCookie;
+
+    /// <summary><c>struct socket</c>.</summary>
+    public struct Socket;
+
+    /// <summary><c>struct socket__safe_trusted_or_null</c>.</summary>
+    public struct SocketSafeTrustedOrNull;
+
+    /// <summary><c>struct socket_alloc</c>.</summary>
+    public struct SocketAlloc;
+
+    /// <summary><c>struct socket_wq</c>.</summary>
+    public struct SocketWq;
+
+    /// <summary><c>struct sockmap_link</c>.</summary>
+    public struct SockmapLink;
+
+    /// <summary><c>struct softirq_action</c>.</summary>
+    public struct SoftirqAction;
+
+    /// <summary><c>struct softnet_data</c>.</summary>
+    public struct SoftnetData;
+
+    /// <summary><c>struct software_node</c>.</summary>
+    public struct SoftwareNode;
+
+    /// <summary><c>struct software_node_ref_args</c>.</summary>
+    public struct SoftwareNodeRefArgs;
+
+    /// <summary><c>struct sp_node</c>.</summary>
+    public struct SpNode;
+
+    /// <summary><c>struct space_resv</c>.</summary>
+    public struct SpaceResv;
+
+    /// <summary><c>struct spectre_v4_param</c>.</summary>
+    public struct SpectreV4Param;
 
     /// <summary><c>struct spinlock</c>.</summary>
     public struct Spinlock;
 
+    /// <summary><c>struct splice_desc</c>.</summary>
+    public struct SpliceDesc;
+
+    /// <summary><c>struct splice_pipe_desc</c>.</summary>
+    public struct SplicePipeDesc;
+
+    /// <summary><c>struct squashfs_super_block</c>.</summary>
+    public struct SquashfsSuperBlock;
+
+    /// <summary><c>struct sr6_tlv</c>.</summary>
+    public struct Sr6Tlv;
+
+    /// <summary><c>struct sr_wait_node</c>.</summary>
+    public struct SrWaitNode;
+
+    /// <summary><c>struct srcu_ctr</c>.</summary>
+    public struct SrcuCtr;
+
+    /// <summary><c>struct srcu_data</c>.</summary>
+    public struct SrcuData;
+
+    /// <summary><c>struct srcu_node</c>.</summary>
+    public struct SrcuNode;
+
+    /// <summary><c>struct srcu_notifier_head</c>.</summary>
+    public struct SrcuNotifierHead;
+
+    /// <summary><c>struct srcu_struct</c>.</summary>
+    public struct SrcuStruct;
+
+    /// <summary><c>struct srcu_usage</c>.</summary>
+    public struct SrcuUsage;
+
+    /// <summary><c>struct ss_tmp</c>.</summary>
+    public struct SsTmp;
+
+    /// <summary><c>struct stack_entry</c>.</summary>
+    public struct StackEntry;
+
+    /// <summary><c>struct stack_info</c>.</summary>
+    public struct StackInfo;
+
+    /// <summary><c>struct stack_map_bucket</c>.</summary>
+    public struct StackMapBucket;
+
+    /// <summary><c>struct stack_map_vma_lock</c>.</summary>
+    public struct StackMapVmaLock;
+
+    /// <summary><c>struct stack_record</c>.</summary>
+    public struct StackRecord;
+
+    /// <summary><c>struct stackid</c>.</summary>
+    public struct Stackid;
+
+    /// <summary><c>struct stacktrace_cookie</c>.</summary>
+    public struct StacktraceCookie;
+
+    /// <summary><c>struct stashed_operations</c>.</summary>
+    public struct StashedOperations;
+
+    /// <summary><c>struct stat</c>.</summary>
+    public struct Stat;
+
+    /// <summary><c>struct stat_node</c>.</summary>
+    public struct StatNode;
+
+    /// <summary><c>struct stat_session</c>.</summary>
+    public struct StatSession;
+
+    /// <summary><c>struct statfs</c>.</summary>
+    public struct Statfs;
+
+    /// <summary><c>struct statfs64</c>.</summary>
+    public struct Statfs64;
+
+    /// <summary><c>struct static_call_key</c>.</summary>
+    public struct StaticCallKey;
+
+    /// <summary><c>struct static_key</c>.</summary>
+    public struct StaticKey;
+
+    /// <summary><c>struct static_key_deferred</c>.</summary>
+    public struct StaticKeyDeferred;
+
+    /// <summary><c>struct static_key_false</c>.</summary>
+    public struct StaticKeyFalse;
+
+    /// <summary><c>struct static_key_false_deferred</c>.</summary>
+    public struct StaticKeyFalseDeferred;
+
+    /// <summary><c>struct static_key_true</c>.</summary>
+    public struct StaticKeyTrue;
+
+    /// <summary><c>struct static_tree_desc_s</c>.</summary>
+    public struct StaticTreeDescS;
+
+    /// <summary><c>struct statmount</c>.</summary>
+    public struct Statmount;
+
+    /// <summary><c>struct statx</c>.</summary>
+    public struct Statx;
+
+    /// <summary><c>struct statx_timestamp</c>.</summary>
+    public struct StatxTimestamp;
+
+    /// <summary><c>struct stop_event_data</c>.</summary>
+    public struct StopEventData;
+
+    /// <summary><c>struct stp_proto</c>.</summary>
+    public struct StpProto;
+
+    /// <summary><c>struct strarray</c>.</summary>
+    public struct Strarray;
+
+    /// <summary><c>struct strp_msg</c>.</summary>
+    public struct StrpMsg;
+
+    /// <summary><c>struct subprocess_info</c>.</summary>
+    public struct SubprocessInfo;
+
+    /// <summary><c>struct subsys_dev_iter</c>.</summary>
+    public struct SubsysDevIter;
+
+    /// <summary><c>struct subsys_interface</c>.</summary>
+    public struct SubsysInterface;
+
+    /// <summary><c>struct subsys_private</c>.</summary>
+    public struct SubsysPrivate;
+
+    /// <summary><c>struct super_block</c>.</summary>
+    public struct SuperBlock;
+
+    /// <summary><c>struct super_operations</c>.</summary>
+    public struct SuperOperations;
+
+    /// <summary><c>struct superblock_security_struct</c>.</summary>
+    public struct SuperblockSecurityStruct;
+
+    /// <summary><c>struct supplier_bindings</c>.</summary>
+    public struct SupplierBindings;
+
+    /// <summary><c>struct sve_context</c>.</summary>
+    public struct SveContext;
+
+    /// <summary><c>struct swait_queue</c>.</summary>
+    public struct SwaitQueue;
+
+    /// <summary><c>struct swait_queue_head</c>.</summary>
+    public struct SwaitQueueHead;
+
+    /// <summary><c>struct swap_cgroup</c>.</summary>
+    public struct SwapCgroup;
+
+    /// <summary><c>struct swap_cgroup_ctrl</c>.</summary>
+    public struct SwapCgroupCtrl;
+
+    /// <summary><c>struct swap_cluster_info</c>.</summary>
+    public struct SwapClusterInfo;
+
+    /// <summary><c>struct swap_extent</c>.</summary>
+    public struct SwapExtent;
+
+    /// <summary><c>union swap_header</c>.</summary>
+    public struct SwapHeader;
+
+    /// <summary><c>struct swap_info_struct</c>.</summary>
+    public struct SwapInfoStruct;
+
+    /// <summary><c>struct swap_iocb</c>.</summary>
+    public struct SwapIocb;
+
+    /// <summary><c>struct swap_sequential_cluster</c>.</summary>
+    public struct SwapSequentialCluster;
+
+    /// <summary><c>struct swap_table</c>.</summary>
+    public struct SwapTable;
+
+    /// <summary><c>struct swevent_hlist</c>.</summary>
+    public struct SweventHlist;
+
+    /// <summary><c>struct swevent_htable</c>.</summary>
+    public struct SweventHtable;
+
+    /// <summary><c>struct switchdev_attr</c>.</summary>
+    public struct SwitchdevAttr;
+
+    /// <summary><c>struct switchdev_brport</c>.</summary>
+    public struct SwitchdevBrport;
+
+    /// <summary><c>struct switchdev_brport_flags</c>.</summary>
+    public struct SwitchdevBrportFlags;
+
+    /// <summary><c>struct switchdev_deferred_item</c>.</summary>
+    public struct SwitchdevDeferredItem;
+
+    /// <summary><c>struct switchdev_mst_state</c>.</summary>
+    public struct SwitchdevMstState;
+
+    /// <summary><c>struct switchdev_nested_priv</c>.</summary>
+    public struct SwitchdevNestedPriv;
+
+    /// <summary><c>struct switchdev_notifier_brport_info</c>.</summary>
+    public struct SwitchdevNotifierBrportInfo;
+
+    /// <summary><c>struct switchdev_notifier_fdb_info</c>.</summary>
+    public struct SwitchdevNotifierFdbInfo;
+
+    /// <summary><c>struct switchdev_notifier_info</c>.</summary>
+    public struct SwitchdevNotifierInfo;
+
+    /// <summary><c>struct switchdev_notifier_port_attr_info</c>.</summary>
+    public struct SwitchdevNotifierPortAttrInfo;
+
+    /// <summary><c>struct switchdev_notifier_port_obj_info</c>.</summary>
+    public struct SwitchdevNotifierPortObjInfo;
+
+    /// <summary><c>struct switchdev_notifier_vxlan_fdb_info</c>.</summary>
+    public struct SwitchdevNotifierVxlanFdbInfo;
+
+    /// <summary><c>struct switchdev_obj</c>.</summary>
+    public struct SwitchdevObj;
+
+    /// <summary><c>struct switchdev_obj_port_mdb</c>.</summary>
+    public struct SwitchdevObjPortMdb;
+
+    /// <summary><c>struct switchdev_obj_port_vlan</c>.</summary>
+    public struct SwitchdevObjPortVlan;
+
+    /// <summary><c>struct switchdev_vlan_msti</c>.</summary>
+    public struct SwitchdevVlanMsti;
+
+    /// <summary><c>struct swnode</c>.</summary>
+    public struct Swnode;
+
+    /// <summary><c>struct sym_count_ctx</c>.</summary>
+    public struct SymCountCtx;
+
+    /// <summary><c>struct symtab</c>.</summary>
+    public struct Symtab;
+
+    /// <summary><c>struct synproxy_net</c>.</summary>
+    public struct SynproxyNet;
+
+    /// <summary><c>struct synproxy_options</c>.</summary>
+    public struct SynproxyOptions;
+
+    /// <summary><c>struct synproxy_stats</c>.</summary>
+    public struct SynproxyStats;
+
+    /// <summary><c>struct sys64_hook</c>.</summary>
+    public struct Sys64Hook;
+
+    /// <summary><c>struct sys_info_name</c>.</summary>
+    public struct SysInfoName;
+
+    /// <summary><c>struct sys_off_data</c>.</summary>
+    public struct SysOffData;
+
+    /// <summary><c>struct sys_off_handler</c>.</summary>
+    public struct SysOffHandler;
+
+    /// <summary><c>struct syscall_info</c>.</summary>
+    public struct SyscallInfo;
+
+    /// <summary><c>struct syscall_metadata</c>.</summary>
+    public struct SyscallMetadata;
+
+    /// <summary><c>struct syscall_tp_t</c>.</summary>
+    public struct SyscallTpT;
+
+    /// <summary><c>struct syscall_trace_enter</c>.</summary>
+    public struct SyscallTraceEnter;
+
+    /// <summary><c>struct syscall_trace_exit</c>.</summary>
+    public struct SyscallTraceExit;
+
     /// <summary><c>struct syscall_user_dispatch</c>.</summary>
     public struct SyscallUserDispatch;
+
+    /// <summary><c>struct syscore</c>.</summary>
+    public struct Syscore;
+
+    /// <summary><c>struct syscore_ops</c>.</summary>
+    public struct SyscoreOps;
+
+    /// <summary><c>struct sysctl_alias</c>.</summary>
+    public struct SysctlAlias;
+
+    /// <summary><c>struct sysfs_ops</c>.</summary>
+    public struct SysfsOps;
+
+    /// <summary><c>struct sysfs_wi_group</c>.</summary>
+    public struct SysfsWiGroup;
+
+    /// <summary><c>struct sysinfo</c>.</summary>
+    public struct Sysinfo;
+
+    /// <summary><c>struct sysrq_key_op</c>.</summary>
+    public struct SysrqKeyOp;
+
+    /// <summary><c>struct system_counterval_t</c>.</summary>
+    public struct SystemCountervalT;
+
+    /// <summary><c>struct system_device_crosststamp</c>.</summary>
+    public struct SystemDeviceCrosststamp;
+
+    /// <summary><c>struct system_time_snapshot</c>.</summary>
+    public struct SystemTimeSnapshot;
 
     /// <summary><c>struct sysv_sem</c>.</summary>
     public struct SysvSem;
 
     /// <summary><c>struct sysv_shm</c>.</summary>
     public struct SysvShm;
+
+    /// <summary><c>struct taint_flag</c>.</summary>
+    public struct TaintFlag;
+
+    /// <summary><c>struct tap_dev</c>.</summary>
+    public struct TapDev;
+
+    /// <summary><c>struct tap_filter</c>.</summary>
+    public struct TapFilter;
+
+    /// <summary><c>struct tap_queue</c>.</summary>
+    public struct TapQueue;
+
+    /// <summary><c>struct target_impl_cpu</c>.</summary>
+    public struct TargetImplCpu;
+
+    /// <summary><c>struct task_cputime</c>.</summary>
+    public struct TaskCputime;
+
+    /// <summary><c>struct task_cputime_atomic</c>.</summary>
+    public struct TaskCputimeAtomic;
 
     /// <summary><c>struct task_delay_info</c>.</summary>
     public struct TaskDelayInfo;
@@ -249,8 +16392,437 @@ public static partial class Vmlinux
     /// <summary><c>struct task_io_accounting</c>.</summary>
     public struct TaskIoAccounting;
 
+    /// <summary><c>struct task_security_struct</c>.</summary>
+    public struct TaskSecurityStruct;
+
     /// <summary><c>struct task_struct</c>.</summary>
     public struct TaskStruct;
+
+    /// <summary><c>struct task_struct__safe_rcu</c>.</summary>
+    public struct TaskStructSafeRcu;
+
+    /// <summary><c>struct tasklet_head</c>.</summary>
+    public struct TaskletHead;
+
+    /// <summary><c>struct tasklet_struct</c>.</summary>
+    public struct TaskletStruct;
+
+    /// <summary><c>struct taskstats</c>.</summary>
+    public struct Taskstats;
+
+    /// <summary><c>struct tc_act_bpf</c>.</summary>
+    public struct TcActBpf;
+
+    /// <summary><c>struct tc_act_pernet_id</c>.</summary>
+    public struct TcActPernetId;
+
+    /// <summary><c>struct tc_action</c>.</summary>
+    public struct TcAction;
+
+    /// <summary><c>struct tc_action_net</c>.</summary>
+    public struct TcActionNet;
+
+    /// <summary><c>struct tc_action_ops</c>.</summary>
+    public struct TcActionOps;
+
+    /// <summary><c>struct tc_bind_class_args</c>.</summary>
+    public struct TcBindClassArgs;
+
+    /// <summary><c>struct tc_cls_bpf_offload</c>.</summary>
+    public struct TcClsBpfOffload;
+
+    /// <summary><c>struct tc_cookie</c>.</summary>
+    public struct TcCookie;
+
+    /// <summary><c>struct tc_fifo_qopt</c>.</summary>
+    public struct TcFifoQopt;
+
+    /// <summary><c>struct tc_fifo_qopt_offload</c>.</summary>
+    public struct TcFifoQoptOffload;
+
+    /// <summary><c>struct tc_fq_codel_cl_stats</c>.</summary>
+    public struct TcFqCodelClStats;
+
+    /// <summary><c>struct tc_fq_codel_qd_stats</c>.</summary>
+    public struct TcFqCodelQdStats;
+
+    /// <summary><c>struct tc_fq_codel_xstats</c>.</summary>
+    public struct TcFqCodelXstats;
+
+    /// <summary><c>struct tc_fq_qd_stats</c>.</summary>
+    public struct TcFqQdStats;
+
+    /// <summary><c>struct tc_mq_opt_offload_graft_params</c>.</summary>
+    public struct TcMqOptOffloadGraftParams;
+
+    /// <summary><c>struct tc_mq_qopt_offload</c>.</summary>
+    public struct TcMqQoptOffload;
+
+    /// <summary><c>struct tc_multiq_qopt</c>.</summary>
+    public struct TcMultiqQopt;
+
+    /// <summary><c>struct tc_pedit_key</c>.</summary>
+    public struct TcPeditKey;
+
+    /// <summary><c>struct tc_prio_qopt</c>.</summary>
+    public struct TcPrioQopt;
+
+    /// <summary><c>struct tc_qopt_offload_stats</c>.</summary>
+    public struct TcQoptOffloadStats;
+
+    /// <summary><c>struct tc_query_caps_base</c>.</summary>
+    public struct TcQueryCapsBase;
+
+    /// <summary><c>struct tc_ratespec</c>.</summary>
+    public struct TcRatespec;
+
+    /// <summary><c>struct tc_root_qopt_offload</c>.</summary>
+    public struct TcRootQoptOffload;
+
+    /// <summary><c>struct tc_sizespec</c>.</summary>
+    public struct TcSizespec;
+
+    /// <summary><c>struct tc_skb_cb</c>.</summary>
+    public struct TcSkbCb;
+
+    /// <summary><c>struct tc_stats</c>.</summary>
+    public struct TcStats;
+
+    /// <summary><c>struct tcamsg</c>.</summary>
+    public struct Tcamsg;
+
+    /// <summary><c>struct tcf_bind_args</c>.</summary>
+    public struct TcfBindArgs;
+
+    /// <summary><c>struct tcf_block</c>.</summary>
+    public struct TcfBlock;
+
+    /// <summary><c>struct tcf_block_ext_info</c>.</summary>
+    public struct TcfBlockExtInfo;
+
+    /// <summary><c>struct tcf_block_owner_item</c>.</summary>
+    public struct TcfBlockOwnerItem;
+
+    /// <summary><c>struct tcf_bpf</c>.</summary>
+    public struct TcfBpf;
+
+    /// <summary><c>struct tcf_bpf_cfg</c>.</summary>
+    public struct TcfBpfCfg;
+
+    /// <summary><c>struct tcf_chain</c>.</summary>
+    public struct TcfChain;
+
+    /// <summary><c>struct tcf_chain_info</c>.</summary>
+    public struct TcfChainInfo;
+
+    /// <summary><c>struct tcf_dump_args</c>.</summary>
+    public struct TcfDumpArgs;
+
+    /// <summary><c>struct tcf_ematch</c>.</summary>
+    public struct TcfEmatch;
+
+    /// <summary><c>struct tcf_ematch_hdr</c>.</summary>
+    public struct TcfEmatchHdr;
+
+    /// <summary><c>struct tcf_ematch_ops</c>.</summary>
+    public struct TcfEmatchOps;
+
+    /// <summary><c>struct tcf_ematch_tree</c>.</summary>
+    public struct TcfEmatchTree;
+
+    /// <summary><c>struct tcf_ematch_tree_hdr</c>.</summary>
+    public struct TcfEmatchTreeHdr;
+
+    /// <summary><c>struct tcf_exts</c>.</summary>
+    public struct TcfExts;
+
+    /// <summary><c>union tcf_exts_miss_cookie</c>.</summary>
+    public struct TcfExtsMissCookie;
+
+    /// <summary><c>struct tcf_exts_miss_cookie_node</c>.</summary>
+    public struct TcfExtsMissCookieNode;
+
+    /// <summary><c>struct tcf_filter_chain_list_item</c>.</summary>
+    public struct TcfFilterChainListItem;
+
+    /// <summary><c>struct tcf_idrinfo</c>.</summary>
+    public struct TcfIdrinfo;
+
+    /// <summary><c>struct tcf_net</c>.</summary>
+    public struct TcfNet;
+
+    /// <summary><c>struct tcf_pedit</c>.</summary>
+    public struct TcfPedit;
+
+    /// <summary><c>struct tcf_pedit_key_ex</c>.</summary>
+    public struct TcfPeditKeyEx;
+
+    /// <summary><c>struct tcf_pedit_parms</c>.</summary>
+    public struct TcfPeditParms;
+
+    /// <summary><c>struct tcf_pkt_info</c>.</summary>
+    public struct TcfPktInfo;
+
+    /// <summary><c>struct tcf_proto</c>.</summary>
+    public struct TcfProto;
+
+    /// <summary><c>struct tcf_proto_ops</c>.</summary>
+    public struct TcfProtoOps;
+
+    /// <summary><c>struct tcf_qevent</c>.</summary>
+    public struct TcfQevent;
+
+    /// <summary><c>struct tcf_result</c>.</summary>
+    public struct TcfResult;
+
+    /// <summary><c>struct tcf_t</c>.</summary>
+    public struct TcfT;
+
+    /// <summary><c>struct tcf_walker</c>.</summary>
+    public struct TcfWalker;
+
+    /// <summary><c>struct tcg_efi_specid_event_algs</c>.</summary>
+    public struct TcgEfiSpecidEventAlgs;
+
+    /// <summary><c>struct tcg_efi_specid_event_head</c>.</summary>
+    public struct TcgEfiSpecidEventHead;
+
+    /// <summary><c>struct tcg_event_field</c>.</summary>
+    public struct TcgEventField;
+
+    /// <summary><c>struct tcg_pcr_event</c>.</summary>
+    public struct TcgPcrEvent;
+
+    /// <summary><c>struct tcg_pcr_event2_head</c>.</summary>
+    public struct TcgPcrEvent2Head;
+
+    /// <summary><c>struct tcmsg</c>.</summary>
+    public struct Tcmsg;
+
+    /// <summary><c>struct tcp4_pseudohdr</c>.</summary>
+    public struct Tcp4Pseudohdr;
+
+    /// <summary><c>struct tcp6_pseudohdr</c>.</summary>
+    public struct Tcp6Pseudohdr;
+
+    /// <summary><c>struct tcp6_sock</c>.</summary>
+    public struct Tcp6Sock;
+
+    /// <summary><c>union tcp_ao_addr</c>.</summary>
+    public struct TcpAoAddr;
+
+    /// <summary><c>struct tcp_ao_hdr</c>.</summary>
+    public struct TcpAoHdr;
+
+    /// <summary><c>struct tcp_ao_key</c>.</summary>
+    public struct TcpAoKey;
+
+    /// <summary><c>struct tcp_bbr_info</c>.</summary>
+    public struct TcpBbrInfo;
+
+    /// <summary><c>union tcp_cc_info</c>.</summary>
+    public struct TcpCcInfo;
+
+    /// <summary><c>struct tcp_congestion_ops</c>.</summary>
+    public struct TcpCongestionOps;
+
+    /// <summary><c>struct tcp_dctcp_info</c>.</summary>
+    public struct TcpDctcpInfo;
+
+    /// <summary><c>struct tcp_fastopen_context</c>.</summary>
+    public struct TcpFastopenContext;
+
+    /// <summary><c>struct tcp_fastopen_cookie</c>.</summary>
+    public struct TcpFastopenCookie;
+
+    /// <summary><c>struct tcp_fastopen_metrics</c>.</summary>
+    public struct TcpFastopenMetrics;
+
+    /// <summary><c>struct tcp_fastopen_request</c>.</summary>
+    public struct TcpFastopenRequest;
+
+    /// <summary><c>struct tcp_info</c>.</summary>
+    public struct TcpInfo;
+
+    /// <summary><c>struct tcp_iter_state</c>.</summary>
+    public struct TcpIterState;
+
+    /// <summary><c>struct tcp_key</c>.</summary>
+    public struct TcpKey;
+
+    /// <summary><c>struct tcp_md5sig</c>.</summary>
+    public struct TcpMd5sig;
+
+    /// <summary><c>struct tcp_md5sig_info</c>.</summary>
+    public struct TcpMd5sigInfo;
+
+    /// <summary><c>struct tcp_md5sig_key</c>.</summary>
+    public struct TcpMd5sigKey;
+
+    /// <summary><c>struct tcp_metrics_block</c>.</summary>
+    public struct TcpMetricsBlock;
+
+    /// <summary><c>struct tcp_mib</c>.</summary>
+    public struct TcpMib;
+
+    /// <summary><c>struct tcp_options_received</c>.</summary>
+    public struct TcpOptionsReceived;
+
+    /// <summary><c>struct tcp_out_options</c>.</summary>
+    public struct TcpOutOptions;
+
+    /// <summary><c>struct tcp_plb_state</c>.</summary>
+    public struct TcpPlbState;
+
+    /// <summary><c>struct tcp_rack</c>.</summary>
+    public struct TcpRack;
+
+    /// <summary><c>struct tcp_repair_opt</c>.</summary>
+    public struct TcpRepairOpt;
+
+    /// <summary><c>struct tcp_repair_window</c>.</summary>
+    public struct TcpRepairWindow;
+
+    /// <summary><c>struct tcp_request_sock</c>.</summary>
+    public struct TcpRequestSock;
+
+    /// <summary><c>struct tcp_request_sock_ops</c>.</summary>
+    public struct TcpRequestSockOps;
+
+    /// <summary><c>struct tcp_sack_block</c>.</summary>
+    public struct TcpSackBlock;
+
+    /// <summary><c>struct tcp_sack_block_wire</c>.</summary>
+    public struct TcpSackBlockWire;
+
+    /// <summary><c>struct tcp_sacktag_state</c>.</summary>
+    public struct TcpSacktagState;
+
+    /// <summary><c>struct tcp_seq_afinfo</c>.</summary>
+    public struct TcpSeqAfinfo;
+
+    /// <summary><c>union tcp_seq_and_ts_off</c>.</summary>
+    public struct TcpSeqAndTsOff;
+
+    /// <summary><c>struct tcp_sigpool</c>.</summary>
+    public struct TcpSigpool;
+
+    /// <summary><c>struct tcp_skb_cb</c>.</summary>
+    public struct TcpSkbCb;
+
+    /// <summary><c>struct tcp_sock</c>.</summary>
+    public struct TcpSock;
+
+    /// <summary><c>struct tcp_sock_af_ops</c>.</summary>
+    public struct TcpSockAfOps;
+
+    /// <summary><c>struct tcp_splice_state</c>.</summary>
+    public struct TcpSpliceState;
+
+    /// <summary><c>struct tcp_states_t</c>.</summary>
+    public struct TcpStatesT;
+
+    /// <summary><c>struct tcp_timewait_sock</c>.</summary>
+    public struct TcpTimewaitSock;
+
+    /// <summary><c>struct tcp_ulp_ops</c>.</summary>
+    public struct TcpUlpOps;
+
+    /// <summary><c>union tcp_word_hdr</c>.</summary>
+    public struct TcpWordHdr;
+
+    /// <summary><c>struct tcp_xa_pool</c>.</summary>
+    public struct TcpXaPool;
+
+    /// <summary><c>struct tcp_zerocopy_receive</c>.</summary>
+    public struct TcpZerocopyReceive;
+
+    /// <summary><c>struct tcpa_event</c>.</summary>
+    public struct TcpaEvent;
+
+    /// <summary><c>struct tcphdr</c>.</summary>
+    public struct Tcphdr;
+
+    /// <summary><c>struct tcpm_hash_bucket</c>.</summary>
+    public struct TcpmHashBucket;
+
+    /// <summary><c>struct tcpvegas_info</c>.</summary>
+    public struct TcpvegasInfo;
+
+    /// <summary><c>struct tcx_entry</c>.</summary>
+    public struct TcxEntry;
+
+    /// <summary><c>struct tcx_link</c>.</summary>
+    public struct TcxLink;
+
+    /// <summary><c>struct tdTCG_PCClientTaggedEvent</c>.</summary>
+    public struct TdTCGPCClientTaggedEvent;
+
+    /// <summary><c>struct tee_net</c>.</summary>
+    public struct TeeNet;
+
+    /// <summary><c>struct tegra194_pcie_ecam</c>.</summary>
+    public struct Tegra194PcieEcam;
+
+    /// <summary><c>struct termio</c>.</summary>
+    public struct Termio;
+
+    /// <summary><c>struct termios</c>.</summary>
+    public struct Termios;
+
+    /// <summary><c>struct termios2</c>.</summary>
+    public struct Termios2;
+
+    /// <summary><c>struct test_sg_division</c>.</summary>
+    public struct TestSgDivision;
+
+    /// <summary><c>struct test_sglist</c>.</summary>
+    public struct TestSglist;
+
+    /// <summary><c>struct testvec_config</c>.</summary>
+    public struct TestvecConfig;
+
+    /// <summary><c>struct tftphdr</c>.</summary>
+    public struct Tftphdr;
+
+    /// <summary><c>struct tgid_iter</c>.</summary>
+    public struct TgidIter;
+
+    /// <summary><c>struct thermal_attr</c>.</summary>
+    public struct ThermalAttr;
+
+    /// <summary><c>struct thermal_cooling_device</c>.</summary>
+    public struct ThermalCoolingDevice;
+
+    /// <summary><c>struct thermal_cooling_device_ops</c>.</summary>
+    public struct ThermalCoolingDeviceOps;
+
+    /// <summary><c>struct thermal_governor</c>.</summary>
+    public struct ThermalGovernor;
+
+    /// <summary><c>struct thermal_instance</c>.</summary>
+    public struct ThermalInstance;
+
+    /// <summary><c>struct thermal_trip</c>.</summary>
+    public struct ThermalTrip;
+
+    /// <summary><c>struct thermal_trip_attrs</c>.</summary>
+    public struct ThermalTripAttrs;
+
+    /// <summary><c>struct thermal_trip_desc</c>.</summary>
+    public struct ThermalTripDesc;
+
+    /// <summary><c>struct thermal_zone_device</c>.</summary>
+    public struct ThermalZoneDevice;
+
+    /// <summary><c>struct thermal_zone_device_ops</c>.</summary>
+    public struct ThermalZoneDeviceOps;
+
+    /// <summary><c>struct thermal_zone_params</c>.</summary>
+    public struct ThermalZoneParams;
+
+    /// <summary><c>struct thread_group_cputimer</c>.</summary>
+    public struct ThreadGroupCputimer;
 
     /// <summary><c>struct thread_info</c>.</summary>
     public struct ThreadInfo;
@@ -258,403 +16830,7347 @@ public static partial class Vmlinux
     /// <summary><c>struct thread_struct</c>.</summary>
     public struct ThreadStruct;
 
+    /// <summary><c>struct throtl_data</c>.</summary>
+    public struct ThrotlData;
+
+    /// <summary><c>struct throtl_grp</c>.</summary>
+    public struct ThrotlGrp;
+
+    /// <summary><c>struct throtl_qnode</c>.</summary>
+    public struct ThrotlQnode;
+
+    /// <summary><c>struct throtl_service_queue</c>.</summary>
+    public struct ThrotlServiceQueue;
+
+    /// <summary><c>struct thunder_pem_pci</c>.</summary>
+    public struct ThunderPemPci;
+
+    /// <summary><c>struct tick_device</c>.</summary>
+    public struct TickDevice;
+
+    /// <summary><c>struct tick_sched</c>.</summary>
+    public struct TickSched;
+
+    /// <summary><c>struct tick_work</c>.</summary>
+    public struct TickWork;
+
+    /// <summary><c>struct time_namespace</c>.</summary>
+    public struct TimeNamespace;
+
+    /// <summary><c>struct timecounter</c>.</summary>
+    public struct Timecounter;
+
+    /// <summary><c>struct timedia_struct</c>.</summary>
+    public struct TimediaStruct;
+
+    /// <summary><c>struct timekeeper</c>.</summary>
+    public struct Timekeeper;
+
+    /// <summary><c>struct timens_offset</c>.</summary>
+    public struct TimensOffset;
+
+    /// <summary><c>struct timens_offsets</c>.</summary>
+    public struct TimensOffsets;
+
+    /// <summary><c>struct timer_base</c>.</summary>
+    public struct TimerBase;
+
+    /// <summary><c>struct timer_events</c>.</summary>
+    public struct TimerEvents;
+
+    /// <summary><c>struct timer_hash_bucket</c>.</summary>
+    public struct TimerHashBucket;
+
     /// <summary><c>struct timer_list</c>.</summary>
     public struct TimerList;
+
+    /// <summary><c>struct timer_list_iter</c>.</summary>
+    public struct TimerListIter;
+
+    /// <summary><c>struct timer_of</c>.</summary>
+    public struct TimerOf;
+
+    /// <summary><c>struct timer_rand_state</c>.</summary>
+    public struct TimerRandState;
+
+    /// <summary><c>struct timerfd_ctx</c>.</summary>
+    public struct TimerfdCtx;
+
+    /// <summary><c>struct timerlat_entry</c>.</summary>
+    public struct TimerlatEntry;
+
+    /// <summary><c>struct timerqueue_head</c>.</summary>
+    public struct TimerqueueHead;
+
+    /// <summary><c>struct timerqueue_node</c>.</summary>
+    public struct TimerqueueNode;
+
+    /// <summary><c>struct timespec64</c>.</summary>
+    public struct Timespec64;
+
+    /// <summary><c>struct timestamp_event_queue</c>.</summary>
+    public struct TimestampEventQueue;
+
+    /// <summary><c>struct timewait_sock_ops</c>.</summary>
+    public struct TimewaitSockOps;
+
+    /// <summary><c>struct timezone</c>.</summary>
+    public struct Timezone;
+
+    /// <summary><c>struct tiocl_selection</c>.</summary>
+    public struct TioclSelection;
+
+    /// <summary><c>struct tipc_basic_hdr</c>.</summary>
+    public struct TipcBasicHdr;
+
+    /// <summary><c>struct tk_data</c>.</summary>
+    public struct TkData;
+
+    /// <summary><c>struct tk_fast</c>.</summary>
+    public struct TkFast;
+
+    /// <summary><c>struct tk_read_base</c>.</summary>
+    public struct TkReadBase;
 
     /// <summary><c>struct tlbflush_unmap_batch</c>.</summary>
     public struct TlbflushUnmapBatch;
 
+    /// <summary><c>struct tls12_crypto_info_aes_gcm_128</c>.</summary>
+    public struct Tls12CryptoInfoAesGcm128;
+
+    /// <summary><c>struct tls12_crypto_info_aes_gcm_256</c>.</summary>
+    public struct Tls12CryptoInfoAesGcm256;
+
+    /// <summary><c>struct tls12_crypto_info_chacha20_poly1305</c>.</summary>
+    public struct Tls12CryptoInfoChacha20Poly1305;
+
+    /// <summary><c>struct tls12_crypto_info_sm4_ccm</c>.</summary>
+    public struct Tls12CryptoInfoSm4Ccm;
+
+    /// <summary><c>struct tls12_crypto_info_sm4_gcm</c>.</summary>
+    public struct Tls12CryptoInfoSm4Gcm;
+
+    /// <summary><c>struct tls_context</c>.</summary>
+    public struct TlsContext;
+
+    /// <summary><c>union tls_crypto_context</c>.</summary>
+    public struct TlsCryptoContext;
+
+    /// <summary><c>struct tls_crypto_info</c>.</summary>
+    public struct TlsCryptoInfo;
+
+    /// <summary><c>struct tls_msg</c>.</summary>
+    public struct TlsMsg;
+
+    /// <summary><c>struct tls_prot_info</c>.</summary>
+    public struct TlsProtInfo;
+
+    /// <summary><c>struct tls_strparser</c>.</summary>
+    public struct TlsStrparser;
+
+    /// <summary><c>struct tls_sw_context_rx</c>.</summary>
+    public struct TlsSwContextRx;
+
+    /// <summary><c>struct tls_sw_context_tx</c>.</summary>
+    public struct TlsSwContextTx;
+
+    /// <summary><c>struct tm</c>.</summary>
+    public struct Tm;
+
+    /// <summary><c>struct tmigr_cpu</c>.</summary>
+    public struct TmigrCpu;
+
+    /// <summary><c>struct tmigr_event</c>.</summary>
+    public struct TmigrEvent;
+
+    /// <summary><c>struct tmigr_group</c>.</summary>
+    public struct TmigrGroup;
+
+    /// <summary><c>union tmigr_state</c>.</summary>
+    public struct TmigrState;
+
+    /// <summary><c>struct tmigr_walk</c>.</summary>
+    public struct TmigrWalk;
+
+    /// <summary><c>struct tmpmasks</c>.</summary>
+    public struct Tmpmasks;
+
+    /// <summary><c>struct tms</c>.</summary>
+    public struct Tms;
+
+    /// <summary><c>struct tnl_ptk_info</c>.</summary>
+    public struct TnlPtkInfo;
+
+    /// <summary><c>struct tnode</c>.</summary>
+    public struct Tnode;
+
+    /// <summary><c>struct tnum</c>.</summary>
+    public struct Tnum;
+
+    /// <summary><c>struct touch_overlay_segment</c>.</summary>
+    public struct TouchOverlaySegment;
+
+    /// <summary><c>struct touchscreen_properties</c>.</summary>
+    public struct TouchscreenProperties;
+
+    /// <summary><c>struct tp_probes</c>.</summary>
+    public struct TpProbes;
+
+    /// <summary><c>struct tp_transition_snapshot</c>.</summary>
+    public struct TpTransitionSnapshot;
+
+    /// <summary><c>struct tpacket2_hdr</c>.</summary>
+    public struct Tpacket2Hdr;
+
+    /// <summary><c>struct tpacket3_hdr</c>.</summary>
+    public struct Tpacket3Hdr;
+
+    /// <summary><c>struct tpacket_auxdata</c>.</summary>
+    public struct TpacketAuxdata;
+
+    /// <summary><c>union tpacket_bd_header_u</c>.</summary>
+    public struct TpacketBdHeaderU;
+
+    /// <summary><c>struct tpacket_bd_ts</c>.</summary>
+    public struct TpacketBdTs;
+
+    /// <summary><c>struct tpacket_block_desc</c>.</summary>
+    public struct TpacketBlockDesc;
+
+    /// <summary><c>struct tpacket_hdr</c>.</summary>
+    public struct TpacketHdr;
+
+    /// <summary><c>struct tpacket_hdr_v1</c>.</summary>
+    public struct TpacketHdrV1;
+
+    /// <summary><c>struct tpacket_hdr_variant1</c>.</summary>
+    public struct TpacketHdrVariant1;
+
+    /// <summary><c>struct tpacket_kbdq_core</c>.</summary>
+    public struct TpacketKbdqCore;
+
+    /// <summary><c>struct tpacket_req</c>.</summary>
+    public struct TpacketReq;
+
+    /// <summary><c>struct tpacket_req3</c>.</summary>
+    public struct TpacketReq3;
+
+    /// <summary><c>union tpacket_req_u</c>.</summary>
+    public struct TpacketReqU;
+
+    /// <summary><c>struct tpacket_rollover_stats</c>.</summary>
+    public struct TpacketRolloverStats;
+
+    /// <summary><c>struct tpacket_stats</c>.</summary>
+    public struct TpacketStats;
+
+    /// <summary><c>union tpacket_stats_u</c>.</summary>
+    public struct TpacketStatsU;
+
+    /// <summary><c>struct tpacket_stats_v3</c>.</summary>
+    public struct TpacketStatsV3;
+
+    /// <summary><c>struct tpacket_uarg</c>.</summary>
+    public struct TpacketUarg;
+
+    /// <summary><c>union tpacket_uhdr</c>.</summary>
+    public struct TpacketUhdr;
+
+    /// <summary><c>struct tpidr2_context</c>.</summary>
+    public struct Tpidr2Context;
+
+    /// <summary><c>struct tpm_digest</c>.</summary>
+    public struct TpmDigest;
+
+    /// <summary><c>struct trace_array</c>.</summary>
+    public struct TraceArray;
+
+    /// <summary><c>struct trace_array_cpu</c>.</summary>
+    public struct TraceArrayCpu;
+
+    /// <summary><c>struct trace_buffer</c>.</summary>
+    public struct TraceBuffer;
+
+    /// <summary><c>struct trace_buffer_meta</c>.</summary>
+    public struct TraceBufferMeta;
+
+    /// <summary><c>struct trace_buffer_struct</c>.</summary>
+    public struct TraceBufferStruct;
+
+    /// <summary><c>struct trace_entry</c>.</summary>
+    public struct TraceEntry;
+
+    /// <summary><c>struct trace_eprobe</c>.</summary>
+    public struct TraceEprobe;
+
+    /// <summary><c>struct trace_eval_map</c>.</summary>
+    public struct TraceEvalMap;
+
+    /// <summary><c>struct trace_event</c>.</summary>
+    public struct TraceEvent;
+
+    /// <summary><c>struct trace_event_buffer</c>.</summary>
+    public struct TraceEventBuffer;
+
+    /// <summary><c>struct trace_event_call</c>.</summary>
+    public struct TraceEventCall;
+
+    /// <summary><c>struct trace_event_class</c>.</summary>
+    public struct TraceEventClass;
+
+    /// <summary><c>struct trace_event_data_offsets_9p_client_req</c>.</summary>
+    public struct TraceEventDataOffsets9pClientReq;
+
+    /// <summary><c>struct trace_event_data_offsets_9p_client_res</c>.</summary>
+    public struct TraceEventDataOffsets9pClientRes;
+
+    /// <summary><c>struct trace_event_data_offsets_9p_fid_ref</c>.</summary>
+    public struct TraceEventDataOffsets9pFidRef;
+
+    /// <summary><c>struct trace_event_data_offsets_9p_protocol_dump</c>.</summary>
+    public struct TraceEventDataOffsets9pProtocolDump;
+
+    /// <summary><c>struct trace_event_data_offsets_alarm_class</c>.</summary>
+    public struct TraceEventDataOffsetsAlarmClass;
+
+    /// <summary><c>struct trace_event_data_offsets_alarmtimer_suspend</c>.</summary>
+    public struct TraceEventDataOffsetsAlarmtimerSuspend;
+
+    /// <summary><c>struct trace_event_data_offsets_alloc_vmap_area</c>.</summary>
+    public struct TraceEventDataOffsetsAllocVmapArea;
+
+    /// <summary><c>struct trace_event_data_offsets_balance_dirty_pages</c>.</summary>
+    public struct TraceEventDataOffsetsBalanceDirtyPages;
+
+    /// <summary><c>struct trace_event_data_offsets_bdi_dirty_ratelimit</c>.</summary>
+    public struct TraceEventDataOffsetsBdiDirtyRatelimit;
+
+    /// <summary><c>struct trace_event_data_offsets_blkdev_zone_mgmt</c>.</summary>
+    public struct TraceEventDataOffsetsBlkdevZoneMgmt;
+
+    /// <summary><c>struct trace_event_data_offsets_block_bio</c>.</summary>
+    public struct TraceEventDataOffsetsBlockBio;
+
+    /// <summary><c>struct trace_event_data_offsets_block_bio_complete</c>.</summary>
+    public struct TraceEventDataOffsetsBlockBioComplete;
+
+    /// <summary><c>struct trace_event_data_offsets_block_bio_remap</c>.</summary>
+    public struct TraceEventDataOffsetsBlockBioRemap;
+
+    /// <summary><c>struct trace_event_data_offsets_block_buffer</c>.</summary>
+    public struct TraceEventDataOffsetsBlockBuffer;
+
+    /// <summary><c>struct trace_event_data_offsets_block_plug</c>.</summary>
+    public struct TraceEventDataOffsetsBlockPlug;
+
+    /// <summary><c>struct trace_event_data_offsets_block_rq</c>.</summary>
+    public struct TraceEventDataOffsetsBlockRq;
+
+    /// <summary><c>struct trace_event_data_offsets_block_rq_completion</c>.</summary>
+    public struct TraceEventDataOffsetsBlockRqCompletion;
+
+    /// <summary><c>struct trace_event_data_offsets_block_rq_remap</c>.</summary>
+    public struct TraceEventDataOffsetsBlockRqRemap;
+
+    /// <summary><c>struct trace_event_data_offsets_block_rq_requeue</c>.</summary>
+    public struct TraceEventDataOffsetsBlockRqRequeue;
+
+    /// <summary><c>struct trace_event_data_offsets_block_split</c>.</summary>
+    public struct TraceEventDataOffsetsBlockSplit;
+
+    /// <summary><c>struct trace_event_data_offsets_block_unplug</c>.</summary>
+    public struct TraceEventDataOffsetsBlockUnplug;
+
+    /// <summary><c>struct trace_event_data_offsets_block_zwplug</c>.</summary>
+    public struct TraceEventDataOffsetsBlockZwplug;
+
+    /// <summary><c>struct trace_event_data_offsets_bpf_test_finish</c>.</summary>
+    public struct TraceEventDataOffsetsBpfTestFinish;
+
+    /// <summary><c>struct trace_event_data_offsets_bpf_trace_printk</c>.</summary>
+    public struct TraceEventDataOffsetsBpfTracePrintk;
+
+    /// <summary><c>struct trace_event_data_offsets_bpf_trigger_tp</c>.</summary>
+    public struct TraceEventDataOffsetsBpfTriggerTp;
+
+    /// <summary><c>struct trace_event_data_offsets_bpf_xdp_link_attach_failed</c>.</summary>
+    public struct TraceEventDataOffsetsBpfXdpLinkAttachFailed;
+
+    /// <summary><c>struct trace_event_data_offsets_br_fdb_add</c>.</summary>
+    public struct TraceEventDataOffsetsBrFdbAdd;
+
+    /// <summary><c>struct trace_event_data_offsets_br_fdb_external_learn_add</c>.</summary>
+    public struct TraceEventDataOffsetsBrFdbExternalLearnAdd;
+
+    /// <summary><c>struct trace_event_data_offsets_br_fdb_update</c>.</summary>
+    public struct TraceEventDataOffsetsBrFdbUpdate;
+
+    /// <summary><c>struct trace_event_data_offsets_br_mdb_full</c>.</summary>
+    public struct TraceEventDataOffsetsBrMdbFull;
+
+    /// <summary><c>struct trace_event_data_offsets_cap_capable</c>.</summary>
+    public struct TraceEventDataOffsetsCapCapable;
+
+    /// <summary><c>struct trace_event_data_offsets_cdev_update</c>.</summary>
+    public struct TraceEventDataOffsetsCdevUpdate;
+
+    /// <summary><c>struct trace_event_data_offsets_cgroup</c>.</summary>
+    public struct TraceEventDataOffsetsCgroup;
+
+    /// <summary><c>struct trace_event_data_offsets_cgroup_event</c>.</summary>
+    public struct TraceEventDataOffsetsCgroupEvent;
+
+    /// <summary><c>struct trace_event_data_offsets_cgroup_migrate</c>.</summary>
+    public struct TraceEventDataOffsetsCgroupMigrate;
+
+    /// <summary><c>struct trace_event_data_offsets_cgroup_root</c>.</summary>
+    public struct TraceEventDataOffsetsCgroupRoot;
+
+    /// <summary><c>struct trace_event_data_offsets_cgroup_rstat</c>.</summary>
+    public struct TraceEventDataOffsetsCgroupRstat;
+
+    /// <summary><c>struct trace_event_data_offsets_clk</c>.</summary>
+    public struct TraceEventDataOffsetsClk;
+
+    /// <summary><c>struct trace_event_data_offsets_clk_duty_cycle</c>.</summary>
+    public struct TraceEventDataOffsetsClkDutyCycle;
+
+    /// <summary><c>struct trace_event_data_offsets_clk_parent</c>.</summary>
+    public struct TraceEventDataOffsetsClkParent;
+
+    /// <summary><c>struct trace_event_data_offsets_clk_phase</c>.</summary>
+    public struct TraceEventDataOffsetsClkPhase;
+
+    /// <summary><c>struct trace_event_data_offsets_clk_rate</c>.</summary>
+    public struct TraceEventDataOffsetsClkRate;
+
+    /// <summary><c>struct trace_event_data_offsets_clk_rate_range</c>.</summary>
+    public struct TraceEventDataOffsetsClkRateRange;
+
+    /// <summary><c>struct trace_event_data_offsets_clk_rate_request</c>.</summary>
+    public struct TraceEventDataOffsetsClkRateRequest;
+
+    /// <summary><c>struct trace_event_data_offsets_compact_retry</c>.</summary>
+    public struct TraceEventDataOffsetsCompactRetry;
+
+    /// <summary><c>struct trace_event_data_offsets_console</c>.</summary>
+    public struct TraceEventDataOffsetsConsole;
+
+    /// <summary><c>struct trace_event_data_offsets_consume_skb</c>.</summary>
+    public struct TraceEventDataOffsetsConsumeSkb;
+
+    /// <summary><c>struct trace_event_data_offsets_contention_begin</c>.</summary>
+    public struct TraceEventDataOffsetsContentionBegin;
+
+    /// <summary><c>struct trace_event_data_offsets_contention_end</c>.</summary>
+    public struct TraceEventDataOffsetsContentionEnd;
+
+    /// <summary><c>struct trace_event_data_offsets_context_tracking_user</c>.</summary>
+    public struct TraceEventDataOffsetsContextTrackingUser;
+
+    /// <summary><c>struct trace_event_data_offsets_cpu</c>.</summary>
+    public struct TraceEventDataOffsetsCpu;
+
+    /// <summary><c>struct trace_event_data_offsets_cpu_frequency_limits</c>.</summary>
+    public struct TraceEventDataOffsetsCpuFrequencyLimits;
+
+    /// <summary><c>struct trace_event_data_offsets_cpu_idle_miss</c>.</summary>
+    public struct TraceEventDataOffsetsCpuIdleMiss;
+
+    /// <summary><c>struct trace_event_data_offsets_cpu_latency_qos_request</c>.</summary>
+    public struct TraceEventDataOffsetsCpuLatencyQosRequest;
+
+    /// <summary><c>struct trace_event_data_offsets_cpuhp_enter</c>.</summary>
+    public struct TraceEventDataOffsetsCpuhpEnter;
+
+    /// <summary><c>struct trace_event_data_offsets_cpuhp_exit</c>.</summary>
+    public struct TraceEventDataOffsetsCpuhpExit;
+
+    /// <summary><c>struct trace_event_data_offsets_cpuhp_multi_enter</c>.</summary>
+    public struct TraceEventDataOffsetsCpuhpMultiEnter;
+
+    /// <summary><c>struct trace_event_data_offsets_csd_function</c>.</summary>
+    public struct TraceEventDataOffsetsCsdFunction;
+
+    /// <summary><c>struct trace_event_data_offsets_csd_queue_cpu</c>.</summary>
+    public struct TraceEventDataOffsetsCsdQueueCpu;
+
+    /// <summary><c>struct trace_event_data_offsets_ctime</c>.</summary>
+    public struct TraceEventDataOffsetsCtime;
+
+    /// <summary><c>struct trace_event_data_offsets_ctime_ns_xchg</c>.</summary>
+    public struct TraceEventDataOffsetsCtimeNsXchg;
+
+    /// <summary><c>struct trace_event_data_offsets_dax_pmd_fault_class</c>.</summary>
+    public struct TraceEventDataOffsetsDaxPmdFaultClass;
+
+    /// <summary><c>struct trace_event_data_offsets_dax_pmd_load_hole_class</c>.</summary>
+    public struct TraceEventDataOffsetsDaxPmdLoadHoleClass;
+
+    /// <summary><c>struct trace_event_data_offsets_dax_pte_fault_class</c>.</summary>
+    public struct TraceEventDataOffsetsDaxPteFaultClass;
+
+    /// <summary><c>struct trace_event_data_offsets_dax_writeback_one</c>.</summary>
+    public struct TraceEventDataOffsetsDaxWritebackOne;
+
+    /// <summary><c>struct trace_event_data_offsets_dax_writeback_range_class</c>.</summary>
+    public struct TraceEventDataOffsetsDaxWritebackRangeClass;
+
+    /// <summary><c>struct trace_event_data_offsets_dev_pm_qos_request</c>.</summary>
+    public struct TraceEventDataOffsetsDevPmQosRequest;
+
+    /// <summary><c>struct trace_event_data_offsets_devres</c>.</summary>
+    public struct TraceEventDataOffsetsDevres;
+
+    /// <summary><c>struct trace_event_data_offsets_dma_alloc_class</c>.</summary>
+    public struct TraceEventDataOffsetsDmaAllocClass;
+
+    /// <summary><c>struct trace_event_data_offsets_dma_alloc_sgt</c>.</summary>
+    public struct TraceEventDataOffsetsDmaAllocSgt;
+
+    /// <summary><c>struct trace_event_data_offsets_dma_free_class</c>.</summary>
+    public struct TraceEventDataOffsetsDmaFreeClass;
+
+    /// <summary><c>struct trace_event_data_offsets_dma_free_sgt</c>.</summary>
+    public struct TraceEventDataOffsetsDmaFreeSgt;
+
+    /// <summary><c>struct trace_event_data_offsets_dma_map</c>.</summary>
+    public struct TraceEventDataOffsetsDmaMap;
+
+    /// <summary><c>struct trace_event_data_offsets_dma_map_sg</c>.</summary>
+    public struct TraceEventDataOffsetsDmaMapSg;
+
+    /// <summary><c>struct trace_event_data_offsets_dma_map_sg_err</c>.</summary>
+    public struct TraceEventDataOffsetsDmaMapSgErr;
+
+    /// <summary><c>struct trace_event_data_offsets_dma_sync_sg</c>.</summary>
+    public struct TraceEventDataOffsetsDmaSyncSg;
+
+    /// <summary><c>struct trace_event_data_offsets_dma_sync_single</c>.</summary>
+    public struct TraceEventDataOffsetsDmaSyncSingle;
+
+    /// <summary><c>struct trace_event_data_offsets_dma_unmap</c>.</summary>
+    public struct TraceEventDataOffsetsDmaUnmap;
+
+    /// <summary><c>struct trace_event_data_offsets_dma_unmap_sg</c>.</summary>
+    public struct TraceEventDataOffsetsDmaUnmapSg;
+
+    /// <summary><c>struct trace_event_data_offsets_dql_stall_detected</c>.</summary>
+    public struct TraceEventDataOffsetsDqlStallDetected;
+
+    /// <summary><c>struct trace_event_data_offsets_erofs_fill_inode</c>.</summary>
+    public struct TraceEventDataOffsetsErofsFillInode;
+
+    /// <summary><c>struct trace_event_data_offsets_erofs_lookup</c>.</summary>
+    public struct TraceEventDataOffsetsErofsLookup;
+
+    /// <summary><c>struct trace_event_data_offsets_erofs_map_blocks_enter</c>.</summary>
+    public struct TraceEventDataOffsetsErofsMapBlocksEnter;
+
+    /// <summary><c>struct trace_event_data_offsets_erofs_map_blocks_exit</c>.</summary>
+    public struct TraceEventDataOffsetsErofsMapBlocksExit;
+
+    /// <summary><c>struct trace_event_data_offsets_erofs_read_folio</c>.</summary>
+    public struct TraceEventDataOffsetsErofsReadFolio;
+
+    /// <summary><c>struct trace_event_data_offsets_erofs_readahead</c>.</summary>
+    public struct TraceEventDataOffsetsErofsReadahead;
+
+    /// <summary><c>struct trace_event_data_offsets_error_report_template</c>.</summary>
+    public struct TraceEventDataOffsetsErrorReportTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_exit_mmap</c>.</summary>
+    public struct TraceEventDataOffsetsExitMmap;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__bitmap_load</c>.</summary>
+    public struct TraceEventDataOffsetsExt4BitmapLoad;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__es_extent</c>.</summary>
+    public struct TraceEventDataOffsetsExt4EsExtent;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__es_shrink_enter</c>.</summary>
+    public struct TraceEventDataOffsetsExt4EsShrinkEnter;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__fallocate_mode</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FallocateMode;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__folio_op</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FolioOp;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__map_blocks_enter</c>.</summary>
+    public struct TraceEventDataOffsetsExt4MapBlocksEnter;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__map_blocks_exit</c>.</summary>
+    public struct TraceEventDataOffsetsExt4MapBlocksExit;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__mb_new_pa</c>.</summary>
+    public struct TraceEventDataOffsetsExt4MbNewPa;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__mballoc</c>.</summary>
+    public struct TraceEventDataOffsetsExt4Mballoc;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__trim</c>.</summary>
+    public struct TraceEventDataOffsetsExt4Trim;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__truncate</c>.</summary>
+    public struct TraceEventDataOffsetsExt4Truncate;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__write_begin</c>.</summary>
+    public struct TraceEventDataOffsetsExt4WriteBegin;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4__write_end</c>.</summary>
+    public struct TraceEventDataOffsetsExt4WriteEnd;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_alloc_da_blocks</c>.</summary>
+    public struct TraceEventDataOffsetsExt4AllocDaBlocks;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_allocate_blocks</c>.</summary>
+    public struct TraceEventDataOffsetsExt4AllocateBlocks;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_allocate_inode</c>.</summary>
+    public struct TraceEventDataOffsetsExt4AllocateInode;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_begin_ordered_truncate</c>.</summary>
+    public struct TraceEventDataOffsetsExt4BeginOrderedTruncate;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_collapse_range</c>.</summary>
+    public struct TraceEventDataOffsetsExt4CollapseRange;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_da_release_space</c>.</summary>
+    public struct TraceEventDataOffsetsExt4DaReleaseSpace;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_da_reserve_space</c>.</summary>
+    public struct TraceEventDataOffsetsExt4DaReserveSpace;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_da_update_reserve_space</c>.</summary>
+    public struct TraceEventDataOffsetsExt4DaUpdateReserveSpace;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_da_write_folios_end</c>.</summary>
+    public struct TraceEventDataOffsetsExt4DaWriteFoliosEnd;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_da_write_folios_start</c>.</summary>
+    public struct TraceEventDataOffsetsExt4DaWriteFoliosStart;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_da_write_pages_extent</c>.</summary>
+    public struct TraceEventDataOffsetsExt4DaWritePagesExtent;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_discard_blocks</c>.</summary>
+    public struct TraceEventDataOffsetsExt4DiscardBlocks;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_discard_preallocations</c>.</summary>
+    public struct TraceEventDataOffsetsExt4DiscardPreallocations;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_drop_inode</c>.</summary>
+    public struct TraceEventDataOffsetsExt4DropInode;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_error</c>.</summary>
+    public struct TraceEventDataOffsetsExt4Error;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_es_find_extent_range_enter</c>.</summary>
+    public struct TraceEventDataOffsetsExt4EsFindExtentRangeEnter;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_es_find_extent_range_exit</c>.</summary>
+    public struct TraceEventDataOffsetsExt4EsFindExtentRangeExit;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_es_insert_delayed_extent</c>.</summary>
+    public struct TraceEventDataOffsetsExt4EsInsertDelayedExtent;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_es_lookup_extent_enter</c>.</summary>
+    public struct TraceEventDataOffsetsExt4EsLookupExtentEnter;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_es_lookup_extent_exit</c>.</summary>
+    public struct TraceEventDataOffsetsExt4EsLookupExtentExit;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_es_remove_extent</c>.</summary>
+    public struct TraceEventDataOffsetsExt4EsRemoveExtent;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_es_shrink</c>.</summary>
+    public struct TraceEventDataOffsetsExt4EsShrink;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_es_shrink_scan_exit</c>.</summary>
+    public struct TraceEventDataOffsetsExt4EsShrinkScanExit;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_evict_inode</c>.</summary>
+    public struct TraceEventDataOffsetsExt4EvictInode;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_ext_convert_to_initialized_enter</c>.</summary>
+    public struct TraceEventDataOffsetsExt4ExtConvertToInitializedEnter;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_ext_convert_to_initialized_fastpath</c>.</summary>
+    public struct TraceEventDataOffsetsExt4ExtConvertToInitializedFastpath;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_ext_handle_unwritten_extents</c>.</summary>
+    public struct TraceEventDataOffsetsExt4ExtHandleUnwrittenExtents;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_ext_load_extent</c>.</summary>
+    public struct TraceEventDataOffsetsExt4ExtLoadExtent;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_ext_remove_space</c>.</summary>
+    public struct TraceEventDataOffsetsExt4ExtRemoveSpace;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_ext_remove_space_done</c>.</summary>
+    public struct TraceEventDataOffsetsExt4ExtRemoveSpaceDone;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_ext_rm_idx</c>.</summary>
+    public struct TraceEventDataOffsetsExt4ExtRmIdx;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_ext_rm_leaf</c>.</summary>
+    public struct TraceEventDataOffsetsExt4ExtRmLeaf;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_ext_show_extent</c>.</summary>
+    public struct TraceEventDataOffsetsExt4ExtShowExtent;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_fallocate_exit</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FallocateExit;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_fc_cleanup</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FcCleanup;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_fc_commit_start</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FcCommitStart;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_fc_commit_stop</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FcCommitStop;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_fc_replay</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FcReplay;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_fc_replay_scan</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FcReplayScan;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_fc_stats</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FcStats;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_fc_track_dentry</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FcTrackDentry;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_fc_track_inode</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FcTrackInode;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_fc_track_range</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FcTrackRange;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_forget</c>.</summary>
+    public struct TraceEventDataOffsetsExt4Forget;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_free_blocks</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FreeBlocks;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_free_inode</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FreeInode;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_fsmap_class</c>.</summary>
+    public struct TraceEventDataOffsetsExt4FsmapClass;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_get_implied_cluster_alloc_exit</c>.</summary>
+    public struct TraceEventDataOffsetsExt4GetImpliedClusterAllocExit;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_getfsmap_class</c>.</summary>
+    public struct TraceEventDataOffsetsExt4GetfsmapClass;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_insert_range</c>.</summary>
+    public struct TraceEventDataOffsetsExt4InsertRange;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_invalidate_folio_op</c>.</summary>
+    public struct TraceEventDataOffsetsExt4InvalidateFolioOp;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_journal_start_inode</c>.</summary>
+    public struct TraceEventDataOffsetsExt4JournalStartInode;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_journal_start_reserved</c>.</summary>
+    public struct TraceEventDataOffsetsExt4JournalStartReserved;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_journal_start_sb</c>.</summary>
+    public struct TraceEventDataOffsetsExt4JournalStartSb;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_lazy_itable_init</c>.</summary>
+    public struct TraceEventDataOffsetsExt4LazyItableInit;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_load_inode</c>.</summary>
+    public struct TraceEventDataOffsetsExt4LoadInode;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_mark_inode_dirty</c>.</summary>
+    public struct TraceEventDataOffsetsExt4MarkInodeDirty;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_mb_discard_preallocations</c>.</summary>
+    public struct TraceEventDataOffsetsExt4MbDiscardPreallocations;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_mb_release_group_pa</c>.</summary>
+    public struct TraceEventDataOffsetsExt4MbReleaseGroupPa;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_mb_release_inode_pa</c>.</summary>
+    public struct TraceEventDataOffsetsExt4MbReleaseInodePa;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_mballoc_alloc</c>.</summary>
+    public struct TraceEventDataOffsetsExt4MballocAlloc;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_mballoc_prealloc</c>.</summary>
+    public struct TraceEventDataOffsetsExt4MballocPrealloc;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_nfs_commit_metadata</c>.</summary>
+    public struct TraceEventDataOffsetsExt4NfsCommitMetadata;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_other_inode_update_time</c>.</summary>
+    public struct TraceEventDataOffsetsExt4OtherInodeUpdateTime;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_prefetch_bitmaps</c>.</summary>
+    public struct TraceEventDataOffsetsExt4PrefetchBitmaps;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_read_block_bitmap_load</c>.</summary>
+    public struct TraceEventDataOffsetsExt4ReadBlockBitmapLoad;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_remove_blocks</c>.</summary>
+    public struct TraceEventDataOffsetsExt4RemoveBlocks;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_request_blocks</c>.</summary>
+    public struct TraceEventDataOffsetsExt4RequestBlocks;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_request_inode</c>.</summary>
+    public struct TraceEventDataOffsetsExt4RequestInode;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_shutdown</c>.</summary>
+    public struct TraceEventDataOffsetsExt4Shutdown;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_sync_file_enter</c>.</summary>
+    public struct TraceEventDataOffsetsExt4SyncFileEnter;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_sync_file_exit</c>.</summary>
+    public struct TraceEventDataOffsetsExt4SyncFileExit;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_sync_fs</c>.</summary>
+    public struct TraceEventDataOffsetsExt4SyncFs;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_unlink_enter</c>.</summary>
+    public struct TraceEventDataOffsetsExt4UnlinkEnter;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_unlink_exit</c>.</summary>
+    public struct TraceEventDataOffsetsExt4UnlinkExit;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_update_sb</c>.</summary>
+    public struct TraceEventDataOffsetsExt4UpdateSb;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_writepages</c>.</summary>
+    public struct TraceEventDataOffsetsExt4Writepages;
+
+    /// <summary><c>struct trace_event_data_offsets_ext4_writepages_result</c>.</summary>
+    public struct TraceEventDataOffsetsExt4WritepagesResult;
+
+    /// <summary><c>struct trace_event_data_offsets_fdb_delete</c>.</summary>
+    public struct TraceEventDataOffsetsFdbDelete;
+
+    /// <summary><c>struct trace_event_data_offsets_fib6_table_lookup</c>.</summary>
+    public struct TraceEventDataOffsetsFib6TableLookup;
+
+    /// <summary><c>struct trace_event_data_offsets_fib_table_lookup</c>.</summary>
+    public struct TraceEventDataOffsetsFibTableLookup;
+
+    /// <summary><c>struct trace_event_data_offsets_file_check_and_advance_wb_err</c>.</summary>
+    public struct TraceEventDataOffsetsFileCheckAndAdvanceWbErr;
+
+    /// <summary><c>struct trace_event_data_offsets_filelock_lease</c>.</summary>
+    public struct TraceEventDataOffsetsFilelockLease;
+
+    /// <summary><c>struct trace_event_data_offsets_filelock_lock</c>.</summary>
+    public struct TraceEventDataOffsetsFilelockLock;
+
+    /// <summary><c>struct trace_event_data_offsets_filemap_set_wb_err</c>.</summary>
+    public struct TraceEventDataOffsetsFilemapSetWbErr;
+
+    /// <summary><c>struct trace_event_data_offsets_fill_mg_cmtime</c>.</summary>
+    public struct TraceEventDataOffsetsFillMgCmtime;
+
+    /// <summary><c>struct trace_event_data_offsets_finish_task_reaping</c>.</summary>
+    public struct TraceEventDataOffsetsFinishTaskReaping;
+
+    /// <summary><c>struct trace_event_data_offsets_flush_foreign</c>.</summary>
+    public struct TraceEventDataOffsetsFlushForeign;
+
+    /// <summary><c>struct trace_event_data_offsets_free_vmap_area_noflush</c>.</summary>
+    public struct TraceEventDataOffsetsFreeVmapAreaNoflush;
+
+    /// <summary><c>struct trace_event_data_offsets_fuse_request_end</c>.</summary>
+    public struct TraceEventDataOffsetsFuseRequestEnd;
+
+    /// <summary><c>struct trace_event_data_offsets_fuse_request_send</c>.</summary>
+    public struct TraceEventDataOffsetsFuseRequestSend;
+
+    /// <summary><c>struct trace_event_data_offsets_generic_add_lease</c>.</summary>
+    public struct TraceEventDataOffsetsGenericAddLease;
+
+    /// <summary><c>struct trace_event_data_offsets_global_dirty_state</c>.</summary>
+    public struct TraceEventDataOffsetsGlobalDirtyState;
+
+    /// <summary><c>struct trace_event_data_offsets_guest_halt_poll_ns</c>.</summary>
+    public struct TraceEventDataOffsetsGuestHaltPollNs;
+
+    /// <summary><c>struct trace_event_data_offsets_hrtimer_class</c>.</summary>
+    public struct TraceEventDataOffsetsHrtimerClass;
+
+    /// <summary><c>struct trace_event_data_offsets_hrtimer_expire_entry</c>.</summary>
+    public struct TraceEventDataOffsetsHrtimerExpireEntry;
+
+    /// <summary><c>struct trace_event_data_offsets_hrtimer_setup</c>.</summary>
+    public struct TraceEventDataOffsetsHrtimerSetup;
+
+    /// <summary><c>struct trace_event_data_offsets_hrtimer_start</c>.</summary>
+    public struct TraceEventDataOffsetsHrtimerStart;
+
+    /// <summary><c>struct trace_event_data_offsets_hugetlbfs__inode</c>.</summary>
+    public struct TraceEventDataOffsetsHugetlbfsInode;
+
+    /// <summary><c>struct trace_event_data_offsets_hugetlbfs_alloc_inode</c>.</summary>
+    public struct TraceEventDataOffsetsHugetlbfsAllocInode;
+
+    /// <summary><c>struct trace_event_data_offsets_hugetlbfs_fallocate</c>.</summary>
+    public struct TraceEventDataOffsetsHugetlbfsFallocate;
+
+    /// <summary><c>struct trace_event_data_offsets_hugetlbfs_setattr</c>.</summary>
+    public struct TraceEventDataOffsetsHugetlbfsSetattr;
+
+    /// <summary><c>struct trace_event_data_offsets_hw_pressure_update</c>.</summary>
+    public struct TraceEventDataOffsetsHwPressureUpdate;
+
+    /// <summary><c>struct trace_event_data_offsets_icmp_send</c>.</summary>
+    public struct TraceEventDataOffsetsIcmpSend;
+
+    /// <summary><c>struct trace_event_data_offsets_inet_sk_error_report</c>.</summary>
+    public struct TraceEventDataOffsetsInetSkErrorReport;
+
+    /// <summary><c>struct trace_event_data_offsets_inet_sock_set_state</c>.</summary>
+    public struct TraceEventDataOffsetsInetSockSetState;
+
+    /// <summary><c>struct trace_event_data_offsets_initcall_finish</c>.</summary>
+    public struct TraceEventDataOffsetsInitcallFinish;
+
+    /// <summary><c>struct trace_event_data_offsets_initcall_level</c>.</summary>
+    public struct TraceEventDataOffsetsInitcallLevel;
+
+    /// <summary><c>struct trace_event_data_offsets_initcall_start</c>.</summary>
+    public struct TraceEventDataOffsetsInitcallStart;
+
+    /// <summary><c>struct trace_event_data_offsets_inode_foreign_history</c>.</summary>
+    public struct TraceEventDataOffsetsInodeForeignHistory;
+
+    /// <summary><c>struct trace_event_data_offsets_inode_switch_wbs</c>.</summary>
+    public struct TraceEventDataOffsetsInodeSwitchWbs;
+
+    /// <summary><c>struct trace_event_data_offsets_inode_switch_wbs_queue</c>.</summary>
+    public struct TraceEventDataOffsetsInodeSwitchWbsQueue;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_complete</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringComplete;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_cqe_overflow</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringCqeOverflow;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_cqring_wait</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringCqringWait;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_create</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringCreate;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_defer</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringDefer;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_fail_link</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringFailLink;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_file_get</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringFileGet;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_link</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringLink;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_local_work_run</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringLocalWorkRun;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_poll_arm</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringPollArm;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_queue_async_work</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringQueueAsyncWork;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_register</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringRegister;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_req_failed</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringReqFailed;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_short_write</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringShortWrite;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_submit_req</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringSubmitReq;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_task_add</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringTaskAdd;
+
+    /// <summary><c>struct trace_event_data_offsets_io_uring_task_work_run</c>.</summary>
+    public struct TraceEventDataOffsetsIoUringTaskWorkRun;
+
+    /// <summary><c>struct trace_event_data_offsets_iomap_add_to_ioend</c>.</summary>
+    public struct TraceEventDataOffsetsIomapAddToIoend;
+
+    /// <summary><c>struct trace_event_data_offsets_iomap_class</c>.</summary>
+    public struct TraceEventDataOffsetsIomapClass;
+
+    /// <summary><c>struct trace_event_data_offsets_iomap_dio_complete</c>.</summary>
+    public struct TraceEventDataOffsetsIomapDioComplete;
+
+    /// <summary><c>struct trace_event_data_offsets_iomap_dio_rw_begin</c>.</summary>
+    public struct TraceEventDataOffsetsIomapDioRwBegin;
+
+    /// <summary><c>struct trace_event_data_offsets_iomap_iter</c>.</summary>
+    public struct TraceEventDataOffsetsIomapIter;
+
+    /// <summary><c>struct trace_event_data_offsets_iomap_range_class</c>.</summary>
+    public struct TraceEventDataOffsetsIomapRangeClass;
+
+    /// <summary><c>struct trace_event_data_offsets_iomap_readpage_class</c>.</summary>
+    public struct TraceEventDataOffsetsIomapReadpageClass;
+
+    /// <summary><c>struct trace_event_data_offsets_iommu_device_event</c>.</summary>
+    public struct TraceEventDataOffsetsIommuDeviceEvent;
+
+    /// <summary><c>struct trace_event_data_offsets_iommu_error</c>.</summary>
+    public struct TraceEventDataOffsetsIommuError;
+
+    /// <summary><c>struct trace_event_data_offsets_iommu_group_event</c>.</summary>
+    public struct TraceEventDataOffsetsIommuGroupEvent;
+
+    /// <summary><c>struct trace_event_data_offsets_ipi_handler</c>.</summary>
+    public struct TraceEventDataOffsetsIpiHandler;
+
+    /// <summary><c>struct trace_event_data_offsets_ipi_raise</c>.</summary>
+    public struct TraceEventDataOffsetsIpiRaise;
+
+    /// <summary><c>struct trace_event_data_offsets_ipi_send_cpu</c>.</summary>
+    public struct TraceEventDataOffsetsIpiSendCpu;
+
+    /// <summary><c>struct trace_event_data_offsets_ipi_send_cpumask</c>.</summary>
+    public struct TraceEventDataOffsetsIpiSendCpumask;
+
+    /// <summary><c>struct trace_event_data_offsets_irq_handler_entry</c>.</summary>
+    public struct TraceEventDataOffsetsIrqHandlerEntry;
+
+    /// <summary><c>struct trace_event_data_offsets_irq_handler_exit</c>.</summary>
+    public struct TraceEventDataOffsetsIrqHandlerExit;
+
+    /// <summary><c>struct trace_event_data_offsets_itimer_expire</c>.</summary>
+    public struct TraceEventDataOffsetsItimerExpire;
+
+    /// <summary><c>struct trace_event_data_offsets_itimer_state</c>.</summary>
+    public struct TraceEventDataOffsetsItimerState;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_checkpoint</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2Checkpoint;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_checkpoint_stats</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2CheckpointStats;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_commit</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2Commit;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_end_commit</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2EndCommit;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_handle_extend</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2HandleExtend;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_handle_start_class</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2HandleStartClass;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_handle_stats</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2HandleStats;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_journal_shrink</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2JournalShrink;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_lock_buffer_stall</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2LockBufferStall;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_run_stats</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2RunStats;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_shrink_checkpoint_list</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2ShrinkCheckpointList;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_shrink_scan_exit</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2ShrinkScanExit;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_submit_inode_data</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2SubmitInodeData;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_update_log_tail</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2UpdateLogTail;
+
+    /// <summary><c>struct trace_event_data_offsets_jbd2_write_superblock</c>.</summary>
+    public struct TraceEventDataOffsetsJbd2WriteSuperblock;
+
+    /// <summary><c>struct trace_event_data_offsets_kcompactd_wake_template</c>.</summary>
+    public struct TraceEventDataOffsetsKcompactdWakeTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_kfree</c>.</summary>
+    public struct TraceEventDataOffsetsKfree;
+
+    /// <summary><c>struct trace_event_data_offsets_kfree_skb</c>.</summary>
+    public struct TraceEventDataOffsetsKfreeSkb;
+
+    /// <summary><c>struct trace_event_data_offsets_kmalloc</c>.</summary>
+    public struct TraceEventDataOffsetsKmalloc;
+
+    /// <summary><c>struct trace_event_data_offsets_kmem_cache_alloc</c>.</summary>
+    public struct TraceEventDataOffsetsKmemCacheAlloc;
+
+    /// <summary><c>struct trace_event_data_offsets_kmem_cache_free</c>.</summary>
+    public struct TraceEventDataOffsetsKmemCacheFree;
+
+    /// <summary><c>struct trace_event_data_offsets_leases_conflict</c>.</summary>
+    public struct TraceEventDataOffsetsLeasesConflict;
+
+    /// <summary><c>struct trace_event_data_offsets_locks_get_lock_context</c>.</summary>
+    public struct TraceEventDataOffsetsLocksGetLockContext;
+
+    /// <summary><c>struct trace_event_data_offsets_ma_op</c>.</summary>
+    public struct TraceEventDataOffsetsMaOp;
+
+    /// <summary><c>struct trace_event_data_offsets_ma_read</c>.</summary>
+    public struct TraceEventDataOffsetsMaRead;
+
+    /// <summary><c>struct trace_event_data_offsets_ma_write</c>.</summary>
+    public struct TraceEventDataOffsetsMaWrite;
+
+    /// <summary><c>struct trace_event_data_offsets_map</c>.</summary>
+    public struct TraceEventDataOffsetsMap;
+
+    /// <summary><c>struct trace_event_data_offsets_mark_victim</c>.</summary>
+    public struct TraceEventDataOffsetsMarkVictim;
+
+    /// <summary><c>struct trace_event_data_offsets_mem_connect</c>.</summary>
+    public struct TraceEventDataOffsetsMemConnect;
+
+    /// <summary><c>struct trace_event_data_offsets_mem_disconnect</c>.</summary>
+    public struct TraceEventDataOffsetsMemDisconnect;
+
+    /// <summary><c>struct trace_event_data_offsets_memcg_flush_stats</c>.</summary>
+    public struct TraceEventDataOffsetsMemcgFlushStats;
+
+    /// <summary><c>struct trace_event_data_offsets_memcg_rstat_events</c>.</summary>
+    public struct TraceEventDataOffsetsMemcgRstatEvents;
+
+    /// <summary><c>struct trace_event_data_offsets_memcg_rstat_stats</c>.</summary>
+    public struct TraceEventDataOffsetsMemcgRstatStats;
+
+    /// <summary><c>struct trace_event_data_offsets_migration_pte</c>.</summary>
+    public struct TraceEventDataOffsetsMigrationPte;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_calculate_totalreserve_pages</c>.</summary>
+    public struct TraceEventDataOffsetsMmCalculateTotalreservePages;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_compaction_begin</c>.</summary>
+    public struct TraceEventDataOffsetsMmCompactionBegin;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_compaction_defer_template</c>.</summary>
+    public struct TraceEventDataOffsetsMmCompactionDeferTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_compaction_end</c>.</summary>
+    public struct TraceEventDataOffsetsMmCompactionEnd;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_compaction_isolate_template</c>.</summary>
+    public struct TraceEventDataOffsetsMmCompactionIsolateTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_compaction_kcompactd_sleep</c>.</summary>
+    public struct TraceEventDataOffsetsMmCompactionKcompactdSleep;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_compaction_migratepages</c>.</summary>
+    public struct TraceEventDataOffsetsMmCompactionMigratepages;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_compaction_suitable_template</c>.</summary>
+    public struct TraceEventDataOffsetsMmCompactionSuitableTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_compaction_try_to_compact_pages</c>.</summary>
+    public struct TraceEventDataOffsetsMmCompactionTryToCompactPages;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_filemap_fault</c>.</summary>
+    public struct TraceEventDataOffsetsMmFilemapFault;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_filemap_op_page_cache</c>.</summary>
+    public struct TraceEventDataOffsetsMmFilemapOpPageCache;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_filemap_op_page_cache_range</c>.</summary>
+    public struct TraceEventDataOffsetsMmFilemapOpPageCacheRange;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_lru_activate</c>.</summary>
+    public struct TraceEventDataOffsetsMmLruActivate;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_lru_insertion</c>.</summary>
+    public struct TraceEventDataOffsetsMmLruInsertion;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_migrate_pages</c>.</summary>
+    public struct TraceEventDataOffsetsMmMigratePages;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_migrate_pages_start</c>.</summary>
+    public struct TraceEventDataOffsetsMmMigratePagesStart;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_page</c>.</summary>
+    public struct TraceEventDataOffsetsMmPage;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_page_alloc</c>.</summary>
+    public struct TraceEventDataOffsetsMmPageAlloc;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_page_alloc_extfrag</c>.</summary>
+    public struct TraceEventDataOffsetsMmPageAllocExtfrag;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_page_free</c>.</summary>
+    public struct TraceEventDataOffsetsMmPageFree;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_page_free_batched</c>.</summary>
+    public struct TraceEventDataOffsetsMmPageFreeBatched;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_page_pcpu_drain</c>.</summary>
+    public struct TraceEventDataOffsetsMmPagePcpuDrain;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_setup_per_zone_lowmem_reserve</c>.</summary>
+    public struct TraceEventDataOffsetsMmSetupPerZoneLowmemReserve;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_setup_per_zone_wmarks</c>.</summary>
+    public struct TraceEventDataOffsetsMmSetupPerZoneWmarks;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_shrink_slab_end</c>.</summary>
+    public struct TraceEventDataOffsetsMmShrinkSlabEnd;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_shrink_slab_start</c>.</summary>
+    public struct TraceEventDataOffsetsMmShrinkSlabStart;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_direct_reclaim_begin_template</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanDirectReclaimBeginTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_direct_reclaim_end_template</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanDirectReclaimEndTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_kswapd_sleep</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanKswapdSleep;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_kswapd_wake</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanKswapdWake;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_lru_isolate</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanLruIsolate;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_lru_shrink_active</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanLruShrinkActive;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_lru_shrink_inactive</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanLruShrinkInactive;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_node_reclaim_begin</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanNodeReclaimBegin;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_reclaim_pages</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanReclaimPages;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_throttled</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanThrottled;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_wakeup_kswapd</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanWakeupKswapd;
+
+    /// <summary><c>struct trace_event_data_offsets_mm_vmscan_write_folio</c>.</summary>
+    public struct TraceEventDataOffsetsMmVmscanWriteFolio;
+
+    /// <summary><c>struct trace_event_data_offsets_mmap_lock</c>.</summary>
+    public struct TraceEventDataOffsetsMmapLock;
+
+    /// <summary><c>struct trace_event_data_offsets_mmap_lock_acquire_returned</c>.</summary>
+    public struct TraceEventDataOffsetsMmapLockAcquireReturned;
+
+    /// <summary><c>struct trace_event_data_offsets_napi_poll</c>.</summary>
+    public struct TraceEventDataOffsetsNapiPoll;
+
+    /// <summary><c>struct trace_event_data_offsets_neigh__update</c>.</summary>
+    public struct TraceEventDataOffsetsNeighUpdateClass;
+
+    /// <summary><c>struct trace_event_data_offsets_neigh_create</c>.</summary>
+    public struct TraceEventDataOffsetsNeighCreate;
+
+    /// <summary><c>struct trace_event_data_offsets_neigh_update</c>.</summary>
+    public struct TraceEventDataOffsetsNeighUpdate;
+
+    /// <summary><c>struct trace_event_data_offsets_net_dev_rx_exit_template</c>.</summary>
+    public struct TraceEventDataOffsetsNetDevRxExitTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_net_dev_rx_verbose_template</c>.</summary>
+    public struct TraceEventDataOffsetsNetDevRxVerboseTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_net_dev_start_xmit</c>.</summary>
+    public struct TraceEventDataOffsetsNetDevStartXmit;
+
+    /// <summary><c>struct trace_event_data_offsets_net_dev_template</c>.</summary>
+    public struct TraceEventDataOffsetsNetDevTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_net_dev_xmit</c>.</summary>
+    public struct TraceEventDataOffsetsNetDevXmit;
+
+    /// <summary><c>struct trace_event_data_offsets_net_dev_xmit_timeout</c>.</summary>
+    public struct TraceEventDataOffsetsNetDevXmitTimeout;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_collect</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsCollect;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_collect_folio</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsCollectFolio;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_collect_gap</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsCollectGap;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_collect_sreq</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsCollectSreq;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_collect_state</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsCollectState;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_collect_stream</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsCollectStream;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_copy2cache</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsCopy2cache;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_failure</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsFailure;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_folio</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsFolio;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_folioq</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsFolioq;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_read</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsRead;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_rreq</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsRreq;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_rreq_ref</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsRreqRef;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_sreq</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsSreq;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_sreq_ref</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsSreqRef;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_write</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsWrite;
+
+    /// <summary><c>struct trace_event_data_offsets_netfs_write_iter</c>.</summary>
+    public struct TraceEventDataOffsetsNetfsWriteIter;
+
+    /// <summary><c>struct trace_event_data_offsets_netlink_extack</c>.</summary>
+    public struct TraceEventDataOffsetsNetlinkExtack;
+
+    /// <summary><c>struct trace_event_data_offsets_notifier_info</c>.</summary>
+    public struct TraceEventDataOffsetsNotifierInfo;
+
+    /// <summary><c>struct trace_event_data_offsets_oom_score_adj_update</c>.</summary>
+    public struct TraceEventDataOffsetsOomScoreAdjUpdate;
+
+    /// <summary><c>struct trace_event_data_offsets_page_cache_ra_op</c>.</summary>
+    public struct TraceEventDataOffsetsPageCacheRaOp;
+
+    /// <summary><c>struct trace_event_data_offsets_page_cache_ra_order</c>.</summary>
+    public struct TraceEventDataOffsetsPageCacheRaOrder;
+
+    /// <summary><c>struct trace_event_data_offsets_page_cache_ra_unbounded</c>.</summary>
+    public struct TraceEventDataOffsetsPageCacheRaUnbounded;
+
+    /// <summary><c>struct trace_event_data_offsets_page_pool_release</c>.</summary>
+    public struct TraceEventDataOffsetsPagePoolRelease;
+
+    /// <summary><c>struct trace_event_data_offsets_page_pool_state_hold</c>.</summary>
+    public struct TraceEventDataOffsetsPagePoolStateHold;
+
+    /// <summary><c>struct trace_event_data_offsets_page_pool_state_release</c>.</summary>
+    public struct TraceEventDataOffsetsPagePoolStateRelease;
+
+    /// <summary><c>struct trace_event_data_offsets_page_pool_update_nid</c>.</summary>
+    public struct TraceEventDataOffsetsPagePoolUpdateNid;
+
+    /// <summary><c>struct trace_event_data_offsets_percpu_alloc_percpu</c>.</summary>
+    public struct TraceEventDataOffsetsPercpuAllocPercpu;
+
+    /// <summary><c>struct trace_event_data_offsets_percpu_alloc_percpu_fail</c>.</summary>
+    public struct TraceEventDataOffsetsPercpuAllocPercpuFail;
+
+    /// <summary><c>struct trace_event_data_offsets_percpu_create_chunk</c>.</summary>
+    public struct TraceEventDataOffsetsPercpuCreateChunk;
+
+    /// <summary><c>struct trace_event_data_offsets_percpu_destroy_chunk</c>.</summary>
+    public struct TraceEventDataOffsetsPercpuDestroyChunk;
+
+    /// <summary><c>struct trace_event_data_offsets_percpu_free_percpu</c>.</summary>
+    public struct TraceEventDataOffsetsPercpuFreePercpu;
+
+    /// <summary><c>struct trace_event_data_offsets_pm_qos_update</c>.</summary>
+    public struct TraceEventDataOffsetsPmQosUpdate;
+
+    /// <summary><c>struct trace_event_data_offsets_pstate_sample</c>.</summary>
+    public struct TraceEventDataOffsetsPstateSample;
+
+    /// <summary><c>struct trace_event_data_offsets_purge_vmap_area_lazy</c>.</summary>
+    public struct TraceEventDataOffsetsPurgeVmapAreaLazy;
+
+    /// <summary><c>struct trace_event_data_offsets_qdisc_create</c>.</summary>
+    public struct TraceEventDataOffsetsQdiscCreate;
+
+    /// <summary><c>struct trace_event_data_offsets_qdisc_dequeue</c>.</summary>
+    public struct TraceEventDataOffsetsQdiscDequeue;
+
+    /// <summary><c>struct trace_event_data_offsets_qdisc_destroy</c>.</summary>
+    public struct TraceEventDataOffsetsQdiscDestroy;
+
+    /// <summary><c>struct trace_event_data_offsets_qdisc_enqueue</c>.</summary>
+    public struct TraceEventDataOffsetsQdiscEnqueue;
+
+    /// <summary><c>struct trace_event_data_offsets_qdisc_reset</c>.</summary>
+    public struct TraceEventDataOffsetsQdiscReset;
+
+    /// <summary><c>struct trace_event_data_offsets_rcu_stall_warning</c>.</summary>
+    public struct TraceEventDataOffsetsRcuStallWarning;
+
+    /// <summary><c>struct trace_event_data_offsets_rcu_utilization</c>.</summary>
+    public struct TraceEventDataOffsetsRcuUtilization;
+
+    /// <summary><c>struct trace_event_data_offsets_reclaim_retry_zone</c>.</summary>
+    public struct TraceEventDataOffsetsReclaimRetryZone;
+
+    /// <summary><c>struct trace_event_data_offsets_rseq_ip_fixup</c>.</summary>
+    public struct TraceEventDataOffsetsRseqIpFixup;
+
+    /// <summary><c>struct trace_event_data_offsets_rseq_update</c>.</summary>
+    public struct TraceEventDataOffsetsRseqUpdate;
+
+    /// <summary><c>struct trace_event_data_offsets_rss_stat</c>.</summary>
+    public struct TraceEventDataOffsetsRssStat;
+
+    /// <summary><c>struct trace_event_data_offsets_rtc_alarm_irq_enable</c>.</summary>
+    public struct TraceEventDataOffsetsRtcAlarmIrqEnable;
+
+    /// <summary><c>struct trace_event_data_offsets_rtc_irq_set_freq</c>.</summary>
+    public struct TraceEventDataOffsetsRtcIrqSetFreq;
+
+    /// <summary><c>struct trace_event_data_offsets_rtc_irq_set_state</c>.</summary>
+    public struct TraceEventDataOffsetsRtcIrqSetState;
+
+    /// <summary><c>struct trace_event_data_offsets_rtc_offset_class</c>.</summary>
+    public struct TraceEventDataOffsetsRtcOffsetClass;
+
+    /// <summary><c>struct trace_event_data_offsets_rtc_time_alarm_class</c>.</summary>
+    public struct TraceEventDataOffsetsRtcTimeAlarmClass;
+
+    /// <summary><c>struct trace_event_data_offsets_rtc_timer_class</c>.</summary>
+    public struct TraceEventDataOffsetsRtcTimerClass;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_kthread_stop</c>.</summary>
+    public struct TraceEventDataOffsetsSchedKthreadStop;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_kthread_stop_ret</c>.</summary>
+    public struct TraceEventDataOffsetsSchedKthreadStopRet;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_kthread_work_execute_end</c>.</summary>
+    public struct TraceEventDataOffsetsSchedKthreadWorkExecuteEnd;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_kthread_work_execute_start</c>.</summary>
+    public struct TraceEventDataOffsetsSchedKthreadWorkExecuteStart;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_kthread_work_queue_work</c>.</summary>
+    public struct TraceEventDataOffsetsSchedKthreadWorkQueueWork;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_migrate_task</c>.</summary>
+    public struct TraceEventDataOffsetsSchedMigrateTask;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_pi_setprio</c>.</summary>
+    public struct TraceEventDataOffsetsSchedPiSetprio;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_prepare_exec</c>.</summary>
+    public struct TraceEventDataOffsetsSchedPrepareExec;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_process_exec</c>.</summary>
+    public struct TraceEventDataOffsetsSchedProcessExec;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_process_exit</c>.</summary>
+    public struct TraceEventDataOffsetsSchedProcessExit;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_process_fork</c>.</summary>
+    public struct TraceEventDataOffsetsSchedProcessFork;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_process_template</c>.</summary>
+    public struct TraceEventDataOffsetsSchedProcessTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_process_wait</c>.</summary>
+    public struct TraceEventDataOffsetsSchedProcessWait;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_stat_runtime</c>.</summary>
+    public struct TraceEventDataOffsetsSchedStatRuntime;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_switch</c>.</summary>
+    public struct TraceEventDataOffsetsSchedSwitch;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_wake_idle_without_ipi</c>.</summary>
+    public struct TraceEventDataOffsetsSchedWakeIdleWithoutIpi;
+
+    /// <summary><c>struct trace_event_data_offsets_sched_wakeup_template</c>.</summary>
+    public struct TraceEventDataOffsetsSchedWakeupTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_scsi_cmd_done_timeout_template</c>.</summary>
+    public struct TraceEventDataOffsetsScsiCmdDoneTimeoutTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_scsi_dispatch_cmd_error</c>.</summary>
+    public struct TraceEventDataOffsetsScsiDispatchCmdError;
+
+    /// <summary><c>struct trace_event_data_offsets_scsi_dispatch_cmd_start</c>.</summary>
+    public struct TraceEventDataOffsetsScsiDispatchCmdStart;
+
+    /// <summary><c>struct trace_event_data_offsets_scsi_eh_wakeup</c>.</summary>
+    public struct TraceEventDataOffsetsScsiEhWakeup;
+
+    /// <summary><c>struct trace_event_data_offsets_selinux_audited</c>.</summary>
+    public struct TraceEventDataOffsetsSelinuxAudited;
+
+    /// <summary><c>struct trace_event_data_offsets_signal_deliver</c>.</summary>
+    public struct TraceEventDataOffsetsSignalDeliver;
+
+    /// <summary><c>struct trace_event_data_offsets_signal_generate</c>.</summary>
+    public struct TraceEventDataOffsetsSignalGenerate;
+
+    /// <summary><c>struct trace_event_data_offsets_sk_data_ready</c>.</summary>
+    public struct TraceEventDataOffsetsSkDataReady;
+
+    /// <summary><c>struct trace_event_data_offsets_skb_copy_datagram_iovec</c>.</summary>
+    public struct TraceEventDataOffsetsSkbCopyDatagramIovec;
+
+    /// <summary><c>struct trace_event_data_offsets_skip_task_reaping</c>.</summary>
+    public struct TraceEventDataOffsetsSkipTaskReaping;
+
+    /// <summary><c>struct trace_event_data_offsets_sock_exceed_buf_limit</c>.</summary>
+    public struct TraceEventDataOffsetsSockExceedBufLimit;
+
+    /// <summary><c>struct trace_event_data_offsets_sock_msg_length</c>.</summary>
+    public struct TraceEventDataOffsetsSockMsgLength;
+
+    /// <summary><c>struct trace_event_data_offsets_sock_rcvqueue_full</c>.</summary>
+    public struct TraceEventDataOffsetsSockRcvqueueFull;
+
+    /// <summary><c>struct trace_event_data_offsets_softirq</c>.</summary>
+    public struct TraceEventDataOffsetsSoftirq;
+
+    /// <summary><c>struct trace_event_data_offsets_start_task_reaping</c>.</summary>
+    public struct TraceEventDataOffsetsStartTaskReaping;
+
+    /// <summary><c>struct trace_event_data_offsets_suspend_resume</c>.</summary>
+    public struct TraceEventDataOffsetsSuspendResume;
+
+    /// <summary><c>struct trace_event_data_offsets_swiotlb_bounced</c>.</summary>
+    public struct TraceEventDataOffsetsSwiotlbBounced;
+
+    /// <summary><c>struct trace_event_data_offsets_sys_enter</c>.</summary>
+    public struct TraceEventDataOffsetsSysEnter;
+
+    /// <summary><c>struct trace_event_data_offsets_sys_exit</c>.</summary>
+    public struct TraceEventDataOffsetsSysExit;
+
+    /// <summary><c>struct trace_event_data_offsets_task_newtask</c>.</summary>
+    public struct TraceEventDataOffsetsTaskNewtask;
+
+    /// <summary><c>struct trace_event_data_offsets_task_prctl_unknown</c>.</summary>
+    public struct TraceEventDataOffsetsTaskPrctlUnknown;
+
+    /// <summary><c>struct trace_event_data_offsets_task_rename</c>.</summary>
+    public struct TraceEventDataOffsetsTaskRename;
+
+    /// <summary><c>struct trace_event_data_offsets_tasklet</c>.</summary>
+    public struct TraceEventDataOffsetsTasklet;
+
+    /// <summary><c>struct trace_event_data_offsets_tcp_ao_event</c>.</summary>
+    public struct TraceEventDataOffsetsTcpAoEvent;
+
+    /// <summary><c>struct trace_event_data_offsets_tcp_cong_state_set</c>.</summary>
+    public struct TraceEventDataOffsetsTcpCongStateSet;
+
+    /// <summary><c>struct trace_event_data_offsets_tcp_event_sk</c>.</summary>
+    public struct TraceEventDataOffsetsTcpEventSk;
+
+    /// <summary><c>struct trace_event_data_offsets_tcp_event_skb</c>.</summary>
+    public struct TraceEventDataOffsetsTcpEventSkb;
+
+    /// <summary><c>struct trace_event_data_offsets_tcp_hash_event</c>.</summary>
+    public struct TraceEventDataOffsetsTcpHashEvent;
+
+    /// <summary><c>struct trace_event_data_offsets_tcp_probe</c>.</summary>
+    public struct TraceEventDataOffsetsTcpProbe;
+
+    /// <summary><c>struct trace_event_data_offsets_tcp_rcvbuf_grow</c>.</summary>
+    public struct TraceEventDataOffsetsTcpRcvbufGrow;
+
+    /// <summary><c>struct trace_event_data_offsets_tcp_retransmit_skb</c>.</summary>
+    public struct TraceEventDataOffsetsTcpRetransmitSkb;
+
+    /// <summary><c>struct trace_event_data_offsets_tcp_retransmit_synack</c>.</summary>
+    public struct TraceEventDataOffsetsTcpRetransmitSynack;
+
+    /// <summary><c>struct trace_event_data_offsets_tcp_send_reset</c>.</summary>
+    public struct TraceEventDataOffsetsTcpSendReset;
+
+    /// <summary><c>struct trace_event_data_offsets_tcp_sendmsg_locked</c>.</summary>
+    public struct TraceEventDataOffsetsTcpSendmsgLocked;
+
+    /// <summary><c>struct trace_event_data_offsets_test_pages_isolated</c>.</summary>
+    public struct TraceEventDataOffsetsTestPagesIsolated;
+
+    /// <summary><c>struct trace_event_data_offsets_thermal_temperature</c>.</summary>
+    public struct TraceEventDataOffsetsThermalTemperature;
+
+    /// <summary><c>struct trace_event_data_offsets_thermal_zone_trip</c>.</summary>
+    public struct TraceEventDataOffsetsThermalZoneTrip;
+
+    /// <summary><c>struct trace_event_data_offsets_tick_stop</c>.</summary>
+    public struct TraceEventDataOffsetsTickStop;
+
+    /// <summary><c>struct trace_event_data_offsets_timer_base_idle</c>.</summary>
+    public struct TraceEventDataOffsetsTimerBaseIdle;
+
+    /// <summary><c>struct trace_event_data_offsets_timer_class</c>.</summary>
+    public struct TraceEventDataOffsetsTimerClass;
+
+    /// <summary><c>struct trace_event_data_offsets_timer_expire_entry</c>.</summary>
+    public struct TraceEventDataOffsetsTimerExpireEntry;
+
+    /// <summary><c>struct trace_event_data_offsets_timer_start</c>.</summary>
+    public struct TraceEventDataOffsetsTimerStart;
+
+    /// <summary><c>struct trace_event_data_offsets_tmigr_connect_child_parent</c>.</summary>
+    public struct TraceEventDataOffsetsTmigrConnectChildParent;
+
+    /// <summary><c>struct trace_event_data_offsets_tmigr_connect_cpu_parent</c>.</summary>
+    public struct TraceEventDataOffsetsTmigrConnectCpuParent;
+
+    /// <summary><c>struct trace_event_data_offsets_tmigr_cpugroup</c>.</summary>
+    public struct TraceEventDataOffsetsTmigrCpugroup;
+
+    /// <summary><c>struct trace_event_data_offsets_tmigr_group_and_cpu</c>.</summary>
+    public struct TraceEventDataOffsetsTmigrGroupAndCpu;
+
+    /// <summary><c>struct trace_event_data_offsets_tmigr_group_set</c>.</summary>
+    public struct TraceEventDataOffsetsTmigrGroupSet;
+
+    /// <summary><c>struct trace_event_data_offsets_tmigr_handle_remote</c>.</summary>
+    public struct TraceEventDataOffsetsTmigrHandleRemote;
+
+    /// <summary><c>struct trace_event_data_offsets_tmigr_idle</c>.</summary>
+    public struct TraceEventDataOffsetsTmigrIdle;
+
+    /// <summary><c>struct trace_event_data_offsets_tmigr_update_events</c>.</summary>
+    public struct TraceEventDataOffsetsTmigrUpdateEvents;
+
+    /// <summary><c>struct trace_event_data_offsets_track_foreign_dirty</c>.</summary>
+    public struct TraceEventDataOffsetsTrackForeignDirty;
+
+    /// <summary><c>struct trace_event_data_offsets_udp_fail_queue_rcv_skb</c>.</summary>
+    public struct TraceEventDataOffsetsUdpFailQueueRcvSkb;
+
+    /// <summary><c>struct trace_event_data_offsets_unmap</c>.</summary>
+    public struct TraceEventDataOffsetsUnmap;
+
+    /// <summary><c>struct trace_event_data_offsets_virtio_transport_alloc_pkt</c>.</summary>
+    public struct TraceEventDataOffsetsVirtioTransportAllocPkt;
+
+    /// <summary><c>struct trace_event_data_offsets_virtio_transport_recv_pkt</c>.</summary>
+    public struct TraceEventDataOffsetsVirtioTransportRecvPkt;
+
+    /// <summary><c>struct trace_event_data_offsets_vm_unmapped_area</c>.</summary>
+    public struct TraceEventDataOffsetsVmUnmappedArea;
+
+    /// <summary><c>struct trace_event_data_offsets_wake_reaper</c>.</summary>
+    public struct TraceEventDataOffsetsWakeReaper;
+
+    /// <summary><c>struct trace_event_data_offsets_wakeup_source</c>.</summary>
+    public struct TraceEventDataOffsetsWakeupSource;
+
+    /// <summary><c>struct trace_event_data_offsets_wbc_class</c>.</summary>
+    public struct TraceEventDataOffsetsWbcClass;
+
+    /// <summary><c>struct trace_event_data_offsets_workqueue_activate_work</c>.</summary>
+    public struct TraceEventDataOffsetsWorkqueueActivateWork;
+
+    /// <summary><c>struct trace_event_data_offsets_workqueue_execute_end</c>.</summary>
+    public struct TraceEventDataOffsetsWorkqueueExecuteEnd;
+
+    /// <summary><c>struct trace_event_data_offsets_workqueue_execute_start</c>.</summary>
+    public struct TraceEventDataOffsetsWorkqueueExecuteStart;
+
+    /// <summary><c>struct trace_event_data_offsets_workqueue_queue_work</c>.</summary>
+    public struct TraceEventDataOffsetsWorkqueueQueueWork;
+
+    /// <summary><c>struct trace_event_data_offsets_writeback_bdi_register</c>.</summary>
+    public struct TraceEventDataOffsetsWritebackBdiRegister;
+
+    /// <summary><c>struct trace_event_data_offsets_writeback_class</c>.</summary>
+    public struct TraceEventDataOffsetsWritebackClass;
+
+    /// <summary><c>struct trace_event_data_offsets_writeback_dirty_inode_template</c>.</summary>
+    public struct TraceEventDataOffsetsWritebackDirtyInodeTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_writeback_folio_template</c>.</summary>
+    public struct TraceEventDataOffsetsWritebackFolioTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_writeback_inode_template</c>.</summary>
+    public struct TraceEventDataOffsetsWritebackInodeTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_writeback_pages_written</c>.</summary>
+    public struct TraceEventDataOffsetsWritebackPagesWritten;
+
+    /// <summary><c>struct trace_event_data_offsets_writeback_queue_io</c>.</summary>
+    public struct TraceEventDataOffsetsWritebackQueueIo;
+
+    /// <summary><c>struct trace_event_data_offsets_writeback_sb_inodes_requeue</c>.</summary>
+    public struct TraceEventDataOffsetsWritebackSbInodesRequeue;
+
+    /// <summary><c>struct trace_event_data_offsets_writeback_single_inode_template</c>.</summary>
+    public struct TraceEventDataOffsetsWritebackSingleInodeTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_writeback_work_class</c>.</summary>
+    public struct TraceEventDataOffsetsWritebackWorkClass;
+
+    /// <summary><c>struct trace_event_data_offsets_writeback_write_inode_template</c>.</summary>
+    public struct TraceEventDataOffsetsWritebackWriteInodeTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_xdp_bulk_tx</c>.</summary>
+    public struct TraceEventDataOffsetsXdpBulkTx;
+
+    /// <summary><c>struct trace_event_data_offsets_xdp_cpumap_enqueue</c>.</summary>
+    public struct TraceEventDataOffsetsXdpCpumapEnqueue;
+
+    /// <summary><c>struct trace_event_data_offsets_xdp_cpumap_kthread</c>.</summary>
+    public struct TraceEventDataOffsetsXdpCpumapKthread;
+
+    /// <summary><c>struct trace_event_data_offsets_xdp_devmap_xmit</c>.</summary>
+    public struct TraceEventDataOffsetsXdpDevmapXmit;
+
+    /// <summary><c>struct trace_event_data_offsets_xdp_exception</c>.</summary>
+    public struct TraceEventDataOffsetsXdpException;
+
+    /// <summary><c>struct trace_event_data_offsets_xdp_redirect_template</c>.</summary>
+    public struct TraceEventDataOffsetsXdpRedirectTemplate;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_ag_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAgClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_ag_inode_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAgInodeClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_ag_resv_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAgResvClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_ag_resv_init_error</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAgResvInitError;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_agf_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAgfClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_ail_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAilClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_ail_push_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAilPushClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_alloc_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAllocClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_alloc_cur_check</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAllocCurCheck;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_attr_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAttrClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_attr_list_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAttrListClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_attr_list_node_descend</c>.</summary>
+    public struct TraceEventDataOffsetsXfsAttrListNodeDescend;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_bmap_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBmapClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_bmap_deferred_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBmapDeferredClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_btree_alloc_block</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBtreeAllocBlock;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_btree_bload_block</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBtreeBloadBlock;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_btree_bload_level_geometry</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBtreeBloadLevelGeometry;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_btree_commit_afakeroot</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBtreeCommitAfakeroot;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_btree_commit_ifakeroot</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBtreeCommitIfakeroot;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_btree_cur_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBtreeCurClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_btree_error_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBtreeErrorClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_btree_free_block</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBtreeFreeBlock;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_buf_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBufClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_buf_flags_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBufFlagsClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_buf_ioerror</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBufIoerror;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_buf_item_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBufItemClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_bunmap</c>.</summary>
+    public struct TraceEventDataOffsetsXfsBunmap;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_calc_atomic_write_unit_max</c>.</summary>
+    public struct TraceEventDataOffsetsXfsCalcAtomicWriteUnitMax;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_calc_max_atomic_write_fsblocks</c>.</summary>
+    public struct TraceEventDataOffsetsXfsCalcMaxAtomicWriteFsblocks;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_calc_max_atomic_write_log_geometry</c>.</summary>
+    public struct TraceEventDataOffsetsXfsCalcMaxAtomicWriteLogGeometry;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_check_new_dalign</c>.</summary>
+    public struct TraceEventDataOffsetsXfsCheckNewDalign;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_da_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDaClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_das_state_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDasStateClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_defer_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDeferClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_defer_error_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDeferErrorClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_defer_pending_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDeferPendingClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_defer_pending_item_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDeferPendingItemClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_dir2_leafn_moveents</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDir2LeafnMoveents;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_dir2_space_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDir2SpaceClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_discard_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDiscardClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_double_io_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDoubleIoClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_dqtrx_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDqtrxClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_dquot_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsDquotClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_exchmaps_delta_nextents</c>.</summary>
+    public struct TraceEventDataOffsetsXfsExchmapsDeltaNextents;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_exchmaps_delta_nextents_step</c>.</summary>
+    public struct TraceEventDataOffsetsXfsExchmapsDeltaNextentsStep;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_exchmaps_estimate_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsExchmapsEstimateClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_exchmaps_intent_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsExchmapsIntentClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_exchmaps_overhead</c>.</summary>
+    public struct TraceEventDataOffsetsXfsExchmapsOverhead;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_exchrange_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsExchrangeClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_exchrange_freshness</c>.</summary>
+    public struct TraceEventDataOffsetsXfsExchrangeFreshness;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_exchrange_inode_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsExchrangeInodeClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_extent_busy_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsExtentBusyClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_extent_busy_trim</c>.</summary>
+    public struct TraceEventDataOffsetsXfsExtentBusyTrim;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_fault_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFaultClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_file_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFileClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_filestream_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFilestreamClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_filestream_pick</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFilestreamPick;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_force_shutdown</c>.</summary>
+    public struct TraceEventDataOffsetsXfsForceShutdown;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_free_extent</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFreeExtent;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_free_extent_deferred_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFreeExtentDeferredClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_freeblocks_resv_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFreeblocksResvClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_fs_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFsClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_fs_corrupt_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFsCorruptClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_fsmap_group_key_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFsmapGroupKeyClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_fsmap_linear_key_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFsmapLinearKeyClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_fsmap_mapping</c>.</summary>
+    public struct TraceEventDataOffsetsXfsFsmapMapping;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_getfsmap_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsGetfsmapClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_getparents_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsGetparentsClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_getparents_rec_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsGetparentsRecClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_group_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsGroupClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_group_corrupt_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsGroupCorruptClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_icwalk_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsIcwalkClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_imap_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsImapClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_inode_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsInodeClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_inode_corrupt_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsInodeCorruptClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_inode_error_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsInodeErrorClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_inode_irec_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsInodeIrecClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_inode_reload_unlinked_bucket</c>.</summary>
+    public struct TraceEventDataOffsetsXfsInodeReloadUnlinkedBucket;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_inodegc_shrinker_scan</c>.</summary>
+    public struct TraceEventDataOffsetsXfsInodegcShrinkerScan;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_inodegc_worker</c>.</summary>
+    public struct TraceEventDataOffsetsXfsInodegcWorker;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_iomap_atomic_write_cow</c>.</summary>
+    public struct TraceEventDataOffsetsXfsIomapAtomicWriteCow;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_iomap_invalid_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsIomapInvalidClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_iomap_prealloc_size</c>.</summary>
+    public struct TraceEventDataOffsetsXfsIomapPreallocSize;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_irec_merge_post</c>.</summary>
+    public struct TraceEventDataOffsetsXfsIrecMergePost;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_irec_merge_pre</c>.</summary>
+    public struct TraceEventDataOffsetsXfsIrecMergePre;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_iref_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsIrefClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_itrunc_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsItruncClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_iunlink_reload_next</c>.</summary>
+    public struct TraceEventDataOffsetsXfsIunlinkReloadNext;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_iunlink_update_bucket</c>.</summary>
+    public struct TraceEventDataOffsetsXfsIunlinkUpdateBucket;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_iunlink_update_dinode</c>.</summary>
+    public struct TraceEventDataOffsetsXfsIunlinkUpdateDinode;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_iwalk_ag_rec</c>.</summary>
+    public struct TraceEventDataOffsetsXfsIwalkAgRec;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_lock_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLockClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_log_assign_tail_lsn</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLogAssignTailLsn;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_log_force</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLogForce;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_log_get_max_trans_res</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLogGetMaxTransRes;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_log_item_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLogItemClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_log_recover</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLogRecover;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_log_recover_buf_item_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLogRecoverBufItemClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_log_recover_icreate_item_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLogRecoverIcreateItemClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_log_recover_ino_item_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLogRecoverInoItemClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_log_recover_item_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLogRecoverItemClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_log_recover_record</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLogRecoverRecord;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_loggrant_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsLoggrantClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_metadir_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsMetadirClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_metadir_update_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsMetadirUpdateClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_metadir_update_error_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsMetadirUpdateErrorClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_metafile_resv_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsMetafileResvClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_namespace_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsNamespaceClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_perag_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsPeragClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_pwork_init</c>.</summary>
+    public struct TraceEventDataOffsetsXfsPworkInit;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_refcount_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRefcountClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_refcount_deferred_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRefcountDeferredClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_refcount_double_extent_at_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRefcountDoubleExtentAtClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_refcount_double_extent_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRefcountDoubleExtentClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_refcount_extent_at_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRefcountExtentAtClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_refcount_extent_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRefcountExtentClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_refcount_lookup</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRefcountLookup;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_refcount_triple_extent_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRefcountTripleExtentClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_reflink_remap_blocks</c>.</summary>
+    public struct TraceEventDataOffsetsXfsReflinkRemapBlocks;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_rename</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRename;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_rmap_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRmapClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_rmap_convert_state</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRmapConvertState;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_rmap_deferred_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRmapDeferredClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_rmapbt_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRmapbtClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_rtdiscard_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsRtdiscardClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_simple_io_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsSimpleIoClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_swap_extent_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsSwapExtentClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_timestamp_range_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsTimestampRangeClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_trans_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsTransClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_trans_mod_dquot</c>.</summary>
+    public struct TraceEventDataOffsetsXfsTransModDquot;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_trans_resv_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsTransResvClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xfs_wb_invalid_class</c>.</summary>
+    public struct TraceEventDataOffsetsXfsWbInvalidClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xlog_iclog_class</c>.</summary>
+    public struct TraceEventDataOffsetsXlogIclogClass;
+
+    /// <summary><c>struct trace_event_data_offsets_xlog_intent_recovery_failed</c>.</summary>
+    public struct TraceEventDataOffsetsXlogIntentRecoveryFailed;
+
+    /// <summary><c>struct trace_event_fields</c>.</summary>
+    public struct TraceEventFields;
+
+    /// <summary><c>struct trace_event_file</c>.</summary>
+    public struct TraceEventFile;
+
+    /// <summary><c>struct trace_event_functions</c>.</summary>
+    public struct TraceEventFunctions;
+
+    /// <summary><c>struct trace_event_raw_9p_client_req</c>.</summary>
+    public struct TraceEventRaw9pClientReq;
+
+    /// <summary><c>struct trace_event_raw_9p_client_res</c>.</summary>
+    public struct TraceEventRaw9pClientRes;
+
+    /// <summary><c>struct trace_event_raw_9p_fid_ref</c>.</summary>
+    public struct TraceEventRaw9pFidRef;
+
+    /// <summary><c>struct trace_event_raw_9p_protocol_dump</c>.</summary>
+    public struct TraceEventRaw9pProtocolDump;
+
+    /// <summary><c>struct trace_event_raw_alarm_class</c>.</summary>
+    public struct TraceEventRawAlarmClass;
+
+    /// <summary><c>struct trace_event_raw_alarmtimer_suspend</c>.</summary>
+    public struct TraceEventRawAlarmtimerSuspend;
+
+    /// <summary><c>struct trace_event_raw_alloc_vmap_area</c>.</summary>
+    public struct TraceEventRawAllocVmapArea;
+
+    /// <summary><c>struct trace_event_raw_balance_dirty_pages</c>.</summary>
+    public struct TraceEventRawBalanceDirtyPages;
+
+    /// <summary><c>struct trace_event_raw_bdi_dirty_ratelimit</c>.</summary>
+    public struct TraceEventRawBdiDirtyRatelimit;
+
+    /// <summary><c>struct trace_event_raw_blkdev_zone_mgmt</c>.</summary>
+    public struct TraceEventRawBlkdevZoneMgmt;
+
+    /// <summary><c>struct trace_event_raw_block_bio</c>.</summary>
+    public struct TraceEventRawBlockBio;
+
+    /// <summary><c>struct trace_event_raw_block_bio_complete</c>.</summary>
+    public struct TraceEventRawBlockBioComplete;
+
+    /// <summary><c>struct trace_event_raw_block_bio_remap</c>.</summary>
+    public struct TraceEventRawBlockBioRemap;
+
+    /// <summary><c>struct trace_event_raw_block_buffer</c>.</summary>
+    public struct TraceEventRawBlockBuffer;
+
+    /// <summary><c>struct trace_event_raw_block_plug</c>.</summary>
+    public struct TraceEventRawBlockPlug;
+
+    /// <summary><c>struct trace_event_raw_block_rq</c>.</summary>
+    public struct TraceEventRawBlockRq;
+
+    /// <summary><c>struct trace_event_raw_block_rq_completion</c>.</summary>
+    public struct TraceEventRawBlockRqCompletion;
+
+    /// <summary><c>struct trace_event_raw_block_rq_remap</c>.</summary>
+    public struct TraceEventRawBlockRqRemap;
+
+    /// <summary><c>struct trace_event_raw_block_rq_requeue</c>.</summary>
+    public struct TraceEventRawBlockRqRequeue;
+
+    /// <summary><c>struct trace_event_raw_block_split</c>.</summary>
+    public struct TraceEventRawBlockSplit;
+
+    /// <summary><c>struct trace_event_raw_block_unplug</c>.</summary>
+    public struct TraceEventRawBlockUnplug;
+
+    /// <summary><c>struct trace_event_raw_block_zwplug</c>.</summary>
+    public struct TraceEventRawBlockZwplug;
+
+    /// <summary><c>struct trace_event_raw_bpf_test_finish</c>.</summary>
+    public struct TraceEventRawBpfTestFinish;
+
+    /// <summary><c>struct trace_event_raw_bpf_trace_printk</c>.</summary>
+    public struct TraceEventRawBpfTracePrintk;
+
+    /// <summary><c>struct trace_event_raw_bpf_trigger_tp</c>.</summary>
+    public struct TraceEventRawBpfTriggerTp;
+
+    /// <summary><c>struct trace_event_raw_bpf_xdp_link_attach_failed</c>.</summary>
+    public struct TraceEventRawBpfXdpLinkAttachFailed;
+
+    /// <summary><c>struct trace_event_raw_br_fdb_add</c>.</summary>
+    public struct TraceEventRawBrFdbAdd;
+
+    /// <summary><c>struct trace_event_raw_br_fdb_external_learn_add</c>.</summary>
+    public struct TraceEventRawBrFdbExternalLearnAdd;
+
+    /// <summary><c>struct trace_event_raw_br_fdb_update</c>.</summary>
+    public struct TraceEventRawBrFdbUpdate;
+
+    /// <summary><c>struct trace_event_raw_br_mdb_full</c>.</summary>
+    public struct TraceEventRawBrMdbFull;
+
+    /// <summary><c>struct trace_event_raw_cap_capable</c>.</summary>
+    public struct TraceEventRawCapCapable;
+
+    /// <summary><c>struct trace_event_raw_cdev_update</c>.</summary>
+    public struct TraceEventRawCdevUpdate;
+
+    /// <summary><c>struct trace_event_raw_cgroup</c>.</summary>
+    public struct TraceEventRawCgroup;
+
+    /// <summary><c>struct trace_event_raw_cgroup_event</c>.</summary>
+    public struct TraceEventRawCgroupEvent;
+
+    /// <summary><c>struct trace_event_raw_cgroup_migrate</c>.</summary>
+    public struct TraceEventRawCgroupMigrate;
+
+    /// <summary><c>struct trace_event_raw_cgroup_root</c>.</summary>
+    public struct TraceEventRawCgroupRoot;
+
+    /// <summary><c>struct trace_event_raw_cgroup_rstat</c>.</summary>
+    public struct TraceEventRawCgroupRstat;
+
+    /// <summary><c>struct trace_event_raw_clk</c>.</summary>
+    public struct TraceEventRawClk;
+
+    /// <summary><c>struct trace_event_raw_clk_duty_cycle</c>.</summary>
+    public struct TraceEventRawClkDutyCycle;
+
+    /// <summary><c>struct trace_event_raw_clk_parent</c>.</summary>
+    public struct TraceEventRawClkParent;
+
+    /// <summary><c>struct trace_event_raw_clk_phase</c>.</summary>
+    public struct TraceEventRawClkPhase;
+
+    /// <summary><c>struct trace_event_raw_clk_rate</c>.</summary>
+    public struct TraceEventRawClkRate;
+
+    /// <summary><c>struct trace_event_raw_clk_rate_range</c>.</summary>
+    public struct TraceEventRawClkRateRange;
+
+    /// <summary><c>struct trace_event_raw_clk_rate_request</c>.</summary>
+    public struct TraceEventRawClkRateRequest;
+
+    /// <summary><c>struct trace_event_raw_compact_retry</c>.</summary>
+    public struct TraceEventRawCompactRetry;
+
+    /// <summary><c>struct trace_event_raw_console</c>.</summary>
+    public struct TraceEventRawConsole;
+
+    /// <summary><c>struct trace_event_raw_consume_skb</c>.</summary>
+    public struct TraceEventRawConsumeSkb;
+
+    /// <summary><c>struct trace_event_raw_contention_begin</c>.</summary>
+    public struct TraceEventRawContentionBegin;
+
+    /// <summary><c>struct trace_event_raw_contention_end</c>.</summary>
+    public struct TraceEventRawContentionEnd;
+
+    /// <summary><c>struct trace_event_raw_context_tracking_user</c>.</summary>
+    public struct TraceEventRawContextTrackingUser;
+
+    /// <summary><c>struct trace_event_raw_cpu</c>.</summary>
+    public struct TraceEventRawCpu;
+
+    /// <summary><c>struct trace_event_raw_cpu_frequency_limits</c>.</summary>
+    public struct TraceEventRawCpuFrequencyLimits;
+
+    /// <summary><c>struct trace_event_raw_cpu_idle_miss</c>.</summary>
+    public struct TraceEventRawCpuIdleMiss;
+
+    /// <summary><c>struct trace_event_raw_cpu_latency_qos_request</c>.</summary>
+    public struct TraceEventRawCpuLatencyQosRequest;
+
+    /// <summary><c>struct trace_event_raw_cpuhp_enter</c>.</summary>
+    public struct TraceEventRawCpuhpEnter;
+
+    /// <summary><c>struct trace_event_raw_cpuhp_exit</c>.</summary>
+    public struct TraceEventRawCpuhpExit;
+
+    /// <summary><c>struct trace_event_raw_cpuhp_multi_enter</c>.</summary>
+    public struct TraceEventRawCpuhpMultiEnter;
+
+    /// <summary><c>struct trace_event_raw_csd_function</c>.</summary>
+    public struct TraceEventRawCsdFunction;
+
+    /// <summary><c>struct trace_event_raw_csd_queue_cpu</c>.</summary>
+    public struct TraceEventRawCsdQueueCpu;
+
+    /// <summary><c>struct trace_event_raw_ctime</c>.</summary>
+    public struct TraceEventRawCtime;
+
+    /// <summary><c>struct trace_event_raw_ctime_ns_xchg</c>.</summary>
+    public struct TraceEventRawCtimeNsXchg;
+
+    /// <summary><c>struct trace_event_raw_dax_pmd_fault_class</c>.</summary>
+    public struct TraceEventRawDaxPmdFaultClass;
+
+    /// <summary><c>struct trace_event_raw_dax_pmd_load_hole_class</c>.</summary>
+    public struct TraceEventRawDaxPmdLoadHoleClass;
+
+    /// <summary><c>struct trace_event_raw_dax_pte_fault_class</c>.</summary>
+    public struct TraceEventRawDaxPteFaultClass;
+
+    /// <summary><c>struct trace_event_raw_dax_writeback_one</c>.</summary>
+    public struct TraceEventRawDaxWritebackOne;
+
+    /// <summary><c>struct trace_event_raw_dax_writeback_range_class</c>.</summary>
+    public struct TraceEventRawDaxWritebackRangeClass;
+
+    /// <summary><c>struct trace_event_raw_dev_pm_qos_request</c>.</summary>
+    public struct TraceEventRawDevPmQosRequest;
+
+    /// <summary><c>struct trace_event_raw_devres</c>.</summary>
+    public struct TraceEventRawDevres;
+
+    /// <summary><c>struct trace_event_raw_dma_alloc_class</c>.</summary>
+    public struct TraceEventRawDmaAllocClass;
+
+    /// <summary><c>struct trace_event_raw_dma_alloc_sgt</c>.</summary>
+    public struct TraceEventRawDmaAllocSgt;
+
+    /// <summary><c>struct trace_event_raw_dma_free_class</c>.</summary>
+    public struct TraceEventRawDmaFreeClass;
+
+    /// <summary><c>struct trace_event_raw_dma_free_sgt</c>.</summary>
+    public struct TraceEventRawDmaFreeSgt;
+
+    /// <summary><c>struct trace_event_raw_dma_map</c>.</summary>
+    public struct TraceEventRawDmaMap;
+
+    /// <summary><c>struct trace_event_raw_dma_map_sg</c>.</summary>
+    public struct TraceEventRawDmaMapSg;
+
+    /// <summary><c>struct trace_event_raw_dma_map_sg_err</c>.</summary>
+    public struct TraceEventRawDmaMapSgErr;
+
+    /// <summary><c>struct trace_event_raw_dma_sync_sg</c>.</summary>
+    public struct TraceEventRawDmaSyncSg;
+
+    /// <summary><c>struct trace_event_raw_dma_sync_single</c>.</summary>
+    public struct TraceEventRawDmaSyncSingle;
+
+    /// <summary><c>struct trace_event_raw_dma_unmap</c>.</summary>
+    public struct TraceEventRawDmaUnmap;
+
+    /// <summary><c>struct trace_event_raw_dma_unmap_sg</c>.</summary>
+    public struct TraceEventRawDmaUnmapSg;
+
+    /// <summary><c>struct trace_event_raw_dql_stall_detected</c>.</summary>
+    public struct TraceEventRawDqlStallDetected;
+
+    /// <summary><c>struct trace_event_raw_erofs_fill_inode</c>.</summary>
+    public struct TraceEventRawErofsFillInode;
+
+    /// <summary><c>struct trace_event_raw_erofs_lookup</c>.</summary>
+    public struct TraceEventRawErofsLookup;
+
+    /// <summary><c>struct trace_event_raw_erofs_map_blocks_enter</c>.</summary>
+    public struct TraceEventRawErofsMapBlocksEnter;
+
+    /// <summary><c>struct trace_event_raw_erofs_map_blocks_exit</c>.</summary>
+    public struct TraceEventRawErofsMapBlocksExit;
+
+    /// <summary><c>struct trace_event_raw_erofs_read_folio</c>.</summary>
+    public struct TraceEventRawErofsReadFolio;
+
+    /// <summary><c>struct trace_event_raw_erofs_readahead</c>.</summary>
+    public struct TraceEventRawErofsReadahead;
+
+    /// <summary><c>struct trace_event_raw_error_report_template</c>.</summary>
+    public struct TraceEventRawErrorReportTemplate;
+
+    /// <summary><c>struct trace_event_raw_exit_mmap</c>.</summary>
+    public struct TraceEventRawExitMmap;
+
+    /// <summary><c>struct trace_event_raw_ext4__bitmap_load</c>.</summary>
+    public struct TraceEventRawExt4BitmapLoad;
+
+    /// <summary><c>struct trace_event_raw_ext4__es_extent</c>.</summary>
+    public struct TraceEventRawExt4EsExtent;
+
+    /// <summary><c>struct trace_event_raw_ext4__es_shrink_enter</c>.</summary>
+    public struct TraceEventRawExt4EsShrinkEnter;
+
+    /// <summary><c>struct trace_event_raw_ext4__fallocate_mode</c>.</summary>
+    public struct TraceEventRawExt4FallocateMode;
+
+    /// <summary><c>struct trace_event_raw_ext4__folio_op</c>.</summary>
+    public struct TraceEventRawExt4FolioOp;
+
+    /// <summary><c>struct trace_event_raw_ext4__map_blocks_enter</c>.</summary>
+    public struct TraceEventRawExt4MapBlocksEnter;
+
+    /// <summary><c>struct trace_event_raw_ext4__map_blocks_exit</c>.</summary>
+    public struct TraceEventRawExt4MapBlocksExit;
+
+    /// <summary><c>struct trace_event_raw_ext4__mb_new_pa</c>.</summary>
+    public struct TraceEventRawExt4MbNewPa;
+
+    /// <summary><c>struct trace_event_raw_ext4__mballoc</c>.</summary>
+    public struct TraceEventRawExt4Mballoc;
+
+    /// <summary><c>struct trace_event_raw_ext4__trim</c>.</summary>
+    public struct TraceEventRawExt4Trim;
+
+    /// <summary><c>struct trace_event_raw_ext4__truncate</c>.</summary>
+    public struct TraceEventRawExt4Truncate;
+
+    /// <summary><c>struct trace_event_raw_ext4__write_begin</c>.</summary>
+    public struct TraceEventRawExt4WriteBegin;
+
+    /// <summary><c>struct trace_event_raw_ext4__write_end</c>.</summary>
+    public struct TraceEventRawExt4WriteEnd;
+
+    /// <summary><c>struct trace_event_raw_ext4_alloc_da_blocks</c>.</summary>
+    public struct TraceEventRawExt4AllocDaBlocks;
+
+    /// <summary><c>struct trace_event_raw_ext4_allocate_blocks</c>.</summary>
+    public struct TraceEventRawExt4AllocateBlocks;
+
+    /// <summary><c>struct trace_event_raw_ext4_allocate_inode</c>.</summary>
+    public struct TraceEventRawExt4AllocateInode;
+
+    /// <summary><c>struct trace_event_raw_ext4_begin_ordered_truncate</c>.</summary>
+    public struct TraceEventRawExt4BeginOrderedTruncate;
+
+    /// <summary><c>struct trace_event_raw_ext4_collapse_range</c>.</summary>
+    public struct TraceEventRawExt4CollapseRange;
+
+    /// <summary><c>struct trace_event_raw_ext4_da_release_space</c>.</summary>
+    public struct TraceEventRawExt4DaReleaseSpace;
+
+    /// <summary><c>struct trace_event_raw_ext4_da_reserve_space</c>.</summary>
+    public struct TraceEventRawExt4DaReserveSpace;
+
+    /// <summary><c>struct trace_event_raw_ext4_da_update_reserve_space</c>.</summary>
+    public struct TraceEventRawExt4DaUpdateReserveSpace;
+
+    /// <summary><c>struct trace_event_raw_ext4_da_write_folios_end</c>.</summary>
+    public struct TraceEventRawExt4DaWriteFoliosEnd;
+
+    /// <summary><c>struct trace_event_raw_ext4_da_write_folios_start</c>.</summary>
+    public struct TraceEventRawExt4DaWriteFoliosStart;
+
+    /// <summary><c>struct trace_event_raw_ext4_da_write_pages_extent</c>.</summary>
+    public struct TraceEventRawExt4DaWritePagesExtent;
+
+    /// <summary><c>struct trace_event_raw_ext4_discard_blocks</c>.</summary>
+    public struct TraceEventRawExt4DiscardBlocks;
+
+    /// <summary><c>struct trace_event_raw_ext4_discard_preallocations</c>.</summary>
+    public struct TraceEventRawExt4DiscardPreallocations;
+
+    /// <summary><c>struct trace_event_raw_ext4_drop_inode</c>.</summary>
+    public struct TraceEventRawExt4DropInode;
+
+    /// <summary><c>struct trace_event_raw_ext4_error</c>.</summary>
+    public struct TraceEventRawExt4Error;
+
+    /// <summary><c>struct trace_event_raw_ext4_es_find_extent_range_enter</c>.</summary>
+    public struct TraceEventRawExt4EsFindExtentRangeEnter;
+
+    /// <summary><c>struct trace_event_raw_ext4_es_find_extent_range_exit</c>.</summary>
+    public struct TraceEventRawExt4EsFindExtentRangeExit;
+
+    /// <summary><c>struct trace_event_raw_ext4_es_insert_delayed_extent</c>.</summary>
+    public struct TraceEventRawExt4EsInsertDelayedExtent;
+
+    /// <summary><c>struct trace_event_raw_ext4_es_lookup_extent_enter</c>.</summary>
+    public struct TraceEventRawExt4EsLookupExtentEnter;
+
+    /// <summary><c>struct trace_event_raw_ext4_es_lookup_extent_exit</c>.</summary>
+    public struct TraceEventRawExt4EsLookupExtentExit;
+
+    /// <summary><c>struct trace_event_raw_ext4_es_remove_extent</c>.</summary>
+    public struct TraceEventRawExt4EsRemoveExtent;
+
+    /// <summary><c>struct trace_event_raw_ext4_es_shrink</c>.</summary>
+    public struct TraceEventRawExt4EsShrink;
+
+    /// <summary><c>struct trace_event_raw_ext4_es_shrink_scan_exit</c>.</summary>
+    public struct TraceEventRawExt4EsShrinkScanExit;
+
+    /// <summary><c>struct trace_event_raw_ext4_evict_inode</c>.</summary>
+    public struct TraceEventRawExt4EvictInode;
+
+    /// <summary><c>struct trace_event_raw_ext4_ext_convert_to_initialized_enter</c>.</summary>
+    public struct TraceEventRawExt4ExtConvertToInitializedEnter;
+
+    /// <summary><c>struct trace_event_raw_ext4_ext_convert_to_initialized_fastpath</c>.</summary>
+    public struct TraceEventRawExt4ExtConvertToInitializedFastpath;
+
+    /// <summary><c>struct trace_event_raw_ext4_ext_handle_unwritten_extents</c>.</summary>
+    public struct TraceEventRawExt4ExtHandleUnwrittenExtents;
+
+    /// <summary><c>struct trace_event_raw_ext4_ext_load_extent</c>.</summary>
+    public struct TraceEventRawExt4ExtLoadExtent;
+
+    /// <summary><c>struct trace_event_raw_ext4_ext_remove_space</c>.</summary>
+    public struct TraceEventRawExt4ExtRemoveSpace;
+
+    /// <summary><c>struct trace_event_raw_ext4_ext_remove_space_done</c>.</summary>
+    public struct TraceEventRawExt4ExtRemoveSpaceDone;
+
+    /// <summary><c>struct trace_event_raw_ext4_ext_rm_idx</c>.</summary>
+    public struct TraceEventRawExt4ExtRmIdx;
+
+    /// <summary><c>struct trace_event_raw_ext4_ext_rm_leaf</c>.</summary>
+    public struct TraceEventRawExt4ExtRmLeaf;
+
+    /// <summary><c>struct trace_event_raw_ext4_ext_show_extent</c>.</summary>
+    public struct TraceEventRawExt4ExtShowExtent;
+
+    /// <summary><c>struct trace_event_raw_ext4_fallocate_exit</c>.</summary>
+    public struct TraceEventRawExt4FallocateExit;
+
+    /// <summary><c>struct trace_event_raw_ext4_fc_cleanup</c>.</summary>
+    public struct TraceEventRawExt4FcCleanup;
+
+    /// <summary><c>struct trace_event_raw_ext4_fc_commit_start</c>.</summary>
+    public struct TraceEventRawExt4FcCommitStart;
+
+    /// <summary><c>struct trace_event_raw_ext4_fc_commit_stop</c>.</summary>
+    public struct TraceEventRawExt4FcCommitStop;
+
+    /// <summary><c>struct trace_event_raw_ext4_fc_replay</c>.</summary>
+    public struct TraceEventRawExt4FcReplay;
+
+    /// <summary><c>struct trace_event_raw_ext4_fc_replay_scan</c>.</summary>
+    public struct TraceEventRawExt4FcReplayScan;
+
+    /// <summary><c>struct trace_event_raw_ext4_fc_stats</c>.</summary>
+    public struct TraceEventRawExt4FcStats;
+
+    /// <summary><c>struct trace_event_raw_ext4_fc_track_dentry</c>.</summary>
+    public struct TraceEventRawExt4FcTrackDentry;
+
+    /// <summary><c>struct trace_event_raw_ext4_fc_track_inode</c>.</summary>
+    public struct TraceEventRawExt4FcTrackInode;
+
+    /// <summary><c>struct trace_event_raw_ext4_fc_track_range</c>.</summary>
+    public struct TraceEventRawExt4FcTrackRange;
+
+    /// <summary><c>struct trace_event_raw_ext4_forget</c>.</summary>
+    public struct TraceEventRawExt4Forget;
+
+    /// <summary><c>struct trace_event_raw_ext4_free_blocks</c>.</summary>
+    public struct TraceEventRawExt4FreeBlocks;
+
+    /// <summary><c>struct trace_event_raw_ext4_free_inode</c>.</summary>
+    public struct TraceEventRawExt4FreeInode;
+
+    /// <summary><c>struct trace_event_raw_ext4_fsmap_class</c>.</summary>
+    public struct TraceEventRawExt4FsmapClass;
+
+    /// <summary><c>struct trace_event_raw_ext4_get_implied_cluster_alloc_exit</c>.</summary>
+    public struct TraceEventRawExt4GetImpliedClusterAllocExit;
+
+    /// <summary><c>struct trace_event_raw_ext4_getfsmap_class</c>.</summary>
+    public struct TraceEventRawExt4GetfsmapClass;
+
+    /// <summary><c>struct trace_event_raw_ext4_insert_range</c>.</summary>
+    public struct TraceEventRawExt4InsertRange;
+
+    /// <summary><c>struct trace_event_raw_ext4_invalidate_folio_op</c>.</summary>
+    public struct TraceEventRawExt4InvalidateFolioOp;
+
+    /// <summary><c>struct trace_event_raw_ext4_journal_start_inode</c>.</summary>
+    public struct TraceEventRawExt4JournalStartInode;
+
+    /// <summary><c>struct trace_event_raw_ext4_journal_start_reserved</c>.</summary>
+    public struct TraceEventRawExt4JournalStartReserved;
+
+    /// <summary><c>struct trace_event_raw_ext4_journal_start_sb</c>.</summary>
+    public struct TraceEventRawExt4JournalStartSb;
+
+    /// <summary><c>struct trace_event_raw_ext4_lazy_itable_init</c>.</summary>
+    public struct TraceEventRawExt4LazyItableInit;
+
+    /// <summary><c>struct trace_event_raw_ext4_load_inode</c>.</summary>
+    public struct TraceEventRawExt4LoadInode;
+
+    /// <summary><c>struct trace_event_raw_ext4_mark_inode_dirty</c>.</summary>
+    public struct TraceEventRawExt4MarkInodeDirty;
+
+    /// <summary><c>struct trace_event_raw_ext4_mb_discard_preallocations</c>.</summary>
+    public struct TraceEventRawExt4MbDiscardPreallocations;
+
+    /// <summary><c>struct trace_event_raw_ext4_mb_release_group_pa</c>.</summary>
+    public struct TraceEventRawExt4MbReleaseGroupPa;
+
+    /// <summary><c>struct trace_event_raw_ext4_mb_release_inode_pa</c>.</summary>
+    public struct TraceEventRawExt4MbReleaseInodePa;
+
+    /// <summary><c>struct trace_event_raw_ext4_mballoc_alloc</c>.</summary>
+    public struct TraceEventRawExt4MballocAlloc;
+
+    /// <summary><c>struct trace_event_raw_ext4_mballoc_prealloc</c>.</summary>
+    public struct TraceEventRawExt4MballocPrealloc;
+
+    /// <summary><c>struct trace_event_raw_ext4_nfs_commit_metadata</c>.</summary>
+    public struct TraceEventRawExt4NfsCommitMetadata;
+
+    /// <summary><c>struct trace_event_raw_ext4_other_inode_update_time</c>.</summary>
+    public struct TraceEventRawExt4OtherInodeUpdateTime;
+
+    /// <summary><c>struct trace_event_raw_ext4_prefetch_bitmaps</c>.</summary>
+    public struct TraceEventRawExt4PrefetchBitmaps;
+
+    /// <summary><c>struct trace_event_raw_ext4_read_block_bitmap_load</c>.</summary>
+    public struct TraceEventRawExt4ReadBlockBitmapLoad;
+
+    /// <summary><c>struct trace_event_raw_ext4_remove_blocks</c>.</summary>
+    public struct TraceEventRawExt4RemoveBlocks;
+
+    /// <summary><c>struct trace_event_raw_ext4_request_blocks</c>.</summary>
+    public struct TraceEventRawExt4RequestBlocks;
+
+    /// <summary><c>struct trace_event_raw_ext4_request_inode</c>.</summary>
+    public struct TraceEventRawExt4RequestInode;
+
+    /// <summary><c>struct trace_event_raw_ext4_shutdown</c>.</summary>
+    public struct TraceEventRawExt4Shutdown;
+
+    /// <summary><c>struct trace_event_raw_ext4_sync_file_enter</c>.</summary>
+    public struct TraceEventRawExt4SyncFileEnter;
+
+    /// <summary><c>struct trace_event_raw_ext4_sync_file_exit</c>.</summary>
+    public struct TraceEventRawExt4SyncFileExit;
+
+    /// <summary><c>struct trace_event_raw_ext4_sync_fs</c>.</summary>
+    public struct TraceEventRawExt4SyncFs;
+
+    /// <summary><c>struct trace_event_raw_ext4_unlink_enter</c>.</summary>
+    public struct TraceEventRawExt4UnlinkEnter;
+
+    /// <summary><c>struct trace_event_raw_ext4_unlink_exit</c>.</summary>
+    public struct TraceEventRawExt4UnlinkExit;
+
+    /// <summary><c>struct trace_event_raw_ext4_update_sb</c>.</summary>
+    public struct TraceEventRawExt4UpdateSb;
+
+    /// <summary><c>struct trace_event_raw_ext4_writepages</c>.</summary>
+    public struct TraceEventRawExt4Writepages;
+
+    /// <summary><c>struct trace_event_raw_ext4_writepages_result</c>.</summary>
+    public struct TraceEventRawExt4WritepagesResult;
+
+    /// <summary><c>struct trace_event_raw_fdb_delete</c>.</summary>
+    public struct TraceEventRawFdbDelete;
+
+    /// <summary><c>struct trace_event_raw_fib6_table_lookup</c>.</summary>
+    public struct TraceEventRawFib6TableLookup;
+
+    /// <summary><c>struct trace_event_raw_fib_table_lookup</c>.</summary>
+    public struct TraceEventRawFibTableLookup;
+
+    /// <summary><c>struct trace_event_raw_file_check_and_advance_wb_err</c>.</summary>
+    public struct TraceEventRawFileCheckAndAdvanceWbErr;
+
+    /// <summary><c>struct trace_event_raw_filelock_lease</c>.</summary>
+    public struct TraceEventRawFilelockLease;
+
+    /// <summary><c>struct trace_event_raw_filelock_lock</c>.</summary>
+    public struct TraceEventRawFilelockLock;
+
+    /// <summary><c>struct trace_event_raw_filemap_set_wb_err</c>.</summary>
+    public struct TraceEventRawFilemapSetWbErr;
+
+    /// <summary><c>struct trace_event_raw_fill_mg_cmtime</c>.</summary>
+    public struct TraceEventRawFillMgCmtime;
+
+    /// <summary><c>struct trace_event_raw_finish_task_reaping</c>.</summary>
+    public struct TraceEventRawFinishTaskReaping;
+
+    /// <summary><c>struct trace_event_raw_flush_foreign</c>.</summary>
+    public struct TraceEventRawFlushForeign;
+
+    /// <summary><c>struct trace_event_raw_free_vmap_area_noflush</c>.</summary>
+    public struct TraceEventRawFreeVmapAreaNoflush;
+
+    /// <summary><c>struct trace_event_raw_fuse_request_end</c>.</summary>
+    public struct TraceEventRawFuseRequestEnd;
+
+    /// <summary><c>struct trace_event_raw_fuse_request_send</c>.</summary>
+    public struct TraceEventRawFuseRequestSend;
+
+    /// <summary><c>struct trace_event_raw_generic_add_lease</c>.</summary>
+    public struct TraceEventRawGenericAddLease;
+
+    /// <summary><c>struct trace_event_raw_global_dirty_state</c>.</summary>
+    public struct TraceEventRawGlobalDirtyState;
+
+    /// <summary><c>struct trace_event_raw_guest_halt_poll_ns</c>.</summary>
+    public struct TraceEventRawGuestHaltPollNs;
+
+    /// <summary><c>struct trace_event_raw_hrtimer_class</c>.</summary>
+    public struct TraceEventRawHrtimerClass;
+
+    /// <summary><c>struct trace_event_raw_hrtimer_expire_entry</c>.</summary>
+    public struct TraceEventRawHrtimerExpireEntry;
+
+    /// <summary><c>struct trace_event_raw_hrtimer_setup</c>.</summary>
+    public struct TraceEventRawHrtimerSetup;
+
+    /// <summary><c>struct trace_event_raw_hrtimer_start</c>.</summary>
+    public struct TraceEventRawHrtimerStart;
+
+    /// <summary><c>struct trace_event_raw_hugetlbfs__inode</c>.</summary>
+    public struct TraceEventRawHugetlbfsInode;
+
+    /// <summary><c>struct trace_event_raw_hugetlbfs_alloc_inode</c>.</summary>
+    public struct TraceEventRawHugetlbfsAllocInode;
+
+    /// <summary><c>struct trace_event_raw_hugetlbfs_fallocate</c>.</summary>
+    public struct TraceEventRawHugetlbfsFallocate;
+
+    /// <summary><c>struct trace_event_raw_hugetlbfs_setattr</c>.</summary>
+    public struct TraceEventRawHugetlbfsSetattr;
+
+    /// <summary><c>struct trace_event_raw_hw_pressure_update</c>.</summary>
+    public struct TraceEventRawHwPressureUpdate;
+
+    /// <summary><c>struct trace_event_raw_icmp_send</c>.</summary>
+    public struct TraceEventRawIcmpSend;
+
+    /// <summary><c>struct trace_event_raw_inet_sk_error_report</c>.</summary>
+    public struct TraceEventRawInetSkErrorReport;
+
+    /// <summary><c>struct trace_event_raw_inet_sock_set_state</c>.</summary>
+    public struct TraceEventRawInetSockSetState;
+
+    /// <summary><c>struct trace_event_raw_initcall_finish</c>.</summary>
+    public struct TraceEventRawInitcallFinish;
+
+    /// <summary><c>struct trace_event_raw_initcall_level</c>.</summary>
+    public struct TraceEventRawInitcallLevel;
+
+    /// <summary><c>struct trace_event_raw_initcall_start</c>.</summary>
+    public struct TraceEventRawInitcallStart;
+
+    /// <summary><c>struct trace_event_raw_inode_foreign_history</c>.</summary>
+    public struct TraceEventRawInodeForeignHistory;
+
+    /// <summary><c>struct trace_event_raw_inode_switch_wbs</c>.</summary>
+    public struct TraceEventRawInodeSwitchWbs;
+
+    /// <summary><c>struct trace_event_raw_inode_switch_wbs_queue</c>.</summary>
+    public struct TraceEventRawInodeSwitchWbsQueue;
+
+    /// <summary><c>struct trace_event_raw_io_uring_complete</c>.</summary>
+    public struct TraceEventRawIoUringComplete;
+
+    /// <summary><c>struct trace_event_raw_io_uring_cqe_overflow</c>.</summary>
+    public struct TraceEventRawIoUringCqeOverflow;
+
+    /// <summary><c>struct trace_event_raw_io_uring_cqring_wait</c>.</summary>
+    public struct TraceEventRawIoUringCqringWait;
+
+    /// <summary><c>struct trace_event_raw_io_uring_create</c>.</summary>
+    public struct TraceEventRawIoUringCreate;
+
+    /// <summary><c>struct trace_event_raw_io_uring_defer</c>.</summary>
+    public struct TraceEventRawIoUringDefer;
+
+    /// <summary><c>struct trace_event_raw_io_uring_fail_link</c>.</summary>
+    public struct TraceEventRawIoUringFailLink;
+
+    /// <summary><c>struct trace_event_raw_io_uring_file_get</c>.</summary>
+    public struct TraceEventRawIoUringFileGet;
+
+    /// <summary><c>struct trace_event_raw_io_uring_link</c>.</summary>
+    public struct TraceEventRawIoUringLink;
+
+    /// <summary><c>struct trace_event_raw_io_uring_local_work_run</c>.</summary>
+    public struct TraceEventRawIoUringLocalWorkRun;
+
+    /// <summary><c>struct trace_event_raw_io_uring_poll_arm</c>.</summary>
+    public struct TraceEventRawIoUringPollArm;
+
+    /// <summary><c>struct trace_event_raw_io_uring_queue_async_work</c>.</summary>
+    public struct TraceEventRawIoUringQueueAsyncWork;
+
+    /// <summary><c>struct trace_event_raw_io_uring_register</c>.</summary>
+    public struct TraceEventRawIoUringRegister;
+
+    /// <summary><c>struct trace_event_raw_io_uring_req_failed</c>.</summary>
+    public struct TraceEventRawIoUringReqFailed;
+
+    /// <summary><c>struct trace_event_raw_io_uring_short_write</c>.</summary>
+    public struct TraceEventRawIoUringShortWrite;
+
+    /// <summary><c>struct trace_event_raw_io_uring_submit_req</c>.</summary>
+    public struct TraceEventRawIoUringSubmitReq;
+
+    /// <summary><c>struct trace_event_raw_io_uring_task_add</c>.</summary>
+    public struct TraceEventRawIoUringTaskAdd;
+
+    /// <summary><c>struct trace_event_raw_io_uring_task_work_run</c>.</summary>
+    public struct TraceEventRawIoUringTaskWorkRun;
+
+    /// <summary><c>struct trace_event_raw_iomap_add_to_ioend</c>.</summary>
+    public struct TraceEventRawIomapAddToIoend;
+
+    /// <summary><c>struct trace_event_raw_iomap_class</c>.</summary>
+    public struct TraceEventRawIomapClass;
+
+    /// <summary><c>struct trace_event_raw_iomap_dio_complete</c>.</summary>
+    public struct TraceEventRawIomapDioComplete;
+
+    /// <summary><c>struct trace_event_raw_iomap_dio_rw_begin</c>.</summary>
+    public struct TraceEventRawIomapDioRwBegin;
+
+    /// <summary><c>struct trace_event_raw_iomap_iter</c>.</summary>
+    public struct TraceEventRawIomapIter;
+
+    /// <summary><c>struct trace_event_raw_iomap_range_class</c>.</summary>
+    public struct TraceEventRawIomapRangeClass;
+
+    /// <summary><c>struct trace_event_raw_iomap_readpage_class</c>.</summary>
+    public struct TraceEventRawIomapReadpageClass;
+
+    /// <summary><c>struct trace_event_raw_iommu_device_event</c>.</summary>
+    public struct TraceEventRawIommuDeviceEvent;
+
+    /// <summary><c>struct trace_event_raw_iommu_error</c>.</summary>
+    public struct TraceEventRawIommuError;
+
+    /// <summary><c>struct trace_event_raw_iommu_group_event</c>.</summary>
+    public struct TraceEventRawIommuGroupEvent;
+
+    /// <summary><c>struct trace_event_raw_ipi_handler</c>.</summary>
+    public struct TraceEventRawIpiHandler;
+
+    /// <summary><c>struct trace_event_raw_ipi_raise</c>.</summary>
+    public struct TraceEventRawIpiRaise;
+
+    /// <summary><c>struct trace_event_raw_ipi_send_cpu</c>.</summary>
+    public struct TraceEventRawIpiSendCpu;
+
+    /// <summary><c>struct trace_event_raw_ipi_send_cpumask</c>.</summary>
+    public struct TraceEventRawIpiSendCpumask;
+
+    /// <summary><c>struct trace_event_raw_irq_handler_entry</c>.</summary>
+    public struct TraceEventRawIrqHandlerEntry;
+
+    /// <summary><c>struct trace_event_raw_irq_handler_exit</c>.</summary>
+    public struct TraceEventRawIrqHandlerExit;
+
+    /// <summary><c>struct trace_event_raw_itimer_expire</c>.</summary>
+    public struct TraceEventRawItimerExpire;
+
+    /// <summary><c>struct trace_event_raw_itimer_state</c>.</summary>
+    public struct TraceEventRawItimerState;
+
+    /// <summary><c>struct trace_event_raw_jbd2_checkpoint</c>.</summary>
+    public struct TraceEventRawJbd2Checkpoint;
+
+    /// <summary><c>struct trace_event_raw_jbd2_checkpoint_stats</c>.</summary>
+    public struct TraceEventRawJbd2CheckpointStats;
+
+    /// <summary><c>struct trace_event_raw_jbd2_commit</c>.</summary>
+    public struct TraceEventRawJbd2Commit;
+
+    /// <summary><c>struct trace_event_raw_jbd2_end_commit</c>.</summary>
+    public struct TraceEventRawJbd2EndCommit;
+
+    /// <summary><c>struct trace_event_raw_jbd2_handle_extend</c>.</summary>
+    public struct TraceEventRawJbd2HandleExtend;
+
+    /// <summary><c>struct trace_event_raw_jbd2_handle_start_class</c>.</summary>
+    public struct TraceEventRawJbd2HandleStartClass;
+
+    /// <summary><c>struct trace_event_raw_jbd2_handle_stats</c>.</summary>
+    public struct TraceEventRawJbd2HandleStats;
+
+    /// <summary><c>struct trace_event_raw_jbd2_journal_shrink</c>.</summary>
+    public struct TraceEventRawJbd2JournalShrink;
+
+    /// <summary><c>struct trace_event_raw_jbd2_lock_buffer_stall</c>.</summary>
+    public struct TraceEventRawJbd2LockBufferStall;
+
+    /// <summary><c>struct trace_event_raw_jbd2_run_stats</c>.</summary>
+    public struct TraceEventRawJbd2RunStats;
+
+    /// <summary><c>struct trace_event_raw_jbd2_shrink_checkpoint_list</c>.</summary>
+    public struct TraceEventRawJbd2ShrinkCheckpointList;
+
+    /// <summary><c>struct trace_event_raw_jbd2_shrink_scan_exit</c>.</summary>
+    public struct TraceEventRawJbd2ShrinkScanExit;
+
+    /// <summary><c>struct trace_event_raw_jbd2_submit_inode_data</c>.</summary>
+    public struct TraceEventRawJbd2SubmitInodeData;
+
+    /// <summary><c>struct trace_event_raw_jbd2_update_log_tail</c>.</summary>
+    public struct TraceEventRawJbd2UpdateLogTail;
+
+    /// <summary><c>struct trace_event_raw_jbd2_write_superblock</c>.</summary>
+    public struct TraceEventRawJbd2WriteSuperblock;
+
+    /// <summary><c>struct trace_event_raw_kcompactd_wake_template</c>.</summary>
+    public struct TraceEventRawKcompactdWakeTemplate;
+
+    /// <summary><c>struct trace_event_raw_kfree</c>.</summary>
+    public struct TraceEventRawKfree;
+
+    /// <summary><c>struct trace_event_raw_kfree_skb</c>.</summary>
+    public struct TraceEventRawKfreeSkb;
+
+    /// <summary><c>struct trace_event_raw_kmalloc</c>.</summary>
+    public struct TraceEventRawKmalloc;
+
+    /// <summary><c>struct trace_event_raw_kmem_cache_alloc</c>.</summary>
+    public struct TraceEventRawKmemCacheAlloc;
+
+    /// <summary><c>struct trace_event_raw_kmem_cache_free</c>.</summary>
+    public struct TraceEventRawKmemCacheFree;
+
+    /// <summary><c>struct trace_event_raw_leases_conflict</c>.</summary>
+    public struct TraceEventRawLeasesConflict;
+
+    /// <summary><c>struct trace_event_raw_locks_get_lock_context</c>.</summary>
+    public struct TraceEventRawLocksGetLockContext;
+
+    /// <summary><c>struct trace_event_raw_ma_op</c>.</summary>
+    public struct TraceEventRawMaOp;
+
+    /// <summary><c>struct trace_event_raw_ma_read</c>.</summary>
+    public struct TraceEventRawMaRead;
+
+    /// <summary><c>struct trace_event_raw_ma_write</c>.</summary>
+    public struct TraceEventRawMaWrite;
+
+    /// <summary><c>struct trace_event_raw_map</c>.</summary>
+    public struct TraceEventRawMap;
+
+    /// <summary><c>struct trace_event_raw_mark_victim</c>.</summary>
+    public struct TraceEventRawMarkVictim;
+
+    /// <summary><c>struct trace_event_raw_mem_connect</c>.</summary>
+    public struct TraceEventRawMemConnect;
+
+    /// <summary><c>struct trace_event_raw_mem_disconnect</c>.</summary>
+    public struct TraceEventRawMemDisconnect;
+
+    /// <summary><c>struct trace_event_raw_memcg_flush_stats</c>.</summary>
+    public struct TraceEventRawMemcgFlushStats;
+
+    /// <summary><c>struct trace_event_raw_memcg_rstat_events</c>.</summary>
+    public struct TraceEventRawMemcgRstatEvents;
+
+    /// <summary><c>struct trace_event_raw_memcg_rstat_stats</c>.</summary>
+    public struct TraceEventRawMemcgRstatStats;
+
+    /// <summary><c>struct trace_event_raw_migration_pte</c>.</summary>
+    public struct TraceEventRawMigrationPte;
+
+    /// <summary><c>struct trace_event_raw_mm_calculate_totalreserve_pages</c>.</summary>
+    public struct TraceEventRawMmCalculateTotalreservePages;
+
+    /// <summary><c>struct trace_event_raw_mm_compaction_begin</c>.</summary>
+    public struct TraceEventRawMmCompactionBegin;
+
+    /// <summary><c>struct trace_event_raw_mm_compaction_defer_template</c>.</summary>
+    public struct TraceEventRawMmCompactionDeferTemplate;
+
+    /// <summary><c>struct trace_event_raw_mm_compaction_end</c>.</summary>
+    public struct TraceEventRawMmCompactionEnd;
+
+    /// <summary><c>struct trace_event_raw_mm_compaction_isolate_template</c>.</summary>
+    public struct TraceEventRawMmCompactionIsolateTemplate;
+
+    /// <summary><c>struct trace_event_raw_mm_compaction_kcompactd_sleep</c>.</summary>
+    public struct TraceEventRawMmCompactionKcompactdSleep;
+
+    /// <summary><c>struct trace_event_raw_mm_compaction_migratepages</c>.</summary>
+    public struct TraceEventRawMmCompactionMigratepages;
+
+    /// <summary><c>struct trace_event_raw_mm_compaction_suitable_template</c>.</summary>
+    public struct TraceEventRawMmCompactionSuitableTemplate;
+
+    /// <summary><c>struct trace_event_raw_mm_compaction_try_to_compact_pages</c>.</summary>
+    public struct TraceEventRawMmCompactionTryToCompactPages;
+
+    /// <summary><c>struct trace_event_raw_mm_filemap_fault</c>.</summary>
+    public struct TraceEventRawMmFilemapFault;
+
+    /// <summary><c>struct trace_event_raw_mm_filemap_op_page_cache</c>.</summary>
+    public struct TraceEventRawMmFilemapOpPageCache;
+
+    /// <summary><c>struct trace_event_raw_mm_filemap_op_page_cache_range</c>.</summary>
+    public struct TraceEventRawMmFilemapOpPageCacheRange;
+
+    /// <summary><c>struct trace_event_raw_mm_lru_activate</c>.</summary>
+    public struct TraceEventRawMmLruActivate;
+
+    /// <summary><c>struct trace_event_raw_mm_lru_insertion</c>.</summary>
+    public struct TraceEventRawMmLruInsertion;
+
+    /// <summary><c>struct trace_event_raw_mm_migrate_pages</c>.</summary>
+    public struct TraceEventRawMmMigratePages;
+
+    /// <summary><c>struct trace_event_raw_mm_migrate_pages_start</c>.</summary>
+    public struct TraceEventRawMmMigratePagesStart;
+
+    /// <summary><c>struct trace_event_raw_mm_page</c>.</summary>
+    public struct TraceEventRawMmPage;
+
+    /// <summary><c>struct trace_event_raw_mm_page_alloc</c>.</summary>
+    public struct TraceEventRawMmPageAlloc;
+
+    /// <summary><c>struct trace_event_raw_mm_page_alloc_extfrag</c>.</summary>
+    public struct TraceEventRawMmPageAllocExtfrag;
+
+    /// <summary><c>struct trace_event_raw_mm_page_free</c>.</summary>
+    public struct TraceEventRawMmPageFree;
+
+    /// <summary><c>struct trace_event_raw_mm_page_free_batched</c>.</summary>
+    public struct TraceEventRawMmPageFreeBatched;
+
+    /// <summary><c>struct trace_event_raw_mm_page_pcpu_drain</c>.</summary>
+    public struct TraceEventRawMmPagePcpuDrain;
+
+    /// <summary><c>struct trace_event_raw_mm_setup_per_zone_lowmem_reserve</c>.</summary>
+    public struct TraceEventRawMmSetupPerZoneLowmemReserve;
+
+    /// <summary><c>struct trace_event_raw_mm_setup_per_zone_wmarks</c>.</summary>
+    public struct TraceEventRawMmSetupPerZoneWmarks;
+
+    /// <summary><c>struct trace_event_raw_mm_shrink_slab_end</c>.</summary>
+    public struct TraceEventRawMmShrinkSlabEnd;
+
+    /// <summary><c>struct trace_event_raw_mm_shrink_slab_start</c>.</summary>
+    public struct TraceEventRawMmShrinkSlabStart;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_direct_reclaim_begin_template</c>.</summary>
+    public struct TraceEventRawMmVmscanDirectReclaimBeginTemplate;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_direct_reclaim_end_template</c>.</summary>
+    public struct TraceEventRawMmVmscanDirectReclaimEndTemplate;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_kswapd_sleep</c>.</summary>
+    public struct TraceEventRawMmVmscanKswapdSleep;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_kswapd_wake</c>.</summary>
+    public struct TraceEventRawMmVmscanKswapdWake;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_lru_isolate</c>.</summary>
+    public struct TraceEventRawMmVmscanLruIsolate;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_lru_shrink_active</c>.</summary>
+    public struct TraceEventRawMmVmscanLruShrinkActive;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_lru_shrink_inactive</c>.</summary>
+    public struct TraceEventRawMmVmscanLruShrinkInactive;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_node_reclaim_begin</c>.</summary>
+    public struct TraceEventRawMmVmscanNodeReclaimBegin;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_reclaim_pages</c>.</summary>
+    public struct TraceEventRawMmVmscanReclaimPages;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_throttled</c>.</summary>
+    public struct TraceEventRawMmVmscanThrottled;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_wakeup_kswapd</c>.</summary>
+    public struct TraceEventRawMmVmscanWakeupKswapd;
+
+    /// <summary><c>struct trace_event_raw_mm_vmscan_write_folio</c>.</summary>
+    public struct TraceEventRawMmVmscanWriteFolio;
+
+    /// <summary><c>struct trace_event_raw_mmap_lock</c>.</summary>
+    public struct TraceEventRawMmapLock;
+
+    /// <summary><c>struct trace_event_raw_mmap_lock_acquire_returned</c>.</summary>
+    public struct TraceEventRawMmapLockAcquireReturned;
+
+    /// <summary><c>struct trace_event_raw_napi_poll</c>.</summary>
+    public struct TraceEventRawNapiPoll;
+
+    /// <summary><c>struct trace_event_raw_neigh__update</c>.</summary>
+    public struct TraceEventRawNeighUpdateClass;
+
+    /// <summary><c>struct trace_event_raw_neigh_create</c>.</summary>
+    public struct TraceEventRawNeighCreate;
+
+    /// <summary><c>struct trace_event_raw_neigh_update</c>.</summary>
+    public struct TraceEventRawNeighUpdate;
+
+    /// <summary><c>struct trace_event_raw_net_dev_rx_exit_template</c>.</summary>
+    public struct TraceEventRawNetDevRxExitTemplate;
+
+    /// <summary><c>struct trace_event_raw_net_dev_rx_verbose_template</c>.</summary>
+    public struct TraceEventRawNetDevRxVerboseTemplate;
+
+    /// <summary><c>struct trace_event_raw_net_dev_start_xmit</c>.</summary>
+    public struct TraceEventRawNetDevStartXmit;
+
+    /// <summary><c>struct trace_event_raw_net_dev_template</c>.</summary>
+    public struct TraceEventRawNetDevTemplate;
+
+    /// <summary><c>struct trace_event_raw_net_dev_xmit</c>.</summary>
+    public struct TraceEventRawNetDevXmit;
+
+    /// <summary><c>struct trace_event_raw_net_dev_xmit_timeout</c>.</summary>
+    public struct TraceEventRawNetDevXmitTimeout;
+
+    /// <summary><c>struct trace_event_raw_netfs_collect</c>.</summary>
+    public struct TraceEventRawNetfsCollect;
+
+    /// <summary><c>struct trace_event_raw_netfs_collect_folio</c>.</summary>
+    public struct TraceEventRawNetfsCollectFolio;
+
+    /// <summary><c>struct trace_event_raw_netfs_collect_gap</c>.</summary>
+    public struct TraceEventRawNetfsCollectGap;
+
+    /// <summary><c>struct trace_event_raw_netfs_collect_sreq</c>.</summary>
+    public struct TraceEventRawNetfsCollectSreq;
+
+    /// <summary><c>struct trace_event_raw_netfs_collect_state</c>.</summary>
+    public struct TraceEventRawNetfsCollectState;
+
+    /// <summary><c>struct trace_event_raw_netfs_collect_stream</c>.</summary>
+    public struct TraceEventRawNetfsCollectStream;
+
+    /// <summary><c>struct trace_event_raw_netfs_copy2cache</c>.</summary>
+    public struct TraceEventRawNetfsCopy2cache;
+
+    /// <summary><c>struct trace_event_raw_netfs_failure</c>.</summary>
+    public struct TraceEventRawNetfsFailure;
+
+    /// <summary><c>struct trace_event_raw_netfs_folio</c>.</summary>
+    public struct TraceEventRawNetfsFolio;
+
+    /// <summary><c>struct trace_event_raw_netfs_folioq</c>.</summary>
+    public struct TraceEventRawNetfsFolioq;
+
+    /// <summary><c>struct trace_event_raw_netfs_read</c>.</summary>
+    public struct TraceEventRawNetfsRead;
+
+    /// <summary><c>struct trace_event_raw_netfs_rreq</c>.</summary>
+    public struct TraceEventRawNetfsRreq;
+
+    /// <summary><c>struct trace_event_raw_netfs_rreq_ref</c>.</summary>
+    public struct TraceEventRawNetfsRreqRef;
+
+    /// <summary><c>struct trace_event_raw_netfs_sreq</c>.</summary>
+    public struct TraceEventRawNetfsSreq;
+
+    /// <summary><c>struct trace_event_raw_netfs_sreq_ref</c>.</summary>
+    public struct TraceEventRawNetfsSreqRef;
+
+    /// <summary><c>struct trace_event_raw_netfs_write</c>.</summary>
+    public struct TraceEventRawNetfsWrite;
+
+    /// <summary><c>struct trace_event_raw_netfs_write_iter</c>.</summary>
+    public struct TraceEventRawNetfsWriteIter;
+
+    /// <summary><c>struct trace_event_raw_netlink_extack</c>.</summary>
+    public struct TraceEventRawNetlinkExtack;
+
+    /// <summary><c>struct trace_event_raw_notifier_info</c>.</summary>
+    public struct TraceEventRawNotifierInfo;
+
+    /// <summary><c>struct trace_event_raw_oom_score_adj_update</c>.</summary>
+    public struct TraceEventRawOomScoreAdjUpdate;
+
+    /// <summary><c>struct trace_event_raw_page_cache_ra_op</c>.</summary>
+    public struct TraceEventRawPageCacheRaOp;
+
+    /// <summary><c>struct trace_event_raw_page_cache_ra_order</c>.</summary>
+    public struct TraceEventRawPageCacheRaOrder;
+
+    /// <summary><c>struct trace_event_raw_page_cache_ra_unbounded</c>.</summary>
+    public struct TraceEventRawPageCacheRaUnbounded;
+
+    /// <summary><c>struct trace_event_raw_page_pool_release</c>.</summary>
+    public struct TraceEventRawPagePoolRelease;
+
+    /// <summary><c>struct trace_event_raw_page_pool_state_hold</c>.</summary>
+    public struct TraceEventRawPagePoolStateHold;
+
+    /// <summary><c>struct trace_event_raw_page_pool_state_release</c>.</summary>
+    public struct TraceEventRawPagePoolStateRelease;
+
+    /// <summary><c>struct trace_event_raw_page_pool_update_nid</c>.</summary>
+    public struct TraceEventRawPagePoolUpdateNid;
+
+    /// <summary><c>struct trace_event_raw_percpu_alloc_percpu</c>.</summary>
+    public struct TraceEventRawPercpuAllocPercpu;
+
+    /// <summary><c>struct trace_event_raw_percpu_alloc_percpu_fail</c>.</summary>
+    public struct TraceEventRawPercpuAllocPercpuFail;
+
+    /// <summary><c>struct trace_event_raw_percpu_create_chunk</c>.</summary>
+    public struct TraceEventRawPercpuCreateChunk;
+
+    /// <summary><c>struct trace_event_raw_percpu_destroy_chunk</c>.</summary>
+    public struct TraceEventRawPercpuDestroyChunk;
+
+    /// <summary><c>struct trace_event_raw_percpu_free_percpu</c>.</summary>
+    public struct TraceEventRawPercpuFreePercpu;
+
+    /// <summary><c>struct trace_event_raw_pm_qos_update</c>.</summary>
+    public struct TraceEventRawPmQosUpdate;
+
+    /// <summary><c>struct trace_event_raw_pstate_sample</c>.</summary>
+    public struct TraceEventRawPstateSample;
+
+    /// <summary><c>struct trace_event_raw_purge_vmap_area_lazy</c>.</summary>
+    public struct TraceEventRawPurgeVmapAreaLazy;
+
+    /// <summary><c>struct trace_event_raw_qdisc_create</c>.</summary>
+    public struct TraceEventRawQdiscCreate;
+
+    /// <summary><c>struct trace_event_raw_qdisc_dequeue</c>.</summary>
+    public struct TraceEventRawQdiscDequeue;
+
+    /// <summary><c>struct trace_event_raw_qdisc_destroy</c>.</summary>
+    public struct TraceEventRawQdiscDestroy;
+
+    /// <summary><c>struct trace_event_raw_qdisc_enqueue</c>.</summary>
+    public struct TraceEventRawQdiscEnqueue;
+
+    /// <summary><c>struct trace_event_raw_qdisc_reset</c>.</summary>
+    public struct TraceEventRawQdiscReset;
+
+    /// <summary><c>struct trace_event_raw_rcu_stall_warning</c>.</summary>
+    public struct TraceEventRawRcuStallWarning;
+
+    /// <summary><c>struct trace_event_raw_rcu_utilization</c>.</summary>
+    public struct TraceEventRawRcuUtilization;
+
+    /// <summary><c>struct trace_event_raw_reclaim_retry_zone</c>.</summary>
+    public struct TraceEventRawReclaimRetryZone;
+
+    /// <summary><c>struct trace_event_raw_rseq_ip_fixup</c>.</summary>
+    public struct TraceEventRawRseqIpFixup;
+
+    /// <summary><c>struct trace_event_raw_rseq_update</c>.</summary>
+    public struct TraceEventRawRseqUpdate;
+
+    /// <summary><c>struct trace_event_raw_rss_stat</c>.</summary>
+    public struct TraceEventRawRssStat;
+
+    /// <summary><c>struct trace_event_raw_rtc_alarm_irq_enable</c>.</summary>
+    public struct TraceEventRawRtcAlarmIrqEnable;
+
+    /// <summary><c>struct trace_event_raw_rtc_irq_set_freq</c>.</summary>
+    public struct TraceEventRawRtcIrqSetFreq;
+
+    /// <summary><c>struct trace_event_raw_rtc_irq_set_state</c>.</summary>
+    public struct TraceEventRawRtcIrqSetState;
+
+    /// <summary><c>struct trace_event_raw_rtc_offset_class</c>.</summary>
+    public struct TraceEventRawRtcOffsetClass;
+
+    /// <summary><c>struct trace_event_raw_rtc_time_alarm_class</c>.</summary>
+    public struct TraceEventRawRtcTimeAlarmClass;
+
+    /// <summary><c>struct trace_event_raw_rtc_timer_class</c>.</summary>
+    public struct TraceEventRawRtcTimerClass;
+
+    /// <summary><c>struct trace_event_raw_sched_kthread_stop</c>.</summary>
+    public struct TraceEventRawSchedKthreadStop;
+
+    /// <summary><c>struct trace_event_raw_sched_kthread_stop_ret</c>.</summary>
+    public struct TraceEventRawSchedKthreadStopRet;
+
+    /// <summary><c>struct trace_event_raw_sched_kthread_work_execute_end</c>.</summary>
+    public struct TraceEventRawSchedKthreadWorkExecuteEnd;
+
+    /// <summary><c>struct trace_event_raw_sched_kthread_work_execute_start</c>.</summary>
+    public struct TraceEventRawSchedKthreadWorkExecuteStart;
+
+    /// <summary><c>struct trace_event_raw_sched_kthread_work_queue_work</c>.</summary>
+    public struct TraceEventRawSchedKthreadWorkQueueWork;
+
+    /// <summary><c>struct trace_event_raw_sched_migrate_task</c>.</summary>
+    public struct TraceEventRawSchedMigrateTask;
+
+    /// <summary><c>struct trace_event_raw_sched_pi_setprio</c>.</summary>
+    public struct TraceEventRawSchedPiSetprio;
+
+    /// <summary><c>struct trace_event_raw_sched_prepare_exec</c>.</summary>
+    public struct TraceEventRawSchedPrepareExec;
+
+    /// <summary><c>struct trace_event_raw_sched_process_exec</c>.</summary>
+    public struct TraceEventRawSchedProcessExec;
+
+    /// <summary><c>struct trace_event_raw_sched_process_exit</c>.</summary>
+    public struct TraceEventRawSchedProcessExit;
+
+    /// <summary><c>struct trace_event_raw_sched_process_fork</c>.</summary>
+    public struct TraceEventRawSchedProcessFork;
+
+    /// <summary><c>struct trace_event_raw_sched_process_template</c>.</summary>
+    public struct TraceEventRawSchedProcessTemplate;
+
+    /// <summary><c>struct trace_event_raw_sched_process_wait</c>.</summary>
+    public struct TraceEventRawSchedProcessWait;
+
+    /// <summary><c>struct trace_event_raw_sched_stat_runtime</c>.</summary>
+    public struct TraceEventRawSchedStatRuntime;
+
+    /// <summary><c>struct trace_event_raw_sched_switch</c>.</summary>
+    public struct TraceEventRawSchedSwitch;
+
+    /// <summary><c>struct trace_event_raw_sched_wake_idle_without_ipi</c>.</summary>
+    public struct TraceEventRawSchedWakeIdleWithoutIpi;
+
+    /// <summary><c>struct trace_event_raw_sched_wakeup_template</c>.</summary>
+    public struct TraceEventRawSchedWakeupTemplate;
+
+    /// <summary><c>struct trace_event_raw_scsi_cmd_done_timeout_template</c>.</summary>
+    public struct TraceEventRawScsiCmdDoneTimeoutTemplate;
+
+    /// <summary><c>struct trace_event_raw_scsi_dispatch_cmd_error</c>.</summary>
+    public struct TraceEventRawScsiDispatchCmdError;
+
+    /// <summary><c>struct trace_event_raw_scsi_dispatch_cmd_start</c>.</summary>
+    public struct TraceEventRawScsiDispatchCmdStart;
+
+    /// <summary><c>struct trace_event_raw_scsi_eh_wakeup</c>.</summary>
+    public struct TraceEventRawScsiEhWakeup;
+
+    /// <summary><c>struct trace_event_raw_selinux_audited</c>.</summary>
+    public struct TraceEventRawSelinuxAudited;
+
+    /// <summary><c>struct trace_event_raw_signal_deliver</c>.</summary>
+    public struct TraceEventRawSignalDeliver;
+
+    /// <summary><c>struct trace_event_raw_signal_generate</c>.</summary>
+    public struct TraceEventRawSignalGenerate;
+
+    /// <summary><c>struct trace_event_raw_sk_data_ready</c>.</summary>
+    public struct TraceEventRawSkDataReady;
+
+    /// <summary><c>struct trace_event_raw_skb_copy_datagram_iovec</c>.</summary>
+    public struct TraceEventRawSkbCopyDatagramIovec;
+
+    /// <summary><c>struct trace_event_raw_skip_task_reaping</c>.</summary>
+    public struct TraceEventRawSkipTaskReaping;
+
+    /// <summary><c>struct trace_event_raw_sock_exceed_buf_limit</c>.</summary>
+    public struct TraceEventRawSockExceedBufLimit;
+
+    /// <summary><c>struct trace_event_raw_sock_msg_length</c>.</summary>
+    public struct TraceEventRawSockMsgLength;
+
+    /// <summary><c>struct trace_event_raw_sock_rcvqueue_full</c>.</summary>
+    public struct TraceEventRawSockRcvqueueFull;
+
+    /// <summary><c>struct trace_event_raw_softirq</c>.</summary>
+    public struct TraceEventRawSoftirq;
+
+    /// <summary><c>struct trace_event_raw_start_task_reaping</c>.</summary>
+    public struct TraceEventRawStartTaskReaping;
+
+    /// <summary><c>struct trace_event_raw_suspend_resume</c>.</summary>
+    public struct TraceEventRawSuspendResume;
+
+    /// <summary><c>struct trace_event_raw_swiotlb_bounced</c>.</summary>
+    public struct TraceEventRawSwiotlbBounced;
+
+    /// <summary><c>struct trace_event_raw_sys_enter</c>.</summary>
+    public struct TraceEventRawSysEnter;
+
+    /// <summary><c>struct trace_event_raw_sys_exit</c>.</summary>
+    public struct TraceEventRawSysExit;
+
+    /// <summary><c>struct trace_event_raw_task_newtask</c>.</summary>
+    public struct TraceEventRawTaskNewtask;
+
+    /// <summary><c>struct trace_event_raw_task_prctl_unknown</c>.</summary>
+    public struct TraceEventRawTaskPrctlUnknown;
+
+    /// <summary><c>struct trace_event_raw_task_rename</c>.</summary>
+    public struct TraceEventRawTaskRename;
+
+    /// <summary><c>struct trace_event_raw_tasklet</c>.</summary>
+    public struct TraceEventRawTasklet;
+
+    /// <summary><c>struct trace_event_raw_tcp_ao_event</c>.</summary>
+    public struct TraceEventRawTcpAoEvent;
+
+    /// <summary><c>struct trace_event_raw_tcp_cong_state_set</c>.</summary>
+    public struct TraceEventRawTcpCongStateSet;
+
+    /// <summary><c>struct trace_event_raw_tcp_event_sk</c>.</summary>
+    public struct TraceEventRawTcpEventSk;
+
+    /// <summary><c>struct trace_event_raw_tcp_event_skb</c>.</summary>
+    public struct TraceEventRawTcpEventSkb;
+
+    /// <summary><c>struct trace_event_raw_tcp_hash_event</c>.</summary>
+    public struct TraceEventRawTcpHashEvent;
+
+    /// <summary><c>struct trace_event_raw_tcp_probe</c>.</summary>
+    public struct TraceEventRawTcpProbe;
+
+    /// <summary><c>struct trace_event_raw_tcp_rcvbuf_grow</c>.</summary>
+    public struct TraceEventRawTcpRcvbufGrow;
+
+    /// <summary><c>struct trace_event_raw_tcp_retransmit_skb</c>.</summary>
+    public struct TraceEventRawTcpRetransmitSkb;
+
+    /// <summary><c>struct trace_event_raw_tcp_retransmit_synack</c>.</summary>
+    public struct TraceEventRawTcpRetransmitSynack;
+
+    /// <summary><c>struct trace_event_raw_tcp_send_reset</c>.</summary>
+    public struct TraceEventRawTcpSendReset;
+
+    /// <summary><c>struct trace_event_raw_tcp_sendmsg_locked</c>.</summary>
+    public struct TraceEventRawTcpSendmsgLocked;
+
+    /// <summary><c>struct trace_event_raw_test_pages_isolated</c>.</summary>
+    public struct TraceEventRawTestPagesIsolated;
+
+    /// <summary><c>struct trace_event_raw_thermal_temperature</c>.</summary>
+    public struct TraceEventRawThermalTemperature;
+
+    /// <summary><c>struct trace_event_raw_thermal_zone_trip</c>.</summary>
+    public struct TraceEventRawThermalZoneTrip;
+
+    /// <summary><c>struct trace_event_raw_tick_stop</c>.</summary>
+    public struct TraceEventRawTickStop;
+
+    /// <summary><c>struct trace_event_raw_timer_base_idle</c>.</summary>
+    public struct TraceEventRawTimerBaseIdle;
+
+    /// <summary><c>struct trace_event_raw_timer_class</c>.</summary>
+    public struct TraceEventRawTimerClass;
+
+    /// <summary><c>struct trace_event_raw_timer_expire_entry</c>.</summary>
+    public struct TraceEventRawTimerExpireEntry;
+
+    /// <summary><c>struct trace_event_raw_timer_start</c>.</summary>
+    public struct TraceEventRawTimerStart;
+
+    /// <summary><c>struct trace_event_raw_tmigr_connect_child_parent</c>.</summary>
+    public struct TraceEventRawTmigrConnectChildParent;
+
+    /// <summary><c>struct trace_event_raw_tmigr_connect_cpu_parent</c>.</summary>
+    public struct TraceEventRawTmigrConnectCpuParent;
+
+    /// <summary><c>struct trace_event_raw_tmigr_cpugroup</c>.</summary>
+    public struct TraceEventRawTmigrCpugroup;
+
+    /// <summary><c>struct trace_event_raw_tmigr_group_and_cpu</c>.</summary>
+    public struct TraceEventRawTmigrGroupAndCpu;
+
+    /// <summary><c>struct trace_event_raw_tmigr_group_set</c>.</summary>
+    public struct TraceEventRawTmigrGroupSet;
+
+    /// <summary><c>struct trace_event_raw_tmigr_handle_remote</c>.</summary>
+    public struct TraceEventRawTmigrHandleRemote;
+
+    /// <summary><c>struct trace_event_raw_tmigr_idle</c>.</summary>
+    public struct TraceEventRawTmigrIdle;
+
+    /// <summary><c>struct trace_event_raw_tmigr_update_events</c>.</summary>
+    public struct TraceEventRawTmigrUpdateEvents;
+
+    /// <summary><c>struct trace_event_raw_track_foreign_dirty</c>.</summary>
+    public struct TraceEventRawTrackForeignDirty;
+
+    /// <summary><c>struct trace_event_raw_udp_fail_queue_rcv_skb</c>.</summary>
+    public struct TraceEventRawUdpFailQueueRcvSkb;
+
+    /// <summary><c>struct trace_event_raw_unmap</c>.</summary>
+    public struct TraceEventRawUnmap;
+
+    /// <summary><c>struct trace_event_raw_virtio_transport_alloc_pkt</c>.</summary>
+    public struct TraceEventRawVirtioTransportAllocPkt;
+
+    /// <summary><c>struct trace_event_raw_virtio_transport_recv_pkt</c>.</summary>
+    public struct TraceEventRawVirtioTransportRecvPkt;
+
+    /// <summary><c>struct trace_event_raw_vm_unmapped_area</c>.</summary>
+    public struct TraceEventRawVmUnmappedArea;
+
+    /// <summary><c>struct trace_event_raw_wake_reaper</c>.</summary>
+    public struct TraceEventRawWakeReaper;
+
+    /// <summary><c>struct trace_event_raw_wakeup_source</c>.</summary>
+    public struct TraceEventRawWakeupSource;
+
+    /// <summary><c>struct trace_event_raw_wbc_class</c>.</summary>
+    public struct TraceEventRawWbcClass;
+
+    /// <summary><c>struct trace_event_raw_workqueue_activate_work</c>.</summary>
+    public struct TraceEventRawWorkqueueActivateWork;
+
+    /// <summary><c>struct trace_event_raw_workqueue_execute_end</c>.</summary>
+    public struct TraceEventRawWorkqueueExecuteEnd;
+
+    /// <summary><c>struct trace_event_raw_workqueue_execute_start</c>.</summary>
+    public struct TraceEventRawWorkqueueExecuteStart;
+
+    /// <summary><c>struct trace_event_raw_workqueue_queue_work</c>.</summary>
+    public struct TraceEventRawWorkqueueQueueWork;
+
+    /// <summary><c>struct trace_event_raw_writeback_bdi_register</c>.</summary>
+    public struct TraceEventRawWritebackBdiRegister;
+
+    /// <summary><c>struct trace_event_raw_writeback_class</c>.</summary>
+    public struct TraceEventRawWritebackClass;
+
+    /// <summary><c>struct trace_event_raw_writeback_dirty_inode_template</c>.</summary>
+    public struct TraceEventRawWritebackDirtyInodeTemplate;
+
+    /// <summary><c>struct trace_event_raw_writeback_folio_template</c>.</summary>
+    public struct TraceEventRawWritebackFolioTemplate;
+
+    /// <summary><c>struct trace_event_raw_writeback_inode_template</c>.</summary>
+    public struct TraceEventRawWritebackInodeTemplate;
+
+    /// <summary><c>struct trace_event_raw_writeback_pages_written</c>.</summary>
+    public struct TraceEventRawWritebackPagesWritten;
+
+    /// <summary><c>struct trace_event_raw_writeback_queue_io</c>.</summary>
+    public struct TraceEventRawWritebackQueueIo;
+
+    /// <summary><c>struct trace_event_raw_writeback_sb_inodes_requeue</c>.</summary>
+    public struct TraceEventRawWritebackSbInodesRequeue;
+
+    /// <summary><c>struct trace_event_raw_writeback_single_inode_template</c>.</summary>
+    public struct TraceEventRawWritebackSingleInodeTemplate;
+
+    /// <summary><c>struct trace_event_raw_writeback_work_class</c>.</summary>
+    public struct TraceEventRawWritebackWorkClass;
+
+    /// <summary><c>struct trace_event_raw_writeback_write_inode_template</c>.</summary>
+    public struct TraceEventRawWritebackWriteInodeTemplate;
+
+    /// <summary><c>struct trace_event_raw_xdp_bulk_tx</c>.</summary>
+    public struct TraceEventRawXdpBulkTx;
+
+    /// <summary><c>struct trace_event_raw_xdp_cpumap_enqueue</c>.</summary>
+    public struct TraceEventRawXdpCpumapEnqueue;
+
+    /// <summary><c>struct trace_event_raw_xdp_cpumap_kthread</c>.</summary>
+    public struct TraceEventRawXdpCpumapKthread;
+
+    /// <summary><c>struct trace_event_raw_xdp_devmap_xmit</c>.</summary>
+    public struct TraceEventRawXdpDevmapXmit;
+
+    /// <summary><c>struct trace_event_raw_xdp_exception</c>.</summary>
+    public struct TraceEventRawXdpException;
+
+    /// <summary><c>struct trace_event_raw_xdp_redirect_template</c>.</summary>
+    public struct TraceEventRawXdpRedirectTemplate;
+
+    /// <summary><c>struct trace_event_raw_xfs_ag_class</c>.</summary>
+    public struct TraceEventRawXfsAgClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_ag_inode_class</c>.</summary>
+    public struct TraceEventRawXfsAgInodeClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_ag_resv_class</c>.</summary>
+    public struct TraceEventRawXfsAgResvClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_ag_resv_init_error</c>.</summary>
+    public struct TraceEventRawXfsAgResvInitError;
+
+    /// <summary><c>struct trace_event_raw_xfs_agf_class</c>.</summary>
+    public struct TraceEventRawXfsAgfClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_ail_class</c>.</summary>
+    public struct TraceEventRawXfsAilClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_ail_push_class</c>.</summary>
+    public struct TraceEventRawXfsAilPushClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_alloc_class</c>.</summary>
+    public struct TraceEventRawXfsAllocClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_alloc_cur_check</c>.</summary>
+    public struct TraceEventRawXfsAllocCurCheck;
+
+    /// <summary><c>struct trace_event_raw_xfs_attr_class</c>.</summary>
+    public struct TraceEventRawXfsAttrClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_attr_list_class</c>.</summary>
+    public struct TraceEventRawXfsAttrListClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_attr_list_node_descend</c>.</summary>
+    public struct TraceEventRawXfsAttrListNodeDescend;
+
+    /// <summary><c>struct trace_event_raw_xfs_bmap_class</c>.</summary>
+    public struct TraceEventRawXfsBmapClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_bmap_deferred_class</c>.</summary>
+    public struct TraceEventRawXfsBmapDeferredClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_btree_alloc_block</c>.</summary>
+    public struct TraceEventRawXfsBtreeAllocBlock;
+
+    /// <summary><c>struct trace_event_raw_xfs_btree_bload_block</c>.</summary>
+    public struct TraceEventRawXfsBtreeBloadBlock;
+
+    /// <summary><c>struct trace_event_raw_xfs_btree_bload_level_geometry</c>.</summary>
+    public struct TraceEventRawXfsBtreeBloadLevelGeometry;
+
+    /// <summary><c>struct trace_event_raw_xfs_btree_commit_afakeroot</c>.</summary>
+    public struct TraceEventRawXfsBtreeCommitAfakeroot;
+
+    /// <summary><c>struct trace_event_raw_xfs_btree_commit_ifakeroot</c>.</summary>
+    public struct TraceEventRawXfsBtreeCommitIfakeroot;
+
+    /// <summary><c>struct trace_event_raw_xfs_btree_cur_class</c>.</summary>
+    public struct TraceEventRawXfsBtreeCurClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_btree_error_class</c>.</summary>
+    public struct TraceEventRawXfsBtreeErrorClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_btree_free_block</c>.</summary>
+    public struct TraceEventRawXfsBtreeFreeBlock;
+
+    /// <summary><c>struct trace_event_raw_xfs_buf_class</c>.</summary>
+    public struct TraceEventRawXfsBufClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_buf_flags_class</c>.</summary>
+    public struct TraceEventRawXfsBufFlagsClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_buf_ioerror</c>.</summary>
+    public struct TraceEventRawXfsBufIoerror;
+
+    /// <summary><c>struct trace_event_raw_xfs_buf_item_class</c>.</summary>
+    public struct TraceEventRawXfsBufItemClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_bunmap</c>.</summary>
+    public struct TraceEventRawXfsBunmap;
+
+    /// <summary><c>struct trace_event_raw_xfs_calc_atomic_write_unit_max</c>.</summary>
+    public struct TraceEventRawXfsCalcAtomicWriteUnitMax;
+
+    /// <summary><c>struct trace_event_raw_xfs_calc_max_atomic_write_fsblocks</c>.</summary>
+    public struct TraceEventRawXfsCalcMaxAtomicWriteFsblocks;
+
+    /// <summary><c>struct trace_event_raw_xfs_calc_max_atomic_write_log_geometry</c>.</summary>
+    public struct TraceEventRawXfsCalcMaxAtomicWriteLogGeometry;
+
+    /// <summary><c>struct trace_event_raw_xfs_check_new_dalign</c>.</summary>
+    public struct TraceEventRawXfsCheckNewDalign;
+
+    /// <summary><c>struct trace_event_raw_xfs_da_class</c>.</summary>
+    public struct TraceEventRawXfsDaClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_das_state_class</c>.</summary>
+    public struct TraceEventRawXfsDasStateClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_defer_class</c>.</summary>
+    public struct TraceEventRawXfsDeferClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_defer_error_class</c>.</summary>
+    public struct TraceEventRawXfsDeferErrorClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_defer_pending_class</c>.</summary>
+    public struct TraceEventRawXfsDeferPendingClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_defer_pending_item_class</c>.</summary>
+    public struct TraceEventRawXfsDeferPendingItemClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_dir2_leafn_moveents</c>.</summary>
+    public struct TraceEventRawXfsDir2LeafnMoveents;
+
+    /// <summary><c>struct trace_event_raw_xfs_dir2_space_class</c>.</summary>
+    public struct TraceEventRawXfsDir2SpaceClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_discard_class</c>.</summary>
+    public struct TraceEventRawXfsDiscardClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_double_io_class</c>.</summary>
+    public struct TraceEventRawXfsDoubleIoClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_dqtrx_class</c>.</summary>
+    public struct TraceEventRawXfsDqtrxClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_dquot_class</c>.</summary>
+    public struct TraceEventRawXfsDquotClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_exchmaps_delta_nextents</c>.</summary>
+    public struct TraceEventRawXfsExchmapsDeltaNextents;
+
+    /// <summary><c>struct trace_event_raw_xfs_exchmaps_delta_nextents_step</c>.</summary>
+    public struct TraceEventRawXfsExchmapsDeltaNextentsStep;
+
+    /// <summary><c>struct trace_event_raw_xfs_exchmaps_estimate_class</c>.</summary>
+    public struct TraceEventRawXfsExchmapsEstimateClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_exchmaps_intent_class</c>.</summary>
+    public struct TraceEventRawXfsExchmapsIntentClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_exchmaps_overhead</c>.</summary>
+    public struct TraceEventRawXfsExchmapsOverhead;
+
+    /// <summary><c>struct trace_event_raw_xfs_exchrange_class</c>.</summary>
+    public struct TraceEventRawXfsExchrangeClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_exchrange_freshness</c>.</summary>
+    public struct TraceEventRawXfsExchrangeFreshness;
+
+    /// <summary><c>struct trace_event_raw_xfs_exchrange_inode_class</c>.</summary>
+    public struct TraceEventRawXfsExchrangeInodeClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_extent_busy_class</c>.</summary>
+    public struct TraceEventRawXfsExtentBusyClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_extent_busy_trim</c>.</summary>
+    public struct TraceEventRawXfsExtentBusyTrim;
+
+    /// <summary><c>struct trace_event_raw_xfs_fault_class</c>.</summary>
+    public struct TraceEventRawXfsFaultClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_file_class</c>.</summary>
+    public struct TraceEventRawXfsFileClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_filestream_class</c>.</summary>
+    public struct TraceEventRawXfsFilestreamClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_filestream_pick</c>.</summary>
+    public struct TraceEventRawXfsFilestreamPick;
+
+    /// <summary><c>struct trace_event_raw_xfs_force_shutdown</c>.</summary>
+    public struct TraceEventRawXfsForceShutdown;
+
+    /// <summary><c>struct trace_event_raw_xfs_free_extent</c>.</summary>
+    public struct TraceEventRawXfsFreeExtent;
+
+    /// <summary><c>struct trace_event_raw_xfs_free_extent_deferred_class</c>.</summary>
+    public struct TraceEventRawXfsFreeExtentDeferredClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_freeblocks_resv_class</c>.</summary>
+    public struct TraceEventRawXfsFreeblocksResvClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_fs_class</c>.</summary>
+    public struct TraceEventRawXfsFsClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_fs_corrupt_class</c>.</summary>
+    public struct TraceEventRawXfsFsCorruptClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_fsmap_group_key_class</c>.</summary>
+    public struct TraceEventRawXfsFsmapGroupKeyClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_fsmap_linear_key_class</c>.</summary>
+    public struct TraceEventRawXfsFsmapLinearKeyClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_fsmap_mapping</c>.</summary>
+    public struct TraceEventRawXfsFsmapMapping;
+
+    /// <summary><c>struct trace_event_raw_xfs_getfsmap_class</c>.</summary>
+    public struct TraceEventRawXfsGetfsmapClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_getparents_class</c>.</summary>
+    public struct TraceEventRawXfsGetparentsClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_getparents_rec_class</c>.</summary>
+    public struct TraceEventRawXfsGetparentsRecClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_group_class</c>.</summary>
+    public struct TraceEventRawXfsGroupClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_group_corrupt_class</c>.</summary>
+    public struct TraceEventRawXfsGroupCorruptClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_icwalk_class</c>.</summary>
+    public struct TraceEventRawXfsIcwalkClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_imap_class</c>.</summary>
+    public struct TraceEventRawXfsImapClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_inode_class</c>.</summary>
+    public struct TraceEventRawXfsInodeClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_inode_corrupt_class</c>.</summary>
+    public struct TraceEventRawXfsInodeCorruptClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_inode_error_class</c>.</summary>
+    public struct TraceEventRawXfsInodeErrorClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_inode_irec_class</c>.</summary>
+    public struct TraceEventRawXfsInodeIrecClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_inode_reload_unlinked_bucket</c>.</summary>
+    public struct TraceEventRawXfsInodeReloadUnlinkedBucket;
+
+    /// <summary><c>struct trace_event_raw_xfs_inodegc_shrinker_scan</c>.</summary>
+    public struct TraceEventRawXfsInodegcShrinkerScan;
+
+    /// <summary><c>struct trace_event_raw_xfs_inodegc_worker</c>.</summary>
+    public struct TraceEventRawXfsInodegcWorker;
+
+    /// <summary><c>struct trace_event_raw_xfs_iomap_atomic_write_cow</c>.</summary>
+    public struct TraceEventRawXfsIomapAtomicWriteCow;
+
+    /// <summary><c>struct trace_event_raw_xfs_iomap_invalid_class</c>.</summary>
+    public struct TraceEventRawXfsIomapInvalidClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_iomap_prealloc_size</c>.</summary>
+    public struct TraceEventRawXfsIomapPreallocSize;
+
+    /// <summary><c>struct trace_event_raw_xfs_irec_merge_post</c>.</summary>
+    public struct TraceEventRawXfsIrecMergePost;
+
+    /// <summary><c>struct trace_event_raw_xfs_irec_merge_pre</c>.</summary>
+    public struct TraceEventRawXfsIrecMergePre;
+
+    /// <summary><c>struct trace_event_raw_xfs_iref_class</c>.</summary>
+    public struct TraceEventRawXfsIrefClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_itrunc_class</c>.</summary>
+    public struct TraceEventRawXfsItruncClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_iunlink_reload_next</c>.</summary>
+    public struct TraceEventRawXfsIunlinkReloadNext;
+
+    /// <summary><c>struct trace_event_raw_xfs_iunlink_update_bucket</c>.</summary>
+    public struct TraceEventRawXfsIunlinkUpdateBucket;
+
+    /// <summary><c>struct trace_event_raw_xfs_iunlink_update_dinode</c>.</summary>
+    public struct TraceEventRawXfsIunlinkUpdateDinode;
+
+    /// <summary><c>struct trace_event_raw_xfs_iwalk_ag_rec</c>.</summary>
+    public struct TraceEventRawXfsIwalkAgRec;
+
+    /// <summary><c>struct trace_event_raw_xfs_lock_class</c>.</summary>
+    public struct TraceEventRawXfsLockClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_log_assign_tail_lsn</c>.</summary>
+    public struct TraceEventRawXfsLogAssignTailLsn;
+
+    /// <summary><c>struct trace_event_raw_xfs_log_force</c>.</summary>
+    public struct TraceEventRawXfsLogForce;
+
+    /// <summary><c>struct trace_event_raw_xfs_log_get_max_trans_res</c>.</summary>
+    public struct TraceEventRawXfsLogGetMaxTransRes;
+
+    /// <summary><c>struct trace_event_raw_xfs_log_item_class</c>.</summary>
+    public struct TraceEventRawXfsLogItemClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_log_recover</c>.</summary>
+    public struct TraceEventRawXfsLogRecover;
+
+    /// <summary><c>struct trace_event_raw_xfs_log_recover_buf_item_class</c>.</summary>
+    public struct TraceEventRawXfsLogRecoverBufItemClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_log_recover_icreate_item_class</c>.</summary>
+    public struct TraceEventRawXfsLogRecoverIcreateItemClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_log_recover_ino_item_class</c>.</summary>
+    public struct TraceEventRawXfsLogRecoverInoItemClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_log_recover_item_class</c>.</summary>
+    public struct TraceEventRawXfsLogRecoverItemClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_log_recover_record</c>.</summary>
+    public struct TraceEventRawXfsLogRecoverRecord;
+
+    /// <summary><c>struct trace_event_raw_xfs_loggrant_class</c>.</summary>
+    public struct TraceEventRawXfsLoggrantClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_metadir_class</c>.</summary>
+    public struct TraceEventRawXfsMetadirClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_metadir_update_class</c>.</summary>
+    public struct TraceEventRawXfsMetadirUpdateClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_metadir_update_error_class</c>.</summary>
+    public struct TraceEventRawXfsMetadirUpdateErrorClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_metafile_resv_class</c>.</summary>
+    public struct TraceEventRawXfsMetafileResvClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_namespace_class</c>.</summary>
+    public struct TraceEventRawXfsNamespaceClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_perag_class</c>.</summary>
+    public struct TraceEventRawXfsPeragClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_pwork_init</c>.</summary>
+    public struct TraceEventRawXfsPworkInit;
+
+    /// <summary><c>struct trace_event_raw_xfs_refcount_class</c>.</summary>
+    public struct TraceEventRawXfsRefcountClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_refcount_deferred_class</c>.</summary>
+    public struct TraceEventRawXfsRefcountDeferredClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_refcount_double_extent_at_class</c>.</summary>
+    public struct TraceEventRawXfsRefcountDoubleExtentAtClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_refcount_double_extent_class</c>.</summary>
+    public struct TraceEventRawXfsRefcountDoubleExtentClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_refcount_extent_at_class</c>.</summary>
+    public struct TraceEventRawXfsRefcountExtentAtClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_refcount_extent_class</c>.</summary>
+    public struct TraceEventRawXfsRefcountExtentClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_refcount_lookup</c>.</summary>
+    public struct TraceEventRawXfsRefcountLookup;
+
+    /// <summary><c>struct trace_event_raw_xfs_refcount_triple_extent_class</c>.</summary>
+    public struct TraceEventRawXfsRefcountTripleExtentClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_reflink_remap_blocks</c>.</summary>
+    public struct TraceEventRawXfsReflinkRemapBlocks;
+
+    /// <summary><c>struct trace_event_raw_xfs_rename</c>.</summary>
+    public struct TraceEventRawXfsRename;
+
+    /// <summary><c>struct trace_event_raw_xfs_rmap_class</c>.</summary>
+    public struct TraceEventRawXfsRmapClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_rmap_convert_state</c>.</summary>
+    public struct TraceEventRawXfsRmapConvertState;
+
+    /// <summary><c>struct trace_event_raw_xfs_rmap_deferred_class</c>.</summary>
+    public struct TraceEventRawXfsRmapDeferredClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_rmapbt_class</c>.</summary>
+    public struct TraceEventRawXfsRmapbtClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_rtdiscard_class</c>.</summary>
+    public struct TraceEventRawXfsRtdiscardClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_simple_io_class</c>.</summary>
+    public struct TraceEventRawXfsSimpleIoClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_swap_extent_class</c>.</summary>
+    public struct TraceEventRawXfsSwapExtentClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_timestamp_range_class</c>.</summary>
+    public struct TraceEventRawXfsTimestampRangeClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_trans_class</c>.</summary>
+    public struct TraceEventRawXfsTransClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_trans_mod_dquot</c>.</summary>
+    public struct TraceEventRawXfsTransModDquot;
+
+    /// <summary><c>struct trace_event_raw_xfs_trans_resv_class</c>.</summary>
+    public struct TraceEventRawXfsTransResvClass;
+
+    /// <summary><c>struct trace_event_raw_xfs_wb_invalid_class</c>.</summary>
+    public struct TraceEventRawXfsWbInvalidClass;
+
+    /// <summary><c>struct trace_event_raw_xlog_iclog_class</c>.</summary>
+    public struct TraceEventRawXlogIclogClass;
+
+    /// <summary><c>struct trace_event_raw_xlog_intent_recovery_failed</c>.</summary>
+    public struct TraceEventRawXlogIntentRecoveryFailed;
+
+    /// <summary><c>struct trace_export</c>.</summary>
+    public struct TraceExport;
+
+    /// <summary><c>struct trace_func_repeats</c>.</summary>
+    public struct TraceFuncRepeats;
+
+    /// <summary><c>struct trace_iterator</c>.</summary>
+    public struct TraceIterator;
+
+    /// <summary><c>struct trace_kprobe</c>.</summary>
+    public struct TraceKprobe;
+
+    /// <summary><c>struct trace_mark</c>.</summary>
+    public struct TraceMark;
+
+    /// <summary><c>struct trace_min_max_param</c>.</summary>
+    public struct TraceMinMaxParam;
+
+    /// <summary><c>struct trace_mod_entry</c>.</summary>
+    public struct TraceModEntry;
+
+    /// <summary><c>struct trace_module_delta</c>.</summary>
+    public struct TraceModuleDelta;
+
+    /// <summary><c>struct trace_option_dentry</c>.</summary>
+    public struct TraceOptionDentry;
+
+    /// <summary><c>struct trace_options</c>.</summary>
+    public struct TraceOptions;
+
+    /// <summary><c>struct trace_parser</c>.</summary>
+    public struct TraceParser;
+
+    /// <summary><c>struct trace_pid_list</c>.</summary>
+    public struct TracePidList;
+
+    /// <summary><c>struct trace_print_flags</c>.</summary>
+    public struct TracePrintFlags;
+
+    /// <summary><c>struct trace_probe</c>.</summary>
+    public struct TraceProbe;
+
+    /// <summary><c>struct trace_probe_event</c>.</summary>
+    public struct TraceProbeEvent;
+
+    /// <summary><c>struct trace_probe_log</c>.</summary>
+    public struct TraceProbeLog;
+
+    /// <summary><c>struct trace_scratch</c>.</summary>
+    public struct TraceScratch;
+
+    /// <summary><c>struct trace_seq</c>.</summary>
+    public struct TraceSeq;
+
+    /// <summary><c>struct trace_subsystem_dir</c>.</summary>
+    public struct TraceSubsystemDir;
+
+    /// <summary><c>struct trace_uprobe</c>.</summary>
+    public struct TraceUprobe;
+
+    /// <summary><c>struct trace_uprobe_filter</c>.</summary>
+    public struct TraceUprobeFilter;
+
+    /// <summary><c>struct trace_user_buf</c>.</summary>
+    public struct TraceUserBuf;
+
+    /// <summary><c>struct trace_user_buf_info</c>.</summary>
+    public struct TraceUserBufInfo;
+
+    /// <summary><c>struct tracefs_dir_ops</c>.</summary>
+    public struct TracefsDirOps;
+
+    /// <summary><c>struct tracefs_fs_info</c>.</summary>
+    public struct TracefsFsInfo;
+
+    /// <summary><c>struct tracefs_inode</c>.</summary>
+    public struct TracefsInode;
+
+    /// <summary><c>struct tracepoint</c>.</summary>
+    public struct Tracepoint;
+
+    /// <summary><c>struct tracepoint_ext</c>.</summary>
+    public struct TracepointExt;
+
+    /// <summary><c>struct tracepoint_func</c>.</summary>
+    public struct TracepointFunc;
+
+    /// <summary><c>struct traceprobe_parse_context</c>.</summary>
+    public struct TraceprobeParseContext;
+
+    /// <summary><c>struct tracer</c>.</summary>
+    public struct Tracer;
+
+    /// <summary><c>struct tracer_flags</c>.</summary>
+    public struct TracerFlags;
+
+    /// <summary><c>struct tracer_opt</c>.</summary>
+    public struct TracerOpt;
+
+    /// <summary><c>struct tracer_stat</c>.</summary>
+    public struct TracerStat;
+
+    /// <summary><c>struct tracing_log_err</c>.</summary>
+    public struct TracingLogErr;
+
+    /// <summary><c>struct track</c>.</summary>
+    public struct Track;
+
+    /// <summary><c>struct transaction_chp_stats_s</c>.</summary>
+    public struct TransactionChpStatsS;
+
+    /// <summary><c>struct transaction_run_stats_s</c>.</summary>
+    public struct TransactionRunStatsS;
+
+    /// <summary><c>struct transaction_s</c>.</summary>
+    public struct TransactionS;
+
+    /// <summary><c>struct transaction_stats_s</c>.</summary>
+    public struct TransactionStatsS;
+
+    /// <summary><c>struct transport_class</c>.</summary>
+    public struct TransportClass;
+
+    /// <summary><c>struct transport_container</c>.</summary>
+    public struct TransportContainer;
+
+    /// <summary><c>struct trc_stall_chk_rdr</c>.</summary>
+    public struct TrcStallChkRdr;
+
+    /// <summary><c>struct tree_desc_s</c>.</summary>
+    public struct TreeDescS;
+
+    /// <summary><c>struct tree_descr</c>.</summary>
+    public struct TreeDescr;
+
+    /// <summary><c>struct trie</c>.</summary>
+    public struct Trie;
+
+    /// <summary><c>struct trie_stat</c>.</summary>
+    public struct TrieStat;
+
+    /// <summary><c>struct ts_bm</c>.</summary>
+    public struct TsBm;
+
+    /// <summary><c>struct ts_config</c>.</summary>
+    public struct TsConfig;
+
+    /// <summary><c>struct ts_fsm</c>.</summary>
+    public struct TsFsm;
+
+    /// <summary><c>struct ts_fsm_token</c>.</summary>
+    public struct TsFsmToken;
+
+    /// <summary><c>struct ts_kmp</c>.</summary>
+    public struct TsKmp;
+
+    /// <summary><c>struct ts_linear_state</c>.</summary>
+    public struct TsLinearState;
+
+    /// <summary><c>struct ts_ops</c>.</summary>
+    public struct TsOps;
+
+    /// <summary><c>struct ts_state</c>.</summary>
+    public struct TsState;
+
+    /// <summary><c>struct tso_t</c>.</summary>
+    public struct TsoT;
+
+    /// <summary><c>struct tsq_work</c>.</summary>
+    public struct TsqWork;
+
+    /// <summary><c>struct tty_audit_buf</c>.</summary>
+    public struct TtyAuditBuf;
+
+    /// <summary><c>struct tty_buffer</c>.</summary>
+    public struct TtyBuffer;
+
+    /// <summary><c>struct tty_bufhead</c>.</summary>
+    public struct TtyBufhead;
+
+    /// <summary><c>struct tty_driver</c>.</summary>
+    public struct TtyDriver;
+
+    /// <summary><c>struct tty_file_private</c>.</summary>
+    public struct TtyFilePrivate;
+
+    /// <summary><c>struct tty_ldisc</c>.</summary>
+    public struct TtyLdisc;
+
+    /// <summary><c>struct tty_ldisc_ops</c>.</summary>
+    public struct TtyLdiscOps;
+
+    /// <summary><c>struct tty_operations</c>.</summary>
+    public struct TtyOperations;
+
+    /// <summary><c>struct tty_port</c>.</summary>
+    public struct TtyPort;
+
+    /// <summary><c>struct tty_port_client_operations</c>.</summary>
+    public struct TtyPortClientOperations;
+
+    /// <summary><c>struct tty_port_operations</c>.</summary>
+    public struct TtyPortOperations;
+
+    /// <summary><c>struct tty_struct</c>.</summary>
+    public struct TtyStruct;
+
+    /// <summary><c>struct tun_file</c>.</summary>
+    public struct TunFile;
+
+    /// <summary><c>struct tun_filter</c>.</summary>
+    public struct TunFilter;
+
+    /// <summary><c>struct tun_flow_entry</c>.</summary>
+    public struct TunFlowEntry;
+
+    /// <summary><c>struct tun_msg_ctl</c>.</summary>
+    public struct TunMsgCtl;
+
+    /// <summary><c>struct tun_page</c>.</summary>
+    public struct TunPage;
+
+    /// <summary><c>struct tun_pi</c>.</summary>
+    public struct TunPi;
+
+    /// <summary><c>struct tun_prog</c>.</summary>
+    public struct TunProg;
+
+    /// <summary><c>struct tun_security_struct</c>.</summary>
+    public struct TunSecurityStruct;
+
+    /// <summary><c>struct tun_struct</c>.</summary>
+    public struct TunStruct;
+
+    /// <summary><c>struct tunnel_msg</c>.</summary>
+    public struct TunnelMsg;
+
+    /// <summary><c>struct tx_work</c>.</summary>
+    public struct TxWork;
+
+    /// <summary><c>struct type_datum</c>.</summary>
+    public struct TypeDatum;
+
+    /// <summary><c>struct type_set</c>.</summary>
+    public struct TypeSet;
+
+    /// <summary><c>struct u32_fract</c>.</summary>
+    public struct U32Fract;
+
+    /// <summary><c>struct u64_stats_sync</c>.</summary>
+    public struct U64StatsSync;
+
+    /// <summary><c>struct uart_8250_dma</c>.</summary>
+    public struct Uart8250Dma;
+
+    /// <summary><c>struct uart_8250_em485</c>.</summary>
+    public struct Uart8250Em485;
+
+    /// <summary><c>struct uart_8250_ops</c>.</summary>
+    public struct Uart8250Ops;
+
+    /// <summary><c>struct uart_8250_port</c>.</summary>
+    public struct Uart8250Port;
+
+    /// <summary><c>struct uart_amba_port</c>.</summary>
+    public struct UartAmbaPort;
+
+    /// <summary><c>struct uart_driver</c>.</summary>
+    public struct UartDriver;
+
+    /// <summary><c>struct uart_icount</c>.</summary>
+    public struct UartIcount;
+
+    /// <summary><c>struct uart_match</c>.</summary>
+    public struct UartMatch;
+
+    /// <summary><c>struct uart_ops</c>.</summary>
+    public struct UartOps;
+
+    /// <summary><c>struct uart_port</c>.</summary>
+    public struct UartPort;
+
+    /// <summary><c>struct uart_state</c>.</summary>
+    public struct UartState;
+
+    /// <summary><c>struct ubuf_info</c>.</summary>
+    public struct UbufInfo;
+
+    /// <summary><c>struct ubuf_info_msgzc</c>.</summary>
+    public struct UbufInfoMsgzc;
+
+    /// <summary><c>struct ubuf_info_ops</c>.</summary>
+    public struct UbufInfoOps;
+
+    /// <summary><c>struct ucontext</c>.</summary>
+    public struct Ucontext;
+
+    /// <summary><c>struct ucounts</c>.</summary>
+    public struct Ucounts;
+
+    /// <summary><c>struct ucred</c>.</summary>
+    public struct Ucred;
+
+    /// <summary><c>struct ucs_interval16</c>.</summary>
+    public struct UcsInterval16;
+
+    /// <summary><c>struct ucs_interval32</c>.</summary>
+    public struct UcsInterval32;
+
+    /// <summary><c>struct ucs_page_desc</c>.</summary>
+    public struct UcsPageDesc;
+
+    /// <summary><c>struct ucs_page_entry</c>.</summary>
+    public struct UcsPageEntry;
+
+    /// <summary><c>struct ucs_recomposition</c>.</summary>
+    public struct UcsRecomposition;
+
+    /// <summary><c>struct udp6_sock</c>.</summary>
+    public struct Udp6Sock;
+
+    /// <summary><c>struct udp_dev_scratch</c>.</summary>
+    public struct UdpDevScratch;
+
+    /// <summary><c>struct udp_hslot</c>.</summary>
+    public struct UdpHslot;
+
+    /// <summary><c>struct udp_hslot_main</c>.</summary>
+    public struct UdpHslotMain;
+
+    /// <summary><c>struct udp_iter_state</c>.</summary>
+    public struct UdpIterState;
+
+    /// <summary><c>struct udp_mib</c>.</summary>
+    public struct UdpMib;
+
+    /// <summary><c>struct udp_port_cfg</c>.</summary>
+    public struct UdpPortCfg;
+
+    /// <summary><c>struct udp_prod_queue</c>.</summary>
+    public struct UdpProdQueue;
+
+    /// <summary><c>struct udp_seq_afinfo</c>.</summary>
+    public struct UdpSeqAfinfo;
+
+    /// <summary><c>struct udp_skb_cb</c>.</summary>
+    public struct UdpSkbCb;
+
+    /// <summary><c>struct udp_sock</c>.</summary>
+    public struct UdpSock;
+
+    /// <summary><c>struct udp_table</c>.</summary>
+    public struct UdpTable;
+
+    /// <summary><c>struct udp_tunnel_gro</c>.</summary>
+    public struct UdpTunnelGro;
+
+    /// <summary><c>struct udp_tunnel_info</c>.</summary>
+    public struct UdpTunnelInfo;
+
+    /// <summary><c>struct udp_tunnel_nic</c>.</summary>
+    public struct UdpTunnelNic;
+
+    /// <summary><c>struct udp_tunnel_nic_info</c>.</summary>
+    public struct UdpTunnelNicInfo;
+
+    /// <summary><c>struct udp_tunnel_nic_ops</c>.</summary>
+    public struct UdpTunnelNicOps;
+
+    /// <summary><c>struct udp_tunnel_nic_shared</c>.</summary>
+    public struct UdpTunnelNicShared;
+
+    /// <summary><c>struct udp_tunnel_nic_shared_node</c>.</summary>
+    public struct UdpTunnelNicSharedNode;
+
+    /// <summary><c>struct udp_tunnel_nic_table_entry</c>.</summary>
+    public struct UdpTunnelNicTableEntry;
+
+    /// <summary><c>struct udp_tunnel_nic_table_info</c>.</summary>
+    public struct UdpTunnelNicTableInfo;
+
+    /// <summary><c>struct udp_tunnel_sock_cfg</c>.</summary>
+    public struct UdpTunnelSockCfg;
+
+    /// <summary><c>struct udp_tunnel_type_entry</c>.</summary>
+    public struct UdpTunnelTypeEntry;
+
+    /// <summary><c>struct udphdr</c>.</summary>
+    public struct Udphdr;
+
+    /// <summary><c>struct uevent_sock</c>.</summary>
+    public struct UeventSock;
+
+    /// <summary><c>struct uf_node</c>.</summary>
+    public struct UfNode;
+
+    /// <summary><c>struct uid_gid_extent</c>.</summary>
+    public struct UidGidExtent;
+
+    /// <summary><c>struct uid_gid_map</c>.</summary>
+    public struct UidGidMap;
+
+    /// <summary><c>struct uio_meta</c>.</summary>
+    public struct UioMeta;
+
+    /// <summary><c>struct uncached_list</c>.</summary>
+    public struct UncachedList;
+
+    /// <summary><c>struct uncharge_gather</c>.</summary>
+    public struct UnchargeGather;
+
+    /// <summary><c>struct uni_pagedict</c>.</summary>
+    public struct UniPagedict;
+
+    /// <summary><c>struct unicode_map</c>.</summary>
+    public struct UnicodeMap;
+
+    /// <summary><c>struct unimapdesc</c>.</summary>
+    public struct Unimapdesc;
+
+    /// <summary><c>struct unipair</c>.</summary>
+    public struct Unipair;
+
+    /// <summary><c>struct unix_address</c>.</summary>
+    public struct UnixAddress;
+
+    /// <summary><c>struct unix_edge</c>.</summary>
+    public struct UnixEdge;
+
+    /// <summary><c>struct unix_peercred</c>.</summary>
+    public struct UnixPeercred;
+
+    /// <summary><c>struct unix_skb_parms</c>.</summary>
+    public struct UnixSkbParms;
+
+    /// <summary><c>struct unix_sock</c>.</summary>
+    public struct UnixSock;
+
+    /// <summary><c>struct unix_stream_read_state</c>.</summary>
+    public struct UnixStreamReadState;
+
+    /// <summary><c>struct unix_table</c>.</summary>
+    public struct UnixTable;
+
+    /// <summary><c>struct unix_vertex</c>.</summary>
+    public struct UnixVertex;
+
+    /// <summary><c>struct unlink_vma_file_batch</c>.</summary>
+    public struct UnlinkVmaFileBatch;
+
+    /// <summary><c>union unwind_flags</c>.</summary>
+    public struct UnwindFlags;
+
+    /// <summary><c>struct unwind_state</c>.</summary>
+    public struct UnwindState;
+
+    /// <summary><c>struct update_classid_context</c>.</summary>
+    public struct UpdateClassidContext;
+
+    /// <summary><c>struct update_util_data</c>.</summary>
+    public struct UpdateUtilData;
+
+    /// <summary><c>struct upid</c>.</summary>
+    public struct Upid;
+
+    /// <summary><c>union upper_chunk</c>.</summary>
+    public struct UpperChunk;
+
+    /// <summary><c>struct uprobe</c>.</summary>
+    public struct Uprobe;
+
+    /// <summary><c>struct uprobe_consumer</c>.</summary>
+    public struct UprobeConsumer;
+
+    /// <summary><c>struct uprobe_cpu_buffer</c>.</summary>
+    public struct UprobeCpuBuffer;
+
+    /// <summary><c>struct uprobe_dispatch_data</c>.</summary>
+    public struct UprobeDispatchData;
+
     /// <summary><c>struct uprobe_task</c>.</summary>
     public struct UprobeTask;
+
+    /// <summary><c>struct uprobe_trace_entry_head</c>.</summary>
+    public struct UprobeTraceEntryHead;
+
+    /// <summary><c>struct uprobes_state</c>.</summary>
+    public struct UprobesState;
+
+    /// <summary><c>struct used_address</c>.</summary>
+    public struct UsedAddress;
+
+    /// <summary><c>struct user_access_state</c>.</summary>
+    public struct UserAccessState;
+
+    /// <summary><c>struct user_arg_ptr</c>.</summary>
+    public struct UserArgPtr;
+
+    /// <summary><c>struct user_ctxs</c>.</summary>
+    public struct UserCtxs;
+
+    /// <summary><c>struct user_datum</c>.</summary>
+    public struct UserDatum;
+
+    /// <summary><c>struct user_fpsimd_state</c>.</summary>
+    public struct UserFpsimdState;
+
+    /// <summary><c>struct user_key_payload</c>.</summary>
+    public struct UserKeyPayload;
+
+    /// <summary><c>struct user_msghdr</c>.</summary>
+    public struct UserMsghdr;
+
+    /// <summary><c>struct user_namespace</c>.</summary>
+    public struct UserNamespace;
+
+    /// <summary><c>struct user_pt_regs</c>.</summary>
+    public struct UserPtRegs;
+
+    /// <summary><c>struct user_regset</c>.</summary>
+    public struct UserRegset;
+
+    /// <summary><c>struct user_regset_view</c>.</summary>
+    public struct UserRegsetView;
+
+    /// <summary><c>struct user_struct</c>.</summary>
+    public struct UserStruct;
+
+    /// <summary><c>struct user_sve_header</c>.</summary>
+    public struct UserSveHeader;
+
+    /// <summary><c>struct user_threshold</c>.</summary>
+    public struct UserThreshold;
+
+    /// <summary><c>struct userstack_entry</c>.</summary>
+    public struct UserstackEntry;
+
+    /// <summary><c>struct ustat</c>.</summary>
+    public struct Ustat;
+
+    /// <summary><c>struct ustring_buffer</c>.</summary>
+    public struct UstringBuffer;
+
+    /// <summary><c>struct utf8_table</c>.</summary>
+    public struct Utf8Table;
+
+    /// <summary><c>struct uts_namespace</c>.</summary>
+    public struct UtsNamespace;
+
+    /// <summary><c>union uu</c>.</summary>
+    public struct Uu;
+
+    /// <summary><c>struct uuidcmp</c>.</summary>
+    public struct Uuidcmp;
+
+    /// <summary><c>struct v2m_data</c>.</summary>
+    public struct V2mData;
+
+    /// <summary><c>struct v9fs_inode</c>.</summary>
+    public struct V9fsInode;
+
+    /// <summary><c>struct v9fs_session_info</c>.</summary>
+    public struct V9fsSessionInfo;
+
+    /// <summary><c>struct va_format</c>.</summary>
+    public struct VaFormat;
+
+    /// <summary><c>struct vc</c>.</summary>
+    public struct Vc;
+
+    /// <summary><c>struct vc_data</c>.</summary>
+    public struct VcData;
+
+    /// <summary><c>struct vc_draw_region</c>.</summary>
+    public struct VcDrawRegion;
+
+    /// <summary><c>struct vc_selection</c>.</summary>
+    public struct VcSelection;
+
+    /// <summary><c>struct vc_state</c>.</summary>
+    public struct VcState;
+
+    /// <summary><c>struct vcs_poll_data</c>.</summary>
+    public struct VcsPollData;
+
+    /// <summary><c>struct vdso_abi_info</c>.</summary>
+    public struct VdsoAbiInfo;
+
+    /// <summary><c>struct vdso_clock</c>.</summary>
+    public struct VdsoClock;
+
+    /// <summary><c>struct vdso_rng_data</c>.</summary>
+    public struct VdsoRngData;
+
+    /// <summary><c>struct vdso_time_data</c>.</summary>
+    public struct VdsoTimeData;
+
+    /// <summary><c>struct vdso_timestamp</c>.</summary>
+    public struct VdsoTimestamp;
+
+    /// <summary><c>struct vendor_data</c>.</summary>
+    public struct VendorData;
+
+    /// <summary><c>struct veth</c>.</summary>
+    public struct Veth;
+
+    /// <summary><c>struct veth_priv</c>.</summary>
+    public struct VethPriv;
+
+    /// <summary><c>struct veth_q_stat_desc</c>.</summary>
+    public struct VethQStatDesc;
+
+    /// <summary><c>struct veth_rq</c>.</summary>
+    public struct VethRq;
+
+    /// <summary><c>struct veth_rq_stats</c>.</summary>
+    public struct VethRqStats;
+
+    /// <summary><c>struct veth_stats</c>.</summary>
+    public struct VethStats;
+
+    /// <summary><c>struct veth_xdp_buff</c>.</summary>
+    public struct VethXdpBuff;
+
+    /// <summary><c>struct veth_xdp_tx_bq</c>.</summary>
+    public struct VethXdpTxBq;
+
+    /// <summary><c>struct vfio</c>.</summary>
+    public struct Vfio;
+
+    /// <summary><c>struct vfio_batch</c>.</summary>
+    public struct VfioBatch;
+
+    /// <summary><c>struct vfio_bitmap</c>.</summary>
+    public struct VfioBitmap;
+
+    /// <summary><c>struct vfio_container</c>.</summary>
+    public struct VfioContainer;
+
+    /// <summary><c>struct vfio_device</c>.</summary>
+    public struct VfioDevice;
+
+    /// <summary><c>struct vfio_device_bind_iommufd</c>.</summary>
+    public struct VfioDeviceBindIommufd;
+
+    /// <summary><c>struct vfio_device_feature</c>.</summary>
+    public struct VfioDeviceFeature;
+
+    /// <summary><c>struct vfio_device_feature_dma_logging_control</c>.</summary>
+    public struct VfioDeviceFeatureDmaLoggingControl;
+
+    /// <summary><c>struct vfio_device_feature_dma_logging_range</c>.</summary>
+    public struct VfioDeviceFeatureDmaLoggingRange;
+
+    /// <summary><c>struct vfio_device_feature_dma_logging_report</c>.</summary>
+    public struct VfioDeviceFeatureDmaLoggingReport;
+
+    /// <summary><c>struct vfio_device_feature_mig_data_size</c>.</summary>
+    public struct VfioDeviceFeatureMigDataSize;
+
+    /// <summary><c>struct vfio_device_feature_mig_state</c>.</summary>
+    public struct VfioDeviceFeatureMigState;
+
+    /// <summary><c>struct vfio_device_feature_migration</c>.</summary>
+    public struct VfioDeviceFeatureMigration;
+
+    /// <summary><c>struct vfio_device_file</c>.</summary>
+    public struct VfioDeviceFile;
+
+    /// <summary><c>struct vfio_device_info</c>.</summary>
+    public struct VfioDeviceInfo;
+
+    /// <summary><c>struct vfio_device_info_cap_pci_atomic_comp</c>.</summary>
+    public struct VfioDeviceInfoCapPciAtomicComp;
+
+    /// <summary><c>struct vfio_device_ioeventfd</c>.</summary>
+    public struct VfioDeviceIoeventfd;
+
+    /// <summary><c>struct vfio_device_low_power_entry_with_wakeup</c>.</summary>
+    public struct VfioDeviceLowPowerEntryWithWakeup;
+
+    /// <summary><c>struct vfio_device_ops</c>.</summary>
+    public struct VfioDeviceOps;
+
+    /// <summary><c>struct vfio_device_set</c>.</summary>
+    public struct VfioDeviceSet;
+
+    /// <summary><c>struct vfio_dma</c>.</summary>
+    public struct VfioDma;
+
+    /// <summary><c>struct vfio_domain</c>.</summary>
+    public struct VfioDomain;
+
+    /// <summary><c>struct vfio_group</c>.</summary>
+    public struct VfioGroup;
+
+    /// <summary><c>struct vfio_group_status</c>.</summary>
+    public struct VfioGroupStatus;
+
+    /// <summary><c>struct vfio_info_cap</c>.</summary>
+    public struct VfioInfoCap;
+
+    /// <summary><c>struct vfio_info_cap_header</c>.</summary>
+    public struct VfioInfoCapHeader;
+
+    /// <summary><c>struct vfio_iommu</c>.</summary>
+    public struct VfioIommu;
+
+    /// <summary><c>struct vfio_iommu_driver</c>.</summary>
+    public struct VfioIommuDriver;
+
+    /// <summary><c>struct vfio_iommu_driver_ops</c>.</summary>
+    public struct VfioIommuDriverOps;
+
+    /// <summary><c>struct vfio_iommu_group</c>.</summary>
+    public struct VfioIommuGroup;
+
+    /// <summary><c>struct vfio_iommu_type1_dirty_bitmap</c>.</summary>
+    public struct VfioIommuType1DirtyBitmap;
+
+    /// <summary><c>struct vfio_iommu_type1_dirty_bitmap_get</c>.</summary>
+    public struct VfioIommuType1DirtyBitmapGet;
+
+    /// <summary><c>struct vfio_iommu_type1_dma_map</c>.</summary>
+    public struct VfioIommuType1DmaMap;
+
+    /// <summary><c>struct vfio_iommu_type1_dma_unmap</c>.</summary>
+    public struct VfioIommuType1DmaUnmap;
+
+    /// <summary><c>struct vfio_iommu_type1_info</c>.</summary>
+    public struct VfioIommuType1Info;
+
+    /// <summary><c>struct vfio_iommu_type1_info_cap_iova_range</c>.</summary>
+    public struct VfioIommuType1InfoCapIovaRange;
+
+    /// <summary><c>struct vfio_iommu_type1_info_cap_migration</c>.</summary>
+    public struct VfioIommuType1InfoCapMigration;
+
+    /// <summary><c>struct vfio_iommu_type1_info_dma_avail</c>.</summary>
+    public struct VfioIommuType1InfoDmaAvail;
+
+    /// <summary><c>struct vfio_iova</c>.</summary>
+    public struct VfioIova;
+
+    /// <summary><c>struct vfio_iova_range</c>.</summary>
+    public struct VfioIovaRange;
+
+    /// <summary><c>struct vfio_irq_info</c>.</summary>
+    public struct VfioIrqInfo;
+
+    /// <summary><c>struct vfio_irq_set</c>.</summary>
+    public struct VfioIrqSet;
+
+    /// <summary><c>struct vfio_log_ops</c>.</summary>
+    public struct VfioLogOps;
+
+    /// <summary><c>struct vfio_migration_ops</c>.</summary>
+    public struct VfioMigrationOps;
+
+    /// <summary><c>struct vfio_pci_core_device</c>.</summary>
+    public struct VfioPciCoreDevice;
+
+    /// <summary><c>struct vfio_pci_dependent_device</c>.</summary>
+    public struct VfioPciDependentDevice;
+
+    /// <summary><c>struct vfio_pci_dummy_resource</c>.</summary>
+    public struct VfioPciDummyResource;
+
+    /// <summary><c>struct vfio_pci_eventfd</c>.</summary>
+    public struct VfioPciEventfd;
+
+    /// <summary><c>struct vfio_pci_fill_info</c>.</summary>
+    public struct VfioPciFillInfo;
+
+    /// <summary><c>struct vfio_pci_group_info</c>.</summary>
+    public struct VfioPciGroupInfo;
+
+    /// <summary><c>struct vfio_pci_hot_reset</c>.</summary>
+    public struct VfioPciHotReset;
+
+    /// <summary><c>struct vfio_pci_hot_reset_info</c>.</summary>
+    public struct VfioPciHotResetInfo;
+
+    /// <summary><c>struct vfio_pci_ioeventfd</c>.</summary>
+    public struct VfioPciIoeventfd;
+
+    /// <summary><c>struct vfio_pci_irq_ctx</c>.</summary>
+    public struct VfioPciIrqCtx;
+
+    /// <summary><c>struct vfio_pci_region</c>.</summary>
+    public struct VfioPciRegion;
+
+    /// <summary><c>struct vfio_pci_regops</c>.</summary>
+    public struct VfioPciRegops;
+
+    /// <summary><c>struct vfio_pci_vf_token</c>.</summary>
+    public struct VfioPciVfToken;
+
+    /// <summary><c>struct vfio_pci_walk_info</c>.</summary>
+    public struct VfioPciWalkInfo;
+
+    /// <summary><c>struct vfio_pfn</c>.</summary>
+    public struct VfioPfn;
+
+    /// <summary><c>struct vfio_region_info</c>.</summary>
+    public struct VfioRegionInfo;
+
+    /// <summary><c>struct vfio_region_info_cap_type</c>.</summary>
+    public struct VfioRegionInfoCapType;
+
+    /// <summary><c>struct vfio_regions</c>.</summary>
+    public struct VfioRegions;
+
+    /// <summary><c>struct vfree_deferred</c>.</summary>
+    public struct VfreeDeferred;
+
+    /// <summary><c>struct vfs_cap_data</c>.</summary>
+    public struct VfsCapData;
+
+    /// <summary><c>struct vfs_ns_cap_data</c>.</summary>
+    public struct VfsNsCapData;
+
+    /// <summary><c>struct vfsmount</c>.</summary>
+    public struct Vfsmount;
+
+    /// <summary><c>struct virqfd</c>.</summary>
+    public struct Virqfd;
+
+    /// <summary><c>struct virtblk_req</c>.</summary>
+    public struct VirtblkReq;
+
+    /// <summary><c>struct virtio_9p_config</c>.</summary>
+    public struct Virtio9pConfig;
+
+    /// <summary><c>struct virtio_admin_cmd</c>.</summary>
+    public struct VirtioAdminCmd;
+
+    /// <summary><c>struct virtio_admin_cmd_cap_get_data</c>.</summary>
+    public struct VirtioAdminCmdCapGetData;
+
+    /// <summary><c>struct virtio_admin_cmd_cap_set_data</c>.</summary>
+    public struct VirtioAdminCmdCapSetData;
+
+    /// <summary><c>struct virtio_admin_cmd_dev_mode_set_data</c>.</summary>
+    public struct VirtioAdminCmdDevModeSetData;
+
+    /// <summary><c>struct virtio_admin_cmd_dev_parts_get_data</c>.</summary>
+    public struct VirtioAdminCmdDevPartsGetData;
+
+    /// <summary><c>struct virtio_admin_cmd_dev_parts_metadata_data</c>.</summary>
+    public struct VirtioAdminCmdDevPartsMetadataData;
+
+    /// <summary><c>struct virtio_admin_cmd_dev_parts_metadata_result</c>.</summary>
+    public struct VirtioAdminCmdDevPartsMetadataResult;
+
+    /// <summary><c>struct virtio_admin_cmd_hdr</c>.</summary>
+    public struct VirtioAdminCmdHdr;
+
+    /// <summary><c>struct virtio_admin_cmd_query_cap_id_result</c>.</summary>
+    public struct VirtioAdminCmdQueryCapIdResult;
+
+    /// <summary><c>struct virtio_admin_cmd_resource_obj_cmd_hdr</c>.</summary>
+    public struct VirtioAdminCmdResourceObjCmdHdr;
+
+    /// <summary><c>struct virtio_admin_cmd_resource_obj_create_data</c>.</summary>
+    public struct VirtioAdminCmdResourceObjCreateData;
+
+    /// <summary><c>struct virtio_admin_cmd_status</c>.</summary>
+    public struct VirtioAdminCmdStatus;
+
+    /// <summary><c>struct virtio_balloon</c>.</summary>
+    public struct VirtioBalloon;
+
+    /// <summary><c>struct virtio_balloon_config</c>.</summary>
+    public struct VirtioBalloonConfig;
+
+    /// <summary><c>struct virtio_balloon_stat</c>.</summary>
+    public struct VirtioBalloonStat;
+
+    /// <summary><c>struct virtio_blk</c>.</summary>
+    public struct VirtioBlk;
+
+    /// <summary><c>struct virtio_blk_config</c>.</summary>
+    public struct VirtioBlkConfig;
+
+    /// <summary><c>struct virtio_blk_discard_write_zeroes</c>.</summary>
+    public struct VirtioBlkDiscardWriteZeroes;
+
+    /// <summary><c>struct virtio_blk_geometry</c>.</summary>
+    public struct VirtioBlkGeometry;
+
+    /// <summary><c>struct virtio_blk_outhdr</c>.</summary>
+    public struct VirtioBlkOuthdr;
+
+    /// <summary><c>struct virtio_blk_vq</c>.</summary>
+    public struct VirtioBlkVq;
+
+    /// <summary><c>struct virtio_blk_zoned_characteristics</c>.</summary>
+    public struct VirtioBlkZonedCharacteristics;
+
+    /// <summary><c>struct virtio_chan</c>.</summary>
+    public struct VirtioChan;
+
+    /// <summary><c>struct virtio_config_ops</c>.</summary>
+    public struct VirtioConfigOps;
+
+    /// <summary><c>struct virtio_console_config</c>.</summary>
+    public struct VirtioConsoleConfig;
+
+    /// <summary><c>struct virtio_console_control</c>.</summary>
+    public struct VirtioConsoleControl;
+
+    /// <summary><c>struct virtio_dev_part_hdr</c>.</summary>
+    public struct VirtioDevPartHdr;
+
+    /// <summary><c>struct virtio_dev_parts_cap</c>.</summary>
+    public struct VirtioDevPartsCap;
+
+    /// <summary><c>struct virtio_device</c>.</summary>
+    public struct VirtioDevice;
+
+    /// <summary><c>struct virtio_device_id</c>.</summary>
+    public struct VirtioDeviceId;
+
+    /// <summary><c>struct virtio_driver</c>.</summary>
+    public struct VirtioDriver;
+
+    /// <summary><c>struct virtio_fs</c>.</summary>
+    public struct VirtioFs;
+
+    /// <summary><c>struct virtio_fs_config</c>.</summary>
+    public struct VirtioFsConfig;
+
+    /// <summary><c>struct virtio_fs_forget</c>.</summary>
+    public struct VirtioFsForget;
+
+    /// <summary><c>struct virtio_fs_forget_req</c>.</summary>
+    public struct VirtioFsForgetReq;
+
+    /// <summary><c>struct virtio_fs_req_work</c>.</summary>
+    public struct VirtioFsReqWork;
+
+    /// <summary><c>struct virtio_fs_vq</c>.</summary>
+    public struct VirtioFsVq;
+
+    /// <summary><c>union virtio_map</c>.</summary>
+    public struct VirtioMap;
+
+    /// <summary><c>struct virtio_map_ops</c>.</summary>
+    public struct VirtioMapOps;
+
+    /// <summary><c>struct virtio_mem</c>.</summary>
+    public struct VirtioMem;
+
+    /// <summary><c>struct virtio_mem_config</c>.</summary>
+    public struct VirtioMemConfig;
+
+    /// <summary><c>struct virtio_mem_req</c>.</summary>
+    public struct VirtioMemReq;
+
+    /// <summary><c>struct virtio_mem_req_plug</c>.</summary>
+    public struct VirtioMemReqPlug;
+
+    /// <summary><c>struct virtio_mem_req_state</c>.</summary>
+    public struct VirtioMemReqState;
+
+    /// <summary><c>struct virtio_mem_req_unplug</c>.</summary>
+    public struct VirtioMemReqUnplug;
+
+    /// <summary><c>struct virtio_mem_resp</c>.</summary>
+    public struct VirtioMemResp;
+
+    /// <summary><c>struct virtio_mem_resp_state</c>.</summary>
+    public struct VirtioMemRespState;
+
+    /// <summary><c>struct virtio_mmio_device</c>.</summary>
+    public struct VirtioMmioDevice;
+
+    /// <summary><c>struct virtio_net_common_hdr</c>.</summary>
+    public struct VirtioNetCommonHdr;
+
+    /// <summary><c>struct virtio_net_config</c>.</summary>
+    public struct VirtioNetConfig;
+
+    /// <summary><c>struct virtio_net_ctrl_coal</c>.</summary>
+    public struct VirtioNetCtrlCoal;
+
+    /// <summary><c>struct virtio_net_ctrl_coal_rx</c>.</summary>
+    public struct VirtioNetCtrlCoalRx;
+
+    /// <summary><c>struct virtio_net_ctrl_coal_tx</c>.</summary>
+    public struct VirtioNetCtrlCoalTx;
+
+    /// <summary><c>struct virtio_net_ctrl_coal_vq</c>.</summary>
+    public struct VirtioNetCtrlCoalVq;
+
+    /// <summary><c>struct virtio_net_ctrl_hdr</c>.</summary>
+    public struct VirtioNetCtrlHdr;
+
+    /// <summary><c>struct virtio_net_ctrl_mac</c>.</summary>
+    public struct VirtioNetCtrlMac;
+
+    /// <summary><c>struct virtio_net_ctrl_mq</c>.</summary>
+    public struct VirtioNetCtrlMq;
+
+    /// <summary><c>struct virtio_net_ctrl_queue_stats</c>.</summary>
+    public struct VirtioNetCtrlQueueStats;
+
+    /// <summary><c>struct virtio_net_hdr</c>.</summary>
+    public struct VirtioNetHdr;
+
+    /// <summary><c>struct virtio_net_hdr_mrg_rxbuf</c>.</summary>
+    public struct VirtioNetHdrMrgRxbuf;
+
+    /// <summary><c>struct virtio_net_hdr_v1</c>.</summary>
+    public struct VirtioNetHdrV1;
+
+    /// <summary><c>struct virtio_net_hdr_v1_hash</c>.</summary>
+    public struct VirtioNetHdrV1Hash;
+
+    /// <summary><c>struct virtio_net_hdr_v1_hash_tunnel</c>.</summary>
+    public struct VirtioNetHdrV1HashTunnel;
+
+    /// <summary><c>struct virtio_net_rss_config_hdr</c>.</summary>
+    public struct VirtioNetRssConfigHdr;
+
+    /// <summary><c>struct virtio_net_rss_config_trailer</c>.</summary>
+    public struct VirtioNetRssConfigTrailer;
+
+    /// <summary><c>struct virtio_net_stats_capabilities</c>.</summary>
+    public struct VirtioNetStatsCapabilities;
+
+    /// <summary><c>struct virtio_net_stats_reply_hdr</c>.</summary>
+    public struct VirtioNetStatsReplyHdr;
+
+    /// <summary><c>struct virtio_pci_admin_vq</c>.</summary>
+    public struct VirtioPciAdminVq;
+
+    /// <summary><c>struct virtio_pci_common_cfg</c>.</summary>
+    public struct VirtioPciCommonCfg;
+
+    /// <summary><c>struct virtio_pci_device</c>.</summary>
+    public struct VirtioPciDevice;
+
+    /// <summary><c>struct virtio_pci_legacy_device</c>.</summary>
+    public struct VirtioPciLegacyDevice;
+
+    /// <summary><c>struct virtio_pci_modern_common_cfg</c>.</summary>
+    public struct VirtioPciModernCommonCfg;
+
+    /// <summary><c>struct virtio_pci_modern_device</c>.</summary>
+    public struct VirtioPciModernDevice;
+
+    /// <summary><c>struct virtio_pci_vq_info</c>.</summary>
+    public struct VirtioPciVqInfo;
+
+    /// <summary><c>struct virtio_pmem</c>.</summary>
+    public struct VirtioPmem;
+
+    /// <summary><c>struct virtio_pmem_config</c>.</summary>
+    public struct VirtioPmemConfig;
+
+    /// <summary><c>struct virtio_pmem_flush_work</c>.</summary>
+    public struct VirtioPmemFlushWork;
+
+    /// <summary><c>struct virtio_pmem_req</c>.</summary>
+    public struct VirtioPmemReq;
+
+    /// <summary><c>struct virtio_pmem_request</c>.</summary>
+    public struct VirtioPmemRequest;
+
+    /// <summary><c>struct virtio_pmem_resp</c>.</summary>
+    public struct VirtioPmemResp;
+
+    /// <summary><c>struct virtio_resource_obj_dev_parts</c>.</summary>
+    public struct VirtioResourceObjDevParts;
+
+    /// <summary><c>struct virtio_scsi</c>.</summary>
+    public struct VirtioScsi;
+
+    /// <summary><c>struct virtio_scsi_cmd</c>.</summary>
+    public struct VirtioScsiCmd;
+
+    /// <summary><c>struct virtio_scsi_cmd_req</c>.</summary>
+    public struct VirtioScsiCmdReq;
+
+    /// <summary><c>struct virtio_scsi_cmd_req_pi</c>.</summary>
+    public struct VirtioScsiCmdReqPi;
+
+    /// <summary><c>struct virtio_scsi_cmd_resp</c>.</summary>
+    public struct VirtioScsiCmdResp;
+
+    /// <summary><c>struct virtio_scsi_config</c>.</summary>
+    public struct VirtioScsiConfig;
+
+    /// <summary><c>struct virtio_scsi_ctrl_an_req</c>.</summary>
+    public struct VirtioScsiCtrlAnReq;
+
+    /// <summary><c>struct virtio_scsi_ctrl_an_resp</c>.</summary>
+    public struct VirtioScsiCtrlAnResp;
+
+    /// <summary><c>struct virtio_scsi_ctrl_tmf_req</c>.</summary>
+    public struct VirtioScsiCtrlTmfReq;
+
+    /// <summary><c>struct virtio_scsi_ctrl_tmf_resp</c>.</summary>
+    public struct VirtioScsiCtrlTmfResp;
+
+    /// <summary><c>struct virtio_scsi_event</c>.</summary>
+    public struct VirtioScsiEvent;
+
+    /// <summary><c>struct virtio_scsi_event_node</c>.</summary>
+    public struct VirtioScsiEventNode;
+
+    /// <summary><c>struct virtio_scsi_vq</c>.</summary>
+    public struct VirtioScsiVq;
+
+    /// <summary><c>struct virtio_shm_region</c>.</summary>
+    public struct VirtioShmRegion;
+
+    /// <summary><c>struct virtio_transport</c>.</summary>
+    public struct VirtioTransport;
+
+    /// <summary><c>struct virtio_vsock</c>.</summary>
+    public struct VirtioVsock;
+
+    /// <summary><c>struct virtio_vsock_event</c>.</summary>
+    public struct VirtioVsockEvent;
+
+    /// <summary><c>struct virtio_vsock_hdr</c>.</summary>
+    public struct VirtioVsockHdr;
+
+    /// <summary><c>struct virtio_vsock_pkt_info</c>.</summary>
+    public struct VirtioVsockPktInfo;
+
+    /// <summary><c>struct virtio_vsock_skb_cb</c>.</summary>
+    public struct VirtioVsockSkbCb;
+
+    /// <summary><c>struct virtio_vsock_sock</c>.</summary>
+    public struct VirtioVsockSock;
+
+    /// <summary><c>struct virtnet_info</c>.</summary>
+    public struct VirtnetInfo;
+
+    /// <summary><c>struct virtnet_interrupt_coalesce</c>.</summary>
+    public struct VirtnetInterruptCoalesce;
+
+    /// <summary><c>struct virtnet_rq_dma</c>.</summary>
+    public struct VirtnetRqDma;
+
+    /// <summary><c>struct virtnet_rq_stats</c>.</summary>
+    public struct VirtnetRqStats;
+
+    /// <summary><c>struct virtnet_sq_free_stats</c>.</summary>
+    public struct VirtnetSqFreeStats;
+
+    /// <summary><c>struct virtnet_sq_stats</c>.</summary>
+    public struct VirtnetSqStats;
+
+    /// <summary><c>struct virtnet_stat_desc</c>.</summary>
+    public struct VirtnetStatDesc;
+
+    /// <summary><c>struct virtnet_stats_ctx</c>.</summary>
+    public struct VirtnetStatsCtx;
+
+    /// <summary><c>struct virtqueue</c>.</summary>
+    public struct Virtqueue;
+
+    /// <summary><c>struct virtqueue_info</c>.</summary>
+    public struct VirtqueueInfo;
+
+    /// <summary><c>struct virtrng_info</c>.</summary>
+    public struct VirtrngInfo;
+
+    /// <summary><c>struct vl_config</c>.</summary>
+    public struct VlConfig;
+
+    /// <summary><c>struct vl_info</c>.</summary>
+    public struct VlInfo;
+
+    /// <summary><c>struct vlan_ethhdr</c>.</summary>
+    public struct VlanEthhdr;
+
+    /// <summary><c>struct vlan_hdr</c>.</summary>
+    public struct VlanHdr;
+
+    /// <summary><c>struct vlan_pcpu_stats</c>.</summary>
+    public struct VlanPcpuStats;
+
+    /// <summary><c>struct vm_area_desc</c>.</summary>
+    public struct VmAreaDesc;
+
+    /// <summary><c>struct vm_area_struct</c>.</summary>
+    public struct VmAreaStruct;
+
+    /// <summary><c>struct vm_event_state</c>.</summary>
+    public struct VmEventState;
+
+    /// <summary><c>struct vm_fault</c>.</summary>
+    public struct VmFault;
+
+    /// <summary><c>struct vm_operations_struct</c>.</summary>
+    public struct VmOperationsStruct;
+
+    /// <summary><c>struct vm_special_mapping</c>.</summary>
+    public struct VmSpecialMapping;
+
+    /// <summary><c>struct vm_stack</c>.</summary>
+    public struct VmStack;
 
     /// <summary><c>struct vm_struct</c>.</summary>
     public struct VmStruct;
 
+    /// <summary><c>struct vm_unmapped_area_info</c>.</summary>
+    public struct VmUnmappedAreaInfo;
+
+    /// <summary><c>struct vm_userfaultfd_ctx</c>.</summary>
+    public struct VmUserfaultfdCtx;
+
+    /// <summary><c>struct vma_iterator</c>.</summary>
+    public struct VmaIterator;
+
+    /// <summary><c>struct vma_list</c>.</summary>
+    public struct VmaList;
+
+    /// <summary><c>struct vma_merge_struct</c>.</summary>
+    public struct VmaMergeStruct;
+
+    /// <summary><c>struct vma_munmap_struct</c>.</summary>
+    public struct VmaMunmapStruct;
+
+    /// <summary><c>struct vma_prepare</c>.</summary>
+    public struct VmaPrepare;
+
+    /// <summary><c>struct vma_remap_struct</c>.</summary>
+    public struct VmaRemapStruct;
+
+    /// <summary><c>struct vmap_area</c>.</summary>
+    public struct VmapArea;
+
+    /// <summary><c>struct vmap_block</c>.</summary>
+    public struct VmapBlock;
+
+    /// <summary><c>struct vmap_block_queue</c>.</summary>
+    public struct VmapBlockQueue;
+
+    /// <summary><c>struct vmap_node</c>.</summary>
+    public struct VmapNode;
+
+    /// <summary><c>struct vmap_pool</c>.</summary>
+    public struct VmapPool;
+
+    /// <summary><c>struct vmem_altmap</c>.</summary>
+    public struct VmemAltmap;
+
+    /// <summary><c>struct vmpressure</c>.</summary>
+    public struct Vmpressure;
+
+    /// <summary><c>struct vmpressure_event</c>.</summary>
+    public struct VmpressureEvent;
+
+    /// <summary><c>struct vring</c>.</summary>
+    public struct Vring;
+
+    /// <summary><c>struct vring_avail</c>.</summary>
+    public struct VringAvail;
+
+    /// <summary><c>struct vring_desc</c>.</summary>
+    public struct VringDesc;
+
+    /// <summary><c>struct vring_desc_extra</c>.</summary>
+    public struct VringDescExtra;
+
+    /// <summary><c>struct vring_desc_state_packed</c>.</summary>
+    public struct VringDescStatePacked;
+
+    /// <summary><c>struct vring_desc_state_split</c>.</summary>
+    public struct VringDescStateSplit;
+
+    /// <summary><c>struct vring_packed_desc</c>.</summary>
+    public struct VringPackedDesc;
+
+    /// <summary><c>struct vring_packed_desc_event</c>.</summary>
+    public struct VringPackedDescEvent;
+
+    /// <summary><c>struct vring_used</c>.</summary>
+    public struct VringUsed;
+
+    /// <summary><c>struct vring_used_elem</c>.</summary>
+    public struct VringUsedElem;
+
+    /// <summary><c>struct vring_virtqueue</c>.</summary>
+    public struct VringVirtqueue;
+
+    /// <summary><c>struct vring_virtqueue_packed</c>.</summary>
+    public struct VringVirtqueuePacked;
+
+    /// <summary><c>struct vring_virtqueue_split</c>.</summary>
+    public struct VringVirtqueueSplit;
+
+    /// <summary><c>struct vsock_sock</c>.</summary>
+    public struct VsockSock;
+
+    /// <summary><c>struct vsock_tap</c>.</summary>
+    public struct VsockTap;
+
+    /// <summary><c>struct vsock_transport</c>.</summary>
+    public struct VsockTransport;
+
+    /// <summary><c>struct vsock_transport_recv_notify_data</c>.</summary>
+    public struct VsockTransportRecvNotifyData;
+
+    /// <summary><c>struct vsock_transport_send_notify_data</c>.</summary>
+    public struct VsockTransportSendNotifyData;
+
+    /// <summary><c>struct vt_consize</c>.</summary>
+    public struct VtConsize;
+
+    /// <summary><c>struct vt_consizecsrpos</c>.</summary>
+    public struct VtConsizecsrpos;
+
+    /// <summary><c>struct vt_event</c>.</summary>
+    public struct VtEvent;
+
+    /// <summary><c>struct vt_event_wait</c>.</summary>
+    public struct VtEventWait;
+
+    /// <summary><c>struct vt_mode</c>.</summary>
+    public struct VtMode;
+
+    /// <summary><c>struct vt_notifier_param</c>.</summary>
+    public struct VtNotifierParam;
+
+    /// <summary><c>struct vt_setactivate</c>.</summary>
+    public struct VtSetactivate;
+
+    /// <summary><c>struct vt_sizes</c>.</summary>
+    public struct VtSizes;
+
+    /// <summary><c>struct vt_spawn_console</c>.</summary>
+    public struct VtSpawnConsole;
+
+    /// <summary><c>struct vt_stat</c>.</summary>
+    public struct VtStat;
+
     /// <summary><c>struct vtime</c>.</summary>
     public struct Vtime;
+
+    /// <summary><c>struct vtunnel_info</c>.</summary>
+    public struct VtunnelInfo;
+
+    /// <summary><c>union vxlan_addr</c>.</summary>
+    public struct VxlanAddr;
+
+    /// <summary><c>struct vxlan_config</c>.</summary>
+    public struct VxlanConfig;
+
+    /// <summary><c>struct vxlan_dev</c>.</summary>
+    public struct VxlanDev;
+
+    /// <summary><c>struct vxlan_dev_node</c>.</summary>
+    public struct VxlanDevNode;
+
+    /// <summary><c>struct vxlan_fdb</c>.</summary>
+    public struct VxlanFdb;
+
+    /// <summary><c>struct vxlan_fdb_flush_desc</c>.</summary>
+    public struct VxlanFdbFlushDesc;
+
+    /// <summary><c>struct vxlan_fdb_key</c>.</summary>
+    public struct VxlanFdbKey;
+
+    /// <summary><c>struct vxlan_mdb_config</c>.</summary>
+    public struct VxlanMdbConfig;
+
+    /// <summary><c>struct vxlan_mdb_config_src_entry</c>.</summary>
+    public struct VxlanMdbConfigSrcEntry;
+
+    /// <summary><c>struct vxlan_mdb_dump_ctx</c>.</summary>
+    public struct VxlanMdbDumpCtx;
+
+    /// <summary><c>struct vxlan_mdb_entry</c>.</summary>
+    public struct VxlanMdbEntry;
+
+    /// <summary><c>struct vxlan_mdb_entry_key</c>.</summary>
+    public struct VxlanMdbEntryKey;
+
+    /// <summary><c>struct vxlan_mdb_flush_desc</c>.</summary>
+    public struct VxlanMdbFlushDesc;
+
+    /// <summary><c>struct vxlan_mdb_remote</c>.</summary>
+    public struct VxlanMdbRemote;
+
+    /// <summary><c>struct vxlan_mdb_src_entry</c>.</summary>
+    public struct VxlanMdbSrcEntry;
+
+    /// <summary><c>struct vxlan_metadata</c>.</summary>
+    public struct VxlanMetadata;
+
+    /// <summary><c>struct vxlan_net</c>.</summary>
+    public struct VxlanNet;
+
+    /// <summary><c>struct vxlan_rdst</c>.</summary>
+    public struct VxlanRdst;
+
+    /// <summary><c>struct vxlan_sock</c>.</summary>
+    public struct VxlanSock;
+
+    /// <summary><c>struct vxlan_vni_group</c>.</summary>
+    public struct VxlanVniGroup;
+
+    /// <summary><c>struct vxlan_vni_node</c>.</summary>
+    public struct VxlanVniNode;
+
+    /// <summary><c>struct vxlan_vni_stats</c>.</summary>
+    public struct VxlanVniStats;
+
+    /// <summary><c>struct vxlan_vni_stats_pcpu</c>.</summary>
+    public struct VxlanVniStatsPcpu;
+
+    /// <summary><c>struct vxlanhdr</c>.</summary>
+    public struct Vxlanhdr;
+
+    /// <summary><c>struct vxlanhdr_gbp</c>.</summary>
+    public struct VxlanhdrGbp;
+
+    /// <summary><c>struct vxlanhdr_gpe</c>.</summary>
+    public struct VxlanhdrGpe;
+
+    /// <summary><c>struct wait_bit_key</c>.</summary>
+    public struct WaitBitKey;
+
+    /// <summary><c>struct wait_bit_queue_entry</c>.</summary>
+    public struct WaitBitQueueEntry;
+
+    /// <summary><c>struct wait_exceptional_entry_queue</c>.</summary>
+    public struct WaitExceptionalEntryQueue;
+
+    /// <summary><c>struct wait_opts</c>.</summary>
+    public struct WaitOpts;
+
+    /// <summary><c>struct wait_page_key</c>.</summary>
+    public struct WaitPageKey;
+
+    /// <summary><c>struct wait_page_queue</c>.</summary>
+    public struct WaitPageQueue;
+
+    /// <summary><c>struct wait_queue_entry</c>.</summary>
+    public struct WaitQueueEntry;
+
+    /// <summary><c>struct wait_queue_head</c>.</summary>
+    public struct WaitQueueHead;
+
+    /// <summary><c>struct waitid_info</c>.</summary>
+    public struct WaitidInfo;
+
+    /// <summary><c>struct wake_q_head</c>.</summary>
+    public struct WakeQHead;
 
     /// <summary><c>struct wake_q_node</c>.</summary>
     public struct WakeQNode;
 
-}
+    /// <summary><c>struct wakeup_source</c>.</summary>
+    public struct WakeupSource;
 
-public static class HlistNodeAccessors
-{
-    extension(KPtr<global::Nbpf.Kernel.Vmlinux.HlistNode> value)
-    {
-        /// <summary><c>hlist_node.next</c>, a pointer to <c>hlist_node</c>, at byte 0 of the pinned kernel.</summary>
-        [KernelField("hlist_node", "next", 0, Pointee = "hlist_node")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.HlistNode> Next => throw KernelOnly.Exception();
-        /// <summary><c>hlist_node.pprev</c>, a pointer to void or to an integer, at byte 8 of the pinned kernel.</summary>
-        [KernelField("hlist_node", "pprev", 8, Pointee = "void")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Pprev => throw KernelOnly.Exception();
-    }
-}
+    /// <summary><c>struct walk_rcec_data</c>.</summary>
+    public struct WalkRcecData;
 
-public static class LoadWeightAccessors
-{
-    extension(KPtr<global::Nbpf.Kernel.Vmlinux.LoadWeight> value)
-    {
-        /// <summary><c>load_weight.weight</c>, a 8-byte integer, at byte 0 of the pinned kernel.</summary>
-        [KernelField("load_weight", "weight", 0)]
-        public ulong Weight => throw KernelOnly.Exception();
-        /// <summary><c>load_weight.inv_weight</c>, a 4-byte integer, at byte 8 of the pinned kernel.</summary>
-        [KernelField("load_weight", "inv_weight", 8)]
-        public uint InvWeight => throw KernelOnly.Exception();
-    }
-}
+    /// <summary><c>struct walk_stack_ctx</c>.</summary>
+    public struct WalkStackCtx;
 
-public static class SchedEntityAccessors
-{
-    extension(KPtr<global::Nbpf.Kernel.Vmlinux.SchedEntity> value)
-    {
-        /// <summary><c>sched_entity.load</c>, an embedded <c>load_weight</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
-        [KernelFieldAddress("sched_entity", "load", 0, "load_weight")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.LoadWeight> Load => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.run_node</c>, an embedded <c>rb_node</c>: the address of the member, at byte 16 of the pinned kernel.</summary>
-        [KernelFieldAddress("sched_entity", "run_node", 16, "rb_node")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.RbNode> RunNode => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.deadline</c>, a 8-byte integer, at byte 40 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "deadline", 40)]
-        public ulong Deadline => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.min_vruntime</c>, a 8-byte integer, at byte 48 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "min_vruntime", 48)]
-        public ulong MinVruntime => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.min_slice</c>, a 8-byte integer, at byte 56 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "min_slice", 56)]
-        public ulong MinSlice => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.max_slice</c>, a 8-byte integer, at byte 64 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "max_slice", 64)]
-        public ulong MaxSlice => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.group_node</c>, an embedded <c>list_head</c>: the address of the member, at byte 72 of the pinned kernel.</summary>
-        [KernelFieldAddress("sched_entity", "group_node", 72, "list_head")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.ListHead> GroupNode => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.on_rq</c>, a 1-byte integer, at byte 88 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "on_rq", 88)]
-        public byte OnRq => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.sched_delayed</c>, a 1-byte integer, at byte 89 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "sched_delayed", 89)]
-        public byte SchedDelayed => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.rel_deadline</c>, a 1-byte integer, at byte 90 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "rel_deadline", 90)]
-        public byte RelDeadline => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.custom_slice</c>, a 1-byte integer, at byte 91 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "custom_slice", 91)]
-        public byte CustomSlice => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.exec_start</c>, a 8-byte integer, at byte 96 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "exec_start", 96)]
-        public ulong ExecStart => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.sum_exec_runtime</c>, a 8-byte integer, at byte 104 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "sum_exec_runtime", 104)]
-        public ulong SumExecRuntime => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.prev_sum_exec_runtime</c>, a 8-byte integer, at byte 112 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "prev_sum_exec_runtime", 112)]
-        public ulong PrevSumExecRuntime => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.vruntime</c>, a 8-byte integer, at byte 120 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "vruntime", 120)]
-        public ulong Vruntime => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.vlag</c>, a 8-byte signed integer, at byte 128 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "vlag", 128)]
-        public long Vlag => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.vprot</c>, a 8-byte integer, at byte 136 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "vprot", 136)]
-        public ulong Vprot => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.slice</c>, a 8-byte integer, at byte 144 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "slice", 144)]
-        public ulong Slice => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.nr_migrations</c>, a 8-byte integer, at byte 152 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "nr_migrations", 152)]
-        public ulong NrMigrations => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.depth</c>, a 4-byte signed integer, at byte 160 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "depth", 160)]
-        public int Depth => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.parent</c>, a pointer to <c>sched_entity</c>, at byte 168 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "parent", 168, Pointee = "sched_entity")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.SchedEntity> Parent => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.cfs_rq</c>, a pointer to <c>cfs_rq</c>, at byte 176 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "cfs_rq", 176, Pointee = "cfs_rq")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.CfsRq> CfsRq => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.my_q</c>, a pointer to <c>cfs_rq</c>, at byte 184 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "my_q", 184, Pointee = "cfs_rq")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.CfsRq> MyQ => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.runnable_weight</c>, a 8-byte integer, at byte 192 of the pinned kernel.</summary>
-        [KernelField("sched_entity", "runnable_weight", 192)]
-        public ulong RunnableWeight => throw KernelOnly.Exception();
-        /// <summary><c>sched_entity.avg</c>, an embedded <c>sched_avg</c>: the address of the member, at byte 256 of the pinned kernel.</summary>
-        [KernelFieldAddress("sched_entity", "avg", 256, "sched_avg")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.SchedAvg> Avg => throw KernelOnly.Exception();
-    }
-}
+    /// <summary><c>struct warn_args</c>.</summary>
+    public struct WarnArgs;
 
-public static class SkBuffAccessors
-{
-    extension(KPtr<global::Nbpf.Kernel.Vmlinux.SkBuff> value)
-    {
-        /// <summary><c>sk_buff.next</c>, a pointer to <c>sk_buff</c>, at byte 0 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "next", 0, Pointee = "sk_buff")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.SkBuff> Next => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.prev</c>, a pointer to <c>sk_buff</c>, at byte 8 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "prev", 8, Pointee = "sk_buff")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.SkBuff> Prev => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.dev</c>, a pointer to <c>net_device</c>, at byte 16 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "dev", 16, Pointee = "net_device")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.NetDevice> Dev => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.dev_scratch</c>, a 8-byte integer, at byte 16 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "dev_scratch", 16)]
-        public ulong DevScratch => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.rbnode</c>, an embedded <c>rb_node</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
-        [KernelFieldAddress("sk_buff", "rbnode", 0, "rb_node")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.RbNode> Rbnode => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.list</c>, an embedded <c>list_head</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
-        [KernelFieldAddress("sk_buff", "list", 0, "list_head")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.ListHead> List => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.ll_node</c>, an embedded <c>llist_node</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
-        [KernelFieldAddress("sk_buff", "ll_node", 0, "llist_node")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.LlistNode> LlNode => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.sk</c>, a pointer to <c>sock</c>, at byte 24 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "sk", 24, Pointee = "sock")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.Sock> Sk => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.tstamp</c>, a 8-byte signed integer, at byte 32 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "tstamp", 32)]
-        public long Tstamp => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.skb_mstamp_ns</c>, a 8-byte integer, at byte 32 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "skb_mstamp_ns", 32)]
-        public ulong SkbMstampNs => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.cb</c>, an array of 48 1-byte integers, indexed, at byte 40 of the pinned kernel.</summary>
-        [KernelFieldArray("sk_buff", "cb", 40, 48)]
-        public byte Cb(int index) => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff._skb_refdst</c>, a 8-byte integer, at byte 88 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "_skb_refdst", 88)]
-        public ulong SkbRefdst => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.destructor</c>, a pointer to void or to an integer, at byte 96 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "destructor", 96, Pointee = "void")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Destructor => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.tcp_tsorted_anchor</c>, an embedded <c>list_head</c>: the address of the member, at byte 88 of the pinned kernel.</summary>
-        [KernelFieldAddress("sk_buff", "tcp_tsorted_anchor", 88, "list_head")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.ListHead> TcpTsortedAnchor => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff._sk_redir</c>, a 8-byte integer, at byte 88 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "_sk_redir", 88)]
-        public ulong SkRedir => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff._nfct</c>, a 8-byte integer, at byte 104 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "_nfct", 104)]
-        public ulong Nfct => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.len</c>, a 4-byte integer, at byte 112 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "len", 112)]
-        public uint Len => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.data_len</c>, a 4-byte integer, at byte 116 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "data_len", 116)]
-        public uint DataLen => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.mac_len</c>, a 2-byte integer, at byte 120 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "mac_len", 120)]
-        public ushort MacLen => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.hdr_len</c>, a 2-byte integer, at byte 122 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "hdr_len", 122)]
-        public ushort HdrLen => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.queue_mapping</c>, a 2-byte integer, at byte 124 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "queue_mapping", 124)]
-        public ushort QueueMapping => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.cloned</c>, a 1-bit bit-field of a 1-byte integer, at bit 1008 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "cloned", 1008, 1)]
-        public byte Cloned => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.nohdr</c>, a 1-bit bit-field of a 1-byte integer, at bit 1009 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "nohdr", 1009, 1)]
-        public byte Nohdr => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.fclone</c>, a 2-bit bit-field of a 1-byte integer, at bit 1010 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "fclone", 1010, 2)]
-        public byte Fclone => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.peeked</c>, a 1-bit bit-field of a 1-byte integer, at bit 1012 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "peeked", 1012, 1)]
-        public byte Peeked => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.head_frag</c>, a 1-bit bit-field of a 1-byte integer, at bit 1013 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "head_frag", 1013, 1)]
-        public byte HeadFrag => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.pfmemalloc</c>, a 1-bit bit-field of a 1-byte integer, at bit 1014 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "pfmemalloc", 1014, 1)]
-        public byte Pfmemalloc => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.pp_recycle</c>, a 1-bit bit-field of a 1-byte integer, at bit 1015 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "pp_recycle", 1015, 1)]
-        public byte PpRecycle => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.active_extensions</c>, a 1-byte integer, at byte 127 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "active_extensions", 127)]
-        public byte ActiveExtensions => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.pkt_type</c>, a 3-bit bit-field of a 1-byte integer, at bit 1024 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "pkt_type", 1024, 3)]
-        public byte PktType => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.ignore_df</c>, a 1-bit bit-field of a 1-byte integer, at bit 1027 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "ignore_df", 1027, 1)]
-        public byte IgnoreDf => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.dst_pending_confirm</c>, a 1-bit bit-field of a 1-byte integer, at bit 1028 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "dst_pending_confirm", 1028, 1)]
-        public byte DstPendingConfirm => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.ip_summed</c>, a 2-bit bit-field of a 1-byte integer, at bit 1029 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "ip_summed", 1029, 2)]
-        public byte IpSummed => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.ooo_okay</c>, a 1-bit bit-field of a 1-byte integer, at bit 1031 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "ooo_okay", 1031, 1)]
-        public byte OooOkay => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.tstamp_type</c>, a 2-bit bit-field of a 1-byte integer, at bit 1032 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "tstamp_type", 1032, 2)]
-        public byte TstampType => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.tc_at_ingress</c>, a 1-bit bit-field of a 1-byte integer, at bit 1034 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "tc_at_ingress", 1034, 1)]
-        public byte TcAtIngress => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.tc_skip_classify</c>, a 1-bit bit-field of a 1-byte integer, at bit 1035 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "tc_skip_classify", 1035, 1)]
-        public byte TcSkipClassify => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.remcsum_offload</c>, a 1-bit bit-field of a 1-byte integer, at bit 1036 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "remcsum_offload", 1036, 1)]
-        public byte RemcsumOffload => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.csum_complete_sw</c>, a 1-bit bit-field of a 1-byte integer, at bit 1037 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "csum_complete_sw", 1037, 1)]
-        public byte CsumCompleteSw => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.csum_level</c>, a 2-bit bit-field of a 1-byte integer, at bit 1038 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "csum_level", 1038, 2)]
-        public byte CsumLevel => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.inner_protocol_type</c>, a 1-bit bit-field of a 1-byte integer, at bit 1040 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "inner_protocol_type", 1040, 1)]
-        public byte InnerProtocolType => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.l4_hash</c>, a 1-bit bit-field of a 1-byte integer, at bit 1041 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "l4_hash", 1041, 1)]
-        public byte L4Hash => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.sw_hash</c>, a 1-bit bit-field of a 1-byte integer, at bit 1042 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "sw_hash", 1042, 1)]
-        public byte SwHash => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.no_fcs</c>, a 1-bit bit-field of a 1-byte integer, at bit 1043 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "no_fcs", 1043, 1)]
-        public byte NoFcs => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.encapsulation</c>, a 1-bit bit-field of a 1-byte integer, at bit 1044 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "encapsulation", 1044, 1)]
-        public byte Encapsulation => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.encap_hdr_csum</c>, a 1-bit bit-field of a 1-byte integer, at bit 1045 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "encap_hdr_csum", 1045, 1)]
-        public byte EncapHdrCsum => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.csum_valid</c>, a 1-bit bit-field of a 1-byte integer, at bit 1046 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "csum_valid", 1046, 1)]
-        public byte CsumValid => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.ipvs_property</c>, a 1-bit bit-field of a 1-byte integer, at bit 1047 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "ipvs_property", 1047, 1)]
-        public byte IpvsProperty => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.nf_trace</c>, a 1-bit bit-field of a 1-byte integer, at bit 1048 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "nf_trace", 1048, 1)]
-        public byte NfTrace => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.offload_fwd_mark</c>, a 1-bit bit-field of a 1-byte integer, at bit 1049 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "offload_fwd_mark", 1049, 1)]
-        public byte OffloadFwdMark => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.offload_l3_fwd_mark</c>, a 1-bit bit-field of a 1-byte integer, at bit 1050 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "offload_l3_fwd_mark", 1050, 1)]
-        public byte OffloadL3FwdMark => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.redirected</c>, a 1-bit bit-field of a 1-byte integer, at bit 1051 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "redirected", 1051, 1)]
-        public byte Redirected => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.nf_skip_egress</c>, a 1-bit bit-field of a 1-byte integer, at bit 1052 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "nf_skip_egress", 1052, 1)]
-        public byte NfSkipEgress => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.slow_gro</c>, a 1-bit bit-field of a 1-byte integer, at bit 1053 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "slow_gro", 1053, 1)]
-        public byte SlowGro => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.unreadable</c>, a 1-bit bit-field of a 1-byte integer, at bit 1054 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "unreadable", 1054, 1)]
-        public byte Unreadable => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.tc_depth</c>, a 2-bit bit-field of a 1-byte integer, at bit 1056 of the pinned kernel.</summary>
-        [KernelFieldBits("sk_buff", "tc_depth", 1056, 2)]
-        public byte TcDepth => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.tc_index</c>, a 2-byte integer, at byte 134 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "tc_index", 134)]
-        public ushort TcIndex => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.alloc_cpu</c>, a 2-byte integer, at byte 136 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "alloc_cpu", 136)]
-        public ushort AllocCpu => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.csum</c>, a 4-byte integer, at byte 140 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "csum", 140)]
-        public uint Csum => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.csum_start</c>, a 2-byte integer, at byte 140 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "csum_start", 140)]
-        public ushort CsumStart => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.csum_offset</c>, a 2-byte integer, at byte 142 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "csum_offset", 142)]
-        public ushort CsumOffset => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.priority</c>, a 4-byte integer, at byte 144 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "priority", 144)]
-        public uint Priority => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.skb_iif</c>, a 4-byte signed integer, at byte 148 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "skb_iif", 148)]
-        public int SkbIif => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.hash</c>, a 4-byte integer, at byte 152 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "hash", 152)]
-        public uint Hash => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.vlan_all</c>, a 4-byte integer, at byte 156 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "vlan_all", 156)]
-        public uint VlanAll => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.vlan_proto</c>, a 2-byte integer, at byte 156 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "vlan_proto", 156)]
-        public ushort VlanProto => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.vlan_tci</c>, a 2-byte integer, at byte 158 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "vlan_tci", 158)]
-        public ushort VlanTci => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.napi_id</c>, a 4-byte integer, at byte 160 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "napi_id", 160)]
-        public uint NapiId => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.sender_cpu</c>, a 4-byte integer, at byte 160 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "sender_cpu", 160)]
-        public uint SenderCpu => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.secmark</c>, a 4-byte integer, at byte 164 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "secmark", 164)]
-        public uint Secmark => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.mark</c>, a 4-byte integer, at byte 168 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "mark", 168)]
-        public uint Mark => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.reserved_tailroom</c>, a 4-byte integer, at byte 168 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "reserved_tailroom", 168)]
-        public uint ReservedTailroom => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.inner_protocol</c>, a 2-byte integer, at byte 172 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "inner_protocol", 172)]
-        public ushort InnerProtocol => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.inner_ipproto</c>, a 1-byte integer, at byte 172 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "inner_ipproto", 172)]
-        public byte InnerIpproto => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.inner_transport_header</c>, a 2-byte integer, at byte 174 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "inner_transport_header", 174)]
-        public ushort InnerTransportHeader => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.inner_network_header</c>, a 2-byte integer, at byte 176 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "inner_network_header", 176)]
-        public ushort InnerNetworkHeader => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.inner_mac_header</c>, a 2-byte integer, at byte 178 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "inner_mac_header", 178)]
-        public ushort InnerMacHeader => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.protocol</c>, a 2-byte integer, at byte 180 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "protocol", 180)]
-        public ushort Protocol => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.transport_header</c>, a 2-byte integer, at byte 182 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "transport_header", 182)]
-        public ushort TransportHeader => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.network_header</c>, a 2-byte integer, at byte 184 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "network_header", 184)]
-        public ushort NetworkHeader => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.mac_header</c>, a 2-byte integer, at byte 186 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "mac_header", 186)]
-        public ushort MacHeader => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.tail</c>, a 4-byte integer, at byte 188 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "tail", 188)]
-        public uint Tail => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.end</c>, a 4-byte integer, at byte 192 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "end", 192)]
-        public uint End => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.head</c>, a pointer to void or to an integer, at byte 200 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "head", 200, Pointee = "int")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Head => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.data</c>, a pointer to void or to an integer, at byte 208 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "data", 208, Pointee = "int")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Data => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.truesize</c>, a 4-byte integer, at byte 216 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "truesize", 216)]
-        public uint Truesize => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.users</c>, an embedded <c>refcount_struct</c>: the address of the member, at byte 220 of the pinned kernel.</summary>
-        [KernelFieldAddress("sk_buff", "users", 220, "refcount_struct")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.RefcountStruct> Users => throw KernelOnly.Exception();
-        /// <summary><c>sk_buff.extensions</c>, a pointer to <c>skb_ext</c>, at byte 224 of the pinned kernel.</summary>
-        [KernelField("sk_buff", "extensions", 224, Pointee = "skb_ext")]
-        public KPtr<global::Nbpf.Kernel.Vmlinux.SkbExt> Extensions => throw KernelOnly.Exception();
-    }
+    /// <summary><c>struct wb_completion</c>.</summary>
+    public struct WbCompletion;
+
+    /// <summary><c>struct wb_domain</c>.</summary>
+    public struct WbDomain;
+
+    /// <summary><c>struct wb_lock_cookie</c>.</summary>
+    public struct WbLockCookie;
+
+    /// <summary><c>struct wb_stats</c>.</summary>
+    public struct WbStats;
+
+    /// <summary><c>struct wb_writeback_work</c>.</summary>
+    public struct WbWritebackWork;
+
+    /// <summary><c>struct wchan_info</c>.</summary>
+    public struct WchanInfo;
+
+    /// <summary><c>struct weighted_interleave_state</c>.</summary>
+    public struct WeightedInterleaveState;
+
+    /// <summary><c>struct winsize</c>.</summary>
+    public struct Winsize;
+
+    /// <summary><c>struct word_at_a_time</c>.</summary>
+    public struct WordAtATime;
+
+    /// <summary><c>struct work_for_cpu</c>.</summary>
+    public struct WorkForCpu;
+
+    /// <summary><c>struct work_offq_data</c>.</summary>
+    public struct WorkOffqData;
+
+    /// <summary><c>struct work_struct</c>.</summary>
+    public struct WorkStruct;
+
+    /// <summary><c>struct worker</c>.</summary>
+    public struct Worker;
+
+    /// <summary><c>struct worker_pool</c>.</summary>
+    public struct WorkerPool;
+
+    /// <summary><c>struct workqueue_attrs</c>.</summary>
+    public struct WorkqueueAttrs;
+
+    /// <summary><c>struct workqueue_struct</c>.</summary>
+    public struct WorkqueueStruct;
+
+    /// <summary><c>struct wq_barrier</c>.</summary>
+    public struct WqBarrier;
+
+    /// <summary><c>struct wq_device</c>.</summary>
+    public struct WqDevice;
+
+    /// <summary><c>struct wq_drain_dead_softirq_work</c>.</summary>
+    public struct WqDrainDeadSoftirqWork;
+
+    /// <summary><c>struct wq_flusher</c>.</summary>
+    public struct WqFlusher;
+
+    /// <summary><c>struct wq_node_nr_active</c>.</summary>
+    public struct WqNodeNrActive;
+
+    /// <summary><c>struct wq_pod_type</c>.</summary>
+    public struct WqPodType;
+
+    /// <summary><c>struct wrapper</c>.</summary>
+    public struct Wrapper;
+
+    /// <summary><c>struct writeback_control</c>.</summary>
+    public struct WritebackControl;
+
+    /// <summary><c>struct wrprotect_file_state</c>.</summary>
+    public struct WrprotectFileState;
+
+    /// <summary><c>struct ww_acquire_ctx</c>.</summary>
+    public struct WwAcquireCtx;
+
+    /// <summary><c>struct ww_mutex</c>.</summary>
+    public struct WwMutex;
+
+    /// <summary><c>struct xa_limit</c>.</summary>
+    public struct XaLimit;
+
+    /// <summary><c>struct xa_node</c>.</summary>
+    public struct XaNode;
+
+    /// <summary><c>struct xa_state</c>.</summary>
+    public struct XaState;
+
+    /// <summary><c>struct xarray</c>.</summary>
+    public struct Xarray;
+
+    /// <summary><c>struct xattr</c>.</summary>
+    public struct Xattr;
+
+    /// <summary><c>struct xattr_args</c>.</summary>
+    public struct XattrArgs;
+
+    /// <summary><c>struct xattr_handler</c>.</summary>
+    public struct XattrHandler;
+
+    /// <summary><c>struct xattr_name</c>.</summary>
+    public struct XattrName;
+
+    /// <summary><c>struct xbtree_afakeroot</c>.</summary>
+    public struct XbtreeAfakeroot;
+
+    /// <summary><c>struct xbtree_ifakeroot</c>.</summary>
+    public struct XbtreeIfakeroot;
+
+    /// <summary><c>struct xdp_attachment_info</c>.</summary>
+    public struct XdpAttachmentInfo;
+
+    /// <summary><c>struct xdp_buff</c>.</summary>
+    public struct XdpBuff;
+
+    /// <summary><c>struct xdp_buff_xsk</c>.</summary>
+    public struct XdpBuffXsk;
+
+    /// <summary><c>struct xdp_bulk_queue</c>.</summary>
+    public struct XdpBulkQueue;
+
+    /// <summary><c>struct xdp_cpumap_stats</c>.</summary>
+    public struct XdpCpumapStats;
+
+    /// <summary><c>struct xdp_desc</c>.</summary>
+    public struct XdpDesc;
+
+    /// <summary><c>struct xdp_desc_ctx</c>.</summary>
+    public struct XdpDescCtx;
+
+    /// <summary><c>struct xdp_dev_bulk_queue</c>.</summary>
+    public struct XdpDevBulkQueue;
+
+    /// <summary><c>struct xdp_frame</c>.</summary>
+    public struct XdpFrame;
+
+    /// <summary><c>struct xdp_frame_bulk</c>.</summary>
+    public struct XdpFrameBulk;
+
+    /// <summary><c>struct xdp_md</c>.</summary>
+    public struct XdpMd;
+
+    /// <summary><c>struct xdp_mem_allocator</c>.</summary>
+    public struct XdpMemAllocator;
+
+    /// <summary><c>struct xdp_mem_info</c>.</summary>
+    public struct XdpMemInfo;
+
+    /// <summary><c>struct xdp_metadata_ops</c>.</summary>
+    public struct XdpMetadataOps;
+
+    /// <summary><c>struct xdp_mmap_offsets</c>.</summary>
+    public struct XdpMmapOffsets;
+
+    /// <summary><c>struct xdp_mmap_offsets_v1</c>.</summary>
+    public struct XdpMmapOffsetsV1;
+
+    /// <summary><c>struct xdp_options</c>.</summary>
+    public struct XdpOptions;
+
+    /// <summary><c>struct xdp_page_head</c>.</summary>
+    public struct XdpPageHead;
+
+    /// <summary><c>struct xdp_ring</c>.</summary>
+    public struct XdpRing;
+
+    /// <summary><c>struct xdp_ring_offset</c>.</summary>
+    public struct XdpRingOffset;
+
+    /// <summary><c>struct xdp_ring_offset_v1</c>.</summary>
+    public struct XdpRingOffsetV1;
+
+    /// <summary><c>struct xdp_rxq_info</c>.</summary>
+    public struct XdpRxqInfo;
+
+    /// <summary><c>struct xdp_rxtx_ring</c>.</summary>
+    public struct XdpRxtxRing;
+
+    /// <summary><c>struct xdp_sock</c>.</summary>
+    public struct XdpSock;
+
+    /// <summary><c>struct xdp_statistics</c>.</summary>
+    public struct XdpStatistics;
+
+    /// <summary><c>struct xdp_test_data</c>.</summary>
+    public struct XdpTestData;
+
+    /// <summary><c>struct xdp_txq_info</c>.</summary>
+    public struct XdpTxqInfo;
+
+    /// <summary><c>struct xdp_umem</c>.</summary>
+    public struct XdpUmem;
+
+    /// <summary><c>struct xdp_umem_reg</c>.</summary>
+    public struct XdpUmemReg;
+
+    /// <summary><c>struct xdp_umem_ring</c>.</summary>
+    public struct XdpUmemRing;
+
+    /// <summary><c>struct xfbtree</c>.</summary>
+    public struct Xfbtree;
+
+    /// <summary><c>struct xfrm4_protocol</c>.</summary>
+    public struct Xfrm4Protocol;
+
+    /// <summary><c>struct xfrm6_protocol</c>.</summary>
+    public struct Xfrm6Protocol;
+
+    /// <summary><c>struct xfrm_address_filter</c>.</summary>
+    public struct XfrmAddressFilter;
+
+    /// <summary><c>struct xfrm_aead_name</c>.</summary>
+    public struct XfrmAeadName;
+
+    /// <summary><c>struct xfrm_aevent_id</c>.</summary>
+    public struct XfrmAeventId;
+
+    /// <summary><c>struct xfrm_algo</c>.</summary>
+    public struct XfrmAlgo;
+
+    /// <summary><c>struct xfrm_algo_aead</c>.</summary>
+    public struct XfrmAlgoAead;
+
+    /// <summary><c>struct xfrm_algo_aead_info</c>.</summary>
+    public struct XfrmAlgoAeadInfo;
+
+    /// <summary><c>struct xfrm_algo_auth</c>.</summary>
+    public struct XfrmAlgoAuth;
+
+    /// <summary><c>struct xfrm_algo_auth_info</c>.</summary>
+    public struct XfrmAlgoAuthInfo;
+
+    /// <summary><c>struct xfrm_algo_comp_info</c>.</summary>
+    public struct XfrmAlgoCompInfo;
+
+    /// <summary><c>struct xfrm_algo_desc</c>.</summary>
+    public struct XfrmAlgoDesc;
+
+    /// <summary><c>struct xfrm_algo_encr_info</c>.</summary>
+    public struct XfrmAlgoEncrInfo;
+
+    /// <summary><c>struct xfrm_algo_list</c>.</summary>
+    public struct XfrmAlgoList;
+
+    /// <summary><c>struct xfrm_dev_offload</c>.</summary>
+    public struct XfrmDevOffload;
+
+    /// <summary><c>struct xfrm_dst</c>.</summary>
+    public struct XfrmDst;
+
+    /// <summary><c>struct xfrm_dst_lookup_params</c>.</summary>
+    public struct XfrmDstLookupParams;
+
+    /// <summary><c>struct xfrm_dump_info</c>.</summary>
+    public struct XfrmDumpInfo;
+
+    /// <summary><c>struct xfrm_encap_tmpl</c>.</summary>
+    public struct XfrmEncapTmpl;
+
+    /// <summary><c>struct xfrm_flo</c>.</summary>
+    public struct XfrmFlo;
+
+    /// <summary><c>struct xfrm_flow_keys</c>.</summary>
+    public struct XfrmFlowKeys;
+
+    /// <summary><c>struct xfrm_hash_state_ptrs</c>.</summary>
+    public struct XfrmHashStatePtrs;
+
+    /// <summary><c>struct xfrm_id</c>.</summary>
+    public struct XfrmId;
+
+    /// <summary><c>struct xfrm_if_cb</c>.</summary>
+    public struct XfrmIfCb;
+
+    /// <summary><c>struct xfrm_if_decode_session_result</c>.</summary>
+    public struct XfrmIfDecodeSessionResult;
+
+    /// <summary><c>struct xfrm_input_afinfo</c>.</summary>
+    public struct XfrmInputAfinfo;
+
+    /// <summary><c>struct xfrm_kmaddress</c>.</summary>
+    public struct XfrmKmaddress;
+
+    /// <summary><c>struct xfrm_lifetime_cfg</c>.</summary>
+    public struct XfrmLifetimeCfg;
+
+    /// <summary><c>struct xfrm_lifetime_cur</c>.</summary>
+    public struct XfrmLifetimeCur;
+
+    /// <summary><c>struct xfrm_link</c>.</summary>
+    public struct XfrmLink;
+
+    /// <summary><c>struct xfrm_mark</c>.</summary>
+    public struct XfrmMark;
+
+    /// <summary><c>struct xfrm_md_info</c>.</summary>
+    public struct XfrmMdInfo;
+
+    /// <summary><c>struct xfrm_mgr</c>.</summary>
+    public struct XfrmMgr;
+
+    /// <summary><c>struct xfrm_migrate</c>.</summary>
+    public struct XfrmMigrate;
+
+    /// <summary><c>struct xfrm_mode</c>.</summary>
+    public struct XfrmMode;
+
+    /// <summary><c>struct xfrm_mode_cbs</c>.</summary>
+    public struct XfrmModeCbs;
+
+    /// <summary><c>struct xfrm_mode_skb_cb</c>.</summary>
+    public struct XfrmModeSkbCb;
+
+    /// <summary><c>struct xfrm_offload</c>.</summary>
+    public struct XfrmOffload;
+
+    /// <summary><c>struct xfrm_pol_inexact_bin</c>.</summary>
+    public struct XfrmPolInexactBin;
+
+    /// <summary><c>struct xfrm_pol_inexact_candidates</c>.</summary>
+    public struct XfrmPolInexactCandidates;
+
+    /// <summary><c>struct xfrm_pol_inexact_key</c>.</summary>
+    public struct XfrmPolInexactKey;
+
+    /// <summary><c>struct xfrm_pol_inexact_node</c>.</summary>
+    public struct XfrmPolInexactNode;
+
+    /// <summary><c>struct xfrm_policy</c>.</summary>
+    public struct XfrmPolicy;
+
+    /// <summary><c>struct xfrm_policy_afinfo</c>.</summary>
+    public struct XfrmPolicyAfinfo;
+
+    /// <summary><c>struct xfrm_policy_hash</c>.</summary>
+    public struct XfrmPolicyHash;
+
+    /// <summary><c>struct xfrm_policy_hthresh</c>.</summary>
+    public struct XfrmPolicyHthresh;
+
+    /// <summary><c>struct xfrm_policy_queue</c>.</summary>
+    public struct XfrmPolicyQueue;
+
+    /// <summary><c>struct xfrm_policy_walk</c>.</summary>
+    public struct XfrmPolicyWalk;
+
+    /// <summary><c>struct xfrm_policy_walk_entry</c>.</summary>
+    public struct XfrmPolicyWalkEntry;
+
+    /// <summary><c>struct xfrm_replay_state</c>.</summary>
+    public struct XfrmReplayState;
+
+    /// <summary><c>struct xfrm_replay_state_esn</c>.</summary>
+    public struct XfrmReplayStateEsn;
+
+    /// <summary><c>struct xfrm_sec_ctx</c>.</summary>
+    public struct XfrmSecCtx;
+
+    /// <summary><c>struct xfrm_selector</c>.</summary>
+    public struct XfrmSelector;
+
+    /// <summary><c>struct xfrm_skb_cb</c>.</summary>
+    public struct XfrmSkbCb;
+
+    /// <summary><c>struct xfrm_spi_skb_cb</c>.</summary>
+    public struct XfrmSpiSkbCb;
+
+    /// <summary><c>struct xfrm_state</c>.</summary>
+    public struct XfrmState;
+
+    /// <summary><c>struct xfrm_state_afinfo</c>.</summary>
+    public struct XfrmStateAfinfo;
+
+    /// <summary><c>struct xfrm_state_walk</c>.</summary>
+    public struct XfrmStateWalk;
+
+    /// <summary><c>struct xfrm_stats</c>.</summary>
+    public struct XfrmStats;
+
+    /// <summary><c>struct xfrm_tmpl</c>.</summary>
+    public struct XfrmTmpl;
+
+    /// <summary><c>struct xfrm_trans_cb</c>.</summary>
+    public struct XfrmTransCb;
+
+    /// <summary><c>struct xfrm_trans_tasklet</c>.</summary>
+    public struct XfrmTransTasklet;
+
+    /// <summary><c>struct xfrm_translator</c>.</summary>
+    public struct XfrmTranslator;
+
+    /// <summary><c>struct xfrm_tunnel_skb_cb</c>.</summary>
+    public struct XfrmTunnelSkbCb;
+
+    /// <summary><c>struct xfrm_type</c>.</summary>
+    public struct XfrmType;
+
+    /// <summary><c>struct xfrm_type_offload</c>.</summary>
+    public struct XfrmTypeOffload;
+
+    /// <summary><c>struct xfrm_user_acquire</c>.</summary>
+    public struct XfrmUserAcquire;
+
+    /// <summary><c>struct xfrm_user_expire</c>.</summary>
+    public struct XfrmUserExpire;
+
+    /// <summary><c>struct xfrm_user_mapping</c>.</summary>
+    public struct XfrmUserMapping;
+
+    /// <summary><c>struct xfrm_user_offload</c>.</summary>
+    public struct XfrmUserOffload;
+
+    /// <summary><c>struct xfrm_user_polexpire</c>.</summary>
+    public struct XfrmUserPolexpire;
+
+    /// <summary><c>struct xfrm_user_report</c>.</summary>
+    public struct XfrmUserReport;
+
+    /// <summary><c>struct xfrm_user_sec_ctx</c>.</summary>
+    public struct XfrmUserSecCtx;
+
+    /// <summary><c>struct xfrm_user_tmpl</c>.</summary>
+    public struct XfrmUserTmpl;
+
+    /// <summary><c>struct xfrm_userpolicy_default</c>.</summary>
+    public struct XfrmUserpolicyDefault;
+
+    /// <summary><c>struct xfrm_userpolicy_id</c>.</summary>
+    public struct XfrmUserpolicyId;
+
+    /// <summary><c>struct xfrm_userpolicy_info</c>.</summary>
+    public struct XfrmUserpolicyInfo;
+
+    /// <summary><c>struct xfrm_userpolicy_type</c>.</summary>
+    public struct XfrmUserpolicyType;
+
+    /// <summary><c>struct xfrm_usersa_flush</c>.</summary>
+    public struct XfrmUsersaFlush;
+
+    /// <summary><c>struct xfrm_usersa_id</c>.</summary>
+    public struct XfrmUsersaId;
+
+    /// <summary><c>struct xfrm_usersa_info</c>.</summary>
+    public struct XfrmUsersaInfo;
+
+    /// <summary><c>struct xfrm_userspi_info</c>.</summary>
+    public struct XfrmUserspiInfo;
+
+    /// <summary><c>struct xfrmk_sadinfo</c>.</summary>
+    public struct XfrmkSadinfo;
+
+    /// <summary><c>struct xfrmk_spdinfo</c>.</summary>
+    public struct XfrmkSpdinfo;
+
+    /// <summary><c>struct xfrmu_sadhinfo</c>.</summary>
+    public struct XfrmuSadhinfo;
+
+    /// <summary><c>struct xfrmu_spdhinfo</c>.</summary>
+    public struct XfrmuSpdhinfo;
+
+    /// <summary><c>struct xfrmu_spdhthresh</c>.</summary>
+    public struct XfrmuSpdhthresh;
+
+    /// <summary><c>struct xfrmu_spdinfo</c>.</summary>
+    public struct XfrmuSpdinfo;
+
+    /// <summary><c>struct xfs_ag_geometry</c>.</summary>
+    public struct XfsAgGeometry;
+
+    /// <summary><c>struct xfs_ag_resv</c>.</summary>
+    public struct XfsAgResv;
+
+    /// <summary><c>struct xfs_agf</c>.</summary>
+    public struct XfsAgf;
+
+    /// <summary><c>struct xfs_agfl</c>.</summary>
+    public struct XfsAgfl;
+
+    /// <summary><c>struct xfs_aghdr_grow_data</c>.</summary>
+    public struct XfsAghdrGrowData;
+
+    /// <summary><c>struct xfs_agi</c>.</summary>
+    public struct XfsAgi;
+
+    /// <summary><c>struct xfs_ail</c>.</summary>
+    public struct XfsAil;
+
+    /// <summary><c>struct xfs_ail_cursor</c>.</summary>
+    public struct XfsAilCursor;
+
+    /// <summary><c>struct xfs_alloc_arg</c>.</summary>
+    public struct XfsAllocArg;
+
+    /// <summary><c>struct xfs_alloc_autoreap</c>.</summary>
+    public struct XfsAllocAutoreap;
+
+    /// <summary><c>struct xfs_alloc_cur</c>.</summary>
+    public struct XfsAllocCur;
+
+    /// <summary><c>struct xfs_alloc_query_range_info</c>.</summary>
+    public struct XfsAllocQueryRangeInfo;
+
+    /// <summary><c>struct xfs_alloc_rec</c>.</summary>
+    public struct XfsAllocRec;
+
+    /// <summary><c>struct xfs_alloc_rec_incore</c>.</summary>
+    public struct XfsAllocRecIncore;
+
+    /// <summary><c>struct xfs_attr3_icleaf_hdr</c>.</summary>
+    public struct XfsAttr3IcleafHdr;
+
+    /// <summary><c>struct xfs_attr3_leaf_hdr</c>.</summary>
+    public struct XfsAttr3LeafHdr;
+
+    /// <summary><c>struct xfs_attr3_leafblock</c>.</summary>
+    public struct XfsAttr3Leafblock;
+
+    /// <summary><c>struct xfs_attr3_rmt_hdr</c>.</summary>
+    public struct XfsAttr3RmtHdr;
+
+    /// <summary><c>struct xfs_attr_intent</c>.</summary>
+    public struct XfsAttrIntent;
+
+    /// <summary><c>struct xfs_attr_leaf_entry</c>.</summary>
+    public struct XfsAttrLeafEntry;
+
+    /// <summary><c>struct xfs_attr_leaf_hdr</c>.</summary>
+    public struct XfsAttrLeafHdr;
+
+    /// <summary><c>struct xfs_attr_leaf_map</c>.</summary>
+    public struct XfsAttrLeafMap;
+
+    /// <summary><c>struct xfs_attr_leaf_name_local</c>.</summary>
+    public struct XfsAttrLeafNameLocal;
+
+    /// <summary><c>struct xfs_attr_leaf_name_remote</c>.</summary>
+    public struct XfsAttrLeafNameRemote;
+
+    /// <summary><c>struct xfs_attr_leafblock</c>.</summary>
+    public struct XfsAttrLeafblock;
+
+    /// <summary><c>struct xfs_attr_list_context</c>.</summary>
+    public struct XfsAttrListContext;
+
+    /// <summary><c>struct xfs_attr_multiop</c>.</summary>
+    public struct XfsAttrMultiop;
+
+    /// <summary><c>struct xfs_attr_sf_entry</c>.</summary>
+    public struct XfsAttrSfEntry;
+
+    /// <summary><c>struct xfs_attr_sf_hdr</c>.</summary>
+    public struct XfsAttrSfHdr;
+
+    /// <summary><c>struct xfs_attr_sf_sort</c>.</summary>
+    public struct XfsAttrSfSort;
+
+    /// <summary><c>struct xfs_attrd_log_format</c>.</summary>
+    public struct XfsAttrdLogFormat;
+
+    /// <summary><c>struct xfs_attrd_log_item</c>.</summary>
+    public struct XfsAttrdLogItem;
+
+    /// <summary><c>struct xfs_attri_log_format</c>.</summary>
+    public struct XfsAttriLogFormat;
+
+    /// <summary><c>struct xfs_attri_log_item</c>.</summary>
+    public struct XfsAttriLogItem;
+
+    /// <summary><c>struct xfs_attri_log_nameval</c>.</summary>
+    public struct XfsAttriLogNameval;
+
+    /// <summary><c>struct xfs_attrlist</c>.</summary>
+    public struct XfsAttrlist;
+
+    /// <summary><c>struct xfs_attrlist_cursor</c>.</summary>
+    public struct XfsAttrlistCursor;
+
+    /// <summary><c>struct xfs_attrlist_cursor_kern</c>.</summary>
+    public struct XfsAttrlistCursorKern;
+
+    /// <summary><c>struct xfs_attrlist_ent</c>.</summary>
+    public struct XfsAttrlistEnt;
+
+    /// <summary><c>struct xfs_bmalloca</c>.</summary>
+    public struct XfsBmalloca;
+
+    /// <summary><c>struct xfs_bmap_intent</c>.</summary>
+    public struct XfsBmapIntent;
+
+    /// <summary><c>struct xfs_bmap_query_range</c>.</summary>
+    public struct XfsBmapQueryRange;
+
+    /// <summary><c>struct xfs_bmbt_irec</c>.</summary>
+    public struct XfsBmbtIrec;
+
+    /// <summary><c>struct xfs_bmbt_key</c>.</summary>
+    public struct XfsBmbtKey;
+
+    /// <summary><c>struct xfs_bmbt_rec</c>.</summary>
+    public struct XfsBmbtRec;
+
+    /// <summary><c>struct xfs_bmdr_block</c>.</summary>
+    public struct XfsBmdrBlock;
+
+    /// <summary><c>struct xfs_bstat</c>.</summary>
+    public struct XfsBstat;
+
+    /// <summary><c>struct xfs_bstat_chunk</c>.</summary>
+    public struct XfsBstatChunk;
+
+    /// <summary><c>struct xfs_bstime</c>.</summary>
+    public struct XfsBstime;
+
+    /// <summary><c>struct xfs_btree_bload</c>.</summary>
+    public struct XfsBtreeBload;
+
+    /// <summary><c>struct xfs_btree_block</c>.</summary>
+    public struct XfsBtreeBlock;
+
+    /// <summary><c>struct xfs_btree_block_change_owner_info</c>.</summary>
+    public struct XfsBtreeBlockChangeOwnerInfo;
+
+    /// <summary><c>struct xfs_btree_block_lhdr</c>.</summary>
+    public struct XfsBtreeBlockLhdr;
+
+    /// <summary><c>struct xfs_btree_block_shdr</c>.</summary>
+    public struct XfsBtreeBlockShdr;
+
+    /// <summary><c>struct xfs_btree_cur</c>.</summary>
+    public struct XfsBtreeCur;
+
+    /// <summary><c>struct xfs_btree_has_records</c>.</summary>
+    public struct XfsBtreeHasRecords;
+
+    /// <summary><c>union xfs_btree_irec</c>.</summary>
+    public struct XfsBtreeIrec;
+
+    /// <summary><c>union xfs_btree_key</c>.</summary>
+    public struct XfsBtreeKey;
+
+    /// <summary><c>struct xfs_btree_level</c>.</summary>
+    public struct XfsBtreeLevel;
+
+    /// <summary><c>struct xfs_btree_ops</c>.</summary>
+    public struct XfsBtreeOps;
+
+    /// <summary><c>union xfs_btree_ptr</c>.</summary>
+    public struct XfsBtreePtr;
+
+    /// <summary><c>union xfs_btree_rec</c>.</summary>
+    public struct XfsBtreeRec;
+
+    /// <summary><c>struct xfs_btree_split_args</c>.</summary>
+    public struct XfsBtreeSplitArgs;
+
+    /// <summary><c>struct xfs_bud_log_format</c>.</summary>
+    public struct XfsBudLogFormat;
+
+    /// <summary><c>struct xfs_bud_log_item</c>.</summary>
+    public struct XfsBudLogItem;
+
+    /// <summary><c>struct xfs_buf</c>.</summary>
+    public struct XfsBuf;
+
+    /// <summary><c>struct xfs_buf_cache</c>.</summary>
+    public struct XfsBufCache;
+
+    /// <summary><c>struct xfs_buf_cancel</c>.</summary>
+    public struct XfsBufCancel;
+
+    /// <summary><c>struct xfs_buf_log_format</c>.</summary>
+    public struct XfsBufLogFormat;
+
+    /// <summary><c>struct xfs_buf_log_item</c>.</summary>
+    public struct XfsBufLogItem;
+
+    /// <summary><c>struct xfs_buf_map</c>.</summary>
+    public struct XfsBufMap;
+
+    /// <summary><c>struct xfs_buf_ops</c>.</summary>
+    public struct XfsBufOps;
+
+    /// <summary><c>struct xfs_buftarg</c>.</summary>
+    public struct XfsBuftarg;
+
+    /// <summary><c>struct xfs_bui_log_format</c>.</summary>
+    public struct XfsBuiLogFormat;
+
+    /// <summary><c>struct xfs_bui_log_item</c>.</summary>
+    public struct XfsBuiLogItem;
+
+    /// <summary><c>struct xfs_bulk_ireq</c>.</summary>
+    public struct XfsBulkIreq;
+
+    /// <summary><c>struct xfs_bulkstat</c>.</summary>
+    public struct XfsBulkstat;
+
+    /// <summary><c>struct xfs_bulkstat_req</c>.</summary>
+    public struct XfsBulkstatReq;
+
+    /// <summary><c>struct xfs_busy_extents</c>.</summary>
+    public struct XfsBusyExtents;
+
+    /// <summary><c>struct xfs_cil</c>.</summary>
+    public struct XfsCil;
+
+    /// <summary><c>struct xfs_cil_ctx</c>.</summary>
+    public struct XfsCilCtx;
+
+    /// <summary><c>struct xfs_commit_range</c>.</summary>
+    public struct XfsCommitRange;
+
+    /// <summary><c>struct xfs_commit_range_fresh</c>.</summary>
+    public struct XfsCommitRangeFresh;
+
+    /// <summary><c>struct xfs_cud_log_format</c>.</summary>
+    public struct XfsCudLogFormat;
+
+    /// <summary><c>struct xfs_cud_log_item</c>.</summary>
+    public struct XfsCudLogItem;
+
+    /// <summary><c>struct xfs_cui_log_format</c>.</summary>
+    public struct XfsCuiLogFormat;
+
+    /// <summary><c>struct xfs_cui_log_item</c>.</summary>
+    public struct XfsCuiLogItem;
+
+    /// <summary><c>struct xfs_da3_blkinfo</c>.</summary>
+    public struct XfsDa3Blkinfo;
+
+    /// <summary><c>struct xfs_da3_icnode_hdr</c>.</summary>
+    public struct XfsDa3IcnodeHdr;
+
+    /// <summary><c>struct xfs_da3_intnode</c>.</summary>
+    public struct XfsDa3Intnode;
+
+    /// <summary><c>struct xfs_da3_node_hdr</c>.</summary>
+    public struct XfsDa3NodeHdr;
+
+    /// <summary><c>struct xfs_da_args</c>.</summary>
+    public struct XfsDaArgs;
+
+    /// <summary><c>struct xfs_da_blkinfo</c>.</summary>
+    public struct XfsDaBlkinfo;
+
+    /// <summary><c>struct xfs_da_geometry</c>.</summary>
+    public struct XfsDaGeometry;
+
+    /// <summary><c>struct xfs_da_intnode</c>.</summary>
+    public struct XfsDaIntnode;
+
+    /// <summary><c>struct xfs_da_node_entry</c>.</summary>
+    public struct XfsDaNodeEntry;
+
+    /// <summary><c>struct xfs_da_node_hdr</c>.</summary>
+    public struct XfsDaNodeHdr;
+
+    /// <summary><c>struct xfs_da_state</c>.</summary>
+    public struct XfsDaState;
+
+    /// <summary><c>struct xfs_da_state_blk</c>.</summary>
+    public struct XfsDaStateBlk;
+
+    /// <summary><c>struct xfs_da_state_path</c>.</summary>
+    public struct XfsDaStatePath;
+
+    /// <summary><c>struct xfs_def_quota</c>.</summary>
+    public struct XfsDefQuota;
+
+    /// <summary><c>struct xfs_defer_capture</c>.</summary>
+    public struct XfsDeferCapture;
+
+    /// <summary><c>struct xfs_defer_drain</c>.</summary>
+    public struct XfsDeferDrain;
+
+    /// <summary><c>struct xfs_defer_op_type</c>.</summary>
+    public struct XfsDeferOpType;
+
+    /// <summary><c>struct xfs_defer_pending</c>.</summary>
+    public struct XfsDeferPending;
+
+    /// <summary><c>struct xfs_defer_resources</c>.</summary>
+    public struct XfsDeferResources;
+
+    /// <summary><c>struct xfs_dinode</c>.</summary>
+    public struct XfsDinode;
+
+    /// <summary><c>struct xfs_dir2_block_tail</c>.</summary>
+    public struct XfsDir2BlockTail;
+
+    /// <summary><c>struct xfs_dir2_data_entry</c>.</summary>
+    public struct XfsDir2DataEntry;
+
+    /// <summary><c>struct xfs_dir2_data_free</c>.</summary>
+    public struct XfsDir2DataFree;
+
+    /// <summary><c>struct xfs_dir2_data_hdr</c>.</summary>
+    public struct XfsDir2DataHdr;
+
+    /// <summary><c>struct xfs_dir2_data_unused</c>.</summary>
+    public struct XfsDir2DataUnused;
+
+    /// <summary><c>struct xfs_dir2_free</c>.</summary>
+    public struct XfsDir2Free;
+
+    /// <summary><c>struct xfs_dir2_free_hdr</c>.</summary>
+    public struct XfsDir2FreeHdr;
+
+    /// <summary><c>struct xfs_dir2_leaf</c>.</summary>
+    public struct XfsDir2Leaf;
+
+    /// <summary><c>struct xfs_dir2_leaf_entry</c>.</summary>
+    public struct XfsDir2LeafEntry;
+
+    /// <summary><c>struct xfs_dir2_leaf_hdr</c>.</summary>
+    public struct XfsDir2LeafHdr;
+
+    /// <summary><c>struct xfs_dir2_leaf_tail</c>.</summary>
+    public struct XfsDir2LeafTail;
+
+    /// <summary><c>struct xfs_dir2_sf_entry</c>.</summary>
+    public struct XfsDir2SfEntry;
+
+    /// <summary><c>struct xfs_dir2_sf_hdr</c>.</summary>
+    public struct XfsDir2SfHdr;
+
+    /// <summary><c>struct xfs_dir3_blk_hdr</c>.</summary>
+    public struct XfsDir3BlkHdr;
+
+    /// <summary><c>struct xfs_dir3_data_hdr</c>.</summary>
+    public struct XfsDir3DataHdr;
+
+    /// <summary><c>struct xfs_dir3_free</c>.</summary>
+    public struct XfsDir3Free;
+
+    /// <summary><c>struct xfs_dir3_free_hdr</c>.</summary>
+    public struct XfsDir3FreeHdr;
+
+    /// <summary><c>struct xfs_dir3_icfree_hdr</c>.</summary>
+    public struct XfsDir3IcfreeHdr;
+
+    /// <summary><c>struct xfs_dir3_icleaf_hdr</c>.</summary>
+    public struct XfsDir3IcleafHdr;
+
+    /// <summary><c>struct xfs_dir3_leaf</c>.</summary>
+    public struct XfsDir3Leaf;
+
+    /// <summary><c>struct xfs_dir3_leaf_hdr</c>.</summary>
+    public struct XfsDir3LeafHdr;
+
+    /// <summary><c>struct xfs_dir_update</c>.</summary>
+    public struct XfsDirUpdate;
+
+    /// <summary><c>struct xfs_disk_dquot</c>.</summary>
+    public struct XfsDiskDquot;
+
+    /// <summary><c>struct xfs_dq_logformat</c>.</summary>
+    public struct XfsDqLogformat;
+
+    /// <summary><c>struct xfs_dq_logitem</c>.</summary>
+    public struct XfsDqLogitem;
+
+    /// <summary><c>struct xfs_dqblk</c>.</summary>
+    public struct XfsDqblk;
+
+    /// <summary><c>struct xfs_dqtrx</c>.</summary>
+    public struct XfsDqtrx;
+
+    /// <summary><c>struct xfs_dquot</c>.</summary>
+    public struct XfsDquot;
+
+    /// <summary><c>struct xfs_dquot_acct</c>.</summary>
+    public struct XfsDquotAcct;
+
+    /// <summary><c>struct xfs_dquot_pre</c>.</summary>
+    public struct XfsDquotPre;
+
+    /// <summary><c>struct xfs_dquot_res</c>.</summary>
+    public struct XfsDquotRes;
+
+    /// <summary><c>struct xfs_dsb</c>.</summary>
+    public struct XfsDsb;
+
+    /// <summary><c>struct xfs_dsymlink_hdr</c>.</summary>
+    public struct XfsDsymlinkHdr;
+
+    /// <summary><c>struct xfs_efd_log_format</c>.</summary>
+    public struct XfsEfdLogFormat;
+
+    /// <summary><c>struct xfs_efd_log_item</c>.</summary>
+    public struct XfsEfdLogItem;
+
+    /// <summary><c>struct xfs_efi_log_format</c>.</summary>
+    public struct XfsEfiLogFormat;
+
+    /// <summary><c>struct xfs_efi_log_format_32</c>.</summary>
+    public struct XfsEfiLogFormat32;
+
+    /// <summary><c>struct xfs_efi_log_format_64</c>.</summary>
+    public struct XfsEfiLogFormat64;
+
+    /// <summary><c>struct xfs_efi_log_item</c>.</summary>
+    public struct XfsEfiLogItem;
+
+    /// <summary><c>struct xfs_error_cfg</c>.</summary>
+    public struct XfsErrorCfg;
+
+    /// <summary><c>struct xfs_error_init</c>.</summary>
+    public struct XfsErrorInit;
+
+    /// <summary><c>struct xfs_error_injection</c>.</summary>
+    public struct XfsErrorInjection;
+
+    /// <summary><c>struct xfs_exchange_range</c>.</summary>
+    public struct XfsExchangeRange;
+
+    /// <summary><c>struct xfs_exchmaps_adjacent</c>.</summary>
+    public struct XfsExchmapsAdjacent;
+
+    /// <summary><c>struct xfs_exchmaps_intent</c>.</summary>
+    public struct XfsExchmapsIntent;
+
+    /// <summary><c>struct xfs_exchmaps_req</c>.</summary>
+    public struct XfsExchmapsReq;
+
+    /// <summary><c>struct xfs_exchrange</c>.</summary>
+    public struct XfsExchrange;
+
+    /// <summary><c>struct xfs_extent</c>.</summary>
+    public struct XfsExtent;
+
+    /// <summary><c>struct xfs_extent_32</c>.</summary>
+    public struct XfsExtent32;
+
+    /// <summary><c>struct xfs_extent_64</c>.</summary>
+    public struct XfsExtent64;
+
+    /// <summary><c>struct xfs_extent_busy</c>.</summary>
+    public struct XfsExtentBusy;
+
+    /// <summary><c>struct xfs_extent_busy_tree</c>.</summary>
+    public struct XfsExtentBusyTree;
+
+    /// <summary><c>struct xfs_extent_free_item</c>.</summary>
+    public struct XfsExtentFreeItem;
+
+    /// <summary><c>struct xfs_fid</c>.</summary>
+    public struct XfsFid;
+
+    /// <summary><c>struct xfs_fid64</c>.</summary>
+    public struct XfsFid64;
+
+    /// <summary><c>struct xfs_find_left_neighbor_info</c>.</summary>
+    public struct XfsFindLeftNeighborInfo;
+
+    /// <summary><c>struct xfs_freecounter</c>.</summary>
+    public struct XfsFreecounter;
+
+    /// <summary><c>struct xfs_fs_eofblocks</c>.</summary>
+    public struct XfsFsEofblocks;
+
+    /// <summary><c>struct xfs_fsid</c>.</summary>
+    public struct XfsFsid;
+
+    /// <summary><c>struct xfs_fsmap</c>.</summary>
+    public struct XfsFsmap;
+
+    /// <summary><c>struct xfs_fsmap_head</c>.</summary>
+    public struct XfsFsmapHead;
+
+    /// <summary><c>struct xfs_fsmap_irec</c>.</summary>
+    public struct XfsFsmapIrec;
+
+    /// <summary><c>struct xfs_fsop_attrlist_handlereq</c>.</summary>
+    public struct XfsFsopAttrlistHandlereq;
+
+    /// <summary><c>struct xfs_fsop_attrmulti_handlereq</c>.</summary>
+    public struct XfsFsopAttrmultiHandlereq;
+
+    /// <summary><c>struct xfs_fsop_bulkreq</c>.</summary>
+    public struct XfsFsopBulkreq;
+
+    /// <summary><c>struct xfs_fsop_counts</c>.</summary>
+    public struct XfsFsopCounts;
+
+    /// <summary><c>struct xfs_fsop_geom</c>.</summary>
+    public struct XfsFsopGeom;
+
+    /// <summary><c>struct xfs_fsop_handlereq</c>.</summary>
+    public struct XfsFsopHandlereq;
+
+    /// <summary><c>struct xfs_fsop_resblks</c>.</summary>
+    public struct XfsFsopResblks;
+
+    /// <summary><c>struct xfs_fstrm_item</c>.</summary>
+    public struct XfsFstrmItem;
+
+    /// <summary><c>struct xfs_getfsmap_dev</c>.</summary>
+    public struct XfsGetfsmapDev;
+
+    /// <summary><c>struct xfs_getfsmap_info</c>.</summary>
+    public struct XfsGetfsmapInfo;
+
+    /// <summary><c>struct xfs_getparents</c>.</summary>
+    public struct XfsGetparents;
+
+    /// <summary><c>struct xfs_getparents_by_handle</c>.</summary>
+    public struct XfsGetparentsByHandle;
+
+    /// <summary><c>struct xfs_getparents_ctx</c>.</summary>
+    public struct XfsGetparentsCtx;
+
+    /// <summary><c>struct xfs_getparents_rec</c>.</summary>
+    public struct XfsGetparentsRec;
+
+    /// <summary><c>struct xfs_globals</c>.</summary>
+    public struct XfsGlobals;
+
+    /// <summary><c>struct xfs_group</c>.</summary>
+    public struct XfsGroup;
+
+    /// <summary><c>struct xfs_groups</c>.</summary>
+    public struct XfsGroups;
+
+    /// <summary><c>struct xfs_growfs_data</c>.</summary>
+    public struct XfsGrowfsData;
+
+    /// <summary><c>struct xfs_growfs_log</c>.</summary>
+    public struct XfsGrowfsLog;
+
+    /// <summary><c>struct xfs_growfs_rt</c>.</summary>
+    public struct XfsGrowfsRt;
+
+    /// <summary><c>struct xfs_handle</c>.</summary>
+    public struct XfsHandle;
+
+    /// <summary><c>struct xfs_hooks</c>.</summary>
+    public struct XfsHooks;
+
+    /// <summary><c>struct xfs_ialloc_count_inodes</c>.</summary>
+    public struct XfsIallocCountInodes;
+
+    /// <summary><c>struct xfs_ibulk</c>.</summary>
+    public struct XfsIbulk;
+
+    /// <summary><c>struct xfs_icluster</c>.</summary>
+    public struct XfsIcluster;
+
+    /// <summary><c>struct xfs_icreate_args</c>.</summary>
+    public struct XfsIcreateArgs;
+
+    /// <summary><c>struct xfs_icreate_item</c>.</summary>
+    public struct XfsIcreateItem;
+
+    /// <summary><c>struct xfs_icreate_log</c>.</summary>
+    public struct XfsIcreateLog;
+
+    /// <summary><c>struct xfs_icwalk</c>.</summary>
+    public struct XfsIcwalk;
+
+    /// <summary><c>struct xfs_iext_cursor</c>.</summary>
+    public struct XfsIextCursor;
+
+    /// <summary><c>struct xfs_iext_leaf</c>.</summary>
+    public struct XfsIextLeaf;
+
+    /// <summary><c>struct xfs_iext_node</c>.</summary>
+    public struct XfsIextNode;
+
+    /// <summary><c>struct xfs_iext_rec</c>.</summary>
+    public struct XfsIextRec;
+
+    /// <summary><c>struct xfs_ifork</c>.</summary>
+    public struct XfsIfork;
+
+    /// <summary><c>struct xfs_imap</c>.</summary>
+    public struct XfsImap;
+
+    /// <summary><c>struct xfs_ino_geometry</c>.</summary>
+    public struct XfsInoGeometry;
+
+    /// <summary><c>struct xfs_inobt_key</c>.</summary>
+    public struct XfsInobtKey;
+
+    /// <summary><c>struct xfs_inobt_rec</c>.</summary>
+    public struct XfsInobtRec;
+
+    /// <summary><c>struct xfs_inobt_rec_incore</c>.</summary>
+    public struct XfsInobtRecIncore;
+
+    /// <summary><c>struct xfs_inode</c>.</summary>
+    public struct XfsInode;
+
+    /// <summary><c>struct xfs_inode_log_format</c>.</summary>
+    public struct XfsInodeLogFormat;
+
+    /// <summary><c>struct xfs_inode_log_format_32</c>.</summary>
+    public struct XfsInodeLogFormat32;
+
+    /// <summary><c>struct xfs_inode_log_item</c>.</summary>
+    public struct XfsInodeLogItem;
+
+    /// <summary><c>struct xfs_inodegc</c>.</summary>
+    public struct XfsInodegc;
+
+    /// <summary><c>struct xfs_inogrp</c>.</summary>
+    public struct XfsInogrp;
+
+    /// <summary><c>struct xfs_inumbers</c>.</summary>
+    public struct XfsInumbers;
+
+    /// <summary><c>struct xfs_inumbers_chunk</c>.</summary>
+    public struct XfsInumbersChunk;
+
+    /// <summary><c>struct xfs_inumbers_req</c>.</summary>
+    public struct XfsInumbersReq;
+
+    /// <summary><c>struct xfs_iread_state</c>.</summary>
+    public struct XfsIreadState;
+
+    /// <summary><c>struct xfs_item_ops</c>.</summary>
+    public struct XfsItemOps;
+
+    /// <summary><c>struct xfs_iunlink_item</c>.</summary>
+    public struct XfsIunlinkItem;
+
+    /// <summary><c>struct xfs_iwalk_ag</c>.</summary>
+    public struct XfsIwalkAg;
+
+    /// <summary><c>struct xfs_kobj</c>.</summary>
+    public struct XfsKobj;
+
+    /// <summary><c>struct xfs_legacy_timestamp</c>.</summary>
+    public struct XfsLegacyTimestamp;
+
+    /// <summary><c>struct xfs_log_dinode</c>.</summary>
+    public struct XfsLogDinode;
+
+    /// <summary><c>struct xfs_log_iovec</c>.</summary>
+    public struct XfsLogIovec;
+
+    /// <summary><c>struct xfs_log_item</c>.</summary>
+    public struct XfsLogItem;
+
+    /// <summary><c>struct xfs_log_legacy_timestamp</c>.</summary>
+    public struct XfsLogLegacyTimestamp;
+
+    /// <summary><c>struct xfs_log_vec</c>.</summary>
+    public struct XfsLogVec;
+
+    /// <summary><c>struct xfs_map_extent</c>.</summary>
+    public struct XfsMapExtent;
+
+    /// <summary><c>struct xfs_metadir_update</c>.</summary>
+    public struct XfsMetadirUpdate;
+
+    /// <summary><c>struct xfs_mount</c>.</summary>
+    public struct XfsMount;
+
+    /// <summary><c>struct xfs_mru_cache</c>.</summary>
+    public struct XfsMruCache;
+
+    /// <summary><c>struct xfs_mru_cache_elem</c>.</summary>
+    public struct XfsMruCacheElem;
+
+    /// <summary><c>struct xfs_name</c>.</summary>
+    public struct XfsName;
+
+    /// <summary><c>struct xfs_open_zone</c>.</summary>
+    public struct XfsOpenZone;
+
+    /// <summary><c>struct xfs_owner_info</c>.</summary>
+    public struct XfsOwnerInfo;
+
+    /// <summary><c>struct xfs_param</c>.</summary>
+    public struct XfsParam;
+
+    /// <summary><c>struct xfs_parent_args</c>.</summary>
+    public struct XfsParentArgs;
+
+    /// <summary><c>struct xfs_parent_rec</c>.</summary>
+    public struct XfsParentRec;
+
+    /// <summary><c>struct xfs_perag</c>.</summary>
+    public struct XfsPerag;
+
+    /// <summary><c>struct xfs_phys_extent</c>.</summary>
+    public struct XfsPhysExtent;
+
+    /// <summary><c>struct xfs_pwork</c>.</summary>
+    public struct XfsPwork;
+
+    /// <summary><c>struct xfs_pwork_ctl</c>.</summary>
+    public struct XfsPworkCtl;
+
+    /// <summary><c>struct xfs_qoff_logformat</c>.</summary>
+    public struct XfsQoffLogformat;
+
+    /// <summary><c>struct xfs_quota_limits</c>.</summary>
+    public struct XfsQuotaLimits;
+
+    /// <summary><c>struct xfs_quotainfo</c>.</summary>
+    public struct XfsQuotainfo;
+
+    /// <summary><c>struct xfs_refcount_intent</c>.</summary>
+    public struct XfsRefcountIntent;
+
+    /// <summary><c>struct xfs_refcount_irec</c>.</summary>
+    public struct XfsRefcountIrec;
+
+    /// <summary><c>struct xfs_refcount_key</c>.</summary>
+    public struct XfsRefcountKey;
+
+    /// <summary><c>struct xfs_refcount_query_range_info</c>.</summary>
+    public struct XfsRefcountQueryRangeInfo;
+
+    /// <summary><c>struct xfs_refcount_rec</c>.</summary>
+    public struct XfsRefcountRec;
+
+    /// <summary><c>struct xfs_refcount_recovery</c>.</summary>
+    public struct XfsRefcountRecovery;
+
+    /// <summary><c>struct xfs_rmap_intent</c>.</summary>
+    public struct XfsRmapIntent;
+
+    /// <summary><c>struct xfs_rmap_irec</c>.</summary>
+    public struct XfsRmapIrec;
+
+    /// <summary><c>struct xfs_rmap_key</c>.</summary>
+    public struct XfsRmapKey;
+
+    /// <summary><c>struct xfs_rmap_matches</c>.</summary>
+    public struct XfsRmapMatches;
+
+    /// <summary><c>struct xfs_rmap_ownercount</c>.</summary>
+    public struct XfsRmapOwnercount;
+
+    /// <summary><c>struct xfs_rmap_query_range_info</c>.</summary>
+    public struct XfsRmapQueryRangeInfo;
+
+    /// <summary><c>struct xfs_rmap_rec</c>.</summary>
+    public struct XfsRmapRec;
+
+    /// <summary><c>struct xfs_rtbuf_blkinfo</c>.</summary>
+    public struct XfsRtbufBlkinfo;
+
+    /// <summary><c>struct xfs_rtgroup</c>.</summary>
+    public struct XfsRtgroup;
+
+    /// <summary><c>struct xfs_rtgroup_geometry</c>.</summary>
+    public struct XfsRtgroupGeometry;
+
+    /// <summary><c>struct xfs_rtrefcount_root</c>.</summary>
+    public struct XfsRtrefcountRoot;
+
+    /// <summary><c>struct xfs_rtrmap_root</c>.</summary>
+    public struct XfsRtrmapRoot;
+
+    /// <summary><c>struct xfs_rud_log_format</c>.</summary>
+    public struct XfsRudLogFormat;
+
+    /// <summary><c>struct xfs_rud_log_item</c>.</summary>
+    public struct XfsRudLogItem;
+
+    /// <summary><c>struct xfs_rui_log_format</c>.</summary>
+    public struct XfsRuiLogFormat;
+
+    /// <summary><c>struct xfs_rui_log_item</c>.</summary>
+    public struct XfsRuiLogItem;
+
+    /// <summary><c>struct xfs_sb</c>.</summary>
+    public struct XfsSb;
+
+    /// <summary><c>struct xfs_swapext</c>.</summary>
+    public struct XfsSwapext;
+
+    /// <summary><c>struct xfs_sysctl_val</c>.</summary>
+    public struct XfsSysctlVal;
+
+    /// <summary><c>struct xfs_sysfs_attr</c>.</summary>
+    public struct XfsSysfsAttr;
+
+    /// <summary><c>struct xfs_trans</c>.</summary>
+    public struct XfsTrans;
+
+    /// <summary><c>struct xfs_trans_header</c>.</summary>
+    public struct XfsTransHeader;
+
+    /// <summary><c>struct xfs_trans_res</c>.</summary>
+    public struct XfsTransRes;
+
+    /// <summary><c>struct xfs_trans_resv</c>.</summary>
+    public struct XfsTransResv;
+
+    /// <summary><c>struct xfs_trim_cur</c>.</summary>
+    public struct XfsTrimCur;
+
+    /// <summary><c>struct xfs_unmount_log_format</c>.</summary>
+    public struct XfsUnmountLogFormat;
+
+    /// <summary><c>struct xfs_writepage_ctx</c>.</summary>
+    public struct XfsWritepageCtx;
+
+    /// <summary><c>struct xfs_xmd_log_format</c>.</summary>
+    public struct XfsXmdLogFormat;
+
+    /// <summary><c>struct xfs_xmd_log_item</c>.</summary>
+    public struct XfsXmdLogItem;
+
+    /// <summary><c>struct xfs_xmi_log_format</c>.</summary>
+    public struct XfsXmiLogFormat;
+
+    /// <summary><c>struct xfs_xmi_log_item</c>.</summary>
+    public struct XfsXmiLogItem;
+
+    /// <summary><c>struct xfs_zone_alloc_ctx</c>.</summary>
+    public struct XfsZoneAllocCtx;
+
+    /// <summary><c>struct xfs_zone_info</c>.</summary>
+    public struct XfsZoneInfo;
+
+    /// <summary><c>struct xfs_zoned_writepage_ctx</c>.</summary>
+    public struct XfsZonedWritepageCtx;
+
+    /// <summary><c>struct xfsstats</c>.</summary>
+    public struct Xfsstats;
+
+    /// <summary><c>struct xgene_pcie</c>.</summary>
+    public struct XgenePcie;
+
+    /// <summary><c>struct xlog</c>.</summary>
+    public struct Xlog;
+
+    /// <summary><c>struct xlog_cil_pcp</c>.</summary>
+    public struct XlogCilPcp;
+
+    /// <summary><c>struct xlog_cil_trans_hdr</c>.</summary>
+    public struct XlogCilTransHdr;
+
+    /// <summary><c>struct xlog_grant_head</c>.</summary>
+    public struct XlogGrantHead;
+
+    /// <summary><c>struct xlog_in_core</c>.</summary>
+    public struct XlogInCore;
+
+    /// <summary><c>union xlog_in_core2</c>.</summary>
+    public struct XlogInCore2;
+
+    /// <summary><c>struct xlog_op_header</c>.</summary>
+    public struct XlogOpHeader;
+
+    /// <summary><c>struct xlog_rec_ext_header</c>.</summary>
+    public struct XlogRecExtHeader;
+
+    /// <summary><c>struct xlog_rec_header</c>.</summary>
+    public struct XlogRecHeader;
+
+    /// <summary><c>struct xlog_recover</c>.</summary>
+    public struct XlogRecover;
+
+    /// <summary><c>struct xlog_recover_item</c>.</summary>
+    public struct XlogRecoverItem;
+
+    /// <summary><c>struct xlog_recover_item_ops</c>.</summary>
+    public struct XlogRecoverItemOps;
+
+    /// <summary><c>struct xlog_ticket</c>.</summary>
+    public struct XlogTicket;
+
+    /// <summary><c>struct xol_area</c>.</summary>
+    public struct XolArea;
+
+    /// <summary><c>struct xps_dev_maps</c>.</summary>
+    public struct XpsDevMaps;
+
+    /// <summary><c>struct xps_map</c>.</summary>
+    public struct XpsMap;
+
+    /// <summary><c>struct xsk_addrs</c>.</summary>
+    public struct XskAddrs;
+
+    /// <summary><c>struct xsk_buff_pool</c>.</summary>
+    public struct XskBuffPool;
+
+    /// <summary><c>struct xsk_cb_desc</c>.</summary>
+    public struct XskCbDesc;
+
+    /// <summary><c>struct xsk_dma_map</c>.</summary>
+    public struct XskDmaMap;
+
+    /// <summary><c>struct xsk_map</c>.</summary>
+    public struct XskMap;
+
+    /// <summary><c>struct xsk_map_node</c>.</summary>
+    public struct XskMapNode;
+
+    /// <summary><c>struct xsk_queue</c>.</summary>
+    public struct XskQueue;
+
+    /// <summary><c>struct xsk_tx_batch</c>.</summary>
+    public struct XskTxBatch;
+
+    /// <summary><c>struct xsk_tx_metadata</c>.</summary>
+    public struct XskTxMetadata;
+
+    /// <summary><c>struct xsk_tx_metadata_compl</c>.</summary>
+    public struct XskTxMetadataCompl;
+
+    /// <summary><c>struct xsk_tx_metadata_ops</c>.</summary>
+    public struct XskTxMetadataOps;
+
+    /// <summary><c>struct xstats</c>.</summary>
+    public struct Xstats;
+
+    /// <summary><c>struct xstats_entry</c>.</summary>
+    public struct XstatsEntry;
+
+    /// <summary><c>struct xt_CHECKSUM_info</c>.</summary>
+    public struct XtCHECKSUMInfo;
+
+    /// <summary><c>struct xt_DSCP_info</c>.</summary>
+    public struct XtDSCPInfo;
+
+    /// <summary><c>struct xt_NFQ_info</c>.</summary>
+    public struct XtNFQInfo;
+
+    /// <summary><c>struct xt_NFQ_info_v1</c>.</summary>
+    public struct XtNFQInfoV1;
+
+    /// <summary><c>struct xt_NFQ_info_v2</c>.</summary>
+    public struct XtNFQInfoV2;
+
+    /// <summary><c>struct xt_NFQ_info_v3</c>.</summary>
+    public struct XtNFQInfoV3;
+
+    /// <summary><c>struct xt_action_param</c>.</summary>
+    public struct XtActionParam;
+
+    /// <summary><c>struct xt_addrtype_info</c>.</summary>
+    public struct XtAddrtypeInfo;
+
+    /// <summary><c>struct xt_addrtype_info_v1</c>.</summary>
+    public struct XtAddrtypeInfoV1;
+
+    /// <summary><c>struct xt_af</c>.</summary>
+    public struct XtAf;
+
+    /// <summary><c>struct xt_bpf_info</c>.</summary>
+    public struct XtBpfInfo;
+
+    /// <summary><c>struct xt_bpf_info_v1</c>.</summary>
+    public struct XtBpfInfoV1;
+
+    /// <summary><c>struct xt_cgroup_info_v0</c>.</summary>
+    public struct XtCgroupInfoV0;
+
+    /// <summary><c>struct xt_cgroup_info_v1</c>.</summary>
+    public struct XtCgroupInfoV1;
+
+    /// <summary><c>struct xt_cgroup_info_v2</c>.</summary>
+    public struct XtCgroupInfoV2;
+
+    /// <summary><c>struct xt_classify_target_info</c>.</summary>
+    public struct XtClassifyTargetInfo;
+
+    /// <summary><c>struct xt_cluster_match_info</c>.</summary>
+    public struct XtClusterMatchInfo;
+
+    /// <summary><c>struct xt_connbytes_info</c>.</summary>
+    public struct XtConnbytesInfo;
+
+    /// <summary><c>struct xt_connlabel_mtinfo</c>.</summary>
+    public struct XtConnlabelMtinfo;
+
+    /// <summary><c>struct xt_connlimit_info</c>.</summary>
+    public struct XtConnlimitInfo;
+
+    /// <summary><c>struct xt_connmark_mtinfo1</c>.</summary>
+    public struct XtConnmarkMtinfo1;
+
+    /// <summary><c>struct xt_connmark_tginfo1</c>.</summary>
+    public struct XtConnmarkTginfo1;
+
+    /// <summary><c>struct xt_connmark_tginfo2</c>.</summary>
+    public struct XtConnmarkTginfo2;
+
+    /// <summary><c>struct xt_conntrack_mtinfo1</c>.</summary>
+    public struct XtConntrackMtinfo1;
+
+    /// <summary><c>struct xt_conntrack_mtinfo2</c>.</summary>
+    public struct XtConntrackMtinfo2;
+
+    /// <summary><c>struct xt_conntrack_mtinfo3</c>.</summary>
+    public struct XtConntrackMtinfo3;
+
+    /// <summary><c>struct xt_counters</c>.</summary>
+    public struct XtCounters;
+
+    /// <summary><c>struct xt_counters_info</c>.</summary>
+    public struct XtCountersInfo;
+
+    /// <summary><c>struct xt_cpu_info</c>.</summary>
+    public struct XtCpuInfo;
+
+    /// <summary><c>struct xt_ct_target_info</c>.</summary>
+    public struct XtCtTargetInfo;
+
+    /// <summary><c>struct xt_ct_target_info_v1</c>.</summary>
+    public struct XtCtTargetInfoV1;
+
+    /// <summary><c>struct xt_dccp_info</c>.</summary>
+    public struct XtDccpInfo;
+
+    /// <summary><c>struct xt_devgroup_info</c>.</summary>
+    public struct XtDevgroupInfo;
+
+    /// <summary><c>struct xt_dscp_info</c>.</summary>
+    public struct XtDscpInfo;
+
+    /// <summary><c>struct xt_ecn_info</c>.</summary>
+    public struct XtEcnInfo;
+
+    /// <summary><c>struct xt_entry_match</c>.</summary>
+    public struct XtEntryMatch;
+
+    /// <summary><c>struct xt_entry_target</c>.</summary>
+    public struct XtEntryTarget;
+
+    /// <summary><c>struct xt_error_target</c>.</summary>
+    public struct XtErrorTarget;
+
+    /// <summary><c>struct xt_esp</c>.</summary>
+    public struct XtEsp;
+
+    /// <summary><c>struct xt_get_revision</c>.</summary>
+    public struct XtGetRevision;
+
+    /// <summary><c>struct xt_hashlimit_htable</c>.</summary>
+    public struct XtHashlimitHtable;
+
+    /// <summary><c>struct xt_hashlimit_mtinfo1</c>.</summary>
+    public struct XtHashlimitMtinfo1;
+
+    /// <summary><c>struct xt_hashlimit_mtinfo2</c>.</summary>
+    public struct XtHashlimitMtinfo2;
+
+    /// <summary><c>struct xt_hashlimit_mtinfo3</c>.</summary>
+    public struct XtHashlimitMtinfo3;
+
+    /// <summary><c>struct xt_helper_info</c>.</summary>
+    public struct XtHelperInfo;
+
+    /// <summary><c>struct xt_hmark_info</c>.</summary>
+    public struct XtHmarkInfo;
+
+    /// <summary><c>struct xt_ipcomp</c>.</summary>
+    public struct XtIpcomp;
+
+    /// <summary><c>struct xt_iprange_mtinfo</c>.</summary>
+    public struct XtIprangeMtinfo;
+
+    /// <summary><c>struct xt_ipvs_mtinfo</c>.</summary>
+    public struct XtIpvsMtinfo;
+
+    /// <summary><c>struct xt_l2tp_info</c>.</summary>
+    public struct XtL2tpInfo;
+
+    /// <summary><c>struct xt_length_info</c>.</summary>
+    public struct XtLengthInfo;
+
+    /// <summary><c>struct xt_limit_priv</c>.</summary>
+    public struct XtLimitPriv;
+
+    /// <summary><c>struct xt_log_info</c>.</summary>
+    public struct XtLogInfo;
+
+    /// <summary><c>struct xt_mac_info</c>.</summary>
+    public struct XtMacInfo;
+
+    /// <summary><c>struct xt_mark_mtinfo1</c>.</summary>
+    public struct XtMarkMtinfo1;
+
+    /// <summary><c>struct xt_mark_tginfo2</c>.</summary>
+    public struct XtMarkTginfo2;
+
+    /// <summary><c>struct xt_match</c>.</summary>
+    public struct XtMatch;
+
+    /// <summary><c>struct xt_mtchk_param</c>.</summary>
+    public struct XtMtchkParam;
+
+    /// <summary><c>struct xt_mtdtor_param</c>.</summary>
+    public struct XtMtdtorParam;
+
+    /// <summary><c>struct xt_multiport_v1</c>.</summary>
+    public struct XtMultiportV1;
+
+    /// <summary><c>struct xt_nfacct_match_info</c>.</summary>
+    public struct XtNfacctMatchInfo;
+
+    /// <summary><c>struct xt_nflog_info</c>.</summary>
+    public struct XtNflogInfo;
+
+    /// <summary><c>struct xt_owner_match_info</c>.</summary>
+    public struct XtOwnerMatchInfo;
+
+    /// <summary><c>struct xt_percpu_counter_alloc_state</c>.</summary>
+    public struct XtPercpuCounterAllocState;
+
+    /// <summary><c>struct xt_pernet</c>.</summary>
+    public struct XtPernet;
+
+    /// <summary><c>struct xt_physdev_info</c>.</summary>
+    public struct XtPhysdevInfo;
+
+    /// <summary><c>struct xt_pkttype_info</c>.</summary>
+    public struct XtPkttypeInfo;
+
+    /// <summary><c>struct xt_policy_elem</c>.</summary>
+    public struct XtPolicyElem;
+
+    /// <summary><c>struct xt_policy_info</c>.</summary>
+    public struct XtPolicyInfo;
+
+    /// <summary><c>struct xt_policy_spec</c>.</summary>
+    public struct XtPolicySpec;
+
+    /// <summary><c>struct xt_quota_info</c>.</summary>
+    public struct XtQuotaInfo;
+
+    /// <summary><c>struct xt_quota_priv</c>.</summary>
+    public struct XtQuotaPriv;
+
+    /// <summary><c>struct xt_rateest</c>.</summary>
+    public struct XtRateest;
+
+    /// <summary><c>struct xt_rateest_match_info</c>.</summary>
+    public struct XtRateestMatchInfo;
+
+    /// <summary><c>struct xt_rateest_net</c>.</summary>
+    public struct XtRateestNet;
+
+    /// <summary><c>struct xt_rateest_target_info</c>.</summary>
+    public struct XtRateestTargetInfo;
+
+    /// <summary><c>struct xt_rateinfo</c>.</summary>
+    public struct XtRateinfo;
+
+    /// <summary><c>struct xt_realm_info</c>.</summary>
+    public struct XtRealmInfo;
+
+    /// <summary><c>struct xt_recent_mtinfo_v1</c>.</summary>
+    public struct XtRecentMtinfoV1;
+
+    /// <summary><c>struct xt_rpfilter_info</c>.</summary>
+    public struct XtRpfilterInfo;
+
+    /// <summary><c>struct xt_sctp_flag_info</c>.</summary>
+    public struct XtSctpFlagInfo;
+
+    /// <summary><c>struct xt_sctp_info</c>.</summary>
+    public struct XtSctpInfo;
+
+    /// <summary><c>struct xt_set_info</c>.</summary>
+    public struct XtSetInfo;
+
+    /// <summary><c>struct xt_set_info_match_v0</c>.</summary>
+    public struct XtSetInfoMatchV0;
+
+    /// <summary><c>struct xt_set_info_match_v1</c>.</summary>
+    public struct XtSetInfoMatchV1;
+
+    /// <summary><c>struct xt_set_info_match_v3</c>.</summary>
+    public struct XtSetInfoMatchV3;
+
+    /// <summary><c>struct xt_set_info_match_v4</c>.</summary>
+    public struct XtSetInfoMatchV4;
+
+    /// <summary><c>struct xt_set_info_target_v0</c>.</summary>
+    public struct XtSetInfoTargetV0;
+
+    /// <summary><c>struct xt_set_info_target_v1</c>.</summary>
+    public struct XtSetInfoTargetV1;
+
+    /// <summary><c>struct xt_set_info_target_v2</c>.</summary>
+    public struct XtSetInfoTargetV2;
+
+    /// <summary><c>struct xt_set_info_target_v3</c>.</summary>
+    public struct XtSetInfoTargetV3;
+
+    /// <summary><c>struct xt_set_info_v0</c>.</summary>
+    public struct XtSetInfoV0;
+
+    /// <summary><c>struct xt_standard_target</c>.</summary>
+    public struct XtStandardTarget;
+
+    /// <summary><c>struct xt_state_info</c>.</summary>
+    public struct XtStateInfo;
+
+    /// <summary><c>struct xt_statistic_info</c>.</summary>
+    public struct XtStatisticInfo;
+
+    /// <summary><c>struct xt_statistic_priv</c>.</summary>
+    public struct XtStatisticPriv;
+
+    /// <summary><c>struct xt_string_info</c>.</summary>
+    public struct XtStringInfo;
+
+    /// <summary><c>struct xt_table</c>.</summary>
+    public struct XtTable;
+
+    /// <summary><c>struct xt_table_info</c>.</summary>
+    public struct XtTableInfo;
+
+    /// <summary><c>struct xt_target</c>.</summary>
+    public struct XtTarget;
+
+    /// <summary><c>struct xt_tcp</c>.</summary>
+    public struct XtTcp;
+
+    /// <summary><c>struct xt_tcpmss_info</c>.</summary>
+    public struct XtTcpmssInfo;
+
+    /// <summary><c>struct xt_tcpmss_match_info</c>.</summary>
+    public struct XtTcpmssMatchInfo;
+
+    /// <summary><c>struct xt_tcpoptstrip_target_info</c>.</summary>
+    public struct XtTcpoptstripTargetInfo;
+
+    /// <summary><c>struct xt_tee_priv</c>.</summary>
+    public struct XtTeePriv;
+
+    /// <summary><c>struct xt_tee_tginfo</c>.</summary>
+    public struct XtTeeTginfo;
+
+    /// <summary><c>struct xt_template</c>.</summary>
+    public struct XtTemplate;
+
+    /// <summary><c>struct xt_tgchk_param</c>.</summary>
+    public struct XtTgchkParam;
+
+    /// <summary><c>struct xt_tgdtor_param</c>.</summary>
+    public struct XtTgdtorParam;
+
+    /// <summary><c>struct xt_time_info</c>.</summary>
+    public struct XtTimeInfo;
+
+    /// <summary><c>struct xt_tos_match_info</c>.</summary>
+    public struct XtTosMatchInfo;
+
+    /// <summary><c>struct xt_tos_target_info</c>.</summary>
+    public struct XtTosTargetInfo;
+
+    /// <summary><c>struct xt_tproxy_target_info</c>.</summary>
+    public struct XtTproxyTargetInfo;
+
+    /// <summary><c>struct xt_tproxy_target_info_v1</c>.</summary>
+    public struct XtTproxyTargetInfoV1;
+
+    /// <summary><c>struct xt_u32</c>.</summary>
+    public struct XtU32;
+
+    /// <summary><c>struct xt_u32_location_element</c>.</summary>
+    public struct XtU32LocationElement;
+
+    /// <summary><c>struct xt_u32_test</c>.</summary>
+    public struct XtU32Test;
+
+    /// <summary><c>struct xt_u32_value_element</c>.</summary>
+    public struct XtU32ValueElement;
+
+    /// <summary><c>struct xt_udp</c>.</summary>
+    public struct XtUdp;
+
+    /// <summary><c>struct xtm</c>.</summary>
+    public struct Xtm;
+
+    /// <summary><c>struct xxh32_state</c>.</summary>
+    public struct Xxh32State;
+
+    /// <summary><c>struct xxh64_state</c>.</summary>
+    public struct Xxh64State;
+
+    /// <summary><c>struct xz_buf</c>.</summary>
+    public struct XzBuf;
+
+    /// <summary><c>struct xz_dec</c>.</summary>
+    public struct XzDec;
+
+    /// <summary><c>struct xz_dec_bcj</c>.</summary>
+    public struct XzDecBcj;
+
+    /// <summary><c>struct xz_dec_hash</c>.</summary>
+    public struct XzDecHash;
+
+    /// <summary><c>struct xz_dec_lzma2</c>.</summary>
+    public struct XzDecLzma2;
+
+    /// <summary><c>struct z_erofs_backend</c>.</summary>
+    public struct ZErofsBackend;
+
+    /// <summary><c>struct z_erofs_bvec</c>.</summary>
+    public struct ZErofsBvec;
+
+    /// <summary><c>struct z_erofs_bvec_item</c>.</summary>
+    public struct ZErofsBvecItem;
+
+    /// <summary><c>struct z_erofs_bvec_iter</c>.</summary>
+    public struct ZErofsBvecIter;
+
+    /// <summary><c>struct z_erofs_bvset</c>.</summary>
+    public struct ZErofsBvset;
+
+    /// <summary><c>struct z_erofs_bvset_inline</c>.</summary>
+    public struct ZErofsBvsetInline;
+
+    /// <summary><c>struct z_erofs_decompress_req</c>.</summary>
+    public struct ZErofsDecompressReq;
+
+    /// <summary><c>struct z_erofs_decompressor</c>.</summary>
+    public struct ZErofsDecompressor;
+
+    /// <summary><c>struct z_erofs_decompressqueue</c>.</summary>
+    public struct ZErofsDecompressqueue;
+
+    /// <summary><c>struct z_erofs_extent</c>.</summary>
+    public struct ZErofsExtent;
+
+    /// <summary><c>struct z_erofs_frontend</c>.</summary>
+    public struct ZErofsFrontend;
+
+    /// <summary><c>struct z_erofs_gbuf</c>.</summary>
+    public struct ZErofsGbuf;
+
+    /// <summary><c>struct z_erofs_lcluster_index</c>.</summary>
+    public struct ZErofsLclusterIndex;
+
+    /// <summary><c>struct z_erofs_lz4_cfgs</c>.</summary>
+    public struct ZErofsLz4Cfgs;
+
+    /// <summary><c>struct z_erofs_map_header</c>.</summary>
+    public struct ZErofsMapHeader;
+
+    /// <summary><c>struct z_erofs_maprecorder</c>.</summary>
+    public struct ZErofsMaprecorder;
+
+    /// <summary><c>struct z_erofs_pcluster</c>.</summary>
+    public struct ZErofsPcluster;
+
+    /// <summary><c>struct z_erofs_pcluster_slab</c>.</summary>
+    public struct ZErofsPclusterSlab;
+
+    /// <summary><c>struct z_erofs_stream_dctx</c>.</summary>
+    public struct ZErofsStreamDctx;
+
+    /// <summary><c>struct z_stream_s</c>.</summary>
+    public struct ZStreamS;
+
+    /// <summary><c>struct za_context</c>.</summary>
+    public struct ZaContext;
+
+    /// <summary><c>struct zap_details</c>.</summary>
+    public struct ZapDetails;
+
+    /// <summary><c>struct zone</c>.</summary>
+    public struct Zone;
+
+    /// <summary><c>struct zonelist</c>.</summary>
+    public struct Zonelist;
+
+    /// <summary><c>struct zoneref</c>.</summary>
+    public struct Zoneref;
+
+    /// <summary><c>struct zswap_lruvec_state</c>.</summary>
+    public struct ZswapLruvecState;
+
+    /// <summary><c>struct zt_context</c>.</summary>
+    public struct ZtContext;
+
 }
 
 public static class TaskStructAccessors
@@ -1303,6 +24819,101 @@ public static class TaskStructAccessors
     }
 }
 
+public static class SchedEntityAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.SchedEntity> value)
+    {
+        /// <summary><c>sched_entity.load</c>, an embedded <c>load_weight</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
+        [KernelFieldAddress("sched_entity", "load", 0, "load_weight")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.LoadWeight> Load => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.run_node</c>, an embedded <c>rb_node</c>: the address of the member, at byte 16 of the pinned kernel.</summary>
+        [KernelFieldAddress("sched_entity", "run_node", 16, "rb_node")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.RbNode> RunNode => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.deadline</c>, a 8-byte integer, at byte 40 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "deadline", 40)]
+        public ulong Deadline => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.min_vruntime</c>, a 8-byte integer, at byte 48 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "min_vruntime", 48)]
+        public ulong MinVruntime => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.min_slice</c>, a 8-byte integer, at byte 56 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "min_slice", 56)]
+        public ulong MinSlice => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.max_slice</c>, a 8-byte integer, at byte 64 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "max_slice", 64)]
+        public ulong MaxSlice => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.group_node</c>, an embedded <c>list_head</c>: the address of the member, at byte 72 of the pinned kernel.</summary>
+        [KernelFieldAddress("sched_entity", "group_node", 72, "list_head")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.ListHead> GroupNode => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.on_rq</c>, a 1-byte integer, at byte 88 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "on_rq", 88)]
+        public byte OnRq => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.sched_delayed</c>, a 1-byte integer, at byte 89 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "sched_delayed", 89)]
+        public byte SchedDelayed => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.rel_deadline</c>, a 1-byte integer, at byte 90 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "rel_deadline", 90)]
+        public byte RelDeadline => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.custom_slice</c>, a 1-byte integer, at byte 91 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "custom_slice", 91)]
+        public byte CustomSlice => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.exec_start</c>, a 8-byte integer, at byte 96 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "exec_start", 96)]
+        public ulong ExecStart => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.sum_exec_runtime</c>, a 8-byte integer, at byte 104 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "sum_exec_runtime", 104)]
+        public ulong SumExecRuntime => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.prev_sum_exec_runtime</c>, a 8-byte integer, at byte 112 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "prev_sum_exec_runtime", 112)]
+        public ulong PrevSumExecRuntime => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.vruntime</c>, a 8-byte integer, at byte 120 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "vruntime", 120)]
+        public ulong Vruntime => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.vlag</c>, a 8-byte signed integer, at byte 128 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "vlag", 128)]
+        public long Vlag => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.vprot</c>, a 8-byte integer, at byte 136 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "vprot", 136)]
+        public ulong Vprot => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.slice</c>, a 8-byte integer, at byte 144 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "slice", 144)]
+        public ulong Slice => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.nr_migrations</c>, a 8-byte integer, at byte 152 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "nr_migrations", 152)]
+        public ulong NrMigrations => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.depth</c>, a 4-byte signed integer, at byte 160 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "depth", 160)]
+        public int Depth => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.parent</c>, a pointer to <c>sched_entity</c>, at byte 168 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "parent", 168, Pointee = "sched_entity")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.SchedEntity> Parent => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.cfs_rq</c>, a pointer to <c>cfs_rq</c>, at byte 176 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "cfs_rq", 176, Pointee = "cfs_rq")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.CfsRq> CfsRq => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.my_q</c>, a pointer to <c>cfs_rq</c>, at byte 184 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "my_q", 184, Pointee = "cfs_rq")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.CfsRq> MyQ => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.runnable_weight</c>, a 8-byte integer, at byte 192 of the pinned kernel.</summary>
+        [KernelField("sched_entity", "runnable_weight", 192)]
+        public ulong RunnableWeight => throw KernelOnly.Exception();
+        /// <summary><c>sched_entity.avg</c>, an embedded <c>sched_avg</c>: the address of the member, at byte 256 of the pinned kernel.</summary>
+        [KernelFieldAddress("sched_entity", "avg", 256, "sched_avg")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.SchedAvg> Avg => throw KernelOnly.Exception();
+    }
+}
+
+public static class LoadWeightAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.LoadWeight> value)
+    {
+        /// <summary><c>load_weight.weight</c>, a 8-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("load_weight", "weight", 0)]
+        public ulong Weight => throw KernelOnly.Exception();
+        /// <summary><c>load_weight.inv_weight</c>, a 4-byte integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("load_weight", "inv_weight", 8)]
+        public uint InvWeight => throw KernelOnly.Exception();
+    }
+}
+
 public static class VtimeAccessors
 {
     extension(KPtr<global::Nbpf.Kernel.Vmlinux.Vtime> value)
@@ -1328,6 +24939,290 @@ public static class VtimeAccessors
         /// <summary><c>vtime.gtime</c>, a 8-byte integer, at byte 40 of the pinned kernel.</summary>
         [KernelField("vtime", "gtime", 40)]
         public ulong Gtime => throw KernelOnly.Exception();
+    }
+}
+
+public static class SkBuffAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.SkBuff> value)
+    {
+        /// <summary><c>sk_buff.next</c>, a pointer to <c>sk_buff</c>, at byte 0 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "next", 0, Pointee = "sk_buff")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.SkBuff> Next => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.prev</c>, a pointer to <c>sk_buff</c>, at byte 8 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "prev", 8, Pointee = "sk_buff")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.SkBuff> Prev => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.dev</c>, a pointer to <c>net_device</c>, at byte 16 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "dev", 16, Pointee = "net_device")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.NetDevice> Dev => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.dev_scratch</c>, a 8-byte integer, at byte 16 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "dev_scratch", 16)]
+        public ulong DevScratch => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.rbnode</c>, an embedded <c>rb_node</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
+        [KernelFieldAddress("sk_buff", "rbnode", 0, "rb_node")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.RbNode> Rbnode => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.list</c>, an embedded <c>list_head</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
+        [KernelFieldAddress("sk_buff", "list", 0, "list_head")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.ListHead> List => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.ll_node</c>, an embedded <c>llist_node</c>: the address of the member, at byte 0 of the pinned kernel.</summary>
+        [KernelFieldAddress("sk_buff", "ll_node", 0, "llist_node")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.LlistNode> LlNode => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.sk</c>, a pointer to <c>sock</c>, at byte 24 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "sk", 24, Pointee = "sock")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Sock> Sk => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tstamp</c>, a 8-byte signed integer, at byte 32 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "tstamp", 32)]
+        public long Tstamp => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.skb_mstamp_ns</c>, a 8-byte integer, at byte 32 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "skb_mstamp_ns", 32)]
+        public ulong SkbMstampNs => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.cb</c>, an array of 48 1-byte integers, indexed, at byte 40 of the pinned kernel.</summary>
+        [KernelFieldArray("sk_buff", "cb", 40, 48)]
+        public byte Cb(int index) => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff._skb_refdst</c>, a 8-byte integer, at byte 88 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "_skb_refdst", 88)]
+        public ulong SkbRefdst => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.destructor</c>, a pointer to void or to an integer, at byte 96 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "destructor", 96, Pointee = "void")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Destructor => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tcp_tsorted_anchor</c>, an embedded <c>list_head</c>: the address of the member, at byte 88 of the pinned kernel.</summary>
+        [KernelFieldAddress("sk_buff", "tcp_tsorted_anchor", 88, "list_head")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.ListHead> TcpTsortedAnchor => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff._sk_redir</c>, a 8-byte integer, at byte 88 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "_sk_redir", 88)]
+        public ulong SkRedir => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff._nfct</c>, a 8-byte integer, at byte 104 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "_nfct", 104)]
+        public ulong Nfct => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.len</c>, a 4-byte integer, at byte 112 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "len", 112)]
+        public uint Len => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.data_len</c>, a 4-byte integer, at byte 116 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "data_len", 116)]
+        public uint DataLen => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.mac_len</c>, a 2-byte integer, at byte 120 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "mac_len", 120)]
+        public ushort MacLen => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.hdr_len</c>, a 2-byte integer, at byte 122 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "hdr_len", 122)]
+        public ushort HdrLen => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.queue_mapping</c>, a 2-byte integer, at byte 124 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "queue_mapping", 124)]
+        public ushort QueueMapping => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.cloned</c>, a 1-bit bit-field of a 1-byte integer, at bit 1008 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "cloned", 1008, 1)]
+        public byte Cloned => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.nohdr</c>, a 1-bit bit-field of a 1-byte integer, at bit 1009 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "nohdr", 1009, 1)]
+        public byte Nohdr => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.fclone</c>, a 2-bit bit-field of a 1-byte integer, at bit 1010 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "fclone", 1010, 2)]
+        public byte Fclone => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.peeked</c>, a 1-bit bit-field of a 1-byte integer, at bit 1012 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "peeked", 1012, 1)]
+        public byte Peeked => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.head_frag</c>, a 1-bit bit-field of a 1-byte integer, at bit 1013 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "head_frag", 1013, 1)]
+        public byte HeadFrag => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.pfmemalloc</c>, a 1-bit bit-field of a 1-byte integer, at bit 1014 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "pfmemalloc", 1014, 1)]
+        public byte Pfmemalloc => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.pp_recycle</c>, a 1-bit bit-field of a 1-byte integer, at bit 1015 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "pp_recycle", 1015, 1)]
+        public byte PpRecycle => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.active_extensions</c>, a 1-byte integer, at byte 127 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "active_extensions", 127)]
+        public byte ActiveExtensions => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.pkt_type</c>, a 3-bit bit-field of a 1-byte integer, at bit 1024 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "pkt_type", 1024, 3)]
+        public byte PktType => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.ignore_df</c>, a 1-bit bit-field of a 1-byte integer, at bit 1027 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "ignore_df", 1027, 1)]
+        public byte IgnoreDf => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.dst_pending_confirm</c>, a 1-bit bit-field of a 1-byte integer, at bit 1028 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "dst_pending_confirm", 1028, 1)]
+        public byte DstPendingConfirm => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.ip_summed</c>, a 2-bit bit-field of a 1-byte integer, at bit 1029 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "ip_summed", 1029, 2)]
+        public byte IpSummed => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.ooo_okay</c>, a 1-bit bit-field of a 1-byte integer, at bit 1031 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "ooo_okay", 1031, 1)]
+        public byte OooOkay => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tstamp_type</c>, a 2-bit bit-field of a 1-byte integer, at bit 1032 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "tstamp_type", 1032, 2)]
+        public byte TstampType => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tc_at_ingress</c>, a 1-bit bit-field of a 1-byte integer, at bit 1034 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "tc_at_ingress", 1034, 1)]
+        public byte TcAtIngress => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tc_skip_classify</c>, a 1-bit bit-field of a 1-byte integer, at bit 1035 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "tc_skip_classify", 1035, 1)]
+        public byte TcSkipClassify => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.remcsum_offload</c>, a 1-bit bit-field of a 1-byte integer, at bit 1036 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "remcsum_offload", 1036, 1)]
+        public byte RemcsumOffload => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum_complete_sw</c>, a 1-bit bit-field of a 1-byte integer, at bit 1037 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "csum_complete_sw", 1037, 1)]
+        public byte CsumCompleteSw => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum_level</c>, a 2-bit bit-field of a 1-byte integer, at bit 1038 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "csum_level", 1038, 2)]
+        public byte CsumLevel => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_protocol_type</c>, a 1-bit bit-field of a 1-byte integer, at bit 1040 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "inner_protocol_type", 1040, 1)]
+        public byte InnerProtocolType => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.l4_hash</c>, a 1-bit bit-field of a 1-byte integer, at bit 1041 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "l4_hash", 1041, 1)]
+        public byte L4Hash => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.sw_hash</c>, a 1-bit bit-field of a 1-byte integer, at bit 1042 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "sw_hash", 1042, 1)]
+        public byte SwHash => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.no_fcs</c>, a 1-bit bit-field of a 1-byte integer, at bit 1043 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "no_fcs", 1043, 1)]
+        public byte NoFcs => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.encapsulation</c>, a 1-bit bit-field of a 1-byte integer, at bit 1044 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "encapsulation", 1044, 1)]
+        public byte Encapsulation => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.encap_hdr_csum</c>, a 1-bit bit-field of a 1-byte integer, at bit 1045 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "encap_hdr_csum", 1045, 1)]
+        public byte EncapHdrCsum => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum_valid</c>, a 1-bit bit-field of a 1-byte integer, at bit 1046 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "csum_valid", 1046, 1)]
+        public byte CsumValid => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.ipvs_property</c>, a 1-bit bit-field of a 1-byte integer, at bit 1047 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "ipvs_property", 1047, 1)]
+        public byte IpvsProperty => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.nf_trace</c>, a 1-bit bit-field of a 1-byte integer, at bit 1048 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "nf_trace", 1048, 1)]
+        public byte NfTrace => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.offload_fwd_mark</c>, a 1-bit bit-field of a 1-byte integer, at bit 1049 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "offload_fwd_mark", 1049, 1)]
+        public byte OffloadFwdMark => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.offload_l3_fwd_mark</c>, a 1-bit bit-field of a 1-byte integer, at bit 1050 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "offload_l3_fwd_mark", 1050, 1)]
+        public byte OffloadL3FwdMark => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.redirected</c>, a 1-bit bit-field of a 1-byte integer, at bit 1051 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "redirected", 1051, 1)]
+        public byte Redirected => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.nf_skip_egress</c>, a 1-bit bit-field of a 1-byte integer, at bit 1052 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "nf_skip_egress", 1052, 1)]
+        public byte NfSkipEgress => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.slow_gro</c>, a 1-bit bit-field of a 1-byte integer, at bit 1053 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "slow_gro", 1053, 1)]
+        public byte SlowGro => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.unreadable</c>, a 1-bit bit-field of a 1-byte integer, at bit 1054 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "unreadable", 1054, 1)]
+        public byte Unreadable => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tc_depth</c>, a 2-bit bit-field of a 1-byte integer, at bit 1056 of the pinned kernel.</summary>
+        [KernelFieldBits("sk_buff", "tc_depth", 1056, 2)]
+        public byte TcDepth => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tc_index</c>, a 2-byte integer, at byte 134 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "tc_index", 134)]
+        public ushort TcIndex => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.alloc_cpu</c>, a 2-byte integer, at byte 136 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "alloc_cpu", 136)]
+        public ushort AllocCpu => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum</c>, a 4-byte integer, at byte 140 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "csum", 140)]
+        public uint Csum => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum_start</c>, a 2-byte integer, at byte 140 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "csum_start", 140)]
+        public ushort CsumStart => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.csum_offset</c>, a 2-byte integer, at byte 142 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "csum_offset", 142)]
+        public ushort CsumOffset => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.priority</c>, a 4-byte integer, at byte 144 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "priority", 144)]
+        public uint Priority => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.skb_iif</c>, a 4-byte signed integer, at byte 148 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "skb_iif", 148)]
+        public int SkbIif => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.hash</c>, a 4-byte integer, at byte 152 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "hash", 152)]
+        public uint Hash => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.vlan_all</c>, a 4-byte integer, at byte 156 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "vlan_all", 156)]
+        public uint VlanAll => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.vlan_proto</c>, a 2-byte integer, at byte 156 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "vlan_proto", 156)]
+        public ushort VlanProto => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.vlan_tci</c>, a 2-byte integer, at byte 158 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "vlan_tci", 158)]
+        public ushort VlanTci => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.napi_id</c>, a 4-byte integer, at byte 160 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "napi_id", 160)]
+        public uint NapiId => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.sender_cpu</c>, a 4-byte integer, at byte 160 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "sender_cpu", 160)]
+        public uint SenderCpu => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.secmark</c>, a 4-byte integer, at byte 164 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "secmark", 164)]
+        public uint Secmark => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.mark</c>, a 4-byte integer, at byte 168 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "mark", 168)]
+        public uint Mark => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.reserved_tailroom</c>, a 4-byte integer, at byte 168 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "reserved_tailroom", 168)]
+        public uint ReservedTailroom => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_protocol</c>, a 2-byte integer, at byte 172 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "inner_protocol", 172)]
+        public ushort InnerProtocol => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_ipproto</c>, a 1-byte integer, at byte 172 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "inner_ipproto", 172)]
+        public byte InnerIpproto => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_transport_header</c>, a 2-byte integer, at byte 174 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "inner_transport_header", 174)]
+        public ushort InnerTransportHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_network_header</c>, a 2-byte integer, at byte 176 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "inner_network_header", 176)]
+        public ushort InnerNetworkHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.inner_mac_header</c>, a 2-byte integer, at byte 178 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "inner_mac_header", 178)]
+        public ushort InnerMacHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.protocol</c>, a 2-byte integer, at byte 180 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "protocol", 180)]
+        public ushort Protocol => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.transport_header</c>, a 2-byte integer, at byte 182 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "transport_header", 182)]
+        public ushort TransportHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.network_header</c>, a 2-byte integer, at byte 184 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "network_header", 184)]
+        public ushort NetworkHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.mac_header</c>, a 2-byte integer, at byte 186 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "mac_header", 186)]
+        public ushort MacHeader => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.tail</c>, a 4-byte integer, at byte 188 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "tail", 188)]
+        public uint Tail => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.end</c>, a 4-byte integer, at byte 192 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "end", 192)]
+        public uint End => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.head</c>, a pointer to void or to an integer, at byte 200 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "head", 200, Pointee = "int")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Head => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.data</c>, a pointer to void or to an integer, at byte 208 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "data", 208, Pointee = "int")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Data => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.truesize</c>, a 4-byte integer, at byte 216 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "truesize", 216)]
+        public uint Truesize => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.users</c>, an embedded <c>refcount_struct</c>: the address of the member, at byte 220 of the pinned kernel.</summary>
+        [KernelFieldAddress("sk_buff", "users", 220, "refcount_struct")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.RefcountStruct> Users => throw KernelOnly.Exception();
+        /// <summary><c>sk_buff.extensions</c>, a pointer to <c>skb_ext</c>, at byte 224 of the pinned kernel.</summary>
+        [KernelField("sk_buff", "extensions", 224, Pointee = "skb_ext")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.SkbExt> Extensions => throw KernelOnly.Exception();
+    }
+}
+
+public static class HlistNodeAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.HlistNode> value)
+    {
+        /// <summary><c>hlist_node.next</c>, a pointer to <c>hlist_node</c>, at byte 0 of the pinned kernel.</summary>
+        [KernelField("hlist_node", "next", 0, Pointee = "hlist_node")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.HlistNode> Next => throw KernelOnly.Exception();
+        /// <summary><c>hlist_node.pprev</c>, a pointer to void or to an integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("hlist_node", "pprev", 8, Pointee = "void")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Pprev => throw KernelOnly.Exception();
     }
 }
 

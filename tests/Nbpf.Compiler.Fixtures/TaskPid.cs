@@ -37,7 +37,11 @@ public static partial class TaskPid
     /// sched_setscheduler). A clear bit reads as 0 whatever the shifts were, and the live thread's other bit-fields are all clear, so this is the
     /// check on a real kernel that the unit and the shifts pick out the right bit.
     /// </remarks>
-    [MaxEntries(8)] static ArrayMap<uint, ulong> counts;
+    /// <remarks>
+    /// Slot 8: calls where fields in another package were what a live process has: <c>task.Mm</c> is in the core, and <c>MapCount</c> and <c>TotalVm</c>
+    /// of the <c>mm_struct</c> it points to are in <c>Nbpf.Kernel.Types.Mm</c>, which a program references only if it reads them.
+    /// </remarks>
+    [MaxEntries(9)] static ArrayMap<uint, ulong> counts;
 
     static readonly int EnumCheck = 0;
     static readonly ulong ExpectedComm = 0;
@@ -94,6 +98,14 @@ public static partial class TaskPid
             var reset = counts.Lookup(7);
             if (!reset.IsNull)
                 Atomic.Add(ref reset.Value, 1);
+        }
+
+        var mm = task.Mm;
+        if (!mm.IsNull && mm.MapCount > 0 && mm.TotalVm > 0)
+        {
+            var mapped = counts.Lookup(8);
+            if (!mapped.IsNull)
+                Atomic.Add(ref mapped.Value, 1);
         }
 
         var weight = task.Se.Load.Weight;

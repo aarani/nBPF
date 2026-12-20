@@ -71,6 +71,7 @@ public class KernelTaskPidTests
         var named = counts[5u];
         var kinds = counts[6u];
         var resetOnFork = counts[7u];
+        var mapped = counts[8u];
 
         // Any process's call counts, so there may be more than ours; every one of them has to agree.
         Assert.True(calls >= Calls, $"expected at least {Calls} calls, saw {calls}");
@@ -82,6 +83,9 @@ public class KernelTaskPidTests
         // Two embedded structures in a row (task.Se.Load): their addresses are only arithmetic, relocated, and the weight is read at the end.
         // A normal thread and its group's leader weigh the same, and a wrong address would not read the same non-zero value twice.
         Assert.Equal(calls, weighed);
+
+        // Fields of a structure in another package (Nbpf.Kernel.Types.Mm), reached through a pointer in the core: a live process has mappings.
+        Assert.True(mapped >= Calls, $"expected at least {Calls} calls with a mapped mm, saw {mapped}");
 
         // A bit-field that is set: a wrong shift or unit would read 0. Other threads' calls read their own flag, which is clear, so ours are what counts.
         Assert.True(resetOnFork >= Calls, $"expected at least {Calls} reads of sched_reset_on_fork == 1, saw {resetOnFork}");
