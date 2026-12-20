@@ -1,0 +1,14 @@
+# Which package the accessors of a kernel structure are in, by the first word of its name (task_struct: "task"; tcp_sock: "tcp"; inode: "inode").
+# One line per package: its name (Nbpf.Kernel.Types.<Name>), a colon, then the words. BTF says nothing of subsystems, so this is a guess from names,
+# kept by hand; a structure whose word is not here goes to a Misc package, split alphabetically. `dotnet run eng/gen-vmlinux.cs -- --where <struct>`
+# says where a structure is. The curated structures in roots.txt are in the core assembly, Nbpf.Kernel.Types, whatever their name says.
+
+Net: net netns netdev netlink nl nla sk sock socket skb inet ip ip6 ipv6 ipv4 ipt ip6t tcp udp sctp dccp mptcp xfrm xt nf nft ebt arp icmp icmpv6 raw packet unix vsock tipc rds smc nfc bluetooth hci l2cap sco rfcomm wireless cfg80211 mac80211 ieee80211 wiphy ethtool vxlan geneve gre bridge br vlan macvlan ipvlan bond bonding team tun tap veth flow flowi fib fib6 fib4 dst rt rt6 neigh ndisc rtnl genl xdp xsk napi gro rps netif phy mdio mii ptp can lapb x25 ax25 ipx atm llc mpls seg6 vrf l3mdev nlmsghdr tc tcf qdisc cls act psample sch
+Fs: fs super inode dentry file path vfsmount mount nameidata kiocb iov address writeback ext2 ext4 jbd2 xfs btrfs f2fs fuse nfs nfsd nfs4 cifs smb smb2 p9 ovl erofs squashfs iomap fscrypt fsverity fsnotify netfs ceph afs isofs udf ntfs ntfs3 ocfs2 jffs2 ubifs ubi proc seq kernfs sysfs configfs debugfs tmpfs shmem dax pipe eventfd eventpoll epoll io fd files xattr posix acl quota
+Mm: page folio vm vma mm mem memcg zone lru swap slab kmem kmem_cache hugetlb mempolicy pglist numa vmap percpu pcpu kasan kfence cma memblock mmu mmap anon rmap
+Sched: task sched cfs rt dl rq cpu css cgroup psi pid signal sighand thread cred user ns nsproxy pid_namespace rlimit rusage timer hrtimer tick clock time timespec timekeeper work workqueue worker wait completion mutex rw rwsem semaphore spinlock lockdep lock futex rcu srcu irq softirq tasklet smp cpumask kthread
+Block: blk bio request gendisk scsi sd sg nvme ata ahci libata dm md raid mmc mtd ufs elevator disk bdev block queue
+Trace: trace ftrace perf event tp kprobe uprobe ring_buffer ring tracepoint tracer fgraph kallsyms bug panic
+Bpf: bpf btf
+Security: lsm security audit selinux apparmor smack landlock crypto key keyring cred_security integrity ima evm tpm seccomp capability
+Drivers: acpi aml pci usb virtio vfio input tty uart serial clk iommu dma efi regulator gpio i2c spi drm video v4l2 snd sound platform device driver bus pm power thermal hwmon led backlight rtc watchdog hid mfd phy pinctrl dev reset extcon of fwnode resource firmware nd nvdimm dax_device

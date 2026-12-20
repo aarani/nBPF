@@ -36,6 +36,9 @@ var all = args.Contains("--all");
 // Experiment options for measuring what a build costs (the result is never checked in): the first N structures only, and no XML doc comments.
 var limit = args.SkipWhile(a => a != "--limit").Skip(1).Select(int.Parse).FirstOrDefault();
 var noDocs = args.Contains("--no-docs");
+var group = args.SkipWhile(a => a != "--group").Skip(1).FirstOrDefault(); // null: the core
+var where = args.SkipWhile(a => a != "--where").Skip(1).FirstOrDefault();
+var listGroups = args.Contains("--groups");
 var check = args.Contains("--check");
 var output = args.SkipWhile(a => a != "--out").Skip(1).FirstOrDefault() ?? Path.Combine(root, "src", "Nbpf.Kernel.Types", "Vmlinux.g.cs");
 
@@ -53,49 +56,197 @@ foreach (var type in graph.Types)
         structs.TryAdd(type.Name!, type);
 }
 
-var rootNames = all
-    ? structs.Keys.Where(n => Members(structs[n]).Count > 0).Order(StringComparer.Ordinal).ToList()
-    : File.ReadAllLines(Path.Combine(root, "eng", "vmlinux", "roots.txt"))
-        .Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToList();
-if (limit > 0)
-    rootNames = rootNames.Take(limit).ToList();
-foreach (var name in rootNames)
+// The curated structures (eng/vmlinux/roots.txt): their accessors are in the core assembly, Nbpf.Kernel.Types.
+var curated = File.ReadAllLines(Path.Combine(root, "eng", "vmlinux", "roots.txt"))
+    .Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToList();
+foreach (var name in curated)
 {
     if (!structs.ContainsKey(name))
         return Fail($"roots: no struct or union '{name}' in the BTF");
 }
 
-// ---- what each root yields
-var skipped = new SortedDictionary<string, int>(StringComparer.Ordinal);
-var accessors = new Dictionary<string, List<Accessor>>();
-var referenced = new SortedSet<string>(StringComparer.Ordinal);
-foreach (var name in rootNames)
+// How a kernel name that cannot be told from another by the PascalCase rule is spelled (eng/vmlinux/names.txt, written by hand): never a number.
+// Where the rule gives two names the same spelling, or none, the generator stops and says which, and the fix is a line there.
+var typeOverrides = new Dictionary<string, string>(StringComparer.Ordinal);
+var memberOverrides = new Dictionary<string, string>(StringComparer.Ordinal);
+foreach (var line in File.ReadAllLines(Path.Combine(root, "eng", "vmlinux", "names.txt")).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')))
 {
-    var list = new List<Accessor>();
-    Collect(structs[name], 0, list, name);
-    accessors[name] = list;
-    foreach (var accessor in list.Where(a => a.NamesStructure))
-        referenced.Add(accessor.Other!);
+    var fields = line.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
+    if (fields.Length < 3 || fields[0] is not ("type" or "member"))
+        return Fail($"names.txt: not 'type <kernel name> <C# name>' or 'member <struct>.<member> <C# name>': {line}");
+    (fields[0] == "type" ? typeOverrides : memberOverrides)[fields[1]] = fields[2].Split(' ')[0];
 }
 
-var markers = new SortedSet<string>(rootNames, StringComparer.Ordinal);
-markers.UnionWith(referenced);
-var usesVoid = accessors.Values.SelectMany(l => l).Any(a => a.Other is "void" or "int" && (a.Kind == AccessorKind.Pointer || (a.Kind == AccessorKind.Array && a.ElementKind == AccessorKind.Pointer)));
-
-// ---- names
-var typeNames = new Dictionary<string, string>(StringComparer.Ordinal);
-var used = new HashSet<string>(StringComparer.Ordinal) { "CurrentTask", "Void" };
-foreach (var name in markers)
+var problems = new List<string>();
+var allNames = structs.Keys.OrderBy(n => n, StringComparer.Ordinal).ToList();
+var skipped = new SortedDictionary<string, int>(StringComparer.Ordinal);
+var accessors = new Dictionary<string, List<Accessor>>();
+List<Accessor> Accessors(string name)
 {
-    var pascal = Pascal(name);
-    if (!used.Add(pascal))
+    if (!accessors.TryGetValue(name, out var list))
     {
-        var n = 2;
-        while (!used.Add($"{pascal}_{n}")) n++;
-        pascal = $"{pascal}_{n}";
+        list = [];
+        Collect(structs[name], 0, list, name);
+        accessors[name] = list;
     }
 
-    typeNames[name] = pascal;
+    return list;
+}
+
+// Everything that is not curated goes in packages named for what is in them (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...), by the first word of the structure's name
+// through the map in eng/vmlinux/groups.txt; a family the map does not know goes to alphabetical Misc packages. BTF says nothing of subsystems, so this
+// is a guess from names, kept by hand. A package is generated at build time, so the repository holds no more than the core's source.
+const int MiscTarget = 6000;
+var groups = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+if (group is not null || where is not null || listGroups || args.Contains("--families"))
+{
+    var wordToGroup = new Dictionary<string, string>(StringComparer.Ordinal);
+    foreach (var line in File.ReadAllLines(Path.Combine(root, "eng", "vmlinux", "groups.txt")).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')))
+    {
+        var colon = line.IndexOf(':');
+        foreach (var word in line[(colon + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            wordToGroup[word] = line[..colon].Trim();
+    }
+
+    var misc = new List<IGrouping<string, string>>();
+    foreach (var family in allNames.Where(n => Members(structs[n]).Count > 0 && !curated.Contains(n)).GroupBy(n => Family(n)).OrderBy(g => g.Key, StringComparer.Ordinal))
+    {
+        if (wordToGroup.TryGetValue(family.Key, out var named))
+        {
+            if (!groups.TryGetValue(named, out var members))
+                groups[named] = members = [];
+            members.AddRange(family);
+        }
+        else
+        {
+            misc.Add(family);
+        }
+    }
+
+    // The rest, in alphabetical buckets of about MiscTarget accessors each, named for the letters they span (MiscAtoC).
+    var bucket = new List<string>();
+    var bucketCount = 0;
+    var first = "";
+    var last = "";
+    void CloseBucket()
+    {
+        if (bucket.Count == 0)
+            return;
+        groups[$"Misc{char.ToUpperInvariant(first[0])}to{char.ToUpperInvariant(last[0])}"] = bucket;
+        bucket = [];
+        bucketCount = 0;
+    }
+
+    foreach (var family in misc)
+    {
+        var count = family.Sum(n => Accessors(n).Count);
+        if (bucketCount > 0 && bucketCount + count > MiscTarget)
+            CloseBucket();
+        if (bucket.Count == 0)
+            first = family.Key;
+        bucket.AddRange(family);
+        bucketCount += count;
+        last = family.Key;
+    }
+
+    CloseBucket();
+}
+
+if (listGroups)
+{
+    foreach (var name in groups.Keys)
+        Console.WriteLine(name);
+    return 0;
+}
+
+if (args.Contains("--families"))
+{
+    foreach (var family in allNames.Where(n => Members(structs[n]).Count > 0 && !curated.Contains(n)).GroupBy(n => Family(n)).Select(g => (g.Key, Count: g.Sum(n => Accessors(n).Count), Structs: g.Count())).OrderByDescending(f => f.Count))
+        Console.WriteLine($"{family.Count,6} {family.Structs,5}  {family.Key}");
+    foreach (var (name, members) in groups)
+        Console.Error.WriteLine($"{name,-12} {members.Count,5} structures {members.Sum(n => Accessors(n).Count),6} accessors");
+    return 0;
+}
+
+if (where is not null)
+{
+    var found = groups.FirstOrDefault(g => g.Value.Contains(where)).Key;
+    Console.WriteLine(curated.Contains(where) ? $"{where}: Nbpf.Kernel.Types (the core)" : found is not null ? $"{where}: Nbpf.Kernel.Types.{found}" : $"{where}: no accessors (no such structure, or it has no members)");
+    return 0;
+}
+
+if (group is not null && !groups.ContainsKey(group))
+    return Fail($"no group '{group}': the groups are {string.Join(", ", groups.Keys)}");
+
+// What this run writes: the markers of every structure (core and the single-file experiment), and the accessor classes of its structures.
+var emitMarkers = group is null;
+var rootNames = all ? allNames.Where(n => Members(structs[n]).Count > 0).ToList() : group is not null ? groups[group] : curated;
+if (limit > 0)
+    rootNames = rootNames.Take(limit).ToList();
+foreach (var name in rootNames)
+    Accessors(name);
+var markers = new SortedSet<string>(emitMarkers ? allNames : [], StringComparer.Ordinal);
+var usesVoid = emitMarkers;
+
+// ---- names: for every structure, the same in every run, so a package agrees with the core about what Vmlinux.TaskStruct is
+var typeNames = new Dictionary<string, string>(StringComparer.Ordinal);
+var typeOwner = new Dictionary<string, string>(StringComparer.Ordinal) { ["CurrentTask"] = "(a member of Vmlinux)", ["Void"] = "(a member of Vmlinux)" };
+foreach (var name in allNames)
+{
+    var spelled = typeOverrides.TryGetValue(name, out var chosen) ? chosen : Pascal(name);
+    if (spelled is null)
+    {
+        problems.Add($"type '{name}': the PascalCase rule gives no name (it is empty or starts with a digit); add 'type {name} <name>' to eng/vmlinux/names.txt");
+        continue;
+    }
+
+    if (typeOwner.TryGetValue(spelled, out var other))
+        problems.Add($"types '{name}' and '{other}' are both {spelled}; add 'type {name} <name>' (or the other) to eng/vmlinux/names.txt, naming what tells them apart");
+    else
+        typeOwner[spelled] = name;
+    typeNames[name] = spelled;
+}
+
+// The members of every structure, when asked (the build of a package only checks its own).
+string? MemberName(string structName, Accessor accessor, Dictionary<string, string> taken)
+{
+    var key = $"{structName}.{accessor.Member}";
+    var spelled = memberOverrides.TryGetValue(key, out var chosen) ? chosen : Pascal(accessor.Member);
+    if (spelled is null)
+    {
+        problems.Add($"member '{key}': the PascalCase rule gives no name (it is empty or starts with a digit); add 'member {key} <name>' to eng/vmlinux/names.txt");
+        return null;
+    }
+
+    if (taken.TryGetValue(spelled, out var other))
+    {
+        problems.Add($"members '{key}' and '{structName}.{other}' are both {spelled}; add 'member {key} <name>' (or the other) to eng/vmlinux/names.txt, naming what tells them apart");
+        return spelled;
+    }
+
+    taken[spelled] = accessor.Member;
+    return spelled;
+}
+
+Dictionary<string, string> Reserved() => new(StringComparer.Ordinal)
+{
+    // Members of KPtr<T> that an extension member would be hidden by.
+    ["IsNull"] = "(KPtr.IsNull)", ["Equals"] = "(object.Equals)", ["GetHashCode"] = "(object.GetHashCode)", ["ToString"] = "(object.ToString)", ["GetType"] = "(object.GetType)",
+};
+
+if (args.Contains("--names"))
+{
+    foreach (var name in allNames.Where(n => Members(structs[n]).Count > 0))
+    {
+        var taken = Reserved();
+        foreach (var accessor in Accessors(name))
+            MemberName(name, accessor, taken);
+    }
+
+    foreach (var problem in problems)
+        Console.Error.WriteLine(problem);
+    Console.Error.WriteLine(problems.Count == 0 ? $"names: {allNames.Count} structures, no problems" : $"names: {problems.Count} problems");
+    return problems.Count == 0 ? 0 : 1;
 }
 
 // ---- write
@@ -105,12 +256,18 @@ text.AppendLine("//   Generated by eng/gen-vmlinux.cs from the BTF of Linux " + 
 text.AppendLine("//   The names and layouts are the Linux kernel's, which is GPL-2.0, as is this repository (LICENSE, REUSE.toml).");
 text.AppendLine("// </auto-generated>");
 text.AppendLine("// SPDX-License-Identifier: GPL-2.0-only");
-text.AppendLine("// This assembly (Nbpf.Kernel.Types) is separate from Nbpf.Kernel so that nothing derived from kernel internals is in it: see NOTICE.md.");
+text.AppendLine(group is not null
+    ? $"// The kernel types of the {group} package (Nbpf.Kernel.Types.{group}): the accessors of some structures, whose marker types are in Nbpf.Kernel.Types."
+    : "// This assembly (Nbpf.Kernel.Types) is separate from Nbpf.Kernel so that nothing derived from kernel internals is in it: see NOTICE.md.");
 text.AppendLine("#nullable enable");
 text.AppendLine("namespace Nbpf.Kernel;");
 text.AppendLine();
-text.AppendLine("public static partial class Vmlinux");
-text.AppendLine("{");
+if (emitMarkers)
+{
+    text.AppendLine("public static partial class Vmlinux");
+    text.AppendLine("{");
+}
+
 var emitted = 0;
 if (usesVoid)
 {
@@ -122,11 +279,15 @@ if (usesVoid)
 var classes = new StringBuilder();
 foreach (var name in markers)
 {
-    var type = typeNames[name];
     var kind = structs[name].Kind == BtfKind.Union ? "union" : "struct";
     text.AppendLine($"    /// <summary><c>{kind} {name}</c>.</summary>");
-    text.AppendLine($"    public struct {type};");
+    text.AppendLine($"    public struct {typeNames[name]};");
     text.AppendLine();
+}
+
+foreach (var name in rootNames)
+{
+    var type = typeNames[name];
     if (!accessors.TryGetValue(name, out var list) || list.Count == 0)
         continue;
 
@@ -137,17 +298,12 @@ foreach (var name in markers)
     classes.AppendLine("{");
     classes.AppendLine($"    extension(KPtr<global::Nbpf.Kernel.Vmlinux.{type}> value)");
     classes.AppendLine("    {");
-    var taken = new HashSet<string>(StringComparer.Ordinal) { "IsNull", "Equals", "GetHashCode", "ToString", "GetType", "Value" };
+    var taken = Reserved();
     foreach (var accessor in list)
     {
-        var property = Pascal(accessor.Member);
-
-        if (!taken.Add(property))
-        {
-            var n = 2;
-            while (!taken.Add($"{property}_{n}")) n++;
-            property = $"{property}_{n}";
-        }
+        var property = MemberName(name, accessor, taken);
+        if (property is null)
+            continue;
 
         // What the accessor returns, how it is marked and how it reads in the docs.
         var element = accessor.Kind == AccessorKind.Array ? accessor.ElementKind : accessor.Kind;
@@ -200,9 +356,17 @@ foreach (var name in markers)
     classes.AppendLine();
 }
 
-text.AppendLine("}");
+if (emitMarkers)
+    text.AppendLine("}");
 text.AppendLine();
 text.Append(classes);
+if (problems.Count > 0)
+{
+    foreach (var problem in problems)
+        Console.Error.WriteLine(problem);
+    return Fail($"{problems.Count} names the generator will not guess; see eng/vmlinux/names.txt");
+}
+
 var generated = text.ToString().ReplaceLineEndings("\n");
 
 Console.Error.WriteLine($"{rootNames.Count} structures with accessors, {markers.Count} marker types, {emitted} accessors, {generated.Length / 1024} KiB of source");
@@ -353,6 +517,13 @@ static IReadOnlyList<BtfMember> Members(IBtfType type) => type switch
     _ => [],
 };
 
+// The word a structure's name begins with (its "family"): leading underscores do not count, and a name of nothing else is its own family.
+static string Family(string name)
+{
+    var trimmed = name.TrimStart('_');
+    return trimmed.Length == 0 ? "_" : trimmed.Split('_')[0];
+}
+
 static string EnumCs(int size, bool signed) => (size, signed) switch { (1, true) => "sbyte", (1, false) => "byte", (2, true) => "short", (2, false) => "ushort", (4, true) => "int", _ => "uint" };
 
 static int ElementSizeOf(IBtfType type) => type switch { IBtfStruct s => s.SizeBytes, IBtfUnion u => u.SizeBytes, _ => 0 };
@@ -370,7 +541,7 @@ static string CsType(IBtfInt integer) => integer.IsBool ? "bool" : (integer.Size
 };
 
 // PascalCase from the kernel's snake_case: split on underscores, capitalise each part, leave the rest of it alone.
-static string Pascal(string name)
+static string? Pascal(string name)
 {
     var builder = new StringBuilder();
     foreach (var part in name.Split('_', StringSplitOptions.RemoveEmptyEntries))
@@ -379,9 +550,8 @@ static string Pascal(string name)
         builder.Append(part.AsSpan(1));
     }
 
-    if (builder.Length == 0)
-        return "Anonymous";
-    return char.IsDigit(builder[0]) ? "F" + builder : builder.ToString();
+    // Nothing left, or a digit first: not a C# name, and no letter to put in front is the kernel's.
+    return builder.Length == 0 || char.IsDigit(builder[0]) ? null : builder.ToString();
 }
 
 static byte[] Decompress(byte[] gz)

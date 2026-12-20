@@ -54,7 +54,7 @@ a generic .NET-to-BPF translator (this is a restricted subset, by design).
 
 | # | Decision | Choice |
 |---|---|---|
-| 1 | Assemblies | `Nbpf.Kernel` (authoring surface), `Nbpf.Compiler` (build-time), and since M10 `Nbpf.Kernel.Types` (the generated kernel structures, separate so `Nbpf.Kernel` holds nothing derived from the kernel's internals; the compiler treats both as the surface) |
+| 1 | Assemblies | `Nbpf.Kernel` (authoring surface), `Nbpf.Compiler` (build-time), and since M10 the generated kernel structures, separate so `Nbpf.Kernel` holds nothing derived from the kernel's internals: `Nbpf.Kernel.Types` (every structure's marker type and the curated accessors) and packages named for what is in them, `Nbpf.Kernel.Types.Net`, `.Fs`, `.Mm` and so on, for the rest (the compiler treats all of them as the surface) |
 | 2 | Placement | Parallel track alongside phase 4 and later; does not block them |
 | 3 | Authoring names | Idiomatic C#: `[Xdp]`, `[Tracepoint("sched", "sched_switch")]`, typed map classes (`ArrayMap<K,V>`) |
 | 4 | Minimum kernel for compiled programs | **5.15** (the runtime loader still supports 5.4) |
@@ -64,7 +64,7 @@ a generic .NET-to-BPF translator (this is a restricted subset, by design).
 | 8 | Kernel types | All of them, generated from the repository's pinned BTF by DESIGN.md's P3 generator (`Vmlinux.*`), not hand-declared. P3 moves up to DESIGN phase 5 so it lands before M10 |
 | 9 | Kernel pointers | **`KPtr<T>`, a read-only handle that is followed through generated accessors, never dereferenced.** One generated type serves host code and BPF programs; the compiler turns accessor calls into CO-RE loads. See "Kernel pointers (decision 9)" |
 | 10 | Nothing is copied by hand | Every struct, enum, flag, helper, kfunc, program type, map type and context a program needs is **generated from pinned kernel headers and BTF**, with the headers' documentation and an SPDX license line, and is **trimmed from outputs**: an object holds only the BTF its program touched. A partly-there surface is a gap to close, listed in §14 "Surface completeness" |
-| 11 | PascalCase everywhere | Every generated name is PascalCase, kernel types and fields included (`task_struct` is `TaskStruct`, `skc_dport` is `SkcDport`, `__sk_common` is `SkCommon`). The rule is mechanical and written in DESIGN.md §6.3; collisions get the kernel's member index appended; attributes keep the real kernel names |
+| 11 | PascalCase everywhere | Every generated name is PascalCase, kernel types and fields included (`task_struct` is `TaskStruct`, `skc_dport` is `SkcDport`, `__sk_common` is `SkCommon`). The rule is mechanical and written in DESIGN.md §6.3; where it cannot tell two kernel names apart (or gives none) the generator stops and asks for a line in `eng/vmlinux/names.txt`, never a number; attributes keep the real kernel names |
 
 Consequence of decision 4: compiled-program tests cannot run on the existing
 5.4 QEMU job, since it would reject them. CI needs a 5.15 kernel built the same
@@ -1003,11 +1003,14 @@ Still to do, as work lands:
     its address), bit-fields (`task.InExecve`, read as libbpf does: a relocated unit, size and two shifts), and enums of every size (a 64-bit one
     is described in the object by a 32-bit enum of the same name, a compatible kind that every kernel accepts). Anonymous members with no name are
     flattened into the parent. Each structure's accessors are a static class of its own (`TaskStructAccessors`), which keeps the compiler's time
-    and memory near linear (DESIGN.md §6.3).
+    and memory near linear (DESIGN.md §6.3). Everything in the pinned BTF is generated: the core (`Nbpf.Kernel.Types`) has every structure's marker type
+    and the curated accessors; the other accessors are packages named for what is in them (`eng/vmlinux/groups.txt`), generated at build time
+    (`eng/build-kernel-types.sh`). The generator never numbers or invents a name: a collision it cannot resolve by rule stops it, and `eng/vmlinux/names.txt` holds the
+    hand-chosen spellings.
     **Not generated yet:** floats, arrays of arrays, bit-fields of enum type, zero-length arrays, and named members of an unnamed struct type
     (`struct { ... } nanosleep;`: nothing sound can name them). The pinned BTF is **arm64** (the local Apple-container kernel), so a field that exists only on arm64 (`thread_struct.fp_type`) has a
     relocation that is poisoned on an x86 kernel, harmless unless the program reaches it; a field that exists only on x86 is not generated at
-    all. The shipping form is still open after measuring (DESIGN.md §6.3). kfuncs come from the kernel BTF's `bpf_kfunc` tags and are not started.
+    all. The shipping form is decided: everything, split into named packages (DESIGN.md §6.3). kfuncs come from the kernel BTF's `bpf_kfunc` tags and are not started.
   - **Docs:** the generated accessors have XML docs built from names and offsets only, because BTF carries no comments. Descriptions
     from the kernel's source (kernel-doc) are not extracted; they would need a struct-to-header mapping BTF does not have.
   - **License (decided):** the repository is GPL-2.0-only, the kernel's own license, so kernel-derived files (the generated types, the pinned

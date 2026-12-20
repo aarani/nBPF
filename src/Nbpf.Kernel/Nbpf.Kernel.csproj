@@ -3,8 +3,4 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Nbpf.Kernel</RootNamespace>
   </PropertyGroup>
-  <ItemGroup>
-    <!-- The generated kernel types are their own assembly (src/Nbpf.Kernel.Types) and use the same stub exception. -->
-    <InternalsVisibleTo Include="Nbpf.Kernel.Types" />
-  </ItemGroup>
 </Project>

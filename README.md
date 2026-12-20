@@ -166,7 +166,8 @@ src/Nbpf.Btf/         BTF parser and CO-RE relocation engine
 src/Nbpf.Elf/         ELF reader for BPF objects
 src/Nbpf.Kernel/      what C# BPF programs are written against: attributes, maps, helpers, XDP types
 src/Nbpf.Kernel.Types/ the generated kernel structures (task_struct and so on), for programs that read kernel memory; its own assembly
-                      because it is derived from the Linux kernel (NOTICE.md there)
+                      because it is derived from the Linux kernel (NOTICE.md there). The accessors of the other structures are packages named
+                      for what is in them (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...), built from the pinned kernel BTF by eng/build-kernel-types.sh
 src/Nbpf.Compiler/    the C# to BPF compiler and its MSBuild targets
 tests/                one test project per library, plus the compiler's fixtures
 eng/                  scripts: Linux test runner, kernel builds, generators

@@ -15,8 +15,8 @@ internal static class KernelSurface
     /// <summary>The generated kernel types (Vmlinux.*), which are their own assembly so that nothing derived from the kernel's internals is in Nbpf.Kernel.</summary>
     internal const string TypesAssembly = "Nbpf.Kernel.Types";
 
-    /// <summary>True for the two assemblies that are the surface a program is written against.</summary>
-    internal static bool IsKernelAssembly(string? name) => name is Assembly or TypesAssembly;
+    /// <summary>True for the assemblies that are the surface a program is written against: Nbpf.Kernel, the core types, and the group packages (Nbpf.Kernel.Types.Net, ...).</summary>
+    internal static bool IsKernelAssembly(string? name) => name is Assembly or TypesAssembly || (name is not null && name.StartsWith(TypesAssembly + ".", StringComparison.Ordinal));
 
     /// <summary>Members of Nbpf.Kernel the builder lowers by name. <c>Bpf.*</c> is handled by prefix.</summary>
     internal static readonly IReadOnlySet<string> Intrinsics = new HashSet<string>

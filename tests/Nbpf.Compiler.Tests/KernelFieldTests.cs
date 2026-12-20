@@ -67,7 +67,7 @@ public class KernelFieldTests
             var instruction = instructions[(int)(relo.InsnByteOffset / 8)];
             Assert.True(types.TryGetType((int)relo.TypeId, out var type));
             var local = Assert.IsAssignableFrom<IBtfStruct>(type);
-            Assert.Contains(local.Name, new[] { "task_struct", "sched_entity", "load_weight", "vtime", "hlist_node" }); // the structure the member is in, which for a chain is not always the task
+            Assert.Contains(local.Name, new[] { "task_struct", "sched_entity", "load_weight", "vtime", "hlist_node", "mm_struct" }); // the structure the member is in, which for a chain is not always the task
 
             // The access string is the member's index in the local struct.
             var member = local.Members[int.Parse(relo.AccessString["0:".Length..])];

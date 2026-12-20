@@ -687,9 +687,11 @@ its program touched, as clang's output does, and a host binary holds only the ty
 to guess a name: split on underscores and on lower-to-upper changes, drop leading underscores, upper-case
 the first letter of each part, keep an all-caps acronym of two or three letters (`Ip`, `Tcp`) as written in
 the kernel's lower case (`tcp_sock` is `TcpSock`). Enum members drop the prefix they all share, as
-`XdpAction.Pass` already does for `XDP_PASS`. Two names that collapse to the same result get the kernel's
-member index appended to the later one, deterministically, and the generated attribute still carries the
-real kernel name, which is what relocations and BTF matching use. Helpers were already PascalCase.
+`XdpAction.Pass` already does for `XDP_PASS`. **The generator never invents a name and never numbers one.** Where the
+rule gives two kernel names the same spelling (`sk_buff` and `__sk_buff`), or gives none (a name that starts with a digit),
+it stops and says which, and the fix is a line in `eng/vmlinux/names.txt` that says what tells them apart (`__sk_buff` is
+`UapiSkBuff`, a leading underscore elsewhere is a `Raw` prefix, `bpf_iter__task` is `BpfIterTaskCtx`). The generated
+attribute still carries the real kernel name, which is what relocations and BTF matching use. Helpers were already PascalCase.
 
 Two groups, handled differently because their sizes differ by three orders of magnitude:
 
@@ -704,14 +706,15 @@ Two groups, handled differently because their sizes differ by three orders of ma
   a copy. BTF carries names and types but no comments, so these fields have no documentation unless
   a later step reads the kernel source for kernel-doc text.
 
-**How the internal types ship.** Pre-generated, in assemblies split by subsystem (core, net, fs,
-sched and so on), so a project references only the ones it uses and typing `task.` lists every
-field. This is the choice that meets "everything is there"; it has one unknown, the package size,
-which has to be measured before it is committed to. If it is too large, the fallback is the
-demand-driven form the earlier text of this section used: a syntactic scan for `Vmlinux.*`,
-generating the transitive closure with pointer fields cut off (a `struct task_struct *parent`
-becomes `KPtr<TaskStruct>`, materialized only if separately referenced). That fallback costs
-completion for fields the program has not yet used, so it is the second choice.
+**How the internal types ship** (decided): everything, pre-generated, split into packages named for what is in them. The core,
+`Nbpf.Kernel.Types`, has the marker type of every structure (`Vmlinux.TaskStruct`, so a pointer to any of them can be named) and the
+accessors of a curated list (`eng/vmlinux/roots.txt`: `task_struct` and what it embeds, `sk_buff`). The rest of the accessors are in
+`Nbpf.Kernel.Types.Net`, `.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, and alphabetical `.MiscAtoJ`-style packages
+for what the map does not know, so a project references only the packages whose structures it reads. BTF says nothing of subsystems, so which
+package a structure is in is a guess from the first word of its name, in `eng/vmlinux/groups.txt`, kept by hand; `dotnet run eng/gen-vmlinux.cs --
+--where <struct>` says where one is. The packages are generated at build time from the pinned BTF (`eng/build-kernel-types.sh`), so the repository
+holds no more than the core's source, and the core's accessors are what the compiler's tests read. The demand-driven alternative this section used to
+describe (a scan for `Vmlinux.*`, generating the closure with pointer fields cut off) is not needed: compiling everything is cheap, as measured below.
 
 **Measured.** `eng/gen-vmlinux.cs --all` on the pinned BTF (Linux 6.18.64 built with this repository's own minimal config, 7,515 structures and
 unions) gives about 47,000 accessors: 14 MiB of C#, which compiles to a 10.5 MiB assembly in 11.5 s with a peak of 1.7 GB in the compiler.
@@ -727,10 +730,8 @@ with no errors, which also checks the generator's output for every structure. XM
 types stay nested in `Vmlinux`. If you see a compiler server holding many GB, it is a long-lived shared one that has compiled something large:
 `dotnet build-server shutdown` frees it, and a build with `-p:UseSharedCompilation=false` does not leave one behind.
 
-**Open, for the maintainer:** with the cost of compiling everything now small, the choice is mostly about what ships. Everything pre-generated
-(10.5 MiB for this kernel, several times that for a distro's, and a longer list in every IDE's completion) or the structures BPF programs actually use
-(a roots list that grows by need, as now: `eng/vmlinux/roots.txt`) with the long tail generated on demand. The generator already does either, since the
-roots are a parameter.
+**What is still open:** a distro kernel's BTF has several times the types, and none has been generated, so the package sizes there are an estimate; and
+the list of structures in the core (`roots.txt`) grows by need.
 
 For the value structs host code can copy, `LayoutKind.Explicit` with `[FieldOffset]` taken from BTF
 ([§5.1](#51-structs-generated-from-btf-never-hand-written)) still applies, and the pointer-cut rule

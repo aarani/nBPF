@@ -24,6 +24,12 @@ jobs:
         run: |
           command -v clang >/dev/null || sudo apt-get install -y --no-install-recommends clang
           eng/gen-oracles.sh
+      # Every package of the generated kernel types is generated from the pinned BTF and compiled, so the generator's output for every structure is
+      # checked to be valid C#, and its naming (eng/vmlinux/names.txt) to be complete. The build below needs the Mm package for the fixtures.
+      - name: Check kernel type names, build kernel type packages
+        run: |
+          dotnet run eng/gen-vmlinux.cs -- --names
+          eng/build-kernel-types.sh Release
       - name: Build
         run: dotnet build nBPF.sln -c Release
       - name: Test (no kernel required)
