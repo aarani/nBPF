@@ -179,7 +179,8 @@ internal static unsafe partial class BpfSyscall
         if (errno == E2BIG)
         {
             // The log says whether the program is long or too much work to verify.
-            TryLoadProgram(type, insns, license, name, out string tooBigLog, withLog: true, expectedAttachType, attachBtfId);
+            // A verifier that gave up has walked a lot: ask for a log big enough to hold a good part of it.
+            TryLoadProgram(type, insns, license, name, out string tooBigLog, withLog: true, expectedAttachType, attachBtfId, logBytes: 8 * 1024 * 1024);
             throw new BpfProgramTooLargeException(insns.Length, errno, tooBigLog);
         }
         // An unknown program type is rejected with EINVAL before the verifier runs,
@@ -194,13 +195,13 @@ internal static unsafe partial class BpfSyscall
     /// (empty otherwise). The feature probes build on this, so it must never probe.</summary>
     internal static int TryLoadProgram(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license, string? name,
-        out string log, bool withLog, uint expectedAttachType = 0, uint attachBtfId = 0)
+        out string log, bool withLog, uint expectedAttachType = 0, uint attachBtfId = 0, int logBytes = 256 * 1024)
     {
         Span<byte> licenseBytes = stackalloc byte[license.Length + 1];
         Encoding.ASCII.GetBytes(license, licenseBytes);
         licenseBytes[license.Length] = 0;
 
-        var logBuf = withLog ? new byte[256 * 1024] : [];
+        var logBuf = withLog ? new byte[logBytes] : [];
         fixed (BpfInsn* insnPtr = insns)
         fixed (byte* licensePtr = licenseBytes)
         fixed (byte* logPtr = logBuf)
