@@ -20,14 +20,17 @@ rm -rf "$out"
 mkdir -p "$out" artifacts
 echo "$version" > artifacts/version.txt
 echo "version $version"
+# Every pack gets the version, and in CI the PDBs get the repository-relative paths a published package should have (ContinuousIntegrationBuild; not for ordinary builds, whose tests read sources by the PDB's paths).
+extra=("-p:Version=$version")
+if [ "${GITHUB_ACTIONS:-}" = true ]; then extra+=("-p:ContinuousIntegrationBuild=true"); fi
 
 for project in Nbpf.Btf Nbpf.Elf Nbpf.Core Nbpf.Kernel Nbpf.Kernel.Types Nbpf.Compiler Nbpf.Compiler.Tool; do
-    dotnet pack "src/$project" -c "$configuration" -o "$out" -nologo -v:q "-p:Version=$version"
+    dotnet pack "src/$project" -c "$configuration" -o "$out" -nologo -v:q "${extra[@]}"
 done
 
 groups="$(dotnet run eng/gen-vmlinux.cs -- --groups)"
 for group in $groups; do
-    dotnet pack src/Nbpf.Kernel.Types.Groups/Group.csproj -c "$configuration" -p:Group="$group" -o "$out" -nodeReuse:false -nologo -v:q "-p:Version=$version"
+    dotnet pack src/Nbpf.Kernel.Types.Groups/Group.csproj -c "$configuration" -p:Group="$group" -o "$out" -nodeReuse:false -nologo -v:q "${extra[@]}"
 done
 
 # The meta package's dependencies on them, as a file it imports: the type packages are not projects, and an item list made from a property does not split.
@@ -36,7 +39,7 @@ done
     for group in $groups; do echo "  <PackageReference Include=\"Nbpf.Kernel.Types.$group\" Version=\"\$(Version)\" />"; done
     echo '</ItemGroup></Project>'
 } > artifacts/groups.props
-dotnet pack src/Nbpf.Kernel.All -c "$configuration" -o "$out" -nologo -v:q "-p:Version=$version"
-dotnet pack src/Nbpf.Userspace.All -c "$configuration" -o "$out" -nologo -v:q "-p:Version=$version"
+dotnet pack src/Nbpf.Kernel.All -c "$configuration" -o "$out" -nologo -v:q "${extra[@]}"
+dotnet pack src/Nbpf.Userspace.All -c "$configuration" -o "$out" -nologo -v:q "${extra[@]}"
 
 ls -l "$out" | awk 'NR > 1 {printf "%8.1f KiB  %s\n", $5 / 1024, $9}'
