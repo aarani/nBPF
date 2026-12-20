@@ -851,9 +851,11 @@ the real shape of the verifier problems is known.
   error from every command, `verify` included), and the MSBuild target stops a non-optimized build before the C# compiler
   runs (`NBPFBUILD4`). There is no switch for either; `NbpfEnabled=false` turns the whole target off. An editor's background
   (design-time) build is let through and makes no objects. Not verified: how a particular IDE behaves.
-- **Not done.** There is no NuGet package yet (planned for after M10): the targets and the compiler are found by path (`NbpfCompilerPath`), so a project
-  outside this checkout has to point at a built compiler. `.targets` is the layout a package's `build/` folder would carry. Only
-  the project's own assembly is read, not its project references. Visual Studio's MSBuild is not supported (decision 6).
+- **Packaging** (built, not published to nuget.org): `Nbpf.Compiler` is a package whose `build/tools` holds the compiler (published, framework-dependent) and whose
+  `build/` and `buildTransitive/` hold the targets, so a project that references it, directly or through `Nbpf.Kernel.All`, compiles on build with no path to set. The
+  targets give the compiler the directories of the program's own Nbpf references (`--ref`), because a library project does not copy package assemblies next to itself
+  and the compiler reads the bodies of what a program calls. `eng/pack-smoke.sh` is the check: a new project that references only the two meta packages, from the
+  local feed into an empty package cache, builds both objects, one reading fields from three type packages. Only the project's own assembly is read, not its project references. Visual Studio's MSBuild is not supported (decision 6).
 
 ### What the 5.15 run settled
 

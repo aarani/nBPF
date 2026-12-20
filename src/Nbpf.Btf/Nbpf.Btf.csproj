@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Description>BTF parser, type graph and CO-RE relocation resolver for managed eBPF tooling. Used by Nbpf.Core.</Description>
     <TargetFramework>netstandard2.0</TargetFramework>
     <RootNamespace>Nbpf.Btf</RootNamespace>
   </PropertyGroup>

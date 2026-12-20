@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Description>What C# programs that run in the kernel are written against: attributes, typed maps, helper stubs, XDP and tracepoint contexts, packet cursor, and KPtr for kernel pointers. Compiled to BPF by Nbpf.Compiler.</Description>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Nbpf.Kernel</RootNamespace>
   </PropertyGroup>

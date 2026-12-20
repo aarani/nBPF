@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Description>A managed eBPF loader: loads BPF object files into the kernel through bpf(2), with maps, ring buffers, CO-RE relocation and attachment, and no libbpf or native dependency.</Description>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Nbpf.Core</RootNamespace>
   </PropertyGroup>

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The kernel side in one reference: everything for writing BPF programs in C#, the code that runs in the kernel. The authoring surface, the compiler
+    (a build-time tool) and every package of the generated kernel types. Not a library: the package has no files, only dependencies.
+    The type packages are not projects of the solution, so their dependencies are in artifacts/groups.props, which eng/pack.sh writes from the generator's list of
+    groups, and they are looked up in the packages that were just made.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Description>Everything for writing BPF programs in C# (code that runs in the kernel): Nbpf.Kernel, the Nbpf.Compiler build tool, and every kernel types package.</Description>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GroupsProps>$(MSBuildThisFileDirectory)../../artifacts/groups.props</GroupsProps>
+    <RestoreAdditionalProjectSources>$(MSBuildThisFileDirectory)../../artifacts/packages</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Nbpf.Kernel/Nbpf.Kernel.csproj" />
+    <ProjectReference Include="../Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The compiler is a package of the feed, not a project reference (it has no assembly to reference, so a reference would add no dependency), and its build
+         assets, the MSBuild targets that compile on build, have to flow to whoever references this package: the default would keep them private. -->
+    <PackageReference Include="Nbpf.Compiler" Version="$(Version)" PrivateAssets="none" />
+  </ItemGroup>
+  <Import Project="$(GroupsProps)" Condition="Exists('$(GroupsProps)')" />
+</Project>

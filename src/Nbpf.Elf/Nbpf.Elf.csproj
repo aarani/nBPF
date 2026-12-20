@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Description>ELF64 reader for BPF object files. Used by Nbpf.Core.</Description>
     <TargetFramework>netstandard2.0</TargetFramework>
     <RootNamespace>Nbpf.Elf</RootNamespace>
   </PropertyGroup>

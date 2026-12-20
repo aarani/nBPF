@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Description>Compiles the C# programs written against Nbpf.Kernel to BPF object files, as part of dotnet build, with no clang. A build-time tool: the package has the compiler and the MSBuild targets that run it, and nothing to reference.</Description>
+    <!-- Not a library to reference: the package is the compiler (build/tools) and its targets (build, buildTransitive), and it brings its own dependencies. -->
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Nbpf.Compiler</RootNamespace>
@@ -15,4 +21,14 @@
     <!-- The MSBuild targets ship beside the compiler, where they find it (build/ is the NuGet convention for imports). -->
     <None Include="build/*.targets" LinkBase="build" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The targets are imported by NuGet from build/ for a project that references the package, and from buildTransitive/ for one that gets it through another. -->
+    <None Include="build/Nbpf.Compiler.targets" Pack="true" PackagePath="build;buildTransitive" />
+  </ItemGroup>
+  <!-- The compiler itself, as a published (framework-dependent) set of files: what `dotnet Nbpf.Compiler.dll` needs. The targets find it in build/tools. -->
+  <Target Name="IncludeCompilerTools" BeforeTargets="_GetPackageFiles" DependsOnTargets="Publish">
+    <ItemGroup>
+      <None Include="$(PublishDir)**" Exclude="$(PublishDir)build/**" Pack="true" PackagePath="build/tools" />
+    </ItemGroup>
+  </Target>
 </Project>
