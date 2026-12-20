@@ -58,12 +58,20 @@ public sealed class TracingAttachment : IDisposable
         // the program there. It exists wherever fentry does (5.5+), which is why libbpf
         // uses it too; BPF_LINK_CREATE would only add cookies.
         int result = BpfSyscall.TryRawTracepointOpen(program.Handle);
+
+        // Before 5.13 the first attach clears the program's saved target, so a second attach of the
+        // same program finds nothing to attach to and the kernel answers ENOENT (5.10 does, 5.12 does
+        // too; 5.13 added an explicit re-attach path). Say that, not a bare errno 2; load the program
+        // again to attach it twice on such a kernel.
+        if (result == -2 && program.TracingAttachedBefore)
+            throw new BpfFeatureUnsupportedException("attaching a tracing program a second time", "5.13", 2);
         if (result < 0)
             throw BpfSyscall.TranslateError(-result,
                 $"BPF_RAW_TRACEPOINT_OPEN ({ToSectionPrefix(target.AttachType)}/{target.Function})");
 
         var link = new BpfLinkHandle();
         link.SetFd(result);
+        program.TracingAttachedBefore = true;
         return new TracingAttachment(target, link);
     }
 

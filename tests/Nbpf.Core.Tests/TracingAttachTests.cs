@@ -105,7 +105,16 @@ public class TracingAttachTests
         using (var attachment = program.AttachTracing())
             Assert.Equal("bpf_fentry_test1", attachment.Function);
 
-        // Detached, it can be attached again.
+        // Detached, it can be attached again, from 5.13: before that the first attach clears the
+        // program's saved target, and the second one is refused saying so (5.10's kernel source and its
+        // CI run both show it; the boundary is the v5.12 and v5.13 tags of kernel/bpf/syscall.c).
+        if (Environment.OSVersion.Version < new Version(5, 13))
+        {
+            var refused = Assert.Throws<BpfFeatureUnsupportedException>(() => program.AttachTracing());
+            Assert.Equal("5.13", refused.MinimumKernel);
+            return;
+        }
+
         using var again = program.AttachTracing();
         Assert.Equal(TracingAttachType.Fentry, again.AttachType);
     }
