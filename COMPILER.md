@@ -12,7 +12,7 @@ is waiting for the kernel-types design; M13 (MSBuild integration) is done on the
 run on 5.15; M14 not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
-program itself in C#"), and README.md says what exists. This file holds
+program itself in C#"), and STATUS.md says what exists. This file holds
 the detail. Per AGENTS.md, every milestone updates all three.
 
 ## 1. Goal
@@ -69,7 +69,7 @@ a generic .NET-to-BPF translator (this is a restricted subset, by design).
 Consequence of decision 4: compiled-program tests cannot run on the existing
 5.4 QEMU job, since it would reject them. CI needs a 5.15 kernel built the same
 way as the 5.4 one, alongside the existing 6.8. The 5.4 job keeps running the
-loader suite unchanged. README and DESIGN must state that the two floors differ.
+loader suite unchanged. STATUS and DESIGN must state that the two floors differ.
 
 ## 4. Assemblies
 
@@ -977,7 +977,7 @@ what is built.
 
 Still to do, as work lands:
 
-- Every milestone updates README.md, DESIGN.md and this file in the same change.
+- Every milestone updates STATUS.md, DESIGN.md and this file in the same change (README.md only when what a newcomer needs changes).
 
 ## 12. Risks
 
