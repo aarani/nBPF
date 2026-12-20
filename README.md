@@ -181,4 +181,7 @@ eng/                  scripts: Linux test runner, kernel builds, generators
 
 ## License
 
-GPL-3.0, see [LICENSE](LICENSE).
+GPL-2.0-only, see [LICENSE](LICENSE): the kernel's own license, so the generated kernel types
+(`src/Nbpf.Kernel.Types`, derived from the kernel's BTF) sit in the repository under the same terms as the rest. Per-file licensing is
+in [REUSE.toml](REUSE.toml). The `License = "GPL"` of a `[BpfObject]` is separate: it is the license the kernel sees on the compiled
+program, and what decides whether GPL-only helpers (reading kernel memory is one) are allowed.

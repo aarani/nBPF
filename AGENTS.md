@@ -32,6 +32,12 @@ now describe something that is no longer true? If yes, fix it before
 considering the change done. It's easy to lose track of these files
 drifting from reality — do not let that happen silently.
 
+## Licensing
+
+The repository is GPL-2.0-only (`LICENSE`), stated for every file in `REUSE.toml`; new files need no header. Generated files that come
+from the Linux kernel (`src/Nbpf.Kernel.Types/Vmlinux.g.cs`) carry an SPDX line anyway, and the generator writes it. Do not add a
+dependency whose license is incompatible with GPL-2.0-only (Apache-2.0 is) to anything under `src/`.
+
 ## Hard rule: no attribution trailers
 
 Never add AI attribution to commits or pull requests: no `Co-Authored-By: Claude …`

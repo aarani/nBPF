@@ -1001,8 +1001,12 @@ Still to do, as work lands:
     **Not generated yet:** bit-fields, arrays, enums, floats and pointers to anything but a structure (on `task_struct`: 17, 7, 0, 0
     and 8); a hand-written part is `Vmlinux.CurrentTask()`. The shipping form is still open after measuring (DESIGN.md §6.3). kfuncs
     come from the kernel BTF's `bpf_kfunc` tags and are not started.
-  - **Docs and license:** XML docs from the headers' comments and an SPDX line on every generated file. Whether
-    the headers' GPL-2.0 text sits comfortably in this repository's license is a decision still to make.
+  - **Docs:** the generated accessors have XML docs built from names and offsets only, because BTF carries no comments. Descriptions
+    from the kernel's source (kernel-doc) are not extracted; they would need a struct-to-header mapping BTF does not have.
+  - **License (decided):** the repository is GPL-2.0-only, the kernel's own license, so kernel-derived files (the generated types, the pinned
+    BTF) and the rest are the same license. `REUSE.toml` states it for every file; the generated files carry an SPDX line too. The kernel
+    types are still their own assembly (`Nbpf.Kernel.Types`) so that kernel internals enter a build only where a program reads them. Until the
+    tag `gpl-3.0-final` the repository was GPL-3.0.
   - **Tests:** every generated item has documentation, and an object contains only the BTF its program touched.
 - How P3's generated types serve both sides: settled, see "Kernel pointers (decision 9)". What is open is
   M10's tracer bullet (`task.Pid`), which tests whether accessor-call lowering reads well in practice.

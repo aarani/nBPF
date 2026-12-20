@@ -880,4 +880,4 @@ eng/test-linux.sh --filter FullyQualifiedName~RingBufTests
 
 ## License
 
-GPL-3.0 — see [LICENSE](LICENSE).
+GPL-2.0-only — see [LICENSE](LICENSE) and [REUSE.toml](REUSE.toml). (Up to the commit tagged `gpl-3.0-final` the repository was GPL-3.0; copies of those versions stay under it.)
