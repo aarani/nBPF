@@ -1,0 +1,49 @@
+# Examples
+
+Programs that use nBPF the way anyone outside this repository would: from the packages on nuget.org, with no project
+reference into `src/`. `examples/Directory.Build.props` is empty on purpose, so the repository's own build settings do not
+reach them, and `examples/nuget.config` restores from nuget.org alone. They are not part of `nBPF.sln` and CI does not
+build them.
+
+## Playground
+
+A grab bag of BPF programs written in C#, to exercise as much of the compiler and the loader as one small project can. It is
+two projects, the way an application that uses nBPF is: `Kernel/` (`Playground.Kernel`, a library of `[BpfObject]` classes,
+compiled to one `.bpf.o` each by `dotnet build`) and `Host/` (`Playground`, an ordinary application that references it).
+The host's build carries the objects inside its own assembly and writes a typed class for each, `LoopsSkeleton`, `WireSkeleton`,
+`SchedSkeleton` and `HypervisorSkeleton`, so the host reaches programs, maps and globals by name and type
+(`wire.Observe.Attach("eth0")`, `wire.ByProtocol[17]`, `wire.Seen`) and no `.bpf.o` file is looked for at run time. The structs the
+programs send (`DatagramEvent`, `ExecEvent`, `CloneEvent`) are declared once, in `Kernel/`, and the host uses the same types.
+
+| Object | Program type | What it does |
+|---|---|---|
+| `Loops` | XDP, eight programs | Every loop shape the compiler can prove bounded: constant, masked, checked before the loop, counting down, strided, nested, capped by a step count, one read per iteration. The host runs each with `BPF_PROG_TEST_RUN` and compares the result with the same loop in C#. |
+| `Wire` | XDP, two programs | `Observe` counts IPv4 packets by protocol and reports UDP datagrams (scanning up to 32 payload bytes in a bounded loop) through a typed ring buffer; `Guard` drops a dead TTL, an oversized ping and a blocked port, and counts why. The host sets `WatchPort` and `BlockedPort` as options of `WireSkeleton.Load` and reads the program's `seen` global as a property. |
+| `Sched` | tracepoint `sched_process_exec`; kprobe and kretprobe on `kernel_clone` | Reads `task_struct` and `mm_struct` fields (two kernel type packages, relocated against the running kernel's BTF) at every exec. The kprobe stamps every new process and thread (`fork`, `vfork` and `clone` all end in `kernel_clone`) when it begins and the kretprobe, which sees the return value, reports the child and how long the call took, or counts the failure in a global. |
+| `Hypervisor` | tracepoints `kvm_entry`, `kvm_exit`, `kvm_userspace_exit` | Per vCPU thread: how often it leaves its guest, how many exits go on to the VMM in userspace, how long it runs the guest, and a log2 histogram of those runs (a loop that halves a number, at most 39 rounds). |
+
+### Run it
+
+Needs the .NET 10 SDK, Linux 5.15 or newer, and root (or `CAP_BPF`, `CAP_PERFMON` and `CAP_NET_ADMIN`):
+
+```bash
+cd examples/Playground/Host
+dotnet build -c Release          # builds Kernel/ first; the objects are inside Playground.dll
+sudo dotnet bin/Release/net10.0/Playground.dll
+```
+
+```text
+Playground [--watch SECONDS]     self-test Loops and Wire, then watch Sched and Hypervisor (default 5 s)
+Playground --xdp INTERFACE       attach Wire's Observe to an interface and print UDP datagrams until Ctrl-C
+```
+
+On a Mac, `./run-linux.sh` does the same in a privileged Linux container (Apple's `container`, docker otherwise) and
+passes its arguments on. Apple's default kernel has no tracing and no kernel BTF, so there `Loops` and `Wire` run and
+`Sched` and `Hypervisor` say why they were skipped. `CONTAINER_KERNEL=<vmlinux> ./run-linux.sh` boots a kernel with tracing
+(the one `eng/build-kernel.sh` builds; see `eng/container-runtime.sh`).
+
+What has been run: `Loops` and `Wire` on Apple's kernel and on 6.18; `Sched` on 6.18 (it loads, attaches the tracepoint and both
+probes, and reads the right fields: the pids, the command name `true` and the mapping count of every process the host started,
+and a clone event, with the time `kernel_clone` took, for each new process and thread). `Hypervisor` loads on 6.18, so
+the verifier accepts it, but that kernel has no KVM, so its tracepoints do not exist there and the program has not yet counted a
+real guest exit. A host that runs virtual machines is where it shows numbers.

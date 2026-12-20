@@ -1,0 +1,5 @@
+<Project>
+  <!-- Intentionally empty. Having this file here stops MSBuild from importing the repository's own Directory.Build.props
+       (warnings as errors, the 0.0.0-dev version, packing metadata), so that what is under examples/ builds the way a project
+       outside this repository would: from the published NuGet packages alone. -->
+</Project>

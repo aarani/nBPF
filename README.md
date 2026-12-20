@@ -221,8 +221,15 @@ src/Nbpf.Compiler/    the C# to BPF compiler and its MSBuild targets
 src/Nbpf.Compiler.Tool/  the compiler's command line as a .NET tool (nbpf-compiler)
 src/Nbpf.Kernel.All/, src/Nbpf.Userspace.All/  the two meta packages: everything for writing programs, and everything for loading them
 tests/                one test project per library, plus the compiler's fixtures and, in tests/Interop, programs built with libbpf's headers
+examples/             programs built from the nuget.org packages alone, outside nBPF.sln (examples/README.md)
 eng/                  scripts: Linux test runner, kernel builds, generators, packaging, the interop checks
 ```
+
+## Example
+
+[`examples/Playground`](examples/README.md) is a program and the application that loads it, which reference only the published packages and use
+the generated classes above: bounded loops of every shape, XDP programs checked with `BPF_PROG_TEST_RUN`, tracepoints on exec and on KVM, and a
+kprobe and kretprobe on `kernel_clone`.
 
 ## Reading further
 
