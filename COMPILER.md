@@ -588,11 +588,11 @@ the real shape of the verifier problems is known.
 - **The harness can fail.** Loosening the packet bounds check by one byte (`size - 1`) makes the real
   verifier reject the XDP object (`invalid access to packet, off=12 size=2`), so the tests are not passing
   vacuously.
-- **CI.** The `linux-tests` job of `ci.yml` runs the kernel tests on the runner's own kernel (the 6.8 leg).
+- **CI.** The `linux-tests` job of `ci.yml` runs the kernel tests on the runner's own kernel, which is **7.0.0-1021-aws** (ubuntu-latest is 26.04; the job prints `uname -r`). That is the 7.0 leg; it was first written as "the 6.8 leg", from the 24.04 runners.
   `live-kernels.yml` gains a 5.15.227 job (QEMU, x86_64) that also runs them; 5.4 still runs the loader
   suite only. `eng/build-kernel.sh` has the 5.15.227 pin (bullseye toolchain, like 5.4). Both Live kernels
   jobs finished in about 9 minutes from a cold cache. `ci.yml` (the build job with CI's own clang oracles, and
-  the `linux-tests` 6.8 leg) has not run on this branch: it triggers on pull requests and `main`.
+  the `linux-tests` 7.0 leg) first ran when the pull request opened; see "What the first ci.yml run settled".
 - **Not claimed.** The 5.15.227 tarball's sha256 was read from the cdn.kernel.org mirror without checking the
   PGP signature of `sha256sums.asc`; the build verified the download against it, which is the check that
   ran. The 5.15 run is of the QEMU x86_64 kernel and the 6.8 run of an arm64 one, so the two differ in
@@ -875,6 +875,24 @@ the loader suite 339 of 339, the compiled-program step 202 of 203 (one is the pr
 - **Not covered by the 5.15 job.** `VerifierDiagnosticsTests` ran there, but `BuildIntegrationTests` (including the verify step of the build) did
   not, and `ci.yml` (the runner-kernel job and CI's own clang oracles) has still not run on this branch, since it triggers on pull requests and `main`.
 
+### What the first ci.yml run settled
+
+`ci.yml` triggers on pull requests and `main`, so it first ran when the pull request opened. The build job (CI's own clang oracles,
+the solution, the host tests) passed. The `linux-tests` job loads the compiled programs into the runner's kernel, **7.0.0-1021-aws**,
+and failed one fixture: all ten cases of `LoopWhileCapped`.
+
+- **A data-dependent branch in a loop body costs the verifier a path per iteration, and kernels differ on how well they prune.** The
+  fixture's body was `x odd ? 3x+1 : x/2`, bounded by `steps < 100`. 6.8.12 and 6.18.64 accept it in about 4,500 instructions (measured by
+  loading it with a log, with a temporary patch since reverted). 7.0 walked past the 1,000,000 limit on a 47-instruction program, so
+  `BpfProgramTooLargeException` (E2BIG) was thrown. 5.15 accepted it too. The same body computed without a branch
+  (`odd * (3x+1) + (1 - odd) * (x/2)`) passes on 6.8, 6.18 and 7.0. I have not shown that the branch is the *only* cause on 7.0, only that
+  removing it fixes this program, and I do not know which verifier change made 7.0 prune less here.
+- **What this means for the compiler.** The loop budget estimate (`NBPF6002`) does not model a body that branches on the data, so it
+  passed a program that one real kernel gives up on. There is no check for it yet. A cheap, conservative warning for "a loop whose body
+  branches on a value the loop carries" would have caught this, and it is on the list of loop work in §14.
+- **Kernels to watch.** Ubuntu 26.04 runs 7.x, so users of the compiler will too. The Live kernels workflow has no 7.x job; the runner (which runs the loader suite
+  and the compiled-program tests) is the only 7.x coverage, and a 7.x kernel cannot be booted locally to reproduce a failure.
+
 ## 8. Design rules to hold throughout
 
 1. **Verifier-friendly by construction.** Null check immediately after a
@@ -973,6 +991,9 @@ Still to do, as work lands:
 
 - The 5.15 CI kernel is built and runs the tests (M6). Whether Apple's `container` can run it locally is
   untested, so `container-kernel.yml` does not build it and 5.15 runs only in CI.
+- **Loop bodies that branch on data.** Warn when a loop's body branches on a value it carries to the next iteration, since the walk
+  grows with the paths and kernels prune differently (see "What the first ci.yml run settled"). Needs a conservative rule so it does not
+  fire on every loop. A 7.x job in Live kernels would let this reproduce locally.
 - **Surface completeness (decision 10).** The compiler reaches only part of what the kernel defines today.
   In the order I would close the gaps:
   - **Helpers:** 191 of 211 have no `Bpf.*` stub. Stack-buffer helpers first (`get_current_comm`, `csum_diff`,
