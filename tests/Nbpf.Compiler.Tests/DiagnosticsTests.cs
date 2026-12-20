@@ -158,6 +158,8 @@ public partial class DiagnosticsTests
         {
             DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal,
             DiagnosticCodes.BackendLimit, DiagnosticCodes.UnknownHelper,
+            // An assembly built without optimizations has no line to mark: BuildIntegrationTests builds a real Debug one.
+            DiagnosticCodes.UnoptimizedAssembly,
         };
 
         // The NBPF7xxx codes are the kernel's refusals translated (M12): VerifierDiagnosticsTests provokes them.

@@ -230,6 +230,65 @@ public sealed class BuildIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void A_build_that_is_not_optimized_stops_before_the_C_sharp_compiler_runs()
+    {
+        WriteProject(Counter);
+
+        var (exit, output) = Build("-p:Optimize=false");
+
+        Assert.NotEqual(0, exit);
+        Assert.Contains("error NBPFBUILD4: BPF programs are compiled only from optimized IL", output);
+        Assert.False(File.Exists(Path.Combine(_directory, "bin", "Debug", "net10.0", "Sample.dll")), "the C# compiler should not have run");
+        Assert.False(File.Exists(ObjectPath));
+
+        // The same project, optimized, builds: the guard is about the build, not the project.
+        Assert.Equal(0, Build("-p:Optimize=true").Exit);
+    }
+
+    [Fact]
+    public void The_compiler_itself_refuses_an_assembly_that_was_not_built_optimized()
+    {
+        // Built with the target off, so MSBuild's guard is out of the way and the assembly is a real Debug one.
+        WriteProject(Counter);
+        var (built, buildOutput) = Build("-p:Optimize=false", "-p:NbpfEnabled=false");
+        Assert.True(built == 0, buildOutput);
+        var assembly = Path.Combine(_directory, "bin", "Debug", "net10.0", "Sample.dll");
+        Assert.False(ReadAssembly(assembly).IsOptimized);
+
+        foreach (var command in new[] { "ir", "asm", "obj", "verify" })
+        {
+            var error = new StringWriter();
+            string[] args = command == "obj" ? [command, assembly, "--out", Path.Combine(_directory, "out")] : [command, assembly];
+            var exit = Cli.Run(args, new StringWriter(), error);
+
+            Assert.True(exit is 1 or 2, $"{command} exited {exit}");
+            if (command != "verify" || OperatingSystem.IsLinux())
+                Assert.Contains("error NBPF3005: 'Sample' was built without optimizations", error.ToString());
+        }
+
+        Assert.False(Directory.Exists(Path.Combine(_directory, "out")), "nothing is written for a Debug assembly");
+    }
+
+    [Fact]
+    public void An_editors_background_build_is_not_held_to_it_and_makes_no_objects()
+    {
+        WriteProject(Counter);
+
+        // Design-time builds are what an IDE runs in Debug to feed its analyzers and completion.
+        var (exit, output) = Build("-p:Optimize=false", "-p:DesignTimeBuild=true");
+
+        Assert.DoesNotContain("NBPFBUILD4", output);
+        Assert.False(File.Exists(ObjectPath), "a background build should not write BPF objects");
+        _ = exit; // whatever the build itself does with a design-time build is the SDK's business
+    }
+
+    private static Nbpf.Compiler.IL.LoadedAssembly ReadAssembly(string path)
+    {
+        var set = new Nbpf.Compiler.IL.AssemblySet();
+        return set.Open(path);
+    }
+
+    [Fact]
     public void The_target_can_be_turned_off_and_a_missing_compiler_is_an_error_that_says_so()
     {
         WriteProject(Counter);

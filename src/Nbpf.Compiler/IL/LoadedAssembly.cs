@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 
@@ -33,6 +34,33 @@ public sealed class LoadedAssembly : IDisposable
     public string Path { get; }
 
     public MetadataReader Metadata { get; }
+
+    /// <summary>The attributes on the assembly itself.</summary>
+    public ImmutableArray<ClrAttribute> CustomAttributes =>
+        _attributes ??= ClrAttribute.Read(this, Metadata.GetAssemblyDefinition().GetCustomAttributes());
+
+    private ImmutableArray<ClrAttribute>? _attributes;
+
+    /// <summary>
+    /// False when the assembly was built without optimizations (a Debug build). Roslyn marks such an assembly with
+    /// <c>DebuggableAttribute</c> with <c>DisableOptimizations</c> (0x100), or the older two-bool form whose second
+    /// argument says the JIT optimizer is disabled. An assembly with no such attribute is optimized.
+    /// </summary>
+    public bool IsOptimized
+    {
+        get
+        {
+            foreach (var attribute in CustomAttributes.Where(a => a.TypeName == "System.Diagnostics.DebuggableAttribute"))
+            {
+                if (attribute.FixedArguments is [{ Value: int modes }])
+                    return (modes & 0x100) == 0;
+                if (attribute.FixedArguments is [_, { Value: bool jitOptimizerDisabled }])
+                    return !jitOptimizerDisabled;
+            }
+
+            return true;
+        }
+    }
 
     /// <summary>The portable PDB's metadata, or null when the assembly has no PDB we could find.</summary>
     public MetadataReader? Pdb { get; }

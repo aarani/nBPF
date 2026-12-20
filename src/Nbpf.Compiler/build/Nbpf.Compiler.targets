@@ -26,10 +26,23 @@
   -->
 
   <PropertyGroup>
+    <!-- An editor's background build is not a build of the program: nothing here runs for it. -->
+    <NbpfEnabled Condition="'$(DesignTimeBuild)' == 'true'">false</NbpfEnabled>
     <NbpfEnabled Condition="'$(NbpfEnabled)' == ''">true</NbpfEnabled>
     <NbpfCheckLoopBounds Condition="'$(NbpfCheckLoopBounds)' == ''">true</NbpfCheckLoopBounds>
     <NbpfVerify Condition="'$(NbpfVerify)' == ''">false</NbpfVerify>
   </PropertyGroup>
+
+  <!-- Only optimized IL is compiled to BPF: a Debug build keeps temporaries and branches that hide the patterns the compiler relies
+       on, and gives errors that are not real. So a project that uses this target and is not built optimized (a Release build, or
+       Optimize set to true) stops here, before the C# compiler has run, and not only later when the compiler reads the assembly.
+       There is no switch for it other than NbpfEnabled, which turns the whole target off. An editor's background build (a design-time
+       build, which an IDE runs in Debug to feed its analyzers and completion) is not a build of the program and is let through. -->
+  <Target Name="NbpfRequireOptimizedBuild" BeforeTargets="CoreCompile"
+          Condition="'$(NbpfEnabled)' == 'true' And '$(Optimize)' != 'true' And '$(DesignTimeBuild)' != 'true'">
+    <Error Code="NBPFBUILD4" File="$(MSBuildProjectFile)"
+           Text="BPF programs are compiled only from optimized IL, and this is a $(Configuration) build with Optimize=$(Optimize). Build with -c Release (or set Optimize to true): Debug IL gives errors that are not real." />
+  </Target>
 
   <!-- Everything that depends on the build's own properties is worked out here, when they are final. -->
   <Target Name="_NbpfPrepare" Condition="'$(NbpfEnabled)' == 'true'">
