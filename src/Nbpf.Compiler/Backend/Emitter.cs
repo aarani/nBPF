@@ -65,8 +65,8 @@ internal static class Emitter
                     continue;
                 }
 
-                if (inst.RelocKind == RelocKind.Call)
-                    relocations.Add(new Relocation(slot, RelocKind.Call, inst.RelocTarget!));
+                if (inst.RelocKind is RelocKind.Call or RelocKind.CoreFieldOffset)
+                    relocations.Add(new Relocation(slot, inst.RelocKind.Value, inst.RelocTarget!));
 
                 var srcReg = inst.Src == MFunction.NoReg ? (byte)0 : (byte)inst.Src;
                 instructions[slot] = new BpfInsn(inst.Opcode, inst.Dst == MFunction.NoReg ? Reg.R0 : (Reg)inst.Dst, (Reg)srcReg, checked((short)offset), inst.Imm);

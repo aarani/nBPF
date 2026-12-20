@@ -155,21 +155,29 @@ public static class RestrictionChecker
 
         private void CheckProgramSignature(ClrMethod method, ProgramInfo program)
         {
-            if (program.Kind != ProgramKind.Xdp)
+            if (program.Kind is not (ProgramKind.Xdp or ProgramKind.Tracepoint))
             {
                 Report(method, -1, DiagnosticCodes.UnsupportedProgramType,
-                    $"{program.Kind} programs are not supported yet: the compiler has no context type for them (milestones M7 and M10). Only [Xdp] programs compile today.");
+                    $"{program.Kind} programs are not supported yet: the compiler has no context type for them (milestone M10). [Xdp] and [Tracepoint] programs compile today.");
                 return;
             }
 
             var parameters = method.Signature.Parameters;
-            if (parameters.Length != 1 || parameters[0] is not NamedSig { FullName: "Nbpf.Kernel.XdpContext" })
+            var (attribute, context) = program.Kind == ProgramKind.Xdp ? ("[Xdp]", "XdpContext") : ("[Tracepoint]", "TracepointContext");
+            if (parameters.Length != 1 || parameters[0] is not NamedSig named || named.FullName != $"Nbpf.Kernel.{context}")
             {
                 Report(method, -1, DiagnosticCodes.Signature,
-                    $"an [Xdp] program takes exactly one parameter, an XdpContext; '{method.Name}' takes ({string.Join(", ", parameters)}).");
+                    $"a {attribute} program takes exactly one parameter, a {context}; '{method.Name}' takes ({string.Join(", ", parameters)}).");
             }
 
             var returns = method.Signature.ReturnType;
+            if (program.Kind == ProgramKind.Tracepoint)
+            {
+                if (returns is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 })
+                    Report(method, -1, DiagnosticCodes.Signature, $"a [Tracepoint] program returns an int (its return value is ignored); '{method.Name}' returns '{returns}'.");
+                return;
+            }
+
             if (returns is not (NamedSig { FullName: "Nbpf.Kernel.XdpAction" } or PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 }))
             {
                 Report(method, -1, DiagnosticCodes.Signature,

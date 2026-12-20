@@ -20,6 +20,7 @@ internal static class KernelSurface
         "Nbpf.Kernel.Packet::Has",
         "Nbpf.Kernel.Packet::RefAt",
         "Nbpf.Kernel.MapValue`1::get_IsNull",
+        "Nbpf.Kernel.KPtr`1::get_IsNull",
         "Nbpf.Kernel.MapValue`1::get_Value",
         "Nbpf.Kernel.ArrayMap`2::Lookup",
         "Nbpf.Kernel.ArrayMap`2::Update",

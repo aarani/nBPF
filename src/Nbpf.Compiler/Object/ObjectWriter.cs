@@ -123,7 +123,7 @@ public static class ObjectWriter
             foreach (var function in functions)
             {
                 var (_, baseOffset) = placed[function];
-                foreach (var relocation in function.Relocations)
+                foreach (var relocation in function.Relocations.Where(r => r.Kind != RelocKind.CoreFieldOffset))
                 {
                     var (symbol, type) = relocation.Target switch
                     {
@@ -149,7 +149,8 @@ public static class ObjectWriter
         {
             DescribeMaps(btf, types, obj);
             DescribeGlobals(btf, types, placedGlobals);
-            DescribeFunctions(btf, ext, types, codeSections, sources);
+            var kernelStructs = DescribeKernelStructs(btf, codeSections);
+            DescribeFunctions(btf, ext, types, codeSections, sources, kernelStructs);
         }
         catch (NotSupportedException e)
         {
@@ -232,17 +233,64 @@ public static class ObjectWriter
         }
     }
 
+    /// <summary>
+    /// The kernel structures the program reads, as CO-RE local types: each a struct of only the members touched, each at the
+    /// offset the generated accessor names (the pinned kernel's, which the loader's relocation replaces). A relocation's access
+    /// string is the index of its member in that struct, so the order is by offset and the same for every function.
+    /// </summary>
+    private static Dictionary<string, (int TypeId, Dictionary<string, int> MemberIndex)> DescribeKernelStructs(
+        BtfBuilder btf, List<(ElfSection Section, List<CompiledFunction> Functions)> codeSections)
+    {
+        var reads = codeSections.SelectMany(s => s.Functions)
+            .SelectMany(f => f.Relocations)
+            .Where(r => r.Kind == RelocKind.CoreFieldOffset)
+            .Select(r => (KernelFieldRead)r.Target)
+            .GroupBy(r => r.Field.Struct);
+        var result = new Dictionary<string, (int, Dictionary<string, int>)>();
+        foreach (var group in reads)
+        {
+            var members = group.GroupBy(r => r.Field.Member).Select(g => g.First()).OrderBy(r => r.Field.Offset).ToList();
+            var specs = members.Select(r => new BtfMemberSpec(r.Field.Member, KernelScalar(btf, r.Size, r.Signed), r.Field.Offset * 8)).ToList();
+            var size = members.Max(r => r.Field.Offset + r.Size);
+            var id = btf.Struct(group.Key, size, specs);
+            result[group.Key] = (id, members.Select((r, i) => (r.Field.Member, i)).ToDictionary(p => p.Member, p => p.i));
+        }
+
+        return result;
+    }
+
+    private static int KernelScalar(BtfBuilder btf, int size, bool signed) => (size, signed) switch
+    {
+        (1, true) => btf.Int("char", 1, true),
+        (1, false) => btf.Int("unsigned char", 1, false),
+        (2, true) => btf.Int("short", 2, true),
+        (2, false) => btf.Int("unsigned short", 2, false),
+        (4, true) => btf.Int("int", 4, true),
+        (4, false) => btf.Int("unsigned int", 4, false),
+        (_, true) => btf.Int("long long", 8, true),
+        _ => btf.Int("unsigned long long", 8, false),
+    };
+
     private static void DescribeFunctions(
         BtfBuilder btf, BtfExtBuilder ext, BtfTypes types,
-        List<(ElfSection Section, List<CompiledFunction> Functions)> codeSections, SourceText sources)
+        List<(ElfSection Section, List<CompiledFunction> Functions)> codeSections, SourceText sources,
+        Dictionary<string, (int TypeId, Dictionary<string, int> MemberIndex)> kernelStructs)
     {
         foreach (var (section, functions) in codeSections)
         {
             var funcInfo = new List<(uint, int)>();
             var lineInfo = new List<(uint, string, string, int, int)>();
+            var coreInfo = new List<(uint, int, string, uint)>();
             uint offset = 0;
             foreach (var function in functions)
             {
+                foreach (var relocation in function.Relocations.Where(r => r.Kind == RelocKind.CoreFieldOffset))
+                {
+                    var read = (KernelFieldRead)relocation.Target;
+                    var (typeId, index) = kernelStructs[read.Field.Struct];
+                    coreInfo.Add((offset + (uint)relocation.Index * 8, typeId, $"0:{index[read.Field.Member]}", 0)); // BPF_CORE_FIELD_BYTE_OFFSET
+                }
+
                 var method = function.Source.Method;
                 var parameters = method.Signature.Parameters
                     .Select((p, i) => (method.ParameterNames[i], ParameterType(btf, types, p)))
@@ -269,13 +317,16 @@ public static class ObjectWriter
 
             ext.AddFunctions(section.Name, funcInfo);
             ext.AddLines(section.Name, lineInfo);
+            ext.AddCoreRelocations(section.Name, coreInfo);
         }
     }
 
     private static int ParameterType(BtfBuilder btf, BtfTypes types, TypeSig parameter) =>
         parameter is NamedSig { FullName: "Nbpf.Kernel.XdpContext" }
             ? btf.Pointer(types.XdpMd())
-            : Try(types, parameter) ?? btf.Int("unsigned long long", 8, false); // a Packet is two registers: described as one 64-bit word
+            : parameter is NamedSig { FullName: "Nbpf.Kernel.TracepointContext" }
+                ? btf.Pointer(0) // void *, as clang writes a tracepoint program's context
+                : Try(types, parameter) ?? btf.Int("unsigned long long", 8, false); // a Packet is two registers: described as one 64-bit word
 
     private static int? Try(BtfTypes types, TypeSig type)
     {

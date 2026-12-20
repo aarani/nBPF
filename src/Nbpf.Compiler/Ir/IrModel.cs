@@ -81,6 +81,13 @@ public enum Op
     /// <summary>The address <c>MapValue.Value</c> refers to; legal only on a non-null pointer.</summary>
     MapValueRef,
 
+    /// <summary>
+    /// The address of a field of a kernel structure: the operand plus <see cref="IrInst.Imm"/>, which a CO-RE
+    /// relocation (<see cref="IrInst.Aux"/>, a <c>KernelFieldRead</c>) corrects at load time. Never dereferenced
+    /// by a plain load: it is the source of a <c>bpf_probe_read_kernel</c>.
+    /// </summary>
+    KernelFieldAddr,
+
     /// <summary>Operands: (ptr, value). Result is void, or the old value when <see cref="IrInst.Imm"/> is 1.</summary>
     AtomicAdd,
     CallHelper,
