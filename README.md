@@ -23,7 +23,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Load a clang-built `.bpf.o`, with maps, global data and CO-RE | Works, tested on Linux 5.4 to 7.0 |
 | Maps, ring buffers, `BPF_PROG_TEST_RUN` | Works |
 | Attach: XDP, tc, cgroup hooks, tracepoints, kprobes, uprobes, fentry/fexit | Works; [STATUS.md](STATUS.md) lists exactly which |
-| Write programs in C# | **Experimental.** XDP programs, and tracepoint programs that read a few kernel fields; kernel 5.15 or newer; packages are built locally, not published yet |
+| Write programs in C# | **Experimental.** XDP programs, and tracepoint programs that read a few kernel fields; kernel 5.15 or newer; packages are built locally, none is published to nuget.org yet |
 | C# programs reading kernel structs (tracing, CO-RE) | Started: `task_struct` fields (generated), read with a CO-RE relocation and followed through pointers. Other kernel types are not generated yet |
 | Typed, generated access to maps and programs from host code | Planned |
 
@@ -61,7 +61,7 @@ the verifier sees them. A program the verifier refuses throws `BpfVerifierExcept
 
 ## Packages
 
-Nothing is on nuget.org yet. `eng/pack.sh` makes every package into `artifacts/packages/`, a folder you can use as a NuGet source. Two meta packages split them by where the code runs:
+No release is on nuget.org yet (the first one is made by pushing a `v*` tag, see [STATUS.md](STATUS.md)). Until then `eng/pack.sh` makes every package into `artifacts/packages/`, a folder you can use as a NuGet source. Two meta packages split them by where the code runs:
 
 | Meta package | Code that runs | Brings |
 |---|---|---|
