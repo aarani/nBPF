@@ -38,6 +38,25 @@ jobs:
           dotnet test tests/Nbpf.Elf.Tests -c Release --no-build
           dotnet test tests/Nbpf.Compiler.Tests -c Release --no-build
 
+  # The NuGet packages, made and used: eng/pack.sh makes every package into a local feed, and eng/pack-smoke.sh builds a program that references only the two
+  # meta packages, restored from that feed alone into an empty package cache. Nothing is published.
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Make the packages
+        run: eng/pack.sh Release
+      - name: Build a program from them
+        run: eng/pack-smoke.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages
+          path: artifacts/packages/*.nupkg
+          retention-days: 14
+
   # The real test run. bpf(2) needs CAP_BPF/CAP_SYS_ADMIN, so this goes through
   # the same privileged-container script used for local development; the
   # container shares the runner's kernel (7.0 on ubuntu-latest, 26.04), which is

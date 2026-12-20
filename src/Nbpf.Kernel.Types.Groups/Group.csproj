@@ -18,6 +18,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Nbpf.Kernel</RootNamespace>
     <AssemblyName>Nbpf.Kernel.Types.$(Group)</AssemblyName>
+    <Description>The field accessors of the kernel structures in the $(Group) group (see eng/vmlinux/groups.txt for which), for Nbpf.Kernel programs. Generated from the Linux kernel BTF.</Description>
     <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</RepoRoot>
     <!-- Under the intermediate directory, which the script keeps outside the project (see it): next to the project the default globbing would compile it. -->
     <GroupSource>$(BaseIntermediateOutputPath)Vmlinux.$(Group).g.cs</GroupSource>

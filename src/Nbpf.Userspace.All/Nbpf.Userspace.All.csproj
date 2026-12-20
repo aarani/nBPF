@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The userspace side in one reference: everything for loading BPF programs and talking to them from a .NET program, the code that runs in userspace.
+    The loader and the parsers it is built on. Not a library: the package has no files, only dependencies.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Description>Everything for loading and running BPF programs from a .NET program (code that runs in userspace): Nbpf.Core, and the Nbpf.Btf and Nbpf.Elf parsers it uses.</Description>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Nbpf.Core/Nbpf.Core.csproj" />
+    <ProjectReference Include="../Nbpf.Btf/Nbpf.Btf.csproj" />
+    <ProjectReference Include="../Nbpf.Elf/Nbpf.Elf.csproj" />
+  </ItemGroup>
+</Project>

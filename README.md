@@ -23,7 +23,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Load a clang-built `.bpf.o`, with maps, global data and CO-RE | Works, tested on Linux 5.4 to 7.0 |
 | Maps, ring buffers, `BPF_PROG_TEST_RUN` | Works |
 | Attach: XDP, tc, cgroup hooks, tracepoints, kprobes, uprobes, fentry/fexit | Works; [STATUS.md](STATUS.md) lists exactly which |
-| Write programs in C# | **Experimental.** XDP programs, and tracepoint programs that read a few kernel fields; kernel 5.15 or newer, no NuGet package yet |
+| Write programs in C# | **Experimental.** XDP programs, and tracepoint programs that read a few kernel fields; kernel 5.15 or newer; packages are built locally, not published yet |
 | C# programs reading kernel structs (tracing, CO-RE) | Started: `task_struct` fields (generated), read with a CO-RE relocation and followed through pointers. Other kernel types are not generated yet |
 | Typed, generated access to maps and programs from host code | Planned |
 
@@ -59,16 +59,28 @@ Console.WriteLine($"dropped {drops[0u]} packets");
 `BpfObject.Load` takes an optional `BpfLoadOptions`, for example to set `static readonly` constants (`.rodata`) before
 the verifier sees them. A program the verifier refuses throws `BpfVerifierException` with the kernel's log.
 
-## Quick start: write the program in C#
+## Packages
 
-There is no NuGet package yet, so a program project refers to this repository by path.
+Nothing is on nuget.org yet. `eng/pack.sh` makes every package into `artifacts/packages/`, a folder you can use as a NuGet source. Two meta packages split them by where the code runs:
+
+| Meta package | Code that runs | Brings |
+|---|---|---|
+| `Nbpf.Kernel.All` | in the kernel (BPF programs written in C#) | `Nbpf.Kernel` (the authoring surface), `Nbpf.Compiler` (the build tool, which compiles on `dotnet build`), `Nbpf.Kernel.Types` and every `Nbpf.Kernel.Types.*` package (the kernel's structures: `.Net`, `.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, `.Virt`, `.Arch`, `.Misc`) |
+| `Nbpf.Userspace.All` | in your program (loading and talking to BPF programs) | `Nbpf.Core` (the loader), `Nbpf.Btf`, `Nbpf.Elf` |
+
+Reference the individual packages instead to take only what you use: a program that reads no kernel structures needs `Nbpf.Kernel` and `Nbpf.Compiler`, and one that reads `task_struct` fields needs `Nbpf.Kernel.Types` as well.
+
+## Quick start: write the program in C#
 
 ```bash
 git clone https://github.com/aarani/nBPF.git
-dotnet build nBPF/src/Nbpf.Compiler -c Release
+nBPF/eng/pack.sh                                   # the packages, in nBPF/artifacts/packages
+dotnet new classlib -n XdpDrop && cd XdpDrop
+dotnet nuget add source "$PWD/../nBPF/artifacts/packages" --name nbpf-local
+dotnet add package Nbpf.Kernel.All --version 0.1.0-preview.1
 ```
 
-`XdpDrop.csproj`:
+`XdpDrop.csproj`, once the package is added (and the default `Class1.cs` deleted):
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -76,14 +88,10 @@ dotnet build nBPF/src/Nbpf.Compiler -c Release
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <NoWarn>CS0649;CS8618</NoWarn> <!-- a map field has no initializer by design -->
-    <NbpfRoot>/path/to/nBPF</NbpfRoot>
-    <NbpfCompilerPath>$(NbpfRoot)/src/Nbpf.Compiler/bin/Release/net10.0/Nbpf.Compiler.dll</NbpfCompilerPath>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(NbpfRoot)/src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
-    <!-- only for a program that reads kernel structures: <ProjectReference Include="$(NbpfRoot)/src/Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" /> -->
+    <PackageReference Include="Nbpf.Kernel.All" Version="0.1.0-preview.1" />
   </ItemGroup>
-  <Import Project="$(NbpfRoot)/src/Nbpf.Compiler/bin/Release/net10.0/build/Nbpf.Compiler.targets" />
 </Project>
 ```
 

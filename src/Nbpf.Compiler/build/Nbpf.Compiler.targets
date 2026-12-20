@@ -12,7 +12,7 @@
 
     Properties (all optional):
       NbpfEnabled            true     set to false to skip the target
-      NbpfCompilerPath       -        the compiler's Nbpf.Compiler.dll; found next to this file, or in ../tools, when shipped
+      NbpfCompilerPath       -        the compiler's Nbpf.Compiler.dll; found in the package (build/tools), next to this file, or in ../tools
       NbpfObjectDirectory    $(OutDir) where the objects are written
       NbpfTargetKernel       5.15     the oldest kernel the objects must load on (the compiler's target-kernel option)
       NbpfCheckLoopBounds    true     set to false for the compiler's no-loop-check option
@@ -49,6 +49,8 @@
   <Target Name="_NbpfPrepare" Condition="'$(NbpfEnabled)' == 'true'">
     <PropertyGroup>
       <NbpfCompilerPath Condition="'$(NbpfCompilerPath)' == '' And Exists('$(MSBuildThisFileDirectory)../Nbpf.Compiler.dll')">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'Nbpf.Compiler.dll'))</NbpfCompilerPath>
+      <!-- In the package: build/tools/ (this file is in build/ or buildTransitive/). -->
+      <NbpfCompilerPath Condition="'$(NbpfCompilerPath)' == '' And Exists('$(MSBuildThisFileDirectory)../build/tools/Nbpf.Compiler.dll')">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'build', 'tools', 'Nbpf.Compiler.dll'))</NbpfCompilerPath>
       <NbpfCompilerPath Condition="'$(NbpfCompilerPath)' == '' And Exists('$(MSBuildThisFileDirectory)../tools/Nbpf.Compiler.dll')">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'tools', 'Nbpf.Compiler.dll'))</NbpfCompilerPath>
       <NbpfObjectDirectory Condition="'$(NbpfObjectDirectory)' == ''">$(TargetDir)</NbpfObjectDirectory>
       <_NbpfDotnet>$(DOTNET_HOST_PATH)</_NbpfDotnet>
@@ -65,8 +67,19 @@
            Code="NBPFBUILD1" File="$(MSBuildProjectFile)"
            Text="Nbpf.Compiler.dll was not found. Set NbpfCompilerPath to the built compiler (src/Nbpf.Compiler/bin/&lt;Configuration&gt;/net10.0/Nbpf.Compiler.dll), or NbpfEnabled to false." />
 
+    <!-- Where the program's Nbpf assemblies are: Nbpf.Kernel and the kernel types packages, which the compiler reads for the bodies of what a program calls. In a
+         project that references them as packages they are in the package cache, and a library does not copy them next to its own assembly, so the compiler is told. -->
+    <ItemGroup>
+      <_NbpfReference Include="@(ReferencePath)" Condition="$([System.String]::new('%(Filename)').StartsWith('Nbpf.'))" />
+      <_NbpfReferenceDirectory Include="@(_NbpfReference->'%(RootDir)%(Directory)')" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_NbpfRefs>@(_NbpfReferenceDirectory->Distinct()->'--ref &quot;%(Identity)&quot;', ' ')</_NbpfRefs>
+    </PropertyGroup>
+
     <!-- What the compiler reads: the assembly, and the pdb it takes its source lines from when there is one (a missing input would make the target run every time). -->
     <ItemGroup>
+      <_NbpfInput Include="@(_NbpfReference)" />
       <_NbpfInput Include="$(TargetPath)" />
       <_NbpfInput Include="$(TargetDir)$(TargetName).pdb" Condition="Exists('$(TargetDir)$(TargetName).pdb')" />
     </ItemGroup>
@@ -93,7 +106,7 @@
           Inputs="@(_NbpfInput);$(NbpfCompilerPath);$(_NbpfOptionsFile)"
           Outputs="$(_NbpfStamp)">
     <!-- A failure is the compiler's own diagnostics, already in MSBuild's format on its output; Exec reports them as errors, and adds its own line that the command failed. -->
-    <Exec Command="&quot;$(_NbpfDotnet)&quot; &quot;$(NbpfCompilerPath)&quot; obj &quot;$(TargetPath)&quot; --out &quot;$(NbpfObjectDirectory)&quot; --list &quot;$(_NbpfManifest)&quot; $(_NbpfOptions)" />
+    <Exec Command="&quot;$(_NbpfDotnet)&quot; &quot;$(NbpfCompilerPath)&quot; obj &quot;$(TargetPath)&quot; --out &quot;$(NbpfObjectDirectory)&quot; --list &quot;$(_NbpfManifest)&quot; $(_NbpfRefs) $(_NbpfOptions)" />
     <Touch Files="$(_NbpfStamp)" AlwaysCreate="true" />
   </Target>
 

@@ -60,6 +60,8 @@ src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, type
                       helper stubs, XDP context, packet cursor, header types (net10.0)
 src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinned BTF by eng/gen-vmlinux.cs): every structure's marker type and the
                       curated accessors, its own assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
+src/Nbpf.Kernel.All/    Meta package, the kernel side: Nbpf.Kernel, Nbpf.Compiler and every kernel types package (dependencies only)
+src/Nbpf.Userspace.All/ Meta package, the userspace side: Nbpf.Core, Nbpf.Btf, Nbpf.Elf (dependencies only)
 src/Nbpf.Kernel.Types.Groups/  The same generator's other accessors, one package per group named for what is in it (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...),
                       generated at build time by eng/build-kernel-types.sh; the map from structure names to groups is eng/vmlinux/groups.txt
 src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR front end (Frontend/, Ir/, Analysis/),
@@ -81,6 +83,8 @@ eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
 eng/fetch-uapi.sh      Downloads the kernel's bpf.h at every release (the helper table's input)
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
 eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
+eng/pack.sh            Makes every NuGet package into artifacts/packages (a local feed; nothing is published)
+eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone
 eng/build-kernel-types.sh  Builds the group packages (Nbpf.Kernel.Types.Net, ...) from it
 eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF (Ubuntu's kernel package, verified by apt and a pinned hash) to eng/vmlinux/
 eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
@@ -736,7 +740,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   chooses its kernel). `NbpfTargetKernel`, `NbpfCheckLoopBounds` and `NbpfEnabled` set the other options. **Only
   optimized (Release) builds are compiled**: a Debug build stops before the C# compiler runs (`NBPFBUILD4`), and the compiler
   refuses a Debug assembly itself (`NBPF3005`), because Debug IL hides patterns the compiler relies on and gave false errors in
-  a test. There is no NuGet package yet; it comes after M10.
+  a test. **Packaging** (built, not published): `eng/pack.sh` makes the packages and `eng/pack-smoke.sh` builds a program from them (see below).
 
   **M10 tracer bullet** (in progress): a `[Tracepoint]` program can read kernel fields through a `KPtr<T>`
   (`Vmlinux.CurrentTask().Pid`), compiled to `bpf_probe_read_kernel` with a CO-RE relocation the loader resolves. Only
