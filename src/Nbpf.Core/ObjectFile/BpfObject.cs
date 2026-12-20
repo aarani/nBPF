@@ -50,8 +50,13 @@ public sealed class BpfObject : IDisposable
         var programs = new Dictionary<string, BpfProgram>();
         try
         {
+            var unplaced = new HashSet<string>(options?.Constants?.Keys ?? []);
             foreach (var spec in BpfMapPlanner.Plan(elf, btf))
-                maps.Add(spec.Name, CreateMap(spec));
+                maps.Add(spec.Name, CreateMap(spec.Name == ".rodata" ? WithConstants(spec, btf, options?.Constants, unplaced) : spec));
+
+            if (unplaced.Count > 0)
+                throw new ArgumentException(
+                    $"The object has no read-only global named {string.Join(", ", unplaced.Order().Select(n => $"'{n}'"))} (BpfLoadOptions.Constants).");
 
             var mapFds = maps.ToDictionary(m => m.Key, m => m.Value.Handle.Fd);
             string license = License(elf);
@@ -106,6 +111,33 @@ public sealed class BpfObject : IDisposable
 
         var target = options?.TargetBtf ?? kernelBtf.Value;
         CoreRelocator.Apply(elf, btf, extInfo, target, new CoreReloResolver());
+    }
+
+    /// <summary>The <c>.rodata</c> spec with the host's values written over what the object was compiled with.</summary>
+    private static BpfMapSpec WithConstants(BpfMapSpec spec, IBtfTypeGraph? btf, IReadOnlyDictionary<string, long>? constants, HashSet<string> unplaced)
+    {
+        if (constants is not { Count: > 0 } || spec.InitialValue is null || btf?.Find(".rodata", BtfKind.Datasec) is not IBtfDatasec datasec)
+            return spec;
+
+        var bytes = (byte[])spec.InitialValue.Clone();
+        foreach (var variable in datasec.Variables)
+        {
+            if (!constants.TryGetValue(variable.Variable.Name, out var value))
+                continue;
+
+            var size = (int)variable.Size;
+            if (size is not (1 or 2 or 4 or 8))
+                throw new ArgumentException($"'{variable.Variable.Name}' is {size} bytes; only 1, 2, 4 and 8 byte integers can be set.");
+            if (size < 8 && (value < -(1L << (size * 8 - 1)) || value >= (1L << (size * 8))))
+                throw new ArgumentException($"{value} does not fit '{variable.Variable.Name}', which is {size} byte(s).");
+
+            var little = new byte[8];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(little, value);
+            little.AsSpan(0, size).CopyTo(bytes.AsSpan((int)variable.Offset, size));
+            unplaced.Remove(variable.Variable.Name);
+        }
+
+        return spec with { InitialValue = bytes };
     }
 
     private static BpfObjectMap CreateMap(in BpfMapSpec spec)

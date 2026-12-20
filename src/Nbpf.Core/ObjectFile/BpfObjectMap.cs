@@ -47,4 +47,16 @@ public sealed class BpfObjectMap
 
         return new BpfMap<TKey, TValue>(Handle, Type, MaxEntries);
     }
+
+    /// <summary>
+    /// The consumer of this ring buffer map, for the events the object's programs write into it. It shares this
+    /// map's fd, so it must not outlive the owning <see cref="BpfObject"/>; disposing it only releases its own
+    /// mappings.
+    /// </summary>
+    public BpfRingBuf<TEvent> AsRingBuf<TEvent>() where TEvent : unmanaged
+    {
+        if (Type != BpfMapType.RingBuf)
+            throw new InvalidOperationException($"Map '{Name}' is a {Type} map, not a ring buffer.");
+        return BpfRingBuf<TEvent>.Wrap(Handle, MaxEntries);
+    }
 }

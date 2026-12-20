@@ -86,6 +86,9 @@ internal sealed partial class Selector
             case Op.MapLookup:
                 SelectMapCall(inst, helper: 1, withValue: false);
                 break;
+            case Op.RingbufReserve:
+                SelectRingbufReserve(inst);
+                break;
             case Op.MapUpdate:
                 SelectMapCall(inst, helper: 2, withValue: true);
                 break;
@@ -591,6 +594,18 @@ internal sealed partial class Selector
         Add(call);
         if (inst.Shape != IrShape.Void)
             Mov(Reg(inst), 0, false);
+    }
+
+    private void SelectRingbufReserve(IrInst inst)
+    {
+        // bpf_ringbuf_reserve(ringbuf, size, flags): the pointer, or null when the buffer is full, comes back in R0.
+        var map = (MapInfo)(inst.Operands[0].Aux ?? inst.Aux)!;
+        var call = new MInst { Kind = MKind.Call, HelperId = HelperTable.FindByKernelName("bpf_ringbuf_reserve")!.Id };
+        call.Args.Add(ArgSource.Map(map));
+        call.Args.Add(ArgSource.Constant(inst.Imm));
+        call.Args.Add(ArgSource.Constant(0));
+        Add(call);
+        Mov(Reg(inst), 0, false);
     }
 
     private void SelectHelperCall(IrInst inst)

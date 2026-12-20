@@ -20,7 +20,7 @@ internal static class HelperChecker
             var kind = program.Program!.Kind;
             foreach (var call in CallsReachableFrom(program))
             {
-                var info = HelperTable.FindByKernelName((string)call.Aux!);
+                var info = HelperTable.FindByKernelName(call.Op == Op.RingbufReserve ? "bpf_ringbuf_reserve" : (string)call.Aux!);
                 if (info is null)
                     continue; // the selector reports a name that is not in the table
 
@@ -60,7 +60,7 @@ internal static class HelperChecker
                 continue;
             foreach (var inst in function.Instructions)
             {
-                if (inst.Op == Op.CallHelper)
+                if (inst.Op is Op.CallHelper or Op.RingbufReserve)
                     yield return inst;
                 else if (inst.Op == Op.Call && inst.Aux is IrFunction callee)
                     pending.Push(callee);

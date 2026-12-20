@@ -160,6 +160,33 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
+            case "Nbpf.Kernel.RingBuffer::Output":
+            {
+                // bpf_ringbuf_output(ringbuf, data, size, flags): the value is copied from the stack.
+                var map = PopLike(args[0]);
+                var call = Emit(Op.CallHelper, IrShape.Void, map, PopLike(args[1]), Const(IrShape.I32, SizeOfGeneric(method)), Const(IrShape.I32, 0));
+                call.Aux = "bpf_ringbuf_output";
+                return true;
+            }
+
+            case "Nbpf.Kernel.RingBuffer::Reserve":
+            {
+                var map = PopLike(args[0]);
+                var reserve = Emit(Op.RingbufReserve, IrShape.Ptr, map);
+                reserve.Aux = map.Aux;
+                reserve.Imm = SizeOfGeneric(method);
+                result = Entry.Of(reserve);
+                return true;
+            }
+
+            case "Nbpf.Kernel.RingBuffer::Submit" or "Nbpf.Kernel.RingBuffer::Discard":
+            {
+                // The record is the pointer Reserve returned (checked for null): bpf_ringbuf_submit(data, flags).
+                var call = Emit(Op.CallHelper, IrShape.Void, PopLike(args[1]), Const(IrShape.I32, 0));
+                call.Aux = method.Name == "Submit" ? "bpf_ringbuf_submit" : "bpf_ringbuf_discard";
+                return true;
+            }
+
             case "Nbpf.Kernel.ProgramArray::TailCall":
             {
                 // bpf_tail_call(ctx, map, index): only returns when it fails, so the code after it is the fallback.

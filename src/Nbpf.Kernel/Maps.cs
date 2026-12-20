@@ -67,3 +67,30 @@ public sealed class ProgramArray
     /// </summary>
     public void TailCall(XdpContext ctx, uint index) => throw KernelOnly.Exception();
 }
+
+/// <summary>
+/// A ring buffer (<c>BPF_MAP_TYPE_RINGBUF</c>, Linux 5.8): events from the program to the host, in order, through
+/// one buffer shared by every CPU. Declared like <see cref="ArrayMap{TKey,TValue}"/>, with its size in bytes (a
+/// power of two, a multiple of the page size) and no initializer: <c>[MaxEntries(1 << 16)] static RingBuffer events;</c>.
+/// The host reads it with <c>BpfObjectMap.AsRingBuf&lt;T&gt;()</c>.
+/// </summary>
+public sealed class RingBuffer
+{
+    private RingBuffer() { }
+
+    /// <summary>Copies <paramref name="value"/> into the buffer as one event (<c>bpf_ringbuf_output</c>). When the buffer is full the event is lost.</summary>
+    public void Output<T>(in T value) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>
+    /// Reserves room for one event in the buffer (<c>bpf_ringbuf_reserve</c>), to be filled in place and then
+    /// <see cref="Submit{T}"/>ted or <see cref="Discard{T}"/>ed, on every path. A full buffer gives a record
+    /// with <see cref="MapValue{T}.IsNull"/> true, which must be checked before it is written.
+    /// </summary>
+    public MapValue<T> Reserve<T>() where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Makes a reserved record visible to the host (<c>bpf_ringbuf_submit</c>).</summary>
+    public void Submit<T>(MapValue<T> record) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Gives a reserved record back without sending it (<c>bpf_ringbuf_discard</c>).</summary>
+    public void Discard<T>(MapValue<T> record) where T : unmanaged => throw KernelOnly.Exception();
+}

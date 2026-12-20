@@ -119,6 +119,7 @@ public static class IrPrinter
             Op.PacketTryRead => $"packet.tryread {Operands()}, size {inst.Imm}  ; {inst.Aux}",
             Op.MapRef => $"mapref {((MapInfo)inst.Aux!).Name}",
             Op.MapLookup => $"map.lookup {Operands()}",
+            Op.RingbufReserve => $"ringbuf.reserve {Operands()}, size {inst.Imm}",
             Op.MapUpdate => $"map.update {Operands()}",
             Op.MapDelete => $"map.delete {Operands()}",
             Op.MapValueRef => $"mapvalue.ref {Operands()}",

@@ -55,7 +55,7 @@ public static class KindAnalysis
                 return PtrKind.Global;
             case Op.PacketRefAt:
                 return PtrKind.Packet;
-            case Op.MapLookup:
+            case Op.MapLookup or Op.RingbufReserve:
                 return PtrKind.MapValueOrNull;
             case Op.MapValueRef:
                 return PtrKind.MapValue;
@@ -127,6 +127,8 @@ public static class KindAnalysis
                 continue;
             if (next.Op == Op.MapLookup)
                 return next.Aux is MapInfo map ? $"the result of {map.Name}.Lookup()" : "the result of a map lookup";
+            if (next.Op == Op.RingbufReserve)
+                return next.Aux is MapInfo ring ? $"the result of {ring.Name}.Reserve()" : "the result of a ring buffer reservation";
             if (next.Op is Op.Phi or Op.Refine)
             {
                 foreach (var operand in next.Operands)

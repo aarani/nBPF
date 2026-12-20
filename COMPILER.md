@@ -7,7 +7,8 @@ accounting) and M4 (the backend: instruction selection, register allocation, fra
 `asm` command) and M5 (the object writer: ELF, BTF and BTF.ext, with the `obj` command) and M6 (loading and running the
 objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: kfuncs and a program-return range check are
 not, and the 5.15 program-type data waits for a CI run; M8 (subprograms and tail calls) is done on 6.8 and 6.18, with
-the 5.15 run waiting for CI; M9 (bounded loops) is done on 6.8 and 6.18, also waiting for the 5.15 run; M10 onward
+the 5.15 run waiting for CI; M9 (bounded loops) is done on 6.8 and 6.18, also waiting for the 5.15 run; M10 (CO-RE) is waiting for the
+kernel-types design, and M11 (events and host-set constants) is done on 6.8 and 6.18, waiting for 5.15; M12 onward
 not started. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
@@ -152,8 +153,9 @@ depends on the open item about P3's types in §14.
   in `src/Nbpf.Kernel`. Attributes: `BpfObject`, `MaxEntries`, `Xdp`, `Tracepoint`,
   `Kprobe`, `Fentry`, `Fexit`; cgroup and TC attributes wait for the fixture that needs
   them. Maps: `ArrayMap<K,V>` and `HashMap<K,V>`, sealed classes whose lookups return
-  `MapValue<V>` (`IsNull`, `ref Value`); and `ProgramArray` (M8), a program array whose
-  `TailCall(ctx, index)` jumps to the program in a slot. Fixtures disable CS0649 and CS8618, since a
+  `MapValue<V>` (`IsNull`, `ref Value`); `ProgramArray` (M8), a program array whose
+  `TailCall(ctx, index)` jumps to the program in a slot; and `RingBuffer` (M11), whose `Output`, `Reserve`, `Submit` and
+  `Discard` send events to the host. Fixtures disable CS0649 and CS8618, since a
   map field has no initializer by design.
 - **Packet.** `XdpContext` and `Packet` are `ref struct`s. `Packet` has `TryRead<T>(out)`,
   `TryRead<T>(offset, out)`, `Has<T>(offset)` and `RefAt<T>(offset)`; on the host
@@ -220,7 +222,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels. **Done on 6.8 and 6.18**; the 5.15 run waits for CI. See "What M8 settled" |
 | **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error. **Done on 6.8 and 6.18**, without the canonical emission (the verifier did not need it); the 5.15 run waits for CI. See "What M9 settled" |
 | **M10** | CO-RE: relocation records and access strings on the generated kernel types (P3, DESIGN phase 5), bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver |
-| **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end |
+| **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end. **Done on 6.8 and 6.18**; the 5.15 run waits for CI. See "What M11 settled" |
 | **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error |
 | **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI) | `dotnet build` produces a loadable object; unchanged builds skip work |
 | **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure |
@@ -349,7 +351,8 @@ the real shape of the verifier problems is known.
 
   | Code | Rule | Examples |
   |---|---|---|
-  | NBPF1001 | possible null dereference (M2) | `Value` on an unchecked lookup |
+  | NBPF1001 | possible null dereference (M2) | `Value` on an unchecked lookup, or a ring buffer record submitted before its check |
+  | NBPF1002 | unreleased ring buffer record (M11) | a `Reserve` not submitted or discarded on every path |
   | NBPF2001 | allocation | `new object()`, `new int[4]`, boxing |
   | NBPF2002 | floating point | `double`, `float`, `conv.r8` |
   | NBPF2003 | exceptions | `throw`, `try`/`finally`/`using`/`lock`, `checked` arithmetic |
@@ -660,6 +663,43 @@ the real shape of the verifier problems is known.
   conditions where each alone leaves the loop unbounded, and loops with no counter that end on data (a linked-list
   walk): each says so at the loop, and `--no-loop-check` is the way through. The 5.15 run waits for CI, and the
   budget estimate has only been compared with the verifier on the cases above.
+
+### What M11 settled
+
+- **What was already there.** `.rodata`, `.data` and `.bss` (static fields of the object, `static readonly` going to
+  `.rodata`) were written by the object writer in M5 and checked in the kernel in M6 (`Globals`). What M11 adds is the
+  ring buffer, and a way for the host to set the constants.
+- **Ring buffer.** `RingBuffer` is a map type (`[MaxEntries(1 << 16)] static RingBuffer events;`, BPF type 27, no key or
+  value, written to BTF the way libbpf does). `events.Output(value)` copies a local into the buffer
+  (`bpf_ringbuf_output`); `events.Reserve<T>()` reserves a record in the buffer itself (`bpf_ringbuf_reserve`) and
+  returns a `MapValue<T>`, so the existing null check applies unchanged, and `Submit(record)` and `Discard(record)`
+  release it. The record is written through `ref var e = ref record.Value`. A new IR operation, `RingbufReserve`,
+  carries the reservation, and the backend lowers it to the helper with the size as an immediate.
+- **Unreleased records are a compile error** (NBPF1002, `RecordReferences`). The kernel holds a reference to a reserved
+  record until it is submitted or discarded and refuses a program that returns with one open ("Unreleased
+  reference", at an instruction). This follows each reservation along every path of a function, and reports a return
+  reached with it open at the `Reserve` call. A record is not open on the edge where it is known to be null. A record
+  submitted before its null check is NBPF1001. It stays inside one function: a record cannot be passed to another.
+- **Host side** (new in `Nbpf.Core`). `BpfLoadOptions.Constants` writes values for read-only globals, by name, into
+  `.rodata` before the map is frozen and before any program is verified, so the verifier sees constants and
+  prunes what they decide; an unknown name, or a value that does not fit the global (1, 2, 4 or 8 bytes), throws.
+  `BpfObjectMap.AsRingBuf<T>()` wraps an object's ring buffer map in the loader's existing consumer, which shares
+  the map's fd and must not outlive the object.
+- **How it is checked.** On **6.8.12 and 6.18.64**, with the host's own consumer reading what the programs wrote: a
+  copied and a reserved event come out in order with the compiled-in tag; with constants set, a frame below the
+  threshold makes no event (discarded in one program, skipped in the other), the tag is the host's, and `.bss` shows
+  that every frame was seen; `.rodata` is frozen after load; a name that is not a read-only global, a writable global,
+  and values that do not fit are refused. On the host, the misuse fixture (`RingBufferMisuse`) marks a record that is
+  never released, one released on only one path, one submitted before its check, and the correct patterns (both
+  release paths, a record per loop iteration, a copy) that must pass. Mutations that make a test fail: a record on the
+  null edge counted as open, `Submit` not releasing, returns not checked, and a reservation smaller than the record
+  (the verifier refuses the write). The loader's own suite passes on 6.18 except two sysctl tests that need a writable
+  `/proc/sys`, which the container does not give; they fail the same way before this change.
+- **Not done.** `Output` returns nothing, so a full buffer drops the event without the program knowing (the
+  helper's result is ignored); no wakeup flags (`BPF_RB_NO_WAKEUP`), no `ringbuf_query`, no dynptr variants. The size
+  of a record is a compile-time constant. Constants are integers; a `.data` initial value cannot be set from the host,
+  and nothing can change `.rodata` after load. Only XDP programs exist in the surface, and the 5.15 run waits for CI
+  (ring buffers need 5.8, so the floor has them).
 
 ## 8. Design rules to hold throughout
 
