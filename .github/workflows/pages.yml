@@ -1,0 +1,78 @@
+name: Website
+
+# The website (https://nbpf.io, a Docusaurus site in website/): the guide, the blog, and the API reference generated from the libraries' XML documentation
+# (eng/gen-site-docs.sh). A pull request builds it, so a broken link or a page that fails to render is found before it is merged; a push to main publishes it to GitHub Pages.
+# Once, in the repository's settings: Pages > Source: GitHub Actions, and the custom domain nbpf.io (website/static/CNAME names it, and the DNS points at GitHub).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - 'src/**'
+      - '*.md'
+      - 'examples/README.md'
+      - 'eng/gen-site-docs.*'
+      - '.config/dotnet-tools.json'
+      - '.github/workflows/pages.yml'
+  pull_request:
+    paths:
+      - 'website/**'
+      - 'src/**'
+      - '*.md'
+      - 'examples/README.md'
+      - 'eng/gen-site-docs.*'
+      - '.config/dotnet-tools.json'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time; a newer push to main replaces one that is still running.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      # The API pages (DefaultDocumentation, from the XML documentation of Nbpf.Core, .Kernel, .Btf and .Elf) and the guide (the repository's Markdown files).
+      - name: Generate the API reference and the guide
+        run: eng/gen-site-docs.sh
+      - name: Install the site's dependencies
+        working-directory: website
+        run: npm ci
+      # Broken links fail the build (onBrokenLinks in docusaurus.config.js).
+      - name: Build the site
+        working-directory: website
+        run: npm run build
+      - uses: actions/configure-pages@v5
+        if: github.ref == 'refs/heads/main'
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: website/build
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

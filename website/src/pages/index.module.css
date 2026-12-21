@@ -1,0 +1,168 @@
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: 6rem 0 5rem;
+  text-align: center;
+  background:
+    radial-gradient(1200px 500px at 50% -10%, rgba(124, 92, 255, 0.28), transparent 60%),
+    radial-gradient(800px 400px at 85% 10%, rgba(25, 195, 177, 0.2), transparent 60%),
+    var(--ifm-background-color);
+}
+
+.glow {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(157, 134, 255, 0.7), rgba(25, 195, 177, 0.7), transparent);
+}
+
+.heroInner { position: relative; }
+
+.badge {
+  display: inline-block;
+  padding: 0.3rem 0.9rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ifm-color-emphasis-700);
+  backdrop-filter: blur(6px);
+}
+
+.title {
+  font-size: clamp(2.8rem, 7vw, 5rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  margin-bottom: 1rem;
+}
+
+.gradient {
+  background: linear-gradient(120deg, #7c5cff 0%, #19c3b1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.tagline {
+  max-width: 40rem;
+  margin: 0 auto 2rem;
+  font-size: 1.25rem;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+.ghost {
+  background: transparent;
+  border: 1px solid var(--ifm-color-emphasis-400);
+  color: var(--ifm-font-color-base);
+}
+.ghost:hover {
+  border-color: var(--ifm-color-primary);
+  color: var(--ifm-color-primary);
+  background: transparent;
+}
+
+.installs {
+  display: inline-grid;
+  gap: 0.75rem;
+  margin-top: 2.25rem;
+  max-width: 100%;
+}
+.where {
+  min-width: 7.2rem;
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ifm-color-emphasis-600);
+}
+.install {
+  display: flex;
+  overflow-x: auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 1.2rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 12px;
+  background: var(--ifm-color-emphasis-100);
+  font-size: 0.95rem;
+}
+.install code { background: transparent; border: 0; padding: 0; }
+.prompt { color: var(--ifm-color-primary); font-weight: 700; user-select: none; }
+
+.features { padding: 4.5rem 0 2rem; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+}
+
+.card {
+  display: block;
+  padding: 1.6rem;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 16px;
+  background: var(--ifm-card-background-color);
+  color: inherit;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.card:hover {
+  transform: translateY(-3px);
+  border-color: var(--ifm-color-primary);
+  box-shadow: 0 12px 32px rgba(124, 92, 255, 0.16);
+  color: inherit;
+  text-decoration: none;
+}
+.card h3 { margin: 0.9rem 0 0.4rem; font-size: 1.15rem; }
+.card p { margin: 0; color: var(--ifm-color-emphasis-700); font-size: 0.95rem; line-height: 1.55; }
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 12px;
+  font-size: 1.35rem;
+  background: linear-gradient(135deg, rgba(124, 92, 255, 0.2), rgba(25, 195, 177, 0.2));
+}
+
+.showcase { padding: 3rem 0 2rem; }
+.sectionTitle { text-align: center; font-size: 2.1rem; letter-spacing: -0.02em; }
+.sectionLead { text-align: center; max-width: 42rem; margin: 0 auto 2rem; color: var(--ifm-color-emphasis-700); }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+.columns > div { min-width: 0; }
+.codeLabel { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ifm-color-primary); }
+
+.cta {
+  margin: 3rem 0 0;
+  padding: 4rem 0;
+  text-align: center;
+  background: linear-gradient(135deg, rgba(124, 92, 255, 0.12), rgba(25, 195, 177, 0.12));
+}
+.cta h2 { font-size: 2rem; }
+.cta p { max-width: 40rem; margin: 0 auto 1.5rem; color: var(--ifm-color-emphasis-700); }
+
+@media (max-width: 996px) {
+  .grid { grid-template-columns: repeat(2, 1fr); }
+  .columns { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .grid { grid-template-columns: 1fr; }
+  .hero { padding: 4rem 0 3.5rem; }
+}
+
+.license {
+  max-width: 44rem;
+  margin: 2rem auto 0;
+  font-size: 0.85rem;
+  color: var(--ifm-color-emphasis-700);
+}

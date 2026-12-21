@@ -41,7 +41,7 @@ It is early software. Nothing here has a stable API.
 - root, or `CAP_BPF` and `CAP_NET_ADMIN` (plus `CAP_PERFMON` on 5.8 and newer), to load and attach programs
 
 macOS and Windows can build the solution and run the parsing and compiler tests, but anything that loads a program needs
-a Linux kernel (see [Testing](#testing)).
+a Linux kernel (see [Testing](STATUS.md#testing)).
 
 ## Quick start: load an object and attach it
 
@@ -223,6 +223,7 @@ src/Nbpf.Kernel.All/, src/Nbpf.Userspace.All/  the two meta packages: everything
 tests/                one test project per library, plus the compiler's fixtures and, in tests/Interop, programs built with libbpf's headers
 examples/             programs built from the nuget.org packages alone, outside nBPF.sln (examples/README.md)
 eng/                  scripts: Linux test runner, kernel builds, generators, packaging, the interop checks
+website/              the documentation site, https://nbpf.io (Docusaurus): the guide, the API reference, a blog, and which kernels have what
 ```
 
 ## Example
@@ -233,6 +234,7 @@ kprobe and kretprobe on `kernel_clone`.
 
 ## Reading further
 
+- [nbpf.io](https://nbpf.io): this documentation as a website, with the API reference, a blog and a matrix of which helpers, program types and map types each kernel has (`website/`, built by the **Website** workflow; [STATUS.md](STATUS.md#the-website) says how to build it).
 - [STATUS.md](STATUS.md): what exists and works today, milestone by milestone, with every limit that is known.
 - [DESIGN.md](DESIGN.md): the plan, the architecture and why.
 - [COMPILER.md](COMPILER.md): the C# to BPF compiler's plan, decisions and what each milestone settled.

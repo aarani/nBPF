@@ -6,3 +6,11 @@ obj/
 *.user
 **/.DS_Store
 /artifacts/
+
+# The website: what npm installs and builds, and the Markdown eng/gen-site-docs.sh writes.
+/website/node_modules/
+/website/build/
+/website/.docusaurus/
+/website/docs/guide/
+/website/docs/api/Nbpf.*/
+/website/src/data/
