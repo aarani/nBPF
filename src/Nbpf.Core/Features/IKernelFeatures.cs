@@ -20,4 +20,8 @@ public interface IKernelFeatures
     /// <paramref name="helperId"/>. Helpers are offered per program type, so a helper
     /// can exist in the kernel and still be unavailable to a given type.</summary>
     bool HasHelper(BpfProgType programType, int helperId);
+
+    /// <summary>Whether the kernel takes BTF that uses <paramref name="feature"/>; the loader rewrites what it does not.
+    /// An implementation that does not say answers as the running kernel does.</summary>
+    bool HasBtfFeature(BpfBtfFeature feature) => KernelFeatures.Running.HasBtfFeature(feature);
 }

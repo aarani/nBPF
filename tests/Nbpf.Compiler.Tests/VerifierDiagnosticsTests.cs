@@ -55,6 +55,37 @@ public class VerifierDiagnosticsTests
     }
 
     [Fact]
+    public void The_source_lines_a_log_has_with_line_info_are_not_the_reason()
+    {
+        var verdict = VerifierLog.Parse("""
+            func#0 @0
+            0: R1=ctx() R10=fp0
+            ; var slot = map.Lookup(0); @ NullChecks.cs:12
+            0: (85) call bpf_map_lookup_elem#1    ; R0_w=map_value_or_null(id=1,ks=4,vs=8)
+            ; return (uint)slot.Value; @ NullChecks.cs:13
+            1: (79) r0 = *(u64 *)(r0 +0)
+            R0 invalid mem access 'map_value_or_null'
+            processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0
+            """);
+
+        Assert.Equal(1, verdict.Insn);
+        Assert.Equal(["R0 invalid mem access 'map_value_or_null'"], verdict.Reason);
+    }
+
+    [Fact]
+    public void A_loop_the_log_names_by_source_line_keeps_only_the_reason()
+    {
+        var verdict = VerifierLog.Parse("""
+            12: ; while (true) @ LoopForever.cs:9
+            12: (05) goto pc-1
+            13: ; ; @ LoopForever.cs:9
+            back-edge from insn 13 to 12
+            """);
+
+        Assert.Equal(["back-edge from insn 13 to 12"], verdict.Reason);
+    }
+
+    [Fact]
     public void A_log_with_no_instruction_lines_has_no_instruction()
     {
         var verdict = VerifierLog.Parse("something went wrong\n");

@@ -82,15 +82,22 @@ internal static class BpfLinker
         // Relocations to apply, keyed by instruction index in the combined stream.
         // Appending a subprogram enqueues that subprogram's own relocations too, so
         // .text-internal map/data/call references keep working.
-        var pending = new Queue<(int Insn, ElfRelocation Rel)>();
-        EnqueueRelocations(pending, section, program, combinedBase: 0);
+        var pending = new Queue<PendingPatch>();
+        Enqueue(pending, section, program, combinedBase: 0);
 
-        // .text functions already appended, by symbol index → combined start insn.
-        var appended = new Dictionary<int, int>();
+        // Functions already in the stream, by symbol index → combined start insn.
+        var appended = new Dictionary<int, int> { [program.Index] = 0 };
 
         while (pending.Count > 0)
         {
-            var (index, relocation) = pending.Dequeue();
+            var (index, pendingRelocation, callSection, callTarget) = pending.Dequeue();
+            if (pendingRelocation is not { } relocation)
+            {
+                // A call clang resolved itself, inside one section.
+                Call(elf, program.Name, insns, index, callSection, callTarget, pending, appended, segments);
+                continue;
+            }
+
             var symbol = ResolveSymbol(elf, relocation);
             var target = ResolveSection(elf, program.Name, symbol);
 
@@ -161,7 +168,7 @@ internal static class BpfLinker
     private static void PatchCall(
         IElfObject elf, string programName, List<BpfInsn> insns, int index,
         in ElfSymbol symbol, IElfSection text,
-        Queue<(int, ElfRelocation)> pending, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
+        Queue<PendingPatch> pending, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
     {
         if (insns[index].OpCode != Asm.CallOpCode ||
             (byte)insns[index].Src != Asm.PseudoCall)
@@ -179,35 +186,44 @@ internal static class BpfLinker
         // symbol resolves to index st_value/8 and a func symbol to its own start).
         long targetInsn = (long)(symbol.Value / 8) + insns[index].Imm + 1;
 
-        var callee = FindTextFunction(elf, programName, text, targetInsn);
+        Call(elf, programName, insns, index, text, targetInsn, pending, appended, segments);
+    }
+
+    /// <summary>Points the call at <paramref name="index"/> at instruction <paramref name="targetInsn"/> of
+    /// <paramref name="section"/>, appending the function there to the stream if it is not in it yet.</summary>
+    private static void Call(
+        IElfObject elf, string programName, List<BpfInsn> insns, int index, IElfSection section, long targetInsn,
+        Queue<PendingPatch> pending, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
+    {
+        var callee = FindFunction(elf, programName, section, targetInsn);
         if (!appended.TryGetValue(callee.Index, out int calleeBase))
         {
             calleeBase = insns.Count;
             appended[callee.Index] = calleeBase;
-            var slice = SliceInsns(text, callee);
+            var slice = SliceInsns(section, callee);
             insns.AddRange(slice);
-            segments.Add(new BpfInsnSegment(calleeBase, text.Name, (int)(callee.Value / 8), insns.Count - calleeBase));
-            EnqueueRelocations(pending, text, callee, calleeBase);
+            segments.Add(new BpfInsnSegment(calleeBase, section.Name, (int)(callee.Value / 8), insns.Count - calleeBase));
+            Enqueue(pending, section, callee, calleeBase);
         }
 
         int combinedTarget = calleeBase + (int)(targetInsn - (long)(callee.Value / 8));
         insns[index] = insns[index].WithImm(combinedTarget - index - 1);
     }
 
-    /// <summary>The FUNC symbol in .text whose byte range contains the given insn.</summary>
-    private static ElfSymbol FindTextFunction(
-        IElfObject elf, string programName, IElfSection text, long targetInsn)
+    /// <summary>The FUNC symbol in the section whose byte range contains the given insn.</summary>
+    private static ElfSymbol FindFunction(
+        IElfObject elf, string programName, IElfSection section, long targetInsn)
     {
         long byteOffset = targetInsn * 8;
         foreach (var symbol in elf.Symbols)
         {
-            if (symbol.Type == ElfSymbolType.Func && symbol.SectionIndex == text.Index &&
+            if (symbol.Type == ElfSymbolType.Func && symbol.SectionIndex == section.Index &&
                 (long)symbol.Value <= byteOffset && byteOffset < (long)(symbol.Value + symbol.Size))
                 return symbol;
         }
 
         throw new InvalidDataException(
-            $"Program '{programName}': call target at .text instruction {targetInsn} " +
+            $"Program '{programName}': call target at {section.Name} instruction {targetInsn} " +
             "is not inside any function symbol.");
     }
 
@@ -224,12 +240,20 @@ internal static class BpfLinker
             section.Data.AsSpan((int)symbol.Value, (int)symbol.Size));
     }
 
-    /// <summary>Queues the section relocations that fall inside the function, rebased
-    /// to the function's position in the combined stream.</summary>
-    private static void EnqueueRelocations(
-        Queue<(int, ElfRelocation)> pending, IElfSection section, in ElfSymbol function,
+    /// <summary>One instruction to patch: by a relocation, or, for a call clang left without one, to
+    /// the instruction of its own section it names.</summary>
+    private readonly record struct PendingPatch(int Insn, ElfRelocation? Relocation, IElfSection Section, long Target);
+
+    /// <summary>Queues what has to be patched in the function, rebased to its position in the combined
+    /// stream: the section relocations that fall inside it, and its calls that have none. Clang writes
+    /// no relocation for a call to a static function of the same section, only the distance to it,
+    /// which appending the functions in another order breaks (libbpf follows these too).</summary>
+    private static void Enqueue(
+        Queue<PendingPatch> pending, IElfSection section, in ElfSymbol function,
         int combinedBase)
     {
+        var insns = SliceInsns(section, function);
+        var relocated = new HashSet<int>();
         foreach (var relocation in section.Relocations)
         {
             if (relocation.Offset < function.Value ||
@@ -241,8 +265,15 @@ internal static class BpfLinker
                     $"Relocation at 0x{relocation.Offset:X} in '{section.Name}' is not on " +
                     "an instruction boundary.");
 
-            pending.Enqueue((combinedBase + (int)((relocation.Offset - function.Value) / 8),
-                             relocation));
+            int local = (int)((relocation.Offset - function.Value) / 8);
+            relocated.Add(local);
+            pending.Enqueue(new(combinedBase + local, relocation, section, 0));
+        }
+
+        for (int i = 0; i < insns.Length; i++)
+        {
+            if (insns[i].OpCode == Asm.CallOpCode && (byte)insns[i].Src == Asm.PseudoCall && !relocated.Contains(i))
+                pending.Enqueue(new(combinedBase + i, null, section, (long)(function.Value / 8) + i + insns[i].Imm + 1));
         }
     }
 

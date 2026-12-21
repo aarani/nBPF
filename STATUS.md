@@ -71,7 +71,7 @@ src/Nbpf.Kernel.Types.Groups/  The same generator's other accessors, one package
 src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR front end (Frontend/, Ir/, Analysis/),
                       backend to BPF instructions (Backend/), object writer (Object/), verifier log translation
                       (Verify/), helper table (Helpers/), and the MSBuild targets (build/) (net10.0)
-src/Shared/           Small source files linked into the netstandard2.0 projects
+src/Shared/           Small source files linked into the netstandard2.0 projects (the raw BTF passes also into Nbpf.Core)
 examples/              Programs that use the published nuget.org packages, as an outside user would (not in nBPF.sln, not built by CI); its own
                       Directory.Build.props and nuget.config keep the repository's settings and local feeds out. examples/Playground: Kernel/ is a library
                       of four C# BPF objects (Loops, Wire, Sched, Hypervisor: XDP, tracepoints, a kprobe and a kretprobe); Host/ is the application that
@@ -157,6 +157,29 @@ Phase 1 is complete:
   relocation engine itself is pure and tested instruction-by-instruction on any
   host; the end-to-end load — real clang output accepted by the verifier, the
   phase 1 exit criterion — runs in the container tests.
+
+- **The object's BTF in the kernel.** `BpfObject.Load` loads it (`BPF_BTF_LOAD`),
+  once per object, and the object keeps the fd (`BpfObject.BtfHandle`).
+  - First it fills in what clang leaves out: each `DATASEC`'s size, from the ELF
+    section, and each global's offset, from its symbol. The same pass gives
+    `Global<T>`, `BpfLoadOptions.Constants` and the skeleton generator the right
+    offsets for a clang object with several globals in a section.
+  - For an older kernel it rewrites records in place, as libbpf does: global
+    functions become static (before 5.6), `FLOAT` an empty struct (5.13),
+    `DECL_TAG` an integer (5.16), `TYPE_TAG` a `const` (5.17), and `ENUM64` a
+    union, with enums losing their signedness flag (6.0). Each feature is probed
+    once (`KernelFeatures.HasBtfFeature`), and only if the BTF uses it.
+  - Programs are loaded with `func_info` and `line_info` from `.BTF.ext`, moved
+    to the instructions of the linked program, so the verifier's log and
+    `bpftool` show source lines. The kernel verifies a program's global
+    functions on their own.
+  - Maps are created with the BTF types of their keys and values (a global-data
+    map's value is its `DATASEC`). Map types that take none (queue, stack, ring
+    buffer and others) are created without.
+  - If the kernel refuses the BTF, the object loads without it, and
+    `BpfObject.BtfError` says why.
+  Tested on 6.18.64 and 6.8.12 under Apple `container`; 5.4.302 runs in CI's
+  QEMU, the only place it can.
 
 Phase 2 (CO-RE) is complete. Its exit criterion, the same binary running on 5.4 and
 6.8 unmodified, holds on booted kernels:
@@ -573,9 +596,8 @@ fentry/fexit:
   they skip, and the load reports "needs 5.5".
 
 Deferred, by decision: the probes of
-[DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once attachment
-and kernel BTF loading exist (`bpf_link`, TCX, `kprobe_multi`, BTF kinds,
-batch map ops). The attach code's `EINVAL` fallbacks already do their job
+[DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once their
+consumer exists (`bpf_link`, TCX, `kprobe_multi`, batch map ops). The attach code's `EINVAL` fallbacks already do their job
 without them. Also deferred: XDP on a physical NIC, since neither CI nor the
 dev container has one. Extern resolution (kconfig, kfuncs)
 from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
@@ -695,7 +717,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   fields, atomics, globals in all three data sections, values held across BPF-to-BPF calls) match a C# model.
   All 26 pass on a 6.8.12 kernel (locally, in Apple's `container`) and on 5.15.227, the compiler's floor,
   in QEMU (the **Live kernels** workflow), and the verifier rejects the object when the bounds check is
-  loosened. They skip off Linux. Programs are loaded without BTF, so the kernel has not read our BTF yet. Run the tests with `TEST_PROJECT=tests/Nbpf.Compiler.Tests eng/test-linux.sh --filter
+  loosened. They skip off Linux. The loader sends the kernel the compiler's BTF, and every fixture loads with it
+  (`KernelObjectBtfTests`); names C# writes that no kernel takes (a local function's) are made identifiers. Run the tests with `TEST_PROJECT=tests/Nbpf.Compiler.Tests eng/test-linux.sh --filter
   FullyQualifiedName~Nbpf.Compiler.Tests.Kernel`.
 
   The helper table (M7) is generated from the kernel's own headers: `eng/fetch-uapi.sh` downloads `bpf.h` at every
@@ -772,8 +795,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   compiles each object, loads it into the running kernel (Linux, with BPF privileges; use `eng/test-linux.sh` from a
   Mac), and prints a refusal as `file(line,col): error NBPF7nnn: ...` with advice (a helper this kernel or program type
   lacks, a GPL-only helper in a non-GPL object, a loop the verifier gives up on, a record never released, and
-  others), keeping the kernel's own words at the end. It works from the object's line info, so no BTF is passed
-  to the kernel. Tested on 5.15.227, 6.8.12 and 6.18.64 with hand-assembled refusals and compiled C#. The line
+  others), keeping the kernel's own words at the end. It works from the object's line info; the source lines the kernel's log has
+  since the loader passes that info are left out of the reason. Tested on 5.15.227, 6.8.12 and 6.18.64 with hand-assembled refusals and compiled C#. The line
   is where the verifier stopped, which is not always where the mistake was made.
 
   `dotnet build` (M13): import `src/Nbpf.Compiler/build/Nbpf.Compiler.targets` at the end of a project that references
@@ -884,6 +907,9 @@ must have run). Elsewhere, including CI, it uses `docker run --privileged`. Set
 tracefs, so the script mounts it at `/sys/kernel/tracing` before running the
 tests. Where that isn't possible, the tracepoint attach tests skip with the
 reason.
+
+Apple's runtime cannot boot 5.4 at all (its init needs a system call from 5.6),
+so 5.4 is tested in CI's QEMU only.
 
 Apple's default kernel has `bpf(2)` but no `CONFIG_FTRACE`/`KPROBES` and no
 `CONFIG_DEBUG_INFO_BTF`, so tracepoint programs fail to load with `EINVAL` and

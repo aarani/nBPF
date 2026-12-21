@@ -22,7 +22,17 @@ public sealed class KernelFeatures : IKernelFeatures
     private readonly ConcurrentDictionary<BpfProgType, bool> _programs = new();
     private readonly ConcurrentDictionary<(BpfProgType, int), bool> _helpers = new();
 
+    private readonly ConcurrentDictionary<BpfBtfFeature, bool> _btf = new();
+
     private KernelFeatures() { }
+
+    public bool HasBtfFeature(BpfBtfFeature feature) => _btf.GetOrAdd(feature, ProbeBtfFeature);
+
+    private static bool ProbeBtfFeature(BpfBtfFeature feature)
+    {
+        RequireLinux();
+        return Succeeded(BpfSyscall.TryLoadBtf(BtfProbes.Blob(feature), out _, withLog: false), $"probing BTF {feature}");
+    }
 
     public bool HasMapType(BpfMapType type) => _maps.GetOrAdd(type, ProbeMapType);
 

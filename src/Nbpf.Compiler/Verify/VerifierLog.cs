@@ -44,6 +44,8 @@ internal static partial class VerifierLog
                 continue;
             if (Stop().IsMatch(line))
                 break;
+            if (SourceLine().IsMatch(line))
+                continue; // from the line info the object was loaded with, not a reason
             if (Backtrack().IsMatch(line))
                 continue; // the verifier's account of how it worked back through a value's history, not the reason it refused
             reason.Add(line);
@@ -56,6 +58,10 @@ internal static partial class VerifierLog
     /// <summary><c>12: (61) r4 = *(u32 *)(r3 +8) ; state</c>. The first line of a log, <c>0: R1=ctx()</c>, is state, not an instruction.</summary>
     [GeneratedRegex(@"^(?<n>\d+): \([0-9a-f]{2}\) (?<text>.*)$")]
     private static partial Regex InstructionLine();
+
+    /// <summary>The source line the kernel prints above the instructions it came from (<c>; return XdpAction.Pass; @ XdpDrop.cs:12</c>), and, in what it says of a loop, after an instruction number (<c>12: ; while (true)</c>).</summary>
+    [GeneratedRegex(@"^(\d+: )?;( |$)")]
+    private static partial Regex SourceLine();
 
     [GeneratedRegex(@"^(processed \d+ insns|cur state:|old state:|verification time|max_states_per_insn|stack depth)")]
     private static partial Regex Stop();

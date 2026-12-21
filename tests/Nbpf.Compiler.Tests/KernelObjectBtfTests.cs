@@ -1,0 +1,43 @@
+using System.Buffers.Binary;
+using System.Reflection;
+using Nbpf.Core;
+using Nbpf.Core.Native;
+using Nbpf.Core.ObjectFile;
+using Xunit;
+
+namespace Nbpf.Compiler.Tests;
+
+/// <summary>
+/// The kernel takes the BTF the compiler writes: every compiled fixture loads with it, each program with a function record for itself and whatever it
+/// calls, and line info to say where it came from. (A kernel that refused the BTF would still load the object, so no other test would say.)
+/// </summary>
+public class KernelObjectBtfTests
+{
+    public static TheoryData<string> Fixtures()
+    {
+        var names = new TheoryData<string>();
+        foreach (var type in typeof(Nbpf.Compiler.Fixtures.XdpDrop).Assembly.GetTypes().OrderBy(t => t.Name, StringComparer.Ordinal))
+            if (type.GetCustomAttribute<Nbpf.Kernel.BpfObjectAttribute>() is not null && type.Name != "BadMapFlags") // made to be refused
+                names.Add(type.Name);
+        return names;
+    }
+
+    [KernelTheory]
+    [MemberData(nameof(Fixtures))]
+    public void Every_compiled_object_loads_with_its_btf(string name)
+    {
+        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject(name));
+
+        Assert.Null(obj.BtfError);
+        Assert.NotNull(obj.BtfHandle);
+        foreach (var program in obj.Programs.Values)
+        {
+            // struct bpf_prog_info: btf_id at 128, nr_func_info at 144, nr_line_info at 148.
+            var info = new byte[160];
+            BpfSyscall.GetInfo(program.Handle, info);
+            Assert.NotEqual(0u, BinaryPrimitives.ReadUInt32LittleEndian(info.AsSpan(128)));
+            Assert.True(BinaryPrimitives.ReadUInt32LittleEndian(info.AsSpan(144)) >= 1);
+            Assert.True(BinaryPrimitives.ReadUInt32LittleEndian(info.AsSpan(148)) >= 1);
+        }
+    }
+}

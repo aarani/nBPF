@@ -24,9 +24,12 @@ public static partial class Subprograms
         uint x = o.C, y = o.B, z = o.A;
         var m1 = Mix(x, y);
         var m2 = Mix(m1, z);
-        var m3 = Mix(m2, x);
+        var m3 = Again(m2, x);
 
         slot.Value = (((ulong)m1 << 32) | m2) ^ ((ulong)m3 * 7 + y + z);
         return XdpAction.Drop;
+
+        // A local function: C'#s name for it (<KeepsValuesAcrossCalls>g__Again|1_0) is no name a kernel takes in BTF.
+        static uint Again(uint a, uint b) => Mix(a, b);
     }
 }
