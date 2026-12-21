@@ -662,6 +662,20 @@ public sealed class BuildIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void An_editors_background_build_of_a_host_hands_the_generator_the_objects_the_last_build_wrote()
+    {
+        BuildSkeletonHost();
+
+        // The background build of an editor compiles nothing, but the host's skeleton classes are made from the objects, so it must still say where they are:
+        // without them the editor shows no CounterSkeleton and an error at every use of it, though `dotnet build` is fine.
+        var (exit, output) = DotnetIn(HostDirectory, "msbuild", "-t:ResolveReferences", "-p:DesignTimeBuild=true", "-getItem:AdditionalFiles");
+
+        Assert.True(exit == 0, output);
+        Assert.Contains("Counter.bpf.o", output);
+        Assert.Contains("\"NbpfAssembly\": \"Sample\"", output);
+    }
+
+    [Fact]
     public void A_changed_program_changes_the_class_with_the_next_build()
     {
         BuildSkeletonHost();
