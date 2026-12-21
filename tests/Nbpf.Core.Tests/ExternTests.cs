@@ -38,7 +38,7 @@ public class ExternTests
         using var link = program.AttachTracing();
 
         program.TestRunTracing();
-        Assert.Null(obj.BtfError);
+        Assert.True(obj.BtfError is null, obj.BtfError);
 
         var seen = obj.Global<Seen>("seen").Value;
         var release = Environment.OSVersion.Version;

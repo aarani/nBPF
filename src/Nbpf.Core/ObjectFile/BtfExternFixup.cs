@@ -29,6 +29,7 @@ internal static class BtfExternFixup
 
                 case BtfKind.Func when record.Vlen == Extern:
                     BtfRecords.SetU32(Copy(), record.Offset + 4, ((uint)BtfKind.Func << 24) | Global);
+                    NameParameters(Copy(), records, record);
                     break;
 
                 case BtfKind.Datasec when BtfRecords.String(btf, BtfRecords.U32(btf, record.Offset)) == ".ksyms":
@@ -72,6 +73,10 @@ internal static class BtfExternFixup
             for (var i = 0; i < section.Vlen; i++)
             {
                 var at = section.Tail + i * 12;
+                // The variables .ksyms lists are given the integer too: an untyped symbol has type void, which the kernel refuses (libbpf does the same).
+                var entry = records[(int)BtfRecords.U32(btf, at) - 1];
+                if (entry.Kind == BtfKind.Var)
+                    BtfRecords.SetU32(result, entry.Offset + 8, dummy - 1);
                 BtfRecords.SetU32(result, at, dummy);
                 BtfRecords.SetU32(result, at + 4, (uint)i * 4);
                 BtfRecords.SetU32(result, at + 8, 4);
@@ -81,6 +86,18 @@ internal static class BtfExternFixup
         }
 
         return result;
+    }
+
+    /// <summary>clang leaves the parameters of an extern function unnamed, and the kernel refuses a function with an unnamed one: each gets the function's name.</summary>
+    private static void NameParameters(byte[] btf, IReadOnlyList<BtfRecord> records, BtfRecord function)
+    {
+        var prototype = records[(int)BtfRecords.U32(btf, function.Offset + 8) - 1];
+        for (var i = 0; i < prototype.Vlen; i++)
+        {
+            var at = prototype.Tail + i * 8;
+            if (BtfRecords.U32(btf, at) == 0 && BtfRecords.U32(btf, at + 4) != 0)
+                BtfRecords.SetU32(btf, at, BtfRecords.U32(btf, function.Offset));
+        }
     }
 
     /// <summary>Adds <c>int __ksym_int</c> (id <paramref name="count"/> + 1) and the variable <c>__ksym</c> of it (id + 2).</summary>
