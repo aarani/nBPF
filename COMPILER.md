@@ -244,6 +244,9 @@ public static int OnConnected(FexitContext ctx, KPtr<Vmlinux.Sock> sk, ulong uad
   not let a program read, are left out.
 - Where the record's structure has the field, the offset is a CO-RE relocation on the load. The syscall events and events of
   modules have no structure in the kernel's BTF, and read at the format's offsets.
+- An event of a class on the pinned kernel may have been declared on its own by an older one, with a structure named after it (the
+  `mmap_lock` events on 5.15). A read then asks the loader whether that structure is there (FIELD_EXISTS) and relocates against
+  it if so, against the class's if not. A structure renamed any other way is not found, and the program does not load there.
 
 **What it deliberately does not do.**
 

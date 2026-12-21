@@ -23,7 +23,7 @@ internal enum TracepointMemberKind
 /// <summary>What the attributes of a member of a generated tracepoint context say: where in the record it is, and what it is in the kernel's structure.</summary>
 internal sealed record TracepointMember(
     TracepointMemberKind Kind, string Event, string? Struct, string? Member, int Offset, int Size = 4, int Length = 0, string? Enum = null, string? Pointee = null,
-    bool Text = false, bool Relative = false);
+    bool Text = false, bool Relative = false, string? OwnStruct = null);
 
 /// <summary>Reads the attributes of the context types <c>eng/gen-tracepoints.cs</c> generates.</summary>
 internal static class TracepointFields
@@ -56,7 +56,11 @@ internal static class TracepointFields
         int Fixed(int i) => (int)attribute.FixedArguments[i].Value!;
         var member = structure is null ? null : Named("Member") as string;
 
-        return attribute.TypeName switch
+        // An event of a class has the class's structure on the pinned kernel, which has none named after the event itself.
+        var own = $"trace_event_raw_{owner.FixedArguments[1].Value}";
+        var fallback = structure is null || structure == own || KernelPrototypes.HasStructure(own) ? null : own;
+
+        var found = attribute.TypeName switch
         {
             FieldAttribute => new TracepointMember(TracepointMemberKind.Field, name, structure, member, Fixed(0), Fixed(1), Enum: Named("Enum") as string, Pointee: Named("Pointee") as string),
             ArrayAttribute => new TracepointMember(TracepointMemberKind.Array, name, structure, member, Fixed(0), Fixed(2), Fixed(1)),
@@ -64,6 +68,7 @@ internal static class TracepointFields
                 callee.Name.StartsWith("get_", StringComparison.Ordinal) ? TracepointMemberKind.DataLength : TracepointMemberKind.Data,
                 name, structure, member, Fixed(0), Text: Named("Text") is true, Relative: Named("Relative") is true),
         };
+        return found with { OwnStruct = fallback };
     }
 }
 
@@ -88,7 +93,7 @@ internal sealed partial class FunctionBuilder
             {
                 var buffer = PopLike(args[1]);
                 var size = Math.Min(SizeOfGeneric(method), field.Length * field.Size);
-                var source = TracepointAddress(context, field, ArrayRead(field, field.Size, false));
+                var source = OnTheRecord(IrShape.Ptr, field, ArrayRead(field, field.Size, false), record => TracepointAddress(context, field, record));
                 var copy = Emit(Op.CallHelper, IrShape.I64, buffer, Const(IrShape.I32, size), source);
                 copy.Aux = "bpf_probe_read_kernel";
                 return Entry.Of(copy);
@@ -125,18 +130,21 @@ internal sealed partial class FunctionBuilder
         var size = SizeOf(mem);
         var read = new KernelFieldRead(
             new KernelFieldInfo(field.Struct ?? field.Event, field.Member ?? "field", field.Offset, kind, field.Pointee ?? field.Enum), size, mem is MemType.S8 or MemType.S16 or MemType.S32);
-        if (field.Offset % size == 0)
+        return OnTheRecord(shape, field, read, record =>
         {
-            var load = Load(context, mem, shape, field.Offset);
-            load.Aux = field.Member is null ? null : read;
-            return load;
-        }
+            if (field.Offset % size == 0)
+            {
+                var load = Load(context, mem, shape, field.Offset);
+                load.Aux = field.Member is null ? null : record;
+                return load;
+            }
 
-        // The verifier takes aligned loads of the context only.
-        var probe = Emit(Op.KernelLoad, shape, TracepointAddress(context, field, read));
-        probe.Sub = (int)mem;
-        probe.Aux = read;
-        return probe;
+            // The verifier takes aligned loads of the context only.
+            var probe = Emit(Op.KernelLoad, shape, TracepointAddress(context, field, record));
+            probe.Sub = (int)mem;
+            probe.Aux = record;
+            return probe;
+        });
     }
 
     private IrInst TracepointElement(TypeSig type, IrInst context, IrInst index, TracepointMember field)
@@ -144,7 +152,8 @@ internal sealed partial class FunctionBuilder
         var mem = MemOf(type, out var shape)
             ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"the tracepoint array {field.Event}.{field.Member} has elements of type '{type}', which cannot be read.");
         var read = ArrayRead(field, SizeOf(mem), mem is MemType.S8 or MemType.S16 or MemType.S32);
-        var element = Emit(Op.KernelLoad, shape, ElementAddress(TracepointAddress(context, field, read), index, field.Size, field.Length));
+        var start = OnTheRecord(IrShape.Ptr, field, read, record => TracepointAddress(context, field, record));
+        var element = Emit(Op.KernelLoad, shape, ElementAddress(start, index, field.Size, field.Length));
         element.Sub = (int)mem;
         element.Aux = read;
         return element;
@@ -172,9 +181,51 @@ internal sealed partial class FunctionBuilder
     /// <summary>The 32-bit word that says where data of variable length is (its low half) and how long it is (its high half).</summary>
     private IrInst DataWord(IrInst context, TracepointMember field)
     {
-        var load = Load(context, MemType.U32, IrShape.I32, field.Offset);
-        load.Aux = field.Member is null ? null : new KernelFieldRead(new KernelFieldInfo(field.Struct!, field.Member, field.Offset), 4, false);
-        return load;
+        var read = new KernelFieldRead(new KernelFieldInfo(field.Struct ?? field.Event, field.Member ?? "field", field.Offset), 4, false);
+        return OnTheRecord(IrShape.I32, field, read, record =>
+        {
+            var load = Load(context, MemType.U32, IrShape.I32, field.Offset);
+            load.Aux = field.Member is null ? null : record;
+            return load;
+        });
+    }
+
+    /// <summary>
+    /// An access of the record, relocated against its structure. An event of a class on the pinned kernel may be declared on its own by an older one (the
+    /// <c>mmap_lock</c> events before 5.16), with a structure named after it, so that one is used where the running kernel has it.
+    /// </summary>
+    private IrInst OnTheRecord(IrShape shape, TracepointMember field, KernelFieldRead read, Func<KernelFieldRead, IrInst> access)
+    {
+        if (field.Member is null || field.OwnStruct is null)
+            return access(read);
+
+        var own = read with { Field = read.Field with { Struct = field.OwnStruct } };
+        var exists = Emit(Op.KernelFieldValue, IrShape.I32); // FIELD_EXISTS: the loader makes it 1 or 0, and the verifier never looks at the other branch
+        exists.Imm = 1;
+        exists.Sub = 2;
+        exists.Aux = own;
+        var branch = Emit(Op.Branch, IrShape.Void, EmitCompare(CmpOp.Ne, exists, Const(IrShape.I32, 0)));
+        var (onItsOwn, inTheClass, done) = (NewBlock(), NewBlock(), NewBlock());
+        branch.Targets.Add(onItsOwn);
+        branch.Targets.Add(inTheClass);
+        AddEdge(_cur, onItsOwn);
+        AddEdge(_cur, inTheClass);
+        onItsOwn.Sealed = inTheClass.Sealed = true;
+
+        _cur = onItsOwn;
+        var first = access(own);
+        EmitJump(done);
+        _cur = inTheClass;
+        var second = access(read);
+        EmitJump(done);
+
+        done.Sealed = true;
+        _cur = done;
+        var either = new IrInst(Op.Phi, shape) { Id = _nextInst++, Block = done, Loc = _loc };
+        either.Operands.Add(first);
+        either.Operands.Add(second);
+        done.Insts.Add(either);
+        return either;
     }
 
     private IrInst Shift(IrInst value, int by)

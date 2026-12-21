@@ -803,8 +803,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   tracefs formats and the pinned BTF): `[Tracepoint("sched", "sched_process_exec")] static int OnExec(Tracepoints.Sched.SchedProcessExec ctx)` reads `ctx.Pid`,
   copies `ctx.ReadFilename(ref name)`, and so on; the parameter must be the type of the tracepoint the attribute names. Numbers and pointers are loads from the
   context, arrays and variable-length data probe reads, with CO-RE relocations where the record's kernel structure has the field (the syscall events and events of
-  modules have none, and read at the format's offsets). The pinned formats are those of a 6.18 arm64 build, so events only x86_64 has are not among them; CI uploads
-  the formats of its x86_64 7.0 kernel, to refresh it from. Tested in real kernels (`KernelTracingTests`, `KernelTracepointReadTests`).
+  modules have none, and read at the format's offsets). The pinned formats are those of the x86_64 7.0 kernel of CI's runner (the pinned BTF's release), which the
+  interop job uploads for refreshing them; events only arm64 has are not among them. Tested in real kernels (`KernelTracingTests`, `KernelTracepointReadTests`).
 
   **M10** (done): a `[Tracepoint]` program can read kernel fields through a `KPtr<T>`
   (`Vmlinux.CurrentTask().Pid`), compiled to `bpf_probe_read_kernel` with a CO-RE relocation the loader resolves. Every

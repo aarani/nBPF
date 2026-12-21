@@ -36,6 +36,8 @@ internal static class KernelPrototypes
 
     private static readonly Lazy<ILookup<string, IBtfFunc>> Functions = new(() => Pinned.Value.Types.OfType<IBtfFunc>().ToLookup(f => f.Name, StringComparer.Ordinal));
 
+    internal static bool HasStructure(string name) => Pinned.Value.Find(name, BtfKind.Struct) is not null;
+
     /// <summary>A structure of the pinned kernel.</summary>
     internal static IBtfStruct Structure(string name) => (IBtfStruct)(Pinned.Value.Find(name, BtfKind.Struct)
         ?? throw new InvalidOperationException($"internal compiler error: the pinned kernel BTF has no struct {name}"));
