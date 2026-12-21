@@ -22,10 +22,11 @@ source "$root/eng/container-runtime.sh"
 
 exec "$CONTAINER_RUNTIME" run --rm -i -v "$root":/src -w /src \
     -e SUITE="$suite" -e PACKAGE="$package" -e VERSION="$version" -e SHA256="$sha256" -e OUTPUT="$output" \
-    debian:trixie-slim bash -s <<'EOF2'
+    -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 \
+    mcr.microsoft.com/dotnet/sdk:10.0 bash -s <<'EOF2'
 set -euo pipefail
 apt-get update -qq >/dev/null
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates python3 ubuntu-keyring xz-utils zstd >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates ubuntu-keyring xz-utils zstd >/dev/null
 
 # A second, separate apt, for Ubuntu's archive only, for the amd64 package whatever this container's architecture is.
 apt=/tmp/ubuntu-apt
@@ -43,7 +44,7 @@ echo "$deb: $(wc -c < "$deb") bytes, sha256 matches the pin"
 
 dpkg-deb -x "$deb" extracted
 image="$(ls extracted/boot/vmlinuz-*)"
-python3 -I /src/eng/extract-vmlinux-btf.py "$image" /tmp/work/vmlinux.btf
+dotnet run /src/eng/extract-vmlinux-btf.cs -- "$image" /tmp/work/vmlinux.btf
 echo "BTF: $(wc -c < /tmp/work/vmlinux.btf) bytes"
 gzip -9 -c /tmp/work/vmlinux.btf > "/src/$OUTPUT"
 echo "wrote $OUTPUT ($(wc -c < "/src/$OUTPUT") bytes)"

@@ -32,6 +32,15 @@ now describe something that is no longer true? If yes, fix it before
 considering the change done. It's easy to lose track of these files
 drifting from reality — do not let that happen silently.
 
+## Hard rule: C# for code, C for fixtures, shell for glue — no Python
+
+Everything that is code in this repository is C#. The exceptions: C, for the oracles and fixtures (the BPF programs
+`clang` compiles into `tests/`), shell scripts for glue (container runs, downloads, CI steps), and what a tool insists
+on (the Docusaurus site under `website/`). No Python code, ever: not a script, not a heredoc, not a `python3 -c`.
+
+Anything more than glue is a C# script run with file-based execution, `dotnet run script.cs` (see `eng/gen-vmlinux.cs`),
+not shell that grows logic and not another language. Inside a container that needs it, use the .NET SDK image
+(`mcr.microsoft.com/dotnet/sdk:10.0`) rather than installing an interpreter.
 ## Licensing
 
 The repository is GPL-2.0-only (`LICENSE`), stated for every file in `REUSE.toml`; new files need no header. Generated files that come
