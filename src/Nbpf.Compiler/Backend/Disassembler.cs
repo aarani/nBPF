@@ -95,6 +95,8 @@ public static class Disassembler
                         return target;
                     case Isa.EXIT:
                         return "exit";
+                    case Isa.CALL when reloc is { Kind: RelocKind.Kfunc } kfunc:
+                        return $"call kfunc {kfunc.Target}";
                     case Isa.CALL when reloc is { Kind: RelocKind.Call } call:
                         return $"call {((IrFunction)call.Target).Name}";
                     case Isa.CALL when src == (Reg)Isa.PseudoCall:

@@ -434,7 +434,7 @@ internal static class PacketBounds
                     break;
 
                 // Memory given to a helper, which the verifier checks as it does a load: a ref or in argument, a map's key or value.
-                case Op.CallHelper when inst.Buffers is { } buffers:
+                case Op.CallHelper or Op.CallKfunc when inst.Buffers is { } buffers:
                     foreach (var (operand, size) in buffers)
                         Access(inst, inst.Operands[operand], 0, size, state, "hands a helper");
                     break;

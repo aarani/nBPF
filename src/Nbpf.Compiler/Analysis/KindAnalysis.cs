@@ -47,6 +47,8 @@ public static class KindAnalysis
         switch (inst.Op)
         {
             // What these helpers return is null when there is nothing there, as a map lookup's result is.
+            case Op.CallKfunc when inst.Aux is KfuncCall { Nullable: true }:
+                return PtrKind.MapValueOrNull;
             case Op.CallHelper when inst.Aux is "bpf_map_lookup_percpu_elem" or "bpf_dynptr_data" or "bpf_sk_lookup_tcp" or "bpf_sk_lookup_udp" or "bpf_skc_lookup_tcp"
                 or "bpf_sk_fullsock" or "bpf_tcp_sock" or "bpf_get_listener_sock":
                 return PtrKind.MapValueOrNull;
@@ -127,7 +129,7 @@ public static class KindAnalysis
                 RequireChecked(inst.Operands[0], inst, diagnostics, "writing through it");
                 break;
             // Submit and discard of a ring buffer record have a message of their own (ReferenceAnalysis).
-            case Op.CallHelper when inst.Aux is not ("bpf_ringbuf_submit" or "bpf_ringbuf_discard"):
+            case Op.CallHelper or Op.CallKfunc when inst.Aux is not ("bpf_ringbuf_submit" or "bpf_ringbuf_discard"):
                 foreach (var argument in inst.Operands.Where(o => o.Shape == IrShape.Ptr))
                     RequireChecked(argument, inst, diagnostics, "passing it to a helper");
                 break;

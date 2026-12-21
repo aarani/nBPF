@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using Nbpf.Btf;
 using Nbpf.Compiler.Backend;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.IL;
@@ -132,6 +133,11 @@ public static class ObjectWriter
             return text ??= elf.AddSymbol(new ElfSym("", ElfSymbolKind.Section, global: false, function.Section, 0, 0));
         }
 
+        // A kernel function is an undefined symbol; the loader finds it in the running kernel by name.
+        var kfuncs = new SortedDictionary<string, ElfSym>(StringComparer.Ordinal);
+        ElfSym Kfunc(string name) =>
+            kfuncs.TryGetValue(name, out var symbol) ? symbol : kfuncs[name] = elf.AddSymbol(new ElfSym(name, ElfSymbolKind.NoType, global: true, 0, 0, 0));
+
         // ---- relocations
         foreach (var (section, functions) in codeSections)
         {
@@ -146,6 +152,7 @@ public static class ObjectWriter
                         GlobalInfo global when globalSymbols.TryGetValue(global, out var s) => (s, ElfBuilder.RBpf6464),
                         IrFunction callee when functionSymbols.TryGetValue(callee, out var s) && relocation.Kind == RelocKind.Function => (Address(section, baseOffset + (ulong)relocation.Index * 8, s), ElfBuilder.RBpf6464),
                         IrFunction callee when functionSymbols.TryGetValue(callee, out var s) => (s, ElfBuilder.RBpf6432),
+                        string name when relocation.Kind == RelocKind.Kfunc => (Kfunc(name), ElfBuilder.RBpf6432),
                         _ => (null, 0u),
                     };
                     if (symbol is null)
@@ -167,6 +174,7 @@ public static class ObjectWriter
             DescribeGlobals(btf, types, placedGlobals);
             var kernelStructs = DescribeKernelStructs(btf, codeSections);
             DescribeFunctions(btf, ext, types, codeSections, sources, kernelStructs);
+            DescribeKfuncs(btf, kfuncs.Keys);
         }
         catch (NotSupportedException e)
         {
@@ -348,6 +356,42 @@ public static class ObjectWriter
         (_, true) => btf.Int("long long", 8, true),
         _ => btf.Int("unsigned long long", 8, false),
     };
+
+    /// <summary>The kernel functions the object calls: each an extern function with the pinned kernel's prototype, listed in <c>.ksyms</c> as libbpf expects.</summary>
+    private static void DescribeKfuncs(BtfBuilder btf, IEnumerable<string> names)
+    {
+        var types = new Dictionary<IBtfType, int>(ReferenceEqualityComparer.Instance);
+        int Convert(IBtfType? type)
+        {
+            while (type is IBtfTypedef or IBtfQualifier or IBtfTypeTag)
+                type = type switch { IBtfTypedef t => t.Target, IBtfQualifier q => q.Target, _ => ((IBtfTypeTag)type).Target };
+            if (type is null)
+                return 0;
+            if (types.TryGetValue(type, out var known))
+                return known;
+            // A structure is only its name here: what libbpf compares is the kinds and names, not the members.
+            return types[type] = type switch
+            {
+                IBtfInt i => btf.Int(i.Name, (int)i.SizeBytes, i.IsSigned, i.IsBool),
+                IBtfPtr p => btf.Pointer(Convert(p.Pointee)),
+                IBtfStruct or IBtfFwd => btf.Struct(type.Name, 0, []),
+                IBtfUnion => btf.Union(type.Name),
+                IBtfEnum e => btf.Enum(e.Name.Length > 0 ? e.Name : "__anon_enum", (int)e.SizeBytes),
+                IBtfEnum64 => btf.Int("unsigned long long", 8, false),
+                IBtfFuncProto f => btf.FuncProto(Convert(f.ReturnType), [.. f.Params.Select(a => (a.Name, Convert(a.Type)))]),
+                _ => throw new NotSupportedException($"a kfunc prototype with a {type.Kind}"),
+            };
+        }
+
+        var functions = names.Select(name =>
+        {
+            var proto = KernelPrototypes.Find(name)[0].Proto;
+            var parameters = proto.Params.Select(a => (a.Name, Convert(a.Type))).ToList();
+            return new BtfSectionVar(btf.ExternFunc(name, btf.FuncProto(Convert(proto.ReturnType), parameters)), 0, 0);
+        }).ToList();
+        if (functions.Count > 0)
+            btf.Datasec(".ksyms", 0, functions);
+    }
 
     private static void DescribeFunctions(
         BtfBuilder btf, BtfExtBuilder ext, BtfTypes types,

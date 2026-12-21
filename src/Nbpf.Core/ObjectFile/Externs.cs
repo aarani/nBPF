@@ -79,8 +79,9 @@ internal sealed class Externs
         return externs;
     }
 
+    // A kfunc whose last argument the verifier fills in itself was named "..._impl" before 7.0 hid that argument (bpf_wq_set_callback): the call is the same.
     private static Extern KernelFunction(string name, IBtfTypeGraph kernel, bool weak) =>
-        kernel.Find(name, BtfKind.Func) is { } found
+        (kernel.Find(name, BtfKind.Func) ?? kernel.Find(name + "_impl", BtfKind.Func)) is { } found
             ? new Extern(ExternKind.Function, BtfId: found.Id)
             : weak
                 ? new Extern(ExternKind.Function, Missing: true)

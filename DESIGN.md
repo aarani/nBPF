@@ -17,7 +17,7 @@ suite, including CO-RE against the running kernel's own BTF, passes on 6.8.12
 under Apple `container` and on 5.4.302 in QEMU in CI (§8.4). That completes
 phase 2. Carried over, by decision rather than oversight: the probes of §4.5 that
 wait on attachment went to phase 3, which deferred them again (below), and the
-extern steps of §4.4 are unscheduled. Phase 3 is done, and these attach targets of §4.6 are built:
+extern steps of §4.4 are done (#46). Phase 3 is done, and these attach targets of §4.6 are built:
 - **XDP.** Programs load from objects, and their packet logic is tested through
   `BPF_PROG_TEST_RUN` (§8.1). They attach through a bpf_link where the kernel has
   one, and through netlink `IFLA_XDP` where it doesn't. The drop counter works on
@@ -299,8 +299,8 @@ Implement in this order:
 4. type-size / type-id
 5. bitfield extraction — last, it is the fiddliest
 
-**5. Externs.** `BPF_PSEUDO_BTF_ID` for kernel variables, `BPF_PSEUDO_KFUNC_CALL` for
-kfuncs.
+**5. Externs** (done, #46). `BPF_PSEUDO_BTF_ID` for kernel variables, `BPF_PSEUDO_KFUNC_CALL` for
+kfuncs, the address for untyped symbols and a read-only map for `.kconfig`. The BTF is rewritten for the kernel as libbpf does it.
 
 ### 4.5 Feature probes
 

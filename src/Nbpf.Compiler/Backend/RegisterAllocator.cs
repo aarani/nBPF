@@ -350,7 +350,9 @@ internal sealed class RegisterAllocator
             output.Add(New(Isa.Alu64(Isa.MOV, Isa.X), dst, src, loc: inst.Loc));
         output.AddRange(rest);
 
-        var call = inst.RelocKind == RelocKind.Call
+        var call = inst.RelocKind == RelocKind.Kfunc
+            ? New((byte)(Isa.JMP | Isa.CALL), src: Isa.PseudoKfuncCall, imm: -1, loc: inst.Loc)
+            : inst.RelocKind == RelocKind.Call
             ? New((byte)(Isa.JMP | Isa.CALL), src: Isa.PseudoCall, imm: -1, loc: inst.Loc)
             : New((byte)(Isa.JMP | Isa.CALL), imm: inst.HelperId, loc: inst.Loc);
         call.RelocKind = inst.RelocKind;
