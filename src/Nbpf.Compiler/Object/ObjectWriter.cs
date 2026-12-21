@@ -232,7 +232,16 @@ public static class ObjectWriter
         }
 
         btf.Datasec(".maps", obj.Maps.Sum(DefinitionSize), variables);
+
+        // A ring buffer's definition has no room for what it carries (libbpf would give the map a value size, which the kernel refuses for one), so the event's type says it
+        // instead: the struct is tagged with the map's name, and a host reads the tag to type the buffer.
+        foreach (var map in obj.Maps)
+            if (map.Kind == MapKind.RingBuffer && map.CarriesOneEvent)
+                btf.DeclTag(RingBufferEventTag + map.Name, types.For(map.Value));
     }
+
+    /// <summary>The text of the decl tag on the event struct of a <c>RingBuffer&lt;TEvent&gt;</c>, before the map's name.</summary>
+    internal const string RingBufferEventTag = "nbpf:ringbuf:";
 
     private static void DescribeGlobals(BtfBuilder btf, BtfTypes types, List<(GlobalInfo Global, string Section, int Offset, int Size)> placed)
     {

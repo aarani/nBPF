@@ -58,6 +58,9 @@ public sealed class MapInfo(ClrField field, MapKind kind, TypeSig key, TypeSig v
     public TypeSig Value { get; } = value;
     public int MaxEntries { get; } = maxEntries;
 
+    /// <summary>True for a <c>RingBuffer&lt;TEvent&gt;</c>, whose <see cref="Value"/> is the event it carries (the untyped <c>RingBuffer</c> has a placeholder there).</summary>
+    public bool CarriesOneEvent { get; internal set; }
+
     /// <summary>The flags the map is created with (<c>map_flags</c>): what <c>[MapFlags]</c> says, and what its type needs (a trie's <c>BPF_F_NO_PREALLOC</c>).</summary>
     public uint Flags { get; internal set; }
 }
@@ -160,7 +163,7 @@ public static class ObjectModelReader
 
                 if (field.FieldType is GenericInstSig { Generic.FullName: KernelSurface.TypedRingBuffer } typedRing)
                     // No keys: the placeholder is never written out. The event type is the one thing a ring buffer has to say about its records.
-                    model.Maps.Add(new MapInfo(field, MapKind.RingBuffer, new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32), typedRing.Arguments[0], entries));
+                    model.Maps.Add(new MapInfo(field, MapKind.RingBuffer, new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32), typedRing.Arguments[0], entries) { CarriesOneEvent = true });
                 else if (field.FieldType is GenericInstSig map)
                     model.Maps.Add(new MapInfo(field, KernelSurface.KeyedMaps[map.Generic.FullName].Kind, map.Arguments[0], map.Arguments[1], entries));
                 else

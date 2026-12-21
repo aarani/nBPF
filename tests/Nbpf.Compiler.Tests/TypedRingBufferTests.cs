@@ -3,6 +3,7 @@ using Nbpf.Compiler.Fixtures;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 using Nbpf.Elf;
+using Nbpf.SourceGen;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -43,6 +44,34 @@ public class TypedRingBufferTests
         Assert.Equal(1u << 16, typed.MaxEntries);
         Assert.Equal(0u, typed.KeySize);
         Assert.Equal(0u, typed.ValueSize);
+    }
+
+    [Fact]
+    public void A_typed_buffer_says_what_it_carries_by_tagging_the_event_struct_with_the_maps_name()
+    {
+        IBtfTypeGraph Btf(string fixture)
+        {
+            var elf = Elf(fixture);
+            return BtfReader.Read(elf.FindSection(".BTF")!.Data);
+        }
+
+        var tag = Assert.Single(Btf("TypedEvents").Types.OfType<IBtfDeclTag>());
+        Assert.Equal("nbpf:ringbuf:events", tag.Value);
+        Assert.Equal(-1, tag.ComponentIndex); // the struct itself, not one of its members
+        Assert.Equal("PacketEvent", Assert.IsAssignableFrom<IBtfStruct>(tag.Target).Name);
+
+        // The untyped buffer carries whatever the program sends: nothing to say.
+        Assert.Empty(Btf("Events").Types.OfType<IBtfDeclTag>());
+    }
+
+    [Fact]
+    public void The_generator_reads_what_a_buffer_carries_from_the_tag()
+    {
+        var typed = ObjectDescription.Read("TypedEvents", ObjectWriterTests.WriteObject("TypedEvents"));
+        var untyped = ObjectDescription.Read("Events", ObjectWriterTests.WriteObject("Events"));
+
+        Assert.Equal("PacketEvent", Assert.IsAssignableFrom<IBtfStruct>(Assert.Single(typed.Maps).Event).Name);
+        Assert.Null(Assert.Single(untyped.Maps).Event);
     }
 
     [KernelFact]
