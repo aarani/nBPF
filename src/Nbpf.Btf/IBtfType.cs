@@ -134,6 +134,9 @@ public interface IBtfDatasec : IBtfType
 {
     uint SizeBytes { get; }
     IReadOnlyList<BtfDatasecVar> Variables { get; }
+
+    /// <summary>The external functions listed in the section: the kernel functions (kfuncs) an object calls are in <c>.ksyms</c>.</summary>
+    IReadOnlyList<IBtfFunc> Functions { get; }
 }
 
 public interface IBtfFloat : IBtfType

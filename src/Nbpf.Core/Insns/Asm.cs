@@ -32,6 +32,12 @@ public static class Asm
     /// <summary>src_reg value marking a ld_imm64 as the address of a function of the program, for a helper to call back (imm is a pc-relative instruction offset).</summary>
     public const byte PseudoFunc = 4;
 
+    /// <summary>src_reg value of a call of a kernel function (a kfunc): imm is its id in the kernel's BTF.</summary>
+    public const byte PseudoKfuncCall = 2;
+
+    /// <summary>src_reg value of an ld_imm64 of a kernel function or variable: imm is its id in the kernel's BTF.</summary>
+    public const byte PseudoBtfId = 3;
+
     // Full opcodes the relocation engine needs to recognize in clang output.
     internal const byte LdImm64OpCode = BPF_LD | BPF_IMM | BPF_DW;  // 0x18
     internal const byte CallOpCode = BPF_JMP | BPF_CALL;            // 0x85

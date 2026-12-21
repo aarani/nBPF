@@ -16,6 +16,7 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o           tc programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o      fentry/fexit programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o      uprobe programs for the attach tests
+#   tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o            __kconfig, __ksym and kfunc externs
 #   tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o     subprograms and globals, for the BTF tests
 #   tests/Nbpf.Elf.Tests/Fixtures/core-sample.bpf.o   object carrying CO-RE relocations
 #   tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf     .BTF of the CO-RE sample
@@ -68,6 +69,9 @@ compile "$elf_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/sample.bpf.o"
 "$objcopy" --dump-section .BTF="$root/tests/Nbpf.Btf.Tests/Fixtures/elf-sample.btf" \
            --dump-section .BTF.ext="$root/tests/Nbpf.Btf.Tests/Fixtures/elf-sample.btf.ext" \
            "$root/tests/Nbpf.Elf.Tests/Fixtures/sample.bpf.o"
+
+# The externs fixture: kfuncs need ISA v3 kernels anyway.
+compile "$root/tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o" -mcpu=v3
 
 # The CO-RE fixture: an object whose .BTF.ext actually carries core_relo records, for
 # the resolver fixture tests and the end-to-end CO-RE load in the container tests.
