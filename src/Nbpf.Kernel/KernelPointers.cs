@@ -116,9 +116,16 @@ public sealed class KernelFieldBitsAttribute(string structName, string member, i
     public int BitSize { get; } = bitSize;
 }
 
+/// <summary>The kernel's own name for the structure a generated marker type stands for (<c>sock</c> for <c>Vmlinux.Sock</c>), which a program's typed arguments are checked against.</summary>
+[AttributeUsage(AttributeTargets.Struct)]
+public sealed class KernelTypeAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
+}
+
 /// <summary>
-/// The context of a tracepoint program: <c>R1</c>, a pointer to the tracepoint's arguments. Nothing reads
-/// it yet; programs get at kernel data through <c>Vmlinux.CurrentTask()</c>.
+/// The context of a tracepoint program that reads none of its event's fields. A program that does takes the event's own type instead, from
+/// <c>Nbpf.Kernel.Types.Tracepoints</c>; kernel data is also reached through <c>Vmlinux.CurrentTask()</c>.
 /// </summary>
 public readonly ref struct TracepointContext;
 

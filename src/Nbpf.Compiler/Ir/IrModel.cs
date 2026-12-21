@@ -30,6 +30,9 @@ public enum PtrKind
     Stack,
     Global,
 
+    /// <summary>A kernel pointer the verifier knows the type of (from the arguments of an fentry or fexit program), which a plain load reads.</summary>
+    KernelBtf,
+
     /// <summary>A map value known to be non-null.</summary>
     MapValue,
 
@@ -94,6 +97,12 @@ public enum Op
     /// </summary>
     KernelFieldValue,
 
+    /// <summary>
+    /// A read of a field at the address in the operand (<see cref="Op.KernelFieldAddr"/>, or an element of an array); <see cref="IrInst.Sub"/> is the <see cref="MemType"/> and
+    /// <see cref="IrInst.Aux"/> the <c>KernelFieldRead</c>. It exists only until <c>KernelLoads</c> lowers it: to a load where the verifier knows the pointer's type, else to a <c>bpf_probe_read_kernel</c>.
+    /// </summary>
+    KernelLoad,
+
     /// <summary>Operands: (ptr, value). Result is void, or the old value when <see cref="IrInst.Imm"/> is 1.</summary>
     AtomicAdd,
     CallHelper,
@@ -134,7 +143,7 @@ public sealed class IrInst
     }
 
     public int Id { get; internal set; }
-    public Op Op { get; }
+    public Op Op { get; internal set; }
     public IrShape Shape { get; internal set; }
     public List<IrInst> Operands { get; } = [];
 

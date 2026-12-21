@@ -11,19 +11,26 @@
     <NoWarn>$(NoWarn);CS0649;CS8618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <KernelTypeGroup Include="Mm;Net;Bpf;Tracepoints" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
     <ProjectReference Include="../../src/Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
-    <!-- A package of the kernel types that is not the core: the fixtures read mm_struct fields, which are in Nbpf.Kernel.Types.Mm. It is built by
-         eng/build-kernel-types.sh, here only if it is not there yet. -->
-    <Reference Include="Nbpf.Kernel.Types.Mm">
-      <HintPath>$(MSBuildThisFileDirectory)../../artifacts/kernel-types/Nbpf.Kernel.Types.Mm.dll</HintPath>
+    <!-- Packages of the kernel types that are not the core: the fixtures read fields of mm_struct (Mm), sock (Net) and bpf_fentry_test_t (Bpf), and take the context types of tracepoints (Tracepoints). They are built by
+         eng/build-kernel-types.sh, here only if they are not there yet. -->
+    <Reference Include="@(KernelTypeGroup->'Nbpf.Kernel.Types.%(Identity)')">
+      <HintPath>$(MSBuildThisFileDirectory)../../artifacts/kernel-types/%(Identity).dll</HintPath>
     </Reference>
   </ItemGroup>
   <ItemGroup>
     <!-- Checked in; eng/gen-oracles.sh regenerates them from the .bpf.c next to them. -->
     <None Include="Oracles/*.bpf.o" CopyToOutputDirectory="PreserveNewest" LinkBase="Oracles" />
   </ItemGroup>
-  <Target Name="BuildKernelTypesMm" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(MSBuildThisFileDirectory)../../artifacts/kernel-types/Nbpf.Kernel.Types.Mm.dll')">
-    <Exec Command="&quot;$(MSBuildThisFileDirectory)../../eng/build-kernel-types.sh&quot; Release Mm" />
+  <!-- Only what is not there yet: a package is not rebuilt for a change to its generator (eng/build-kernel-types.sh does that). -->
+  <Target Name="BuildKernelTypeGroups" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <_MissingKernelTypeGroup Include="@(KernelTypeGroup)" Condition="!Exists('$(MSBuildThisFileDirectory)../../artifacts/kernel-types/Nbpf.Kernel.Types.%(Identity).dll')" />
+    </ItemGroup>
+    <Exec Condition="'@(_MissingKernelTypeGroup)' != ''" Command="&quot;$(MSBuildThisFileDirectory)../../eng/build-kernel-types.sh&quot; Release @(_MissingKernelTypeGroup, ' ')" />
   </Target>
 </Project>

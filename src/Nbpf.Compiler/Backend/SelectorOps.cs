@@ -425,6 +425,15 @@ internal sealed partial class Selector
     {
         var pointer = inst.Operands[0];
         var size = SizeOf(inst.MemType);
+        // A field of a tracepoint's record: the offset in the load is what the CO-RE relocation rewrites, so it stays one load.
+        if (inst.Aux is KernelFieldRead field)
+        {
+            var load = Emit(Isa.Load(size), Reg(inst), Reg(pointer), checked((short)inst.Imm));
+            load.RelocKind = RelocKind.CoreFieldOffset;
+            load.RelocTarget = field;
+            return;
+        }
+
         var (baseReg, off) = Address(pointer, inst.Imm);
         var dst = Reg(inst);
         LoadSized(dst, baseReg, off, size, StrictAlignment(pointer, baseReg));

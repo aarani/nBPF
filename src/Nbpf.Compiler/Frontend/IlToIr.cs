@@ -40,11 +40,13 @@ public sealed class IlToIr
             Build(program.Method, program);
 
         module.Functions.AddRange(_functions.Values.Where(f => f is not null).Select(f => f!));
+        AnalyzeKinds(module.Functions);
         foreach (var function in module.Functions)
         {
-            KindAnalysis.Run(function, Diagnostics);
             RecordReferences.Run(function, Diagnostics);
+            KernelLoads.Lower(function);
         }
+        TracingReturns.Check(module, Diagnostics);
         StackAccounting.Run(module, Diagnostics);
         if (Options.CheckHelpers)
             HelperChecker.Run(module, Options.TargetKernel, Diagnostics);
@@ -53,11 +55,56 @@ public sealed class IlToIr
     }
 
     /// <summary>
+    /// The pointer kinds of every function, callers before what they call: a function every one of whose callers passes a kernel pointer the verifier knows the type of
+    /// reads it with plain loads, as the callers do.
+    /// </summary>
+    private void AnalyzeKinds(IReadOnlyList<IrFunction> functions)
+    {
+        var order = new List<IrFunction>();
+        var seen = new HashSet<IrFunction>();
+        void Visit(IrFunction function)
+        {
+            if (!seen.Add(function))
+                return;
+            foreach (var call in function.Instructions.Where(i => i.Op == Op.Call))
+                Visit((IrFunction)call.Aux!);
+            order.Add(function);
+        }
+
+        foreach (var function in functions)
+            Visit(function);
+        order.Reverse();
+
+        var passed = new Dictionary<IrFunction, Dictionary<int, bool>>();
+        foreach (var function in order)
+        {
+            var trusted = passed.TryGetValue(function, out var arguments)
+                ? arguments.Where(a => a.Value).ToDictionary(a => a.Key, _ => PtrKind.KernelBtf)
+                : null;
+            KindAnalysis.Run(function, Diagnostics, trusted);
+            foreach (var call in function.Instructions.Where(i => i.Op == Op.Call))
+            {
+                var callee = (IrFunction)call.Aux!;
+                if (!passed.TryGetValue(callee, out var all))
+                    passed[callee] = all = [];
+                for (var i = 0; i < call.Operands.Count; i++)
+                    all[i] = all.GetValueOrDefault(i, true) && call.Operands[i] is { Shape: IrShape.Ptr, Kind: PtrKind.KernelBtf };
+            }
+        }
+    }
+
+    /// <summary>
     /// Compiles one method (and what it calls) without running the pointer-kind analysis or the
     /// stack check. The restrictions are still checked. For tests and tools.
     /// </summary>
-    public IrFunction? BuildFunction(ClrMethod method) =>
-        RestrictionChecker.Check([(method, null)], _object, Diagnostics).Contains(method) ? null : Build(method, null);
+    public IrFunction? BuildFunction(ClrMethod method)
+    {
+        if (RestrictionChecker.Check([(method, null)], _object, Diagnostics).Contains(method) || Build(method, null) is not { } function)
+            return null;
+        foreach (var built in _functions.Values.Where(f => f is not null))
+            KernelLoads.Lower(built!);
+        return function;
+    }
 
     internal IrFunction? Callee(ClrMethod method) => Build(method, null, isCallee: true);
 

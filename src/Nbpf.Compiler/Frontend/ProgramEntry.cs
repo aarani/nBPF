@@ -1,0 +1,149 @@
+using Nbpf.Btf;
+using Nbpf.Compiler.IL;
+using Nbpf.Compiler.Ir;
+
+namespace Nbpf.Compiler.Frontend;
+
+/// <summary>
+/// What a load of the context of an fentry or fexit program gives, when the value is a pointer: a pointer the verifier knows the kernel type of, which is read
+/// with a plain load instead of a probe read. It is the <see cref="IrInst.Aux"/> of that load.
+/// </summary>
+internal sealed class BtfPointerArgument
+{
+    internal static readonly BtfPointerArgument Instance = new();
+}
+
+internal sealed partial class FunctionBuilder
+{
+    /// <summary>
+    /// The parameters of a program on a kernel function. The function the program is compiled to takes one, the context in R1; what the C# method declares is read from
+    /// it at the start: a slot of the context for fentry and fexit, a register of <c>struct pt_regs</c> for a kprobe.
+    /// </summary>
+    private List<IrInst> EmitKernelFunctionParameters(Frame frame)
+    {
+        var program = _fn.Program!;
+        var context = Emit(Op.Param, IrShape.Ptr);
+        context.Imm = 0;
+        _fn.ParamShapes.Add(IrShape.Ptr);
+
+        var bindings = ProgramParameters.Bind(_fn.Method, program, out var problems);
+        if (bindings is null)
+            throw Unsupported(DiagnosticCodes.Signature, problems.FirstOrDefault(p => !p.Warning)?.Message ?? $"the parameters of '{_fn.Method.Name}' cannot be read.");
+
+        var result = new List<IrInst>();
+        foreach (var binding in bindings.Parameters)
+        {
+            switch (binding.Source)
+            {
+                case ParameterSource.Context:
+                    result.Add(context);
+                    break;
+                case ParameterSource.Argument when program.Kind is ProgramKind.Fentry or ProgramKind.Fexit:
+                {
+                    // Each slot is 8 bytes and is read as 8: what is above a narrower argument is whatever the register held.
+                    var load = Load(context, MemType.U64, binding.Pointer ? IrShape.Ptr : IrShape.I64, binding.Index * 8);
+                    if (binding is { Pointer: true, Trusted: true })
+                        load.Aux = BtfPointerArgument.Instance;
+                    result.Add(Narrow(load, binding));
+                    break;
+                }
+
+                default:
+                {
+                    var value = EmitRegisterRead(context, binding.Source == ParameterSource.ReturnRegister ? null : binding.Index, binding.Pointer ? IrShape.Ptr : IrShape.I64);
+                    result.Add(Narrow(value, binding));
+                    break;
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>The low bytes of a 64-bit argument, as the C# type has them.</summary>
+    private IrInst Narrow(IrInst value, ParameterBinding binding)
+    {
+        if (binding.Pointer || binding.Size == 8)
+            return value;
+
+        var low = Convert(ConvKind.ToI32, IrShape.I32, value);
+        return (binding.Size, binding.Signed) switch
+        {
+            (1, false) => Convert(ConvKind.ZExt8, IrShape.I32, low),
+            (1, true) => Convert(ConvKind.SExt8, IrShape.I32, low),
+            (2, false) => Convert(ConvKind.ZExt16, IrShape.I32, low),
+            (2, true) => Convert(ConvKind.SExt16, IrShape.I32, low),
+            _ => low,
+        };
+    }
+
+    /// <summary>The members of <c>struct pt_regs</c> that x86_64 passes the first six arguments in, and the one it returns in.</summary>
+    private static readonly string[] X86ArgumentRegisters = ["di", "si", "dx", "cx", "r8", "r9"];
+
+    /// <summary>
+    /// One register a probed function was entered with (<paramref name="argument"/>), or returned in (null): what <c>ctx.Arg0</c> and <c>ctx.ReturnValue</c> read. A CO-RE
+    /// "field exists" relocation chooses x86_64's register or arm64's (<c>x0</c> to <c>x5</c> of <c>regs</c>), and the verifier never looks at the other branch.
+    /// </summary>
+    private IrInst EmitRegisterRead(IrInst context, int? argument, IrShape shape)
+    {
+        var member = argument is { } n ? X86ArgumentRegisters[n] : "ax";
+        var x86 = new KernelFieldInfo("pt_regs", member, PtRegsOffset(member));
+        var di = new KernelFieldInfo("pt_regs", "di", PtRegsOffset("di"));
+        var arm64 = new KernelFieldInfo("pt_regs___arm64", "regs", 0, KernelFieldKind.Array, null, 31, 8, KernelFieldKind.Scalar);
+
+        var exists = Emit(Op.KernelFieldValue, IrShape.I32);
+        exists.Imm = 1;
+        exists.Sub = 2; // FIELD_EXISTS
+        exists.Aux = new KernelFieldRead(di, 8, false);
+
+        var onX86 = NewBlock();
+        var onArm64 = NewBlock();
+        var done = NewBlock();
+        var branch = Emit(Op.Branch, IrShape.Void, exists);
+        branch.Targets.Add(onX86);
+        branch.Targets.Add(onArm64);
+        AddEdge(_cur, onX86);
+        AddEdge(_cur, onArm64);
+        onX86.Sealed = onArm64.Sealed = true;
+
+        _cur = onX86;
+        var fromX86 = ReadRegister(context, x86, null, shape);
+        EmitJump(done);
+
+        _cur = onArm64;
+        var fromArm64 = ReadRegister(context, arm64, argument ?? 0, shape);
+        EmitJump(done);
+
+        done.Sealed = true;
+        _cur = done;
+        var value = new IrInst(Op.Phi, shape) { Id = _nextInst++, Block = done, Loc = _loc };
+        value.Operands.Add(fromX86);
+        value.Operands.Add(fromArm64);
+        done.Insts.Add(value);
+        return value;
+    }
+
+    private IrInst ReadRegister(IrInst context, KernelFieldInfo field, int? element, IrShape shape)
+    {
+        var info = new KernelFieldRead(field, 8, false);
+        var address = Emit(Op.KernelFieldAddr, IrShape.Ptr, context);
+        address.Imm = field.Offset;
+        address.Aux = info;
+        if (element is > 0)
+        {
+            var next = Emit(Op.Binary, IrShape.Ptr, address, Const(IrShape.I64, element.Value * 8));
+            next.Sub = (int)BinOp.Add;
+            address = next;
+        }
+
+        var read = Emit(Op.KernelLoad, shape, address);
+        read.Sub = (int)MemType.U64;
+        read.Aux = info;
+        return read;
+    }
+
+    private static readonly Lazy<Dictionary<string, int>> PtRegsMembers = new(() =>
+        KernelPrototypes.Structure("pt_regs").Members.Where(m => m.Name.Length > 0).ToDictionary(m => m.Name, m => (int)m.BitOffset / 8));
+
+    private static int PtRegsOffset(string member) => PtRegsMembers.Value[member];
+}

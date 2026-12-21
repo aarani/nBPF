@@ -106,6 +106,14 @@ jobs:
         run: |
           eng/build-kernel-types.sh Release
           dotnet build nBPF.sln -c Release
+      # What this runner's kernel says of its tracepoints: eng/tracefs/, which eng/gen-tracepoints.cs reads, is refreshed from this artifact.
+      - name: Tracepoint formats of this kernel
+        run: sudo eng/dump-tracefs.sh | gzip -9n > "tracefs-$(uname -r).formats.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tracefs-formats
+          path: tracefs-*.formats.gz
+          retention-days: 14
       - name: libbpf and bpftool load the objects nBPF's compiler writes
         run: eng/interop-bpftool.sh
       - name: nBPF's loader runs objects built the libbpf way

@@ -9,8 +9,8 @@ objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: kfuncs 
 not; M8 (subprograms and tail calls), M9 (bounded loops), M11 (events and host-set constants) and M12 (verifier refusals
 at the C# line) are done on 5.15, 6.8 and 6.18 (the first 5.15 run found three differences, see "What the 5.15 run settled"); M10 (CO-RE)
 (CO-RE and the generated kernel types) is done; M13 (MSBuild integration) is done on the host and on 6.8 and 6.18, its verify step not yet
-run on 5.15; M14 (hardening) is not started. Programs can be written for XDP, TC, tracepoints and kprobes (kprobes on x86_64 only), with typed maps, flags and
-generated kernel types; [Everything that remains](#everything-that-remains) at the end of §14 lists what is not done. Written after phase 3 of the
+run on 5.15; M14 (hardening) is not started. Programs can be written for XDP, TC, tracepoints, kprobes, fentry and fexit, with typed maps, flags, generated kernel types,
+parameters typed from the kernel function's prototype and a context type for each tracepoint; [Everything that remains](#everything-that-remains) at the end of §14 lists what is not done. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and STATUS.md says what exists. This file holds
@@ -185,23 +185,65 @@ kernel read.
 - a local BTF type for the struct, holding only the members the program touches, as clang does with
   `preserve_access_index`. A relocation's access string is a member's index in *that* struct.
 
-**The compiler does not read the kernel's BTF.** The attribute carries the struct name, the member name and
-the default offset, and the accessor's C# type gives the member's size and sign, which is all the local type needs.
-The pinned BTF is the generator's input only (DESIGN §6.5's invariant holds without the compiler touching it), and
-the loader resolves the relocation against the running kernel's BTF at load time. This replaces what this section
-first said, that the compiler would read the pinned file and refuse a hash mismatch.
+**What the compiler reads of the kernel's BTF.** For a field read it needs nothing but the attribute: the struct name, the
+member name and the default offset, and the accessor's C# type gives the member's size and sign, which is all the local type
+needs; the loader resolves the relocation against the running kernel's BTF at load time. Programs on kernel functions need more,
+and the compiler carries the BTF the repository pins (`eng/vmlinux`) as a resource for them: the prototype of the probed
+function, which a program's parameters are checked against, and the shape of structures, which says where a plain load is
+allowed (below). It is never the running kernel's, so a build gives the same result on every machine (DESIGN §6.5).
 
 **Finding the attribute.** For a C# 14 extension property, the compiler puts `[KernelField]` on the property inside
 the extension block's group type, not on the `get_Pid` method a call site names. The compiler pairs them by property
 name and receiver type (the group's marker type has one method, `<Extension>$(receiver)`). A plain method carrying the
 attribute works too. The accessor itself never runs and has no body that matters; it throws on the host.
 
-**Trusted or raw.** The program type decides how the load is made, and a pointer never changes kind:
+**Trusted or raw.** The compiler decides per pointer how a load is made (`PtrKind.KernelBtf` in the IR):
 
-- `[Fentry]`, `[Fexit]` and `[TpBtf]` receive BTF-typed pointers, so loads are direct and the verifier
-  checks them. A pointer read from a field of one is the same kind.
-- `[Kprobe]`, `[Tracepoint]` and a pointer from `Bpf.GetCurrentTask()` are raw addresses, so every load
-  becomes `bpf_probe_read_kernel` into a stack slot. The IR gets a `Kernel(btf id, trusted)` pointer kind.
+- A pointer is one the verifier knows the kernel type of (`PTR_TO_BTF_ID`) when it is a pointer argument of an `[Fentry]`
+  or `[Fexit]` program; when it is read from such a pointer and the kernel's member is a pointer to a structure or union;
+  when it is an address inside such a structure (an embedded struct, an array element at a constant index); and when every
+  source of it is such (a loop's variable, a parameter of a function every caller of which passes such pointers). A read
+  through it is a plain load, which the verifier checks against the type and which gives 0 for a bad address.
+- Anything else is a raw address, read with `bpf_probe_read_kernel` into a stack slot: everything a `[Kprobe]` or
+  `[Tracepoint]` program has, `Vmlinux.CurrentTask()`, a value that is one or the other, bit-fields, an array element at a
+  run-time index, and a parameter declared `[Unchecked]` as another structure than the kernel's.
+- Before a plain load the compiler walks the pinned structure as the verifier does (`btf_struct_walk`: in a union the first
+  member that covers the offset decides) and probe reads where the walk would refuse it, or would not give a pointer.
+
+A probe read is valid wherever a plain load is, so falling back is never an error. The IR carries a field read as
+`KernelLoad` until the pointer kinds are known, and `Analysis/KernelLoads` then makes it one or the other.
+
+**Programs on kernel functions.** `[Fentry]`, `[Fexit]`, `[Kprobe]` and `[Kretprobe]` programs declare what they take:
+
+```csharp
+[Fexit("tcp_v4_connect")]
+public static int OnConnected(FexitContext ctx, KPtr<Vmlinux.Sock> sk, ulong uaddr, int addrLen, int ret)
+```
+
+- An optional `FentryContext`, `FexitContext` or `KprobeContext` first; then the function's arguments in order, or the first
+  of them; then, for an fexit, after all of them, what it returned. A kretprobe can take only the return value.
+- The compiler checks each against the function's prototype (NBPF2007): a pointer is a `KPtr<T>` of the kernel's structure,
+  `KPtr<Vmlinux.Void>` or a 64-bit integer; an integer or enum the C# integer of its size and sign (`bool` for `_Bool`); a
+  structure passed by value an integer of its size. A kernel whose function has another type there than the pinned one is what
+  `[Unchecked]` on the parameter is for.
+- A function the pinned BTF does not have (a module's, a point inside a function) leaves the parameters unchecked, read in
+  order as declared, with a warning (NBPF3006).
+- The program compiles to a function of one argument, the context, as the kernel calls it; the parameters are read from it at
+  the start: context slots for fentry and fexit, registers of `struct pt_regs` (x86_64's or arm64's, by CO-RE) for a kprobe,
+  which can therefore take the first six arguments at most.
+- An fentry or fexit program returns 0, which the verifier requires (NBPF2007 for a return that may be another value).
+
+**Tracepoint context types.** A `[Tracepoint]` program takes `TracepointContext`, which has no fields, or the event's own type,
+`Tracepoints.<Group>.<Event>` from `Nbpf.Kernel.Types.Tracepoints`, which must be the event the attribute names.
+`eng/gen-tracepoints.cs` generates one for each event of a pinned list of tracefs formats (`eng/tracefs`, written by
+`eng/dump-tracefs.sh`), with the kernel structure of the record (`trace_event_raw_*`) from the pinned BTF:
+
+- A number is a property, read with one load of the context (a probe read where it is not aligned); a pointer to a structure is
+  a `KPtr<T>`, any other pointer a `ulong`. An array is a method that takes an index, and a `Read` method that copies it; a
+  field of variable length (`__data_loc`) a `Read` method and a `Length` property. The `common_` fields, which the verifier does
+  not let a program read, are left out.
+- Where the record's structure has the field, the offset is a CO-RE relocation on the load. The syscall events and events of
+  modules have no structure in the kernel's BTF, and read at the format's offsets.
 
 **What it deliberately does not do.**
 
@@ -216,11 +258,10 @@ attribute works too. The accessor itself never runs and has no body that matters
 `void *` in BTF as clang writes it) reads both. The fixture `TaskPid` compares what it reads with
 `bpf_get_current_pid_tgid`, so it needs no host-side expected id and works inside a PID namespace. The host tests
 resolve its relocations against the 5.4 and 6.8 BTF fixtures and against clang's `core-kernels.bpf.o`; the kernel
-test needs the program to agree with the kernel on whichever kernel runs it. Only raw pointers (the probe-read path)
-exist so far: no BTF-pointer direct loads, no pointer-valued or bitfield fields, no `KPtr` locals beyond a value.
-The generator (P3) follows now that the shape works. It starts as a file-based script, like `eng/gen-helpers.cs`, and generates all the types, not
-only the fixtures' (decision 10). How the internal types ship (subsystem assemblies, or demand-driven
-generation as the fallback) is decided from a measured package size, per DESIGN.md §6.3.
+test needs the program to agree with the kernel on whichever kernel runs it. The tracer bullet had only raw pointers (the
+probe-read path). The generator (P3) followed; it is a file-based script, like `eng/gen-helpers.cs`, and generates all the
+types, not only the fixtures' (decision 10). How the internal types ship (subsystem assemblies, or demand-driven
+generation as the fallback) was decided from a measured package size, per DESIGN.md §6.3.
 
 ### What M0 settled
 
@@ -434,13 +475,15 @@ the real shape of the verifier problems is known.
   | NBPF2004 | indirect calls | function pointers and delegates, virtual and interface methods |
   | NBPF2005 | disallowed call | the framework, generic methods, instance methods of classes |
   | NBPF2006 | unsupported type | strings, objects, arrays, a map or `MapValue` passed or returned |
-  | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction` |
+  | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0 |
   | NBPF2008 | recursion | a function that reaches itself, with the cycle named |
   | NBPF2009 | stack | a call chain needing more than 512 bytes, with where they go |
   | NBPF2010 | static state | a static field outside the object, a map assigned, a readonly global written |
   | NBPF2011 | struct copy | `var copy = header`, a struct passed or returned by value |
   | NBPF2012 | other | `stackalloc`, `typeof`, `is`/`as` on objects |
-  | NBPF3001 to 3004 | declarations | a map without `[MaxEntries]`; a static constructor that is not constants; a global of an unfit type; a program type not supported yet |
+  | NBPF3001 to 3003 | declarations | a map without `[MaxEntries]`; a static constructor that is not constants; a global of an unfit type |
+  | NBPF3005 | declarations | an assembly with BPF objects built without optimizations |
+  | NBPF3006 | declarations (a warning) | parameters declared for a kernel function the pinned BTF does not have |
 
 - **What may be called.** Intrinsics (`KernelSurface.Intrinsics`, plus `Bpf.*`); members of
   `Nbpf.Kernel` that have a body (inlined); static methods of the user's own code, which are
@@ -459,8 +502,8 @@ the real shape of the verifier problems is known.
   functions on the worst chain and the biggest slot. Register spills are not counted, so
   this is a lower bound; M4 adds them (see "What M4 settled"). The `ir` command prints each function's frame.
 - **Program signatures.** An `[Xdp]` program takes exactly one `XdpContext` and returns an
-  `XdpAction` (or an `int`). Other attributes (`[Tracepoint]`, `[Kprobe]`, `[Fentry]`,
-  `[Fexit]`) are accepted by the surface but give NBPF3004 until their context types exist.
+  `XdpAction` (or an `int`). The other attributes' context types came later: every attribute of the surface has one now (decision 9
+  says what programs on kernel functions and tracepoints take).
 - **Known limits.** The virtual-call half of NBPF2004 can only be provoked through function
   pointers in a fixture, since a virtual call to user code needs an object, which NBPF2001
   already forbids; `castclass`/`isinst`/`ldtoken` have no dedicated fixture line (`stackalloc`
@@ -1024,9 +1067,10 @@ Still to do, as work lands:
     `Vmlinux.HasX86Registers()` is a CO-RE "field exists" relocation (`pt_regs.di`) that the loader sets to 1 or 0, so the verifier explores only the branch of the architecture it
     runs on, and arm64's registers are read through the `pt_regs___arm64` flavor of the type, which CO-RE matches to the kernel's `pt_regs` and reaches through its anonymous struct.
     `ctx.Regs()` is the same pointer as a `KPtr<PtRegs>`, for any other field of it, with x86_64's generated from the pinned BTF.) The two layouts are the UAPI ones; the resolver is
-    tested against a kernel BTF of each shape built in the test (`KprobeRegistersTests`), the x86_64 half in a real kernel in CI, and **the arm64 half has not run on an arm64 kernel**:
-    the machines that run kprobes here are x86_64, and the container kernel has no BTF and skips them. Tested on a real kernel only where kprobes run (the CI matrix); typed arguments from the
-    function's own prototype in the kernel's BTF are not done, nor are uprobes, fentry and fexit. XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
+    tested against a kernel BTF of each shape built in the test (`KprobeRegistersTests`), and both halves in real kernels (x86_64 in CI, arm64
+    in the container kernels `eng/build-kernel.sh` builds). Tested on a real kernel only where kprobes run. **fentry and fexit** (`[Fentry]`, `[Fexit]`, `FentryContext`, `FexitContext`),
+    typed arguments of kprobes, fentry and fexit from the function's prototype, and the **tracepoint context types** are described with decision 9 above; they are tested in real kernels
+    (`KernelTracingTests`). Uprobes are not done. XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
     are at offsets 76 and 80, so `ctx.Packet` is the cursor an XDP program has; the object describes `__sk_buff` in its BTF; tested in the kernel through
     `BPF_PROG_TEST_RUN`) have an attribute and context. TC's scalar context fields (`ctx.Len`, `Mark`, `Protocol`, `Ifindex`, ... 26 of them) are generated from the UAPI header with
     their offsets and the release that added each (`[ContextField]`), and read as one load at the field's offset, of its size; the offsets are tested against the pinned kernel's BTF and
@@ -1102,10 +1146,9 @@ Not lowered: raw `ctx.Data` and `ctx.DataEnd` pointers. Not required: `Packet.Re
 them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
 
-**Program types.** Kprobe arguments and return value are portable between x86_64 and arm64, but the arm64 half has not run on an arm64 kernel (nothing here runs kprobes on one: no arm64 CI
-kernel, and the container kernel has no BTF); `ctx.Arg(n)` with a runtime index is not provided, only `Arg0` to `Arg5`; typed arguments from the probed function's BTF prototype are not done. No attribute or context yet for: uprobes, fentry and fexit (they need direct BTF-pointer loads), cgroup (skb, sock,
+**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. No attribute or context yet for: uprobes, cgroup (skb, sock,
 sock_addr, sysctl, device), sock_ops, sk_msg and sk_skb, flow dissector, LWT, perf_event, raw tracepoints, socket filter, sk_lookup, LSM, struct_ops, syscall, netfilter. Each needs its
-allowed return values too, and the check of a program's return against them (M7) is not built. A tracepoint's context fields are not readable, and `xdp_md`'s fields beyond the packet are not exposed.
+allowed return values too, and the check of a program's return against them (M7) is built only for fentry and fexit (they return 0). `xdp_md`'s fields beyond the packet are not exposed.
 
 **Context fields.** TC's array fields (`cb`, `remote_ip6`, `local_ip6`) and pointer fields (`flow_keys`, `sk`) are not generated, and reading a field newer than the target kernel is
 not a compile error (the verifier refuses it).

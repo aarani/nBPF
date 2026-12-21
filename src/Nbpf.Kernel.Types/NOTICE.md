@@ -9,6 +9,9 @@ It is the core of a family: this assembly has the marker type of every kernel st
 packages named for what is in them (`Nbpf.Kernel.Types.Net`, `.Fs`, `.Mm`, ...), generated at build time by `eng/build-kernel-types.sh` from the pinned BTF
 (`src/Nbpf.Kernel.Types.Groups`). They have the same origin and the same license.
 
+So does `Nbpf.Kernel.Types.Tracepoints`, the context types of the tracepoints (`eng/gen-tracepoints.cs`): the names, offsets and sizes are what the kernel's tracefs
+says of each event (`eng/tracefs/`), and the structures their reads are relocated against are the BTF's.
+
 It is still a separate assembly, on purpose: `Nbpf.Kernel` has the authoring surface (maps, helpers, attributes, `KPtr<T>`) and takes
 from the kernel only what its UAPI headers publish (helper ids, `xdp_action`), which the kernel licenses `GPL-2.0 WITH Linux-syscall-note`.
 Only a program that reads kernel structures references this assembly, so that is the only place kernel internals enter a build.

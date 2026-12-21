@@ -192,6 +192,21 @@ public sealed class ClrMethod
         }
     }
 
+    /// <summary>The attributes of the parameter at <paramref name="index"/> (0 is the first after <c>this</c>).</summary>
+    public ImmutableArray<ClrAttribute> ParameterAttributes(int index)
+    {
+        var assembly = DeclaringType.Assembly;
+        var reader = assembly.Metadata;
+        foreach (var handle in reader.GetMethodDefinition(Handle).GetParameters())
+        {
+            var parameter = reader.GetParameter(handle);
+            if (parameter.SequenceNumber == index + 1)
+                return ClrAttribute.Read(assembly, parameter.GetCustomAttributes());
+        }
+
+        return [];
+    }
+
     /// <summary>The decoded body, or null for abstract, extern and runtime-implemented methods.</summary>
     public MethodBodyIL? Body
     {

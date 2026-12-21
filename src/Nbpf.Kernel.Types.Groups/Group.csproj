@@ -24,17 +24,26 @@
     <GroupSource>$(BaseIntermediateOutputPath)Vmlinux.$(Group).g.cs</GroupSource>
     <!-- The generated source is large and short-lived: do not leave a compiler server holding it. -->
     <UseSharedCompilation>false</UseSharedCompilation>
+    <Generator>eng/gen-vmlinux.cs</Generator>
+    <GeneratorArguments>--group $(Group)</GeneratorArguments>
+  </PropertyGroup>
+  <!-- One group is not of structures: the tracepoints' context types, which have their own generator. -->
+  <PropertyGroup Condition="'$(Group)' == 'Tracepoints'">
+    <Description>The context types of the Linux kernel's tracepoints (Tracepoints.Sched.SchedProcessExec, ...), for [Tracepoint] programs of Nbpf.Kernel. Generated from the kernel's tracefs formats and BTF.</Description>
+    <Generator>eng/gen-tracepoints.cs</Generator>
+    <GeneratorArguments></GeneratorArguments>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Nbpf.Kernel/Nbpf.Kernel.csproj" />
     <ProjectReference Include="../Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <GeneratorInput Include="$(RepoRoot)eng/gen-vmlinux.cs;$(RepoRoot)eng/vmlinux/roots.txt;$(RepoRoot)eng/vmlinux/groups.txt;$(RepoRoot)eng/vmlinux/vmlinux-ubuntu-7.0.0-48-generic-amd64.btf.gz" />
+    <GeneratorInput Include="$(RepoRoot)$(Generator);$(RepoRoot)eng/vmlinux/roots.txt;$(RepoRoot)eng/vmlinux/groups.txt;$(RepoRoot)eng/vmlinux/vmlinux-ubuntu-7.0.0-48-generic-amd64.btf.gz" />
+    <GeneratorInput Condition="'$(Group)' == 'Tracepoints'" Include="$(RepoRoot)eng/tracefs/*.formats.gz;$(RepoRoot)src/Nbpf.Kernel.Types/Vmlinux.g.cs" />
   </ItemGroup>
   <Target Name="GenerateKernelTypesGroup" BeforeTargets="CoreCompile;BeforeCompile" Inputs="@(GeneratorInput)" Outputs="$(GroupSource)">
     <MakeDir Directories="$(BaseIntermediateOutputPath)" />
-    <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; run &quot;$(RepoRoot)eng/gen-vmlinux.cs&quot; -- --group $(Group) --out &quot;$(GroupSource)&quot;" WorkingDirectory="$(RepoRoot)" />
+    <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; run &quot;$(RepoRoot)$(Generator)&quot; -- $(GeneratorArguments) --out &quot;$(GroupSource)&quot;" WorkingDirectory="$(RepoRoot)" />
   </Target>
   <Target Name="IncludeGeneratedGroup" BeforeTargets="CoreCompile" DependsOnTargets="GenerateKernelTypesGroup">
     <ItemGroup>

@@ -351,9 +351,12 @@ public static class ObjectWriter
                 }
 
                 var method = function.Source.Method;
-                var parameters = method.Signature.Parameters
-                    .Select((p, i) => (method.ParameterNames[i], ParameterType(btf, types, p)))
-                    .ToList();
+                // A program on a kernel function takes one parameter, its context, whatever its C# method declares (the rest are read from it).
+                var parameters = function.Source.Program is { Kind: var kind } && ProgramParameters.IsOnKernelFunction(kind)
+                    ? [("ctx", kind == ProgramKind.Kprobe ? btf.Pointer(0) : btf.Pointer(btf.Int("unsigned long long", 8, false)))]
+                    : method.Signature.Parameters
+                        .Select((p, i) => (method.ParameterNames[i], ParameterType(btf, types, p)))
+                        .ToList();
                 var returns = method.Signature.ReturnType.IsVoid() ? 0 : Try(types, method.Signature.ReturnType) ?? btf.Int("long long", 8, true);
                 var proto = btf.FuncProto(returns, parameters);
                 var id = btf.Func(SymbolName(function.Source), proto, global: function.Source.Program is not null);
@@ -383,10 +386,10 @@ public static class ObjectWriter
     private static int ParameterType(BtfBuilder btf, BtfTypes types, TypeSig parameter) =>
         parameter is NamedSig { FullName: "Nbpf.Kernel.XdpContext" }
             ? btf.Pointer(types.XdpMd())
-            : parameter is NamedSig { FullName: "Nbpf.Kernel.KprobeContext" }
-            ? btf.Pointer(0) // a pt_regs *: described as the void * a tracepoint's context is, which the kernel accepts for a kprobe too
             : parameter is NamedSig { FullName: "Nbpf.Kernel.SkBuffContext" }
             ? btf.Pointer(types.SkBuff())
+            : TracepointFields.EventOf(parameter) is not null
+                ? btf.Pointer(0)
             : parameter is NamedSig { FullName: "Nbpf.Kernel.TracepointContext" }
                 ? btf.Pointer(0) // void *, as clang writes a tracepoint program's context
                 : Try(types, parameter) ?? btf.Int("unsigned long long", 8, false); // a Packet is two registers: described as one 64-bit word
