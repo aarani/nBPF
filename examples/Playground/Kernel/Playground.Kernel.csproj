@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- A map field has no initializer by design: the compiler turns it into a map. -->
+    <NoWarn>CS0649;CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The authoring surface, the compiler (it runs on `dotnet build` and writes one .bpf.o per [BpfObject] class) and the kernel structure packages. -->
+    <PackageReference Include="Nbpf.Kernel.All" Version="0.1.0-preview.3" />
+  </ItemGroup>
+</Project>

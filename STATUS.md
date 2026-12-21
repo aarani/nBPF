@@ -71,6 +71,10 @@ src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR 
                       backend to BPF instructions (Backend/), object writer (Object/), verifier log translation
                       (Verify/), helper table (Helpers/), and the MSBuild targets (build/) (net10.0)
 src/Shared/           Small source files linked into the netstandard2.0 projects
+examples/              Programs that use the published nuget.org packages, as an outside user would (not in nBPF.sln, not built by CI); its own
+                      Directory.Build.props and nuget.config keep the repository's settings and local feeds out. examples/Playground: Kernel/ is a library
+                      of four C# BPF objects (Loops, Wire, Sched, Hypervisor: XDP, tracepoints, a kprobe and a kretprobe); Host/ is the application that
+                      references it, loads each through its generated skeleton class and checks them; run-linux.sh runs it in a container
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
