@@ -71,7 +71,7 @@ The packages are on nuget.org. The current release, `0.1.0-preview.3`, is a prev
 | Meta package | Code that runs | Brings |
 |---|---|---|
 | `Nbpf.Kernel.All` | in the kernel (BPF programs written in C#) | `Nbpf.Kernel` (the authoring surface), `Nbpf.Compiler` (the build tool, which compiles on `dotnet build`), `Nbpf.Kernel.Types` and every `Nbpf.Kernel.Types.*` package (the kernel's structures: `.Net`, `.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, `.Virt`, `.Arch`, `.Misc`) |
-| `Nbpf.Userspace.All` | in your program (loading and talking to BPF programs) | `Nbpf.Core` (the loader), `Nbpf.Btf`, `Nbpf.Elf` |
+| `Nbpf.Userspace.All` | in your program (loading and talking to BPF programs) | `Nbpf.Core` (the loader), `Nbpf.Btf`, `Nbpf.Elf`, and `Nbpf.SourceGen` (a build-time generator of a typed class for each program the project embeds) |
 
 `Nbpf.Compiler.Tool` is the compiler's command line as a .NET tool (`dotnet tool install -g Nbpf.Compiler.Tool` gives `nbpf-compiler`, with `dump`, `ir`, `asm`, `obj`, `verify` and the rest); it is not in either meta package. Reference the individual packages instead to take only what you use: a program that reads no kernel structures needs `Nbpf.Kernel` and `Nbpf.Compiler`, and one that reads `task_struct` fields needs `Nbpf.Kernel.Types` as well.
 
