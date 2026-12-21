@@ -130,8 +130,17 @@
   </Target>
 
   <!-- What a project that references this one asks for (Nbpf.Core.targets, in the loader's package): the objects this build wrote, each with the name of the assembly they were
-       compiled from, which is what makes their resource names unique when a program references several kernel projects. Empty when the target is off or nothing was built. -->
+       compiled from, which is what makes their resource names unique when a program references several kernel projects. Empty when the target is off or nothing was built.
+       An editor's background build compiles nothing (above) but still asks: what the host's skeleton classes are made from is these files, and without them the editor has no
+       LoopsSkeleton to show, only errors where the program uses it. So a design-time build answers with the objects the last real build wrote, which its manifest lists (the ones
+       that are still there). Before the first real build there are none, and the editor has nothing until it. -->
   <Target Name="NbpfGetObjects" DependsOnTargets="_NbpfPrepare;NbpfRegisterOutputs" Returns="@(NbpfExportedObject)">
+    <ReadLinesFromFile File="$(IntermediateOutputPath)nbpf-objects.txt" Condition="'$(DesignTimeBuild)' == 'true' And '$(NbpfEnabled)' != 'true' And Exists('$(IntermediateOutputPath)nbpf-objects.txt')">
+      <Output TaskParameter="Lines" ItemName="_NbpfDesignTimeListed" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <NbpfObjectFile Include="@(_NbpfDesignTimeListed)" Condition="Exists('%(Identity)')" />
+    </ItemGroup>
     <ItemGroup>
       <NbpfExportedObject Include="@(NbpfObjectFile->'%(FullPath)')" AssemblyName="$(AssemblyName)" />
     </ItemGroup>
