@@ -36,6 +36,9 @@ internal sealed class ObjectDescription
         Globals = globals;
     }
 
+    /// <summary>The same object with other globals, so that a test can give the writer one that the compiler would not write.</summary>
+    internal ObjectDescription WithGlobals(IReadOnlyList<GlobalDescription> globals) => new(Name, Programs, Maps, globals);
+
     /// <summary>Reads an object. Throws <see cref="ElfFormatException"/> or <see cref="BtfFormatException"/> for one that is not valid.</summary>
     public static ObjectDescription Read(string name, byte[] objectFile)
     {

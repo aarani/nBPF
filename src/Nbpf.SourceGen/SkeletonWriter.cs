@@ -22,6 +22,7 @@ internal static class SkeletonWriter
         var taken = new HashSet<string>(StringComparer.Ordinal) { className };
 
         var members = new StringBuilder();   // properties
+        var fields = new StringBuilder();    // what the properties of the writable globals are over
         var assignments = new StringBuilder(); // the constructor's body
         var skipped = new List<string>();
 
@@ -49,10 +50,27 @@ internal static class SkeletonWriter
         var defaults = new StringBuilder();
         foreach (var global in description.Globals)
         {
-            var type = global.Kind == GlobalKind.ReadOnly ? Scalar(global.Type) : null;
-            if (global.Kind != GlobalKind.ReadOnly || type is null || global.Size is not (1 or 2 or 4 or 8))
+            var type = Scalar(global.Type);
+            if (type is null || global.Size is not (1 or 2 or 4 or 8))
             {
-                skipped.Add(global.Kind == GlobalKind.ReadOnly ? $"{global.Name} (read-only, {global.Size} bytes, not an integer)" : $"{global.Name} ({(global.Kind == GlobalKind.Data ? ".data" : ".bss")})");
+                skipped.Add($"{global.Name} ({SectionName(global.Kind)}, {global.Size} bytes, not an integer)");
+                continue;
+            }
+
+            // A writable global is read and written while the program runs: a property over the loaded object's own view of it.
+            if (global.Kind != GlobalKind.ReadOnly)
+            {
+                var property = Names.Unique(Names.Pascal(global.Name), "Global", taken);
+                var field = "_global" + property;
+                fields.AppendLine($"        private readonly global::Nbpf.Core.Maps.BpfGlobal<{type}> {field};");
+                members.AppendLine($"        /// <summary>The program's global <c>{global.Name}</c> ({SectionName(global.Kind)}), as the program has it now: read it, or set it for the program's next run.</summary>");
+                members.AppendLine($"        public {type} {property}");
+                members.AppendLine("        {");
+                members.AppendLine($"            get => {field}.Value;");
+                members.AppendLine($"            set => {field}.Value = value;");
+                members.AppendLine("        }");
+                members.AppendLine();
+                assignments.AppendLine($"            {field} = loaded.Global<{type}>(\"{global.Name}\");");
                 continue;
             }
 
@@ -101,6 +119,7 @@ internal static class SkeletonWriter
             text.Append(generated);
             text.AppendLine();
         }
+        text.Append(fields);
         text.AppendLine("        /// <summary>The loaded object, for what a member here does not cover.</summary>");
         text.AppendLine("        public global::Nbpf.Core.ObjectFile.BpfObject Loaded { get; }");
         text.AppendLine();
@@ -143,7 +162,7 @@ internal static class SkeletonWriter
         if (skipped.Count > 0)
         {
             text.AppendLine();
-            text.AppendLine("        // Globals the object has that this class does not expose yet (only read-only integers are): " + string.Join(", ", skipped) + ".");
+            text.AppendLine("        // Globals the object has that this class does not expose yet (only integers of 1, 2, 4 and 8 bytes are): " + string.Join(", ", skipped) + ".");
         }
         text.AppendLine("    }");
         text.AppendLine("}");
@@ -209,6 +228,8 @@ internal static class SkeletonWriter
             _ => Signed((long)raw) + "L",
         };
     }
+
+    private static string SectionName(GlobalKind kind) => kind switch { GlobalKind.ReadOnly => ".rodata", GlobalKind.Data => ".data", _ => ".bss" };
 
     private static string Local(string name) => char.ToLowerInvariant(name[0]) + name.Substring(1) + "Value";
 }

@@ -30,6 +30,8 @@ internal enum BpfMapCreateFlags : uint
     None = 0,
     /// <summary>BPF_F_RDONLY_PROG — the program side may only read the map.</summary>
     RdonlyProg = 1u << 7,
+    /// <summary>BPF_F_MMAPABLE (5.5) — the map's values can be mapped into the host's memory; what a writable global of a program is read and written through.</summary>
+    Mmapable = 1u << 10,
 }
 
 public enum BpfMapType : uint

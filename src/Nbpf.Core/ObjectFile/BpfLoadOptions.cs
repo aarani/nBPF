@@ -29,4 +29,7 @@ public sealed class BpfLoadOptions
     /// value the object was compiled with.
     /// </summary>
     public IReadOnlyDictionary<string, long>? Constants { get; init; }
+
+    /// <summary>Makes the writable global-data sections without <c>BPF_F_MMAPABLE</c>, as a kernel before 5.5 gets them, so that tests can run that path on a newer one.</summary>
+    internal bool DisableGlobalDataMmap { get; init; }
 }

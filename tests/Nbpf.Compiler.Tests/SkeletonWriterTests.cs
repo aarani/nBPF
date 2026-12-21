@@ -77,7 +77,25 @@ public class SkeletonWriterTests
         Assert.Contains("public global::Nbpf.Core.ObjectFile.BpfObjectMap Events { get; }", text);
         Assert.Contains("public byte? MinFirst { get; init; }", text);
         Assert.Contains("public ushort? Tag { get; init; }", text);
-        Assert.Contains("seen (.bss)", text); // a global that is not exposed is said so, not dropped silently
+
+        // A writable global is a property over the loaded object's own view of it.
+        Assert.Contains("private readonly global::Nbpf.Core.Maps.BpfGlobal<ulong> _globalSeen;", text);
+        Assert.Contains("public ulong Seen", text);
+        Assert.Contains("get => _globalSeen.Value;", text);
+        Assert.Contains("set => _globalSeen.Value = value;", text);
+        Assert.Contains("_globalSeen = loaded.Global<ulong>(\"seen\");", text);
+    }
+
+    [Fact]
+    public void A_global_that_is_not_an_integer_is_said_so_and_not_dropped_silently()
+    {
+        // The compiler's objects have none, so the writer is given one: a 16-byte read-only global.
+        var events = Describe("Events");
+        var wide = new GlobalDescription("wide", GlobalKind.Data, 0, 16, events.Globals[0].Type, new byte[16]);
+        var text = SkeletonWriter.Write(events.WithGlobals(events.Globals.Append(wide).ToList()), "Host", "Programs");
+
+        Assert.Contains("wide (.data, 16 bytes, not an integer)", text);
+        Assert.DoesNotContain("public byte Wide", text);
     }
 
     [Fact]
