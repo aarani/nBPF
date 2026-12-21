@@ -138,7 +138,10 @@ public class HelperTableTests
             Assert.True(helper is not null, $"{stub.Name} names {says.Helper}, which is no helper");
 
             var registers = says.Registers.Split(',', StringSplitOptions.RemoveEmptyEntries);
-            Assert.True(helper!.Parameters.Length == registers.Length, $"{stub.Name} fills {registers.Length} registers of bpf_{says.Helper}, which takes {helper.Parameters.Length}");
+            var variadic = helper!.Parameters is [.., "..."];
+            Assert.True(
+                variadic ? registers.Length >= helper.Parameters.Length - 1 && registers.Length <= 5 : helper.Parameters.Length == registers.Length,
+                $"{stub.Name} fills {registers.Length} registers of bpf_{says.Helper}, which takes {helper.Parameters.Length}");
 
             // The receiver of an instance method is the first argument of the call, as it is in IL.
             var parameters = stub.GetParameters().Select(p => p.ParameterType).ToList();
@@ -146,10 +149,10 @@ public class HelperTableTests
                 parameters.Insert(0, stub.DeclaringType!);
             foreach (var register in registers)
             {
-                if (register == "sR")
+                if (register is "sR" or "z")
                     continue;
-                var index = int.Parse(register.TrimStart('s'));
-                Assert.InRange(index, 0, parameters.Count - 1);
+                var index = int.Parse(register.TrimStart('s', 't', 'n', 'v'));
+                Assert.InRange(index, 0, register[0] == 'v' ? parameters.Count : parameters.Count - 1);
                 if (register[0] == 's')
                     Assert.True(parameters[index].IsByRef && parameters[index].GetElementType()!.IsGenericMethodParameter, $"{stub.Name}: {register} is the size of something that is not a ref to a type argument");
             }

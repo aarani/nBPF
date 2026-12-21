@@ -71,19 +71,20 @@ public static class ObjectWriter
         var placedGlobals = new List<(GlobalInfo Global, string Section, int Offset, int Size)>();
         foreach (var global in obj.Globals)
         {
-            var size = TypeLayouts.Of(global.Type, out _)?.Size ?? 8;
+            var size = global.Literal?.Length ?? TypeLayouts.Of(global.Type!, out _)?.Size ?? 8;
+            var alignment = global.Literal is null ? (ulong)size : 1;
             var name = global.ReadOnly ? ".rodata" : global.Initial is not (null or 0) ? ".data" : ".bss";
             var (bytes, align, current) = sections.GetValueOrDefault(name, ([], 1, 0));
-            var offset = (int)((current + (ulong)size - 1) / (ulong)size * (ulong)size);
+            var offset = (int)((current + alignment - 1) / alignment * alignment);
             if (name != ".bss")
             {
                 bytes.AddRange(new byte[offset - bytes.Count]);
                 var value = new byte[8];
                 BinaryPrimitives.WriteInt64LittleEndian(value, global.Initial ?? 0);
-                bytes.AddRange(value.AsSpan(0, size).ToArray());
+                bytes.AddRange(global.Literal ?? value.AsSpan(0, size).ToArray());
             }
 
-            sections[name] = (bytes, Math.Max(align, (ulong)size), (ulong)(offset + size));
+            sections[name] = (bytes, Math.Max(align, alignment), (ulong)(offset + size));
             placedGlobals.Add((global, name, offset, size));
         }
 
@@ -250,7 +251,7 @@ public static class ObjectWriter
             var variables = new List<BtfSectionVar>();
             foreach (var (global, _, offset, size) in section)
             {
-                var type = types.For(global.Type);
+                var type = global.Literal is { } text ? btf.Array(btf.Int("char", 1, signed: true), btf.Int("__ARRAY_SIZE_TYPE__", 4, signed: false), text.Length) : types.For(global.Type!);
                 variables.Add(new BtfSectionVar(btf.Var(global.Name, global.ReadOnly ? btf.Const(type) : type, global: true), offset, size));
             }
 

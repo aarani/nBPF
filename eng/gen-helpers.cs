@@ -236,12 +236,13 @@ var byHand = new Dictionary<string, string>
     ["map_push_elem"] = "QueueMap and StackMap", ["map_pop_elem"] = "QueueMap and StackMap", ["map_peek_elem"] = "QueueMap and StackMap",
     ["ringbuf_output"] = "RingBuffer", ["ringbuf_reserve"] = "RingBuffer", ["ringbuf_submit"] = "RingBuffer", ["ringbuf_discard"] = "RingBuffer",
     ["tail_call"] = "ProgramArray.TailCall",
+    ["trace_printk"] = "Bpf.TracePrintk", ["trace_vprintk"] = "Bpf.TracePrintk", ["snprintf"] = "Bpf.Snprintf", ["strncmp"] = "Bpf.Strncmp",
     ["map_lookup_percpu_elem"] = "the per-CPU maps' LookupOnCpu", ["ringbuf_query"] = "RingBuffer.Query",
 };
 // TODO(#40): written next, each removed from here as its member exists.
 var pending = new HashSet<string>
 {
-    "trace_printk", "trace_vprintk", "snprintf", "snprintf_btf", "strncmp", "loop", "for_each_map_elem", "find_vma", "sk_lookup_tcp", "sk_lookup_udp", "skc_lookup_tcp",
+    "snprintf_btf", "loop", "for_each_map_elem", "find_vma", "sk_lookup_tcp", "sk_lookup_udp", "skc_lookup_tcp",
     "sk_release", "sk_fullsock", "tcp_sock", "get_listener_sock", "sk_assign", "tcp_check_syncookie", "tcp_gen_syncookie", "copy_from_user", "copy_from_user_task",
 };
 

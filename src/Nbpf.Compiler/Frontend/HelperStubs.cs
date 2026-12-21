@@ -29,14 +29,43 @@ internal sealed partial class FunctionBuilder
     private Entry? EmitHelperStub(MethodRef method, Entry[] args, HelperStub stub)
     {
         var values = args.Select(PopLike).ToArray();
+        // The bytes of the array of the arguments from "v" on, which "z" is the size of.
+        var listed = 0;
         var operands = stub.Registers
-            .Select(register => register[0] == 's' ? Const(IrShape.I32, SizeOfReferent(method, int.Parse(register[1..]))) : values[int.Parse(register)])
+            .Select(register => register[0] switch
+            {
+                's' => Const(IrShape.I32, SizeOfReferent(method, int.Parse(register[1..]))),
+                't' => Text(method, values[int.Parse(register[1..])]),
+                'n' => Const(IrShape.I32, Text(method, values[int.Parse(register[1..])]).Aux is GlobalInfo { Literal: { } bytes } ? bytes.Length : 0),
+                'v' => Listed(values[int.Parse(register[1..])..], out listed),
+                'z' => Const(IrShape.I32, listed),
+                _ => values[int.Parse(register)],
+            })
             .ToArray();
 
         var cls = TypeClass.Classify(method.Signature.ReturnType);
         var call = Emit(Op.CallHelper, cls.Kind == ClassKind.Void ? IrShape.Void : cls.Shape, operands);
         call.Aux = "bpf_" + stub.Helper;
         return cls.Kind == ClassKind.Void ? null : Entry.Of(call);
+    }
+
+    /// <summary>A string argument, which has to be a literal: the helper is given its bytes in read-only data.</summary>
+    private IrInst Text(MethodRef method, IrInst value) =>
+        value is { Op: Op.GlobalAddr, Aux: GlobalInfo { Literal: not null } }
+            ? value
+            : throw Unsupported(DiagnosticCodes.DisallowedCall, $"'{method.Name}' takes a string literal: the kernel reads the text from the program's read-only data.");
+
+    /// <summary>The arguments of a format string as an array of 8-byte values on the stack; a null pointer when there are none.</summary>
+    private IrInst Listed(IrInst[] values, out int bytes)
+    {
+        bytes = values.Length * 8;
+        if (values.Length == 0)
+            return Const(IrShape.Ptr, 0);
+
+        var slot = NewSlot("format arguments", bytes, 8, false, null);
+        for (var i = 0; i < values.Length; i++)
+            Store(StackAddr(slot, i * 8), values[i], MemType.U64, 0);
+        return StackAddr(slot, 0);
     }
 
     /// <summary>The size of what a <c>ref</c> or <c>in</c> parameter refers to, its type being one of the method's generic parameters.</summary>

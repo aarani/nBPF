@@ -17,7 +17,6 @@ internal sealed partial class FunctionBuilder
     {
         ["newobj"] = (DiagnosticCodes.Allocation, "allocating objects with 'new' is not supported in BPF programs"),
         ["newarr"] = (DiagnosticCodes.Allocation, "arrays are not supported in BPF programs"),
-        ["ldstr"] = (DiagnosticCodes.UnsupportedType, "strings are not supported in BPF programs"),
         ["ldc.r4"] = (DiagnosticCodes.FloatingPoint, "floating point is not supported in BPF programs"),
         ["ldc.r8"] = (DiagnosticCodes.FloatingPoint, "floating point is not supported in BPF programs"),
         ["throw"] = (DiagnosticCodes.ExceptionHandling, "throwing exceptions is not supported in BPF programs"),
@@ -197,6 +196,14 @@ internal sealed partial class FunctionBuilder
             case "ldnull":
                 st.Add(Entry.Of(Const(IrShape.Ptr, 0)));
                 return false;
+            case "ldstr":
+            {
+                // A literal is read-only data of the object; a helper that takes a string is given its address.
+                var literal = Emit(Op.GlobalAddr, IrShape.Ptr);
+                literal.Aux = (Object ?? throw Unsupported(DiagnosticCodes.UnsupportedType, "strings are not supported: BPF programs have no string type.")).Literal((string)ins.Operand!);
+                st.Add(Entry.Of(literal));
+                return false;
+            }
             case "dup":
                 st.Add(st[^1]);
                 return false;
@@ -656,7 +663,7 @@ internal sealed partial class FunctionBuilder
 
         var global = obj.FindGlobal(field.Name)
             ?? throw Unsupported(DiagnosticCodes.StaticState, $"'{field.Name}' is not a map or global of '{obj.Name}'.");
-        var mem = MemOf(global.Type, out var shape)
+        var mem = MemOf(global.Type!, out var shape)
             ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"global '{global.Name}' has type '{global.Type}', which BPF global data cannot hold.");
         var value = stem == "stsfld" ? PopValue(st) : null;
         var address = Emit(Op.GlobalAddr, IrShape.Ptr);

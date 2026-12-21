@@ -40,4 +40,21 @@ public static partial class HelperUse
         sink = Identify();
         return XdpAction.Pass;
     }
+
+    // Control: helpers newer than the default target kernel that take a string literal and several arguments, allowed on 6.8.
+    [Fentry("bpf_fentry_test1")]
+    public static int NewerFormatHelpers(FentryContext ctx)
+    {
+        Sixteen comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        Bpf.TracePrintk("%d %d %d %d\n", 1, 2, 3, 4);
+        sink = Bpf.Strncmp(in comm, "nbpf") == 0 ? 1UL : 0;
+        return 0;
+    }
+}
+
+/// <summary>A buffer of a thread name's size.</summary>
+public struct Sixteen
+{
+    public ulong Low, High;
 }

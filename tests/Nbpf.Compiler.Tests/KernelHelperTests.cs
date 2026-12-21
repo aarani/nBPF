@@ -68,5 +68,8 @@ public class KernelHelperTests
         var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
         Assert.Equal(1ul, seen[4u]);
         Assert.Equal(1ul, seen[5u]);
+        Assert.Equal(6ul, seen[6u]); // "40-2-" and the NUL: a null %s is the empty string
+        Assert.Equal(12ul, seen[7u]);
+        Assert.Equal(1ul, seen[9u]);
     }
 }

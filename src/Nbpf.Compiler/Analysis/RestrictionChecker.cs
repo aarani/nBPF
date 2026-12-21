@@ -248,6 +248,10 @@ public static class RestrictionChecker
             _ => false,
         };
 
+        /// <summary>A helper's stub with a <c>string</c> parameter, which takes a literal.</summary>
+        private static bool TakesText(MethodRef method) =>
+            method.Signature.Parameters.Any(p => p is PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.String }) && HelperStubs.Find(method) is not null;
+
         // ------------------------------------------------------------ instructions
 
         private void CheckInstruction(ClrMethod method, MethodBodyIL body, Instruction ins, Instruction? next)
@@ -286,8 +290,8 @@ public static class RestrictionChecker
                 case "box" or "unbox" or "unbox.any":
                     Report(method, offset, DiagnosticCodes.Allocation, "boxing allocates, and a BPF program has no heap. Avoid converting a value to object or an interface (this includes string interpolation and 'params object[]').");
                     break;
-                case "ldstr":
-                    Report(method, offset, DiagnosticCodes.UnsupportedType, "strings are not supported: BPF programs have no string type. Use integer codes, or a struct of bytes.");
+                case "ldstr" when !body.Instructions.Any(i => i.Operand is MethodRef callee && TakesText(callee)):
+                    Report(method, offset, DiagnosticCodes.UnsupportedType, "strings are not supported: BPF programs have no string type (a literal can be given to a helper that takes one, such as Bpf.TracePrintk). Use integer codes, or a struct of bytes.");
                     break;
                 case "throw" or "rethrow":
                     Report(method, offset, DiagnosticCodes.ExceptionHandling, "exceptions are not supported ('throw'): BPF cannot unwind. Return an error code, such as XdpAction.Aborted, instead.");

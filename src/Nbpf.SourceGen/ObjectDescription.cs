@@ -88,6 +88,9 @@ internal sealed class ObjectDescription
                 var bytes = elf.FindSection(sectionName) is { Type: not ElfSectionType.NoBits } section ? section.Data : null;
                 foreach (var variable in datasec.Variables)
                 {
+                    if (variable.Variable.Name.StartsWith("__str", StringComparison.Ordinal))
+                        continue; // a string literal of the program's, not a global of its own
+
                     var size = (int)variable.Size;
                     var start = (int)variable.Offset;
                     var initial = new byte[size];

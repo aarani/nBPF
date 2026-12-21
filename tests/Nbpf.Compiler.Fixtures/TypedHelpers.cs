@@ -14,7 +14,7 @@ public static partial class TypedHelpers
     static readonly ulong ExpectedLow = 0;
     static readonly ulong ExpectedHigh = 0;
 
-    [MaxEntries(8)] static ArrayMap<uint, ulong> seen;
+    [MaxEntries(16)] static ArrayMap<uint, ulong> seen;
     [MaxEntries(1)] static ArrayMap<uint, PathBytes> paths;
 
     private static bool IsTheThread()
@@ -72,6 +72,12 @@ public static partial class TypedHelpers
 
         Store(4, Vmlinux.GetCurrentTaskBtf().Tgid == (int)(Bpf.GetCurrentPidTgid() >> 32) ? 1UL : 0);
         Store(5, Bpf.GetFuncIp(ctx) != 0 ? 1UL : 0);
+
+        // Format strings are literals; snprintf writes into a buffer on the stack.
+        PathBytes text = default;
+        Store(6, (ulong)Bpf.Snprintf(ref text, "%d-%d-%s", 40, 2, (long)0));
+        Store(7, (ulong)Bpf.Snprintf(ref text, "%d.%d.%d.%d.%d.%d", 1, 2, 3, 4, 5, 6));
+        Store(9, Bpf.TracePrintk("nbpf helpers %d %d %d\n", 1, 2, 3) > 0 ? 1UL : 0);
         return 0;
     }
 }

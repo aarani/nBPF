@@ -65,16 +65,34 @@ public sealed class MapInfo(ClrField field, MapKind kind, TypeSig key, TypeSig v
     public uint Flags { get; internal set; }
 }
 
-/// <summary>A static field that is global data: <c>.rodata</c> when <c>readonly</c>, else <c>.data</c> or <c>.bss</c> (M11).</summary>
-public sealed class GlobalInfo(ClrField field, TypeSig type, long? initial)
+/// <summary>
+/// Global data: a static field (<c>.rodata</c> when <c>readonly</c>, else <c>.data</c> or <c>.bss</c>, M11), or a string literal a program gives a helper, which is
+/// in <c>.rodata</c> with its NUL.
+/// </summary>
+public sealed class GlobalInfo
 {
-    public ClrField Field { get; } = field;
-    public string Name => Field.Name;
-    public TypeSig Type { get; } = type;
-    public bool ReadOnly => Field.IsInitOnly;
+    public GlobalInfo(ClrField field, TypeSig type, long? initial)
+    {
+        (Name, Type, ReadOnly, Initial) = (field.Name, type, field.IsInitOnly, initial);
+    }
+
+    public GlobalInfo(string name, string literal)
+    {
+        (Name, ReadOnly, Literal) = (name, true, [.. System.Text.Encoding.UTF8.GetBytes(literal), 0]);
+    }
+
+    public string Name { get; }
+
+    /// <summary>The field's type; null for a literal.</summary>
+    public TypeSig? Type { get; }
+
+    public bool ReadOnly { get; }
 
     /// <summary>The value the static constructor stores, or null when there is no initializer (the field starts at zero).</summary>
-    public long? Initial { get; } = initial;
+    public long? Initial { get; }
+
+    /// <summary>The bytes of a string literal, NUL included; null for a field.</summary>
+    public byte[]? Literal { get; }
 }
 
 /// <summary>One <c>[BpfObject]</c> class: what it declares, before any code is compiled.</summary>
@@ -91,6 +109,20 @@ public sealed class BpfObjectModel(ClrType type, string license)
     public MapInfo? FindMap(string fieldName) => Maps.FirstOrDefault(m => m.Name == fieldName);
 
     public GlobalInfo? FindGlobal(string fieldName) => Globals.FirstOrDefault(g => g.Name == fieldName);
+
+    private readonly Dictionary<string, GlobalInfo> _literals = new(StringComparer.Ordinal);
+
+    /// <summary>The global that holds a string literal: one for each different text.</summary>
+    internal GlobalInfo Literal(string text)
+    {
+        if (!_literals.TryGetValue(text, out var literal))
+        {
+            _literals[text] = literal = new GlobalInfo($"__str{_literals.Count}", text);
+            Globals.Add(literal);
+        }
+
+        return literal;
+    }
 }
 
 /// <summary>Finds the BPF objects in an assembly and reads their declarations.</summary>
