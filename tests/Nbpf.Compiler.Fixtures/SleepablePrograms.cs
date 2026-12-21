@@ -6,7 +6,8 @@ namespace Nbpf.Compiler.Fixtures;
 [BpfObject(License = "GPL")]
 public static partial class SleepableX64
 {
-    static readonly ulong Process = 0;
+    static readonly ulong ExpectedLow = 0;
+    static readonly ulong ExpectedHigh = 0;
     static readonly ulong Address = 0;
 
     [MaxEntries(1)] static ArrayMap<uint, ulong> seen;
@@ -14,7 +15,10 @@ public static partial class SleepableX64
     [Fentry("__x64_sys_getpgid", Sleepable = true)]
     public static int OnGetpgid(FentryContext ctx)
     {
-        if (Bpf.GetCurrentPidTgid() >> 32 != Process)
+        // The thread by its name: a process id is not the same in a container.
+        CommBytes comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        if (comm.Low != ExpectedLow || comm.High != ExpectedHigh)
             return 0;
 
         ulong value = 0;
@@ -29,7 +33,8 @@ public static partial class SleepableX64
 [BpfObject(License = "GPL")]
 public static partial class SleepableArm64
 {
-    static readonly ulong Process = 0;
+    static readonly ulong ExpectedLow = 0;
+    static readonly ulong ExpectedHigh = 0;
     static readonly ulong Address = 0;
 
     [MaxEntries(1)] static ArrayMap<uint, ulong> seen;
@@ -37,7 +42,10 @@ public static partial class SleepableArm64
     [Fentry("__arm64_sys_getpgid", Sleepable = true)]
     public static int OnGetpgid(FentryContext ctx)
     {
-        if (Bpf.GetCurrentPidTgid() >> 32 != Process)
+        // The thread by its name: a process id is not the same in a container.
+        CommBytes comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        if (comm.Low != ExpectedLow || comm.High != ExpectedHigh)
             return 0;
 
         ulong value = 0;

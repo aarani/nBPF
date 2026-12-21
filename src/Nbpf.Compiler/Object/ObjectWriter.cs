@@ -123,6 +123,15 @@ public static class ObjectWriter
         var licenseIndex = elf.Add(new ElfSection("license", ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfWrite, 1, license));
         elf.AddSymbol(new ElfSym("_license", ElfSymbolKind.Object, true, licenseIndex, 0, (ulong)license.Length));
 
+        // The address of a function (a callback) is relocated against .text itself, with the function's offset in the instruction: libbpf takes a
+        // function's own symbol for an address only where it is global.
+        ElfSym? text = null;
+        ElfSym Address(ElfSection section, ulong instruction, ElfSym function)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(section.Data.AsSpan((int)instruction + 4), (int)function.Value);
+            return text ??= elf.AddSymbol(new ElfSym("", ElfSymbolKind.Section, global: false, function.Section, 0, 0));
+        }
+
         // ---- relocations
         foreach (var (section, functions) in codeSections)
         {
@@ -135,7 +144,8 @@ public static class ObjectWriter
                     {
                         MapInfo map when mapSymbols.TryGetValue(map, out var s) => (s, ElfBuilder.RBpf6464),
                         GlobalInfo global when globalSymbols.TryGetValue(global, out var s) => (s, ElfBuilder.RBpf6464),
-                        IrFunction callee when functionSymbols.TryGetValue(callee, out var s) => (s, relocation.Kind == RelocKind.Function ? ElfBuilder.RBpf6464 : ElfBuilder.RBpf6432),
+                        IrFunction callee when functionSymbols.TryGetValue(callee, out var s) && relocation.Kind == RelocKind.Function => (Address(section, baseOffset + (ulong)relocation.Index * 8, s), ElfBuilder.RBpf6464),
+                        IrFunction callee when functionSymbols.TryGetValue(callee, out var s) => (s, ElfBuilder.RBpf6432),
                         _ => (null, 0u),
                     };
                     if (symbol is null)

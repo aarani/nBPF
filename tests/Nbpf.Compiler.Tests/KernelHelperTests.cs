@@ -104,6 +104,7 @@ public class KernelHelperTests
         var memory = Marshal.AllocHGlobal(8);
         try
         {
+            Assert.Equal(0, PrctlSetName(15, "nbpf-sleeps", 0, 0, 0)); // PR_SET_NAME
             Marshal.WriteInt64(memory, 0x0123456789ABCDEF);
             var fixture = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "SleepableArm64" : "SleepableX64";
             BpfObject loaded;
@@ -111,7 +112,7 @@ public class KernelHelperTests
             {
                 loaded = BpfObject.Load(
                     ObjectWriterTests.WriteObject(fixture),
-                    new BpfLoadOptions { Constants = new Dictionary<string, long> { ["Process"] = Environment.ProcessId, ["Address"] = memory } });
+                    new BpfLoadOptions { Constants = new Dictionary<string, long> { ["ExpectedLow"] = BitConverter.ToInt64("nbpf-sle"u8), ["ExpectedHigh"] = BitConverter.ToInt64("eps\0\0\0\0\0"u8), ["Address"] = memory } });
             }
             catch (BpfVerifierException refused) when (refused.Message.Contains("is not sleepable", StringComparison.Ordinal))
             {

@@ -1,3 +1,5 @@
 # Objects nBPF's compiler writes on purpose that libbpf or the kernel refuses to load: one per line, the object's name (a type of the test fixtures), then why.
 # eng/interop-bpftool.sh expects exactly these to fail and nothing else.
 BadMapFlags the array map asks for BPF_F_NO_PREALLOC, which the kernel refuses for arrays (also the point of a test in Nbpf.Compiler.Tests)
+SleepableArm64 names the system call of arm64, which an x86_64 kernel has not (KernelHelperTests loads the one of its architecture)
+SleepableX64 names the system call of x86_64, which an arm64 kernel has not
