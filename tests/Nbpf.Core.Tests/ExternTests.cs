@@ -11,10 +11,12 @@ public class ExternTests
 {
     private static byte[] Fixture => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "extern.bpf.o"));
 
+#pragma warning disable CS0649 // filled by the kernel
     private struct Seen
     {
         public ulong Version, Config, Function, Missing, PerCpu, Task, Done, Unused;
     }
+#pragma warning restore CS0649
 
     [Fact]
     public void Functions_in_ksyms_are_read_from_the_objects_btf()
