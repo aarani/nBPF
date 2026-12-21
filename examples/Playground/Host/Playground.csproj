@@ -9,6 +9,6 @@
     <!-- The programs. The build carries their objects inside this assembly and writes a typed class for each (LoopsSkeleton, WireSkeleton, ...). -->
     <ProjectReference Include="../Kernel/Playground.Kernel.csproj" />
     <!-- The loader, and the generator of those classes. -->
-    <PackageReference Include="Nbpf.Userspace.All" Version="0.1.0-preview.3" />
+    <PackageReference Include="Nbpf.Userspace.All" Version="0.1.0-preview.5" />
   </ItemGroup>
 </Project>

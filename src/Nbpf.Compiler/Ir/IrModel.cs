@@ -27,6 +27,9 @@ public enum PtrKind
     Null,
     Ctx,
     Packet,
+
+    /// <summary><c>ctx-&gt;data_end</c>: a packet pointer is compared with it, and it is not dereferenced or moved.</summary>
+    PacketEnd,
     Stack,
     Global,
 
@@ -76,6 +79,12 @@ public enum Op
 
     // Surface intrinsics
     PacketOf,
+
+    /// <summary><c>ctx-&gt;data</c> as a pointer (<c>ctx.Data</c>): operand the context, <see cref="IrInst.Imm"/> the field's offset in it.</summary>
+    PacketData,
+
+    /// <summary><c>ctx-&gt;data_end</c> (<c>ctx.DataEnd</c>), which packet pointers are compared with; the offset as for <see cref="PacketData"/>.</summary>
+    PacketDataEnd,
     PacketHas,
     PacketRefAt,
     PacketTryRead,

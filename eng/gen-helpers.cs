@@ -3,7 +3,8 @@
 //   src/Nbpf.Compiler/Helpers/HelperTable.g.cs     every BPF helper's id, name, prototype and first kernel release
 //   src/Nbpf.Compiler/Helpers/HelperPrograms.g.cs  which program types may call which helper, on the kernels probed
 //   src/Nbpf.Kernel/Bpf.g.cs                       a Bpf.* stub for each helper whose signature is only integers and the program's context
-//   src/Nbpf.Kernel/KernelConstants.g.cs           the enums that are no helper's: XdpAction and TcAction (what a program returns) and MapCreateFlags (what a map is created with)
+//   src/Nbpf.Kernel/KernelConstants.g.cs           the enums that are no helper's: XdpAction and TcAction (what a program returns) and MapCreateFlags (what a map is created with);
+//                                                  and the numbers a packet's headers carry, EtherType and IpProto, as constants
 //   src/Nbpf.Kernel/HelperFlags.g.cs               typed enums for the flags, modes and levels the helpers take (BPF_F_INGRESS, ...), with the release each value was added in
 //   src/Nbpf.Kernel/SkBuffContext.g.cs             the scalar fields of struct __sk_buff, a traffic control program's context, with offsets and releases
 //
@@ -98,6 +99,13 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
     text.Append($"        new({id}, \"{info.Name}\", new({info.Since.Major}, {info.Since.Minor}), {Quote(returnType)}, [{string.Join(", ", parameters.Select(Quote))}]),\n");
 }
 text.AppendLine("    ];");
+text.AppendLine();
+// Which helpers move or change the packet: the headers say so in the helper's own comment, and the compiler forgets what it had proved about the packet at a call.
+var movers = ReadPacketMovers(File.ReadAllText(newest.Path), helpers.Values.Select(h => h.Name).ToHashSet());
+if (movers.Count < 15 || !movers.Contains("xdp_adjust_head") || !movers.Contains("skb_pull_data"))
+    return Fail($"found {movers.Count} helpers that change the packet: the reading of the header is wrong");
+text.AppendLine("    /// <summary>The helpers whose header comment says they change the packet, so that every packet pointer taken before a call to one is invalid after it.</summary>");
+text.AppendLine($"    internal static readonly IReadOnlySet<string> ChangesPacket = new HashSet<string> {{ {string.Join(", ", movers.Order(StringComparer.Ordinal).Select(m => Quote("bpf_" + m)))} }};");
 text.AppendLine("}");
 
 // The probe files: one per kernel, `Type: 1-3,5,7-9` per program type.
@@ -152,6 +160,35 @@ if (tcAction.Members.Count < 9)
     return Fail("TC_ACT_* macros not found in " + Path.GetFileName(pktCls));
 standalone.Add(("TcAction", "What a traffic control program returns (the <c>TC_ACT_*</c> values of <c>linux/pkt_cls.h</c>): what the kernel does with the packet next.", tcAction, false, "int"));
 standalone.Add(("MapCreateFlags", "What a map is created with (the kernel's <c>BPF_F_NO_PREALLOC</c> and the rest of the flags of <c>BPF_MAP_CREATE</c>); a program asks for them with <c>[MapFlags]</c> on the map.", mapCreate, true, "uint"));
+
+// The numbers in a packet's headers: the EtherTypes of linux/if_ether.h and the IP protocols of linux/in.h and in6.h. Constants and not enums, so that one
+// compares with the field of a header (`eth.HProto == EtherType.Ip`, `ip.Protocol == IpProto.Tcp`) with no cast.
+var numberHeaders = new (string Header, string Class)[] { ("if_ether", "EtherType"), ("in", "IpProto"), ("in6", "IpProto") };
+var numbers = new (string Name, string Prefix, string Type, string Summary)[]
+{
+    ("EtherType", "ETH_P_", "ushort", "The protocol an Ethernet frame carries (the <c>ETH_P_*</c> values of <c>linux/if_ether.h</c>), in host order, as <c>Ethhdr.HProto</c> reads it."),
+    ("IpProto", "IPPROTO_", "int", "IP protocol numbers (the <c>IPPROTO_*</c> values of <c>linux/in.h</c> and <c>linux/in6.h</c>), as <c>Iphdr.Protocol</c> and <c>Ipv6hdr.Nexthdr</c> hold them."),
+};
+var numberMembers = numbers.ToDictionary(n => n.Name, _ => new List<(string Name, ulong Value, string Comment)>());
+foreach (var (header, className) in numberHeaders)
+{
+    var newestHeader = Path.Combine(uapi, $"{header}-{releases[^1].Tag}.h");
+    if (!File.Exists(newestHeader))
+        return Fail($"no {Path.GetFileName(newestHeader)} in artifacts/kernel-uapi: run eng/fetch-uapi.sh");
+    var prefix = numbers.Single(n => n.Name == className).Prefix;
+    foreach (var found in ReadNumbers(File.ReadAllText(newestHeader), prefix))
+        if (!numberMembers[className].Any(m => m.Name == found.Name))
+            numberMembers[className].Add(found);
+    foreach (var release in releases)
+    {
+        var at = Path.Combine(uapi, $"{header}-{release.Tag}.h");
+        if (File.Exists(at))
+            foreach (Match d in Regex.Matches(File.ReadAllText(at), $@"^(?:#define\s+|[ \t]*)(?<n>{prefix}[A-Z0-9_]+)\b", RegexOptions.Multiline))
+                flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
+    }
+}
+if (numberMembers["EtherType"].Count < 50 || numberMembers["IpProto"].Count < 25)
+    return Fail($"found {numberMembers["EtherType"].Count} EtherTypes and {numberMembers["IpProto"].Count} IP protocols: the reading of the headers is wrong");
 
 var flagNames = ReadHelperEnums(newestText, helpers.Values.Select(h => h.Name).ToHashSet()).SelectMany(e => e.Members.Select(m => m.Name))
     .Concat(standalone.SelectMany(s => s.Enum.Members.Select(m => m.Name))).ToHashSet();
@@ -496,7 +533,7 @@ var skBuff = new StringBuilder();
 skBuff.AppendLine("// <auto-generated>");
 skBuff.AppendLine($"// By eng/gen-helpers.cs from `struct __sk_buff` in the kernel's include/uapi/linux/bpf.h ({releases[0].Tag} to {newest.Tag}). Do not edit; rerun the generator.");
 skBuff.AppendLine("// The kernel headers are GPL-2.0 WITH Linux-syscall-note. Not generated yet: the arrays (cb, remote_ip6, local_ip6), the pointers (flow_keys, sk) and the packet's");
-skBuff.AppendLine("// own fields (data, data_end, data_meta), which Packet is.");
+skBuff.AppendLine("// own fields: data and data_end, which Packet, Data and DataEnd are (written by hand, Tc.cs), and data_meta.");
 skBuff.AppendLine("// </auto-generated>");
 skBuff.AppendLine("namespace Nbpf.Kernel;");
 skBuff.AppendLine();
@@ -522,7 +559,7 @@ skBuff.Length -= Environment.NewLine.Length;
 skBuff.AppendLine("}");
 
 // Spellings the rules cannot find: words the kernel runs together, and a type named for the helper where the API names it for what it does.
-var spelledMembers = new Dictionary<string, string> { ["BPF_NOEXIST"] = "NoExist", ["BPF_F_LOCK"] = "Lock" };
+var spelledMembers = new Dictionary<string, string> { ["BPF_NOEXIST"] = "NoExist", ["BPF_F_LOCK"] = "Lock", ["ETH_P_8021Q"] = "Vlan8021Q", ["ETH_P_8021AD"] = "Vlan8021Ad" };
 // What the headers do not say about a value, in words, for the members whose meaning is a convention rather than something in the enum.
 var memberDocs = new Dictionary<string, string>
 {
@@ -583,6 +620,35 @@ foreach (var (name, summary, e, isFlags, underlying) in standalone)
     var problem = WriteEnum(constantsText, name, e, underlying, isFlags);
     if (problem is not null)
         return Fail(problem);
+}
+
+// The numbers of the headers, one static class of constants each.
+foreach (var (name, prefix, type, summary) in numbers)
+{
+    constantsText.AppendLine();
+    constantsText.AppendLine($"/// <summary>{summary}</summary>");
+    constantsText.AppendLine($"public static class {name}");
+    constantsText.AppendLine("{");
+    var taken = new HashSet<string>();
+    foreach (var (kernelName, value, comment) in numberMembers[name].OrderBy(m => m.Value).ThenBy(m => m.Name, StringComparer.Ordinal))
+    {
+        var member = spelledMembers.TryGetValue(kernelName, out var chosen)
+            ? chosen
+            : string.Concat(kernelName[prefix.Length..].Split('_', StringSplitOptions.RemoveEmptyEntries).Select(part => char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant()));
+        if (char.IsDigit(member[0]))
+            member = "P" + member; // a protocol named by its number: 802.3, 802.1Q
+        if (!taken.Add(member))
+            return Fail($"{name}: {kernelName} would be named {member}, which another member has; name it in the generator");
+        var since = flagFirstSeen[kernelName];
+        var when = since == releases[0].Version ? $"in every release from Linux {since.Major}.{since.Minor} (the oldest header read)" : $"added in Linux {since.Major}.{since.Minor}";
+        var literal = type == "ushort" ? "0x" + value.ToString("X4") : value.ToString();
+        var said = comment.Length == 0 ? "" : " " + System.Net.WebUtility.HtmlEncode(comment);
+        constantsText.AppendLine($"    /// <summary><c>{kernelName}</c> = {literal}, {when}.{said}</summary>");
+        constantsText.AppendLine($"    [KernelConstant(\"{kernelName}\")]");
+        constantsText.AppendLine($"    public const {type} {member} = {literal};");
+    }
+
+    constantsText.AppendLine("}");
 }
 
 // One enum: its attributes, its members (named by the prefix they share, or by a spelling the generator was given), each with the kernel's name and the release that added it.
@@ -866,6 +932,28 @@ static FlagEnum ReadMacroEnum(string header, string prefix)
     return new FlagEnum("", "value", [], members, 0);
 }
 
+/// <summary>
+/// The names that start with <paramref name="prefix"/> and have a plain number: `#define NAME 0x0800` and the enum members `NAME = 6,`, each with the
+/// comment that follows it. `..._MAX` is a count, not a protocol.
+/// </summary>
+static List<(string Name, ulong Value, string Comment)> ReadNumbers(string header, string prefix)
+{
+    var found = new List<(string Name, ulong Value, string Comment)>();
+    foreach (Match m in Regex.Matches(header, $@"^(?:#define[ \t]+(?<n>{prefix}[A-Z0-9_]+)[ \t]+|[ \t]*(?<n>{prefix}[A-Z0-9_]+)[ \t]*=[ \t]*)(?<v>0x[0-9a-fA-F]+|\d+)[ \t]*,?[ \t]*(?:/\*(?<c>(?:(?!\*/)[\s\S])*)\*/)?", RegexOptions.Multiline))
+    {
+        var name = m.Groups["n"].Value;
+        if (name.EndsWith("_MAX", StringComparison.Ordinal))
+            continue;
+        var digits = m.Groups["v"].Value;
+        var value = digits.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? Convert.ToUInt64(digits[2..], 16) : ulong.Parse(digits);
+        var comment = Regex.Replace(m.Groups["c"].Value, @"[ \t]*\n[ \t]*\*?[ \t]*", " ");
+        comment = Regex.Replace(comment, @"\s+", " ").Trim().Trim('*').Trim();
+        found.Add((name, value, comment));
+    }
+
+    return found;
+}
+
 /// <summary>`enum name { ... };` as a FlagEnum with no helpers.</summary>
 static FlagEnum? ReadNamedEnum(string header, string name)
 {
@@ -979,6 +1067,36 @@ static Dictionary<string, (string ReturnType, string[] Parameters)> ReadPrototyp
         var prefix = lines[i][3..lines[i].IndexOf("bpf_" + m.Groups["name"].Value + "(", StringComparison.Ordinal)];
         result.TryAdd(m.Groups["name"].Value, (Regex.Replace(prefix.Trim(), @"\s+", " "), parameters));
     }
+    return result;
+}
+
+/// <summary>The helpers whose comment in the header warns that a call to them invalidates the checks done on packet pointers.</summary>
+static HashSet<string> ReadPacketMovers(string header, HashSet<string> names)
+{
+    var result = new HashSet<string>();
+    string? current = null;
+    var comment = new System.Text.StringBuilder();
+    void Close()
+    {
+        if (current is not null && Regex.Replace(comment.ToString(), @"\s+", " ").Contains("susceptible to change the underlying packet buffer", StringComparison.Ordinal))
+            result.Add(current);
+        comment.Clear();
+    }
+    foreach (var line in header.Split('\n'))
+    {
+        var m = Regex.Match(line, @"^ \* [A-Za-z_][\w \*]*?\s*\*?\bbpf_(?<name>\w+)\(");
+        if (m.Success && names.Contains(m.Groups["name"].Value))
+        {
+            Close();
+            current = m.Groups["name"].Value;
+        }
+        else
+        {
+            comment.Append(line.TrimStart(' ', '*', '\t')).Append(' ');
+        }
+    }
+
+    Close();
     return result;
 }
 

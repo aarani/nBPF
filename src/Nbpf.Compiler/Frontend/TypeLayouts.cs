@@ -1,26 +1,40 @@
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Reflection;
 using System.Reflection.Metadata;
+using System.Runtime.CompilerServices;
 using Nbpf.Compiler.IL;
 
 namespace Nbpf.Compiler.Frontend;
 
 /// <summary>Size and alignment of a type as it lies in memory, and where its fields are.</summary>
-public sealed class TypeLayout(int size, int align, IReadOnlyDictionary<string, FieldLayout> fields)
+public sealed class TypeLayout(int size, int align, IReadOnlyDictionary<string, FieldLayout> fields, InlineArrayLayout? array = null)
 {
     public int Size { get; } = size;
     public int Align { get; } = align;
     public IReadOnlyDictionary<string, FieldLayout> Fields { get; } = fields;
+
+    /// <summary>For an <c>[InlineArray]</c> struct: what it holds. Its one declared field stands for every element.</summary>
+    public InlineArrayLayout? Array { get; } = array;
 }
 
 public sealed record FieldLayout(int Offset, TypeSig Type);
 
+public sealed record InlineArrayLayout(TypeSig Element, int Length);
+
 /// <summary>
-/// Computes the memory layout of the blittable types programs use: primitives, enums
-/// and structs of those, honoring <c>StructLayout</c> packing. Tests check the answers
+/// Computes the memory layout of the blittable types programs use: primitives, enums, kernel pointers and structs of those, honoring <c>StructLayout</c>
+/// packing and explicit offsets, and <c>[InlineArray]</c> (which is what an array in a kernel structure is). Tests check the answers
 /// against the runtime's own <c>Unsafe.SizeOf</c> and <c>Marshal.OffsetOf</c>.
 /// </summary>
 public static class TypeLayouts
 {
+    /// <summary>A kernel pointer in a structure (<c>KPtr&lt;T&gt;</c>) is the address it holds.</summary>
+    private const string KernelPointer = "Nbpf.Kernel.KPtr`1";
+
+    /// <summary>A kernel structure embeds dozens of others, and each access to a field asks for its layout: they are computed once per definition and set of arguments.</summary>
+    private static readonly ConditionalWeakTable<LoadedAssembly, ConcurrentDictionary<(TypeDefinitionHandle, string), (TypeLayout?, string?)>> Cache = new();
+
     /// <summary>The layout of <paramref name="type"/>, or null with <paramref name="reason"/> when it has none the compiler can use.</summary>
     public static TypeLayout? Of(TypeSig type, out string? reason)
     {
@@ -40,8 +54,12 @@ public static class TypeLayouts
                 return new TypeLayout(8, 8, EmptyFields);
             case ModifiedSig m:
                 return Of(m.Unmodified, out reason);
+            case GenericInstSig { Generic.FullName: KernelPointer }:
+                return new TypeLayout(8, 8, EmptyFields);
             case NamedSig { Definition: { } definition, IsValueType: true }:
-                return OfDefinition(definition, out reason);
+                return Cached(definition, [], out reason);
+            case GenericInstSig { Generic: { Definition: { } definition, IsValueType: true } } generic when InlineArrayLength(definition) is not null:
+                return Cached(definition, generic.Arguments, out reason);
             case NamedSig { IsValueType: true }:
                 reason = $"the layout of '{type}' is unknown: its assembly was not found";
                 return null;
@@ -64,6 +82,13 @@ public static class TypeLayouts
         return clr.Fields.FirstOrDefault(f => !f.IsStatic)?.FieldType as PrimitiveSig;
     }
 
+    /// <summary>How many elements the <c>[InlineArray]</c> on a struct says it has, or null when it has no such attribute.</summary>
+    private static int? InlineArrayLength(TypeDefinitionRef definition) =>
+        definition.Assembly.GetType(definition.Handle).CustomAttributes
+            .FirstOrDefault(a => a.TypeName == "System.Runtime.CompilerServices.InlineArrayAttribute") is { FixedArguments: [{ Value: int length }] }
+            ? length
+            : null;
+
     private static readonly IReadOnlyDictionary<string, FieldLayout> EmptyFields = new Dictionary<string, FieldLayout>();
 
     private static int PrimitiveSize(PrimitiveTypeCode code) => code switch
@@ -75,49 +100,89 @@ public static class TypeLayouts
         _ => 0,
     };
 
-    private static TypeLayout? OfDefinition(TypeDefinitionRef definition, out string? reason)
+    private static TypeLayout? Cached(TypeDefinitionRef definition, ImmutableArray<TypeSig> arguments, out string? reason)
+    {
+        var cache = Cache.GetOrCreateValue(definition.Assembly);
+        var key = (definition.Handle, string.Join(",", arguments.Select(Identity)));
+        if (!cache.TryGetValue(key, out var known))
+        {
+            var computed = OfDefinition(definition, arguments, out var why);
+            known = cache[key] = (computed, why);
+        }
+
+        reason = known.Item2;
+        return known.Item1;
+    }
+
+    /// <summary>A name for a type that tells two of one simple name apart (their assemblies and arguments).</summary>
+    private static string Identity(TypeSig type) => type switch
+    {
+        NamedSig named => $"{named.Definition?.Assembly.Name ?? named.Assembly}:{named.FullName}",
+        GenericInstSig generic => $"{Identity(generic.Generic)}<{string.Join(",", generic.Arguments.Select(Identity))}>",
+        ModifiedSig m => Identity(m.Unmodified),
+        _ => type.ToString(),
+    };
+
+    private static TypeLayout? OfDefinition(TypeDefinitionRef definition, ImmutableArray<TypeSig> arguments, out string? reason)
     {
         reason = null;
         var clr = definition.Assembly.GetType(definition.Handle);
 
-        if (TypeLayouts.EnumUnderlying(new NamedSig(null, clr.FullName, true, definition)) is { } underlying)
+        if (EnumUnderlying(new NamedSig(null, clr.FullName, true, definition)) is { } underlying)
             return Of(underlying, out reason);
-
-        if ((clr.Attributes & TypeAttributes.LayoutMask) == TypeAttributes.ExplicitLayout)
-        {
-            reason = $"'{clr.FullName}' uses explicit field offsets, which the compiler does not read yet";
-            return null;
-        }
 
         var reader = definition.Assembly.Metadata;
         var declared = reader.GetTypeDefinition(clr.Handle).GetLayout();
         // StructLayout(Pack = 0) leaves packing to the default, which for blittable data is natural alignment.
         var pack = declared.PackingSize is 0 ? int.MaxValue : declared.PackingSize;
+        var instance = clr.Fields.Where(f => !f.IsStatic).ToList();
 
+        if (InlineArrayLength(definition) is { } length)
+        {
+            if (instance is not [var one] || Substitute(one.FieldType, arguments) is not { } element || Of(element, out reason) is not { } each)
+            {
+                reason ??= $"'{clr.FullName}' is not an inline array the compiler can use";
+                return null;
+            }
+
+            return new TypeLayout(checked(each.Size * length), each.Align, EmptyFields, new InlineArrayLayout(element, length));
+        }
+
+        var isExplicit = (clr.Attributes & TypeAttributes.LayoutMask) == TypeAttributes.ExplicitLayout;
         var offset = 0;
+        var end = 0;
         var align = 1;
         var fields = new Dictionary<string, FieldLayout>();
-        foreach (var field in clr.Fields.Where(f => !f.IsStatic))
+        foreach (var field in instance)
         {
-            var layout = Of(field.FieldType, out reason);
+            var type = Substitute(field.FieldType, arguments);
+            var layout = type is null ? null : Of(type, out reason);
             if (layout is null)
             {
-                reason = $"field '{field.Name}' of '{clr.FullName}': {reason}";
+                reason = $"field '{field.Name}' of '{clr.FullName}': {reason ?? "its type is a generic parameter"}";
                 return null;
             }
 
             var fieldAlign = Math.Min(layout.Align, pack);
-            offset = RoundUp(offset, fieldAlign);
-            fields[field.Name] = new FieldLayout(offset, field.FieldType);
+            offset = isExplicit ? reader.GetFieldDefinition(field.Handle).GetOffset() : RoundUp(offset, fieldAlign);
+            fields[field.Name] = new FieldLayout(offset, type!);
             offset += layout.Size;
+            end = Math.Max(end, offset);
             align = Math.Max(align, fieldAlign);
         }
 
-        var size = Math.Max(RoundUp(offset, align), declared.Size);
+        var size = Math.Max(RoundUp(end, align), declared.Size);
         if (size == 0)
             size = 1; // an empty struct occupies a byte
         return new TypeLayout(size, align, fields);
     }
+
+    /// <summary>The type a field has in an instantiation of the generic struct that declares it, or null when it is a parameter nothing was given for.</summary>
+    private static TypeSig? Substitute(TypeSig type, ImmutableArray<TypeSig> arguments) => type switch
+    {
+        GenericParamSig { IsMethod: false } parameter => parameter.Index < arguments.Length ? arguments[parameter.Index] : null,
+        _ => type,
+    };
 
     private static int RoundUp(int value, int align) => (value + align - 1) / align * align;
 }

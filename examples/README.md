@@ -5,6 +5,9 @@ reference into `src/`. `examples/Directory.Build.props` is empty on purpose, so 
 reach them, and `examples/nuget.config` restores from nuget.org alone. They are not part of `nBPF.sln` and CI does not
 build them.
 
+The Playground asks for `0.1.0-preview.5`, the first release with the generated packet headers (`Nbpf.Kernel.Structs`) it reads; until that tag is
+published, build the packages with `NBPF_VERSION=0.1.0-preview.5 eng/pack.sh` and add `artifacts/packages` to `examples/nuget.config`.
+
 ## Playground
 
 A grab bag of BPF programs written in C#, to exercise as much of the compiler and the loader as one small project can. It is

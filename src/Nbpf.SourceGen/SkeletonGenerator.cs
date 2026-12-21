@@ -96,7 +96,26 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
             if (!Skipped(assembly.Name) && Search(assembly.GlobalNamespace, shape) is { } found)
                 return found;
-        return null;
+        return FindKernelLayout(compilation, shape);
+    }
+
+    /// <summary>
+    /// The kernel's own layout of a structure (<c>Nbpf.Kernel.Structs.Iphdr</c>), when it is the object's: looked up by name, since their assemblies are too large
+    /// to search. Its size is the object's, and every member of the object's is a public field of it, the private field behind one of its properties
+    /// (<c>_TotLen</c>, a big-endian field) or bytes of its bit-fields.
+    /// </summary>
+    private static string? FindKernelLayout(Compilation compilation, StructShape shape)
+    {
+        if (compilation.GetTypeByMetadataName("Nbpf.Kernel.Structs." + shape.Name) is not { TypeKind: TypeKind.Struct } type)
+            return null;
+        var layout = type.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == "Nbpf.Kernel.KernelLayoutAttribute");
+        if (layout is null || layout.ConstructorArguments.Length != 1 || layout.ConstructorArguments[0].Value is not int size || size != shape.Size)
+            return null;
+
+        var fields = new HashSet<string>(type.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && f.DeclaredAccessibility == Accessibility.Public).Select(f => f.Name), StringComparer.Ordinal);
+        var properties = new HashSet<string>(type.GetMembers().OfType<IPropertySymbol>().Where(p => p.DeclaredAccessibility == Accessibility.Public).Select(p => p.Name), StringComparer.Ordinal);
+        var same = shape.Members.All(m => fields.Contains(m) || m.StartsWith("_bits", StringComparison.Ordinal) || (m.StartsWith("_", StringComparison.Ordinal) && properties.Contains(m.Substring(1))));
+        return same ? type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) : null;
     }
 
     private static string? Search(INamespaceOrTypeSymbol container, StructShape shape)

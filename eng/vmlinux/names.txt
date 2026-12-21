@@ -67,3 +67,54 @@ member user_regs_struct32.__fs RawFs
 member user_regs_struct32.__gs RawGs
 member user_regs_struct32.__cs RawCs
 member user_regs_struct32.__ss RawSs
+
+# The value types (Nbpf.Kernel.Structs): "value <name> <C# name>" spells one differently there only, and "value <struct>.<member> <C# name>" a member of one.
+# A structure in that namespace must not be spelled as a type of Nbpf.Kernel is: a program opens both.
+value tc_action TcActionObject
+value mac_address MacAddressBytes
+# Nbpf.Kernel's own BpfSpinLock, BpfTimer and BpfDynptr are what a program puts in a map value or on its stack; these are the kernel's layouts of them.
+value bpf_spin_lock BpfSpinLockLayout
+value bpf_timer BpfTimerLayout
+value bpf_dynptr BpfDynptrLayout
+# The raw form of a name that also has a plain one.
+value class___task_rq_lock_t RawClassTaskRqLockT
+# A member spelled as its structure is (C# does not allow it): the word the whole of it can be read as.
+value freelist_counters.freelist_counters Word
+value pgprot.pgprot Bits
+
+value scsi_lun.scsi_lun Bytes
+value stream_index.stream_index Word
+value vblk.vblk Body
+value page_snapshot.page_snapshot Copy
+value scatter_walk.__addr RawAddr
+value kvm_pmu.__reprogram_pmi RawReprogramPmi
+
+# Members that are only digits after the underscore: channel widths, in MHz.
+value ieee80211_eht_mcs_nss_supp.bw._80 Mhz80
+value ieee80211_eht_mcs_nss_supp.bw._160 Mhz160
+value ieee80211_eht_mcs_nss_supp.bw._320 Mhz320
+
+# net_device_stats unions each counter with the atomic the core updates it through: the raw form.
+value net_device_stats.__rx_packets RawRxPackets
+value net_device_stats.__tx_packets RawTxPackets
+value net_device_stats.__rx_bytes RawRxBytes
+value net_device_stats.__tx_bytes RawTxBytes
+value net_device_stats.__rx_errors RawRxErrors
+value net_device_stats.__tx_errors RawTxErrors
+value net_device_stats.__rx_dropped RawRxDropped
+value net_device_stats.__tx_dropped RawTxDropped
+value net_device_stats.__multicast RawMulticast
+value net_device_stats.__collisions RawCollisions
+value net_device_stats.__rx_length_errors RawRxLengthErrors
+value net_device_stats.__rx_over_errors RawRxOverErrors
+value net_device_stats.__rx_crc_errors RawRxCrcErrors
+value net_device_stats.__rx_frame_errors RawRxFrameErrors
+value net_device_stats.__rx_fifo_errors RawRxFifoErrors
+value net_device_stats.__rx_missed_errors RawRxMissedErrors
+value net_device_stats.__tx_aborted_errors RawTxAbortedErrors
+value net_device_stats.__tx_carrier_errors RawTxCarrierErrors
+value net_device_stats.__tx_fifo_errors RawTxFifoErrors
+value net_device_stats.__tx_heartbeat_errors RawTxHeartbeatErrors
+value net_device_stats.__tx_window_errors RawTxWindowErrors
+value net_device_stats.__rx_compressed RawRxCompressed
+value net_device_stats.__tx_compressed RawTxCompressed

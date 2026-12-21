@@ -155,6 +155,7 @@ Console.WriteLine($"site docs: {libraries.Length} libraries, {pages.Length} guid
 static void CondenseKernelTypes(string dir)
 {
     File.Delete(Path.Combine(dir, "Nbpf.Kernel.md"));
+    var structs = CondenseStructs(dir);
     var markers = new Dictionary<string, (string Kind, string Summary)>();
     var marker = new Regex(@"^Vmlinux\.(?<name>[A-Za-z0-9_]+)\.md$");
     foreach (var file in Directory.EnumerateFiles(dir, "Vmlinux.*.md").ToList())
@@ -198,6 +199,7 @@ static void CondenseKernelTypes(string dir)
         Read [the notice](https://github.com/aarani/nBPF/blob/main/src/Nbpf.Kernel.Types/NOTICE.md) before you reference the package.
 
         - [Kernel structures](structures.md): a type for each of the {markers.Count:N0} structures, as one table.
+        - [Value types](structs.md): the layout of {structs.Count:N0} of them in `Nbpf.Kernel.Structs`, packet headers such as `Ethhdr` and `Iphdr` among them, as one table.
         - [Vmlinux](Vmlinux.md): the static class every one of them is nested in, with the helpers that need more than a BTF can say.
         - The accessors of the structures a program most often reads: `TaskStructAccessors`, `SkBuffAccessors`, `SchedEntityAccessors`, `PtRegsAccessors` and the others in the sidebar.
 
@@ -206,17 +208,58 @@ static void CondenseKernelTypes(string dir)
         """;
     File.WriteAllText(Path.Combine(dir, "Nbpf.Kernel.Types.md"), overview);
 
-    // What linked to a marker links to its row, and what linked to the namespace page, to the library's.
+    // What linked to a marker or a value type links to its row, and what linked to the namespace page, to the library's.
     var names = markers.Keys.ToHashSet();
     var markerLink = new Regex(@"\]\(Vmlinux\.(?<name>[A-Za-z0-9_]+)\.md(#[^)\s]*)?");
+    var structLink = new Regex(@"\]\((?<name>[A-Za-z0-9_.]+)\.md(#[^)\s]*)?");
     foreach (var file in Directory.EnumerateFiles(dir, "*.md"))
     {
-        if (Path.GetFileName(file) is "structures.md") continue;
+        if (Path.GetFileName(file) is "structures.md" or "structs.md") continue;
         var text = File.ReadAllText(file);
         var changed = markerLink.Replace(text, m => names.Contains(m.Groups["name"].Value) ? $"](structures.md#{m.Groups["name"].Value}" : m.Value)
-            .Replace("](Nbpf.Kernel.md", "](Nbpf.Kernel.Types.md");
+            .Replace("](Nbpf.Kernel.md", "](Nbpf.Kernel.Types.md")
+            .Replace("](Nbpf.Kernel.Structs.md", "](structs.md");
+        changed = structLink.Replace(changed, m => structs.TryGetValue(m.Groups["name"].Value, out var row) ? $"](structs.md#{row}" : m.Value);
         if (changed != text) File.WriteAllText(file, changed);
     }
+}
+
+// Nbpf.Kernel.Structs has the layout of a structure for nearly every marker that no other package embeds, and a page for each would be as large a site again. They are
+// one table (structs.md): the name and the kernel declaration. What the fields are is in the editor (the XML documentation) and in the kernel's own header.
+static Dictionary<string, string> CondenseStructs(string dir)
+{
+    // Page name without the extension -> the row it is found at (a nested type's is its outer type's).
+    var pages = new Dictionary<string, string>(StringComparer.Ordinal);
+    var rows = new SortedDictionary<string, string>(StringComparer.Ordinal);
+    foreach (var file in Directory.EnumerateFiles(dir, "*.md").ToList())
+    {
+        var lines = File.ReadAllLines(file);
+        if (!lines.Any(l => l.StartsWith(@"### [Nbpf\.Kernel\.Structs]", StringComparison.Ordinal))) continue;
+        var name = Path.GetFileNameWithoutExtension(file);
+        var outer = name.Split('.')[0];
+        pages[name] = outer;
+        if (name == outer && !name.StartsWith("Array", StringComparison.Ordinal))
+        {
+            var h = Array.FindIndex(lines, l => l.StartsWith("## "));
+            var fence = Array.FindIndex(lines, h + 1, l => l.StartsWith("```"));
+            rows[name] = string.Join(" ", lines[(h + 1)..fence].Select(l => l.Trim()).Where(l => l.Length > 0)).Replace("|", "\\|");
+        }
+
+        File.Delete(file);
+    }
+
+    File.Delete(Path.Combine(dir, "Nbpf.Kernel.Structs.md"));
+    var table = new StringBuilder();
+    table.Append($"---\ntitle: \"Value types\"\nsidebar_label: \"Value types ({rows.Count:N0})\"\nsidebar_position: 2\nhide_title: true\n---\n\n");
+    table.Append(Notice).Append("\n\n# Value types\n\n");
+    table.Append("The layouts of kernel structures in `Nbpf.Kernel.Structs`, with the sizes and offsets of the pinned kernel (Ubuntu 26.04's Linux 7.0, x86_64): packet headers that a program reads with ");
+    table.Append("`ctx.Packet.TryRead`, `Has` and `RefAt` or through a pointer (`Ethhdr`, `Iphdr`, `Ipv6hdr`, `Tcphdr`, `Udphdr`, `Icmphdr`), and every other structure that no other package embeds (those are in the ");
+    table.Append("`Nbpf.Kernel.Types.*` packages). Fields are PascalCase (`h_proto` is `HProto`), a `__be16`, `__be32` or `__be64` is read and written in host order, and an array is an `Array{n}<T>` indexed by a constant.\n\n");
+    table.Append("| Type | Kernel declaration |\n|---|---|\n");
+    foreach (var (name, summary) in rows)
+        table.Append($"| <a id=\"{name}\"></a>`{name}` | {summary} |\n");
+    File.WriteAllText(Path.Combine(dir, "structs.md"), table.ToString());
+    return pages;
 }
 
 static string Unescape(string s) => Regex.Replace(s, @"\\(.)", "$1");

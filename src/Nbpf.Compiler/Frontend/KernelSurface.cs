@@ -2,6 +2,17 @@ using Nbpf.Compiler.IL;
 
 namespace Nbpf.Compiler.Frontend;
 
+/// <summary>The kinds of access to an inline array that C# emits.</summary>
+internal enum InlineArrayAccess
+{
+    None,
+    First,
+    Element,
+
+    /// <summary>A span over the array, which a variable index needs: not something a BPF program has.</summary>
+    Span,
+}
+
 /// <summary>
 /// What the compiler knows about <c>Nbpf.Kernel</c>: which members are intrinsics (become IR
 /// operations rather than calls), and which assemblies are the framework. One table, read by
@@ -45,6 +56,10 @@ internal static class KernelSurface
     {
         "Nbpf.Kernel.XdpContext::get_Packet",
         "Nbpf.Kernel.SkBuffContext::get_Packet",
+        "Nbpf.Kernel.XdpContext::get_Data",
+        "Nbpf.Kernel.XdpContext::get_DataEnd",
+        "Nbpf.Kernel.SkBuffContext::get_Data",
+        "Nbpf.Kernel.SkBuffContext::get_DataEnd",
         "Nbpf.Kernel.Vmlinux::Regs",
         "Nbpf.Kernel.FentryContext::Arg",
         "Nbpf.Kernel.FexitContext::Arg",
@@ -72,6 +87,28 @@ internal static class KernelSurface
         "Nbpf.Kernel.NetworkOrder::ToHost",
         "Nbpf.Kernel.NetworkOrder::ToNetwork",
     };
+
+    /// <summary>
+    /// What C# writes into the program's own assembly to index an <c>[InlineArray]</c> (an array of a kernel structure, <c>eth.HDest[1]</c>): with a constant
+    /// index it asks for the element's reference, with any other for a span over the whole array, which it then indexes with a range check.
+    /// </summary>
+    internal static InlineArrayAccess InlineArray(MethodRef method) =>
+        OwnerOf(method)?.FullName != "<PrivateImplementationDetails>"
+            ? InlineArrayAccess.None
+            : method.Name switch
+            {
+                "InlineArrayElementRef" or "InlineArrayElementRefReadOnly" => InlineArrayAccess.Element,
+                "InlineArrayFirstElementRef" or "InlineArrayFirstElementRefReadOnly" => InlineArrayAccess.First,
+                "InlineArrayAsSpan" or "InlineArrayAsReadOnlySpan" => InlineArrayAccess.Span,
+                _ => InlineArrayAccess.None,
+            };
+
+    /// <summary>
+    /// <c>Unsafe.SizeOf&lt;T&gt;()</c>, the one member of the framework a program may call: the size of a header (<c>14 + Unsafe.SizeOf&lt;Iphdr&gt;()</c>), a
+    /// constant when compiled. (<c>sizeof(T)</c> needs <c>unsafe</c> code.)
+    /// </summary>
+    internal static bool IsSizeOf(MethodRef method) =>
+        OwnerOf(method)?.FullName == "System.Runtime.CompilerServices.Unsafe" && method.Name == "SizeOf" && method.GenericArguments.Length == 1 && method.Signature.Parameters.IsEmpty;
 
     /// <summary>The ring buffer that carries one kind of event (its type argument); the untyped <c>RingBuffer</c> carries any.</summary>
     internal const string TypedRingBuffer = "Nbpf.Kernel.RingBuffer`1";

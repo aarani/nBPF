@@ -115,6 +115,6 @@ static class Frames
         return frame;
     }
 
-    /// <summary>An address the way the program reads it: <c>Ipv4Hdr.SourceAddress</c> is the host-order number.</summary>
+    /// <summary>An address the way the program reads it: <c>Iphdr.Saddr</c> is the host-order number.</summary>
     public static string Address(uint a) => $"{a >> 24}.{(a >> 16) & 255}.{(a >> 8) & 255}.{a & 255}";
 }

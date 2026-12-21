@@ -79,6 +79,9 @@ internal sealed record TypeClass(
             case NamedSig { IsValueType: true } named:
                 var layout = TypeLayouts.Of(named, out var reason);
                 return layout is null ? Unsupported(reason!) : new TypeClass(ClassKind.Aggregate, IrShape.Void, layout);
+            case GenericInstSig { Generic.IsValueType: true } generic when TypeLayouts.Of(generic, out _) is { Array: not null } array:
+                // An array in a kernel structure (`Array6<byte>`): a struct with a layout, like any other.
+                return new TypeClass(ClassKind.Aggregate, IrShape.Void, array);
             default:
                 return Unsupported($"'{type}' has no BPF representation");
         }

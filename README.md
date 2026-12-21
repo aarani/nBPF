@@ -27,6 +27,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Maps (array, hash, per-CPU, LRU, LPM trie, queue and stack, program array), ring buffers, `BPF_PROG_TEST_RUN` | Works |
 | Attach: XDP, tc, cgroup hooks, tracepoints, kprobes, uprobes, fentry/fexit | Works; [STATUS.md](STATUS.md) lists exactly which |
 | Write programs in C# | **Experimental.** XDP and tc programs, and tracepoint, kprobe, fentry and fexit programs, with arguments typed from the kernel function's prototype and tracepoint fields as typed members; typed maps (the kinds above) with their flags, helpers (with callbacks, format strings, timers and socket lookups), and every helper flag, mode and return value as a generated enum; kernel 5.15 or newer; the packages are on nuget.org, as a preview (`0.1.0-preview.4`). libbpf (`bpftool`) loads what the compiler writes: checked in CI |
+| Packet headers in C# (XDP, tc) | Every structure of the kernel's BTF is also a value type (`Ethhdr`, `Iphdr`, `Ipv6hdr`, `Tcphdr`, `Udphdr`, `Icmphdr`, ...), read with a bounds-checked cursor (`TryRead`, `Has` and `RefAt`) or with raw pointers from `ctx.Data` in `unsafe` code; a read the verifier would refuse is a compile error |
 | C# programs reading kernel structs (tracing, CO-RE) | Every structure of the kernel's BTF has generated, typed accessors (`task_struct` and what it embeds in the core, the rest in packages named for what is in them), read with a CO-RE relocation and followed through pointers. The pinned BTF is x86_64's, so fields only arm64 has are not there yet. Helpers have C# forms except those that wait for program types, map types or kfuncs; most program types do not yet: [COMPILER.md](COMPILER.md) lists what remains |
 | Load a C# program from the host by its type, `BpfObject.Load(typeof(XdpDrop))` | Works: the host's build embeds the objects of the projects it references |
 | A struct shared by the program and the host (declared once, in a project or a package both reference): map values, events, hash and longest-prefix keys | Works. `RingBuffer<TEvent>` types a ring buffer's events |
@@ -73,7 +74,7 @@ The packages are on nuget.org. The current release, `0.1.0-preview.4`, is a prev
 | `Nbpf.Kernel.All` | in the kernel (BPF programs written in C#) | `Nbpf.Kernel` (the authoring surface), `Nbpf.Compiler` (the build tool, which compiles on `dotnet build`), `Nbpf.Kernel.Types` and every `Nbpf.Kernel.Types.*` package (the kernel's structures: `.Net`, `.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, `.Virt`, `.Arch`, `.Misc`) |
 | `Nbpf.Userspace.All` | in your program (loading and talking to BPF programs) | `Nbpf.Core` (the loader), `Nbpf.Btf`, `Nbpf.Elf`, and `Nbpf.SourceGen` (a build-time generator of a typed class for each program the project embeds) |
 
-`Nbpf.Compiler.Tool` is the compiler's command line as a .NET tool (`dotnet tool install -g Nbpf.Compiler.Tool` gives `nbpf-compiler`, with `dump`, `ir`, `asm`, `obj`, `verify` and the rest); it is not in either meta package. Reference the individual packages instead to take only what you use: a program that reads no kernel structures needs `Nbpf.Kernel` and `Nbpf.Compiler`, and one that reads `task_struct` fields needs `Nbpf.Kernel.Types` as well.
+`Nbpf.Compiler.Tool` is the compiler's command line as a .NET tool (`dotnet tool install -g Nbpf.Compiler.Tool` gives `nbpf-compiler`, with `dump`, `ir`, `asm`, `obj`, `verify` and the rest); it is not in either meta package. Reference the individual packages instead to take only what you use: a program that reads no kernel structures or packet headers needs `Nbpf.Kernel` and `Nbpf.Compiler`, one that reads `task_struct` fields or an `Ethhdr` needs `Nbpf.Kernel.Types` as well, and one that reads a `Udphdr` or `Tcphdr` needs `Nbpf.Kernel.Types.Net`.
 
 ## Quick start: write the program in C#
 
@@ -97,10 +98,14 @@ dotnet add package Nbpf.Kernel.All --prerelease
 </Project>
 ```
 
-`Program.cs`, a program that drops UDP datagrams to port 13132 and counts them:
+`Program.cs`, a program that drops UDP datagrams to port 13132 and counts them. The headers (`Ethhdr`, `Iphdr`, `Udphdr`, `Tcphdr`, `Ipv6hdr`, ...) are
+every structure of the kernel, generated, in `Nbpf.Kernel.Structs`, with `__be16` and `__be32` fields read in host order. (They arrive with the release after
+`0.1.0-preview.4`, which still has the hand-written `EthHdr`, `Ipv4Hdr` and `UdpHdr`.) The kernel also has structures named `file` and `path`: in a file
+that uses `System.IO` too, alias the ones you need (`using Iphdr = Nbpf.Kernel.Structs.Iphdr;`).
 
 ```csharp
 using Nbpf.Kernel;
+using Nbpf.Kernel.Structs;
 
 [BpfObject(License = "GPL")]
 public static partial class XdpDrop
@@ -112,10 +117,10 @@ public static partial class XdpDrop
     public static XdpAction Filter(XdpContext ctx)
     {
         var p = ctx.Packet;
-        if (!p.TryRead(out EthHdr eth) || eth.Proto != EtherType.IPv4) return XdpAction.Pass;
-        if (!p.TryRead(14, out Ipv4Hdr ip) || ip.Protocol != IpProto.Udp) return XdpAction.Pass;
-        if (!p.TryRead(14 + ip.HeaderLength, out UdpHdr udp)) return XdpAction.Pass;
-        if (udp.DestPort != BlockedPort) return XdpAction.Pass;
+        if (!p.TryRead(out Ethhdr eth) || eth.HProto != EtherType.Ip) return XdpAction.Pass;
+        if (!p.TryRead(14, out Iphdr ip) || ip.Protocol != IpProto.Udp) return XdpAction.Pass;
+        if (!p.TryRead(14 + ip.Ihl * 4, out Udphdr udp)) return XdpAction.Pass;
+        if (udp.Dest != BlockedPort) return XdpAction.Pass;
 
         var n = drops.Lookup(0);
         if (!n.IsNull) Atomic.Add(ref n.Value, 1);
@@ -133,9 +138,9 @@ needs no file name at all. Things to know:
 
 - **Always optimized.** The build compiles the project with optimizations on in every configuration, Debug included, because Debug IL hides patterns the
   compiler relies on and produces errors that are not real.
-- **Mistakes are compile errors, at the C# line.** A map lookup used before its null check, a loop the verifier can't
+- **Mistakes are compile errors, at the C# line.** A map lookup used before its null check, a packet read the verifier would refuse, a loop the verifier can't
   prove bounded, a helper the target kernel lacks, and unsupported C# constructs each have a numbered diagnostic
-  (`NBPF1001`, `NBPF6001`, `NBPF5003` and so on). `-p:NbpfTargetKernel=5.15` picks the kernel it checks against.
+  (`NBPF1001`, `NBPF1004`, `NBPF6001`, `NBPF5003` and so on). `-p:NbpfTargetKernel=5.15` picks the kernel it checks against.
 - **See what it produced.** The command line can print the IR and the BPF instructions, and load the result into a real
   kernel to see whether the verifier accepts it:
 

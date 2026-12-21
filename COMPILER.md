@@ -10,7 +10,8 @@ not; M8 (subprograms and tail calls), M9 (bounded loops), M11 (events and host-s
 at the C# line) are done on 5.15, 6.8 and 6.18 (the first 5.15 run found three differences, see "What the 5.15 run settled"); M10 (CO-RE)
 (CO-RE and the generated kernel types) is done; M13 (MSBuild integration) is done on the host and on 6.8 and 6.18, its verify step not yet
 run on 5.15; M14 (hardening) is not started. Programs can be written for XDP, TC, tracepoints, kprobes, fentry and fexit, with typed maps, flags, generated kernel types,
-parameters typed from the kernel function's prototype and a context type for each tracepoint; [Everything that remains](#everything-that-remains) at the end of §14 lists what is not done. Written after phase 3 of the
+parameters typed from the kernel function's prototype and a context type for each tracepoint; packet
+headers generated for every structure, raw packet pointers and a packet bounds analysis came after M13 ("Packet headers, raw pointers and packet bounds"); [Everything that remains](#everything-that-remains) at the end of §14 lists what is not done. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
 summarizes it as a parallel track (replacing the old §13 entry "Writing the BPF
 program itself in C#"), and STATUS.md says what exists. This file holds
@@ -63,7 +64,7 @@ a generic .NET-to-BPF translator (this is a restricted subset, by design).
 | 6 | Build host | **`dotnet build` only.** Visual Studio's .NET Framework MSBuild is not supported, so nothing needs netstandard2.0. The build target runs the compiler as its own process rather than as an in-process task, because MSBuild's reused nodes keep task assemblies loaded and locked while the compiler itself is being developed (settled at M13: it stays a process) |
 | 7 | Kernel verify | The optional verify step runs **locally too**, through the existing container/QEMU harness (`eng/test-linux.sh`, `CONTAINER_KERNEL`), not only in CI |
 | 8 | Kernel types | All of them, generated from the repository's pinned BTF by DESIGN.md's P3 generator (`Vmlinux.*`), not hand-declared. P3 moves up to DESIGN phase 5 so it lands before M10 |
-| 9 | Kernel pointers | **`KPtr<T>`, a read-only handle that is followed through generated accessors, never dereferenced.** One generated type serves host code and BPF programs; the compiler turns accessor calls into CO-RE loads. See "Kernel pointers (decision 9)" |
+| 9 | Kernel pointers | **`KPtr<T>`, a read-only handle that is followed through generated accessors, never dereferenced.** `T` is a marker that names the structure (its layout, where code holds the bytes, is `Nbpf.Kernel.Structs.T`); the compiler turns accessor calls into CO-RE loads. See "Kernel pointers (decision 9)" |
 | 10 | Nothing is copied by hand | Every struct, enum, flag, helper, kfunc, program type, map type and context a program needs is **generated from pinned kernel headers and BTF**, with the headers' documentation and an SPDX license line, and is **trimmed from outputs**: an object holds only the BTF its program touched. A partly-there surface is a gap to close, listed in §14 "Surface completeness" |
 | 11 | PascalCase everywhere | Every generated name is PascalCase, kernel types and fields included (`task_struct` is `TaskStruct`, `skc_dport` is `SkcDport`, `__sk_common` is `SkCommon`). The rule is mechanical and written in DESIGN.md §6.3; where it cannot tell two kernel names apart (or gives none) the generator stops and asks for a line in `eng/vmlinux/names.txt`, never a number; attributes keep the real kernel names |
 
@@ -94,8 +95,11 @@ loader suite unchanged. STATUS and DESIGN must state that the two floors differ.
   refinement). Ringbuf reservations work the same way, and a path that neither
   submits nor discards one is a compile error.
 - **Packets are read through a bounds-checked cursor** (`ctx.Packet.TryRead`,
-  `RefAt`). Raw `Data`/`DataEnd` pointers stay available in `unsafe` code as an
-  escape hatch; both lower to the same code.
+  `RefAt`). Raw `Data`/`DataEnd` pointers are available in `unsafe` code as an
+  escape hatch; both lower to the same code, and the compiler proves both inside the packet
+  (see "Packet headers, raw pointers and packet bounds").
+- **Headers are generated, not written:** every structure of the pinned BTF has a value type in
+  `Nbpf.Kernel.Structs` (`Ethhdr`, `Iphdr`, `Tcphdr`, ...) with the kernel's layout.
 - **The context is passed by value:** `Filter(XdpContext ctx)`, a struct
   wrapping the R1 pointer.
 - **`.rodata` config is a `static readonly` field with an initializer,** set by
@@ -115,6 +119,9 @@ loader suite unchanged. STATUS and DESIGN must state that the two floors differ.
 The XDP drop counter, the M0/M6 fixture, in this surface:
 
 ```csharp
+using Nbpf.Kernel;
+using Nbpf.Kernel.Structs;
+
 [BpfObject(License = "GPL")]
 public static partial class XdpDrop
 {
@@ -125,10 +132,10 @@ public static partial class XdpDrop
     public static XdpAction Filter(XdpContext ctx)
     {
         var p = ctx.Packet;
-        if (!p.TryRead(out EthHdr eth) || eth.Proto != EtherType.IPv4) return XdpAction.Pass;
-        if (!p.TryRead(14, out Ipv4Hdr ip) || ip.Protocol != IpProto.Udp) return XdpAction.Pass;
-        if (!p.TryRead(14 + ip.HeaderLength, out UdpHdr udp)) return XdpAction.Pass;
-        if (udp.DestPort != BlockedPort) return XdpAction.Pass;
+        if (!p.TryRead(out Ethhdr eth) || eth.HProto != EtherType.Ip) return XdpAction.Pass;
+        if (!p.TryRead(14, out Iphdr ip) || ip.Protocol != IpProto.Udp) return XdpAction.Pass;
+        if (!p.TryRead(14 + ip.Ihl * 4, out Udphdr udp)) return XdpAction.Pass;
+        if (udp.Dest != BlockedPort) return XdpAction.Pass;
 
         var n = drops.Lookup(0);
         if (!n.IsNull) Atomic.Add(ref n.Value, 1);
@@ -173,9 +180,11 @@ kernel read.
    `[KernelField("sock", "__sk_common.skc_dport")]`, naming the struct and the member path by the kernel's own
    names. The C# names are PascalCase (decision 11); the attribute keeps the kernel's spelling because that is what
    BTF and the relocation use.
-3. **The generated `T` is a plain value struct, emitted only on demand.** Host code that wants a copy of
-   `Vmlinux.XdpMd` gets one, with the pinned layout as `StructLayout`. A BPF program never holds a `T`,
-   only a `KPtr<T>`, so `T` can be an empty marker when only BPF code uses it.
+3. **The generated `T` is a marker.** A BPF program never holds a `T`, only a `KPtr<T>`, so `Vmlinux.TaskStruct`
+   names the structure and holds nothing. The layout is a second type of the same name,
+   `Nbpf.Kernel.Structs.TaskStruct`, for code that holds the bytes: a header read from a packet, or a copy on the
+   host (see "Packet headers, raw pointers and packet bounds"). (The plan had one `T` that is a value struct on demand; the layouts
+   could not be the markers themselves, since the markers are in the core and the layouts in the packages.)
 
 **How the compiler lowers an accessor.** It recognizes the call by its attribute and emits:
 
@@ -278,13 +287,11 @@ generation as the fallback) was decided from a measured package size, per DESIGN
   map field has no initializer by design.
 - **Packet.** `XdpContext` and `Packet` are `ref struct`s. `Packet` has `TryRead<T>(out)`,
   `TryRead<T>(offset, out)`, `Has<T>(offset)` and `RefAt<T>(offset)`; on the host
-  `RefAt` throws out of range, and the compiler will require a dominating `Has`
-  (M2/M3). `ctx.Data` and `ctx.DataEnd` are `byte*`, for `unsafe` code.
-- **Headers** (`EthHdr`, `Ipv4Hdr`, `UdpHdr`, with `EtherType` and `IpProto`) are
-  packed `readonly struct`s with private wire-order fields and properties that return
-  host-order values. Their sizes equal clang's (14, 20, 8). The compiler inlines those
-  getters from their IL (M2), and treats `NetworkOrder.ToHost`/`ToNetwork` as
-  intrinsics, one `be16`/`be32` each, so `BitConverter.IsLittleEndian` never reaches it.
+  `RefAt` throws out of range. `ctx.Data` and `ctx.DataEnd` are `byte*`, for `unsafe` code.
+- **Headers** were three hand-written `readonly struct`s (`EthHdr`, `Ipv4Hdr`, `UdpHdr`) until they were replaced by generated
+  ones (see "Packet headers, raw pointers and packet bounds"). The shape carried over: private wire-order fields and
+  properties that return host-order values, which the compiler inlines from their IL (M2), with `NetworkOrder.ToHost`/`ToNetwork`
+  as intrinsics, one byte swap each, so `BitConverter.IsLittleEndian` never reaches it.
 - **What runs on the host.** The packet cursor, headers and `Atomic.*` run; map and
   `Bpf.*` stubs throw `NotSupportedException`. That keeps the layouts unit-testable
   without a compiler.
@@ -436,7 +443,7 @@ the real shape of the verifier problems is known.
   which finds every violation first and has a code per rule.
 - **Layouts** (`TypeLayouts`) follow `StructLayout` packing, and equal `Unsafe.SizeOf` and
   `Marshal.OffsetOf` for the header types and for test structs with natural, `Pack = 1` and
-  `Pack = 2` layout, nesting and enums. Explicit field offsets are refused.
+  `Pack = 2` layout, nesting and enums. (Explicit field offsets and inline arrays, which the generated structures need, came later.)
 - **How it is checked.** `IrVerifier` (phi arity, edges, dominance of every use) runs on
   every function the builder returns, and a failure is an internal compiler error. An IR
   interpreter in the tests runs the compiled IR of 18 integer functions with loops, switches,
@@ -448,10 +455,8 @@ the real shape of the verifier problems is known.
   assemblies: nothing may crash, and what is accepted must verify. That found one bug, a
   `void` return behind a `modreq` (`init` setters) read as a value.
 - **Known limits, on purpose.** No floating point, strings (literals for helpers came with #40), exceptions, arrays or
-  allocation (rejected); no struct copy by value; `ctx.Data`/`DataEnd` raw pointers are not
-  lowered yet; `Packet.RefAt` is not yet required to follow a `Has`; no bounds analysis for
-  packet reads (loops have one, M9); the lookup key and `Update` value are IR operands, and M4 puts them in stack
-  memory.
+  allocation (rejected); no struct copy by value; the lookup key and `Update` value are IR operands, and M4 puts them in stack
+  memory. (Raw packet pointers, the `Has` a `RefAt` needs and the packet bounds analysis came later, with the headers.)
 
 ### What M3 settled
 
@@ -973,6 +978,46 @@ the loader suite 339 of 339, the compiled-program step 202 of 203 (one is the pr
 - **Not covered by the 5.15 job.** `VerifierDiagnosticsTests` ran there, but `BuildIntegrationTests` (including the verify step of the build) did
   not.
 
+### Packet headers, raw pointers and packet bounds
+
+The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet memory (issue #41).
+
+- **A value type for every structure of the pinned BTF**, in `Nbpf.Kernel.Structs`, written by `eng/gen-vmlinux.cs` next to the accessors: the kernel's
+  size and offsets as an explicit layout, unions as overlapping fields, anonymous members flattened, a member of an unnamed struct type as a nested type, an array
+  as an `Array{n}<T>` (an `[InlineArray]`), a pointer as a `KPtr<T>`, a bit-field as a property over the bytes that hold it, and a `__be16`, `__be32` or `__be64`
+  (which BTF keeps as typedefs) read and written in host order (in an array, its elements are `Be16`, `Be32` or `Be64` with a `Value`). A structure is in the
+  package its accessors are in, except one that another package's structure embeds, which is in the core, so no package needs another. A top-level one carries `[KernelLayout(size)]`, by which the skeleton generator gives a map value of that name and size
+  this very type on the host. A few names are the
+  generator's to refuse: `eng/vmlinux/names.txt` spells them (`value tc_action TcActionObject`, since `Nbpf.Kernel.TcAction` is what a program returns).
+  The `EtherType` and `IpProto` numbers are generated from the kernel's `if_ether.h`, `in.h` and `in6.h` by `eng/gen-helpers.cs`, as constants, so that a header
+  field compares with one with no cast (`eth.HProto == EtherType.Ip`).
+- **What it cost**, measured on the pinned BTF: the group packages grew from 15.8 to 17.8 MB of assemblies (12 packages; the core is 1.3 MB), and building them one
+  after another from 54 s to 75 s. The alternative considered was to view a packet position as a `KPtr<Vmlinux.X>`; it needs no new types but is read-only,
+  kernel-only and leaves byte order to the program.
+- **What the compiler gained:** explicit layouts, inline arrays (C# writes a helper into the program's assembly to index one; a variable index makes a span and is
+  refused), `KPtr` fields, `Unsafe.SizeOf<T>()` (the one framework call a program may make) and a 64-bit byte swap.
+- **Raw pointers.** `ctx.Data` and `ctx.DataEnd` are one 32-bit load of the context each (`xdp_md` at 0 and 4, `__sk_buff` at 76 and 80), typed in the IR as
+  a packet pointer and the packet's end, and pointer arithmetic, comparison and loads and stores are the ordinary ones. A packet pointer keeps its kind through a
+  call when every caller passes one.
+- **The bounds analysis** (`Analysis/PacketBounds`) keeps, at each point, what the verifier would know: how many bytes from the start of the packet have been
+  checked (every pointer made from it with constant offsets may use them), how many after each other checked pointer (a pointer moved by a value has its own
+  identity, and so does a `Has` at a variable offset), and which pointers were taken before a helper that moves the packet (the helpers whose header comment says
+  so, generated into the helper table). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
+  `bool` made of several (`a && b`) adds what all the ways to it checked; callers give callees the least they checked. Reported: `NBPF1003` (a `RefAt` that
+  no `Has` covers), `NBPF1004` (a raw read or write not proved inside the packet), `NBPF1005` (arithmetic on `DataEnd`, or by a value with no bound) and
+  `NBPF1006` (a pointer or cursor used after a helper that moved the packet). `--no-packet-check` (`NbpfCheckPacketBounds`) turns them off.
+- **A `RefAt` at a variable offset** must be given the same value its `Has` was (`var at = ...; p.Has<T>(at); p.RefAt<T>(at)`): the backend computes the
+  pointer the `Has` compared and uses it again, because the verifier knows the range of that pointer only. A `TryRead` or `Has` at a variable offset is guarded to
+  `0xFFFF - size`, not `0xFFFF`: past the verifier's `MAX_PACKET_OFF` a comparison teaches it nothing.
+- **Tested** on the host: every generated structure, in the core and in each built package, has the kernel's size at run time (`Unsafe.SizeOf`) and the same size
+  and field offsets in the compiler's reading of it (`GeneratedStructTests`), and the headers' fields are read and written against real packet bytes. In the interpreter and on real kernels, XDP and TC
+  programs parse Ethernet, VLAN, IPv4, IPv6, TCP, UDP, ICMP and ICMPv6 with the cursor and with raw pointers and agree with clang's build of the same parse on
+  every frame and truncation; writes into the packet change what they say; and each program the analysis refuses is refused by the verifier when compiled with
+  the check off, while each it accepts loads.
+- **Not covered.** The analysis follows pointers it can trace: one read back from memory, or returned by a function, it says nothing about (the verifier still
+  checks). A check of the packet's length by subtracting (`data_end - data >= 14`) teaches neither the verifier nor the analysis anything. A structure's array is
+  indexed by constants only. The BTF's floats and a few unnamed or zero-length members have no field.
+
 ## 8. Design rules to hold throughout
 
 1. **Verifier-friendly by construction.** Null check immediately after a
@@ -1078,8 +1123,8 @@ Still to do, as work lands:
   - **Helpers:** every one is generated, covered by a member of the surface, or listed against the issue it waits for (#43 program types, #47 map types, #46
     externs and kfuncs); see "Helpers that take more than integers". **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`,
     `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the checksum and VLAN ones...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again
-    after the call, as the kernel's verifier requires. The compiler does not check this yet, so a stale cursor is a verifier refusal, which `verify` and M12's advice
-    report at the line.
+    after the call, as the kernel's verifier requires. The compiler reports a cursor or raw pointer used after one (`NBPF1006`; see "Packet headers, raw pointers and
+    packet bounds").
   - **Program types:** **kprobes** (`[Kprobe("fn")]` and `[Kretprobe("fn")]`, `KprobeContext`: the context is a `struct pt_regs *`. `ctx.Arg0` to `Arg5`, `ctx.ReturnValue`,
     `ctx.InstructionPointer` and `ctx.StackPointer` read the register the architecture uses, x86_64's `di`, `si`, `dx`, `cx`, `r8`, `r9` or arm64's `x0` to `x5`: one object, because
     `Vmlinux.HasX86Registers()` is a CO-RE "field exists" relocation (`pt_regs.di`) that the loader sets to 1 or 0, so the verifier explores only the branch of the architecture it
@@ -1160,7 +1205,7 @@ Still to do, as work lands:
 One list, from the notes above and from the milestone sections. What a gap is and why is in the text that names it; this is only the inventory, so that nothing is lost between them.
 
 **Language.** On purpose: no floats, strings (but a literal given to a helper), exceptions, arrays, allocation or recursion; a struct is not copied by value (`NBPF2011`); a map is a static field and is not passed to a method.
-Not lowered: raw `ctx.Data` and `ctx.DataEnd` pointers. Not required: `Packet.RefAt` after a `Has`. No bounds analysis for packet reads. Loops refused although the verifier would take
+Loops refused although the verifier would take
 them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
 
@@ -1172,7 +1217,7 @@ allowed return values too, and the check of a program's return against them (M7)
 not a compile error (the verifier refuses it).
 
 **Helpers.** Those that need a program type, a map type, an extern or a kfunc that does not exist yet have no stub. After a helper that changes the packet, a stale
-`Packet` cursor is caught by the verifier, not by the compiler. Helper availability is measured only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and
+`Packet` cursor or packet pointer is a compile error (`NBPF1006`). Memory given to a helper from the packet (a `ref T` or `in T` argument) is left to the verifier. Helper availability is measured only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and
 helpers that need a GPL license are not checked at compile time.
 
 **Maps.** Done: array, hash, program array, ring buffer, per-CPU array and hash, LRU hash and per-CPU LRU hash, LPM trie, queue and stack. Not done: bloom filter, maps of maps, device, CPU and
@@ -1182,8 +1227,8 @@ cannot tell that a full buffer dropped its event. `Ipv6LpmKey` has no test.
 **Constants and enums.** The enums of program types that do not exist yet (`bpf_sock_ops` flags, socket options) are not generated. Everything a helper or a program type takes today is.
 
 **Kernel types and docs.** Not generated: floats, arrays of arrays, bit-fields of enum type, zero-length arrays, named members of an unnamed struct type. The pinned BTF is x86_64's, so arm64-only fields
-are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). Packet headers
-beyond `EthHdr`, `Ipv4Hdr` and `UdpHdr` (TCP, IPv6, ICMP...) are not written or generated. Links to docs.ebpf.io from the generated docs, with a link check, are queued.
+are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). Links to docs.ebpf.io
+from the generated docs, with a link check, are queued.
 
 **Quality and infrastructure.** M14 (hardening: a negative suite, golden outputs, an IR interpreter to fuzz the allocator and encoder, kernel-selftest programs as shape tests) is not started. Interop beyond the first programs (the libbpf features listed under Interop in §14, and the older kernels of the matrix). M13's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
 untested. M12's advice covers ten kinds of refusal, and the verifier's line is not always where the mistake is. The weekly workflow that refreshes the pinned kernel BTF and the helper tables is not built.

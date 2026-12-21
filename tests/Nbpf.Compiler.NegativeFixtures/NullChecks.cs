@@ -1,4 +1,5 @@
 using Nbpf.Kernel;
+using Nbpf.Kernel.Structs;
 
 namespace Nbpf.Compiler.NegativeFixtures;
 
@@ -104,7 +105,7 @@ public static partial class NullChecks
     public static XdpAction CheckedOnOnePathOnly(XdpContext ctx)
     {
         var n = counts.Lookup(0);
-        if (ctx.Packet.TryRead(out EthHdr eth))
+        if (ctx.Packet.TryRead(out Ethhdr eth))
         {
             if (n.IsNull) return XdpAction.Pass;
         }

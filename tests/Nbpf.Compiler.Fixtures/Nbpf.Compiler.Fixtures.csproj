@@ -6,6 +6,8 @@
     <!-- The compiler's pattern recognition is written against Release IL (COMPILER.md §12),
          so the fixtures are optimized in every configuration. -->
     <Optimize>true</Optimize>
+    <!-- PacketParse reads the packet with raw pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DebugType>portable</DebugType>
     <!-- Maps are attributed static fields with no initializer; the compiler gives them meaning. -->
     <NoWarn>$(NoWarn);CS0649;CS8618</NoWarn>

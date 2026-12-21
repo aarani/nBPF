@@ -1,4 +1,5 @@
 using Nbpf.Kernel;
+using Nbpf.Kernel.Structs;
 
 namespace Nbpf.Compiler.NegativeFixtures;
 
@@ -192,18 +193,18 @@ public static unsafe partial class Restrictions
 
     // ------------------------------------------------------------ NBPF2011 struct copies
 
-    static int ByValue(EthHdr header)
+    static int ByValue(Ethhdr header)
     {
-        return (int)header.Proto; // error NBPF2011
+        return (int)header.HProto; // error NBPF2011
     }
 
     [Xdp]
     public static XdpAction StructCopies(XdpContext ctx)
     {
-        if (!ctx.Packet.TryRead(out EthHdr eth)) return XdpAction.Pass;
+        if (!ctx.Packet.TryRead(out Ethhdr eth)) return XdpAction.Pass;
         var copy = eth; // error NBPF2011
         hits += ByValue(eth); // error NBPF2011
-        return copy.Proto == EtherType.IPv4 ? XdpAction.Drop : XdpAction.Pass;
+        return copy.HProto == EtherType.Ip ? XdpAction.Drop : XdpAction.Pass;
     }
 
     // ------------------------------------------------------------ NBPF2012 other instructions
@@ -252,15 +253,15 @@ public static unsafe partial class Restrictions
 
     static int Add(int a, int b) => a + b;
 
-    static int Checksum(ref EthHdr header, int seed)
+    static int Checksum(ref Ethhdr header, int seed)
     {
-        return seed + (int)header.Proto;
+        return seed + (int)header.HProto;
     }
 
     [Xdp]
     public static XdpAction CleanProgram(XdpContext ctx)
     {
-        if (!ctx.Packet.TryRead(out EthHdr eth)) return XdpAction.Pass;
+        if (!ctx.Packet.TryRead(out Ethhdr eth)) return XdpAction.Pass;
         hits = Add(hits, Checksum(ref eth, limit));
         var n = counts.Lookup(0);
         if (!n.IsNull) Atomic.Add(ref n.Value, 1);

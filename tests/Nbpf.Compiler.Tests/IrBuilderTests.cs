@@ -57,7 +57,7 @@ public class IrBuilderTests
         var reads = Insts(Op.PacketTryRead);
 
         Assert.Equal([14L, 20L, 8L], reads.Select(r => r.Imm));
-        Assert.Equal(["Nbpf.Kernel.EthHdr", "Nbpf.Kernel.Ipv4Hdr", "Nbpf.Kernel.UdpHdr"], reads.Select(r => (string)r.Aux!));
+        Assert.Equal(["Nbpf.Kernel.Structs.Ethhdr", "Nbpf.Kernel.Structs.Iphdr", "Nbpf.Kernel.Structs.Udphdr"], reads.Select(r => (string)r.Aux!));
         Assert.All(reads, r =>
         {
             Assert.Equal(IrShape.Packet, r.Operands[0].Shape);
