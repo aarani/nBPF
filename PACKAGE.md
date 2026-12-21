@@ -3,7 +3,7 @@
 Write eBPF programs in C#, compile them without clang, and load them from .NET: a managed eBPF loader and a C# to BPF compiler.
 
 - **`Nbpf.Kernel.All`**: the kernel side, the code that runs in the kernel. The authoring surface, the `Nbpf.Compiler` build tool (it compiles your program on `dotnet build`) and the generated kernel types.
-- **`Nbpf.Userspace.All`**: the userspace side, the code that runs in your program. `Nbpf.Core` loads and attaches the compiled objects, with `Nbpf.Btf` and `Nbpf.Elf` as the parsers it uses.
+- **`Nbpf.Userspace.All`**: the userspace side, the code that runs in your program. `Nbpf.Core` loads and attaches the compiled objects, with `Nbpf.Btf` and `Nbpf.Elf` as the parsers it uses, and `Nbpf.SourceGen` writes a typed class for each program your project embeds.
 
 The other packages are the parts of these two and can be referenced alone. Project page, quick start and what works today: <https://github.com/aarani/nBPF>.
 
