@@ -125,3 +125,14 @@ public sealed class FexitAttribute(string function) : Attribute
 {
     public string Function { get; } = function;
 }
+
+/// <summary>
+/// On a generated stub of a helper that takes memory or a kernel object: the helper's name, and what fills each of its registers, in order: the number of a C#
+/// parameter, or <c>s</c> and the number of a <c>ref</c> or <c>in</c> parameter for the size of what it refers to.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class HelperStubAttribute(string helper, string registers) : Attribute
+{
+    public string Helper { get; } = helper;
+    public string Registers { get; } = registers;
+}

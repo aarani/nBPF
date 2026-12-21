@@ -308,6 +308,12 @@ internal sealed partial class FunctionBuilder
             }
         }
 
+        if (HelperStubs.Find(method) is { } stub)
+        {
+            result = EmitHelperStub(method, args, stub);
+            return true;
+        }
+
         if (owner.FullName == "Nbpf.Kernel.Bpf" && method.Name is "GetCurrentComm" or "CsumDiff" or "SkbLoadBytes")
         {
             // Helpers that take a buffer on the stack and its size: the size is the buffer type's, so no call can say a size that is not the buffer's.

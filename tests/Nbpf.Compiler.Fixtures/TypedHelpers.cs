@@ -1,0 +1,77 @@
+using Nbpf.Kernel;
+
+namespace Nbpf.Compiler.Fixtures;
+
+/// <summary>
+/// Helpers that take memory and kernel objects, one of each kind: a buffer and its size from a <c>ref</c> or <c>in</c> argument (<c>skb_store_bytes</c>,
+/// <c>probe_read_user_str</c>, <c>get_stack</c>), a value the helper writes back (<c>check_mtu</c>), and a kernel pointer a helper returns
+/// (<c>get_current_task_btf</c>). Slots of <c>seen</c>: 0 the word read back out of the packet, 1 the MTU of the loopback device, 2 the bytes of the path opened, NUL
+/// included, 3 whether there was a user stack, 4 whether the task's <c>tgid</c> is the process's, 5 whether the probed function's address was given.
+/// </summary>
+[BpfObject(License = "GPL")]
+public static partial class TypedHelpers
+{
+    static readonly ulong ExpectedLow = 0;
+    static readonly ulong ExpectedHigh = 0;
+
+    [MaxEntries(8)] static ArrayMap<uint, ulong> seen;
+    [MaxEntries(1)] static ArrayMap<uint, PathBytes> paths;
+
+    private static bool IsTheThread()
+    {
+        CommBytes comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        return comm.Low == ExpectedLow && comm.High == ExpectedHigh;
+    }
+
+    private static void Store(uint slot, ulong value)
+    {
+        var entry = seen.Lookup(slot);
+        if (!entry.IsNull)
+            entry.Value = value;
+    }
+
+    [Tc]
+    public static TcAction Rewrite(SkBuffContext skb)
+    {
+        ulong word = 0x1122334455667788;
+        Bpf.SkbStoreBytes(skb, 16, in word, default);
+        ulong back = 0;
+        Bpf.SkbLoadBytesRelative(skb, 16, ref back, 0);
+        Store(0, back);
+
+        uint mtu = 0;
+        Bpf.CheckMtu(skb, 1, ref mtu, 0, default);
+        Store(1, mtu);
+        return TcAction.Ok;
+    }
+
+    [Tracepoint("syscalls", "sys_enter_openat")]
+    public static int OnOpen(Tracepoints.Syscalls.SysEnterOpenat ctx)
+    {
+        if (!IsTheThread())
+            return 0;
+
+        PathBytes name = default;
+        var copied = Bpf.ProbeReadUserStr(ref name, ctx.Filename);
+        if (copied <= 0 || name.A != 0x70626E2F706D742F) // "/tmp/nbp"
+            return 0;
+
+        paths.Update(0, in name);
+        Store(2, (ulong)copied);
+        PathBytes stack = default;
+        Store(3, Bpf.GetStack(ctx, ref stack, GetStackFlags.UserStack) > 0 ? 1UL : 0);
+        return 0;
+    }
+
+    [Fentry("bpf_fentry_test1")]
+    public static int OnTest(FentryContext ctx)
+    {
+        if (!IsTheThread())
+            return 0;
+
+        Store(4, Vmlinux.GetCurrentTaskBtf().Tgid == (int)(Bpf.GetCurrentPidTgid() >> 32) ? 1UL : 0);
+        Store(5, Bpf.GetFuncIp(ctx) != 0 ? 1UL : 0);
+        return 0;
+    }
+}

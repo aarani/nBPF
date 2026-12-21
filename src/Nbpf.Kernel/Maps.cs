@@ -72,6 +72,10 @@ public sealed class PerCpuArrayMap<TKey, TValue>
     /// <summary>The running CPU's copy of the value at <paramref name="key"/>.</summary>
     public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
 
+    /// <summary>The copy of the value that belongs to CPU <paramref name="cpu"/> (<c>bpf_map_lookup_percpu_elem</c>, Linux 5.19).</summary>
+    [HelperStub("map_lookup_percpu_elem", "0,1,2")]
+    public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
+
     /// <summary>Stores <paramref name="value"/> as the running CPU's copy (<c>bpf_map_update_elem</c>); the other CPUs' copies are not touched.</summary>
     public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 }
@@ -89,6 +93,10 @@ public sealed class PerCpuHashMap<TKey, TValue>
 
     /// <summary>The running CPU's copy of the value at <paramref name="key"/>, or a missing one.</summary>
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
+
+    /// <summary>The copy of the value that belongs to CPU <paramref name="cpu"/> (<c>bpf_map_lookup_percpu_elem</c>, Linux 5.19).</summary>
+    [HelperStub("map_lookup_percpu_elem", "0,1,2")]
+    public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
 
     /// <summary>Stores <paramref name="value"/> as the running CPU's copy; a new key gets it on every CPU's copy that has not been written, which are zero.</summary>
     public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
@@ -123,6 +131,10 @@ public sealed class LruPerCpuHashMap<TKey, TValue>
     private LruPerCpuHashMap() { }
 
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
+
+    /// <summary>The copy of the value that belongs to CPU <paramref name="cpu"/> (<c>bpf_map_lookup_percpu_elem</c>, Linux 5.19).</summary>
+    [HelperStub("map_lookup_percpu_elem", "0,1,2")]
+    public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
 
     public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
@@ -223,6 +235,10 @@ public sealed class RingBuffer
 {
     private RingBuffer() { }
 
+    /// <summary>How much of the buffer is in use, its size or where the reader and writer are (<c>bpf_ringbuf_query</c>, Linux 5.8).</summary>
+    [HelperStub("ringbuf_query", "0,1")]
+    public ulong Query(RingbufQueryFlags what) => throw KernelOnly.Exception();
+
     /// <summary>
     /// Copies <paramref name="value"/> into the buffer as one event (<c>bpf_ringbuf_output</c>). When the buffer is full the event is lost. The flags say whether to wake
     /// the host that is waiting on the buffer: by default the kernel decides, <see cref="RingbufFlags.NoWakeup"/> never does and <see cref="RingbufFlags.ForceWakeup"/> always does.
@@ -264,4 +280,14 @@ public sealed class RingBuffer<TEvent> where TEvent : unmanaged
 
     /// <summary>Gives a reserved record back without sending it (<c>bpf_ringbuf_discard</c>).</summary>
     public void Discard(MapValue<TEvent> record, RingbufFlags flags = 0) => throw KernelOnly.Exception();
+}
+
+/// <summary>
+/// A dynamic pointer (<c>struct bpf_dynptr</c>): memory whose bounds the kernel keeps and checks, made by <c>Bpf.DynptrFromMem</c> or
+/// <c>Bpf.RingbufReserveDynptr</c>. It lives on the program's stack and only helpers look inside it.
+/// </summary>
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+public struct BpfDynptr
+{
+    private ulong _opaque0, _opaque1;
 }
