@@ -26,7 +26,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Load a clang-built `.bpf.o`, with maps, global data and CO-RE | Works, tested on Linux 5.4 to 7.0; programs built with libbpf's headers are loaded and run in CI too |
 | Maps (array, hash, per-CPU, LRU, LPM trie, queue and stack, program array), ring buffers, `BPF_PROG_TEST_RUN` | Works |
 | Attach: XDP, tc, cgroup hooks, tracepoints, kprobes, uprobes, fentry/fexit | Works; [STATUS.md](STATUS.md) lists exactly which |
-| Write programs in C# | **Experimental.** XDP and tc programs, and tracepoint and kprobe programs (kprobe arguments are portable between x86_64 and arm64, checked on x86_64 kernels so far); typed maps (the kinds above) with their flags, and every helper flag, mode and return value as a generated enum; kernel 5.15 or newer; the packages are on nuget.org, as a preview (`0.1.0-preview.3`). libbpf (`bpftool`) loads what the compiler writes: checked in CI |
+| Write programs in C# | **Experimental.** XDP and tc programs, and tracepoint and kprobe programs (kprobe arguments are portable between x86_64 and arm64, checked on x86_64 kernels so far); typed maps (the kinds above) with their flags, and every helper flag, mode and return value as a generated enum; kernel 5.15 or newer; the packages are on nuget.org, as a preview (`0.1.0-preview.4`). libbpf (`bpftool`) loads what the compiler writes: checked in CI |
 | C# programs reading kernel structs (tracing, CO-RE) | Every structure of the kernel's BTF has generated, typed accessors (`task_struct` and what it embeds in the core, the rest in packages named for what is in them), read with a CO-RE relocation and followed through pointers. The pinned BTF is x86_64's, so fields only arm64 has are not there yet. 158 of the 211 helpers and most program types have no C# surface yet: [COMPILER.md](COMPILER.md) lists what remains |
 | Load a C# program from the host by its type, `BpfObject.Load(typeof(XdpDrop))` | Works: the host's build embeds the objects of the projects it references |
 | A struct shared by the program and the host (declared once, in a project or a package both reference): map values, events, hash and longest-prefix keys | Works. `RingBuffer<TEvent>` types a ring buffer's events |
@@ -66,7 +66,7 @@ the verifier sees them. A program the verifier refuses throws `BpfVerifierExcept
 
 ## Packages
 
-The packages are on nuget.org. The current release, `0.1.0-preview.3`, is a preview, so add `--prerelease` (or a version) when you install one. (`eng/pack.sh` makes every package into `artifacts/packages/`, a folder you can use as a NuGet source, if you build them yourself.) Two meta packages split them by where the code runs:
+The packages are on nuget.org. The current release, `0.1.0-preview.4`, is a preview, so add `--prerelease` (or a version) when you install one. (`eng/pack.sh` makes every package into `artifacts/packages/`, a folder you can use as a NuGet source, if you build them yourself.) Two meta packages split them by where the code runs:
 
 | Meta package | Code that runs | Brings |
 |---|---|---|
