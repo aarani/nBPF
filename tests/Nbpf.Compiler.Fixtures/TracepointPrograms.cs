@@ -15,7 +15,7 @@ public struct PathBytes
 /// arguments of a system call (<c>sys_enter_openat</c>, whose record has no structure in the kernel's BTF), an array of characters (<c>sched_switch</c>), and pointers,
 /// an array of bytes and numbers (<c>inet_sock_set_state</c>). Only a thread the test has named, and a script of the test's own that it runs, are recorded. Slots of
 /// <c>seen</c>: 0 the length of the script's path, 1 whether the exec's <c>pid</c> is the task's, 2 openats of the current directory, 3 the flags of the last,
-/// 4 switches away whose <c>prev_comm</c> was the thread's name, read one byte at a time and copied, 5 the port connected to, 6 the destination address copied out,
+/// 4 what a switch away from the thread said of it (bit 1: <c>prev_comm</c> is its name, 2: so is its first byte, 4: <c>prev_pid</c> is it; 8 that it was seen), 5 the port connected to, 6 the destination address copied out,
 /// 7 the first byte of it read by index, 8 whether <c>skaddr</c> was there, 9 whether the address space of an <c>mmap_lock</c> event, a structure pointer read
 /// through, had mappings.
 /// </summary>
@@ -79,10 +79,17 @@ public static partial class TracepointReads
         if (!IsTheThread())
             return 0;
 
+        // One bit for each thing that has to hold, so that a failure says which did not.
         CommBytes prev = default;
         ctx.ReadPrevComm(ref prev);
-        if (prev.Low == ExpectedLow && prev.High == ExpectedHigh && ctx.PrevComm(0) == (byte)ExpectedLow && ctx.PrevPid == (int)(uint)Bpf.GetCurrentPidTgid())
-            Store(4, 1);
+        ulong found = 8;
+        if (prev.Low == ExpectedLow && prev.High == ExpectedHigh)
+            found |= 1;
+        if (ctx.PrevComm(0) == (byte)ExpectedLow)
+            found |= 2;
+        if (ctx.PrevPid == (int)(uint)Bpf.GetCurrentPidTgid())
+            found |= 4;
+        Store(4, found);
         return 0;
     }
 

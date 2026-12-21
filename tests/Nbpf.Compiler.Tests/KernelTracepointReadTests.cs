@@ -91,7 +91,7 @@ public class KernelTracepointReadTests
         Assert.Equal((ulong)script.Length + 1, seen[0u]);
         Assert.Equal(1ul, seen[1u]);
         Assert.InRange(seen[2u], 1ul, ulong.MaxValue);
-        Assert.Equal(1ul, seen[4u]);
+        Assert.Equal(15ul, seen[4u]);
         Assert.Equal((ulong)port, seen[5u]);
         Assert.Equal(0x0100007Ful, seen[6u]); // 127.0.0.1, the bytes as they are in memory
         Assert.Equal(127ul, seen[7u]);
