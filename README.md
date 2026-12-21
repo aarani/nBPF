@@ -30,7 +30,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | C# programs reading kernel structs (tracing, CO-RE) | Every structure of the kernel's BTF has generated, typed accessors (`task_struct` and what it embeds in the core, the rest in packages named for what is in them), read with a CO-RE relocation and followed through pointers. The pinned BTF is x86_64's, so fields only arm64 has are not there yet. 158 of the 211 helpers and most program types have no C# surface yet: [COMPILER.md](COMPILER.md) lists what remains |
 | Load a C# program from the host by its type, `BpfObject.Load(typeof(XdpDrop))` | Works: the host's build embeds the objects of the projects it references |
 | A struct shared by the program and the host (declared once, in a project or a package both reference): map values, events, hash and longest-prefix keys | Works. `RingBuffer<TEvent>` types a ring buffer's events |
-| A generated class for a program, with its programs, maps and read-only globals as typed C# members: `XdpDropSkeleton.Load(new() { BlockedPort = 9999 })` | **Experimental.** Programs, maps (typed by their BTF) and integer globals, read-only and writable; a typed ring buffer and typed attaching are not there yet |
+| A generated class for a program, with its programs, maps and read-only globals as typed C# members: `XdpDropSkeleton.Load(new() { BlockedPort = 9999 })` | **Experimental.** Programs, maps (typed by their BTF) and integer globals, read-only and writable; typed ring buffers; typed attaching is not there yet |
 
 It is early software. Nothing here has a stable API.
 
@@ -181,7 +181,7 @@ Console.WriteLine(xdp.Drops[0u]);                                     // a BpfMa
 
 A struct that is a key, a value or an event is the application's own type when it has a public one of that name (a struct declared once, in a project
 or a package both sides reference), and otherwise is written into the class at the offsets the object has. A global the program writes (a `static` field that is not `readonly`) is a get/set property: the host reads and writes the memory the program uses (a kernel from 5.5 maps it
-into the host; an older one goes through the map syscalls). What is not there yet: a typed ring buffer (`Events` is the map itself, to read with `AsRingBuf<T>()`) and typed attaching.
+into the host; an older one goes through the map syscalls). A `RingBuffer<TEvent>` is a ready `BpfRingBuf<TEvent>` (the untyped `RingBuffer` stays the map itself, to read with `AsRingBuf<T>()`). What is not there yet: typed attaching.
 
 ## Building and testing
 

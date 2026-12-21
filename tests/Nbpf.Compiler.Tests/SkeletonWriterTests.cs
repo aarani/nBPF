@@ -99,6 +99,18 @@ public class SkeletonWriterTests
     }
 
     [Fact]
+    public void A_ring_buffer_of_one_kind_of_event_is_a_consumer_of_that_event_and_is_disposed_with_the_class()
+    {
+        var text = Write("TypedEvents");
+
+        Assert.Contains("public struct PacketEvent", text);
+        Assert.Contains("public global::Nbpf.Core.BpfRingBuf<PacketEvent> Events { get; }", text);
+        Assert.Contains("Events = loaded.Maps[\"events\"].AsRingBuf<PacketEvent>();", text);
+        // A consumer holds the buffer's pages mapped, so it goes before the object does.
+        Assert.Matches(@"public void Dispose\(\)\s*\{\s*Events\.Dispose\(\);\s*Loaded\.Dispose\(\);", text);
+    }
+
+    [Fact]
     public void A_struct_key_is_written_into_the_class_with_its_members_at_the_objects_offsets()
     {
         var text = Write("FlowCounts");

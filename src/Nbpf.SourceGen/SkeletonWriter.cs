@@ -25,6 +25,7 @@ internal static class SkeletonWriter
         var fields = new StringBuilder();    // what the properties of the writable globals are over
         var assignments = new StringBuilder(); // the constructor's body
         var skipped = new List<string>();
+        var disposables = new List<string>(); // the members to dispose before the object
 
         foreach (var program in description.Programs)
         {
@@ -42,6 +43,8 @@ internal static class SkeletonWriter
             members.AppendLine($"        public {type} {name} {{ get; }}");
             members.AppendLine();
             assignments.AppendLine($"            {name} = {create.Replace("MAP", $"loaded.Maps[\"{map.Name}\"]")};");
+            if (type.StartsWith("global::Nbpf.Core.BpfRingBuf<", StringComparison.Ordinal))
+                disposables.Add(name); // a consumer holds the buffer's pages mapped: it goes before the object does
         }
 
         // Read-only globals: what the host can set before the program is verified, with the value the program was compiled with.
@@ -143,7 +146,17 @@ internal static class SkeletonWriter
         text.AppendLine("        }");
         text.AppendLine();
         text.AppendLine("        /// <summary>Closes the programs and maps, which the kernel then frees once nothing else holds them (an attachment keeps its program).</summary>");
-        text.AppendLine("        public void Dispose() => Loaded.Dispose();");
+        if (disposables.Count == 0)
+            text.AppendLine("        public void Dispose() => Loaded.Dispose();");
+        else
+        {
+            text.AppendLine("        public void Dispose()");
+            text.AppendLine("        {");
+            foreach (var name in disposables)
+                text.AppendLine($"            {name}.Dispose();");
+            text.AppendLine("            Loaded.Dispose();");
+            text.AppendLine("        }");
+        }
         text.AppendLine();
         text.AppendLine("        private static byte[] ReadObject()");
         text.AppendLine("        {");
@@ -190,14 +203,18 @@ internal static class SkeletonWriter
                 return value is not null
                     ? ($"global::Nbpf.Core.Maps.BpfSequenceMap<{value}>", $"MAP.AsSequence<{value}>()")
                     : (Untyped, "MAP");
+            case ObjectDescription.MapRingBuf when types.Describe(map.Event) is { } carried:
+                // A ring buffer of one kind of event, as its program declared it: the host's consumer of that type.
+                return ($"global::Nbpf.Core.BpfRingBuf<{carried}>", $"MAP.AsRingBuf<{carried}>()");
             default:
-                // A ring buffer does not say what it carries, and a program array and the rest have no typed view: the map itself.
+                // A ring buffer that does not say what it carries, and a program array and the rest have no typed view: the map itself.
                 return (Untyped, "MAP");
         }
     }
 
     private static string Describe(MapDescription map) => map.Type switch
     {
+        ObjectDescription.MapRingBuf when map.Event is not null => $" (a ring buffer of {map.MaxEntries} bytes, of the one kind of event it carries)",
         ObjectDescription.MapRingBuf => $" (a ring buffer of {map.MaxEntries} bytes: read it with <c>AsRingBuf&lt;TEvent&gt;()</c>)",
         _ => $" ({map.MaxEntries} entries)",
     };

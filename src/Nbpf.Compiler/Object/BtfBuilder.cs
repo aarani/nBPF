@@ -20,7 +20,7 @@ internal sealed class BtfBuilder
     private const ushort Magic = 0xEB9F;
 
     private const int KindInt = 1, KindPtr = 2, KindArray = 3, KindStruct = 4, KindEnum = 6, KindConst = 10,
-        KindFunc = 12, KindFuncProto = 13, KindVar = 14, KindDatasec = 15;
+        KindFunc = 12, KindFuncProto = 13, KindVar = 14, KindDatasec = 15, KindDeclTag = 17;
 
     private readonly List<uint> _types = [];
     private readonly Dictionary<string, uint> _strings = new() { [""] = 0 };
@@ -151,6 +151,13 @@ internal sealed class BtfBuilder
 
         return Add(String(name), KindDatasec, variables.Count, (uint)sizeBytes, tail: [.. tail]);
     }
+
+    /// <summary>
+    /// A tag on a type (<c>BTF_KIND_DECL_TAG</c>, which is what clang's <c>btf_decl_tag("text")</c> writes): text that says something about the type itself and not about one of its members. libbpf
+    /// and the kernel from 5.16 read it; libbpf takes it out for an older kernel, and readers that do not know it skip it.
+    /// </summary>
+    internal int DeclTag(string text, int target) =>
+        Add(String(text), KindDeclTag, 0, (uint)target, tail: uint.MaxValue); // component_idx -1: the type itself
 
     internal int TypeCount => _count;
 

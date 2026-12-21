@@ -555,13 +555,19 @@ public sealed class BuildIntegrationTests : IDisposable
     private const string ConfiguredProgram = """
         using Nbpf.Kernel;
 
+        public struct PacketEvent
+        {
+            public uint Calls;
+            public ushort Limit;
+        }
+
         [BpfObject]
         public static partial class Counter
         {
             static readonly ushort Limit = 5;
             static ulong calls;
             [MaxEntries(1)] static ArrayMap<uint, ulong> hits;
-            [MaxEntries(1 << 12)] static RingBuffer events;
+            [MaxEntries(1 << 12)] static RingBuffer<PacketEvent> events;
 
             [Xdp]
             public static XdpAction Count(XdpContext ctx)
@@ -570,6 +576,11 @@ public sealed class BuildIntegrationTests : IDisposable
                 if (slot.IsNull) return XdpAction.Aborted;
                 Atomic.Add(ref slot.Value, (ulong)Limit); // what the host set is what shows
                 calls += 1;
+
+                PacketEvent e;
+                e.Calls = (uint)calls;
+                e.Limit = Limit;
+                events.Output(e);
                 return XdpAction.Pass;
             }
         }
@@ -586,12 +597,27 @@ public sealed class BuildIntegrationTests : IDisposable
                 using var skeleton = CounterSkeleton.Load(limit is { } value ? new CounterSkeleton.Options { Limit = value } : null);
                 Nbpf.Core.BpfProgram program = skeleton.Count;
                 Nbpf.Core.Maps.BpfMap<uint, ulong> hits = skeleton.Hits;
-                Nbpf.Core.ObjectFile.BpfObjectMap events = skeleton.Events;
+                Nbpf.Core.BpfRingBuf<PacketEvent> events = skeleton.Events; // typed: the program says what it sends, and the type is the program's own (the host references its project)
                 program.TestRun(new byte[64]);
                 return hits[0u];
             }
 
             public static ushort Default => CounterSkeleton.Defaults.Limit;
+
+            // The event the program sent, read from the buffer by a consumer of the event's own type.
+            public static string RunEvent()
+            {
+                using var skeleton = CounterSkeleton.Load(new CounterSkeleton.Options { Limit = 7 });
+                skeleton.Count.TestRun(new byte[64]);
+                var seen = "";
+                using var stop = new System.Threading.CancellationTokenSource(System.TimeSpan.FromSeconds(10));
+                skeleton.Events.Consume((scoped ref readonly PacketEvent e) =>
+                {
+                    seen = $"{e.Calls}:{e.Limit}";
+                    stop.Cancel();
+                }, stop.Token);
+                return seen;
+            }
 
             // A global the program writes, set by the host before a run and read after it: a property, not a lookup by name.
             public static ulong RunCalls()
@@ -627,6 +653,9 @@ public sealed class BuildIntegrationTests : IDisposable
         Assert.Contains("public ushort? Limit { get; init; }", source);
         Assert.Contains("public const ushort Limit = 5;", source);
         Assert.Contains("public ulong Calls", source);
+        // The event is the program's own struct, which the host references: used as it is, not written a second time into the class.
+        Assert.Contains("BpfRingBuf<global::PacketEvent> Events", source);
+        Assert.DoesNotContain("public struct PacketEvent", source);
         Assert.Contains("GetManifestResourceStream(\"Nbpf/Sample/Counter.bpf.o\")", source);
         // The object the class reads is the one the build embedded: the resource name the generated code asks for is there.
         Assert.Contains("Nbpf/Sample/Counter.bpf.o", HostResources().Keys);
@@ -659,6 +688,7 @@ public sealed class BuildIntegrationTests : IDisposable
         Assert.Equal(9ul, Run((ushort)9)); // set before the verifier saw it
         Assert.Equal((ushort)5, (ushort)host.GetProperty("Default")!.GetValue(null)!);
         Assert.Equal(41ul, (ulong)host.GetMethod("RunCalls")!.Invoke(null, null)!); // set to 40, and the program added one
+        Assert.Equal("1:7", (string)host.GetMethod("RunEvent")!.Invoke(null, null)!);   // the first run, with the limit the host set
     }
 
     // ------------------------------------------------------------ the optional verify step

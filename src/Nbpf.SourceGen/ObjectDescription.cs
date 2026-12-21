@@ -6,8 +6,11 @@ namespace Nbpf.SourceGen;
 /// <summary>A program of the object: a function in a program section.</summary>
 internal sealed record ProgramDescription(string Name, string Section);
 
-/// <summary>A map the object declares (<c>.maps</c>), with its key and value types as the object's BTF has them.</summary>
-internal sealed record MapDescription(string Name, uint Type, uint KeySize, uint ValueSize, uint MaxEntries, IBtfType? Key, IBtfType? Value);
+/// <summary>
+/// A map the object declares (<c>.maps</c>), with its key and value types as the object's BTF has them. <paramref name="Event"/> is what a ring buffer carries when the object says so
+/// (a <c>RingBuffer&lt;TEvent&gt;</c>: its event struct has a decl tag naming the map), and null for one that carries records of more than one type.
+/// </summary>
+internal sealed record MapDescription(string Name, uint Type, uint KeySize, uint ValueSize, uint MaxEntries, IBtfType? Key, IBtfType? Value, IBtfType? Event = null);
 
 internal enum GlobalKind { ReadOnly, Data, Bss }
 
@@ -20,6 +23,9 @@ internal sealed record GlobalDescription(string Name, GlobalKind Kind, int Offse
 /// </summary>
 internal sealed class ObjectDescription
 {
+    /// <summary>The text of the decl tag on a ring buffer's event struct, before the map's name (what the compiler writes: <c>ObjectWriter.RingBufferEventTag</c>).</summary>
+    internal const string RingBufferEventTag = "nbpf:ringbuf:";
+
     // linux/bpf.h's BPF_MAP_TYPE_*, the numbers a map definition carries.
     internal const uint MapHash = 1, MapArray = 2, MapProgArray = 3, MapPerCpuHash = 5, MapPerCpuArray = 6, MapLruHash = 9, MapLruPerCpuHash = 10, MapLpmTrie = 11, MapQueue = 22, MapStack = 23, MapRingBuf = 27;
 
@@ -60,8 +66,14 @@ internal sealed class ObjectDescription
         var globals = new List<GlobalDescription>();
         if (btf is not null)
         {
+            // What a ring buffer carries: the structs tagged with its name.
+            var events = new Dictionary<string, IBtfType>();
+            foreach (var type in btf.Types)
+                if (type is IBtfDeclTag { ComponentIndex: -1 } tag && tag.Value.StartsWith(RingBufferEventTag, StringComparison.Ordinal))
+                    events[tag.Value.Substring(RingBufferEventTag.Length)] = tag.Target;
+
             foreach (var def in BtfMapDefReader.Read(btf))
-                maps.Add(new MapDescription(def.Name, def.MapType, def.KeySize, def.ValueSize, def.MaxEntries, def.KeyType, def.ValueType));
+                maps.Add(new MapDescription(def.Name, def.MapType, def.KeySize, def.ValueSize, def.MaxEntries, def.KeyType, def.ValueType, events.TryGetValue(def.Name, out var carried) ? carried : null));
 
             foreach (var (sectionName, kind) in new[] { (".rodata", GlobalKind.ReadOnly), (".data", GlobalKind.Data), (".bss", GlobalKind.Bss) })
             {
