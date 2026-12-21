@@ -15,7 +15,7 @@
 #   6.8: Ubuntu's own kernel package; the .BTF section is cut out of the vmlinux
 #        decompressed from its bzImage
 #
-# Runs in a Debian container (for bpftool) via eng/container-runtime.sh — Apple's
+# Runs in the .NET SDK container (for bpftool and eng/extract-vmlinux-btf.cs) via eng/container-runtime.sh — Apple's
 # `container` on macOS, docker elsewhere — and needs network access.
 # Set KEEP_FULL_BTF=<dir> to also keep the full BTF blobs, e.g. to inspect them with
 # `bpftool btf dump file <blob>` when updating the tests' expected values.
@@ -40,12 +40,13 @@ fi
 exec "$CONTAINER_RUNTIME" run --rm -i \
     -v "$root":/src -w /src ${keep[@]+"${keep[@]}"} \
     -e OBJ="$obj" \
-    debian:trixie-slim bash -s <<'EOF'
+    -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 \
+    mcr.microsoft.com/dotnet/sdk:10.0 bash -s <<'EOF'
 set -euo pipefail
 
 apt-get update -qq >/dev/null
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-    bpftool ca-certificates curl python3 xz-utils zstd >/dev/null
+    bpftool ca-certificates curl xz-utils zstd >/dev/null
 
 work="$(mktemp -d)"
 out=tests/Nbpf.Btf.Tests/Fixtures
@@ -76,41 +77,7 @@ fetch "http://archive.ubuntu.com/ubuntu/pool/main/l/linux/linux-image-unsigned-$
       35115ceb5ddc1e73034a73d6b064b9c6d38c534f20279fd7229c510515b931d8 \
       "$work/$k68.deb"
 dpkg-deb -x "$work/$k68.deb" "$work/$k68"
-python3 -I - "$work/$k68/boot/vmlinuz-$k68" "$work/$k68.full.btf" <<'PY'
-# What scripts/extract-vmlinux does — find a compressed stream that inflates to an ELF —
-# then cut that ELF's .BTF section out by hand (the container's binutils only reads
-# its own architecture, and this vmlinux is x86-64).
-import struct, subprocess, sys
-
-def vmlinux(image):
-    codecs = [(b"\x28\xb5\x2f\xfd", ["zstd", "-dcq"]),
-              (b"\xfd7zXZ\x00", ["xz", "-dcq"]),
-              (b"\x1f\x8b\x08", ["gzip", "-dcq"])]
-    for magic, cmd in codecs:
-        pos = image.find(magic)
-        while pos != -1:
-            out = subprocess.run(cmd, input=image[pos:], capture_output=True).stdout
-            if out[:4] == b"\x7fELF":
-                return out
-            pos = image.find(magic, pos + 1)
-    sys.exit("no compressed vmlinux found in " + sys.argv[1])
-
-def section(elf, wanted):
-    assert elf[4] == 2 and elf[5] == 1, "expected a little-endian ELF64"
-    shoff, = struct.unpack_from("<Q", elf, 0x28)
-    shentsize, shnum, shstrndx = struct.unpack_from("<HHH", elf, 0x3A)
-    def header(i):  # -> (name offset, file offset, size)
-        name, _, _, _, off, size = struct.unpack_from("<IIQQQQ", elf, shoff + i * shentsize)
-        return name, off, size
-    _, stroff, _ = header(shstrndx)
-    for i in range(shnum):
-        name, off, size = header(i)
-        if elf[stroff + name:].split(b"\0", 1)[0] == wanted:
-            return elf[off:off + size]
-    sys.exit("vmlinux has no %s section" % wanted.decode())
-
-open(sys.argv[2], "wb").write(section(vmlinux(open(sys.argv[1], "rb").read()), b".BTF"))
-PY
+dotnet run /src/eng/extract-vmlinux-btf.cs -- "$work/$k68/boot/vmlinuz-$k68" "$work/$k68.full.btf"
 
 for k in "$k54" "$k68"; do
     if [ -d /keep ]; then cp "$work/$k.full.btf" /keep/; fi

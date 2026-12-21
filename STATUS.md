@@ -100,6 +100,7 @@ eng/interop-bpftool.sh, eng/interop-libbpf-objects.sh  Interop with libbpf in bo
 eng/version.sh         The version of the checked-out commit, from the git tags (MinVer, in eng/version/); eng/check-release-tag.sh refuses a release tag that must not be published
 eng/build-kernel-types.sh  Builds the group packages (Nbpf.Kernel.Types.Net, ...) from it
 eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF (Ubuntu's kernel package, verified by apt and a pinned hash) to eng/vmlinux/
+eng/extract-vmlinux-btf.cs  Cuts the .BTF section out of a kernel boot image (`dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz> <out.btf>`); the two scripts above run it in the .NET SDK container
 eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
 eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
 eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots eight of them
