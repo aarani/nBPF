@@ -26,6 +26,8 @@ case "$CONTAINER_RUNTIME" in
     container)
         BPF_PRIVILEGE=(--cap-add ALL)
         if [ -n "${CONTAINER_KERNEL:-}" ]; then BPF_PRIVILEGE+=(-k "$CONTAINER_KERNEL"); fi
+        # The default is 1 GB, which a test that runs `dotnet build` inside the container (the build tests) can outgrow: CONTAINER_MEMORY=4G.
+        if [ -n "${CONTAINER_MEMORY:-}" ]; then BPF_PRIVILEGE+=(-m "$CONTAINER_MEMORY"); fi
         ;;
     docker)    BPF_PRIVILEGE=(--privileged) ;;
     *) echo "error: CONTAINER_RUNTIME must be docker or container, not '$CONTAINER_RUNTIME'" >&2; exit 1 ;;

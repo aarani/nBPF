@@ -14,8 +14,12 @@
     BPF is compiled only from optimized IL, and an application builds as Debug: the referenced project builds optimized in every configuration by itself
     (Nbpf.Compiler.targets), so nothing is set in this project or in the reference.
 
+    With Nbpf.SourceGen (it comes with Nbpf.Userspace.All) each object also gets a typed class, <Type>Skeleton, in this project's root namespace: its programs, maps and
+    read-only globals as members, and Load() to load it. The objects are handed to the generator as additional files, which is what the AdditionalFiles items are for.
+
     Properties (optional):
-      NbpfEmbedObjects   true   set to false to embed nothing
+      NbpfEmbedObjects        true   set to false to embed nothing (and to generate nothing)
+      NbpfSkeletonNamespace   -      the namespace of the generated classes; the project's RootNamespace by default
   -->
 
   <PropertyGroup>
@@ -24,6 +28,13 @@
          made optimized the way the project that has the programs is (the compiler still refuses a Debug assembly that has programs in it). -->
     <_NbpfHostProject>true</_NbpfHostProject>
   </PropertyGroup>
+
+  <!-- What the skeleton generator (Nbpf.SourceGen, when the project has it) may read: where to put the classes it writes, and which project each object came from. -->
+  <ItemGroup Condition="'$(NbpfEmbedObjects)' == 'true'">
+    <CompilerVisibleProperty Include="RootNamespace" />
+    <CompilerVisibleProperty Include="NbpfSkeletonNamespace" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="NbpfAssembly" />
+  </ItemGroup>
 
   <!-- After the references are resolved (so built) and before the resources are named: the project's own items are all there is to ask for here. The properties are the ones the
        SDK builds each reference with, so a reference's build is the one already done and not another with different settings. The project reference item is the SDK's own (private, but the one
@@ -38,6 +49,11 @@
              RemoveProperties="%(_MSBuildProjectReferenceExistent.GlobalPropertiesToRemove)$(_GlobalPropertiesToRemoveFromProjectReferences)">
       <Output TaskParameter="TargetOutputs" ItemName="NbpfReferencedObject" />
     </MSBuild>
+
+    <!-- The same objects, as files the C# compiler hands to generators: Nbpf.SourceGen writes a class for each. Nothing else reads them. -->
+    <ItemGroup>
+      <AdditionalFiles Include="@(NbpfReferencedObject)" NbpfAssembly="%(AssemblyName)" />
+    </ItemGroup>
 
     <ItemGroup>
       <EmbeddedResource Include="@(NbpfReferencedObject)"

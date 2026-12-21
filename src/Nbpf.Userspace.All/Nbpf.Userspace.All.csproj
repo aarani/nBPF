@@ -1,19 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     The userspace side in one reference: everything for loading BPF programs and talking to them from a .NET program, the code that runs in userspace.
-    The loader and the parsers it is built on. Not a library: the package has no files, only dependencies.
+    The loader and the parsers it is built on, and the skeleton generator (a build-time tool, which writes a typed class for each BPF object the project embeds). Not a library:
+    the package has no files, only dependencies. The generator is a package of the feed, not a project reference (it has no assembly to reference, so a reference would add no
+    dependency), and looked up in the packages eng/pack.sh just made.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Description>Everything for loading and running BPF programs from a .NET program (code that runs in userspace): Nbpf.Core, and the Nbpf.Btf and Nbpf.Elf parsers it uses.</Description>
+    <Description>Everything for loading and running BPF programs from a .NET program (code that runs in userspace): Nbpf.Core, the Nbpf.Btf and Nbpf.Elf parsers it uses, and the Nbpf.SourceGen generator of a typed class for each program.</Description>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeSymbols>false</IncludeSymbols>
     <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RestoreAdditionalProjectSources>$(MSBuildThisFileDirectory)../../artifacts/packages</RestoreAdditionalProjectSources>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Nbpf.Core/Nbpf.Core.csproj" />
     <ProjectReference Include="../Nbpf.Btf/Nbpf.Btf.csproj" />
     <ProjectReference Include="../Nbpf.Elf/Nbpf.Elf.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Its analyzer has to flow to whoever references this package: the default would keep it private. -->
+    <PackageReference Include="Nbpf.SourceGen" Version="$(Version)" PrivateAssets="none" />
   </ItemGroup>
 </Project>

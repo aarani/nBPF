@@ -9,7 +9,8 @@
 #
 # A second project, an application that references the first and only Nbpf.Userspace.All (which has to bring the loader), then has to carry both objects inside its
 # own assembly: that is Nbpf.Core's targets arriving through the meta package (buildTransitive) and finding the first project's objects, which BpfObject.Load(typeof(Counter))
-# looks for. The first project sets nothing for being built as Debug by the application, and the application is not made optimized.
+# looks for, and the class the generator (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All) writes for each, which the application's code uses. The first project sets nothing for
+# being built as Debug by the application, and the application is not made optimized.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -114,11 +115,28 @@ XML
 cat > "$dir/host/Program.cs" <<'CS'
 using Nbpf.Core.ObjectFile;
 
-// Loading it needs Linux and BPF privileges: `dotnet Host.dll --load`. Without that, the check is that the object is a resource of this assembly.
+// Loading it needs Linux and BPF privileges: `dotnet Host.dll --load`. Without that, the check is that the object is a resource of this assembly, and that the generated class
+// (from Nbpf.SourceGen, which arrives through Nbpf.Userspace.All: this only compiles if it did) has the program, the map and the options as typed members.
 if (args.Contains("--load"))
 {
     using var loaded = BpfObject.Load(typeof(Counter));
     Console.WriteLine($"ok: loaded, programs: {string.Join(", ", loaded.Programs.Keys)}");
+
+    using var skeleton = Host.CounterSkeleton.Load(new Host.CounterSkeleton.Options());
+    Console.WriteLine($"ok: skeleton loaded, program {skeleton.Filter.Type}, map of {skeleton.Drops.MaxEntries} entries");
+}
+else
+{
+    // Not run here, only compiled: the generated class has the program and the map as typed members.
+    Action<Host.CounterSkeleton> members = skeleton =>
+    {
+        Nbpf.Core.BpfProgram filter = skeleton.Filter;
+        Nbpf.Core.Maps.BpfMap<uint, ulong> drops = skeleton.Drops;
+        GC.KeepAlive(filter);
+        GC.KeepAlive(drops);
+    };
+    GC.KeepAlive(members);
+    Console.WriteLine("ok: the generated class has its program and its map as typed members");
 }
 
 foreach (var name in new[] { "Nbpf/Smoke/Counter.bpf.o", "Nbpf/Smoke/Inspect.bpf.o" })

@@ -317,7 +317,14 @@ public sealed class BuildIntegrationTests : IDisposable
     private string KernelObject => Path.Combine(KernelDirectory, "bin", "Debug", "net10.0", "Counter.bpf.o");
 
     /// <summary>A library that references the program's project and has the loader's targets, built as Debug like an application.</summary>
-    private void WriteHost()
+    /// <summary>
+    /// The generator as a project reference, which is what a package's <c>analyzers/dotnet/cs</c> folder is to NuGet: the compiler loads an analyzer's dependencies only from the
+    /// analyzers it is given, so the two parsers it reads an object with are given too.
+    /// </summary>
+    private string AnalyzerReferences => string.Concat(new[] { "Nbpf.SourceGen", "Nbpf.Btf", "Nbpf.Elf" }.Select(name =>
+        $"""<ProjectReference Include="{Path.Combine(Root, "src", name, name + ".csproj")}" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />"""));
+
+    private void WriteHost(bool skeleton = false)
     {
         Directory.CreateDirectory(HostDirectory);
         File.WriteAllText(Path.Combine(HostDirectory, "Host.csproj"), $"""
@@ -326,8 +333,14 @@ public sealed class BuildIntegrationTests : IDisposable
                 <TargetFramework>net10.0</TargetFramework>
                 <OutputType>Library</OutputType>
                 <NbpfCompilerPath>{CompilerPath}</NbpfCompilerPath>
+                <RootNamespace>App</RootNamespace>
+                <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+                <CompilerGeneratedFilesOutputPath>generated</CompilerGeneratedFilesOutputPath>
               </PropertyGroup>
               <ItemGroup>
+                <!-- The generated files are written inside the project to be read back by a test: the project's own glob must not compile them a second time. -->
+                <Compile Remove="generated/**" />
+                {(skeleton ? AnalyzerReferences : "")}
                 <ProjectReference Include="../kernel/Sample.csproj" />
                 <ProjectReference Include="{Path.Combine(Root, "src", "Nbpf.Core", "Nbpf.Core.csproj")}" />
               </ItemGroup>
@@ -535,6 +548,104 @@ public sealed class BuildIntegrationTests : IDisposable
 
         var btf = Nbpf.Btf.BtfReader.Read(Nbpf.Elf.ElfReader.Read(File.ReadAllBytes(KernelObject)).FindSection(".BTF")!.Data);
         Assert.Equal(8, btf.Types.OfType<Nbpf.Btf.IBtfStruct>().Single(t => t.Name == "PacketEvent").SizeBytes);
+    }
+
+    // ------------------------------------------------------------ the skeleton the host gets for a program
+
+    private const string ConfiguredProgram = """
+        using Nbpf.Kernel;
+
+        [BpfObject]
+        public static partial class Counter
+        {
+            static readonly ushort Limit = 5;
+            [MaxEntries(1)] static ArrayMap<uint, ulong> hits;
+            [MaxEntries(1 << 12)] static RingBuffer events;
+
+            [Xdp]
+            public static XdpAction Count(XdpContext ctx)
+            {
+                var slot = hits.Lookup(0);
+                if (slot.IsNull) return XdpAction.Aborted;
+                Atomic.Add(ref slot.Value, (ulong)Limit); // what the host set is what shows
+                return XdpAction.Pass;
+            }
+        }
+        """;
+
+    private const string SkeletonHost = """
+        namespace App;
+
+        public static class Host
+        {
+            // Typed members: this does not compile unless the generated class has them, with these types.
+            public static ulong Run(ushort? limit)
+            {
+                using var skeleton = CounterSkeleton.Load(limit is { } value ? new CounterSkeleton.Options { Limit = value } : null);
+                Nbpf.Core.BpfProgram program = skeleton.Count;
+                Nbpf.Core.Maps.BpfMap<uint, ulong> hits = skeleton.Hits;
+                Nbpf.Core.ObjectFile.BpfObjectMap events = skeleton.Events;
+                program.TestRun(new byte[64]);
+                return hits[0u];
+            }
+
+            public static ushort Default => CounterSkeleton.Defaults.Limit;
+        }
+        """;
+
+    private string SkeletonHostDll => Path.Combine(HostDirectory, "bin", "Debug", "net10.0", "Host.dll");
+
+    private void BuildSkeletonHost()
+    {
+        WriteProject(ConfiguredProgram, KernelDirectory);
+        WriteHost(skeleton: true);
+        File.WriteAllText(Path.Combine(HostDirectory, "Host.cs"), SkeletonHost);
+        var (exit, output) = DotnetIn(HostDirectory, "build");
+        Assert.True(exit == 0, output);
+    }
+
+    [Fact]
+    public void A_host_gets_a_class_for_the_program_with_its_programs_maps_and_globals_as_members()
+    {
+        BuildSkeletonHost();
+
+        var written = Directory.GetFiles(Path.Combine(HostDirectory, "generated"), "*.Skeleton.g.cs", SearchOption.AllDirectories);
+        var source = File.ReadAllText(Assert.Single(written));
+        Assert.Contains("namespace App", source);
+        Assert.Contains("public sealed class CounterSkeleton", source);
+        Assert.Contains("public ushort? Limit { get; init; }", source);
+        Assert.Contains("public const ushort Limit = 5;", source);
+        Assert.Contains("GetManifestResourceStream(\"Nbpf/Sample/Counter.bpf.o\")", source);
+        // The object the class reads is the one the build embedded: the resource name the generated code asks for is there.
+        Assert.Contains("Nbpf/Sample/Counter.bpf.o", HostResources().Keys);
+    }
+
+    [Fact]
+    public void A_changed_program_changes_the_class_with_the_next_build()
+    {
+        BuildSkeletonHost();
+        Assert.Contains("Limit", File.ReadAllText(Directory.GetFiles(Path.Combine(HostDirectory, "generated"), "*.Skeleton.g.cs", SearchOption.AllDirectories).Single()));
+
+        // The program's global is renamed: the host, which uses the old name, no longer builds, at the line that uses it.
+        Thread.Sleep(1100);
+        File.WriteAllText(Path.Combine(KernelDirectory, "Program.cs"), ConfiguredProgram.Replace("Limit", "Ceiling"));
+        var (exit, output) = DotnetIn(HostDirectory, "build");
+
+        Assert.NotEqual(0, exit);
+        var errors = string.Join("\n", output.Split('\n').Where(l => l.Contains(" error ", StringComparison.Ordinal)).Distinct());
+        Assert.True(Regex.IsMatch(output, @"Host\.cs\(\d+,\d+\): error CS\d+: .*Limit"), errors.Length > 0 ? errors : "no error lines; exit " + exit + "\n" + output[^Math.Min(output.Length, 3000)..]);
+    }
+
+    [KernelFact]
+    public void The_generated_class_loads_the_program_and_the_host_can_set_what_the_program_was_compiled_with()
+    {
+        BuildSkeletonHost();
+        var host = System.Reflection.Assembly.LoadFrom(SkeletonHostDll).GetType("App.Host")!;
+        ulong Run(ushort? limit) => (ulong)host.GetMethod("Run")!.Invoke(null, [limit])!;
+
+        Assert.Equal(5ul, Run(null));      // as compiled
+        Assert.Equal(9ul, Run((ushort)9)); // set before the verifier saw it
+        Assert.Equal((ushort)5, (ushort)host.GetProperty("Default")!.GetValue(null)!);
     }
 
     // ------------------------------------------------------------ the optional verify step
