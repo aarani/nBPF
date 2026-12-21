@@ -1,6 +1,11 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using Nbpf.Compiler.Backend;
 using Nbpf.Compiler.Fixtures;
+using Nbpf.Compiler.Frontend;
+using Nbpf.Compiler.Helpers;
+using Nbpf.Compiler.IL;
+using Nbpf.Compiler.Object;
 using Nbpf.Core;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
@@ -53,6 +58,52 @@ public class KernelHelperTests
         var bytes = MemoryMarshal.AsBytes(new ReadOnlySpan<PathBytes>(ref path));
         Assert.Equal(Path, Encoding.UTF8.GetString(bytes[..bytes.IndexOf((byte)0)]));
         Assert.Equal((ulong)Path.Length + 1, seen[2u]);
+        Assert.Equal(1ul, seen[3u]);
+    }
+
+    [KernelFact(ProgType = BpfProgType.SchedCls)]
+    public void A_callback_is_run_for_each_element_of_a_map()
+    {
+        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("TypedCallbacks"));
+        var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+
+        obj.Programs["Run"].TestRun(new byte[64]);
+
+        Assert.Equal(2ul, seen[2u]);
+        Assert.Equal(303ul, seen[3u]);
+    }
+
+    private static byte[] NewerKernel()
+    {
+        var diagnostics = new DiagnosticBag();
+        using var assemblies = new AssemblySet();
+        var assembly = assemblies.Open(typeof(Nbpf.Compiler.NegativeFixtures.NewerKernel).Assembly.Location);
+        var model = Assert.Single(ObjectModelReader.Read(assembly, diagnostics, t => t.FullName.EndsWith(".NewerKernel", StringComparison.Ordinal)));
+        var module = new IlToIr(model, diagnostics, new CompilerOptions { TargetKernel = new KernelVersion(6, 8) }).BuildModule();
+        var bytes = ObjectWriter.Write(BackendCompiler.Compile(module, diagnostics), model, diagnostics);
+        Assert.Empty(diagnostics);
+        return bytes!;
+    }
+
+    [Fact]
+    public void Helpers_newer_than_the_default_target_compile_for_a_newer_one() => Assert.NotEmpty(NewerKernel());
+
+    [KernelFact(ProgType = BpfProgType.Tracing, MinKernel = "5.17")]
+    public void A_loop_runs_its_callback_until_it_says_to_stop()
+    {
+        var name = new byte[16];
+        "nbpf-newer"u8.CopyTo(name);
+        Assert.Equal(0, PrctlSetName(15, "nbpf-newer", 0, 0, 0)); // PR_SET_NAME
+        using var obj = BpfObject.Load(NewerKernel());
+        var program = obj.Programs["Run"];
+        using var link = program.AttachTracing();
+
+        program.TestRunTracing();
+
+        var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+        Assert.Equal(1ul, seen[2u]);
+        Assert.Equal(10ul, seen[0u]);
+        Assert.Equal(45ul, seen[1u]);
         Assert.Equal(1ul, seen[3u]);
     }
 

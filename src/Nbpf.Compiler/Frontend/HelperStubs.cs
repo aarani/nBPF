@@ -34,6 +34,7 @@ internal sealed partial class FunctionBuilder
         var operands = stub.Registers
             .Select(register => register[0] switch
             {
+                '#' => Const(IrShape.I64, long.Parse(register[1..])),
                 's' => Const(IrShape.I32, SizeOfReferent(method, int.Parse(register[1..]))),
                 't' => Text(method, values[int.Parse(register[1..])]),
                 'n' => Const(IrShape.I32, Text(method, values[int.Parse(register[1..])]).Aux is GlobalInfo { Literal: { } bytes } ? bytes.Length : 0),

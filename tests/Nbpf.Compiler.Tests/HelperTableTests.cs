@@ -123,7 +123,7 @@ public class HelperTableTests
     private static IEnumerable<MethodInfo> Stubs => AllStubs.Where(s => !s.IsGenericMethodDefinition && !HasHelperStub(s));
 
     /// <summary>Every member that says which helper it calls and how, wherever it is.</summary>
-    private static IEnumerable<MethodInfo> TypedStubs => new[] { typeof(Nbpf.Kernel.Bpf), typeof(Nbpf.Kernel.Vmlinux), typeof(Nbpf.Kernel.RingBuffer), typeof(Nbpf.Kernel.PerCpuArrayMap<,>), typeof(Nbpf.Kernel.PerCpuHashMap<,>), typeof(Nbpf.Kernel.LruPerCpuHashMap<,>) }
+    private static IEnumerable<MethodInfo> TypedStubs => new[] { typeof(Nbpf.Kernel.Bpf), typeof(Nbpf.Kernel.Vmlinux), typeof(Nbpf.Kernel.RingBuffer), typeof(Nbpf.Kernel.ArrayMap<,>), typeof(Nbpf.Kernel.HashMap<,>), typeof(Nbpf.Kernel.LruHashMap<,>), typeof(Nbpf.Kernel.PerCpuArrayMap<,>), typeof(Nbpf.Kernel.PerCpuHashMap<,>), typeof(Nbpf.Kernel.LruPerCpuHashMap<,>) }
         .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         .Where(HasHelperStub);
 
@@ -149,7 +149,7 @@ public class HelperTableTests
                 parameters.Insert(0, stub.DeclaringType!);
             foreach (var register in registers)
             {
-                if (register is "sR" or "z")
+                if (register is "sR" or "z" || register[0] == '#')
                     continue;
                 var index = int.Parse(register.TrimStart('s', 't', 'n', 'v'));
                 Assert.InRange(index, 0, register[0] == 'v' ? parameters.Count : parameters.Count - 1);

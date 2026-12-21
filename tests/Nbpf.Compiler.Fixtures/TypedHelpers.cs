@@ -81,3 +81,45 @@ public static partial class TypedHelpers
         return 0;
     }
 }
+
+/// <summary>What a callback adds up as it goes.</summary>
+public struct Total
+{
+    public ulong Sum;
+}
+
+/// <summary>
+/// A function the kernel calls back: <c>bpf_for_each_map_elem</c> over a map's elements. Slots of <c>seen</c>: 2 how many elements were visited, 3 the sum of their
+/// keys and values.
+/// </summary>
+[BpfObject(License = "GPL")]
+public static partial class TypedCallbacks
+{
+    [MaxEntries(8)] static ArrayMap<uint, ulong> seen;
+    [MaxEntries(4)] static HashMap<uint, ulong> values;
+
+    private static long Visit(ref uint key, ref ulong value, ref Total total)
+    {
+        total.Sum += key + value;
+        return 0;
+    }
+
+    [Tc]
+    public static TcAction Run(SkBuffContext skb)
+    {
+        values.Update(1, 100UL);
+        values.Update(2, 200UL);
+        Total each = default;
+        var visited = values.ForEach(Visit, ref each);
+        Store(2, (ulong)visited);
+        Store(3, each.Sum);
+        return TcAction.Ok;
+    }
+
+    private static void Store(uint slot, ulong value)
+    {
+        var entry = seen.Lookup(slot);
+        if (!entry.IsNull)
+            entry.Value = value;
+    }
+}

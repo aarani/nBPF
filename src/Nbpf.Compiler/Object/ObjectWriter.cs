@@ -135,7 +135,7 @@ public static class ObjectWriter
                     {
                         MapInfo map when mapSymbols.TryGetValue(map, out var s) => (s, ElfBuilder.RBpf6464),
                         GlobalInfo global when globalSymbols.TryGetValue(global, out var s) => (s, ElfBuilder.RBpf6464),
-                        IrFunction callee when functionSymbols.TryGetValue(callee, out var s) => (s, ElfBuilder.RBpf6432),
+                        IrFunction callee when functionSymbols.TryGetValue(callee, out var s) => (s, relocation.Kind == RelocKind.Function ? ElfBuilder.RBpf6464 : ElfBuilder.RBpf6432),
                         _ => (null, 0u),
                     };
                     if (symbol is null)

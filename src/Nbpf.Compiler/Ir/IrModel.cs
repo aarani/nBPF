@@ -61,6 +61,9 @@ public enum Op
     // Pointers and memory
     StackAddr,
     GlobalAddr,
+
+    /// <summary>The address of a function of the program (an <see cref="IrFunction"/> in <c>Aux</c>), for a helper that calls it back.</summary>
+    FuncAddr,
     Load,
     Store,
     MemZero,
@@ -226,6 +229,10 @@ public sealed class IrFunction(string name, ClrMethod method)
 
     public List<IrShape> ParamShapes { get; } = [];
     public IrShape ReturnShape { get; internal set; }
+
+    /// <summary>The register (from 0) the first parameter arrives in: not 0 for a callback whose kernel signature passes something first.</summary>
+    public int FirstParameterRegister { get; internal init; }
+
     public List<IrSlot> Slots { get; } = [];
 
     /// <summary>

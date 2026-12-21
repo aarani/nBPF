@@ -12,6 +12,9 @@ public enum RelocKind
     /// <summary>An LD_IMM64 that loads the address of a global in .rodata/.data/.bss (pseudo map value).</summary>
     GlobalData,
 
+    /// <summary>An LD_IMM64 that loads the address of another function (pseudo func), for a callback.</summary>
+    Function,
+
     /// <summary>A BPF-to-BPF call to another function.</summary>
     Call,
 

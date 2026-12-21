@@ -111,7 +111,7 @@ internal sealed partial class FunctionBuilder
                     throw Unsupported(DiagnosticCodes.UnsupportedType, $"parameter {i} of '{_fn.Method.Name}' is {Describe(cls, ArgType(frame, i))}, which a BPF program cannot take.");
 
                 var param = Emit(Op.Param, cls.Shape);
-                param.Imm = i;
+                param.Imm = i + _fn.FirstParameterRegister;
                 _fn.ParamShapes.Add(cls.Shape);
                 args.Add(param);
             }

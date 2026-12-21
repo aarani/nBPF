@@ -19,12 +19,16 @@ public sealed class KernelFactAttribute : FactAttribute
     /// <summary>When set, the fact also needs this environment variable (it is a tool, not a check).</summary>
     public string? EnvironmentVariable { get; set; }
 
+    /// <summary>The oldest kernel the test can run on, such as "5.17".</summary>
+    public string? MinKernel { get; set; }
+
     public override string? Skip
     {
         get => base.Skip
             ?? (EnvironmentVariable is { } name && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))
                 ? $"set {name} to run this"
                 : null)
+            ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
             ?? KernelRequirement.SkipReason(ProgType)
             ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null);
         set => base.Skip = value;

@@ -31,7 +31,7 @@ internal static class Isa
     internal const int AtomicAdd = 0x00, AtomicFetch = 0x01;
 
     /// <summary>src_reg of a call that is a BPF-to-BPF call, and of an LD_IMM64 holding a map or a pointer into one.</summary>
-    internal const byte PseudoCall = 1, PseudoMapFd = 1, PseudoMapValue = 2;
+    internal const byte PseudoCall = 1, PseudoMapFd = 1, PseudoMapValue = 2, PseudoFunc = 4;
 
     internal static byte Alu64(byte op, byte source) => (byte)(ALU64 | op | source);
     internal static byte Alu32(byte op, byte source) => (byte)(ALU | op | source);

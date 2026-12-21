@@ -48,6 +48,9 @@ internal sealed partial class Selector
             case Op.GlobalAddr:
                 Add(new MInst { Kind = MKind.Insn, Opcode = Isa.LdImm64, Dst = Reg(inst), RelocKind = RelocKind.GlobalData, RelocTarget = inst.Aux });
                 break;
+            case Op.FuncAddr:
+                Add(new MInst { Kind = MKind.Insn, Opcode = Isa.LdImm64, Dst = Reg(inst), RelocKind = RelocKind.Function, RelocTarget = inst.Aux });
+                break;
             case Op.KernelFieldValue:
                 // A constant the loader replaces: a mov of the pinned kernel's value, carrying the relocation.
                 var relocated = Emit(Isa.Alu64(Isa.MOV, Isa.K), Reg(inst), imm: checked((int)inst.Imm));

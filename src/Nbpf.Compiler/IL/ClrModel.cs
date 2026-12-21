@@ -244,7 +244,7 @@ public sealed class ClrMethod
                 body.MaxStack,
                 body.LocalVariablesInitialized,
                 locals,
-                InstructionDecoder.Decode(assembly, body),
+                DelegateCaches.Remove(InstructionDecoder.Decode(assembly, body)),
                 regions,
                 ReadSequencePoints(assembly));
         }

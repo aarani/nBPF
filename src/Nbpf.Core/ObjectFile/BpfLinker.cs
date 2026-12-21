@@ -103,6 +103,11 @@ internal static class BpfLinker
 
             switch (relocation.Type)
             {
+                // The address of a function, for a helper that calls it back.
+                case BpfRelocationType.Bpf64_64 when target.Name == ".text":
+                    PatchFunctionAddress(elf, program.Name, insns, index, symbol, target, pending, appended, segments);
+                    break;
+
                 case BpfRelocationType.Bpf64_64:
                     PatchLdImm64(program.Name, insns, index, symbol, target, mapFds);
                     break;
@@ -195,6 +200,32 @@ internal static class BpfLinker
         IElfObject elf, string programName, List<BpfInsn> insns, int index, IElfSection section, long targetInsn,
         Queue<PendingPatch> pending, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
     {
+        int combinedTarget = Append(elf, programName, insns, section, targetInsn, pending, appended, segments);
+        insns[index] = insns[index].WithImm(combinedTarget - index - 1);
+    }
+
+    /// <summary>A function's address (a callback): the function is appended like a callee, and the ld_imm64 says how far from it that is (BPF_PSEUDO_FUNC).</summary>
+    private static void PatchFunctionAddress(
+        IElfObject elf, string programName, List<BpfInsn> insns, int index,
+        in ElfSymbol symbol, IElfSection text,
+        Queue<PendingPatch> pending, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
+    {
+        if (index + 1 >= insns.Count || insns[index].OpCode != Asm.LdImm64OpCode)
+            throw new InvalidDataException(
+                $"Program '{programName}': Bpf64_64 relocation against '{symbol.Name}' does not land on a two-slot ld_imm64 instruction.");
+
+        // The addend of a Bpf64_64 relocation is in bytes, as for data.
+        long targetInsn = ((long)symbol.Value + insns[index].Imm) / 8;
+        int combinedTarget = Append(elf, programName, insns, text, targetInsn, pending, appended, segments);
+        insns[index] = insns[index].WithSrcImm(Asm.PseudoFunc, combinedTarget - index - 1);
+        insns[index + 1] = insns[index + 1].WithImm(0);
+    }
+
+    /// <summary>Appends the function of <paramref name="section"/> that has <paramref name="targetInsn"/>, once, and says where that instruction is now.</summary>
+    private static int Append(
+        IElfObject elf, string programName, List<BpfInsn> insns, IElfSection section, long targetInsn,
+        Queue<PendingPatch> pending, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
+    {
         var callee = FindFunction(elf, programName, section, targetInsn);
         if (!appended.TryGetValue(callee.Index, out int calleeBase))
         {
@@ -206,8 +237,7 @@ internal static class BpfLinker
             Enqueue(pending, section, callee, calleeBase);
         }
 
-        int combinedTarget = calleeBase + (int)(targetInsn - (long)(callee.Value / 8));
-        insns[index] = insns[index].WithImm(combinedTarget - index - 1);
+        return calleeBase + (int)(targetInsn - (long)(callee.Value / 8));
     }
 
     /// <summary>The FUNC symbol in the section whose byte range contains the given insn.</summary>

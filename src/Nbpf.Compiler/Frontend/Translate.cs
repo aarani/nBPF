@@ -196,6 +196,29 @@ internal sealed partial class FunctionBuilder
             case "ldnull":
                 st.Add(Entry.Of(Const(IrShape.Ptr, 0)));
                 return false;
+            case "ldftn" when Callbacks.FirstRegister(next) is { } firstRegister:
+            {
+                // A callback, named: the function is compiled on its own, and the helper is given its address.
+                var named = (MethodRef)ins.Operand!;
+                var callback = named.Definition is { } def && def.Handle.Kind == System.Reflection.Metadata.HandleKind.MethodDefinition
+                    ? def.Assembly.GetMethod((System.Reflection.Metadata.MethodDefinitionHandle)def.Handle)
+                    : null;
+                if (callback?.Body is null || callback.Signature.HasThis || !named.GenericArguments.IsDefaultOrEmpty)
+                    throw Unsupported(DiagnosticCodes.IndirectCall, $"'{named.Name}' cannot be a callback: give a static method of your own, by name (a lambda is not one).");
+                var address = Emit(Op.FuncAddr, IrShape.Ptr);
+                address.Aux = _owner.Callback(callback, firstRegister)
+                    ?? throw Unsupported(DiagnosticCodes.DisallowedCall, $"'{named.Name}' could not be compiled; see the errors reported for it.");
+                st.Add(Entry.Of(address));
+                return false;
+            }
+            case "newobj" when Callbacks.FirstRegister(ins) is not null:
+            {
+                // The delegate is the function: drop the null target it was given.
+                var function = Pop(st);
+                Pop(st);
+                st.Add(function);
+                return false;
+            }
             case "ldstr":
             {
                 // A literal is read-only data of the object; a helper that takes a string is given its address.

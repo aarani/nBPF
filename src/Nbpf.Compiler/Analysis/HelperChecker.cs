@@ -62,7 +62,7 @@ internal static class HelperChecker
             {
                 if (inst.Op is Op.CallHelper or Op.RingbufReserve)
                     yield return inst;
-                else if (inst.Op == Op.Call && inst.Aux is IrFunction callee)
+                else if (inst.Op is Op.Call or Op.FuncAddr && inst.Aux is IrFunction callee)
                     pending.Push(callee);
             }
         }

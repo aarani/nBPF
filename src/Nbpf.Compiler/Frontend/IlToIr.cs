@@ -13,7 +13,7 @@ namespace Nbpf.Compiler.Frontend;
 public sealed class IlToIr
 {
     private readonly BpfObjectModel? _object;
-    private readonly Dictionary<ClrMethod, IrFunction?> _functions = [];
+    private readonly Dictionary<(ClrMethod Method, int FirstRegister), IrFunction?> _functions = [];
 
     public IlToIr(BpfObjectModel? obj, DiagnosticBag diagnostics, CompilerOptions? options = null)
     {
@@ -66,7 +66,7 @@ public sealed class IlToIr
         {
             if (!seen.Add(function))
                 return;
-            foreach (var call in function.Instructions.Where(i => i.Op == Op.Call))
+            foreach (var call in function.Instructions.Where(i => i.Op is Op.Call or Op.FuncAddr))
                 Visit((IrFunction)call.Aux!);
             order.Add(function);
         }
@@ -108,18 +108,22 @@ public sealed class IlToIr
 
     internal IrFunction? Callee(ClrMethod method) => Build(method, null, isCallee: true);
 
-    private IrFunction? Build(ClrMethod method, ProgramInfo? program, bool isCallee = false)
+    /// <summary>A function the kernel calls back, whose first parameter arrives in <paramref name="firstRegister"/> (counting from 0).</summary>
+    internal IrFunction? Callback(ClrMethod method, int firstRegister) => Build(method, null, isCallee: true, firstRegister);
+
+    private IrFunction? Build(ClrMethod method, ProgramInfo? program, bool isCallee = false, int firstRegister = 0)
     {
-        if (_functions.TryGetValue(method, out var existing))
+        if (_functions.TryGetValue((method, firstRegister), out var existing))
             return existing;
 
         var typeName = method.DeclaringType.FullName.Split('.', '+')[^1];
-        var function = new IrFunction($"{typeName}.{method.Name}", method) { Program = program };
-        _functions[method] = function; // registered first, so a recursive call finds it
+        var suffix = firstRegister == 0 ? "" : $"#{firstRegister}";
+        var function = new IrFunction($"{typeName}.{method.Name}{suffix}", method) { Program = program, FirstParameterRegister = firstRegister };
+        _functions[(method, firstRegister)] = function; // registered first, so a recursive call finds it
         var ok = new FunctionBuilder(this, function).Build();
         if (!ok)
         {
-            _functions[method] = null;
+            _functions[(method, firstRegister)] = null;
             return null;
         }
 

@@ -101,4 +101,11 @@ public static partial class Bpf
     /// <summary>Compares <paramref name="s1"/>, a NUL-terminated string in a buffer, with a literal as C's <c>strncmp</c> does, looking no further than the buffer's size (<c>bpf_strncmp</c>, Linux 5.17).</summary>
     [HelperStub("strncmp", "0,s0,t1")]
     public static long Strncmp<T>(in T s1, string s2) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>
+    /// Calls <paramref name="callback"/> <paramref name="count"/> times at most, with the index of each (<c>bpf_loop</c>, Linux 5.17): a loop the verifier does not
+    /// have to walk, so <paramref name="count"/> may be large and need not be a constant. The result is how many times it was called, or a negative error.
+    /// </summary>
+    [HelperStub("loop", "0,1,2,#0")]
+    public static long Loop<TContext>(uint count, LoopCallback<TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
 }

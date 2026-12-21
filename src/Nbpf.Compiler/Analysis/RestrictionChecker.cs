@@ -277,6 +277,11 @@ public static class RestrictionChecker
             var stem = IlNames.Stem(ins.OpCode, out var implicitValue);
             switch (stem)
             {
+                case "newobj" when Callbacks.FirstRegister(ins) is not null:
+                    break;
+                case "ldftn" when Callbacks.FirstRegister(next) is not null:
+                    CheckCallback(method, ins);
+                    break;
                 case "newobj":
                     var owner = (ins.Operand as MethodRef)?.DeclaringType;
                     if (owner is NamedSig { IsValueType: true } or GenericInstSig { Generic.IsValueType: true })
@@ -456,6 +461,31 @@ public static class RestrictionChecker
                 _calls[caller] = edges = [];
             edges.Add(target);
             Visit(target, null);
+        }
+
+        /// <summary>A function given to a helper to call back: a static method of the program's own, checked like any it calls.</summary>
+        private void CheckCallback(ClrMethod caller, Instruction ins)
+        {
+            var named = (MethodRef)ins.Operand!;
+            var callback = named.Definition is { } def && def.Handle.Kind == System.Reflection.Metadata.HandleKind.MethodDefinition
+                ? def.Assembly.GetMethod((System.Reflection.Metadata.MethodDefinitionHandle)def.Handle)
+                : null;
+            if (callback?.Body is null || named.Signature.HasThis || !named.GenericArguments.IsDefaultOrEmpty || KernelSurface.IsKernelAssembly(callback.DeclaringType.Assembly.Name))
+            {
+                Report(caller, ins.Offset, DiagnosticCodes.IndirectCall, $"'{named.Name}' cannot be a callback: give a static method of your own, by name (a lambda is not one).");
+                return;
+            }
+
+            if (_active.Contains(callback))
+            {
+                Report(caller, ins.Offset, DiagnosticCodes.Recursion, $"recursion is not supported ('{callback.Name}' is a callback of itself).");
+                return;
+            }
+
+            if (!_calls.TryGetValue(caller, out var edges))
+                _calls[caller] = edges = [];
+            edges.Add(callback);
+            Visit(callback, null);
         }
 
         private static bool IsStruct(ClrType type) => type.BaseType is NamedSig { FullName: "System.ValueType" };

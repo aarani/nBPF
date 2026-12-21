@@ -32,6 +32,13 @@ public sealed class ArrayMap<TKey, TValue>
 {
     private ArrayMap() { }
 
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
+
     public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
 
     /// <summary>Stores <paramref name="value"/> at <paramref name="key"/> (<c>bpf_map_update_elem</c>). An array has every key from the start, so <see cref="MapUpdateFlags.NoExist"/> always fails.</summary>
@@ -45,6 +52,13 @@ public sealed class HashMap<TKey, TValue>
     where TValue : unmanaged
 {
     private HashMap() { }
+
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
 
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
 
@@ -69,6 +83,13 @@ public sealed class PerCpuArrayMap<TKey, TValue>
 {
     private PerCpuArrayMap() { }
 
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The running CPU's copy of the value at <paramref name="key"/>.</summary>
     public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
 
@@ -90,6 +111,13 @@ public sealed class PerCpuHashMap<TKey, TValue>
     where TValue : unmanaged
 {
     private PerCpuHashMap() { }
+
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The running CPU's copy of the value at <paramref name="key"/>, or a missing one.</summary>
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
@@ -115,6 +143,13 @@ public sealed class LruHashMap<TKey, TValue>
 {
     private LruHashMap() { }
 
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
+
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
 
     public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
@@ -129,6 +164,13 @@ public sealed class LruPerCpuHashMap<TKey, TValue>
     where TValue : unmanaged
 {
     private LruPerCpuHashMap() { }
+
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
 
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
 

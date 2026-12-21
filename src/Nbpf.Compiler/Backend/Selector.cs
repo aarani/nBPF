@@ -227,7 +227,7 @@ internal sealed partial class Selector
     private void EmitEntry()
     {
         var entry = new MInst { Kind = MKind.EntryMoves };
-        var next = 1; // R1 is the first argument register
+        var next = 1 + _fn.FirstParameterRegister; // R1 is the first argument register; a callback may start later
         foreach (var param in _fn.Entry.Insts.Where(i => i.Op == Op.Param).OrderBy(i => i.Imm))
         {
             foreach (var reg in RegsOf(param))
