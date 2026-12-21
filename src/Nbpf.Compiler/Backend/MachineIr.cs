@@ -24,6 +24,9 @@ public enum RelocKind
     /// </summary>
     CoreFieldOffset,
 
+    /// <summary>A <c>mov</c> of the id a kernel type has in the running kernel's BTF (<c>TYPE_ID_TARGET</c>). The target is the type's name.</summary>
+    CoreTypeId,
+
     /// <summary>A <c>mov</c> of a constant that is a CO-RE field byte size (<c>FIELD_BYTE_SIZE</c>), for reading a bit-field.</summary>
     CoreFieldSize,
 
@@ -40,11 +43,12 @@ public enum RelocKind
 internal static class RelocKindExtensions
 {
     /// <summary>True for the kinds that are CO-RE relocations in .BTF.ext, not ELF relocations.</summary>
-    internal static bool IsCore(this RelocKind kind) => kind is RelocKind.CoreFieldOffset or RelocKind.CoreFieldSize or RelocKind.CoreFieldExists or RelocKind.CoreFieldLShift or RelocKind.CoreFieldRShift;
+    internal static bool IsCore(this RelocKind kind) => kind is RelocKind.CoreTypeId or RelocKind.CoreFieldOffset or RelocKind.CoreFieldSize or RelocKind.CoreFieldExists or RelocKind.CoreFieldLShift or RelocKind.CoreFieldRShift;
 
     /// <summary>The <c>enum bpf_core_relo_kind</c> value of a CO-RE relocation.</summary>
     internal static uint CoreKind(this RelocKind kind) => kind switch
     {
+        RelocKind.CoreTypeId => 7,
         RelocKind.CoreFieldOffset => 0,
         RelocKind.CoreFieldSize => 1,
         RelocKind.CoreFieldExists => 2,

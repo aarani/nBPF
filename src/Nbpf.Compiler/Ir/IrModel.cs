@@ -64,6 +64,9 @@ public enum Op
 
     /// <summary>The address of a function of the program (an <see cref="IrFunction"/> in <c>Aux</c>), for a helper that calls it back.</summary>
     FuncAddr,
+
+    /// <summary>The id in the running kernel's BTF of the structure named in <c>Aux</c>, which the loader fills in (<c>TYPE_ID_TARGET</c>).</summary>
+    KernelTypeId,
     Load,
     Store,
     MemZero,

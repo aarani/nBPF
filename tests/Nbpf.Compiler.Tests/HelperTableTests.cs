@@ -151,7 +151,7 @@ public class HelperTableTests
             {
                 if (register is "sR" or "z" || register[0] == '#')
                     continue;
-                var index = int.Parse(register.TrimStart('s', 't', 'n', 'v'));
+                var index = int.Parse(register.TrimStart('s', 't', 'n', 'v', 'b'));
                 Assert.InRange(index, 0, register[0] == 'v' ? parameters.Count : parameters.Count - 1);
                 if (register[0] == 's')
                     Assert.True(parameters[index].IsByRef && parameters[index].GetElementType()!.IsGenericMethodParameter, $"{stub.Name}: {register} is the size of something that is not a ref to a type argument");

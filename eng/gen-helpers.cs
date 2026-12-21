@@ -236,15 +236,10 @@ var byHand = new Dictionary<string, string>
     ["map_push_elem"] = "QueueMap and StackMap", ["map_pop_elem"] = "QueueMap and StackMap", ["map_peek_elem"] = "QueueMap and StackMap",
     ["ringbuf_output"] = "RingBuffer", ["ringbuf_reserve"] = "RingBuffer", ["ringbuf_submit"] = "RingBuffer", ["ringbuf_discard"] = "RingBuffer",
     ["tail_call"] = "ProgramArray.TailCall",
+    ["snprintf_btf"] = "Vmlinux.SnprintfBtf",
     ["loop"] = "Bpf.Loop", ["for_each_map_elem"] = "the maps' ForEach", ["find_vma"] = "Vmlinux.FindVma",
     ["trace_printk"] = "Bpf.TracePrintk", ["trace_vprintk"] = "Bpf.TracePrintk", ["snprintf"] = "Bpf.Snprintf", ["strncmp"] = "Bpf.Strncmp",
     ["map_lookup_percpu_elem"] = "the per-CPU maps' LookupOnCpu", ["ringbuf_query"] = "RingBuffer.Query",
-};
-// TODO(#40): written next, each removed from here as its member exists.
-var pending = new HashSet<string>
-{
-    "snprintf_btf", 
-
 };
 
 // The issue each of these waits for: #42 the program's BTF in the kernel, #43 program types, #46 externs, #47 map types.
@@ -315,7 +310,7 @@ typed.AppendLine("public static partial class Vmlinux");
 typed.AppendLine("{");
 
 var stubCount = 0;
-var accounted = new HashSet<string>(byHand.Keys.Concat(pending).Concat(waiting.Values.SelectMany(w => w)));
+var accounted = new HashSet<string>(byHand.Keys.Concat(waiting.Values.SelectMany(w => w)));
 foreach (var unknown in accounted.Concat(roles.Keys).Concat(returns.Keys).Where(n => !helpers.Values.Any(h => h.Name == n)))
     return Fail($"'{unknown}' is listed in the generator and is no helper");
 

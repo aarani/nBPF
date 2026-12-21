@@ -36,6 +36,7 @@ internal sealed partial class FunctionBuilder
             {
                 '#' => Const(IrShape.I64, long.Parse(register[1..])),
                 's' => Const(IrShape.I32, SizeOfReferent(method, int.Parse(register[1..]))),
+                'b' => TypedPointer(method, values[int.Parse(register[1..])], int.Parse(register[1..])),
                 't' => Text(method, values[int.Parse(register[1..])]),
                 'n' => Const(IrShape.I32, Text(method, values[int.Parse(register[1..])]).Aux is GlobalInfo { Literal: { } bytes } ? bytes.Length : 0),
                 'v' => Listed(values[int.Parse(register[1..])..], out listed),
@@ -48,6 +49,27 @@ internal sealed partial class FunctionBuilder
         var call = Emit(Op.CallHelper, cls.Kind == ClassKind.Void ? IrShape.Void : cls.Shape, operands);
         call.Aux = "bpf_" + stub.Helper;
         return cls.Kind == ClassKind.Void ? null : Entry.Of(call);
+    }
+
+    /// <summary>
+    /// A <c>struct btf_ptr</c> on the stack for the pointer in <paramref name="value"/>: the address, the id of its type in the running kernel's BTF, and no flags.
+    /// The type is the method's generic argument at <paramref name="parameter"/>, the <c>T</c> of its <c>KPtr&lt;T&gt;</c>.
+    /// </summary>
+    private IrInst TypedPointer(MethodRef method, IrInst value, int parameter)
+    {
+        var name = method.GenericArguments[parameter] is NamedSig { Definition: { } definition }
+            ? definition.Assembly.GetType(definition.Handle).CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.KernelTypeAttribute")?.FixedArguments[0].Value as string
+            : null;
+        if (name is null)
+            throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{method.Name}' takes a pointer to a kernel structure, of the generated types.");
+
+        var slot = NewSlot("btf_ptr", 16, 8, false, null);
+        var id = Emit(Op.KernelTypeId, IrShape.I32);
+        id.Aux = name;
+        Store(StackAddr(slot, 0), value, MemType.U64, 0);
+        Store(StackAddr(slot, 8), id, MemType.U32, 0);
+        Store(StackAddr(slot, 12), Const(IrShape.I32, 0), MemType.U32, 0);
+        return StackAddr(slot, 0);
     }
 
     /// <summary>A string argument, which has to be a literal: the helper is given its bytes in read-only data.</summary>

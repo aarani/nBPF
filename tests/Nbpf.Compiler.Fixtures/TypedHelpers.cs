@@ -73,6 +73,12 @@ public static partial class TypedHelpers
         Store(4, Vmlinux.GetCurrentTaskBtf().Tgid == (int)(Bpf.GetCurrentPidTgid() >> 32) ? 1UL : 0);
         Store(5, Bpf.GetFuncIp(ctx) != 0 ? 1UL : 0);
 
+        // The task itself, written out from the kernel's BTF: it starts "(struct task_struct){".
+        PathBytes printed = default;
+        var needed = Vmlinux.SnprintfBtf(ref printed, Vmlinux.GetCurrentTaskBtf(), 0);
+        Store(10, needed > 64 ? 1UL : 0);
+        Store(11, printed.A);
+
         // Format strings are literals; snprintf writes into a buffer on the stack.
         PathBytes text = default;
         Store(6, (ulong)Bpf.Snprintf(ref text, "%d-%d-%s", 40, 2, (long)0));

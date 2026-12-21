@@ -270,7 +270,8 @@ public static class ObjectWriter
         var reads = codeSections.SelectMany(s => s.Functions)
             .SelectMany(f => f.Relocations)
             .Where(r => r.Kind.IsCore())
-            .Select(r => (KernelFieldRead)r.Target)
+            .Select(r => r.Target)
+            .OfType<KernelFieldRead>()
             .GroupBy(r => r.Field.Struct);
         var result = new Dictionary<string, (int, Dictionary<string, int>)>();
 
@@ -316,6 +317,13 @@ public static class ObjectWriter
             result[group.Key] = (id, members.Select((r, i) => (r.Field.Member, i)).ToDictionary(p => p.Member, p => p.i));
         }
 
+        // A type asked for by id alone is an empty struct of its name: the loader matches it by name.
+        foreach (var named in codeSections.SelectMany(s => s.Functions).SelectMany(f => f.Relocations).Select(r => r.Target).OfType<string>().Distinct())
+        {
+            if (!result.ContainsKey(named))
+                result[named] = (Empty(named), []);
+        }
+
         return result;
     }
 
@@ -346,6 +354,12 @@ public static class ObjectWriter
             {
                 foreach (var relocation in function.Relocations.Where(r => r.Kind.IsCore()))
                 {
+                    if (relocation.Target is string named) // a type's id: the type itself, with no member
+                    {
+                        coreInfo.Add((offset + (uint)relocation.Index * 8, kernelStructs[named].TypeId, "0", relocation.Kind.CoreKind()));
+                        continue;
+                    }
+
                     var read = (KernelFieldRead)relocation.Target;
                     var (typeId, index) = kernelStructs[read.Field.Struct];
                     coreInfo.Add((offset + (uint)relocation.Index * 8, typeId, $"0:{index[read.Field.Member]}", relocation.Kind.CoreKind()));
