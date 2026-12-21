@@ -91,6 +91,20 @@ public class XdpAttachTests
         Assert.Equal((ulong)Datagrams, XdpTestRunTests.Drops(obj));
     }
 
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
+    public void A_typed_xdp_program_attaches_to_loopback_and_detaches()
+    {
+        using var obj = BpfObject.Load(XdpTestRunTests.XdpObject);
+        var program = new XdpProgram(obj.Programs["xdp_bad_udp"]);
+
+        using (var attachment = program.Attach(Loopback, XdpAttachMode.Generic))
+            Assert.Equal(Loopback, attachment.InterfaceName);
+
+        // Detached: the interface takes another.
+        using var again = program.Attach(Loopback, XdpAttachMode.Generic);
+        Assert.Equal(Loopback, again.InterfaceName);
+    }
+
     [KernelFeatureTheory(ProgType = BpfProgType.Xdp)]
     [InlineData(XdpAttachMechanism.Auto)]
     [InlineData(XdpAttachMechanism.Netlink)]

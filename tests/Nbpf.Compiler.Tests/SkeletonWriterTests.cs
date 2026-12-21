@@ -59,7 +59,9 @@ public class SkeletonWriterTests
 
         Assert.Contains("namespace Host", text);
         Assert.Contains("public sealed class XdpDropSkeleton : global::System.IDisposable", text);
-        Assert.Contains("public global::Nbpf.Core.BpfProgram Filter => Loaded.Programs[\"Filter\"];", text);
+        // The program is the kind its section says it is, with only that kind's ways of attaching.
+        Assert.Contains("public global::Nbpf.Core.XdpProgram Filter { get; }", text);
+        Assert.Contains("Filter = new global::Nbpf.Core.XdpProgram(loaded.Programs[\"Filter\"]);", text);
         Assert.Contains("public global::Nbpf.Core.Maps.BpfMap<uint, ulong> Drops { get; }", text);
         Assert.Contains("Drops = loaded.Maps[\"drops\"].AsTyped<uint, ulong>();", text);
         Assert.Contains("public ushort? BlockedPort { get; init; }", text);
@@ -67,6 +69,40 @@ public class SkeletonWriterTests
         Assert.Contains("constants[\"BlockedPort\"] = blockedPortValue;", text);
         // The object comes back from the resource the build embedded it as: the program's project, then the object's name.
         Assert.Contains("GetManifestResourceStream(\"Nbpf/Programs/XdpDrop.bpf.o\")", text);
+    }
+
+    [Theory]
+    [InlineData("xdp", "XdpProgram")]
+    [InlineData("xdp/frags", "XdpProgram")]
+    [InlineData("tc", "TcProgram")]
+    [InlineData("tc/ingress", "TcProgram")]
+    [InlineData("tcx/egress", "TcProgram")]
+    [InlineData("classifier", "TcProgram")]
+    [InlineData("tracepoint/syscalls/sys_enter_execve", "TracepointProgram")]
+    [InlineData("tp/sched/sched_process_exec", "TracepointProgram")]
+    [InlineData("kprobe/do_sys_openat2", "KprobeProgram")]
+    [InlineData("kretprobe/do_sys_openat2", "KprobeProgram")]
+    [InlineData("uprobe/usr/lib/libc.so.6:malloc", "UprobeProgram")]
+    [InlineData("uretprobe", "UprobeProgram")]
+    [InlineData("fentry/do_unlinkat", "TracingProgram")]
+    [InlineData("fexit/do_unlinkat", "TracingProgram")]
+    [InlineData("cgroup_skb/egress", "CgroupProgram")]
+    [InlineData("cgroup/connect4", "CgroupProgram")]
+    [InlineData("socket", null)]       // no wrapper for it: a plain BpfProgram
+    [InlineData("xdpfoo", null)]       // a look-alike is not XDP
+    [InlineData("tcp_something", null)]
+    public void A_programs_kind_comes_from_its_section(string section, string? wrapper)
+    {
+        Assert.Equal(wrapper, ProgramKinds.WrapperFor(section));
+    }
+
+    [Fact]
+    public void A_program_with_no_typed_kind_stays_a_plain_program()
+    {
+        var events = Describe("Events");
+        var text = SkeletonWriter.Write(events.WithPrograms(events.Programs.Append(new ProgramDescription("Sock", "socket")).ToList()), "Host", "Programs");
+
+        Assert.Contains("public global::Nbpf.Core.BpfProgram Sock => Loaded.Programs[\"Sock\"];", text);
     }
 
     [Fact]

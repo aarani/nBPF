@@ -42,6 +42,9 @@ internal sealed class ObjectDescription
         Globals = globals;
     }
 
+    /// <summary>The same object with other programs, so that a test can give the writer one in a section it would not otherwise meet.</summary>
+    internal ObjectDescription WithPrograms(IReadOnlyList<ProgramDescription> programs) => new(Name, programs, Maps, Globals);
+
     /// <summary>The same object with other globals, so that a test can give the writer one that the compiler would not write.</summary>
     internal ObjectDescription WithGlobals(IReadOnlyList<GlobalDescription> globals) => new(Name, Programs, Maps, globals);
 

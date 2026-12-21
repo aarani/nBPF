@@ -123,14 +123,14 @@ if (args.Contains("--load"))
     Console.WriteLine($"ok: loaded, programs: {string.Join(", ", loaded.Programs.Keys)}");
 
     using var skeleton = Host.CounterSkeleton.Load(new Host.CounterSkeleton.Options());
-    Console.WriteLine($"ok: skeleton loaded, program {skeleton.Filter.Type}, map of {skeleton.Drops.MaxEntries} entries");
+    Console.WriteLine($"ok: skeleton loaded, program {skeleton.Filter.Program.Type}, map of {skeleton.Drops.MaxEntries} entries");
 }
 else
 {
     // Not run here, only compiled: the generated class has the program and the map as typed members.
     Action<Host.CounterSkeleton> members = skeleton =>
     {
-        Nbpf.Core.BpfProgram filter = skeleton.Filter;
+        Nbpf.Core.XdpProgram filter = skeleton.Filter;
         Nbpf.Core.Maps.BpfMap<uint, ulong> drops = skeleton.Drops;
         GC.KeepAlive(filter);
         GC.KeepAlive(drops);

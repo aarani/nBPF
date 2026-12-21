@@ -595,7 +595,7 @@ public sealed class BuildIntegrationTests : IDisposable
             public static ulong Run(ushort? limit)
             {
                 using var skeleton = CounterSkeleton.Load(limit is { } value ? new CounterSkeleton.Options { Limit = value } : null);
-                Nbpf.Core.BpfProgram program = skeleton.Count;
+                Nbpf.Core.XdpProgram program = skeleton.Count; // the kind it is, with the ways of attaching that kind has
                 Nbpf.Core.Maps.BpfMap<uint, ulong> hits = skeleton.Hits;
                 Nbpf.Core.BpfRingBuf<PacketEvent> events = skeleton.Events; // typed: the program says what it sends, and the type is the program's own (the host references its project)
                 program.TestRun(new byte[64]);
