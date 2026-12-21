@@ -559,6 +559,7 @@ public sealed class BuildIntegrationTests : IDisposable
         public static partial class Counter
         {
             static readonly ushort Limit = 5;
+            static ulong calls;
             [MaxEntries(1)] static ArrayMap<uint, ulong> hits;
             [MaxEntries(1 << 12)] static RingBuffer events;
 
@@ -568,6 +569,7 @@ public sealed class BuildIntegrationTests : IDisposable
                 var slot = hits.Lookup(0);
                 if (slot.IsNull) return XdpAction.Aborted;
                 Atomic.Add(ref slot.Value, (ulong)Limit); // what the host set is what shows
+                calls += 1;
                 return XdpAction.Pass;
             }
         }
@@ -590,6 +592,15 @@ public sealed class BuildIntegrationTests : IDisposable
             }
 
             public static ushort Default => CounterSkeleton.Defaults.Limit;
+
+            // A global the program writes, set by the host before a run and read after it: a property, not a lookup by name.
+            public static ulong RunCalls()
+            {
+                using var skeleton = CounterSkeleton.Load();
+                skeleton.Calls = 40;
+                skeleton.Count.TestRun(new byte[64]);
+                return skeleton.Calls;
+            }
         }
         """;
 
@@ -615,6 +626,7 @@ public sealed class BuildIntegrationTests : IDisposable
         Assert.Contains("public sealed class CounterSkeleton", source);
         Assert.Contains("public ushort? Limit { get; init; }", source);
         Assert.Contains("public const ushort Limit = 5;", source);
+        Assert.Contains("public ulong Calls", source);
         Assert.Contains("GetManifestResourceStream(\"Nbpf/Sample/Counter.bpf.o\")", source);
         // The object the class reads is the one the build embedded: the resource name the generated code asks for is there.
         Assert.Contains("Nbpf/Sample/Counter.bpf.o", HostResources().Keys);
@@ -646,6 +658,7 @@ public sealed class BuildIntegrationTests : IDisposable
         Assert.Equal(5ul, Run(null));      // as compiled
         Assert.Equal(9ul, Run((ushort)9)); // set before the verifier saw it
         Assert.Equal((ushort)5, (ushort)host.GetProperty("Default")!.GetValue(null)!);
+        Assert.Equal(41ul, (ulong)host.GetMethod("RunCalls")!.Invoke(null, null)!); // set to 40, and the program added one
     }
 
     // ------------------------------------------------------------ the optional verify step

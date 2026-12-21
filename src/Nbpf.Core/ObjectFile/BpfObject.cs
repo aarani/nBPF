@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Nbpf.Btf;
+using Nbpf.Core.Maps;
 using Nbpf.Core.Native;
 using Nbpf.Elf;
 
@@ -29,11 +30,32 @@ public sealed class BpfObject : IDisposable
     /// <summary>Loaded programs keyed by C function name ("handle_exec").</summary>
     public IReadOnlyDictionary<string, BpfProgram> Programs { get; }
 
+    private readonly Dictionary<string, GlobalVariable> _globals;
+
+    /// <summary>Where a global variable is: the section it is in, and its place there.</summary>
+    private readonly record struct GlobalVariable(BpfObjectMap Section, int Offset, int Size);
+
     private BpfObject(
-        Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs)
+        Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, Dictionary<string, GlobalVariable> globals)
     {
         Maps = maps;
         Programs = programs;
+        _globals = globals;
+    }
+
+    /// <summary>
+    /// A global variable of the program, by name, to read and write while it runs (a <c>static</c> field of a C# program that is not <c>readonly</c>; a <c>static readonly</c> one can be read, and set
+    /// before load with <see cref="BpfLoadOptions.Constants"/>). <typeparamref name="T"/> has to be the variable's size.
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">The object has no global of that name.</exception>
+    /// <exception cref="ArgumentException"><typeparamref name="T"/> is not the size of the variable.</exception>
+    public unsafe BpfGlobal<T> Global<T>(string name) where T : unmanaged
+    {
+        if (!_globals.TryGetValue(name, out var variable))
+            throw new KeyNotFoundException($"The object has no global variable named '{name}'.");
+        if (sizeof(T) != variable.Size)
+            throw new ArgumentException($"'{name}' is {variable.Size} bytes, and {typeof(T).Name} is {sizeof(T)}.");
+        return new BpfGlobal<T>(variable.Section.Section!, variable.Offset);
     }
 
     /// <summary>
@@ -65,7 +87,7 @@ public sealed class BpfObject : IDisposable
         {
             var unplaced = new HashSet<string>(options?.Constants?.Keys ?? []);
             foreach (var spec in BpfMapPlanner.Plan(elf, btf))
-                maps.Add(spec.Name, CreateMap(spec.Name == ".rodata" ? WithConstants(spec, btf, options?.Constants, unplaced) : spec));
+                maps.Add(spec.Name, CreateMap(spec.Name == ".rodata" ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true));
 
             if (unplaced.Count > 0)
                 throw new ArgumentException(
@@ -122,11 +144,32 @@ public sealed class BpfObject : IDisposable
         catch
         {
             foreach (var program in programs.Values) program.Dispose();
-            foreach (var map in maps.Values) map.Handle.Dispose();
+            foreach (var map in maps.Values)
+            {
+                map.Section?.Dispose();
+                map.Handle.Dispose();
+            }
             throw;
         }
 
-        return new BpfObject(maps, programs);
+        return new BpfObject(maps, programs, GlobalsOf(btf, maps));
+    }
+
+    /// <summary>The object's global variables, from the datasec of each global-data section: <c>.rodata</c>, <c>.data</c> and <c>.bss</c>.</summary>
+    private static Dictionary<string, GlobalVariable> GlobalsOf(IBtfTypeGraph? btf, Dictionary<string, BpfObjectMap> maps)
+    {
+        var globals = new Dictionary<string, GlobalVariable>();
+        if (btf is null)
+            return globals;
+
+        foreach (var sectionName in new[] { ".rodata", ".data", ".bss" })
+        {
+            if (!maps.TryGetValue(sectionName, out var map) || map.Section is null || btf.Find(sectionName, BtfKind.Datasec) is not IBtfDatasec datasec)
+                continue;
+            foreach (var variable in datasec.Variables)
+                globals[variable.Variable.Name] = new GlobalVariable(map, (int)variable.Offset, (int)variable.Size);
+        }
+        return globals;
     }
 
     /// <summary>CO-RE, applied before any linking (DESIGN §4.4 step 4). Kernel BTF is
@@ -176,9 +219,23 @@ public sealed class BpfObject : IDisposable
         return spec with { InitialValue = bytes };
     }
 
-    private static BpfObjectMap CreateMap(in BpfMapSpec spec)
+    private static BpfObjectMap CreateMap(in BpfMapSpec spec, bool mmap)
     {
-        var handle = BpfSyscall.CreateMap(
+        // A writable global-data section is created so that it can be mapped into this process where the kernel allows it (5.5); an older one refuses the flag, and the map is made without.
+        BpfMapHandle? handle = null;
+        var mmapable = false;
+        if (mmap && spec.Name is ".data" or ".bss")
+        {
+            MemlockLimit.EnsureRaised();
+            var fd = BpfSyscall.TryCreateMap(spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries, (uint)spec.Flags | (uint)BpfMapCreateFlags.Mmapable, KernelName(spec.Name));
+            if (fd >= 0)
+            {
+                handle = new BpfMapHandle();
+                handle.SetFd(fd);
+                mmapable = true;
+            }
+        }
+        handle ??= BpfSyscall.CreateMap(
             spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries,
             (uint)spec.Flags, KernelName(spec.Name));
 
@@ -193,7 +250,10 @@ public sealed class BpfObject : IDisposable
         if (spec.Freeze)
             BpfSyscall.FreezeMap(handle);
 
-        return new BpfObjectMap(spec, handle);
+        var map = new BpfObjectMap(spec, handle);
+        if (spec.Name is ".rodata" or ".data" or ".bss")
+            map.Section = new GlobalSection(handle, (int)spec.ValueSize, readOnly: spec.Freeze, map: mmapable);
+        return map;
     }
 
     /// <summary>Contents of the object's license section; the kernel gates some
@@ -216,6 +276,10 @@ public sealed class BpfObject : IDisposable
     public void Dispose()
     {
         foreach (var program in Programs.Values) program.Dispose();
-        foreach (var map in Maps.Values) map.Handle.Dispose();
+        foreach (var map in Maps.Values)
+        {
+            map.Section?.Dispose(); // unmaps first: the mapping outlives nothing
+            map.Handle.Dispose();
+        }
     }
 }
