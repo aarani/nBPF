@@ -22,5 +22,8 @@
     <Reference Include="Nbpf.Kernel.Types.Sched">
       <HintPath>$(MSBuildThisFileDirectory)../../artifacts/kernel-types/Nbpf.Kernel.Types.Sched.dll</HintPath>
     </Reference>
+    <Reference Include="Nbpf.Kernel.Types.Sched">
+      <HintPath>$(MSBuildThisFileDirectory)../../artifacts/kernel-types/Nbpf.Kernel.Types.Sched.dll</HintPath>
+    </Reference>
   </ItemGroup>
 </Project>
