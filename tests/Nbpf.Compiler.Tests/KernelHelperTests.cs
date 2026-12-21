@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using System.Net;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
 using Nbpf.Compiler.Backend;
@@ -71,6 +74,25 @@ public class KernelHelperTests
 
         Assert.Equal(2ul, seen[2u]);
         Assert.Equal(303ul, seen[3u]);
+    }
+
+    [KernelFact(ProgType = BpfProgType.SchedCls)]
+    public void A_socket_is_looked_up_read_and_released()
+    {
+        using var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        listener.Listen(1);
+        var port = ((IPEndPoint)listener.LocalEndPoint!).Port;
+        using var obj = BpfObject.Load(
+            ObjectWriterTests.WriteObject("TypedSockets"),
+            new BpfLoadOptions { Constants = new Dictionary<string, long> { ["ListenPort"] = BinaryPrimitives.ReverseEndianness((ushort)port) } });
+        var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+
+        obj.Programs["Find"].TestRun(new byte[64]);
+
+        Assert.Equal((ulong)port, seen[0u]);
+        Assert.Equal(10ul, seen[1u]); // BPF_TCP_LISTEN
+        Assert.Equal(1ul, seen[2u]);
     }
 
     private static byte[] NewerKernel()

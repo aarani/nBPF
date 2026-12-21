@@ -123,3 +123,48 @@ public static partial class TypedCallbacks
             entry.Value = value;
     }
 }
+
+/// <summary>The IPv4 form of <c>struct bpf_sock_tuple</c>, in network byte order.</summary>
+public struct Ipv4Tuple
+{
+    public uint SourceAddress, DestinationAddress;
+    public ushort SourcePort, DestinationPort;
+}
+
+/// <summary>
+/// A socket found by its addresses (<c>bpf_sk_lookup_tcp</c>), read through its handle once it is checked, and released. Slots of <c>seen</c>: 0 its port, 1 its
+/// state, 2 whether its TCP state had a congestion window.
+/// </summary>
+[BpfObject(License = "GPL")]
+public static partial class TypedSockets
+{
+    static readonly ushort ListenPort = 0; // network byte order
+
+    [MaxEntries(4)] static ArrayMap<uint, ulong> seen;
+
+    [Tc]
+    public static TcAction Find(SkBuffContext skb)
+    {
+        Ipv4Tuple tuple = default;
+        tuple.DestinationAddress = 0x0100007F; // 127.0.0.1
+        tuple.DestinationPort = ListenPort;
+        var sock = Bpf.SkLookupTcp(skb, in tuple, ulong.MaxValue /* BPF_F_CURRENT_NETNS */, 0);
+        if (sock.IsNull)
+            return TcAction.Ok;
+
+        Store(0, sock.SrcPort);
+        Store(1, sock.State);
+        var tcp = Bpf.TcpSock(sock);
+        if (!tcp.IsNull)
+            Store(2, tcp.SndCwnd > 0 ? 1UL : 0);
+        Bpf.SkRelease(sock);
+        return TcAction.Ok;
+    }
+
+    private static void Store(uint slot, ulong value)
+    {
+        var entry = seen.Lookup(slot);
+        if (!entry.IsNull)
+            entry.Value = value;
+    }
+}

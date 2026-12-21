@@ -158,8 +158,40 @@ public static partial class Bpf
     /// <summary><c>bpf_skb_ancestor_cgroup_id</c> (helper 83), added in Linux 4.19. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skb_ancestor_cgroup_id/">bpf_skb_ancestor_cgroup_id on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static ulong SkbAncestorCgroupId(SkBuffContext skb, int ancestorLevel) => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_sk_lookup_tcp</c> (helper 84), added in Linux 4.20. The size of <paramref name="tuple"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_lookup_tcp/">bpf_sk_lookup_tcp on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sk_lookup_tcp", "0,1,s1,2,3")]
+    public static BpfSocket SkLookupTcp<TContext, T>(TContext ctx, in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_sk_lookup_udp</c> (helper 85), added in Linux 4.20. The size of <paramref name="tuple"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_lookup_udp/">bpf_sk_lookup_udp on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sk_lookup_udp", "0,1,s1,2,3")]
+    public static BpfSocket SkLookupUdp<TContext, T>(TContext ctx, in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_sk_release</c> (helper 86), added in Linux 4.20. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_release/">bpf_sk_release on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sk_release", "0")]
+    public static long SkRelease(BpfSocket sock) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_sk_fullsock</c> (helper 95), added in Linux 5.1. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_fullsock/">bpf_sk_fullsock on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sk_fullsock", "0")]
+    public static BpfSocket SkFullsock(BpfSocket sk) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_tcp_sock</c> (helper 96), added in Linux 5.1. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_tcp_sock/">bpf_tcp_sock on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("tcp_sock", "0")]
+    public static BpfTcpSocket TcpSock(BpfSocket sk) => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_skb_ecn_set_ce</c> (helper 97), added in Linux 5.1. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skb_ecn_set_ce/">bpf_skb_ecn_set_ce on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long SkbEcnSetCe(SkBuffContext skb) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_get_listener_sock</c> (helper 98), added in Linux 5.1. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_listener_sock/">bpf_get_listener_sock on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("get_listener_sock", "0")]
+    public static BpfSocket GetListenerSock(BpfSocket sk) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skc_lookup_tcp</c> (helper 99), added in Linux 5.2. The size of <paramref name="tuple"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skc_lookup_tcp/">bpf_skc_lookup_tcp on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("skc_lookup_tcp", "0,1,s1,2,3")]
+    public static BpfSocket SkcLookupTcp<TContext, T>(TContext ctx, in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_tcp_check_syncookie</c> (helper 100), added in Linux 5.2. The size of <paramref name="iph"/> and <paramref name="th"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_tcp_check_syncookie/">bpf_tcp_check_syncookie on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("tcp_check_syncookie", "0,1,s1,2,s2")]
+    public static long TcpCheckSyncookie<T, TTh>(BpfSocket sk, in T iph, in TTh th) where T : unmanaged where TTh : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_strtol</c> (helper 105), added in Linux 5.2. The size of <paramref name="buf"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_strtol/">bpf_strtol on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("strtol", "0,s0,1,2")]
@@ -171,6 +203,10 @@ public static partial class Bpf
 
     /// <summary><c>bpf_send_signal</c> (helper 109), added in Linux 5.3. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_send_signal/">bpf_send_signal on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long SendSignal(uint sig) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_tcp_gen_syncookie</c> (helper 110), added in Linux 5.4. The size of <paramref name="iph"/> and <paramref name="th"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_tcp_gen_syncookie/">bpf_tcp_gen_syncookie on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("tcp_gen_syncookie", "0,1,s1,2,s2")]
+    public static long TcpGenSyncookie<T, TTh>(BpfSocket sk, in T iph, in TTh th) where T : unmanaged where TTh : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_probe_read_user</c> (helper 112), added in Linux 5.5. The size of <paramref name="dst"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_probe_read_user/">bpf_probe_read_user on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("probe_read_user", "0,s0,1")]
@@ -204,6 +240,10 @@ public static partial class Bpf
 
     /// <summary><c>bpf_get_current_ancestor_cgroup_id</c> (helper 123), added in Linux 5.7. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_current_ancestor_cgroup_id/">bpf_get_current_ancestor_cgroup_id on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static ulong GetCurrentAncestorCgroupId(int ancestorLevel) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_sk_assign</c> (helper 124), added in Linux 5.7. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_assign/">bpf_sk_assign on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sk_assign", "0,1,2")]
+    public static long SkAssign(SkBuffContext skb, BpfSocket sk, SkAssignFlags flags) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_ktime_get_boot_ns</c> (helper 125), added in Linux 5.8. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_ktime_get_boot_ns/">bpf_ktime_get_boot_ns on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static ulong KtimeGetBootNs() => throw KernelOnly.Exception();

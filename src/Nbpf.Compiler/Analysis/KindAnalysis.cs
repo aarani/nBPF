@@ -47,7 +47,8 @@ public static class KindAnalysis
         switch (inst.Op)
         {
             // What these helpers return is null when there is nothing there, as a map lookup's result is.
-            case Op.CallHelper when inst.Aux is "bpf_map_lookup_percpu_elem" or "bpf_dynptr_data":
+            case Op.CallHelper when inst.Aux is "bpf_map_lookup_percpu_elem" or "bpf_dynptr_data" or "bpf_sk_lookup_tcp" or "bpf_sk_lookup_udp" or "bpf_skc_lookup_tcp"
+                or "bpf_sk_fullsock" or "bpf_tcp_sock" or "bpf_get_listener_sock":
                 return PtrKind.MapValueOrNull;
             case Op.Const:
                 return inst.Imm == 0 ? PtrKind.Null : PtrKind.Mixed;

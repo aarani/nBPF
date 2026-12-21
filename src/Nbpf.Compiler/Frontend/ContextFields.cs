@@ -13,7 +13,7 @@ internal static class ContextFields
 
     internal static ContextFieldInfo? Find(MethodRef method)
     {
-        if (KernelSurface.OwnerOf(method) is not { FullName: "Nbpf.Kernel.SkBuffContext" }
+        if (KernelSurface.OwnerOf(method) is not { FullName: "Nbpf.Kernel.SkBuffContext" or "Nbpf.Kernel.BpfSocket" or "Nbpf.Kernel.BpfTcpSocket" }
             || !method.Name.StartsWith("get_", StringComparison.Ordinal)
             || method.Definition is not { } def || def.Handle.Kind != HandleKind.MethodDefinition)
             return null;
@@ -25,7 +25,7 @@ internal static class ContextFields
     /// <summary>The same, from the method definition itself.</summary>
     internal static ContextFieldInfo? Find(ClrMethod callee)
     {
-        if (callee.DeclaringType.FullName != "Nbpf.Kernel.SkBuffContext" || !callee.Name.StartsWith("get_", StringComparison.Ordinal))
+        if (callee.DeclaringType.FullName is not ("Nbpf.Kernel.SkBuffContext" or "Nbpf.Kernel.BpfSocket" or "Nbpf.Kernel.BpfTcpSocket") || !callee.Name.StartsWith("get_", StringComparison.Ordinal))
             return null;
 
         var assembly = callee.DeclaringType.Assembly;

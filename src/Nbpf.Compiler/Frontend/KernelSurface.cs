@@ -54,6 +54,8 @@ internal static class KernelSurface
         "Nbpf.Kernel.Packet::RefAt",
         "Nbpf.Kernel.MapValue`1::get_IsNull",
         "Nbpf.Kernel.KPtr`1::get_IsNull",
+        "Nbpf.Kernel.BpfSocket::get_IsNull",
+        "Nbpf.Kernel.BpfTcpSocket::get_IsNull",
         "Nbpf.Kernel.Vmlinux::CurrentTask",
         "Nbpf.Kernel.MapValue`1::get_Value",
         "Nbpf.Kernel.ProgramArray::TailCall",
