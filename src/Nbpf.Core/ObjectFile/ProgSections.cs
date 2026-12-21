@@ -21,8 +21,8 @@ internal static class ProgSections
         ("uretprobe/", BpfProgType.Kprobe),
         ("fentry/", BpfProgType.Tracing),
         ("fentry.s/", BpfProgType.Tracing),
-        ("fexit.s/", BpfProgType.Tracing),
         ("fexit/", BpfProgType.Tracing),
+        ("fexit.s/", BpfProgType.Tracing),
         ("xdp/", BpfProgType.Xdp),
     ];
 
