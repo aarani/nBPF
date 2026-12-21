@@ -5,7 +5,7 @@ using Nbpf.Compiler.Ir;
 namespace Nbpf.Compiler.Frontend;
 
 /// <summary>What the <c>[HelperStub]</c> of a method says: the helper it calls and what fills each register.</summary>
-internal sealed record HelperStub(string Helper, IReadOnlyList<string> Registers, bool Kfunc = false);
+internal sealed record HelperStub(string Helper, IReadOnlyList<string> Registers, bool Kfunc = false, string? Node = null);
 
 /// <summary>A call of a kfunc: its name, and whether what it returns may be null and has to be checked.</summary>
 internal sealed record KfuncCall(string Name, bool Nullable);
@@ -22,7 +22,8 @@ internal static class HelperStubs
             return null;
 
         var registers = (string)attribute.FixedArguments[1].Value!;
-        return new HelperStub((string)attribute.FixedArguments[0].Value!, registers.Split(',', StringSplitOptions.RemoveEmptyEntries), attribute.TypeName == KfuncAttributeName);
+        var node = attribute.NamedArguments.FirstOrDefault(n => n.Name == "Node").Value as string;
+        return new HelperStub((string)attribute.FixedArguments[0].Value!, registers.Split(',', StringSplitOptions.RemoveEmptyEntries), attribute.TypeName == KfuncAttributeName, node);
     }
 }
 
@@ -41,6 +42,9 @@ internal sealed partial class FunctionBuilder
                 's' => Const(IrShape.I32, SizeOfReferent(method, int.Parse(register[1..]))),
                 'b' => TypedPointer(method, values[int.Parse(register[1..])], int.Parse(register[1..])),
                 'i' => TypeId(method, int.Parse(register[1..])),
+                'l' => LocalTypeId(method.GenericArguments[int.Parse(register[1..])]),
+                // The node of the object that argument is: the list or tree takes it by its link.
+                'N' => Offset(values[int.Parse(register[1..])], NodeOffset(method, method.GenericArguments[0], stub.Node!), BinOp.Add),
                 't' => Text(method, values[int.Parse(register[1..])]),
                 'n' => Const(IrShape.I32, Text(method, values[int.Parse(register[1..])]).Aux is GlobalInfo { Literal: { } bytes } ? bytes.Length : 0),
                 'v' => Listed(values[int.Parse(register[1..])..], out listed),
@@ -52,6 +56,9 @@ internal sealed partial class FunctionBuilder
         var cls = TypeClass.Classify(method.Signature.ReturnType);
         var call = Emit(stub.Kfunc ? Op.CallKfunc : Op.CallHelper, cls.Kind == ClassKind.Void ? IrShape.Void : cls.Shape, operands);
         call.Aux = stub.Kfunc ? new KfuncCall(stub.Helper, cls.IsMapValue) : "bpf_" + stub.Helper;
+        // per_cpu_ptr and kptr_xchg give either: a kernel pointer, which the compiler does not ask a null check of, or a value it does.
+        if (!stub.Kfunc && !cls.IsMapValue && stub.Helper is "per_cpu_ptr" or "this_cpu_ptr" or "kptr_xchg")
+            call.Sub = HelperResults.KernelPointer;
         // An "s" register is the size of what a ref or in parameter refers to, and that parameter's own register is the memory of that size.
         call.Buffers = stub.Registers
             .Where(register => register[0] == 's')
@@ -59,7 +66,71 @@ internal sealed partial class FunctionBuilder
             .Where(buffer => buffer.Operand >= 0)
             .Select(buffer => (buffer.Operand, (int)buffer.Size))
             .ToList();
+        // A result that is a node is given as the object it is in (C's container_of), where there is one.
+        if (stub.Node is { } kind && cls.IsMapValue)
+            return Entry.Of(ContainerOf(call, NodeOffset(method, method.GenericArguments[0], kind)));
         return cls.Kind == ClassKind.Void ? null : Entry.Of(call);
+    }
+
+    /// <summary>Where the one field of kernel type <paramref name="node"/> (a list's or a tree's link) is in <paramref name="type"/>.</summary>
+    internal int NodeOffset(MethodRef method, TypeSig type, string node)
+    {
+        var links = TypeLayouts.Of(type, out _)?.Fields.Values.Where(f => KernelNameOf(f.Type) == node).ToList() ?? [];
+        return links.Count == 1
+            ? links[0].Offset
+            : throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{type}', which '{method.Name}' links, needs exactly one field of the type for {node}; it has {links.Count}.");
+    }
+
+    private static string? KernelNameOf(TypeSig type) => type is NamedSig { Definition: { } definition }
+        ? definition.Assembly.GetType(definition.Handle).CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.KernelTypeAttribute")?.FixedArguments[0].Value as string
+        : null;
+
+    private IrInst Offset(IrInst pointer, int by, BinOp op)
+    {
+        if (by == 0)
+            return pointer;
+        var moved = Emit(Op.Binary, IrShape.Ptr, pointer, Const(IrShape.I64, by));
+        moved.Sub = (int)op;
+        return moved;
+    }
+
+    /// <summary>The object a node pointer is in, or null for a null one: the verifier allows no arithmetic on a pointer that may be null.</summary>
+    private IrInst ContainerOf(IrInst node, int offset)
+    {
+        if (offset == 0)
+            return node;
+
+        var isNull = EmitCompare(CmpOp.Eq, node, Const(IrShape.Ptr, 0));
+        var branch = Emit(Op.Branch, IrShape.Void, isNull);
+        var (none, some, done) = (NewBlock(), NewBlock(), NewBlock());
+        branch.Targets.Add(none);
+        branch.Targets.Add(some);
+        AddEdge(_cur, none);
+        AddEdge(_cur, some);
+        none.Sealed = some.Sealed = true;
+
+        _cur = none;
+        var nothing = Const(IrShape.Ptr, 0);
+        EmitJump(done);
+        _cur = some;
+        var found = Offset(node, offset, BinOp.Sub);
+        EmitJump(done);
+
+        done.Sealed = true;
+        _cur = done;
+        var either = new IrInst(Op.Phi, IrShape.Ptr) { Id = _nextInst++, Block = done, Loc = _loc };
+        either.Operands.Add(nothing);
+        either.Operands.Add(found);
+        done.Insts.Add(either);
+        return either;
+    }
+
+    /// <summary>The id the program's own BTF gives a type, which the object writer knows (<c>bpf_obj_new</c> takes it).</summary>
+    private IrInst LocalTypeId(TypeSig type)
+    {
+        var id = Emit(Op.LocalTypeId, IrShape.I32);
+        id.Aux = type;
+        return id;
     }
 
     /// <summary>
@@ -122,4 +193,16 @@ internal sealed partial class FunctionBuilder
             ? SizeOfGeneric(method, generic.Index)
             : throw Unsupported(DiagnosticCodes.UnsupportedType, $"the size of parameter {parameter} of '{method.Name}' cannot be told.");
     }
+}
+
+/// <summary>Marks a load of a kptr field (<c>Bpf.KptrRead</c>), whose pointer may be null.</summary>
+internal sealed class KptrLoad
+{
+    internal static readonly KptrLoad Instance = new();
+}
+
+/// <summary>What <c>Sub</c> of a helper call says of its result.</summary>
+internal static class HelperResults
+{
+    internal const int KernelPointer = 1;
 }

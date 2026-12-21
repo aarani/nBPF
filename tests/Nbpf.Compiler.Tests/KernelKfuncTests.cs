@@ -58,6 +58,68 @@ public class KernelKfuncTests
         Assert.Equal(1ul, works[0u].Ran);
     }
 
+    [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.8")]
+    public void Allocated_objects_are_listed_ordered_kept_and_counted()
+    {
+        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("KfuncObjects"));
+        foreach (var program in new[] { "Lists", "Tree", "References" })
+            obj.Programs[program].TestRun(new byte[64]);
+
+        var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+        Assert.Equal(7ul, seen[0u]);
+        Assert.Equal(9ul, seen[1u]);
+        Assert.Equal(3ul, seen[2u]);
+        Assert.Equal(1ul, seen[5u]);
+    }
+
+    [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.16")]
+    public void A_list_and_a_tree_are_looked_at_without_taking_anything_out()
+    {
+        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("LatestKfuncs"));
+        obj.Programs["Look"].TestRun(new byte[64]);
+
+        var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+        Assert.Equal(5ul, seen[0u]);
+        Assert.Equal(8ul, seen[1u]);
+        Assert.Equal(5ul, seen[2u]);
+        Assert.Equal(3ul, seen[3u]);
+        Assert.Equal(8ul, seen[4u]);
+    }
+
+    [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.2")]
+    public void An_object_is_kept_in_a_map_value_and_taken_back()
+    {
+        using var obj = BpfObject.Load(KernelHelperTests.NewerKernel("NewerKptr"));
+        obj.Programs["Keep"].TestRun(new byte[64]);
+
+        Assert.Equal(42ul, obj.Maps["seen"].AsTyped<uint, ulong>()[0u]);
+    }
+
+    [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.8")]
+    public void A_per_CPU_object_is_kept_and_each_CPUs_copy_reached()
+    {
+        using var obj = BpfObject.Load(KernelHelperTests.NewerKernel("NewerPerCpu"));
+        obj.Programs["Count"].TestRun(new byte[64]);
+
+        var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+        Assert.Equal(5ul, seen[0u]);
+        Assert.Equal(1ul, seen[1u]);
+    }
+
+    [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.8")]
+    public void A_task_is_kept_in_a_map_value_and_per_CPU_variables_read()
+    {
+        using var obj = BpfObject.Load(KernelHelperTests.NewerKernel("NewerKsyms"));
+        Assert.Null(obj.BtfError);
+        obj.Programs["Keep"].TestRun(new byte[64]);
+        obj.Programs["Variables"].TestRun(new byte[64]);
+
+        var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+        Assert.Equal(1ul, seen[0u]);
+        Assert.Equal(1ul, seen[1u]);
+        Assert.Equal(1ul, seen[2u]);
+    }
+
     [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.4")]
     public void A_dynptr_over_a_packet_gives_its_bytes()
     {

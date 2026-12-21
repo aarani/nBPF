@@ -151,4 +151,7 @@ public sealed class KfuncStubAttribute(string function, string registers) : Attr
 {
     public string Function { get; } = function;
     public string Registers { get; } = registers;
+
+    /// <summary>The kernel's name of the node type of a list or a tree: an "N" register points at it in the object, and a result at it is given as the object.</summary>
+    public string? Node { get; init; }
 }

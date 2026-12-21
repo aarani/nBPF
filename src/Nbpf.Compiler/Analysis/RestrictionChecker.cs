@@ -277,9 +277,9 @@ public static class RestrictionChecker
             var stem = IlNames.Stem(ins.OpCode, out var implicitValue);
             switch (stem)
             {
-                case "newobj" when Callbacks.FirstRegister(ins) is not null:
+                case "newobj" when Callbacks.Of(ins) is not null:
                     break;
-                case "ldftn" when Callbacks.FirstRegister(next) is not null:
+                case "ldftn" when Callbacks.Of(next) is not null:
                     CheckCallback(method, ins);
                     break;
                 case "newobj":
@@ -388,7 +388,12 @@ public static class RestrictionChecker
                 return;
             }
 
-            if (obj!.FindMap(field.Name) is not null)
+            if (obj!.FindKernelVariable(field.Name) is not null)
+            {
+                if (stem != "ldsfld")
+                    Report(method, ins.Offset, DiagnosticCodes.StaticState, $"kernel variable '{field.Name}' cannot be assigned or have its address taken.");
+            }
+            else if (obj.FindMap(field.Name) is not null)
             {
                 if (stem != "ldsfld")
                     Report(method, ins.Offset, DiagnosticCodes.StaticState, $"map '{field.Name}' cannot be assigned or have its address taken; call its methods.");

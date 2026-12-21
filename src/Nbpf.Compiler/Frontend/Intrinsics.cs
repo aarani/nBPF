@@ -197,6 +197,15 @@ internal sealed partial class FunctionBuilder
                 result = Entry.Of(Load(ValueOf(args[0]), MemType.U64, IrShape.I64, ReturnSlot() * 8));
                 return true;
 
+            case "Nbpf.Kernel.Bpf::KptrRead":
+            {
+                // The per-CPU object the field keeps: one load, and the verifier knows the field by its tag.
+                var kept = Load(PopLike(args[0]), MemType.U64, IrShape.Ptr, 0);
+                kept.Aux = KptrLoad.Instance;
+                result = Entry.Of(kept);
+                return true;
+            }
+
             case "Nbpf.Kernel.Vmlinux::Regs":
                 // The context is the pt_regs pointer; as a KPtr it is the same register.
                 result = Entry.Of(ValueOf(args[0]));
@@ -240,7 +249,7 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
-            case "Nbpf.Kernel.MapValue`1::get_IsNull" or "Nbpf.Kernel.KPtr`1::get_IsNull" or "Nbpf.Kernel.BpfSocket::get_IsNull" or "Nbpf.Kernel.BpfTcpSocket::get_IsNull":
+            case "Nbpf.Kernel.MapValue`1::get_IsNull" or "Nbpf.Kernel.KPtr`1::get_IsNull" or "Nbpf.Kernel.BpfSocket::get_IsNull" or "Nbpf.Kernel.BpfTcpSocket::get_IsNull" or "Nbpf.Kernel.PercpuPtr`1::get_IsNull":
                 result = Entry.Of(EmitCompare(CmpOp.Eq, ValueOf(args[0]), Const(IrShape.Ptr, 0)));
                 return true;
 

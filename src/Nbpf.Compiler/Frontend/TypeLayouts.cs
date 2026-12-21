@@ -54,8 +54,10 @@ public static class TypeLayouts
                 return new TypeLayout(8, 8, EmptyFields);
             case ModifiedSig m:
                 return Of(m.Unmodified, out reason);
-            case GenericInstSig { Generic.FullName: KernelPointer }:
+            case GenericInstSig { Generic.FullName: KernelPointer or "Nbpf.Kernel.Kptr`1" or "Nbpf.Kernel.PercpuKptr`1" }:
                 return new TypeLayout(8, 8, EmptyFields);
+            case GenericInstSig { Generic.FullName: "Nbpf.Kernel.BpfListHead`1" or "Nbpf.Kernel.BpfRbRoot`1" }:
+                return new TypeLayout(16, 8, EmptyFields);
             case NamedSig { Definition: { } definition, IsValueType: true }:
                 return Cached(definition, [], out reason);
             case GenericInstSig { Generic: { Definition: { } definition, IsValueType: true } } generic when InlineArrayLength(definition) is not null:

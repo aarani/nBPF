@@ -5,8 +5,8 @@ fixture and its oracle), M1 (the IL reader and `dump`) and M2 (the CFG, SSA IR a
 pointer-kind analysis, with the `ir` command) and M3 (the restriction checker and stack
 accounting) and M4 (the backend: instruction selection, register allocation, frame layout, with the
 `asm` command) and M5 (the object writer: ELF, BTF and BTF.ext, with the `obj` command) and M6 (loading and running the
-objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: kfuncs and a program-return range check are
-not; M8 (subprograms and tail calls), M9 (bounded loops), M11 (events and host-set constants) and M12 (verifier refusals
+objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: a program-return range check is
+not (kfuncs are done); M8 (subprograms and tail calls), M9 (bounded loops), M11 (events and host-set constants) and M12 (verifier refusals
 at the C# line) are done on 5.15, 6.8 and 6.18 (the first 5.15 run found three differences, see "What the 5.15 run settled"); M10 (CO-RE)
 (CO-RE and the generated kernel types) is done; M13 (MSBuild integration) is done on the host and on 6.8 and 6.18, its verify step not yet
 run on 5.15; M14 (hardening) is not started. Programs can be written for XDP, TC, tracepoints, kprobes, fentry and fexit, with typed maps, flags, generated kernel types,
@@ -344,7 +344,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M4** | Backend core: instruction selection, SSA destruction, linear-scan allocation with spills, call-site argument sequencing, frame layout and zero-init | Output matches the oracle's behavior on straight-line fixtures. **Done**; see "What M4 settled" |
 | **M5** | Object output: ELF writer, BTF writer, BTF.ext (`func_info`, `line_info`), map and global-data relocations, section naming | Round-trips through the phase 1 reader; matches clang's structure. **Done**; see "What M5 settled" |
 | **M6** | Load and attach on 6.8 and the new 5.15 CI kernel; differential `PROG_TEST_RUN` against oracles | Counter and a few more programs pass on both. **Done**; see "What M6 settled" |
-| **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed. **Mostly done**: helpers, versions, program types on 5.15, 6.8 and 6.18, the diagnostics and `--target-kernel`; not done: kfuncs, a program return-range check. See "What M7 settled" |
+| **M7** | Helper and kfunc tables generated from kernel BTF and `bpf_helper_defs.h` (min version, allowed program types), return-range checks | Misusing a helper is a compile error naming the kernel version needed. **Mostly done**: helpers, versions, program types on 5.15, 6.8 and 6.18, the diagnostics and `--target-kernel`; not done: a program return-range check (kfuncs: "Kernel functions", below). See "What M7 settled" |
 | **M8** | Subprograms and tail calls | A multi-function program verifies on both kernels. **Done on 5.15, 6.8 and 6.18**. See "What M8 settled" |
 | **M9** | Bounded loops: natural-loop detection, canonical-shape emission, bound analysis (native loops are available at the 5.15 floor, so no unrolling needed) | A counted loop passes on both kernels; an unbounded loop is a compile error. **Done on 5.15, 6.8 and 6.18**; canonical emission (a constant exit on a loop bounded by a range) turned out to be needed for 5.15. See "What M9 settled" |
 | **M10** | CO-RE: relocation records and access strings on the generated kernel types (P3, DESIGN phase 5), bitfields | The same binary passes against 5.15 and 6.8 BTF using the existing resolver. **Done**: one compiled object, built once, reads the same `task_struct` fields correctly on 5.15, 6.1, 6.6, 6.12, 6.18 and 7.0 (each kernel's own BTF, through the loader's resolver), and its relocations resolve to what clang's twin gets; the field kinds the generator emits are listed in §14. Not done: BTF-pointer direct loads (fentry) and context field reads |
@@ -749,6 +749,25 @@ opaque value types. It fails on a function it can neither generate nor list with
 A call is a `call` with `BPF_PSEUDO_KFUNC_CALL` relocated against an undefined symbol; the object's BTF declares the function `extern` with the pinned
 prototype, in `.ksyms`, which is what libbpf and nBPF's loader resolve by name against the running kernel. The verifier enforces the rest: trusted arguments,
 references released, the program types and the release that have the function.
+
+**Allocated objects** (6.2 and later). The C# types carry what C says with annotations, and the compiler writes it in BTF:
+
+| C# | C | In the object |
+|---|---|---|
+| `Kfuncs.BpfObjNew<T>()` | `bpf_obj_new(T)` | `T`'s id in the program's own BTF (a `TYPE_ID_LOCAL` relocation) |
+| `BpfListHead<T>`, `BpfRbRoot<T>` in a map value | `__contains(T, node)` | `bpf_list_head` / `bpf_rb_root`, and a decl tag on the member naming `T` and its one node field |
+| `Kptr<T>`, `PercpuKptr<T>` | `__kptr`, `__percpu_kptr` | a pointer with a `kptr` or `percpu_kptr` type tag |
+| `Bpf.KptrXchg`, `KptrTake`, `KptrTakeKernel`, `KptrRead` | `bpf_kptr_xchg`, a load of the field | `KptrTakeKernel` and `KptrXchg` of a `KPtr<T>` are for referenced kernel objects, a task for one |
+| `PercpuPtr<T>`, `Bpf.ThisCpuPtr`, `PerCpuPtr` | `bpf_percpu_obj_new`, `bpf_this_cpu_ptr` | only an object a map value keeps can be reached |
+
+Lists and trees link objects by a `BpfListNode` or `BpfRbNode` field, and the kernel takes and gives pointers to that field. The stubs take and give the whole
+object: the compiler adds the field's offset going in, and subtracts it from a result it has checked for null (C's `container_of`). The same goes for the
+comparison `BpfRbtreeAdd` calls (`RbLess<T>`), which is written over two objects. The spin lock that guards a list or a tree is in the same map value.
+
+**Kernel variables.** A per-CPU variable of the running kernel is a static field of the object, `[Ksym] static PercpuPtr<Vmlinux.Rq> runqueues;`, named as
+the variable is (C's `extern ... __ksym`). Its address is an `ld_imm64` against an undefined symbol, and the object's BTF declares the variable `extern` in
+`.ksyms`; the loader finds it in the running kernel. `Bpf.ThisCpuPtr` and `PerCpuPtr` reach an integer one, `ThisCpuStruct` and `PerCpuStruct` a
+structure. Kernel variables that are not per CPU, and `__kconfig` values, have no C# declaration yet.
 
 ### What M8 settled
 

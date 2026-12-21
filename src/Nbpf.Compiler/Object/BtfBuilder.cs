@@ -20,7 +20,7 @@ internal sealed class BtfBuilder
     private const ushort Magic = 0xEB9F;
 
     private const int KindInt = 1, KindPtr = 2, KindArray = 3, KindStruct = 4, KindUnion = 5, KindEnum = 6, KindConst = 10,
-        KindFunc = 12, KindFuncProto = 13, KindVar = 14, KindDatasec = 15, KindDeclTag = 17;
+        KindFunc = 12, KindFuncProto = 13, KindVar = 14, KindDatasec = 15, KindDeclTag = 17, KindTypeTag = 18;
 
     private readonly List<uint> _types = [];
     private readonly Dictionary<string, uint> _strings = new() { [""] = 0 };
@@ -158,6 +158,9 @@ internal sealed class BtfBuilder
     internal int Var(string name, int type, bool global) =>
         Add(String(name), KindVar, 0, (uint)type, tail: global ? 1u : 0u);
 
+    /// <summary>A variable the object only declares (<c>extern</c>, linkage 2).</summary>
+    internal int ExternVar(string name, int type) => Add(String(name), KindVar, 0, (uint)type, tail: 2u);
+
     /// <summary>A data section: its variables, with the section's size.</summary>
     internal int Datasec(string name, int sizeBytes, IReadOnlyList<BtfSectionVar> variables)
     {
@@ -176,6 +179,12 @@ internal sealed class BtfBuilder
     /// A tag on a type (<c>BTF_KIND_DECL_TAG</c>, which is what clang's <c>btf_decl_tag("text")</c> writes): text that says something about the type itself and not about one of its members. libbpf
     /// and the kernel from 5.16 read it; libbpf takes it out for an older kernel, and readers that do not know it skip it.
     /// </summary>
+    /// <summary>A type with a tag, which a pointer to it then carries (<c>__kptr</c>).</summary>
+    internal int TypeTag(string text, int target) => Add(String(text), KindTypeTag, 0, (uint)target);
+
+    /// <summary>A tag on member <paramref name="component"/> of a structure (<c>__contains</c> on a list head or tree root).</summary>
+    internal int DeclTag(string text, int target, int component) => Add(String(text), KindDeclTag, 0, (uint)target, tail: (uint)component);
+
     internal int DeclTag(string text, int target) =>
         Add(String(text), KindDeclTag, 0, (uint)target, tail: uint.MaxValue); // component_idx -1: the type itself
 

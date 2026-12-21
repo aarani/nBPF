@@ -273,6 +273,7 @@ var byHand = new Dictionary<string, string>
     ["map_push_elem"] = "QueueMap and StackMap", ["map_pop_elem"] = "QueueMap and StackMap", ["map_peek_elem"] = "QueueMap and StackMap",
     ["ringbuf_output"] = "RingBuffer", ["ringbuf_reserve"] = "RingBuffer", ["ringbuf_submit"] = "RingBuffer", ["ringbuf_discard"] = "RingBuffer",
     ["tail_call"] = "ProgramArray.TailCall",
+    ["kptr_xchg"] = "Bpf.KptrXchg", ["per_cpu_ptr"] = "Bpf.PerCpuPtr", ["this_cpu_ptr"] = "Bpf.ThisCpuPtr",
     ["timer_init"] = "the maps' InitTimer", ["timer_set_callback"] = "the maps' SetTimerCallback",
     ["snprintf_btf"] = "Vmlinux.SnprintfBtf",
     ["loop"] = "Bpf.Loop", ["for_each_map_elem"] = "the maps' ForEach", ["find_vma"] = "Vmlinux.FindVma",
@@ -280,7 +281,7 @@ var byHand = new Dictionary<string, string>
     ["map_lookup_percpu_elem"] = "the per-CPU maps' LookupOnCpu", ["ringbuf_query"] = "RingBuffer.Query",
 };
 
-// The issue each of these waits for: #43 program types, #46 externs and kfuncs, #47 map types.
+// The issue each of these waits for: #43 program types, #47 map types.
 var waiting = new Dictionary<int, string[]>
 {
     [43] =
@@ -290,7 +291,7 @@ var waiting = new Dictionary<int, string[]>
         "rc_repeat", "rc_keydown", "rc_pointer_rel", "lwt_push_encap", "lwt_seg6_store_bytes", "lwt_seg6_action", "seq_printf", "seq_write", "seq_printf_btf", "sys_bpf",
         "btf_find_by_name_kind", "kallsyms_lookup_name", "bprm_opts_set", "ima_inode_hash", "ima_file_hash", "tcp_send_ack",
     ],
-    [46] = ["per_cpu_ptr", "this_cpu_ptr", "kptr_xchg"],
+
     [47] =
     [
         "perf_event_read", "perf_event_output", "skb_output", "xdp_output", "perf_event_read_value", "get_stackid", "redirect_map", "sk_redirect_map", "sock_map_update",

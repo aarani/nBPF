@@ -8,6 +8,9 @@ namespace Nbpf.Kernel;
 public sealed class BpfCallbackAttribute(int firstRegister) : Attribute
 {
     public int FirstRegister { get; } = firstRegister;
+
+    /// <summary>The kernel's name of the node type (<c>bpf_rb_node</c>) the parameters point at inside their objects: each is given the object.</summary>
+    public string? Node { get; init; }
 }
 
 /// <summary>
@@ -29,3 +32,7 @@ public delegate long MapElementCallback<TKey, TValue, TContext>(ref TKey key, re
 public delegate long TimerCallback<TKey, TValue>(ref TKey key, ref TValue value)
     where TKey : unmanaged
     where TValue : unmanaged;
+
+/// <summary>Whether object <paramref name="a"/> goes before <paramref name="b"/> in a tree (<c>bpf_rbtree_add</c>). Give a static method by name.</summary>
+[BpfCallback(0, Node = "bpf_rb_node")]
+public delegate bool RbLess<T>(ref T a, ref T b) where T : unmanaged;

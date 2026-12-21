@@ -138,6 +138,11 @@ public static class ObjectWriter
         ElfSym Kfunc(string name) =>
             kfuncs.TryGetValue(name, out var symbol) ? symbol : kfuncs[name] = elf.AddSymbol(new ElfSym(name, ElfSymbolKind.NoType, global: true, 0, 0, 0));
 
+        // So is a kernel variable ([Ksym]).
+        var ksyms = new SortedDictionary<string, (KernelVariable Variable, ElfSym Symbol)>(StringComparer.Ordinal);
+        ElfSym Ksym(KernelVariable variable) =>
+            (ksyms.TryGetValue(variable.Name, out var known) ? known : ksyms[variable.Name] = (variable, elf.AddSymbol(new ElfSym(variable.Name, ElfSymbolKind.NoType, global: true, 0, 0, 0)))).Symbol;
+
         // ---- relocations
         foreach (var (section, functions) in codeSections)
         {
@@ -153,6 +158,7 @@ public static class ObjectWriter
                         IrFunction callee when functionSymbols.TryGetValue(callee, out var s) && relocation.Kind == RelocKind.Function => (Address(section, baseOffset + (ulong)relocation.Index * 8, s), ElfBuilder.RBpf6464),
                         IrFunction callee when functionSymbols.TryGetValue(callee, out var s) => (s, ElfBuilder.RBpf6432),
                         string name when relocation.Kind == RelocKind.Kfunc => (Kfunc(name), ElfBuilder.RBpf6432),
+                        KernelVariable variable => (Ksym(variable), ElfBuilder.RBpf6464),
                         _ => (null, 0u),
                     };
                     if (symbol is null)
@@ -174,7 +180,7 @@ public static class ObjectWriter
             DescribeGlobals(btf, types, placedGlobals);
             var kernelStructs = DescribeKernelStructs(btf, codeSections);
             DescribeFunctions(btf, ext, types, codeSections, sources, kernelStructs);
-            DescribeKfuncs(btf, kfuncs.Keys);
+            DescribeExterns(btf, types, kfuncs.Keys, ksyms.Values.Select(k => k.Variable));
         }
         catch (NotSupportedException e)
         {
@@ -357,8 +363,11 @@ public static class ObjectWriter
         _ => btf.Int("unsigned long long", 8, false),
     };
 
-    /// <summary>The kernel functions the object calls: each an extern function with the pinned kernel's prototype, listed in <c>.ksyms</c> as libbpf expects.</summary>
-    private static void DescribeKfuncs(BtfBuilder btf, IEnumerable<string> names)
+    /// <summary>
+    /// The kernel functions the object calls, each an extern function with the pinned kernel's prototype, and the kernel variables it uses, each an extern
+    /// variable of the declared type: all listed in <c>.ksyms</c> as libbpf expects.
+    /// </summary>
+    private static void DescribeExterns(BtfBuilder btf, BtfTypes declared, IEnumerable<string> names, IEnumerable<KernelVariable> variables)
     {
         var types = new Dictionary<IBtfType, int>(ReferenceEqualityComparer.Instance);
         int Convert(IBtfType? type)
@@ -389,6 +398,8 @@ public static class ObjectWriter
             var parameters = proto.Params.Select(a => (a.Name, Convert(a.Type))).ToList();
             return new BtfSectionVar(btf.ExternFunc(name, btf.FuncProto(Convert(proto.ReturnType), parameters)), 0, 0);
         }).ToList();
+        functions.AddRange(variables.Select(v => new BtfSectionVar(
+            btf.ExternVar(v.Name, declared.Extern(v.Type)), 0, TypeLayouts.Of(v.Type, out _)?.Size ?? 0)));
         if (functions.Count > 0)
             btf.Datasec(".ksyms", 0, functions);
     }
@@ -408,6 +419,14 @@ public static class ObjectWriter
             {
                 foreach (var relocation in function.Relocations.Where(r => r.Kind.IsCore()))
                 {
+                    if (relocation.Target is TypeSig local) // the id of one of the program's own types, in the instruction
+                    {
+                        var localId = types.For(local);
+                        BinaryPrimitives.WriteInt32LittleEndian(section.Data.AsSpan((int)offset + relocation.Index * 8 + 4), localId);
+                        coreInfo.Add((offset + (uint)relocation.Index * 8, localId, "0", relocation.Kind.CoreKind()));
+                        continue;
+                    }
+
                     if (relocation.Target is string named) // a type's id: the type itself, with no member
                     {
                         coreInfo.Add((offset + (uint)relocation.Index * 8, kernelStructs[named].TypeId, "0", relocation.Kind.CoreKind()));

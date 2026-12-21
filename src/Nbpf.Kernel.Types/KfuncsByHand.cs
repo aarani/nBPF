@@ -45,4 +45,78 @@ public static partial class Kfuncs
     /// <inheritdoc cref="BpfStreamVprintk(int, string)"/>
     [KfuncStub("bpf_stream_vprintk", "0,t1,v2,z")]
     public static int BpfStreamVprintk(int streamId, string format, long a, long b, long c) => throw KernelOnly.Exception();
+
+    // ---- allocated objects (the verifier tracks each: it has to be dropped, or put in a list, a tree or a kptr)
+
+    /// <summary>A new object of <typeparamref name="T"/>, or null when there is no memory (<c>bpf_obj_new</c>, Linux 6.2). Its fields start at zero.</summary>
+    [KfuncStub("bpf_obj_new_impl", "l0,#0")]
+    public static MapValue<T> BpfObjNew<T>() where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Frees an object the program owns (<c>bpf_obj_drop</c>).</summary>
+    [KfuncStub("bpf_obj_drop_impl", "0,#0")]
+    public static void BpfObjDrop<T>(MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>A new per-CPU object of <typeparamref name="T"/>, or null (<c>bpf_percpu_obj_new</c>, Linux 6.6).</summary>
+    [KfuncStub("bpf_percpu_obj_new_impl", "l0,#0")]
+    public static PercpuPtr<T> BpfPercpuObjNew<T>() where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Frees a per-CPU object (<c>bpf_percpu_obj_drop</c>).</summary>
+    [KfuncStub("bpf_percpu_obj_drop_impl", "0,#0")]
+    public static void BpfPercpuObjDrop<T>(PercpuPtr<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>One more reference to an object with a <see cref="BpfRefcount"/> field (<c>bpf_refcount_acquire</c>, Linux 6.4).</summary>
+    [KfuncStub("bpf_refcount_acquire_impl", "0,#0")]
+    public static MapValue<T> BpfRefcountAcquire<T>(MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+
+    // ---- linked lists (hold the spin lock of the value the head is in)
+
+    /// <summary>Puts an object at the front of the list, which takes it (<c>bpf_list_push_front</c>, Linux 6.2). 0, or an error when it is in one already.</summary>
+    [KfuncStub("bpf_list_push_front_impl", "0,N1,#0,#0", Node = "bpf_list_node")]
+    public static int BpfListPushFront<T>(ref BpfListHead<T> head, MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Puts an object at the back of the list, which takes it (<c>bpf_list_push_back</c>).</summary>
+    [KfuncStub("bpf_list_push_back_impl", "0,N1,#0,#0", Node = "bpf_list_node")]
+    public static int BpfListPushBack<T>(ref BpfListHead<T> head, MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Takes the first object out of the list, which the program then owns; null when the list is empty (<c>bpf_list_pop_front</c>).</summary>
+    [KfuncStub("bpf_list_pop_front", "0", Node = "bpf_list_node")]
+    public static MapValue<T> BpfListPopFront<T>(ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Takes the last object out of the list; null when it is empty (<c>bpf_list_pop_back</c>).</summary>
+    [KfuncStub("bpf_list_pop_back", "0", Node = "bpf_list_node")]
+    public static MapValue<T> BpfListPopBack<T>(ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The first object of the list, to read while the lock is held; it stays in the list (<c>bpf_list_front</c>, Linux 6.16).</summary>
+    [KfuncStub("bpf_list_front", "0", Node = "bpf_list_node")]
+    public static MapValue<T> BpfListFront<T>(ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The last object of the list, which stays in it (<c>bpf_list_back</c>, Linux 6.16).</summary>
+    [KfuncStub("bpf_list_back", "0", Node = "bpf_list_node")]
+    public static MapValue<T> BpfListBack<T>(ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
+
+    // ---- red-black trees (hold the spin lock of the value the root is in)
+
+    /// <summary>Puts an object in the tree, which takes it, ordered by <paramref name="less"/> (<c>bpf_rbtree_add</c>, Linux 6.3).</summary>
+    [KfuncStub("bpf_rbtree_add_impl", "0,N1,2,#0,#0", Node = "bpf_rb_node")]
+    public static int BpfRbtreeAdd<T>(ref BpfRbRoot<T> root, MapValue<T> obj, RbLess<T> less) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The least object in the tree, which stays in it; null when the tree is empty (<c>bpf_rbtree_first</c>).</summary>
+    [KfuncStub("bpf_rbtree_first", "0", Node = "bpf_rb_node")]
+    public static MapValue<T> BpfRbtreeFirst<T>(ref BpfRbRoot<T> root) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The object at the root of the tree (<c>bpf_rbtree_root</c>, Linux 6.16).</summary>
+    [KfuncStub("bpf_rbtree_root", "0", Node = "bpf_rb_node")]
+    public static MapValue<T> BpfRbtreeRoot<T>(ref BpfRbRoot<T> root) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The object below <paramref name="obj"/> on the left (<c>bpf_rbtree_left</c>, Linux 6.16).</summary>
+    [KfuncStub("bpf_rbtree_left", "0,N1", Node = "bpf_rb_node")]
+    public static MapValue<T> BpfRbtreeLeft<T>(ref BpfRbRoot<T> root, MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The object below <paramref name="obj"/> on the right (<c>bpf_rbtree_right</c>, Linux 6.16).</summary>
+    [KfuncStub("bpf_rbtree_right", "0,N1", Node = "bpf_rb_node")]
+    public static MapValue<T> BpfRbtreeRight<T>(ref BpfRbRoot<T> root, MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Takes <paramref name="obj"/> out of the tree, which the program then owns; null when it is not in it (<c>bpf_rbtree_remove</c>).</summary>
+    [KfuncStub("bpf_rbtree_remove", "0,N1", Node = "bpf_rb_node")]
+    public static MapValue<T> BpfRbtreeRemove<T>(ref BpfRbRoot<T> root, MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
 }

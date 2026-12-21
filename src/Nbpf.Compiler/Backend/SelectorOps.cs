@@ -48,6 +48,14 @@ internal sealed partial class Selector
             case Op.GlobalAddr:
                 Add(new MInst { Kind = MKind.Insn, Opcode = Isa.LdImm64, Dst = Reg(inst), RelocKind = RelocKind.GlobalData, RelocTarget = inst.Aux });
                 break;
+            case Op.KsymAddr:
+                Add(new MInst { Kind = MKind.Insn, Opcode = Isa.LdImm64, Dst = Reg(inst), RelocKind = RelocKind.Ksym, RelocTarget = inst.Aux });
+                break;
+            case Op.LocalTypeId:
+                var localId = Emit(Isa.Alu64(Isa.MOV, Isa.K), Reg(inst), imm: 0); // the object writer puts the id in
+                localId.RelocKind = RelocKind.CoreTypeIdLocal;
+                localId.RelocTarget = inst.Aux;
+                break;
             case Op.KernelTypeId:
                 var typeId = Emit(Isa.Alu64(Isa.MOV, Isa.K), Reg(inst), imm: 0);
                 typeId.RelocKind = RelocKind.CoreTypeId;
