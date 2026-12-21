@@ -85,6 +85,9 @@ public sealed class BpfObject : IDisposable
     public static BpfObject Load(Type program, BpfLoadOptions? options = null) =>
         Load(EmbeddedObjects.Read(program, Assembly.GetCallingAssembly()), options);
 
+    /// <summary>BPF_F_SLEEPABLE: the program may sleep, so that it may read user memory that is not resident.</summary>
+    private const uint SleepableFlag = 1u << 4;
+
     public static BpfObject Load(byte[] objectFile, BpfLoadOptions? options = null)
     {
         var elf = ElfReader.Read(objectFile);
@@ -146,7 +149,8 @@ public sealed class BpfObject : IDisposable
                 try
                 {
                     handle = BpfSyscall.LoadProgram(
-                        linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId, programBtf);
+                        linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId, programBtf,
+                        tracing is { Sleepable: true } ? SleepableFlag : 0);
                 }
                 catch (BpfVerifierException refused)
                 {

@@ -105,6 +105,9 @@ public sealed class KretprobeAttribute(string function) : Attribute
 public sealed class FentryAttribute(string function) : Attribute
 {
     public string Function { get; } = function;
+
+    /// <summary>The program may sleep (<c>fentry.s</c>, Linux 5.10): it may then call <c>Bpf.CopyFromUser</c>. The kernel allows it on system calls and a few other functions.</summary>
+    public bool Sleepable { get; init; }
 }
 
 /// <summary>
@@ -124,6 +127,9 @@ public sealed class UncheckedAttribute : Attribute;
 public sealed class FexitAttribute(string function) : Attribute
 {
     public string Function { get; } = function;
+
+    /// <summary>The program may sleep (<c>fentry.s</c>, Linux 5.10): it may then call <c>Bpf.CopyFromUser</c>. The kernel allows it on system calls and a few other functions.</summary>
+    public bool Sleepable { get; init; }
 }
 
 /// <summary>

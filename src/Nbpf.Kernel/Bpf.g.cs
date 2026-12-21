@@ -259,6 +259,10 @@ public static partial class Bpf
     /// <summary><c>bpf_csum_level</c> (helper 135), added in Linux 5.8. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_csum_level/">bpf_csum_level on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long CsumLevel(SkBuffContext skb, CsumLevel level) => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_copy_from_user</c> (helper 148), added in Linux 5.10. The size of <paramref name="dst"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_copy_from_user/">bpf_copy_from_user on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("copy_from_user", "0,s0,1")]
+    public static long CopyFromUser<T>(ref T dst, ulong userPtr) where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_skb_cgroup_classid</c> (helper 151), added in Linux 5.10. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skb_cgroup_classid/">bpf_skb_cgroup_classid on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static ulong SkbCgroupClassid(SkBuffContext skb) => throw KernelOnly.Exception();
 

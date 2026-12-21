@@ -15,7 +15,7 @@ public enum TracingAttachType
 
 /// <summary>The kernel function a tracing program was loaded for, and where on it.
 /// Unlike other program types, this is fixed when the program is loaded.</summary>
-public sealed record TracingTarget(TracingAttachType AttachType, string Function);
+public sealed record TracingTarget(TracingAttachType AttachType, string Function, bool Sleepable = false);
 
 /// <summary>
 /// An fentry/fexit program attached to the kernel function it was loaded for.
@@ -86,6 +86,11 @@ public sealed class TracingAttachment : IDisposable
     {
         TracingAttachType type;
         string function;
+        // "fentry.s/" and "fexit.s/" name a program that may sleep.
+        var sleepable = sectionName.StartsWith("fentry.s/", StringComparison.Ordinal) || sectionName.StartsWith("fexit.s/", StringComparison.Ordinal);
+        if (sleepable)
+            sectionName = sectionName.Remove(sectionName.IndexOf('.'), 2);
+
         if (sectionName.StartsWith("fentry/", StringComparison.Ordinal))
             (type, function) = (TracingAttachType.Fentry, sectionName["fentry/".Length..]);
         else if (sectionName.StartsWith("fexit/", StringComparison.Ordinal))
@@ -97,7 +102,7 @@ public sealed class TracingAttachment : IDisposable
             throw new InvalidOperationException(
                 $"Section '{sectionName}' names no kernel function; expected " +
                 "'fentry/<function>' or 'fexit/<function>'.");
-        return new TracingTarget(type, function);
+        return new TracingTarget(type, function, sleepable);
     }
 
     /// <summary>

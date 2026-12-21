@@ -244,7 +244,7 @@ var byHand = new Dictionary<string, string>
 var pending = new HashSet<string>
 {
     "snprintf_btf", 
-    "copy_from_user", "copy_from_user_task",
+
 };
 
 // The issue each of these waits for: #42 the program's BTF in the kernel, #43 program types, #46 externs, #47 map types.

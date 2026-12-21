@@ -267,6 +267,7 @@ public static class ObjectModelReader
         foreach (var attribute in method.CustomAttributes)
         {
             string Text(int i) => attribute.FixedArguments[i].Value as string ?? "";
+            string Sleeps() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "Sleepable").Value is true ? ".s" : "";
             switch (attribute.TypeName)
             {
                 case "Nbpf.Kernel.XdpAttribute":
@@ -280,9 +281,9 @@ public static class ObjectModelReader
                 case "Nbpf.Kernel.KretprobeAttribute":
                     return new ProgramInfo(method, ProgramKind.Kprobe, $"kretprobe/{Text(0)}");
                 case "Nbpf.Kernel.FentryAttribute":
-                    return new ProgramInfo(method, ProgramKind.Fentry, $"fentry/{Text(0)}");
+                    return new ProgramInfo(method, ProgramKind.Fentry, $"fentry{Sleeps()}/{Text(0)}");
                 case "Nbpf.Kernel.FexitAttribute":
-                    return new ProgramInfo(method, ProgramKind.Fexit, $"fexit/{Text(0)}");
+                    return new ProgramInfo(method, ProgramKind.Fexit, $"fexit{Sleeps()}/{Text(0)}");
             }
         }
 

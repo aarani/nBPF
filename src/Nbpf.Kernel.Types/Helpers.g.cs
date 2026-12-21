@@ -50,6 +50,10 @@ public static partial class Vmlinux
     [HelperStub("skc_to_unix_sock", "0")]
     public static KPtr<Vmlinux.UnixSock> SkcToUnixSock<TSock>(KPtr<TSock> sk) where TSock : struct => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_copy_from_user_task</c> (helper 191), added in Linux 5.18. The size of <paramref name="dst"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_copy_from_user_task/">bpf_copy_from_user_task on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("copy_from_user_task", "0,s0,1,2,3")]
+    public static long CopyFromUserTask<T>(ref T dst, ulong userPtr, KPtr<Vmlinux.TaskStruct> tsk, ulong flags) where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_skc_to_mptcp_sock</c> (helper 196), added in Linux 5.19. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skc_to_mptcp_sock/">bpf_skc_to_mptcp_sock on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("skc_to_mptcp_sock", "0")]
     public static KPtr<Vmlinux.MptcpSock> SkcToMptcpSock<TSock>(KPtr<TSock> sk) where TSock : struct => throw KernelOnly.Exception();

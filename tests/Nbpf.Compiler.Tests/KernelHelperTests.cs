@@ -95,6 +95,45 @@ public class KernelHelperTests
         Assert.Equal(1ul, seen[2u]);
     }
 
+    [DllImport("libc", EntryPoint = "getpgid")]
+    private static extern int GetProcessGroup(int process);
+
+    [KernelFact(ProgType = BpfProgType.Tracing, MinKernel = "5.10")]
+    public void A_sleepable_program_copies_from_user_memory()
+    {
+        var memory = Marshal.AllocHGlobal(8);
+        try
+        {
+            Marshal.WriteInt64(memory, 0x0123456789ABCDEF);
+            var fixture = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "SleepableArm64" : "SleepableX64";
+            BpfObject loaded;
+            try
+            {
+                loaded = BpfObject.Load(
+                    ObjectWriterTests.WriteObject(fixture),
+                    new BpfLoadOptions { Constants = new Dictionary<string, long> { ["Process"] = Environment.ProcessId, ["Address"] = memory } });
+            }
+            catch (BpfVerifierException refused) when (refused.Message.Contains("is not sleepable", StringComparison.Ordinal))
+            {
+                // A kernel without function error injection lets no fentry program sleep. It says so only to a program that asks to, which is what is checked here.
+                return;
+            }
+
+            using var obj = loaded;
+            var program = obj.Programs["OnGetpgid"];
+            Assert.Equal($"fentry.s/__{(fixture == "SleepableArm64" ? "arm64" : "x64")}_sys_getpgid", program.SectionName);
+            using var link = program.AttachTracing();
+
+            Assert.True(GetProcessGroup(0) > 0);
+
+            Assert.Equal(0x0123456789ABCDEFul, obj.Maps["seen"].AsTyped<uint, ulong>()[0u]);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memory);
+        }
+    }
+
     private static byte[] NewerKernel()
     {
         var diagnostics = new DiagnosticBag();
