@@ -236,16 +236,16 @@ var byHand = new Dictionary<string, string>
     ["map_push_elem"] = "QueueMap and StackMap", ["map_pop_elem"] = "QueueMap and StackMap", ["map_peek_elem"] = "QueueMap and StackMap",
     ["ringbuf_output"] = "RingBuffer", ["ringbuf_reserve"] = "RingBuffer", ["ringbuf_submit"] = "RingBuffer", ["ringbuf_discard"] = "RingBuffer",
     ["tail_call"] = "ProgramArray.TailCall",
+    ["timer_init"] = "the maps' InitTimer", ["timer_set_callback"] = "the maps' SetTimerCallback",
     ["snprintf_btf"] = "Vmlinux.SnprintfBtf",
     ["loop"] = "Bpf.Loop", ["for_each_map_elem"] = "the maps' ForEach", ["find_vma"] = "Vmlinux.FindVma",
     ["trace_printk"] = "Bpf.TracePrintk", ["trace_vprintk"] = "Bpf.TracePrintk", ["snprintf"] = "Bpf.Snprintf", ["strncmp"] = "Bpf.Strncmp",
     ["map_lookup_percpu_elem"] = "the per-CPU maps' LookupOnCpu", ["ringbuf_query"] = "RingBuffer.Query",
 };
 
-// The issue each of these waits for: #42 the program's BTF in the kernel, #43 program types, #46 externs, #47 map types.
+// The issue each of these waits for: #43 program types, #46 externs and kfuncs, #47 map types.
 var waiting = new Dictionary<int, string[]>
 {
-    [42] = ["spin_lock", "spin_unlock", "timer_init", "timer_set_callback", "timer_start", "timer_cancel", "kptr_xchg"],
     [43] =
     [
         "msg_apply_bytes", "msg_cork_bytes", "msg_pull_data", "msg_push_data", "msg_pop_data", "load_hdr_opt", "store_hdr_opt", "reserve_hdr_opt", "sock_ops_cb_flags_set", "bind",
@@ -253,7 +253,7 @@ var waiting = new Dictionary<int, string[]>
         "rc_repeat", "rc_keydown", "rc_pointer_rel", "lwt_push_encap", "lwt_seg6_store_bytes", "lwt_seg6_action", "seq_printf", "seq_write", "seq_printf_btf", "sys_bpf",
         "btf_find_by_name_kind", "kallsyms_lookup_name", "bprm_opts_set", "ima_inode_hash", "ima_file_hash", "tcp_send_ack",
     ],
-    [46] = ["per_cpu_ptr", "this_cpu_ptr"],
+    [46] = ["per_cpu_ptr", "this_cpu_ptr", "kptr_xchg"],
     [47] =
     [
         "perf_event_read", "perf_event_output", "skb_output", "xdp_output", "perf_event_read_value", "get_stackid", "redirect_map", "sk_redirect_map", "sock_map_update",
@@ -282,6 +282,7 @@ var roles = new Dictionary<string, string[]>
     ["dynptr_read"] = ["buf", "size", "dynptr", "", ""],
     ["dynptr_write"] = ["dynptr", "", "in", "size", ""],
     ["dynptr_data"] = ["dynptr", "", "result-size"],
+    ["spin_lock"] = ["lock"], ["spin_unlock"] = ["lock"], ["timer_start"] = ["timer", "", ""], ["timer_cancel"] = ["timer"],
     ["sk_lookup_tcp"] = ["", "in", "size", "", ""], ["sk_lookup_udp"] = ["", "in", "size", "", ""], ["skc_lookup_tcp"] = ["", "in", "size", "", ""],
     ["sk_release"] = ["socket"], ["sk_fullsock"] = ["socket"], ["tcp_sock"] = ["socket"], ["get_listener_sock"] = ["socket"], ["sk_assign"] = ["", "socket", ""],
     ["tcp_check_syncookie"] = ["socket", "in", "size", "in", "size"], ["tcp_gen_syncookie"] = ["socket", "in", "size", "in", "size"],
@@ -390,6 +391,10 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
                 break;
             case "outref":
                 declarations.Add($"ref {scalars[type]} {name}");
+                registers.Add(index.ToString());
+                break;
+            case "lock" or "timer":
+                declarations.Add($"ref {(role == "lock" ? "BpfSpinLock" : "BpfTimer")} {name}");
                 registers.Add(index.ToString());
                 break;
             case "socket":

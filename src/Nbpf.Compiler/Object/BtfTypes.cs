@@ -59,7 +59,11 @@ internal sealed class BtfTypes(BtfBuilder btf)
             .OrderBy(f => f.Value.Offset)
             .Select(f => new BtfMemberSpec(f.Key, For(f.Value.Type), f.Value.Offset * 8))
             .ToList();
-        var simple = type.DisplayName[(type.DisplayName.LastIndexOfAny(['.', '+']) + 1)..];
+        // A type the kernel knows by name (bpf_spin_lock, bpf_timer) is written under it: the verifier finds it in a map value by that name.
+        var simple = type.Definition is { } definition
+            && definition.Assembly.GetType(definition.Handle).CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.KernelTypeAttribute")?.FixedArguments[0].Value is string kernelName
+            ? kernelName
+            : type.DisplayName[(type.DisplayName.LastIndexOfAny(['.', '+']) + 1)..];
         return _structs[type.FullName] = btf.Struct(simple, layout.Size, members);
     }
 

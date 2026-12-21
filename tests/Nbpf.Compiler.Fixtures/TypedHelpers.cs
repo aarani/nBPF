@@ -174,3 +174,46 @@ public static partial class TypedSockets
             entry.Value = value;
     }
 }
+
+/// <summary>A map value with a lock and a timer in it.</summary>
+public struct TimerState
+{
+    public BpfSpinLock Lock;
+    public BpfTimer Timer;
+    public ulong Runs;
+    public ulong Fired;
+}
+
+/// <summary>A value changed under its spin lock, and a timer set up in it, whose callback counts that it ran.</summary>
+[BpfObject(License = "GPL")]
+public static partial class TypedTimers
+{
+    [MaxEntries(1)] static ArrayMap<uint, TimerState> states;
+
+    private static long Fire(ref uint key, ref TimerState value)
+    {
+        value.Fired += 1;
+        return 0;
+    }
+
+    [Tc]
+    public static TcAction Start(SkBuffContext skb)
+    {
+        var state = states.Lookup(0);
+        if (state.IsNull)
+            return TcAction.Ok;
+
+        ref var s = ref state.Value;
+        Bpf.SpinLock(ref s.Lock);
+        s.Runs += 1;
+        Bpf.SpinUnlock(ref s.Lock);
+
+        if (states.InitTimer(ref s.Timer, 1) == 0) // CLOCK_MONOTONIC
+        {
+            states.SetTimerCallback(ref s.Timer, Fire);
+            Bpf.TimerStart(ref s.Timer, 1_000_000, default);
+        }
+
+        return TcAction.Ok;
+    }
+}

@@ -134,6 +134,20 @@ public class KernelHelperTests
         }
     }
 
+    [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "5.15")]
+    public void A_value_is_changed_under_its_lock_and_its_timer_fires()
+    {
+        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("TypedTimers"));
+        var states = obj.Maps["states"].AsTyped<uint, TimerState>();
+
+        obj.Programs["Start"].TestRun(new byte[64]);
+        for (var i = 0; i < 100 && states[0u].Fired == 0; i++)
+            Thread.Sleep(10);
+
+        Assert.Equal(1ul, states[0u].Runs);
+        Assert.Equal(1ul, states[0u].Fired);
+    }
+
     private static byte[] NewerKernel()
     {
         var diagnostics = new DiagnosticBag();

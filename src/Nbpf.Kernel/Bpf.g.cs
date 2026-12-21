@@ -170,6 +170,14 @@ public static partial class Bpf
     [HelperStub("sk_release", "0")]
     public static long SkRelease(BpfSocket sock) => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_spin_lock</c> (helper 93), added in Linux 5.1. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_spin_lock/">bpf_spin_lock on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("spin_lock", "0")]
+    public static long SpinLock(ref BpfSpinLock @lock) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_spin_unlock</c> (helper 94), added in Linux 5.1. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_spin_unlock/">bpf_spin_unlock on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("spin_unlock", "0")]
+    public static long SpinUnlock(ref BpfSpinLock @lock) => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_sk_fullsock</c> (helper 95), added in Linux 5.1. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_fullsock/">bpf_sk_fullsock on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("sk_fullsock", "0")]
     public static BpfSocket SkFullsock(BpfSocket sk) => throw KernelOnly.Exception();
@@ -282,6 +290,14 @@ public static partial class Bpf
 
     /// <summary><c>bpf_sys_close</c> (helper 168), added in Linux 5.14. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sys_close/">bpf_sys_close on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long SysClose(uint fd) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_timer_start</c> (helper 171), added in Linux 5.15. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_timer_start/">bpf_timer_start on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("timer_start", "0,1,2")]
+    public static long TimerStart(ref BpfTimer timer, ulong nsecs, TimerStartFlags flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_timer_cancel</c> (helper 172), added in Linux 5.15. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_timer_cancel/">bpf_timer_cancel on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("timer_cancel", "0")]
+    public static long TimerCancel(ref BpfTimer timer) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_get_func_ip</c> (helper 173), added in Linux 5.15. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_func_ip/">bpf_get_func_ip on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("get_func_ip", "0")]

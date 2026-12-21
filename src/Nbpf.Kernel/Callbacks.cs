@@ -23,3 +23,9 @@ public delegate long MapElementCallback<TKey, TValue, TContext>(ref TKey key, re
     where TKey : unmanaged
     where TValue : unmanaged
     where TContext : unmanaged;
+
+/// <summary>Run when a timer expires, with the element it is in. It returns 0. Give a static method by name.</summary>
+[BpfCallback(1)]
+public delegate long TimerCallback<TKey, TValue>(ref TKey key, ref TValue value)
+    where TKey : unmanaged
+    where TValue : unmanaged;

@@ -32,6 +32,14 @@ public sealed class ArrayMap<TKey, TValue>
 {
     private ArrayMap() { }
 
+    /// <summary>Sets up <paramref name="timer"/>, a field of one of this map's values, to use the clock <paramref name="clockId"/> (<c>bpf_timer_init</c>; 1 is <c>CLOCK_MONOTONIC</c>).</summary>
+    [HelperStub("timer_init", "1,0,2")]
+    public long InitTimer(ref BpfTimer timer, ulong clockId) => throw KernelOnly.Exception();
+
+    /// <summary>What <paramref name="timer"/>, set up on this map, runs when it expires (<c>bpf_timer_set_callback</c>).</summary>
+    [HelperStub("timer_set_callback", "1,2")]
+    public long SetTimerCallback(ref BpfTimer timer, TimerCallback<TKey, TValue> callback) => throw KernelOnly.Exception();
+
     /// <summary>
     /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
     /// result is how many elements it was called for.
@@ -52,6 +60,14 @@ public sealed class HashMap<TKey, TValue>
     where TValue : unmanaged
 {
     private HashMap() { }
+
+    /// <summary>Sets up <paramref name="timer"/>, a field of one of this map's values, to use the clock <paramref name="clockId"/> (<c>bpf_timer_init</c>; 1 is <c>CLOCK_MONOTONIC</c>).</summary>
+    [HelperStub("timer_init", "1,0,2")]
+    public long InitTimer(ref BpfTimer timer, ulong clockId) => throw KernelOnly.Exception();
+
+    /// <summary>What <paramref name="timer"/>, set up on this map, runs when it expires (<c>bpf_timer_set_callback</c>).</summary>
+    [HelperStub("timer_set_callback", "1,2")]
+    public long SetTimerCallback(ref BpfTimer timer, TimerCallback<TKey, TValue> callback) => throw KernelOnly.Exception();
 
     /// <summary>
     /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
@@ -142,6 +158,14 @@ public sealed class LruHashMap<TKey, TValue>
     where TValue : unmanaged
 {
     private LruHashMap() { }
+
+    /// <summary>Sets up <paramref name="timer"/>, a field of one of this map's values, to use the clock <paramref name="clockId"/> (<c>bpf_timer_init</c>; 1 is <c>CLOCK_MONOTONIC</c>).</summary>
+    [HelperStub("timer_init", "1,0,2")]
+    public long InitTimer(ref BpfTimer timer, ulong clockId) => throw KernelOnly.Exception();
+
+    /// <summary>What <paramref name="timer"/>, set up on this map, runs when it expires (<c>bpf_timer_set_callback</c>).</summary>
+    [HelperStub("timer_set_callback", "1,2")]
+    public long SetTimerCallback(ref BpfTimer timer, TimerCallback<TKey, TValue> callback) => throw KernelOnly.Exception();
 
     /// <summary>
     /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
@@ -330,6 +354,28 @@ public sealed class RingBuffer<TEvent> where TEvent : unmanaged
 /// </summary>
 [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
 public struct BpfDynptr
+{
+    private ulong _opaque0, _opaque1;
+}
+
+/// <summary>
+/// A spin lock in a map value (<c>struct bpf_spin_lock</c>, Linux 5.1), taken with <c>Bpf.SpinLock</c> and released with <c>Bpf.SpinUnlock</c>. While it is held
+/// the program calls nothing else. Network programs have it; tracing programs do not.
+/// </summary>
+[KernelType("bpf_spin_lock")]
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+public struct BpfSpinLock
+{
+    private uint _value;
+}
+
+/// <summary>
+/// A timer in a map value (<c>struct bpf_timer</c>, Linux 5.15): set up with the map's <c>InitTimer</c> and <c>SetTimerCallback</c>, started with
+/// <c>Bpf.TimerStart</c>. It lives as long as its element does.
+/// </summary>
+[KernelType("bpf_timer")]
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+public struct BpfTimer
 {
     private ulong _opaque0, _opaque1;
 }
