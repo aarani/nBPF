@@ -149,6 +149,7 @@ internal sealed partial class FunctionBuilder
                 var map = PopLike(args[0]);
                 var push = Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]), PopLike(args[2]));
                 push.Aux = "bpf_map_push_elem";
+                push.Buffers = ValueBuffer(map, 1);
                 result = Entry.Of(EmitCompare(CmpOp.Eq, push, Const(IrShape.I64, 0)));
                 return true;
             }
@@ -159,6 +160,7 @@ internal sealed partial class FunctionBuilder
                 var map = PopLike(args[0]);
                 var take = Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]));
                 take.Aux = method.Name == "Pop" ? "bpf_map_pop_elem" : "bpf_map_peek_elem";
+                take.Buffers = ValueBuffer(map, 1);
                 result = Entry.Of(EmitCompare(CmpOp.Eq, take, Const(IrShape.I64, 0)));
                 return true;
             }
@@ -277,6 +279,7 @@ internal sealed partial class FunctionBuilder
                 var map = PopLike(args[0]);
                 var call = Emit(Op.CallHelper, IrShape.Void, map, PopLike(args[1]), Const(IrShape.I32, SizeOfEvent(method)), PopLike(args[2]));
                 call.Aux = "bpf_ringbuf_output";
+                call.Buffers = [(1, SizeOfEvent(method))];
                 return true;
             }
 
@@ -371,6 +374,11 @@ internal sealed partial class FunctionBuilder
             }
 
             call.Aux = info.KernelName;
+            // The buffers among them, for the packet bounds analysis: each is followed by its size.
+            call.Buffers = Enumerable.Range(0, call.Operands.Count - 1)
+                .Where(i => call.Operands[i].Shape == IrShape.Ptr && call.Operands[i + 1] is { Op: Op.Const })
+                .Select(i => (i, (int)call.Operands[i + 1].Imm))
+                .ToList();
             result = Entry.Of(call);
             return true;
         }
@@ -388,6 +396,10 @@ internal sealed partial class FunctionBuilder
 
         return false;
     }
+
+    /// <summary>The value a queue or a stack takes or gives, as a buffer of the helper's operand at <paramref name="operand"/>.</summary>
+    private static List<(int Operand, int Size)>? ValueBuffer(IrInst map, int operand) =>
+        map.Aux is MapInfo info && TypeLayouts.Of(info.Value, out _) is { } value ? [(operand, value.Size)] : null;
 
     /// <summary>
     /// The reference to one element of an inline array (<c>eth.HDest[1]</c>): the array's address plus the index times the element's size. C# only asks for

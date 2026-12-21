@@ -148,7 +148,7 @@ public class KernelPacketTests
     {
         using var obj = BpfObject.Load(Bounds(check: true,
             "HasThenRefAt", "OneCheckForSeveral", "BothChecksInABool", "TryReadCovers", "VariableOffset", "RawPointers", "RawVariable", "WalkingPointer",
-            "EitherWayOfChecking", "ThroughACall", "TakenAgain", "OffsetFromALongHash"));
+            "EitherWayOfChecking", "ThroughACall", "TakenAgain", "OffsetFromALongHash", "HelperGivenCheckedMemory"));
 
         foreach (var program in obj.Programs.Values)
             program.TestRun(Frames.All().First(f => f.Name == "IPv4 TCP").Frame);
@@ -165,6 +165,8 @@ public class KernelPacketTests
     [InlineData("RawWrite")]
     [InlineData("RawBeforeThePacket")]
     [InlineData("RawCheckOfAnotherPointer")]
+    [InlineData("HelperGivenUncheckedMemory")]
+    [InlineData("MapKeyFromUncheckedMemory")]
     [InlineData("PointerOfTheLastRound")]
     [InlineData("ReadsDataEnd")]
     [InlineData("MovesDataEnd")]

@@ -48,6 +48,13 @@ internal sealed partial class FunctionBuilder
         var cls = TypeClass.Classify(method.Signature.ReturnType);
         var call = Emit(Op.CallHelper, cls.Kind == ClassKind.Void ? IrShape.Void : cls.Shape, operands);
         call.Aux = "bpf_" + stub.Helper;
+        // An "s" register is the size of what a ref or in parameter refers to, and that parameter's own register is the memory of that size.
+        call.Buffers = stub.Registers
+            .Where(register => register[0] == 's')
+            .Select(register => (Operand: stub.Registers.ToList().IndexOf(register[1..]), Size: operands[stub.Registers.ToList().IndexOf(register)].Imm))
+            .Where(buffer => buffer.Operand >= 0)
+            .Select(buffer => (buffer.Operand, (int)buffer.Size))
+            .ToList();
         return cls.Kind == ClassKind.Void ? null : Entry.Of(call);
     }
 

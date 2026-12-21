@@ -179,6 +179,9 @@ public sealed class IrInst
 
     public IrBlock Block { get; internal set; } = null!;
 
+    /// <summary>For a helper call: the operands that are memory the helper reads or writes, and how many bytes of each.</summary>
+    internal IReadOnlyList<(int Operand, int Size)>? Buffers { get; set; }
+
     /// <summary>What this pointer points into, once <c>KindAnalysis</c> has run.</summary>
     public PtrKind Kind { get; internal set; }
 

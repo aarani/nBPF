@@ -11,18 +11,18 @@ namespace Nbpf.Compiler.Tests;
 /// </summary>
 public class InstructionDecoderTests
 {
-    /// <summary>A method body in the tiny format (code under 64 bytes, no locals, no handlers).</summary>
-    private static unsafe MethodBodyBlock Tiny(params byte[] il)
+    /// <summary>Decodes a method body in the tiny format (code under 64 bytes, no locals, no handlers).</summary>
+    private static unsafe List<Instruction> Decode(params byte[] il)
     {
         Assert.True(il.Length < 64);
         var bytes = new byte[il.Length + 1];
         bytes[0] = (byte)((il.Length << 2) | 0x2);
         il.CopyTo(bytes, 1);
-        fixed (byte* p = bytes)
-            return MethodBodyBlock.Create(new BlobReader(p, bytes.Length));
-    }
 
-    private static List<Instruction> Decode(params byte[] il) => InstructionDecoder.Decode(IlCorpus.Fixtures, Tiny(il));
+        // The body reads from the array where it is, so the array stays pinned until the decoding is done: a collection would otherwise move it from under the reader.
+        fixed (byte* p = bytes)
+            return InstructionDecoder.Decode(IlCorpus.Fixtures, MethodBodyBlock.Create(new BlobReader(p, bytes.Length)));
+    }
 
     [Fact]
     public void Constants_branches_switch_and_variables_decode_to_their_values()

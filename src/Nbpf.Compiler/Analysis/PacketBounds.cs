@@ -1,3 +1,4 @@
+using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.Ir;
 
@@ -430,6 +431,18 @@ internal static class PacketBounds
                     break;
                 case Op.Binary when inst.Shape == IrShape.Ptr && inst.BinOp is BinOp.Add or BinOp.Sub:
                     Arithmetic(inst);
+                    break;
+
+                // Memory given to a helper, which the verifier checks as it does a load: a ref or in argument, a map's key or value.
+                case Op.CallHelper when inst.Buffers is { } buffers:
+                    foreach (var (operand, size) in buffers)
+                        Access(inst, inst.Operands[operand], 0, size, state, "hands a helper");
+                    break;
+                case Op.MapLookup or Op.MapUpdate or Op.MapDelete when (inst.Operands[0].Aux ?? inst.Aux) is MapInfo map:
+                    if (TypeLayouts.Of(map.Key, out _) is { } key)
+                        Access(inst, inst.Operands[1], 0, key.Size, state, "hands a helper");
+                    if (inst.Op == Op.MapUpdate && TypeLayouts.Of(map.Value, out _) is { } value)
+                        Access(inst, inst.Operands[2], 0, value.Size, state, "hands a helper");
                     break;
                 case Op.Call:
                     foreach (var argument in inst.Operands)

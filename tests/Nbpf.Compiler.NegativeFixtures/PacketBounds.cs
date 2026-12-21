@@ -11,6 +11,8 @@ namespace Nbpf.Compiler.NegativeFixtures;
 [BpfObject]
 public static partial class PacketBounds
 {
+    [MaxEntries(16)] static HashMap<uint, ulong> seen;
+
     // ------------------------------------------------------------ accepted
 
     [Xdp]
@@ -193,7 +195,35 @@ public static partial class PacketBounds
         return *p == 0 ? XdpAction.Drop : XdpAction.Pass;
     }
 
+    /// <summary>A helper, and a map's key, may be given checked packet memory.</summary>
+    [Xdp]
+    public static unsafe XdpAction HelperGivenCheckedMemory(XdpContext ctx)
+    {
+        var data = ctx.Data;
+        if (data + 34 > ctx.DataEnd) return XdpAction.Pass;
+        var n = seen.Lookup(in *(uint*)(data + 26));
+        if (!n.IsNull) Atomic.Add(ref n.Value, 1);
+        return Bpf.CsumDiff(in *(Iphdr*)(data + 14), 0) == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
     // ------------------------------------------------------------ refused
+
+    [Xdp]
+    public static unsafe XdpAction HelperGivenUncheckedMemory(XdpContext ctx)
+    {
+        var data = ctx.Data;
+        if (data + 14 > ctx.DataEnd) return XdpAction.Pass;
+        return Bpf.CsumDiff(in *(Iphdr*)(data + 14), 0) == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1004
+    }
+
+    [Xdp]
+    public static unsafe XdpAction MapKeyFromUncheckedMemory(XdpContext ctx)
+    {
+        var data = ctx.Data;
+        if (data + 14 > ctx.DataEnd) return XdpAction.Pass;
+        var n = seen.Lookup(in *(uint*)(data + 26)); // error NBPF1004
+        return n.IsNull ? XdpAction.Drop : XdpAction.Pass;
+    }
 
     [Xdp]
     public static XdpAction NoHas(XdpContext ctx)

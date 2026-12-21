@@ -1217,7 +1217,7 @@ allowed return values too, and the check of a program's return against them (M7)
 not a compile error (the verifier refuses it).
 
 **Helpers.** Those that need a program type, a map type, an extern or a kfunc that does not exist yet have no stub. After a helper that changes the packet, a stale
-`Packet` cursor or packet pointer is a compile error (`NBPF1006`). Memory given to a helper from the packet (a `ref T` or `in T` argument) is left to the verifier. Helper availability is measured only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and
+`Packet` cursor or packet pointer is a compile error (`NBPF1006`). Packet memory given to a helper (a `ref T` or `in T` argument, a map's key or value) has to be checked as a read does (`NBPF1004`). Helper availability is measured only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and
 helpers that need a GPL license are not checked at compile time.
 
 **Maps.** Done: array, hash, program array, ring buffer, per-CPU array and hash, LRU hash and per-CPU LRU hash, LPM trie, queue and stack. Not done: bloom filter, maps of maps, device, CPU and
