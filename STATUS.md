@@ -75,6 +75,8 @@ examples/              Programs that use the published nuget.org packages, as an
                       Directory.Build.props and nuget.config keep the repository's settings and local feeds out. examples/Playground: Kernel/ is a library
                       of four C# BPF objects (Loops, Wire, Sched, Hypervisor: XDP, tracepoints, a kprobe and a kretprobe); Host/ is the application that
                       references it, loads each through its generated skeleton class and checks them; run-linux.sh runs it in a container
+website/               The documentation site (https://nbpf.io): a Docusaurus (React) site with a landing page, the guide, a blog, an availability matrix of
+                      helpers, program types and map types by kernel, and the API reference. The guide and the API pages are generated, not checked in
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
@@ -90,6 +92,8 @@ eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
 eng/fetch-uapi.sh      Downloads the kernel's bpf.h at every release (the helper table's input)
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
 eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
+eng/gen-site-docs.sh   Writes the website's generated pages: the API reference (DefaultDocumentation, a tool in .config/dotnet-tools.json, from the libraries' XML docs)
+                      and the guide (the repository's Markdown files); eng/gen-site-docs.cs finishes them and writes the data of the availability matrix
 eng/pack.sh            Makes every NuGet package into artifacts/packages (a local feed; the release job in ci.yml publishes them)
 eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone
 eng/interop-bpftool.sh, eng/interop-libbpf-objects.sh  Interop with libbpf in both directions (CI's `interop` job): bpftool loads every object our compiler writes; our loader runs the libbpf-style programs of tests/Interop
@@ -799,6 +803,23 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 ```bash
 dotnet build
 ```
+
+### The website
+
+`website/` is a [Docusaurus](https://docusaurus.io) site (Node 20 or newer). Its API reference comes from the XML documentation of `Nbpf.Core`, `Nbpf.Kernel`, `Nbpf.Btf`, `Nbpf.Elf` and
+`Nbpf.Kernel.Types`, and its guide from `README.md`, `STATUS.md`, `DESIGN.md`, `COMPILER.md` and `examples/README.md`; the
+[availability page](website/src/pages/availability.js) shows what the repository records for each kernel (`eng/helper-probes`, the helper table, the kernel versions CI runs). None
+of the generated pages is checked in, so generate them before the site is built or started:
+
+```bash
+eng/gen-site-docs.sh
+cd website && npm ci && npm run build     # or `npm start` for a live preview
+```
+
+The kernel structures of `Nbpf.Kernel.Types` are condensed into one table (there are about 12,000 of them) and every page of that section carries a GPL-2.0-only notice,
+because they are derived from the Linux kernel's BTF (`src/Nbpf.Kernel.Types/NOTICE.md`). The **Website** workflow (`.github/workflows/pages.yml`) builds the site on a pull request,
+so a broken link fails it, and publishes it to GitHub Pages on a push to `main`; `website/static/CNAME` names the domain, `nbpf.io`. The repository's Pages settings need
+the source set to GitHub Actions and the custom domain, and the DNS needs to point at GitHub.
 
 ## Testing
 
