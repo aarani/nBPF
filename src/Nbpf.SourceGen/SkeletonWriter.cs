@@ -30,7 +30,17 @@ internal static class SkeletonWriter
         foreach (var program in description.Programs)
         {
             var name = Names.Unique(Names.Pascal(program.Name), "Program", taken);
-            members.AppendLine($"        /// <summary>The program <c>{program.Name}</c> (section <c>{program.Section}</c>). Attach it with the <c>Attach…</c> method for its kind.</summary>");
+            if (ProgramKinds.WrapperFor(program.Section) is { } wrapper)
+            {
+                // Its kind is known, so it is the kind: only the ways of attaching that kind has, and the plain program under Program.
+                members.AppendLine($"        /// <summary>The program <c>{program.Name}</c> (section <c>{program.Section}</c>), as the kind it is: <c>Attach</c> it, and reach the rest through <c>Program</c>.</summary>");
+                members.AppendLine($"        public global::Nbpf.Core.{wrapper} {name} {{ get; }}");
+                members.AppendLine();
+                assignments.AppendLine($"            {name} = new global::Nbpf.Core.{wrapper}(loaded.Programs[\"{program.Name}\"]);");
+                continue;
+            }
+
+            members.AppendLine($"        /// <summary>The program <c>{program.Name}</c> (section <c>{program.Section}</c>), which has no typed kind here: attach it with the <c>Attach…</c> method of <c>BpfProgram</c> for its type.</summary>");
             members.AppendLine($"        public global::Nbpf.Core.BpfProgram {name} => Loaded.Programs[\"{program.Name}\"];");
             members.AppendLine();
         }

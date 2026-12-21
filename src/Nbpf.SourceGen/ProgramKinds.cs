@@ -1,0 +1,24 @@
+namespace Nbpf.SourceGen;
+
+/// <summary>
+/// The typed wrapper (<c>Nbpf.Core.XdpProgram</c> and the others) a program gets in the generated class, chosen by the section it is in: the section is what says what kind of program it
+/// is, and so how it attaches. A section no wrapper is for stays a plain <c>BpfProgram</c>. The names are those of libbpf's section conventions, as the loader reads them (its <c>ProgSections</c>).
+/// </summary>
+internal static class ProgramKinds
+{
+    /// <summary>The simple name of the wrapper in <c>Nbpf.Core</c> for a program in <paramref name="section"/>, or null when it has none.</summary>
+    internal static string? WrapperFor(string section)
+    {
+        bool Is(string name) => section == name || section.StartsWith(name + "/", StringComparison.Ordinal);
+
+        if (Is("xdp")) return "XdpProgram";
+        if (Is("tc") || Is("tcx") || section == "classifier") return "TcProgram";
+        if (Is("tracepoint") || Is("tp")) return "TracepointProgram";
+        if (Is("kprobe") || Is("kretprobe")) return "KprobeProgram";
+        if (Is("uprobe") || Is("uretprobe")) return "UprobeProgram";
+        if (Is("fentry") || Is("fexit")) return "TracingProgram";
+        // cgroup_skb/ingress, cgroup/connect4 and the rest: every cgroup hook starts with cgroup.
+        if (section.StartsWith("cgroup", StringComparison.Ordinal)) return "CgroupProgram";
+        return null;
+    }
+}
