@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The skeleton generator: a Roslyn incremental source generator that gives a host application a typed class for each BPF object it embeds (Nbpf.Core.targets), so
+    the object's programs, maps and read-only globals are C# members, not strings. A build-time tool: the package has the generator and the two parsers it reads an
+    object with, in analyzers/dotnet/cs, and nothing to reference. netstandard2.0, because a generator runs inside the C# compiler (DESIGN.md §6.6).
+  -->
+  <PropertyGroup>
+    <Description>Generates a typed skeleton class for each BPF object a project embeds: its programs, maps and read-only globals as C# members. A build-time tool, run by the C# compiler.</Description>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>Nbpf.SourceGen</RootNamespace>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <!-- Release tracking is for analyzers that ship rule sets and change them between versions; this has one warning. -->
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
+    <!-- The generator and what it reads objects with travel together: the compiler loads analyzers from one folder. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/IsExternalInit.cs" Link="Shared/IsExternalInit.cs" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Nbpf.Btf/Nbpf.Btf.csproj" />
+    <ProjectReference Include="../Nbpf.Elf/Nbpf.Elf.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nbpf.Compiler.Tests" />
+  </ItemGroup>
+  <!-- The generator and its two parsers, where the C# compiler looks for analyzers in a package. -->
+  <Target Name="IncludeAnalyzerFiles" BeforeTargets="_GetPackageFiles" DependsOnTargets="Build">
+    <ItemGroup>
+      <None Include="$(OutputPath)Nbpf.SourceGen.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
+      <None Include="$(OutputPath)Nbpf.Btf.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
+      <None Include="$(OutputPath)Nbpf.Elf.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
+    </ItemGroup>
+  </Target>
+</Project>

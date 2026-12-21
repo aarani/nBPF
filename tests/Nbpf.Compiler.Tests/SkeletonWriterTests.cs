@@ -1,0 +1,125 @@
+using Nbpf.SourceGen;
+using Xunit;
+
+namespace Nbpf.Compiler.Tests;
+
+/// <summary>
+/// The skeleton generator's two halves that need no compiler: what an object says about itself (<see cref="ObjectDescription"/>, read with the loader's own parsers) and the C# written from
+/// it (<see cref="SkeletonWriter"/>). Objects are the ones the compiler writes for the fixtures, and clang's twin of one of them. The generated code is built and run by
+/// <see cref="BuildIntegrationTests"/>.
+/// </summary>
+public class SkeletonWriterTests
+{
+    private static ObjectDescription Describe(string fixture) => ObjectDescription.Read(fixture, ObjectWriterTests.WriteObject(fixture));
+
+    private static string Write(string fixture, Func<StructShape, string?>? host = null) => SkeletonWriter.Write(Describe(fixture), "Host", "Programs", host);
+
+    // ------------------------------------------------------------ what an object says
+
+    [Fact]
+    public void An_object_says_which_programs_maps_and_globals_it_has()
+    {
+        var events = Describe("Events");
+
+        Assert.Equal(["Copies", "Reserves"], events.Programs.Select(p => p.Name).Order().ToArray());
+        Assert.All(events.Programs, p => Assert.Equal("xdp", p.Section));
+
+        var ring = Assert.Single(events.Maps);
+        Assert.Equal(("events", ObjectDescription.MapRingBuf, 1u << 16), (ring.Name, ring.Type, ring.MaxEntries));
+
+        var minFirst = Assert.Single(events.Globals, g => g.Name == "MinFirst");
+        Assert.Equal((GlobalKind.ReadOnly, 1), (minFirst.Kind, minFirst.Size));
+        var tag = Assert.Single(events.Globals, g => g.Name == "Tag");
+        Assert.Equal(7, BitConverter.ToUInt16(tag.Default)); // what it was compiled as
+        Assert.Equal(GlobalKind.Bss, Assert.Single(events.Globals, g => g.Name == "seen").Kind);
+    }
+
+    [Fact]
+    public void A_clang_object_is_read_the_same_way()
+    {
+        var clang = ObjectDescription.Read("XdpDrop", File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Oracles", "XdpDrop.bpf.o")));
+
+        Assert.Equal("Filter", Assert.Single(clang.Programs).Name);
+        var drops = Assert.Single(clang.Maps);
+        Assert.Equal(("drops", ObjectDescription.MapArray, 4u, 8u), (drops.Name, drops.Type, drops.KeySize, drops.ValueSize));
+    }
+
+    [Fact]
+    public void An_object_that_is_not_a_BPF_object_is_refused_not_misread()
+    {
+        Assert.ThrowsAny<Exception>(() => ObjectDescription.Read("Nothing", new byte[64]));
+    }
+
+    // ------------------------------------------------------------ what is written
+
+    [Fact]
+    public void The_class_has_the_program_the_map_and_the_global_as_typed_members()
+    {
+        var text = Write("XdpDrop");
+
+        Assert.Contains("namespace Host", text);
+        Assert.Contains("public sealed class XdpDropSkeleton : global::System.IDisposable", text);
+        Assert.Contains("public global::Nbpf.Core.BpfProgram Filter => Loaded.Programs[\"Filter\"];", text);
+        Assert.Contains("public global::Nbpf.Core.Maps.BpfMap<uint, ulong> Drops { get; }", text);
+        Assert.Contains("Drops = loaded.Maps[\"drops\"].AsTyped<uint, ulong>();", text);
+        Assert.Contains("public ushort? BlockedPort { get; init; }", text);
+        Assert.Contains("public const ushort BlockedPort = 13132;", text);
+        Assert.Contains("constants[\"BlockedPort\"] = blockedPortValue;", text);
+        // The object comes back from the resource the build embedded it as: the program's project, then the object's name.
+        Assert.Contains("GetManifestResourceStream(\"Nbpf/Programs/XdpDrop.bpf.o\")", text);
+    }
+
+    [Fact]
+    public void A_ring_buffer_is_the_map_itself_because_the_object_does_not_say_what_it_carries()
+    {
+        var text = Write("Events");
+
+        Assert.Contains("public global::Nbpf.Core.ObjectFile.BpfObjectMap Events { get; }", text);
+        Assert.Contains("public byte? MinFirst { get; init; }", text);
+        Assert.Contains("public ushort? Tag { get; init; }", text);
+        Assert.Contains("seen (.bss)", text); // a global that is not exposed is said so, not dropped silently
+    }
+
+    [Fact]
+    public void A_struct_key_is_written_into_the_class_with_its_members_at_the_objects_offsets()
+    {
+        var text = Write("FlowCounts");
+
+        Assert.Contains("LayoutKind.Explicit, Size = 8", text);
+        Assert.Contains("public struct FlowKey", text);
+        Assert.Contains("[global::System.Runtime.InteropServices.FieldOffset(0)] public uint Source;", text);
+        Assert.Contains("[global::System.Runtime.InteropServices.FieldOffset(4)] public uint Destination;", text);
+        Assert.Contains("public global::Nbpf.Core.Maps.BpfMap<FlowKey, ulong> Flows { get; }", text);
+    }
+
+    [Fact]
+    public void A_struct_the_host_already_has_is_used_and_not_written_again()
+    {
+        StructShape? asked = null;
+        var text = Write("FlowCounts", shape =>
+        {
+            asked = shape;
+            return shape.Name == "FlowKey" ? "global::Shared.FlowKey" : null;
+        });
+
+        Assert.DoesNotContain("public struct FlowKey", text);
+        Assert.Contains("public global::Nbpf.Core.Maps.BpfMap<global::Shared.FlowKey, ulong> Flows { get; }", text);
+        Assert.Equal(("FlowKey", 8), (asked!.Name, asked.Size));
+        Assert.Equal(["Source", "Destination"], asked.Members.ToArray());
+    }
+
+    [Fact]
+    public void Names_are_made_valid_and_do_not_collide()
+    {
+        Assert.Equal("XdpBadUdp", Names.Pascal("xdp_bad_udp"));
+        Assert.Equal("Drops", Names.Pascal("drops"));
+        Assert.Equal("MyMap", Names.Pascal("MyMap"));
+
+        var taken = new HashSet<string> { "XSkeleton" };
+        Assert.Equal("LoadMap", Names.Unique("Load", "Map", taken));       // a member the class has itself
+        Assert.Equal("Drops", Names.Unique("Drops", "Map", taken));
+        Assert.Equal("Drops2", Names.Unique("Drops", "Program", taken));   // an earlier one of the same name
+        Assert.Equal("@class", Names.Member("class"));
+        Assert.Equal("_1st", Names.Member("1st"));
+    }
+}

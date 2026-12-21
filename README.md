@@ -30,7 +30,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | C# programs reading kernel structs (tracing, CO-RE) | Every structure of the kernel's BTF has generated, typed accessors (`task_struct` and what it embeds in the core, the rest in packages named for what is in them), read with a CO-RE relocation and followed through pointers. The pinned BTF is x86_64's, so fields only arm64 has are not there yet. 158 of the 211 helpers and most program types have no C# surface yet: [COMPILER.md](COMPILER.md) lists what remains |
 | Load a C# program from the host by its type, `BpfObject.Load(typeof(XdpDrop))` | Works: the host's build embeds the objects of the projects it references |
 | A struct shared by the program and the host (declared once, in a project or a package both reference): map values, events, hash and longest-prefix keys | Works. `RingBuffer<TEvent>` types a ring buffer's events |
-| Typed, generated access to maps and programs from host code (names and globals as C# members) | Planned |
+| A generated class for a program, with its programs, maps and read-only globals as typed C# members: `XdpDropSkeleton.Load(new() { BlockedPort = 9999 })` | **Experimental.** Programs, maps (typed by their BTF) and read-only integer globals; mutable globals, a typed ring buffer and typed attaching are not there yet |
 
 It is early software. Nothing here has a stable API.
 
@@ -170,6 +170,19 @@ using var attachment = obj.Programs["Filter"].AttachXdp("eth0");
 Nothing else is set, in the application or in the reference: the program's project builds optimized in every configuration by itself (BPF is compiled
 only from optimized IL, and an application builds as Debug), and the application is left as it is. `-p:NbpfEmbedObjects=false` turns the embedding off.
 
+**A class for the program.** With `Nbpf.Userspace.All` the build also writes a typed class for each program it embeds, `<Type>Skeleton`, in the application's root
+namespace (`NbpfSkeletonNamespace` changes it), so the names and types of the program's members are C# and not strings. Experimental:
+
+```csharp
+using var xdp = XdpDropSkeleton.Load(new() { BlockedPort = 9999 });   // the program's static readonly ushort, set before the verifier sees it
+using var attachment = xdp.Filter.AttachXdp("eth0");                  // a BpfProgram member
+Console.WriteLine(xdp.Drops[0u]);                                     // a BpfMap<uint, ulong>: the types come from the object
+```
+
+A struct that is a key, a value or an event is the application's own type when it has a public one of that name (a struct declared once, in a project
+or a package both sides reference), and otherwise is written into the class at the offsets the object has. What is not there yet: mutable globals, a typed ring buffer
+(`Events` is the map itself, to read with `AsRingBuf<T>()`) and typed attaching.
+
 ## Building and testing
 
 ```bash
@@ -203,6 +216,7 @@ src/Nbpf.Kernel/      what C# BPF programs are written against: attributes, maps
 src/Nbpf.Kernel.Types/ the generated kernel structures (task_struct and so on), for programs that read kernel memory; its own assembly
                       because it is derived from the Linux kernel (NOTICE.md there). The accessors of the other structures are packages named
                       for what is in them (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...), built from the pinned kernel BTF by eng/build-kernel-types.sh
+src/Nbpf.SourceGen/   the skeleton generator: a typed class for each program an application embeds (an analyzer, run by the C# compiler)
 src/Nbpf.Compiler/    the C# to BPF compiler and its MSBuild targets
 src/Nbpf.Compiler.Tool/  the compiler's command line as a .NET tool (nbpf-compiler)
 src/Nbpf.Kernel.All/, src/Nbpf.Userspace.All/  the two meta packages: everything for writing programs, and everything for loading them

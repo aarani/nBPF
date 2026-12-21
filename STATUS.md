@@ -61,6 +61,7 @@ src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, type
                       helper stubs, XDP context, packet cursor, header types (net10.0)
 src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinned BTF by eng/gen-vmlinux.cs): every structure's marker type and the
                       curated accessors, its own assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
+src/Nbpf.SourceGen/   A Roslyn incremental generator (netstandard2.0) that writes a typed skeleton class for each BPF object a host embeds (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All)
 src/Nbpf.Compiler.Tool/ The compiler's command line as a .NET tool, nbpf-compiler (Nbpf.Compiler.Tool; a few lines over Nbpf.Compiler's Cli)
 src/Nbpf.Kernel.All/    Meta package, the kernel side: Nbpf.Kernel, Nbpf.Compiler and every kernel types package (dependencies only)
 src/Nbpf.Userspace.All/ Meta package, the userspace side: Nbpf.Core, Nbpf.Btf, Nbpf.Elf (dependencies only)
@@ -714,6 +715,15 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   5.15's verifier cannot decide that branch. The compiler can refuse a loop the verifier would
   take (a counter that doubles, a bound that is a callee's parameter); `--no-loop-check` turns the check off.
 
+  **Skeleton generator** (built, first slice; experimental): `src/Nbpf.SourceGen` reads each object a host embeds (the targets also hand the objects to the C# compiler as additional files) with the loader's own
+  parsers and writes `<Type>Skeleton` into the host's root namespace (or `NbpfSkeletonNamespace`): the programs as `BpfProgram` members, the maps typed (`BpfMap<K,V>`, per-CPU and sequence maps, the map itself for a ring buffer or a
+  program array), a struct that is a key or a value as the host's own type when it has a public one of that name and members, otherwise written into the class at the object's offsets, the read-only integer globals as nullable `Options`
+  properties (set before the verifier sees them) with their compiled-in values in `Defaults`, and `Load(options)`, which reads the object back from the resource the build embedded.
+  `XdpDropSkeleton.Load(new() { BlockedPort = 9999 })`, `skeleton.Filter`, `skeleton.Drops[0u]`. It is a package of its own, `Nbpf.SourceGen`, an analyzer that carries the two parsers beside it, and a dependency of `Nbpf.Userspace.All`,
+  so it reaches an application the way the loader does (`eng/pack-smoke.sh` builds a Debug application from the packages and compiles code against a generated class). Checked: the object description and the writer on real
+  objects, two host `dotnet build` tests (the class has the members; renaming the program's global is a compile error at the host's line that uses it), and, in a Linux container (6.18), a test that loads the generated class, runs the
+  program, reads the typed map and sets the global before load (it needs the container's 4 GB: `CONTAINER_MEMORY=4G eng/test-linux.sh`; the default 1 GB hangs a build inside it). Not done: mutable globals (`.data`, `.bss`), a typed ring buffer (the
+  event type is not in the object), typed attaching, a load-time check of members and offsets, and the host-side use of the class under CI's kernels.
   **Shared types and typed ring buffers** (built; after M13): a struct that is a map's value, a longest-prefix key or an event can be declared in a third project, or in a package, that both the program and the host reference: the
   compiler reads its layout from the assembly it is in (the targets give it every reference that is not the framework's, as `--ref`, since a library does not copy a package's assemblies beside itself), and the host uses the very same CLR type with
   `AsTyped<,>` and `AsRingBuf<>`. Checked by two `dotnet build` tests (a project reference and a package, restored from a folder of its own) that read the struct's size and member offsets back out of the object's BTF. `RingBuffer<TEvent>`
