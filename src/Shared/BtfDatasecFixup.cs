@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Nbpf.Btf;
@@ -63,7 +64,7 @@ internal static class BtfDatasecFixup
                 continue;
             if (found is not null)
                 return null; // two of one name: which is which cannot be told
-            found = (uint)symbol.Value;
+            found = (uint)Math.Min(symbol.Value, uint.MaxValue); // too large stays too large, for the loader to refuse
         }
 
         return found;

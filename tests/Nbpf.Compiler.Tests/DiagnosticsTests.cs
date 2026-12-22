@@ -65,7 +65,7 @@ public partial class DiagnosticsTests
         var module = new IlToIr(model, diagnostics).BuildModule();
 
         Assert.Equal(model.Programs.Count, module.Functions.Count);
-        Assert.Equal(7, diagnostics.Count(d => d.Code == DiagnosticCodes.PossibleNullDereference));
+        Assert.Equal(8, diagnostics.Count(d => d.Code == DiagnosticCodes.PossibleNullDereference));
     }
 
     [Fact]
@@ -181,6 +181,8 @@ public partial class DiagnosticsTests
             DiagnosticCodes.UnoptimizedAssembly,
             // A warning, which has its own test above.
             DiagnosticCodes.UnknownKernelFunction,
+            // The obj command's own rule, which has no line to mark: ObjectBuilderTests provokes it.
+            DiagnosticCodes.DuplicateObjectName,
         };
 
         // The NBPF7xxx codes are the kernel's refusals translated (M12): VerifierDiagnosticsTests provokes them.

@@ -429,8 +429,8 @@ the real shape of the verifier problems is known.
 - **Null refinement.** A branch on `x.IsNull`, `x == null`, `!x.IsNull`, `x != 0`, or their
   negations records what is known about the pointer on each edge. In a block entered along
   one edge, every `MapValue` variable holding that pointer is rewritten to a `refine.nonnull`
-  copy. Dominated code sees the copy, and a join with an unchecked path merges back to "maybe
-  null". `MapValue.Value` on a maybe-null pointer is NBPF1001, at the statement's line; the
+  copy. An edge into a loop header gets such a block of its own. Dominated code sees the copy,
+  and a join with an unchecked path merges back to "maybe null". `MapValue.Value` on a maybe-null pointer is NBPF1001, at the statement's line; the
   message names the map. *Limit:* only variables holding the pointer at the branch are
   refined, so `var b = a; if (!a.IsNull) use(b)` is rejected. The error says to check the
   value used.
@@ -492,6 +492,7 @@ the real shape of the verifier problems is known.
   | NBPF3001 to 3003 | declarations | a map without `[MaxEntries]`; a static constructor that is not constants; a global of an unfit type |
   | NBPF3005 | declarations | an assembly with BPF objects built without optimizations |
   | NBPF3006 | declarations (a warning) | parameters declared for a kernel function the pinned BTF does not have |
+  | NBPF3007 | declarations | two `[BpfObject]` classes with one name (ignoring case), which would be written to one object file |
 
 - **What may be called.** Intrinsics (`KernelSurface.Intrinsics`, plus `Bpf.*`); members of
   `Nbpf.Kernel` that have a body (inlined); static methods of the user's own code, which are

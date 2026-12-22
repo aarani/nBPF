@@ -20,6 +20,21 @@ public class SkeletonWriterTests
         Assert.Equal(new byte[] { 2, 0, 0, 0 }, second.Default);
     }
 
+    [Fact]
+    public void A_global_placed_outside_its_section_has_no_default_read_for_it()
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "subprog-calls.bpf.o"));
+        var elf = Nbpf.Elf.ElfReader.Read(bytes);
+        var symbols = elf.Sections.Single(s => s.Type == Nbpf.Elf.ElfSectionType.SymTab);
+        var index = elf.Symbols.Single(s => s.Name == "second").Index;
+        // st_value, such that offset + size wraps an int.
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan((int)symbols.Offset + index * 24 + 8), int.MaxValue - 1);
+
+        var second = ObjectDescription.Read("SubprogCalls", bytes).Globals.Single(g => g.Name == "second");
+
+        Assert.Equal(new byte[4], second.Default);
+    }
+
     private static ObjectDescription Describe(string fixture) => ObjectDescription.Read(fixture, ObjectWriterTests.WriteObject(fixture));
 
     private static string Write(string fixture, Func<StructShape, string?>? host = null) => SkeletonWriter.Write(Describe(fixture), "Host", "Programs", host);

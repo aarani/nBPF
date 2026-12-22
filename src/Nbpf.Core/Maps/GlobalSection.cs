@@ -72,10 +72,10 @@ internal sealed unsafe class GlobalSection : IDisposable
         }
     }
 
-    private void CheckRange<T>(int offset) where T : unmanaged
+    internal void CheckRange<T>(int offset) where T : unmanaged
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (offset < 0 || offset + sizeof(T) > Size)
+        if (offset < 0 || offset > Size - sizeof(T))
             throw new ArgumentOutOfRangeException(nameof(offset), $"A {typeof(T).Name} at {offset} is outside the section's {Size} bytes.");
     }
 

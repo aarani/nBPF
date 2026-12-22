@@ -106,6 +106,9 @@ public static class DiagnosticCodes
     /// <summary>A warning: a program declares parameters for a kernel function the compiler does not know, so they are not checked.</summary>
     public const string UnknownKernelFunction = "NBPF3006";
 
+    /// <summary>Two BPF objects whose classes have one name, so both would be written to one object file.</summary>
+    public const string DuplicateObjectName = "NBPF3007";
+
     /// <summary>Signed division or remainder, which needs ISA v4 (kernel 6.6): v3 has only unsigned.</summary>
     public const string SignedDivision = "NBPF4001";
 

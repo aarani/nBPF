@@ -389,7 +389,15 @@ internal static class Cli
             var diagnostics = new DiagnosticBag();
             var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
             var produced = new List<string>();
-            foreach (var model in ObjectModelReader.Read(loaded, diagnostics, wanted))
+            var models = ObjectModelReader.Read(loaded, diagnostics, wanted);
+
+            // A file is named after its class alone, and Windows and macOS ignore the case of the name. This error, like any other, stops every write below.
+            static string FileName(BpfObjectModel model) => model.Type.FullName.Split('.', '+')[^1] + ".bpf.o";
+            foreach (var same in models.GroupBy(FileName, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                diagnostics.Error(DiagnosticCodes.DuplicateObjectName,
+                    $"[BpfObject] classes {string.Join(" and ", same.Select(m => $"'{m.Name}'"))} would be written to the same file, {same.Key}; give them different names.", null);
+
+            foreach (var model in models)
             {
                 var module = new IlToIr(model, diagnostics, options).BuildModule();
                 if (diagnostics.HasErrors)
@@ -400,7 +408,7 @@ internal static class Cli
                     continue;
 
                 Directory.CreateDirectory(outDirectory);
-                var path = Path.Combine(outDirectory, model.Type.FullName.Split('.', '+')[^1] + ".bpf.o");
+                var path = Path.Combine(outDirectory, FileName(model));
                 File.WriteAllBytes(path, bytes);
                 produced.Add(Path.GetFullPath(path));
                 output.WriteLine($"wrote {path} ({bytes.Length} bytes, {compiled.Functions.Count} functions)");

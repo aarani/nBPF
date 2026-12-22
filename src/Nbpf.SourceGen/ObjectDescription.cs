@@ -94,7 +94,7 @@ internal sealed class ObjectDescription
                     var size = (int)variable.Size;
                     var start = (int)variable.Offset;
                     var initial = new byte[size];
-                    if (bytes is not null && start >= 0 && start + size <= bytes.Length)
+                    if (bytes is not null && (ulong)variable.Offset + variable.Size <= (ulong)bytes.Length)
                         Array.Copy(bytes, start, initial, 0, size);
                     globals.Add(new GlobalDescription(variable.Variable.Name, kind, start, size, variable.Variable.Type, initial));
                 }

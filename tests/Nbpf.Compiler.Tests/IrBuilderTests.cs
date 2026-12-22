@@ -107,6 +107,21 @@ public class IrBuilderTests
     }
 
     [Fact]
+    public void A_pointer_checked_before_a_loop_and_reassigned_in_it_is_a_phi_in_the_loop()
+    {
+        var diagnostics = new DiagnosticBag();
+        var model = Assert.Single(ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics, t => t.FullName.EndsWith(".LoopRelookup", StringComparison.Ordinal)));
+        var run = Assert.Single(new IlToIr(model, diagnostics).BuildModule().Functions);
+        Assert.Empty(diagnostics);
+
+        // What the loop writes through is either lookup, each after its own null check.
+        var store = Assert.Single(run.Instructions, i => i.Op == Op.Store);
+        var phi = Assert.Single(store.Operands[0].Operands); // MapValueRef
+        Assert.Equal(Op.Phi, phi.Op);
+        Assert.Equal(run.Instructions.Where(i => i.Op == Op.MapLookup), phi.Operands.Select(o => { Assert.Equal(Op.Refine, o.Op); return o.Operands[0]; }));
+    }
+
+    [Fact]
     public void Every_instruction_carries_its_csharp_line()
     {
         var source = File.ReadAllLines(Filter.Instructions.First(i => i.Loc is not null).Loc!.Value.File);

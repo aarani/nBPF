@@ -79,7 +79,51 @@ public static partial class NullChecks
         return seen > 10 ? XdpAction.Drop : XdpAction.Pass;
     }
 
+    [Xdp]
+    public static XdpAction CheckedBeforeLoop(XdpContext ctx)
+    {
+        var n = counts.Lookup(0);
+        uint i = 0;
+        if (n.IsNull) return XdpAction.Pass;
+        do
+        {
+            n.Value += 1;
+            i++;
+        } while (i < 4);
+        return XdpAction.Drop;
+    }
+
+    [Xdp]
+    public static XdpAction CheckedByTheLoopCondition(XdpContext ctx)
+    {
+        var n = counts.Lookup(0);
+        uint i = 1;
+        if (n.IsNull) return XdpAction.Pass;
+        do
+        {
+            n.Value += 1;
+            n = counts.Lookup(i);
+            i++;
+        } while (!n.IsNull && i < 4);
+        return XdpAction.Drop;
+    }
+
     // ------------------------------------------------------------ rejected
+
+    [Xdp]
+    public static XdpAction UncheckedRelookupInLoop(XdpContext ctx)
+    {
+        var n = counts.Lookup(0);
+        uint i = 1;
+        if (n.IsNull) return XdpAction.Pass;
+        do
+        {
+            n.Value += 1; // error NBPF1001
+            n = counts.Lookup(i);
+            i++;
+        } while (i < 4);
+        return XdpAction.Drop;
+    }
 
     [Xdp]
     public static XdpAction Unchecked(XdpContext ctx)
