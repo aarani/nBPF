@@ -185,6 +185,35 @@ public class TcAttachTests
         Assert.Equal(hasTcx ? TcAttachMechanism.Tcx : TcAttachMechanism.Netlink, auto.Mechanism);
     }
 
+    [KernelFeatureFact(ProgType = BpfProgType.SchedCls, Pinning = true)]
+    public void A_pinned_tcx_link_stays_attached_until_it_is_detached()
+    {
+        using var pins = new PinDirectory();
+        using var obj = BpfObject.Load(DropObject);
+        using var sender = new UdpClient(AddressFamily.InterNetwork);
+
+        using (var attachment = obj.Programs["drop_egress"].AttachTc(Loopback))
+        {
+            if (attachment.Mechanism == TcAttachMechanism.Netlink)
+            {
+                var refused = Assert.Throws<InvalidOperationException>(() => attachment.Pin(pins["egress"]));
+                Assert.Contains("netlink", refused.Message);
+                return;
+            }
+
+            attachment.Pin(pins["egress"]);
+        }
+
+        for (int i = 0; i < Datagrams; i++)
+            TrySend(sender, BlockedPort);
+        Assert.Equal((ulong)Datagrams, Hits(obj, 0));
+
+        using var link = BpfLink.Open(pins["egress"]);
+        Assert.Equal(BpfLinkType.Tcx, link.Type);
+        link.Detach();
+        DetachSettle.Settle(() => TrySend(sender, BlockedPort), () => Hits(obj, 0));
+    }
+
     private static UdpClient Receiver(ushort port)
     {
         var client = FixedPort.UdpReceiver(new IPEndPoint(IPAddress.Loopback, port));

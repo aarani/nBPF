@@ -23,6 +23,8 @@ internal static partial class KernelFeatureCatalog
         [BpfMapType.LruHash] = ("BPF_MAP_TYPE_LRU_HASH", "4.10"),
         [BpfMapType.LruPerCpuHash] = ("BPF_MAP_TYPE_LRU_PERCPU_HASH", "4.10"),
         [BpfMapType.LpmTrie] = ("BPF_MAP_TYPE_LPM_TRIE", "4.11"),
+        [BpfMapType.Queue] = ("BPF_MAP_TYPE_QUEUE", "4.20"),
+        [BpfMapType.Stack] = ("BPF_MAP_TYPE_STACK", "4.20"),
         [BpfMapType.RingBuf] = ("BPF_MAP_TYPE_RINGBUF", "5.8"),
     };
 

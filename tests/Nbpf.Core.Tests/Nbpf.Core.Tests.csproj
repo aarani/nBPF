@@ -3,6 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- TestChildProcess.Main is the entry point, for tests that run a child process of their own. -->
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
@@ -47,6 +49,8 @@
           Link="Fixtures/tc-drop.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o"
           Link="Fixtures/fentry-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/pinning.bpf.o"
+          Link="Fixtures/pinning.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o"
           Link="Fixtures/uprobe-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <!-- What the build would embed for a program class named EmbeddedProgram (EmbeddedObjectsTests): Nbpf/<assembly>/<Type>.bpf.o. -->

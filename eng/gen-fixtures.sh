@@ -16,6 +16,7 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o           tc programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o      fentry/fexit programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o      uprobe programs for the attach tests
+#   tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o           a map pinned by name, for the pinning tests
 #   tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o            __kconfig, __ksym and kfunc externs
 #   tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o     subprograms and globals, for the BTF tests
 #   tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o   globals in sections of their own, and string literals
@@ -113,6 +114,10 @@ compile "$fentry_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o" -
 uprobe_src="$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.c"
 compile "$uprobe_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" -mcpu=v2
 
+# The pinning fixture, likewise.
+pin_src="$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.c"
+compile "$pin_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+
 # The BTF fixture: nested static calls, a global function, several globals, -mcpu=v2 so that it loads on 5.4.
 calls_src="$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.c"
 # Its line info names the source relative to the checkout, so the object is the same wherever it is built.
@@ -144,6 +149,7 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o" \

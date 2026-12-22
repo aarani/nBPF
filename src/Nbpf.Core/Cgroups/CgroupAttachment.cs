@@ -94,7 +94,7 @@ public enum CgroupAttachMechanism
 /// <see cref="CgroupAttachMechanism.ProgAttach"/> one is the opposite: if it is never
 /// disposed, the program stays on the cgroup.
 /// </remarks>
-public sealed class CgroupAttachment : IDisposable
+public sealed class CgroupAttachment : BpfAttachment
 {
     private const uint BPF_F_ALLOW_MULTI = 2;
     private const int EPERM = 1, ENOENT = 2, E2BIG = 7, EBADF = 9, EACCES = 13, EINVAL = 22;
@@ -119,7 +119,13 @@ public sealed class CgroupAttachment : IDisposable
 
     /// <summary>True for a bpf_link, which the kernel detaches when this process exits;
     /// false for BPF_PROG_ATTACH, which outlives it.</summary>
-    public bool DetachesOnProcessExit => Mechanism == CgroupAttachMechanism.Link;
+    public override bool DetachesOnProcessExit => Mechanism == CgroupAttachMechanism.Link && PinnedPath is null;
+
+    internal override BpfLinkHandle? LinkHandle => _link;
+
+    private protected override string WhyNotPinnable =>
+        $"This program was attached with BPF_PROG_ATTACH, which is no bpf_link and has nothing to pin: the attachment belongs to the cgroup {CgroupPath} " +
+        "and already outlives this process (Dispose removes it, and so does removing the cgroup). CgroupAttachMechanism.Link (Linux 5.7) gives a link to pin.";
 
     private CgroupAttachment(
         string cgroupPath, CgroupAttachType attachType, CgroupAttachMechanism mechanism,
@@ -252,7 +258,7 @@ public sealed class CgroupAttachment : IDisposable
     /// an error.</summary>
     /// <exception cref="BpfException">BPF_PROG_DETACH failed. The attachment is unchanged;
     /// calling <see cref="Dispose"/> again retries.</exception>
-    public void Dispose()
+    public override void Dispose()
     {
         if (_detached)
             return;

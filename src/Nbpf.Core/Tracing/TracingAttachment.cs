@@ -27,7 +27,7 @@ public sealed record TracingTarget(TracingAttachType AttachType, string Function
 /// for as long as it should stay attached: an unreachable attachment is detached when the
 /// garbage collector finalizes its handle.
 /// </remarks>
-public sealed class TracingAttachment : IDisposable
+public sealed class TracingAttachment : BpfAttachment
 {
     private readonly BpfLinkHandle _link;
 
@@ -36,6 +36,10 @@ public sealed class TracingAttachment : IDisposable
 
     /// <summary>Entry or return.</summary>
     public TracingAttachType AttachType { get; }
+
+    internal override BpfLinkHandle? LinkHandle => _link;
+
+    private protected override string WhyNotPinnable => "";
 
     private TracingAttachment(TracingTarget target, BpfLinkHandle link)
     {
@@ -50,7 +54,7 @@ public sealed class TracingAttachment : IDisposable
         if (program.Type != BpfProgType.Tracing || program.TracingTarget is not { } target)
             throw new ArgumentException(
                 program.Type == BpfProgType.Tracing
-                    ? "This tracing program was loaded without a target, so it can't be attached."
+                    ? "This tracing program has no target, so it can't be attached: give BpfProgram.Open the section name it was loaded from."
                     : $"Only fentry/fexit (Tracing) programs can be attached to a kernel function; this one is {program.Type}.",
                 nameof(program));
 
@@ -76,7 +80,7 @@ public sealed class TracingAttachment : IDisposable
     }
 
     /// <summary>Detaches the program.</summary>
-    public void Dispose() => _link.Dispose();
+    public override void Dispose() => _link.Dispose();
 
     /// <summary>
     /// The target a tracing section names, as libbpf reads them: <c>fentry/&lt;function&gt;</c>

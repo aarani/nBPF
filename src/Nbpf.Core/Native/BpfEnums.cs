@@ -20,6 +20,7 @@ internal enum BpfCmd
     BtfLoad = 18,
     MapFreeze = 22,
     LinkCreate = 28,
+    LinkDetach = 34,
     MapLookupBatch = 24,
     MapUpdateBatch = 26,
 }

@@ -4,6 +4,7 @@ namespace Nbpf.Btf;
 /// One BTF-defined map decoded from a ".maps" datasec. Numeric fields carry the raw
 /// linux/bpf.h values (BPF_MAP_TYPE_*, BPF_F_*); this library deliberately has no
 /// syscall-layer enums to hand out — the loader owns that mapping.
+/// <see cref="Pinning"/> is <c>LIBBPF_PIN_BY_NAME</c> (1) for a map to be pinned by its name, 0 for one that is not.
 /// <see cref="KeySize"/>/<see cref="ValueSize"/> are 0 when the definition supplies
 /// neither a size nor a type (legitimate for e.g. ringbuf maps).
 /// </summary>
@@ -15,7 +16,8 @@ public readonly record struct BtfMapDef(
     uint ValueSize,
     IBtfType? KeyType,
     IBtfType? ValueType,
-    uint MapFlags);
+    uint MapFlags,
+    uint Pinning = 0);
 
 /// <summary>
 /// Decodes the libbpf map-definition idiom from a ".maps" datasec: each map is a
@@ -49,7 +51,7 @@ public static class BtfMapDefReader
             throw new BtfFormatException(
                 $"Map '{variable.Name}' in .maps is a {variable.Type.Kind}, not a struct definition.");
 
-        uint mapType = 0, maxEntries = 0, keySize = 0, valueSize = 0, mapFlags = 0;
+        uint mapType = 0, maxEntries = 0, keySize = 0, valueSize = 0, mapFlags = 0, pinning = 0;
         IBtfType? keyType = null, valueType = null;
 
         foreach (var member in definition.Members)
@@ -59,6 +61,7 @@ public static class BtfMapDefReader
                 case "type": mapType = ScalarAttribute(variable.Name, member); break;
                 case "max_entries": maxEntries = ScalarAttribute(variable.Name, member); break;
                 case "map_flags": mapFlags = ScalarAttribute(variable.Name, member); break;
+                case "pinning": pinning = Pinning(variable.Name, member); break;
                 case "key_size": keySize = ScalarAttribute(variable.Name, member); break;
                 case "value_size": valueSize = ScalarAttribute(variable.Name, member); break;
                 case "key": keyType = TypeAttribute(variable.Name, member, ref keySize); break;
@@ -73,7 +76,16 @@ public static class BtfMapDefReader
         }
 
         return new BtfMapDef(
-            variable.Name, mapType, maxEntries, keySize, valueSize, keyType, valueType, mapFlags);
+            variable.Name, mapType, maxEntries, keySize, valueSize, keyType, valueType, mapFlags, pinning);
+    }
+
+    /// <summary>__uint(pinning, N): LIBBPF_PIN_NONE (0) or LIBBPF_PIN_BY_NAME (1), the two libbpf knows.</summary>
+    private static uint Pinning(string mapName, in BtfMember member)
+    {
+        var value = ScalarAttribute(mapName, member);
+        return value <= 1
+            ? value
+            : throw new BtfFormatException($"Map '{mapName}' has pinning {value}; only LIBBPF_PIN_NONE (0) and LIBBPF_PIN_BY_NAME (1) exist.");
     }
 
     /// <summary>The __uint idiom: <c>int (*name)[N]</c>, where N is the value.</summary>

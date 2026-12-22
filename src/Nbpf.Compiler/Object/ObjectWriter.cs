@@ -19,8 +19,8 @@ public static class ObjectWriter
 {
     private const int MapDefinitionSize = 32; // four pointers, as in a libbpf map struct
 
-    /// <summary>A map's definition: four pointers (type, key, value, max_entries), and a fifth, map_flags, for the maps that need creation flags.</summary>
-    private static int DefinitionSize(MapInfo map) => map.Flags != 0 ? MapDefinitionSize + 8 : MapDefinitionSize;
+    /// <summary>A map's definition: four pointers (type, key, value, max_entries), and one more each for the maps with creation flags (map_flags) and the pinned ones (pinning).</summary>
+    private static int DefinitionSize(MapInfo map) => MapDefinitionSize + (map.Flags != 0 ? 8 : 0) + (map.PinByName ? 8 : 0);
 
     private static int DefinitionOffset(IReadOnlyList<MapInfo> maps, int index) => maps.Take(index).Sum(DefinitionSize);
     private const int MapTypeHash = 1, MapTypeArray = 2, MapTypeProgArray = 3, MapTypeRingBuf = 27;
@@ -252,6 +252,9 @@ public static class ObjectWriter
             if (map.Flags != 0)
                 // The creation flags, as libbpf's __uint(map_flags, N) writes them: a pointer to an array of N ints. A trie's BPF_F_NO_PREALLOC (1) is here whether the program asked or not.
                 members = [.. members, new BtfMemberSpec("map_flags", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, checked((int)map.Flags))), members[^1].BitOffset + 64)];
+            if (map.PinByName)
+                // libbpf's __uint(pinning, LIBBPF_PIN_BY_NAME), whose value is 1.
+                members = [.. members, new BtfMemberSpec("pinning", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, 1)), members[^1].BitOffset + 64)];
             var definition = btf.Struct("", DefinitionSize(map), members);
             variables.Add(new BtfSectionVar(btf.Var(map.Name, definition, global: true), DefinitionOffset(obj.Maps, i), DefinitionSize(map)));
         }

@@ -21,6 +21,14 @@ public sealed class MapFlagsAttribute(MapCreateFlags flags) : Attribute
     public MapCreateFlags Flags { get; } = flags;
 }
 
+/// <summary>
+/// Pins the map the attributed static field declares by its name, libbpf's <c>__uint(pinning, LIBBPF_PIN_BY_NAME)</c>: the loader pins it as
+/// <c>/sys/fs/bpf/&lt;field name&gt;</c> (or under <c>BpfLoadOptions.PinRootPath</c>), and takes the one pinned there already, with what it holds,
+/// when its type, sizes, max entries and flags are this one's. It is how two programs, or one program before and after a restart, share a map.
+/// </summary>
+[AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
+public sealed class PinByNameAttribute : Attribute;
+
 /// <summary>The <c>max_entries</c> of the map the attributed static field declares.</summary>
 [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
 public sealed class MaxEntriesAttribute(int maxEntries) : Attribute

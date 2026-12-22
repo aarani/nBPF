@@ -125,6 +125,46 @@ public class TracingAttachTests
         Assert.Equal(TracingAttachType.Fentry, again.AttachType);
     }
 
+    [KernelFeatureFact(ProgType = BpfProgType.Tracing, Pinning = true)]
+    public void A_pinned_fentry_link_stays_attached_until_it_is_unpinned()
+    {
+        using var pins = new PinDirectory();
+        using var obj = BpfObject.Load(CountObject);
+        var entry = obj.Programs["count_entry"];
+
+        using (var attachment = entry.AttachTracing())
+        {
+            // Before 5.7 what holds the program is an fd of BPF_RAW_TRACEPOINT_OPEN, not a bpf_link.
+            if (Environment.OSVersion.Version < new Version(5, 7))
+            {
+                Assert.Equal("5.7", Assert.Throws<BpfFeatureUnsupportedException>(() => attachment.Pin(pins["fentry"])).MinimumKernel);
+                return;
+            }
+
+            attachment.Pin(pins["fentry"]);
+        }
+
+        entry.TestRunTracing();
+        Assert.Equal(1UL, Hits(obj, 0));
+        BpfFs.Unpin(pins["fentry"]);
+        DetachSettle.Settle(() => entry.TestRunTracing(), () => Hits(obj, 0));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Tracing, Pinning = true)]
+    public void An_opened_fentry_program_attaches_when_its_section_is_given()
+    {
+        using var pins = new PinDirectory();
+        using (var obj = BpfObject.Load(CountObject))
+            obj.Programs["count_entry"].Pin(pins["entry"]);
+
+        using (var bare = BpfProgram.Open(pins["entry"]))
+            Assert.Contains("section name", Assert.Throws<ArgumentException>(() => bare.AttachTracing()).Message);
+
+        using var program = BpfProgram.Open(pins["entry"], "fentry/bpf_fentry_test1");
+        using var attachment = program.AttachTracing();
+        Assert.Equal("bpf_fentry_test1", attachment.Function);
+    }
+
     [KernelBtfFact]
     public void Fentry_object_on_a_kernel_without_fentry_says_it_needs_5_5()
     {

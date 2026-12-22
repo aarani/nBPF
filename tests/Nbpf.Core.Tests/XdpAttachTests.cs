@@ -85,10 +85,10 @@ public class XdpAttachTests
             Assert.Equal(payload, Receive(other));
         }
 
-        // Detached: the same traffic gets through, and nothing more is counted.
-        Send(sender, payload, XdpTestRunTests.BlockedPort);
+        // Detached: the same traffic gets through, and nothing more is counted. Closing a link is not synchronous in the kernel (see
+        // XdpNativeTests, and DetachSettle), so wait until datagrams stop being dropped before checking that one arrives.
+        DetachSettle.Settle(() => Send(sender, payload, XdpTestRunTests.BlockedPort), () => XdpTestRunTests.Drops(obj));
         Assert.Equal(payload, Receive(blocked));
-        Assert.Equal((ulong)Datagrams, XdpTestRunTests.Drops(obj));
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
@@ -217,6 +217,50 @@ public class XdpAttachTests
         Assert.Equal(0, RtNetlink.SetXdp(loopback, RtNetlink.DetachFd, (uint)XdpAttachMode.Generic).Errno);
 
         attachment.Dispose();
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp, Pinning = true)]
+    public void A_pinned_xdp_link_stays_attached_until_it_is_detached()
+    {
+        using var pins = new PinDirectory();
+        using var obj = BpfObject.Load(XdpTestRunTests.XdpObject);
+        var program = obj.Programs["xdp_bad_udp"];
+        using var blocked = Receiver(XdpTestRunTests.BlockedPort);
+        using var sender = new UdpClient(AddressFamily.InterNetwork);
+        byte[] payload = [0x6E, 0x42, 0x50, 0x46];
+
+        using (var attachment = program.AttachXdp(Loopback, XdpAttachMode.Generic))
+        {
+            if (attachment.Mechanism == XdpAttachMechanism.Netlink)
+            {
+                var refused = Assert.Throws<InvalidOperationException>(() => attachment.Pin(pins["xdp"]));
+                Assert.Contains("netlink", refused.Message);
+                return;
+            }
+
+            attachment.Pin(pins["xdp"]);
+            Assert.Equal(pins["xdp"], attachment.PinnedPath);
+            Assert.False(attachment.DetachesOnProcessExit);
+            Assert.Throws<InvalidOperationException>(() => attachment.Pin(pins["again"]));
+        }
+
+        // Disposed, and still attached.
+        for (int i = 0; i < Datagrams; i++)
+            Send(sender, payload, XdpTestRunTests.BlockedPort);
+        Assert.True(WaitFor(() => XdpTestRunTests.Drops(obj) >= Datagrams));
+        var busy = Assert.Throws<BpfException>(() => program.AttachXdp(Loopback, XdpAttachMode.Generic));
+        Assert.Equal(16, busy.Errno); // EBUSY
+
+        using (var link = BpfLink.Open(pins["xdp"]))
+        {
+            Assert.Equal(BpfLinkType.Xdp, link.Type);
+            Assert.NotEqual(0u, link.ProgramId);
+            link.Detach();
+        }
+
+        // Detached, though still pinned: the interface takes another.
+        using var again = program.AttachXdp(Loopback, XdpAttachMode.Generic);
+        Assert.True(BpfFs.Unpin(pins["xdp"]));
     }
 
     private static UdpClient Receiver(ushort port)

@@ -55,6 +55,7 @@ src/Nbpf.Core/        Core library: syscalls, program/map wrappers, ring buffer
   RingBuf/               Ring buffer consumer (mmap + epoll)
   ObjectFile/            .bpf.o loader: map planning, relocations, BpfObject
   Features/              Kernel feature probes and the fallbacks built on them
+  Pinning/               Pins on bpffs: BpfFs, pinned maps, programs and links
 src/Nbpf.Btf/         BTF parser and type graph (netstandard2.0)
 src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
 src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
@@ -606,6 +607,56 @@ fentry/fexit:
   On 6.18 the fentry tests run for real. On 5.4.302 in QEMU the probe says no,
   they skip, and the load reports "needs 5.5".
 
+Pinning to bpffs ([DESIGN.md §9](DESIGN.md#9-deployment-and-privileges)): maps,
+programs and links can be pinned and opened again, by this process or another.
+
+- **The file system** is usually mounted at `/sys/fs/bpf` (`BpfFs.DefaultPath`);
+  where it isn't, `mount -t bpf bpf /sys/fs/bpf` mounts it. Pinning to or opening
+  from a directory that isn't bpffs says so (nBPF checks the file system's magic,
+  as libbpf does, since `BPF_OBJ_PIN` only says `EPERM`). bpffs refuses names with
+  a `.`, and nBPF names the one that has it. `BpfFs.Unpin` removes a pin, and
+  refuses a path that isn't on bpffs.
+- **Maps:** `BpfObjectMap.Pin(path)`, `BpfMap<,>.Pin` and so on. They open with
+  `BpfObjectMap.Open`, or as their typed views: `BpfMap<K,V>.Open`,
+  `BpfPerCpuMap<K,V>.Open`, `BpfSequenceMap<V>.Open` and `BpfRingBuf<E>.Open`.
+  Opening reads the map's type and sizes from the kernel
+  (`BPF_OBJ_GET_INFO_BY_FD`) and refuses a view that doesn't fit them.
+  `BpfMapAccess.ReadOnly` and `WriteOnly` open for less. An opened view or map
+  owns its fd and is disposed by the caller. A typed view taken from a loaded
+  object's map doesn't, and disposing it leaves the object's map open.
+- **Programs:** `BpfProgram.Pin(path)` and `BpfProgram.Open(path, sectionName)`.
+  The kernel keeps a program's type but not what it was loaded for, so a cgroup
+  or fentry/fexit program needs its section name to be attached again.
+- **Links:** `XdpAttachment`, `TcAttachment`, `CgroupAttachment`,
+  `TracingAttachment` and the perf-event attachments derive from
+  `BpfAttachment`. One that is a bpf_link has `Pin(path)`: the program then stays
+  attached however the process ends, and `Dispose` only gives up this process's
+  hold. `BpfLink.Open(path)` opens it, `Detach()` detaches it (5.9+), and removing
+  the pin once nothing else holds the link detaches it too. Pinning links needs
+  5.7. The other mechanisms have no object to pin, and `Pin` says so: netlink XDP
+  and tc filters and `BPF_PROG_ATTACH` cgroup programs already outlive the
+  process, and the perf-event ioctls go with it.
+- **On load:** a map whose definition says `pinning` (libbpf's
+  `__uint(pinning, LIBBPF_PIN_BY_NAME)`, `[PinByName]` in C#) is pinned at
+  `<BpfLoadOptions.PinRootPath>/<name>`, `/sys/fs/bpf` by default.
+  `MapPinPaths` pins maps at other paths, `.data` and `.bss` included, and
+  `ProgramPinPaths` pins programs. A map already pinned is used instead of a new
+  one, with what it holds, when its type, key size, value size, max entries and
+  flags match (libbpf's check), and refused otherwise. `BpfObjectMap.Reused`
+  says which happened. A load that fails removes what it had pinned.
+- **Without privileges:** a pin is made with mode 0600, so give another user
+  access with `File.SetUnixFileMode` or `chown`, and search permission on each
+  directory above it (systemd mounts `/sys/fs/bpf` 0700, and nBPF makes
+  directories 0700). Then it depends on the kernel.
+  **Before 5.19**, a nonzero `kernel.unprivileged_bpf_disabled` (the default where
+  the kernel is built with `CONFIG_BPF_UNPRIV_DEFAULT_OFF`) refuses every
+  `bpf(2)` command to a process without `CAP_BPF` (`CAP_SYS_ADMIN` before 5.8),
+  opening a pin and reading a map included. **From 5.19** it only refuses
+  creating maps and loading programs, and the pin's file mode decides.
+- **Tests:** `PinningTests` (with the `pinning.bpf.o` fixture), the pinned-link
+  tests in each attach test class, and `UnprivilegedPinTests`, which starts a
+  child process as uid 65534 against its own bpffs mount.
+
 Deferred, by decision: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once their
 consumer exists (`bpf_link`, TCX, `kprobe_multi`, batch map ops). The attach code's `EINVAL` fallbacks already do their job
@@ -629,7 +680,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
-  `[MaxEntries]`; typed `ArrayMap<K,V>`, `HashMap<K,V>` (and `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap`, `LruPerCpuHashMap`: the host reads a per-CPU map with `AsPerCpu`; `LpmTrieMap`, for longest-prefix match; and `QueueMap` and `StackMap`) whose lookups return a
+  `[MaxEntries]`; typed `ArrayMap<K,V>`, `HashMap<K,V>` (and `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap`, `LruPerCpuHashMap`: the host reads a per-CPU map with `AsPerCpu`; `LpmTrieMap`, for longest-prefix match; and `QueueMap` and `StackMap`), `[PinByName]` to pin one, whose lookups return a
   `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (see "Helpers" below); the flags, modes and levels they take are generated enums (`RedirectFlags`, `AdjRoomMode`, ...), as are the flags of a map `Update` (`MapUpdateFlags`) and of a ring buffer's `Output`, `Submit` and `Discard` (`RingbufFlags`), what an XDP program returns (`XdpAction`), what a traffic control program returns (`TcAction`) and what a map is created with (`MapCreateFlags`, set by `[MapFlags]`); `Atomic.*`; `XdpContext`, `XdpAction`, `SkBuffContext` (with its 26 generated scalar fields) and `TcAction` (a `[Tc]` program), `KprobeContext` (a `[Kprobe]` or `[Kretprobe]` program: `ctx.Arg0` to `Arg5`, `ctx.ReturnValue`, portable between x86_64 and arm64 by a CO-RE "field exists" relocation), `FentryContext`, `FexitContext`, and a bounds-checked `Packet`
   cursor, `ctx.Data` and `ctx.DataEnd` for `unsafe` code, the `EtherType` and `IpProto` numbers, and headers that are generated (below). The maps and helpers are stubs that
   throw on the host. The packet cursor, headers and atomics run on the host, which
@@ -947,8 +998,9 @@ packages cached in a named volume. On macOS it uses Apple's `container` CLI
 (`--cap-add ALL`; every container is its own VM, and `container system start`
 must have run). Elsewhere, including CI, it uses `docker run --privileged`. Set
 `CONTAINER_RUNTIME=docker|container` to choose. Containers start without
-tracefs, so the script mounts it at `/sys/kernel/tracing` before running the
-tests. Where that isn't possible, the tracepoint attach tests skip with the
+tracefs or bpffs, so the script mounts them at `/sys/kernel/tracing` and
+`/sys/fs/bpf` before running the tests (the QEMU guest mounts them too). Where
+that isn't possible, the tracepoint attach and pinning tests skip with the
 reason.
 
 Apple's runtime cannot boot 5.4 at all (its init needs a system call from 5.6),

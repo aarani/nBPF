@@ -149,13 +149,40 @@ public class BtfMapDefTests
         var intId = b.AddInt("int", 4, BtfBlobBuilder.IntEncoding.Signed);
         var structId = b.AddStruct("", 16,
             UintMember(b, intId, "type", HashType, 0),
-            UintMember(b, intId, "pinning", 1, 64));
+            UintMember(b, intId, "values", 1, 64));
         var varId = b.AddVar("m", structId, BtfLinkage.Global);
         b.AddDatasec(".maps", 0, (varId, 0, 16));
 
         var ex = Assert.Throws<BtfFormatException>(
             () => BtfMapDefReader.Read(BtfReader.Read(b.Build())));
-        Assert.Contains("pinning", ex.Message);
+        Assert.Contains("values", ex.Message);
+    }
+
+    [Theory]
+    [InlineData(0u)] // LIBBPF_PIN_NONE
+    [InlineData(1u)] // LIBBPF_PIN_BY_NAME
+    public void Pinning_is_read(uint pinning)
+    {
+        Assert.Equal(pinning, Assert.Single(BtfMapDefReader.Read(Pinned(pinning))).Pinning);
+    }
+
+    [Fact]
+    public void A_pinning_libbpf_does_not_have_is_rejected()
+    {
+        var ex = Assert.Throws<BtfFormatException>(() => BtfMapDefReader.Read(Pinned(2)));
+        Assert.Contains("pinning 2", ex.Message);
+    }
+
+    private static IBtfTypeGraph Pinned(uint pinning)
+    {
+        var b = new BtfBlobBuilder();
+        var intId = b.AddInt("int", 4, BtfBlobBuilder.IntEncoding.Signed);
+        var structId = b.AddStruct("", 16,
+            UintMember(b, intId, "type", HashType, 0),
+            UintMember(b, intId, "pinning", pinning, 64));
+        var varId = b.AddVar("m", structId, BtfLinkage.Global);
+        b.AddDatasec(".maps", 0, (varId, 0, 16));
+        return BtfReader.Read(b.Build());
     }
 
     [Fact]

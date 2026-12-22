@@ -117,7 +117,7 @@ internal static class SkeletonWriter
         text.AppendLine("        public sealed class Options");
         text.AppendLine("        {");
         text.Append(options);
-        text.AppendLine("            /// <summary>The loader's own options (the BTF to relocate against, the kernel's features); its <c>Constants</c> are added to by the properties above.</summary>");
+        text.AppendLine("            /// <summary>The loader's own options (the BTF to relocate against, the kernel's features, what to pin); its <c>Constants</c> are added to by the properties above.</summary>");
         text.AppendLine("            public global::Nbpf.Core.ObjectFile.BpfLoadOptions? Advanced { get; init; }");
         text.AppendLine("        }");
         text.AppendLine();
@@ -151,7 +151,7 @@ internal static class SkeletonWriter
         text.AppendLine("            if (options.Advanced?.Constants is { } given)");
         text.AppendLine("                foreach (var pair in given) constants[pair.Key] = pair.Value;");
         text.Append(constants);
-        text.AppendLine("            var advanced = new global::Nbpf.Core.ObjectFile.BpfLoadOptions { TargetBtf = options.Advanced?.TargetBtf, Features = options.Advanced?.Features, Constants = constants };");
+        text.AppendLine("            var advanced = (options.Advanced ?? new global::Nbpf.Core.ObjectFile.BpfLoadOptions()).WithConstants(constants);");
         text.AppendLine($"            return new {className}(global::Nbpf.Core.ObjectFile.BpfObject.Load(ReadObject(), advanced));");
         text.AppendLine("        }");
         text.AppendLine();
