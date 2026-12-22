@@ -121,3 +121,427 @@ public enum MapCreateFlags : uint
     [KernelConstant("BPF_F_NO_USER_CONV")]
     NoUserConv = 0x40000U,
 }
+
+/// <summary>The protocol an Ethernet frame carries (the <c>ETH_P_*</c> values of <c>linux/if_ether.h</c>), in host order, as <c>Ethhdr.HProto</c> reads it.</summary>
+public static class EtherType
+{
+    /// <summary><c>ETH_P_802_3</c> = 0x0001, in every release from Linux 3.19 (the oldest header read). Dummy type for 802.3 frames</summary>
+    [KernelConstant("ETH_P_802_3")]
+    public const ushort P8023 = 0x0001;
+    /// <summary><c>ETH_P_AX25</c> = 0x0002, in every release from Linux 3.19 (the oldest header read). Dummy protocol id for AX.25</summary>
+    [KernelConstant("ETH_P_AX25")]
+    public const ushort Ax25 = 0x0002;
+    /// <summary><c>ETH_P_ALL</c> = 0x0003, in every release from Linux 3.19 (the oldest header read). Every packet (be careful!!!)</summary>
+    [KernelConstant("ETH_P_ALL")]
+    public const ushort All = 0x0003;
+    /// <summary><c>ETH_P_802_2</c> = 0x0004, in every release from Linux 3.19 (the oldest header read). 802.2 frames</summary>
+    [KernelConstant("ETH_P_802_2")]
+    public const ushort P8022 = 0x0004;
+    /// <summary><c>ETH_P_SNAP</c> = 0x0005, in every release from Linux 3.19 (the oldest header read). Internal only</summary>
+    [KernelConstant("ETH_P_SNAP")]
+    public const ushort Snap = 0x0005;
+    /// <summary><c>ETH_P_DDCMP</c> = 0x0006, in every release from Linux 3.19 (the oldest header read). DEC DDCMP: Internal only</summary>
+    [KernelConstant("ETH_P_DDCMP")]
+    public const ushort Ddcmp = 0x0006;
+    /// <summary><c>ETH_P_WAN_PPP</c> = 0x0007, in every release from Linux 3.19 (the oldest header read). Dummy type for WAN PPP frames</summary>
+    [KernelConstant("ETH_P_WAN_PPP")]
+    public const ushort WanPpp = 0x0007;
+    /// <summary><c>ETH_P_PPP_MP</c> = 0x0008, in every release from Linux 3.19 (the oldest header read). Dummy type for PPP MP frames</summary>
+    [KernelConstant("ETH_P_PPP_MP")]
+    public const ushort PppMp = 0x0008;
+    /// <summary><c>ETH_P_LOCALTALK</c> = 0x0009, in every release from Linux 3.19 (the oldest header read). Localtalk pseudo type</summary>
+    [KernelConstant("ETH_P_LOCALTALK")]
+    public const ushort Localtalk = 0x0009;
+    /// <summary><c>ETH_P_CAN</c> = 0x000C, in every release from Linux 3.19 (the oldest header read). CAN: Controller Area Network</summary>
+    [KernelConstant("ETH_P_CAN")]
+    public const ushort Can = 0x000C;
+    /// <summary><c>ETH_P_CANFD</c> = 0x000D, in every release from Linux 3.19 (the oldest header read). CANFD: CAN flexible data rate</summary>
+    [KernelConstant("ETH_P_CANFD")]
+    public const ushort Canfd = 0x000D;
+    /// <summary><c>ETH_P_CANXL</c> = 0x000E, added in Linux 6.1. CANXL: eXtended frame Length</summary>
+    [KernelConstant("ETH_P_CANXL")]
+    public const ushort Canxl = 0x000E;
+    /// <summary><c>ETH_P_PPPTALK</c> = 0x0010, in every release from Linux 3.19 (the oldest header read). Dummy type for Atalk over PPP</summary>
+    [KernelConstant("ETH_P_PPPTALK")]
+    public const ushort Ppptalk = 0x0010;
+    /// <summary><c>ETH_P_TR_802_2</c> = 0x0011, in every release from Linux 3.19 (the oldest header read). 802.2 frames</summary>
+    [KernelConstant("ETH_P_TR_802_2")]
+    public const ushort Tr8022 = 0x0011;
+    /// <summary><c>ETH_P_MOBITEX</c> = 0x0015, in every release from Linux 3.19 (the oldest header read). Mobitex (kaz@cafe.net)</summary>
+    [KernelConstant("ETH_P_MOBITEX")]
+    public const ushort Mobitex = 0x0015;
+    /// <summary><c>ETH_P_CONTROL</c> = 0x0016, in every release from Linux 3.19 (the oldest header read). Card specific control frames</summary>
+    [KernelConstant("ETH_P_CONTROL")]
+    public const ushort Control = 0x0016;
+    /// <summary><c>ETH_P_IRDA</c> = 0x0017, in every release from Linux 3.19 (the oldest header read). Linux-IrDA</summary>
+    [KernelConstant("ETH_P_IRDA")]
+    public const ushort Irda = 0x0017;
+    /// <summary><c>ETH_P_ECONET</c> = 0x0018, in every release from Linux 3.19 (the oldest header read). Acorn Econet</summary>
+    [KernelConstant("ETH_P_ECONET")]
+    public const ushort Econet = 0x0018;
+    /// <summary><c>ETH_P_HDLC</c> = 0x0019, in every release from Linux 3.19 (the oldest header read). HDLC frames</summary>
+    [KernelConstant("ETH_P_HDLC")]
+    public const ushort Hdlc = 0x0019;
+    /// <summary><c>ETH_P_ARCNET</c> = 0x001A, in every release from Linux 3.19 (the oldest header read). 1A for ArcNet :-)</summary>
+    [KernelConstant("ETH_P_ARCNET")]
+    public const ushort Arcnet = 0x001A;
+    /// <summary><c>ETH_P_DSA</c> = 0x001B, in every release from Linux 3.19 (the oldest header read). Distributed Switch Arch.</summary>
+    [KernelConstant("ETH_P_DSA")]
+    public const ushort Dsa = 0x001B;
+    /// <summary><c>ETH_P_TRAILER</c> = 0x001C, in every release from Linux 3.19 (the oldest header read). Trailer switch tagging</summary>
+    [KernelConstant("ETH_P_TRAILER")]
+    public const ushort Trailer = 0x001C;
+    /// <summary><c>ETH_P_LOOP</c> = 0x0060, in every release from Linux 3.19 (the oldest header read). Ethernet Loopback packet</summary>
+    [KernelConstant("ETH_P_LOOP")]
+    public const ushort Loop = 0x0060;
+    /// <summary><c>ETH_P_PHONET</c> = 0x00F5, in every release from Linux 3.19 (the oldest header read). Nokia Phonet frames</summary>
+    [KernelConstant("ETH_P_PHONET")]
+    public const ushort Phonet = 0x00F5;
+    /// <summary><c>ETH_P_IEEE802154</c> = 0x00F6, in every release from Linux 3.19 (the oldest header read). IEEE802.15.4 frame</summary>
+    [KernelConstant("ETH_P_IEEE802154")]
+    public const ushort Ieee802154 = 0x00F6;
+    /// <summary><c>ETH_P_CAIF</c> = 0x00F7, in every release from Linux 3.19 (the oldest header read). ST-Ericsson CAIF protocol</summary>
+    [KernelConstant("ETH_P_CAIF")]
+    public const ushort Caif = 0x00F7;
+    /// <summary><c>ETH_P_XDSA</c> = 0x00F8, in every release from Linux 3.19 (the oldest header read). Multiplexed DSA protocol</summary>
+    [KernelConstant("ETH_P_XDSA")]
+    public const ushort Xdsa = 0x00F8;
+    /// <summary><c>ETH_P_MAP</c> = 0x00F9, added in Linux 4.14. Qualcomm multiplexing and aggregation protocol</summary>
+    [KernelConstant("ETH_P_MAP")]
+    public const ushort Map = 0x00F9;
+    /// <summary><c>ETH_P_MCTP</c> = 0x00FA, added in Linux 5.15. Management component transport protocol packets</summary>
+    [KernelConstant("ETH_P_MCTP")]
+    public const ushort Mctp = 0x00FA;
+    /// <summary><c>ETH_P_PUP</c> = 0x0200, in every release from Linux 3.19 (the oldest header read). Xerox PUP packet</summary>
+    [KernelConstant("ETH_P_PUP")]
+    public const ushort Pup = 0x0200;
+    /// <summary><c>ETH_P_PUPAT</c> = 0x0201, in every release from Linux 3.19 (the oldest header read). Xerox PUP Addr Trans packet</summary>
+    [KernelConstant("ETH_P_PUPAT")]
+    public const ushort Pupat = 0x0201;
+    /// <summary><c>ETH_P_802_3_MIN</c> = 0x0600, in every release from Linux 3.19 (the oldest header read). If the value in the ethernet type is more than this value then the frame is Ethernet II. Else it is 802.3</summary>
+    [KernelConstant("ETH_P_802_3_MIN")]
+    public const ushort P8023Min = 0x0600;
+    /// <summary><c>ETH_P_IP</c> = 0x0800, in every release from Linux 3.19 (the oldest header read). Internet Protocol packet</summary>
+    [KernelConstant("ETH_P_IP")]
+    public const ushort Ip = 0x0800;
+    /// <summary><c>ETH_P_X25</c> = 0x0805, in every release from Linux 3.19 (the oldest header read). CCITT X.25</summary>
+    [KernelConstant("ETH_P_X25")]
+    public const ushort X25 = 0x0805;
+    /// <summary><c>ETH_P_ARP</c> = 0x0806, in every release from Linux 3.19 (the oldest header read). Address Resolution packet</summary>
+    [KernelConstant("ETH_P_ARP")]
+    public const ushort Arp = 0x0806;
+    /// <summary><c>ETH_P_BPQ</c> = 0x08FF, in every release from Linux 3.19 (the oldest header read). G8BPQ AX.25 Ethernet Packet [ NOT AN OFFICIALLY REGISTERED ID ]</summary>
+    [KernelConstant("ETH_P_BPQ")]
+    public const ushort Bpq = 0x08FF;
+    /// <summary><c>ETH_P_IEEEPUP</c> = 0x0A00, in every release from Linux 3.19 (the oldest header read). Xerox IEEE802.3 PUP packet</summary>
+    [KernelConstant("ETH_P_IEEEPUP")]
+    public const ushort Ieeepup = 0x0A00;
+    /// <summary><c>ETH_P_IEEEPUPAT</c> = 0x0A01, in every release from Linux 3.19 (the oldest header read). Xerox IEEE802.3 PUP Addr Trans packet</summary>
+    [KernelConstant("ETH_P_IEEEPUPAT")]
+    public const ushort Ieeepupat = 0x0A01;
+    /// <summary><c>ETH_P_ERSPAN2</c> = 0x22EB, added in Linux 4.16. ERSPAN version 2 (type III)</summary>
+    [KernelConstant("ETH_P_ERSPAN2")]
+    public const ushort Erspan2 = 0x22EB;
+    /// <summary><c>ETH_P_TSN</c> = 0x22F0, added in Linux 4.3. TSN (IEEE 1722) packet</summary>
+    [KernelConstant("ETH_P_TSN")]
+    public const ushort Tsn = 0x22F0;
+    /// <summary><c>ETH_P_BATMAN</c> = 0x4305, in every release from Linux 3.19 (the oldest header read). B.A.T.M.A.N.-Advanced packet [ NOT AN OFFICIALLY REGISTERED ID ]</summary>
+    [KernelConstant("ETH_P_BATMAN")]
+    public const ushort Batman = 0x4305;
+    /// <summary><c>ETH_P_DEC</c> = 0x6000, in every release from Linux 3.19 (the oldest header read). DEC Assigned proto</summary>
+    [KernelConstant("ETH_P_DEC")]
+    public const ushort Dec = 0x6000;
+    /// <summary><c>ETH_P_DNA_DL</c> = 0x6001, in every release from Linux 3.19 (the oldest header read). DEC DNA Dump/Load</summary>
+    [KernelConstant("ETH_P_DNA_DL")]
+    public const ushort DnaDl = 0x6001;
+    /// <summary><c>ETH_P_DNA_RC</c> = 0x6002, in every release from Linux 3.19 (the oldest header read). DEC DNA Remote Console</summary>
+    [KernelConstant("ETH_P_DNA_RC")]
+    public const ushort DnaRc = 0x6002;
+    /// <summary><c>ETH_P_DNA_RT</c> = 0x6003, in every release from Linux 3.19 (the oldest header read). DEC DNA Routing</summary>
+    [KernelConstant("ETH_P_DNA_RT")]
+    public const ushort DnaRt = 0x6003;
+    /// <summary><c>ETH_P_LAT</c> = 0x6004, in every release from Linux 3.19 (the oldest header read). DEC LAT</summary>
+    [KernelConstant("ETH_P_LAT")]
+    public const ushort Lat = 0x6004;
+    /// <summary><c>ETH_P_DIAG</c> = 0x6005, in every release from Linux 3.19 (the oldest header read). DEC Diagnostics</summary>
+    [KernelConstant("ETH_P_DIAG")]
+    public const ushort Diag = 0x6005;
+    /// <summary><c>ETH_P_CUST</c> = 0x6006, in every release from Linux 3.19 (the oldest header read). DEC Customer use</summary>
+    [KernelConstant("ETH_P_CUST")]
+    public const ushort Cust = 0x6006;
+    /// <summary><c>ETH_P_SCA</c> = 0x6007, in every release from Linux 3.19 (the oldest header read). DEC Systems Comms Arch</summary>
+    [KernelConstant("ETH_P_SCA")]
+    public const ushort Sca = 0x6007;
+    /// <summary><c>ETH_P_TEB</c> = 0x6558, in every release from Linux 3.19 (the oldest header read). Trans Ether Bridging</summary>
+    [KernelConstant("ETH_P_TEB")]
+    public const ushort Teb = 0x6558;
+    /// <summary><c>ETH_P_RARP</c> = 0x8035, in every release from Linux 3.19 (the oldest header read). Reverse Addr Res packet</summary>
+    [KernelConstant("ETH_P_RARP")]
+    public const ushort Rarp = 0x8035;
+    /// <summary><c>ETH_P_ATALK</c> = 0x809B, in every release from Linux 3.19 (the oldest header read). Appletalk DDP</summary>
+    [KernelConstant("ETH_P_ATALK")]
+    public const ushort Atalk = 0x809B;
+    /// <summary><c>ETH_P_AARP</c> = 0x80F3, in every release from Linux 3.19 (the oldest header read). Appletalk AARP</summary>
+    [KernelConstant("ETH_P_AARP")]
+    public const ushort Aarp = 0x80F3;
+    /// <summary><c>ETH_P_8021Q</c> = 0x8100, in every release from Linux 3.19 (the oldest header read). 802.1Q VLAN Extended Header</summary>
+    [KernelConstant("ETH_P_8021Q")]
+    public const ushort Vlan8021Q = 0x8100;
+    /// <summary><c>ETH_P_IPX</c> = 0x8137, in every release from Linux 3.19 (the oldest header read). IPX over DIX</summary>
+    [KernelConstant("ETH_P_IPX")]
+    public const ushort Ipx = 0x8137;
+    /// <summary><c>ETH_P_IPV6</c> = 0x86DD, in every release from Linux 3.19 (the oldest header read). IPv6 over bluebook</summary>
+    [KernelConstant("ETH_P_IPV6")]
+    public const ushort Ipv6 = 0x86DD;
+    /// <summary><c>ETH_P_PAUSE</c> = 0x8808, in every release from Linux 3.19 (the oldest header read). IEEE Pause frames. See 802.3 31B</summary>
+    [KernelConstant("ETH_P_PAUSE")]
+    public const ushort Pause = 0x8808;
+    /// <summary><c>ETH_P_SLOW</c> = 0x8809, in every release from Linux 3.19 (the oldest header read). Slow Protocol. See 802.3ad 43B</summary>
+    [KernelConstant("ETH_P_SLOW")]
+    public const ushort Slow = 0x8809;
+    /// <summary><c>ETH_P_WCCP</c> = 0x883E, in every release from Linux 3.19 (the oldest header read). Web-cache coordination protocol defined in draft-wilson-wrec-wccp-v2-00.txt</summary>
+    [KernelConstant("ETH_P_WCCP")]
+    public const ushort Wccp = 0x883E;
+    /// <summary><c>ETH_P_MPLS_UC</c> = 0x8847, in every release from Linux 3.19 (the oldest header read). MPLS Unicast traffic</summary>
+    [KernelConstant("ETH_P_MPLS_UC")]
+    public const ushort MplsUc = 0x8847;
+    /// <summary><c>ETH_P_MPLS_MC</c> = 0x8848, in every release from Linux 3.19 (the oldest header read). MPLS Multicast traffic</summary>
+    [KernelConstant("ETH_P_MPLS_MC")]
+    public const ushort MplsMc = 0x8848;
+    /// <summary><c>ETH_P_ATMMPOA</c> = 0x884C, in every release from Linux 3.19 (the oldest header read). MultiProtocol Over ATM</summary>
+    [KernelConstant("ETH_P_ATMMPOA")]
+    public const ushort Atmmpoa = 0x884C;
+    /// <summary><c>ETH_P_PPP_DISC</c> = 0x8863, in every release from Linux 3.19 (the oldest header read). PPPoE discovery messages</summary>
+    [KernelConstant("ETH_P_PPP_DISC")]
+    public const ushort PppDisc = 0x8863;
+    /// <summary><c>ETH_P_PPP_SES</c> = 0x8864, in every release from Linux 3.19 (the oldest header read). PPPoE session messages</summary>
+    [KernelConstant("ETH_P_PPP_SES")]
+    public const ushort PppSes = 0x8864;
+    /// <summary><c>ETH_P_LINK_CTL</c> = 0x886C, in every release from Linux 3.19 (the oldest header read). HPNA, wlan link local tunnel</summary>
+    [KernelConstant("ETH_P_LINK_CTL")]
+    public const ushort LinkCtl = 0x886C;
+    /// <summary><c>ETH_P_ATMFATE</c> = 0x8884, in every release from Linux 3.19 (the oldest header read). Frame-based ATM Transport over Ethernet</summary>
+    [KernelConstant("ETH_P_ATMFATE")]
+    public const ushort Atmfate = 0x8884;
+    /// <summary><c>ETH_P_PAE</c> = 0x888E, in every release from Linux 3.19 (the oldest header read). Port Access Entity (IEEE 802.1X)</summary>
+    [KernelConstant("ETH_P_PAE")]
+    public const ushort Pae = 0x888E;
+    /// <summary><c>ETH_P_PROFINET</c> = 0x8892, added in Linux 5.18. PROFINET</summary>
+    [KernelConstant("ETH_P_PROFINET")]
+    public const ushort Profinet = 0x8892;
+    /// <summary><c>ETH_P_REALTEK</c> = 0x8899, added in Linux 5.16. Multiple proprietary protocols</summary>
+    [KernelConstant("ETH_P_REALTEK")]
+    public const ushort Realtek = 0x8899;
+    /// <summary><c>ETH_P_AOE</c> = 0x88A2, in every release from Linux 3.19 (the oldest header read). ATA over Ethernet</summary>
+    [KernelConstant("ETH_P_AOE")]
+    public const ushort Aoe = 0x88A2;
+    /// <summary><c>ETH_P_ETHERCAT</c> = 0x88A4, added in Linux 5.18. EtherCAT</summary>
+    [KernelConstant("ETH_P_ETHERCAT")]
+    public const ushort Ethercat = 0x88A4;
+    /// <summary><c>ETH_P_8021AD</c> = 0x88A8, in every release from Linux 3.19 (the oldest header read). 802.1ad Service VLAN</summary>
+    [KernelConstant("ETH_P_8021AD")]
+    public const ushort Vlan8021Ad = 0x88A8;
+    /// <summary><c>ETH_P_802_EX1</c> = 0x88B5, in every release from Linux 3.19 (the oldest header read). 802.1 Local Experimental 1.</summary>
+    [KernelConstant("ETH_P_802_EX1")]
+    public const ushort P802Ex1 = 0x88B5;
+    /// <summary><c>ETH_P_ERSPAN</c> = 0x88BE, added in Linux 4.14. ERSPAN type II</summary>
+    [KernelConstant("ETH_P_ERSPAN")]
+    public const ushort Erspan = 0x88BE;
+    /// <summary><c>ETH_P_PREAUTH</c> = 0x88C7, added in Linux 4.17. 802.11 Preauthentication</summary>
+    [KernelConstant("ETH_P_PREAUTH")]
+    public const ushort Preauth = 0x88C7;
+    /// <summary><c>ETH_P_TIPC</c> = 0x88CA, in every release from Linux 3.19 (the oldest header read). TIPC</summary>
+    [KernelConstant("ETH_P_TIPC")]
+    public const ushort Tipc = 0x88CA;
+    /// <summary><c>ETH_P_LLDP</c> = 0x88CC, added in Linux 5.3. Link Layer Discovery Protocol</summary>
+    [KernelConstant("ETH_P_LLDP")]
+    public const ushort Lldp = 0x88CC;
+    /// <summary><c>ETH_P_MRP</c> = 0x88E3, added in Linux 5.8. Media Redundancy Protocol</summary>
+    [KernelConstant("ETH_P_MRP")]
+    public const ushort Mrp = 0x88E3;
+    /// <summary><c>ETH_P_MACSEC</c> = 0x88E5, added in Linux 4.6. 802.1ae MACsec</summary>
+    [KernelConstant("ETH_P_MACSEC")]
+    public const ushort Macsec = 0x88E5;
+    /// <summary><c>ETH_P_8021AH</c> = 0x88E7, in every release from Linux 3.19 (the oldest header read). 802.1ah Backbone Service Tag</summary>
+    [KernelConstant("ETH_P_8021AH")]
+    public const ushort P8021ah = 0x88E7;
+    /// <summary><c>ETH_P_MVRP</c> = 0x88F5, in every release from Linux 3.19 (the oldest header read). 802.1Q MVRP</summary>
+    [KernelConstant("ETH_P_MVRP")]
+    public const ushort Mvrp = 0x88F5;
+    /// <summary><c>ETH_P_1588</c> = 0x88F7, in every release from Linux 3.19 (the oldest header read). IEEE 1588 Timesync</summary>
+    [KernelConstant("ETH_P_1588")]
+    public const ushort P1588 = 0x88F7;
+    /// <summary><c>ETH_P_NCSI</c> = 0x88F8, added in Linux 4.8. NCSI protocol</summary>
+    [KernelConstant("ETH_P_NCSI")]
+    public const ushort Ncsi = 0x88F8;
+    /// <summary><c>ETH_P_PRP</c> = 0x88FB, in every release from Linux 3.19 (the oldest header read). IEC 62439-3 PRP/HSRv0</summary>
+    [KernelConstant("ETH_P_PRP")]
+    public const ushort Prp = 0x88FB;
+    /// <summary><c>ETH_P_CFM</c> = 0x8902, added in Linux 5.11. Connectivity Fault Management</summary>
+    [KernelConstant("ETH_P_CFM")]
+    public const ushort Cfm = 0x8902;
+    /// <summary><c>ETH_P_FCOE</c> = 0x8906, in every release from Linux 3.19 (the oldest header read). Fibre Channel over Ethernet</summary>
+    [KernelConstant("ETH_P_FCOE")]
+    public const ushort Fcoe = 0x8906;
+    /// <summary><c>ETH_P_TDLS</c> = 0x890D, in every release from Linux 3.19 (the oldest header read). TDLS</summary>
+    [KernelConstant("ETH_P_TDLS")]
+    public const ushort Tdls = 0x890D;
+    /// <summary><c>ETH_P_FIP</c> = 0x8914, in every release from Linux 3.19 (the oldest header read). FCoE Initialization Protocol</summary>
+    [KernelConstant("ETH_P_FIP")]
+    public const ushort Fip = 0x8914;
+    /// <summary><c>ETH_P_IBOE</c> = 0x8915, added in Linux 4.11. Infiniband over Ethernet</summary>
+    [KernelConstant("ETH_P_IBOE")]
+    public const ushort Iboe = 0x8915;
+    /// <summary><c>ETH_P_80221</c> = 0x8917, in every release from Linux 3.19 (the oldest header read). IEEE 802.21 Media Independent Handover Protocol</summary>
+    [KernelConstant("ETH_P_80221")]
+    public const ushort P80221 = 0x8917;
+    /// <summary><c>ETH_P_HSR</c> = 0x892F, added in Linux 4.7. IEC 62439-3 HSRv1</summary>
+    [KernelConstant("ETH_P_HSR")]
+    public const ushort Hsr = 0x892F;
+    /// <summary><c>ETH_P_NSH</c> = 0x894F, added in Linux 4.14. Network Service Header</summary>
+    [KernelConstant("ETH_P_NSH")]
+    public const ushort Nsh = 0x894F;
+    /// <summary><c>ETH_P_LOOPBACK</c> = 0x9000, in every release from Linux 3.19 (the oldest header read). Ethernet loopback packet, per IEEE 802.3</summary>
+    [KernelConstant("ETH_P_LOOPBACK")]
+    public const ushort Loopback = 0x9000;
+    /// <summary><c>ETH_P_QINQ1</c> = 0x9100, in every release from Linux 3.19 (the oldest header read). deprecated QinQ VLAN [ NOT AN OFFICIALLY REGISTERED ID ]</summary>
+    [KernelConstant("ETH_P_QINQ1")]
+    public const ushort Qinq1 = 0x9100;
+    /// <summary><c>ETH_P_QINQ2</c> = 0x9200, in every release from Linux 3.19 (the oldest header read). deprecated QinQ VLAN [ NOT AN OFFICIALLY REGISTERED ID ]</summary>
+    [KernelConstant("ETH_P_QINQ2")]
+    public const ushort Qinq2 = 0x9200;
+    /// <summary><c>ETH_P_QINQ3</c> = 0x9300, in every release from Linux 3.19 (the oldest header read). deprecated QinQ VLAN [ NOT AN OFFICIALLY REGISTERED ID ]</summary>
+    [KernelConstant("ETH_P_QINQ3")]
+    public const ushort Qinq3 = 0x9300;
+    /// <summary><c>ETH_P_EDSA</c> = 0xDADA, in every release from Linux 3.19 (the oldest header read). Ethertype DSA [ NOT AN OFFICIALLY REGISTERED ID ]</summary>
+    [KernelConstant("ETH_P_EDSA")]
+    public const ushort Edsa = 0xDADA;
+    /// <summary><c>ETH_P_DSA_8021Q</c> = 0xDADB, added in Linux 5.2. Fake VLAN Header for DSA [ NOT AN OFFICIALLY REGISTERED ID ]</summary>
+    [KernelConstant("ETH_P_DSA_8021Q")]
+    public const ushort Dsa8021q = 0xDADB;
+    /// <summary><c>ETH_P_DSA_A5PSW</c> = 0xE001, added in Linux 6.0. A5PSW Tag Value [ NOT AN OFFICIALLY REGISTERED ID ]</summary>
+    [KernelConstant("ETH_P_DSA_A5PSW")]
+    public const ushort DsaA5psw = 0xE001;
+    /// <summary><c>ETH_P_IFE</c> = 0xED3E, added in Linux 4.14. ForCES inter-FE LFB type</summary>
+    [KernelConstant("ETH_P_IFE")]
+    public const ushort Ife = 0xED3E;
+    /// <summary><c>ETH_P_AF_IUCV</c> = 0xFBFB, in every release from Linux 3.19 (the oldest header read). IBM af_iucv [ NOT AN OFFICIALLY REGISTERED ID ]</summary>
+    [KernelConstant("ETH_P_AF_IUCV")]
+    public const ushort AfIucv = 0xFBFB;
+}
+
+/// <summary>IP protocol numbers (the <c>IPPROTO_*</c> values of <c>linux/in.h</c> and <c>linux/in6.h</c>), as <c>Iphdr.Protocol</c> and <c>Ipv6hdr.Nexthdr</c> hold them.</summary>
+public static class IpProto
+{
+    /// <summary><c>IPPROTO_HOPOPTS</c> = 0, in every release from Linux 3.19 (the oldest header read). IPv6 hop-by-hop options</summary>
+    [KernelConstant("IPPROTO_HOPOPTS")]
+    public const int Hopopts = 0;
+    /// <summary><c>IPPROTO_IP</c> = 0, in every release from Linux 3.19 (the oldest header read). Dummy protocol for TCP</summary>
+    [KernelConstant("IPPROTO_IP")]
+    public const int Ip = 0;
+    /// <summary><c>IPPROTO_ICMP</c> = 1, in every release from Linux 3.19 (the oldest header read). Internet Control Message Protocol</summary>
+    [KernelConstant("IPPROTO_ICMP")]
+    public const int Icmp = 1;
+    /// <summary><c>IPPROTO_IGMP</c> = 2, in every release from Linux 3.19 (the oldest header read). Internet Group Management Protocol</summary>
+    [KernelConstant("IPPROTO_IGMP")]
+    public const int Igmp = 2;
+    /// <summary><c>IPPROTO_IPIP</c> = 4, in every release from Linux 3.19 (the oldest header read). IPIP tunnels (older KA9Q tunnels use 94)</summary>
+    [KernelConstant("IPPROTO_IPIP")]
+    public const int Ipip = 4;
+    /// <summary><c>IPPROTO_TCP</c> = 6, in every release from Linux 3.19 (the oldest header read). Transmission Control Protocol</summary>
+    [KernelConstant("IPPROTO_TCP")]
+    public const int Tcp = 6;
+    /// <summary><c>IPPROTO_EGP</c> = 8, in every release from Linux 3.19 (the oldest header read). Exterior Gateway Protocol</summary>
+    [KernelConstant("IPPROTO_EGP")]
+    public const int Egp = 8;
+    /// <summary><c>IPPROTO_PUP</c> = 12, in every release from Linux 3.19 (the oldest header read). PUP protocol</summary>
+    [KernelConstant("IPPROTO_PUP")]
+    public const int Pup = 12;
+    /// <summary><c>IPPROTO_UDP</c> = 17, in every release from Linux 3.19 (the oldest header read). User Datagram Protocol</summary>
+    [KernelConstant("IPPROTO_UDP")]
+    public const int Udp = 17;
+    /// <summary><c>IPPROTO_IDP</c> = 22, in every release from Linux 3.19 (the oldest header read). XNS IDP protocol</summary>
+    [KernelConstant("IPPROTO_IDP")]
+    public const int Idp = 22;
+    /// <summary><c>IPPROTO_TP</c> = 29, in every release from Linux 3.19 (the oldest header read). SO Transport Protocol Class 4</summary>
+    [KernelConstant("IPPROTO_TP")]
+    public const int Tp = 29;
+    /// <summary><c>IPPROTO_DCCP</c> = 33, in every release from Linux 3.19 (the oldest header read). Datagram Congestion Control Protocol</summary>
+    [KernelConstant("IPPROTO_DCCP")]
+    public const int Dccp = 33;
+    /// <summary><c>IPPROTO_IPV6</c> = 41, in every release from Linux 3.19 (the oldest header read). IPv6-in-IPv4 tunnelling</summary>
+    [KernelConstant("IPPROTO_IPV6")]
+    public const int Ipv6 = 41;
+    /// <summary><c>IPPROTO_ROUTING</c> = 43, in every release from Linux 3.19 (the oldest header read). IPv6 routing header</summary>
+    [KernelConstant("IPPROTO_ROUTING")]
+    public const int Routing = 43;
+    /// <summary><c>IPPROTO_FRAGMENT</c> = 44, in every release from Linux 3.19 (the oldest header read). IPv6 fragmentation header</summary>
+    [KernelConstant("IPPROTO_FRAGMENT")]
+    public const int Fragment = 44;
+    /// <summary><c>IPPROTO_RSVP</c> = 46, in every release from Linux 3.19 (the oldest header read). RSVP Protocol</summary>
+    [KernelConstant("IPPROTO_RSVP")]
+    public const int Rsvp = 46;
+    /// <summary><c>IPPROTO_GRE</c> = 47, in every release from Linux 3.19 (the oldest header read). Cisco GRE tunnels (rfc 1701,1702)</summary>
+    [KernelConstant("IPPROTO_GRE")]
+    public const int Gre = 47;
+    /// <summary><c>IPPROTO_ESP</c> = 50, in every release from Linux 3.19 (the oldest header read). Encapsulation Security Payload protocol</summary>
+    [KernelConstant("IPPROTO_ESP")]
+    public const int Esp = 50;
+    /// <summary><c>IPPROTO_AH</c> = 51, in every release from Linux 3.19 (the oldest header read). Authentication Header protocol</summary>
+    [KernelConstant("IPPROTO_AH")]
+    public const int Ah = 51;
+    /// <summary><c>IPPROTO_ICMPV6</c> = 58, in every release from Linux 3.19 (the oldest header read). ICMPv6</summary>
+    [KernelConstant("IPPROTO_ICMPV6")]
+    public const int Icmpv6 = 58;
+    /// <summary><c>IPPROTO_NONE</c> = 59, in every release from Linux 3.19 (the oldest header read). IPv6 no next header</summary>
+    [KernelConstant("IPPROTO_NONE")]
+    public const int None = 59;
+    /// <summary><c>IPPROTO_DSTOPTS</c> = 60, in every release from Linux 3.19 (the oldest header read). IPv6 destination options</summary>
+    [KernelConstant("IPPROTO_DSTOPTS")]
+    public const int Dstopts = 60;
+    /// <summary><c>IPPROTO_MTP</c> = 92, in every release from Linux 3.19 (the oldest header read). Multicast Transport Protocol</summary>
+    [KernelConstant("IPPROTO_MTP")]
+    public const int Mtp = 92;
+    /// <summary><c>IPPROTO_BEETPH</c> = 94, in every release from Linux 3.19 (the oldest header read). IP option pseudo header for BEET</summary>
+    [KernelConstant("IPPROTO_BEETPH")]
+    public const int Beetph = 94;
+    /// <summary><c>IPPROTO_ENCAP</c> = 98, in every release from Linux 3.19 (the oldest header read). Encapsulation Header</summary>
+    [KernelConstant("IPPROTO_ENCAP")]
+    public const int Encap = 98;
+    /// <summary><c>IPPROTO_PIM</c> = 103, in every release from Linux 3.19 (the oldest header read). Protocol Independent Multicast</summary>
+    [KernelConstant("IPPROTO_PIM")]
+    public const int Pim = 103;
+    /// <summary><c>IPPROTO_COMP</c> = 108, in every release from Linux 3.19 (the oldest header read). Compression Header Protocol</summary>
+    [KernelConstant("IPPROTO_COMP")]
+    public const int Comp = 108;
+    /// <summary><c>IPPROTO_L2TP</c> = 115, added in Linux 6.1. Layer 2 Tunnelling Protocol</summary>
+    [KernelConstant("IPPROTO_L2TP")]
+    public const int L2tp = 115;
+    /// <summary><c>IPPROTO_SCTP</c> = 132, in every release from Linux 3.19 (the oldest header read). Stream Control Transport Protocol</summary>
+    [KernelConstant("IPPROTO_SCTP")]
+    public const int Sctp = 132;
+    /// <summary><c>IPPROTO_MH</c> = 135, in every release from Linux 3.19 (the oldest header read). IPv6 mobility header</summary>
+    [KernelConstant("IPPROTO_MH")]
+    public const int Mh = 135;
+    /// <summary><c>IPPROTO_UDPLITE</c> = 136, in every release from Linux 3.19 (the oldest header read). UDP-Lite (RFC 3828)</summary>
+    [KernelConstant("IPPROTO_UDPLITE")]
+    public const int Udplite = 136;
+    /// <summary><c>IPPROTO_MPLS</c> = 137, added in Linux 4.2. MPLS in IP (RFC 4023)</summary>
+    [KernelConstant("IPPROTO_MPLS")]
+    public const int Mpls = 137;
+    /// <summary><c>IPPROTO_ETHERNET</c> = 143, added in Linux 5.6. Ethernet-within-IPv6 Encapsulation</summary>
+    [KernelConstant("IPPROTO_ETHERNET")]
+    public const int Ethernet = 143;
+    /// <summary><c>IPPROTO_AGGFRAG</c> = 144, added in Linux 6.14. AGGFRAG in ESP (RFC 9347)</summary>
+    [KernelConstant("IPPROTO_AGGFRAG")]
+    public const int Aggfrag = 144;
+    /// <summary><c>IPPROTO_RAW</c> = 255, in every release from Linux 3.19 (the oldest header read). Raw IP packets</summary>
+    [KernelConstant("IPPROTO_RAW")]
+    public const int Raw = 255;
+    /// <summary><c>IPPROTO_SMC</c> = 256, added in Linux 6.11. Shared Memory Communications</summary>
+    [KernelConstant("IPPROTO_SMC")]
+    public const int Smc = 256;
+    /// <summary><c>IPPROTO_MPTCP</c> = 262, added in Linux 5.6. Multipath TCP connection</summary>
+    [KernelConstant("IPPROTO_MPTCP")]
+    public const int Mptcp = 262;
+}

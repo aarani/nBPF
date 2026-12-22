@@ -35,7 +35,7 @@ internal sealed partial class Selector
                 break;
             case Op.Bswap:
                 var swapped = Reg(inst);
-                Mov(swapped, Reg(inst.Operands[0]), true);
+                Mov(swapped, Reg(inst.Operands[0]), inst.Imm != 64);
                 Emit((byte)(Isa.ALU | Isa.END | Isa.X), swapped, imm: (int)inst.Imm);
                 break;
             case Op.StackAddr:
@@ -88,10 +88,20 @@ internal sealed partial class Selector
             case Op.PacketHas or Op.PacketTryRead:
                 SelectPacketCheck(inst, block);
                 break;
+            case Op.PacketData or Op.PacketDataEnd:
+                Emit(Isa.Load(4), Reg(inst), Reg(inst.Operands[0]), (int)inst.Imm); // xdp_md.data (0) and data_end (4), or __sk_buff's at 76 and 80
+                break;
             case Op.PacketRefAt:
                 var cursor = RegsOf(inst.Operands[0]);
                 var at = Reg(inst);
-                if (TryImm(inst.Operands[1], out var constant))
+                if (inst.Aux is Analysis.PacketCover cover && !TryImm(inst.Operands[1], out _))
+                {
+                    // The pointer the check compared, plus how far past it this is: the verifier knows the range of that pointer, not of one built again.
+                    Mov(at, _checked[cover.Check], false);
+                    if (cover.Delta != 0)
+                        AluImm(Isa.ADD, at, checked((int)cover.Delta), false);
+                }
+                else if (TryImm(inst.Operands[1], out var constant))
                 {
                     Mov(at, cursor[0], false);
                     if (constant != 0)
@@ -522,7 +532,7 @@ internal sealed partial class Selector
                 JumpToLabel(opcode, fail, dst, src, imm);
         }
 
-        if (TryImm(offset, out var constant) && constant is >= 0 and <= MaxPacketOffset)
+        if (TryImm(offset, out var constant) && constant >= 0 && constant <= MaxPacketOffset - size)
         {
             Mov(pointer, cursor[0], false);
             if (constant != 0)
@@ -530,15 +540,17 @@ internal sealed partial class Selector
         }
         else
         {
-            // The verifier rejects packet arithmetic with an unbounded register, so bound it first,
-            // as an unsigned compare (a negative offset becomes huge and fails too).
+            // The verifier rejects packet arithmetic with an unbounded register, so bound it first, as an unsigned compare (a negative offset
+            // becomes huge and fails too). The bound leaves room for the size: past MAX_PACKET_OFF a check teaches the verifier nothing.
             var variable = Reg(offset);
-            FailJump(Isa.Jmp(Isa.JGT, Isa.K, true), variable, imm: MaxPacketOffset);
+            Mov(pointer, cursor[0], false);
+            FailJump(Isa.Jmp(Isa.JGT, Isa.K, true), variable, imm: MaxPacketOffset - size);
             var wide = _m.NewVirtual();
             Mov(wide, variable, true);
-            Mov(pointer, cursor[0], false);
             AluReg(Isa.ADD, pointer, wide, false);
         }
+
+        _checked[inst] = pointer;
 
         // The check the verifier understands: the packet pointer plus the size, against data_end.
         var limit = _m.NewVirtual();

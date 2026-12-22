@@ -42,7 +42,7 @@ public class IlReaderFixtureTests
         var reads = Calls(IlCorpus.Filter).Where(c => c.Name == "TryRead").ToList();
 
         Assert.Equal(
-            ["Nbpf.Kernel.EthHdr", "Nbpf.Kernel.Ipv4Hdr", "Nbpf.Kernel.UdpHdr"],
+            ["Nbpf.Kernel.Structs.Ethhdr", "Nbpf.Kernel.Structs.Iphdr", "Nbpf.Kernel.Structs.Udphdr"],
             reads.Select(r => Assert.Single(r.GenericArguments).ToString()));
         Assert.All(reads, r => Assert.Equal("Nbpf.Kernel", r.Definition!.Value.Assembly.Name));
         // The element types are structs; a struct is not a class when the compiler lays out locals.
@@ -65,7 +65,7 @@ public class IlReaderFixtureTests
     public void Filter_locals_are_the_headers_and_the_map_result()
     {
         Assert.Equal(
-            ["Nbpf.Kernel.Packet", "Nbpf.Kernel.EthHdr", "Nbpf.Kernel.Ipv4Hdr", "Nbpf.Kernel.UdpHdr", "Nbpf.Kernel.MapValue<ulong>"],
+            ["Nbpf.Kernel.Packet", "Nbpf.Kernel.Structs.Ethhdr", "Nbpf.Kernel.Structs.Iphdr", "Nbpf.Kernel.Structs.Udphdr", "Nbpf.Kernel.MapValue<ulong>"],
             IlCorpus.Filter.Body!.Locals.Select(l => l.ToString()));
     }
 

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>The generated kernel structures for Nbpf.Kernel programs: a marker type for every structure and the field accessors of the common ones (task_struct and what it embeds, sk_buff). Derived from the Linux kernel BTF. The other structures are in the Nbpf.Kernel.Types.* packages.</Description>
+    <Description>The generated kernel structures for Nbpf.Kernel programs: a marker type for every structure the field accessors of the common ones (task_struct and what it embeds, sk_buff), and value types with the layout of packet headers and other structures (Nbpf.Kernel.Structs). Derived from the Linux kernel BTF. The other structures are in the Nbpf.Kernel.Types.* packages.</Description>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Nbpf.Kernel</RootNamespace>
   </PropertyGroup>

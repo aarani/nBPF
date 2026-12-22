@@ -713,8 +713,10 @@ Two groups, handled differently because their sizes differ by three orders of ma
 - **Kernel-internal types** (the roughly 100k types in vmlinux BTF). They come from the pinned BTF.
   Following a pointer to one goes through `KPtr<T>`'s accessors
   ([COMPILER.md, decision 9](COMPILER.md#kernel-pointers-decision-9)), so a type costs one near-empty
-  marker plus one extension member per field, and nothing is laid out in C# unless host code asks for
-  a copy. BTF carries names and types but no comments, so these fields have no documentation unless
+  marker plus one extension member per field. Each structure is also laid out in C#, in `Nbpf.Kernel.Structs`, with the
+  BTF's size and offsets, for code that holds the bytes: a packet header read in place or copied out, or a copy on the host
+  ([COMPILER.md, "Packet headers, raw pointers and packet bounds"](COMPILER.md#packet-headers-raw-pointers-and-packet-bounds)). BTF
+  carries names and types but no comments, so these fields have no documentation beyond their kernel name and offset unless
   a later step reads the kernel source for kernel-doc text.
 
 **How the internal types ship** (decided): everything, pre-generated, split into packages named for what is in them. The core,
@@ -732,6 +734,10 @@ packages totalling 15.4 MiB, the largest `Misc` (4,933 structures, 27,281 access
 BTF names no source file or subsystem, so which package a structure is in is a guess from the first word of its name, and `Misc` is where the guesses give out.
 (The first measurement, on a 7,515-structure minimal-config BTF, was 10.5 MiB in one assembly in 11.5 s with a peak of 1.7 GB; that is the figure the next
 paragraph is about.)
+
+**With the value types** (issue #41), a layout for every structure, as measured on the same BTF: the 12 group packages grew from 15.8 to 17.8 MB and the core is
+1.3 MB, and building the groups one after another went from 54 s to 75 s. A structure that one package's structure embeds by value is in the core, so no package
+needs another.
 
 **What the first attempt cost, and why.** Put in one class (`Vmlinux`) the same accessors took about 2.5 minutes and, in the shared compiler server
 (`VBCSCompiler`), around 10 GB, which is more than a small development machine has. The implementation of an extension member is a static method of the
@@ -1065,7 +1071,7 @@ verifier errors reported at the C# line.
   M6 ([§8.4](#84-live-kernel-integration-tests)).
 - **Authoring surface.** One `[BpfObject]` class per object, maps as attributed
   fields, lookups that must be checked with `IsNull`, a bounds-checked packet
-  cursor with raw pointers as an `unsafe` escape hatch, `Bpf.*` helpers and
+  cursor with raw pointers as an `unsafe` escape hatch (both proved inside the packet by the compiler), generated headers, `Bpf.*` helpers and
   `Atomic.*` operations ([COMPILER.md §4](COMPILER.md#4-assemblies) has samples).
   Kernel types come from P3 ([§6.3](#63-p3--kernel-types-all-of-them-trimmed-from-output)), which
   is why P3 is phase 5. Emitted code defaults to ISA v3.
@@ -1087,6 +1093,9 @@ reviewed at M6. M7 added the helper table (kfuncs moved to M10) and M8 tail call
 were already there) and M9 loop bounds; M11 added ring buffer events and
 host-set constants; M10 added CO-RE and the generated kernel types (kernel fields read with relocations, every structure of the pinned BTF, in packages named for what is in them); M12 translated the verifier's log to the C# line; M13 added the MSBuild target; M14 adds
 hardening.
+
+After M10, the packet headers became generated types (`Nbpf.Kernel.Structs`, in place of three hand-written ones), `ctx.Data` and `ctx.DataEnd` were lowered, and a
+bounds analysis made what the verifier would refuse of a packet access a compile error.
 
 After M10, programs on kernel functions were added: `[Fentry]` and `[Fexit]`, and `[Kprobe]` programs whose parameters are
 typed from the function's prototype. The compiler carries the pinned BTF for that (it never reads the running kernel's),

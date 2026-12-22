@@ -42,12 +42,21 @@ internal sealed class BtfTypes(BtfBuilder btf)
                 return btf.Pointer(element is PrimitiveSig { Code: PrimitiveTypeCode.Void } ? 0 : For(element));
             case NamedSig named when TypeLayouts.EnumUnderlying(named) is { } underlying:
                 return For(underlying);
+            case NamedSig { IsValueType: true } named when TypeLayouts.Of(named, out _)?.Array is { } array:
+                return Array(array);
             case NamedSig { IsValueType: true } named:
                 return Struct(named);
+            case GenericInstSig { Generic.FullName: "Nbpf.Kernel.KPtr`1" }:
+                // A kernel pointer held in a structure: a `void *` as far as this object knows.
+                return btf.Pointer(0);
+            case GenericInstSig generic when TypeLayouts.Of(generic, out _)?.Array is { } array:
+                return Array(array);
             default:
                 throw new NotSupportedException($"'{type}' has no BTF type");
         }
     }
+
+    private int Array(InlineArrayLayout array) => btf.Array(For(array.Element), ArrayIndex, array.Length);
 
     private int Struct(NamedSig type)
     {

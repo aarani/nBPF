@@ -111,6 +111,18 @@ internal sealed partial class FunctionBuilder
             return true;
         }
 
+        if (KernelSurface.IsSizeOf(method))
+        {
+            result = Entry.Of(Const(IrShape.I32, SizeOfGeneric(method)));
+            return true;
+        }
+
+        if (KernelSurface.InlineArray(method) is var access && access is InlineArrayAccess.First or InlineArrayAccess.Element)
+        {
+            result = Entry.Of(EmitArrayElement(method, args, access));
+            return true;
+        }
+
         if (!KernelSurface.IsIntrinsic(method))
             return false;
         var owner = KernelSurface.OwnerOf(method)!;
@@ -137,6 +149,7 @@ internal sealed partial class FunctionBuilder
                 var map = PopLike(args[0]);
                 var push = Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]), PopLike(args[2]));
                 push.Aux = "bpf_map_push_elem";
+                push.Buffers = ValueBuffer(map, 1);
                 result = Entry.Of(EmitCompare(CmpOp.Eq, push, Const(IrShape.I64, 0)));
                 return true;
             }
@@ -147,6 +160,7 @@ internal sealed partial class FunctionBuilder
                 var map = PopLike(args[0]);
                 var take = Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]));
                 take.Aux = method.Name == "Pop" ? "bpf_map_pop_elem" : "bpf_map_peek_elem";
+                take.Buffers = ValueBuffer(map, 1);
                 result = Entry.Of(EmitCompare(CmpOp.Eq, take, Const(IrShape.I64, 0)));
                 return true;
             }
@@ -157,6 +171,16 @@ internal sealed partial class FunctionBuilder
                 var packet = Emit(Op.PacketOf, IrShape.Packet, ValueOf(args[0]));
                 packet.Imm = owner.FullName == "Nbpf.Kernel.SkBuffContext" ? 76 : 0;
                 result = Entry.Of(packet);
+                return true;
+            }
+
+            case "Nbpf.Kernel.XdpContext::get_Data" or "Nbpf.Kernel.SkBuffContext::get_Data" or "Nbpf.Kernel.XdpContext::get_DataEnd" or "Nbpf.Kernel.SkBuffContext::get_DataEnd":
+            {
+                // data and data_end, two adjacent 32-bit fields of the context, which the verifier reads as packet pointers.
+                var end = method.Name == "get_DataEnd";
+                var pointer = Emit(end ? Op.PacketDataEnd : Op.PacketData, IrShape.Ptr, ValueOf(args[0]));
+                pointer.Imm = (owner.FullName == "Nbpf.Kernel.SkBuffContext" ? 76 : 0) + (end ? 4 : 0);
+                result = Entry.Of(pointer);
                 return true;
             }
 
@@ -255,6 +279,7 @@ internal sealed partial class FunctionBuilder
                 var map = PopLike(args[0]);
                 var call = Emit(Op.CallHelper, IrShape.Void, map, PopLike(args[1]), Const(IrShape.I32, SizeOfEvent(method)), PopLike(args[2]));
                 call.Aux = "bpf_ringbuf_output";
+                call.Buffers = [(1, SizeOfEvent(method))];
                 return true;
             }
 
@@ -301,8 +326,11 @@ internal sealed partial class FunctionBuilder
 
             case "Nbpf.Kernel.NetworkOrder::ToHost" or "Nbpf.Kernel.NetworkOrder::ToNetwork":
             {
-                var swap = Emit(Op.Bswap, IrShape.I32, PopLike(args[0]));
-                swap.Imm = method.Signature.Parameters[0] is PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.UInt16 } ? 16 : 32;
+                var width = method.Signature.Parameters[0] is PrimitiveSig parameter
+                    ? parameter.Code switch { System.Reflection.Metadata.PrimitiveTypeCode.UInt16 => 16, System.Reflection.Metadata.PrimitiveTypeCode.UInt64 => 64, _ => 32 }
+                    : 32;
+                var swap = Emit(Op.Bswap, width == 64 ? IrShape.I64 : IrShape.I32, PopLike(args[0]));
+                swap.Imm = width;
                 result = Entry.Of(swap);
                 return true;
             }
@@ -346,6 +374,11 @@ internal sealed partial class FunctionBuilder
             }
 
             call.Aux = info.KernelName;
+            // The buffers among them, for the packet bounds analysis: each is followed by its size.
+            call.Buffers = Enumerable.Range(0, call.Operands.Count - 1)
+                .Where(i => call.Operands[i].Shape == IrShape.Ptr && call.Operands[i + 1] is { Op: Op.Const })
+                .Select(i => (i, (int)call.Operands[i + 1].Imm))
+                .ToList();
             result = Entry.Of(call);
             return true;
         }
@@ -362,6 +395,28 @@ internal sealed partial class FunctionBuilder
         }
 
         return false;
+    }
+
+    /// <summary>The value a queue or a stack takes or gives, as a buffer of the helper's operand at <paramref name="operand"/>.</summary>
+    private static List<(int Operand, int Size)>? ValueBuffer(IrInst map, int operand) =>
+        map.Aux is MapInfo info && TypeLayouts.Of(info.Value, out _) is { } value ? [(operand, value.Size)] : null;
+
+    /// <summary>
+    /// The reference to one element of an inline array (<c>eth.HDest[1]</c>): the array's address plus the index times the element's size. C# only asks for
+    /// a reference this way with a constant index, which it has checked against the array's length.
+    /// </summary>
+    private IrInst EmitArrayElement(MethodRef method, Entry[] args, InlineArrayAccess access)
+    {
+        var array = PopLike(args[0]);
+        if (method.GenericArguments.Length != 2 || TypeLayouts.Of(method.GenericArguments[1], out var why) is not { } element)
+            throw Unsupported(DiagnosticCodes.UnsupportedType, $"the elements of an array of '{method.GenericArguments.LastOrDefault()}' cannot be read.");
+        if (access == InlineArrayAccess.First)
+            return array;
+
+        var index = PopLike(args[1]);
+        if (index.Op != Op.Const)
+            throw Unsupported(DiagnosticCodes.UnsupportedType, "an array in a structure is indexed by a constant (`h.HDest[1]`).");
+        return index.Imm == 0 ? array : Offset(array, index.Imm * element.Size);
     }
 
     /// <summary>

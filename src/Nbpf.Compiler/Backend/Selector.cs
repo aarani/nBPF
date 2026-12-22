@@ -22,6 +22,9 @@ internal sealed partial class Selector
     /// <summary>A packet check whose only use is the branch right after it: the check jumps straight to the branch's targets.</summary>
     private readonly Dictionary<IrInst, IrInst> _fusedChecks = [];
     private readonly HashSet<IrInst> _branchesDone = [];
+
+    /// <summary>The register that holds the pointer each packet check compared, for a <c>RefAt</c> it covers.</summary>
+    private readonly Dictionary<IrInst, int> _checked = [];
     private readonly HashSet<IrSlot> _zeroed;
     private MBlock _cur = null!;
     private SourceLocation? _loc;

@@ -58,7 +58,7 @@ src/Nbpf.Core/        Core library: syscalls, program/map wrappers, ring buffer
 src/Nbpf.Btf/         BTF parser and type graph (netstandard2.0)
 src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
 src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
-                      helper stubs, XDP context, packet cursor, header types (net10.0)
+                      helper stubs, XDP context, packet cursor, header constants (net10.0)
 src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinned BTF by eng/gen-vmlinux.cs): every structure's marker type and the
                       curated accessors, its own assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
 src/Nbpf.SourceGen/   A Roslyn incremental generator (netstandard2.0) that writes a typed skeleton class for each BPF object a host embeds (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All)
@@ -618,7 +618,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   `[BpfObject]`, `[Xdp]`, `[Tracepoint]`, `[Kprobe]`, `[Fentry]`, `[Fexit]` and
   `[MaxEntries]`; typed `ArrayMap<K,V>`, `HashMap<K,V>` (and `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap`, `LruPerCpuHashMap`: the host reads a per-CPU map with `AsPerCpu`; `LpmTrieMap`, for longest-prefix match; and `QueueMap` and `StackMap`) whose lookups return a
   `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (see "Helpers" below); the flags, modes and levels they take are generated enums (`RedirectFlags`, `AdjRoomMode`, ...), as are the flags of a map `Update` (`MapUpdateFlags`) and of a ring buffer's `Output`, `Submit` and `Discard` (`RingbufFlags`), what an XDP program returns (`XdpAction`), what a traffic control program returns (`TcAction`) and what a map is created with (`MapCreateFlags`, set by `[MapFlags]`); `Atomic.*`; `XdpContext`, `XdpAction`, `SkBuffContext` (with its 26 generated scalar fields) and `TcAction` (a `[Tc]` program), `KprobeContext` (a `[Kprobe]` or `[Kretprobe]` program: `ctx.Arg0` to `Arg5`, `ctx.ReturnValue`, portable between x86_64 and arm64 by a CO-RE "field exists" relocation), `FentryContext`, `FexitContext`, and a bounds-checked `Packet`
-  cursor over `EthHdr`, `Ipv4Hdr` and `UdpHdr`. The maps and helpers are stubs that
+  cursor, `ctx.Data` and `ctx.DataEnd` for `unsafe` code, the `EtherType` and `IpProto` numbers, and headers that are generated (below). The maps and helpers are stubs that
   throw on the host. The packet cursor, headers and atomics run on the host, which
   is how their layouts are tested.
 - **`Nbpf.Compiler`**, a console program with one command so far, and the IL reader
@@ -837,6 +837,19 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   modules have none, and read at the format's offsets). The pinned formats are those of the x86_64 7.0 kernel of CI's runner (the pinned BTF's release), which the
   interop job uploads for refreshing them; events only arm64 has are not among them. Tested in real kernels (`KernelTracingTests`, `KernelTracepointReadTests`).
 
+  **Packet headers and raw packet pointers** (COMPILER.md, "Packet headers, raw pointers and packet bounds"). Every structure of the pinned BTF also has a value type in
+  `Nbpf.Kernel.Structs` (`Ethhdr`, `VlanHdr`, `Iphdr`, `Ipv6hdr`, `Tcphdr`, `Udphdr`, `Icmphdr`, `Icmp6hdr`, `Arphdr`, and about 13,000 more), with the kernel's
+  size and offsets: bit-fields, unions, embedded structures, arrays (`eth.HDest[0]`, indexed by a constant) and `__be16`, `__be32` and `__be64` fields read and written in
+  host order. They ship in the core and in the group packages (a structure one package embeds from another is in the core; `Udphdr` and `Tcphdr` are in `.Net`), and replace the
+  hand-written `EthHdr`, `Ipv4Hdr`, `UdpHdr` and `MacAddress`. The namespace holds a `File` and a `Path` among the rest, so a
+  file that also uses `System.IO` aliases the types it needs. A map whose value is one of these structures is typed with it in the host's skeleton class too. `EtherType` and `IpProto` are constants generated from the kernel's headers. A program reads them with the
+  cursor (`TryRead`, `Has` then `RefAt`, in place and writable) or through `ctx.Data` and `ctx.DataEnd` in `unsafe` code (XDP and TC). What the verifier would refuse of a
+  packet access is a compile error at the C# line: a `RefAt` no `Has` covers (`NBPF1003`), a raw read or write not proved inside the packet (`NBPF1004`), arithmetic on
+  `DataEnd` or by an unbounded value (`NBPF1005`) and a pointer used after a helper that moved the packet (`NBPF1006`); `--no-packet-check`
+  (`-p:NbpfCheckPacketBounds=false`) turns the check off. A `RefAt` at an offset that is not a constant takes the same variable its `Has` did. Fixtures `PacketParse`
+  (XDP and TC, cursor and pointers, against clang's build of the same parse) and `PacketRewrite` pass on 6.8.12 and 6.18.64 (`KernelPacketTests`), where each program the
+  analysis refuses is also refused by the verifier when compiled with the check off.
+
   **M10** (done): a `[Tracepoint]` program can read kernel fields through a `KPtr<T>`
   (`Vmlinux.CurrentTask().Pid`), compiled to `bpf_probe_read_kernel` with a CO-RE relocation the loader resolves. Every
   structure in the pinned kernel BTF has generated accessors (`eng/gen-vmlinux.cs`): `task_struct` and what it embeds in `Nbpf.Kernel.Types`, the rest in the
@@ -866,7 +879,7 @@ eng/gen-site-docs.sh
 cd website && npm ci && npm run build     # or `npm start` for a live preview
 ```
 
-The kernel structures of `Nbpf.Kernel.Types` are condensed into one table (there are about 12,000 of them) and every page of that section carries a GPL-2.0-only notice,
+The kernel structures of `Nbpf.Kernel.Types` are condensed into one table (there are about 12,000 of them), as are the value types of `Nbpf.Kernel.Structs`, and every page of that section carries a GPL-2.0-only notice,
 because they are derived from the Linux kernel's BTF (`src/Nbpf.Kernel.Types/NOTICE.md`). The **Website** workflow (`.github/workflows/pages.yml`) builds the site on a pull request,
 so a broken link fails it, and publishes it to GitHub Pages on a push to `main`; `website/static/CNAME` names the domain, `nbpf.io`. The repository's Pages settings need
 the source set to GitHub Actions and the custom domain, and the DNS needs to point at GitHub.

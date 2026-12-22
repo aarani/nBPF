@@ -1,4 +1,5 @@
 using Nbpf.Kernel;
+using Nbpf.Kernel.Structs;
 
 namespace Nbpf.Compiler.Fixtures;
 
@@ -18,10 +19,10 @@ public static partial class XdpDrop
     public static XdpAction Filter(XdpContext ctx)
     {
         var p = ctx.Packet;
-        if (!p.TryRead(out EthHdr eth) || eth.Proto != EtherType.IPv4) return XdpAction.Pass;
-        if (!p.TryRead(14, out Ipv4Hdr ip) || ip.Protocol != IpProto.Udp) return XdpAction.Pass;
-        if (!p.TryRead(14 + ip.HeaderLength, out UdpHdr udp)) return XdpAction.Pass;
-        if (udp.DestPort != BlockedPort) return XdpAction.Pass;
+        if (!p.TryRead(out Ethhdr eth) || eth.HProto != EtherType.Ip) return XdpAction.Pass;
+        if (!p.TryRead(14, out Iphdr ip) || ip.Protocol != IpProto.Udp) return XdpAction.Pass;
+        if (!p.TryRead(14 + ip.Ihl * 4, out Udphdr udp)) return XdpAction.Pass;
+        if (udp.Dest != BlockedPort) return XdpAction.Pass;
 
         var n = drops.Lookup(0);
         if (!n.IsNull) Atomic.Add(ref n.Value, 1);

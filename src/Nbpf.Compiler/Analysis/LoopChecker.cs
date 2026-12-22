@@ -142,6 +142,12 @@ internal sealed class FunctionLoops
     private readonly Dictionary<IrBlock, int> _order;
     private readonly Dictionary<IrInst, (long Lo, long Hi)> _inductionRanges = [];
 
+    /// <summary>
+    /// What <see cref="BaseRange"/> found for a value once the depth for looking at branches is used up, where it no longer depends on the depth. Without it a
+    /// chain of values that each use the one before twice (<c>h ^= h >> 7</c>, over and over) is walked once for every way down it.
+    /// </summary>
+    private readonly Dictionary<IrInst, (long Lo, long Hi)> _ranges = [];
+
     internal List<LoopInfo> Loops { get; } = [];
 
     internal FunctionLoops(IrFunction function, DiagnosticBag diagnostics)
@@ -414,6 +420,7 @@ internal sealed class FunctionLoops
 
         if (trips is { } t)
         {
+            _ranges.Clear(); // what was found before this counter had a range may be found closer now
             // What the counter can hold, for a loop nested inside this one to use. A signed counter that counts down ends below zero.
             if (step > 0)
                 _inductionRanges[phi] = (Math.Min(start.Lo, start.Hi), Math.Max(start.Hi, limit.Hi + step));
@@ -430,11 +437,16 @@ internal sealed class FunctionLoops
     private static (long Lo, long Hi) Full(IrShape shape) => shape == IrShape.I32 ? (0, uint.MaxValue) : (long.MinValue, long.MaxValue);
 
     /// <summary>The values <paramref name="value"/> can hold where <paramref name="block"/> runs, from how it was made and from the branches that lead there.</summary>
-    private (long Lo, long Hi) RangeAt(IrInst value, IrBlock block, int depth)
+    internal (long Lo, long Hi) RangeAt(IrInst value, IrBlock block, int depth)
     {
-        var range = BaseRange(value, depth);
         if (depth <= 0)
-            return range;
+        {
+            if (!_ranges.TryGetValue(value, out var found))
+                _ranges[value] = found = BaseRange(value, 0);
+            return found;
+        }
+
+        var range = BaseRange(value, depth);
 
         // A branch whose one side has only that branch before it, and whose side dominates this block, decided its condition.
         for (var x = block; ; x = _idom[x])
@@ -512,18 +524,24 @@ internal sealed class FunctionLoops
                 }
             }
 
+            case Op.Bswap when value.Imm == 16:
+                return (0, 65535);
+
             case Op.Binary:
             {
                 var a = RangeAt(value.Operands[0], value.Block, depth - 1);
                 var b = RangeAt(value.Operands[1], value.Block, depth - 1);
                 var max = value.Shape == IrShape.I32 ? (long)uint.MaxValue : long.MaxValue;
+                // A mask is a bound whatever it masks: the bits of a value that is not negative, as the mask is, are within it.
+                if ((BinOp)value.Sub == BinOp.And && (a.Lo >= 0 || b.Lo >= 0))
+                    return (0, a.Lo >= 0 && b.Lo >= 0 ? Math.Min(a.Hi, b.Hi) : a.Lo >= 0 ? a.Hi : b.Hi);
                 if (a.Lo < 0 || b.Lo < 0)
                     return full; // a negative 64-bit range: leave it alone
                 try
                 {
                     switch ((BinOp)value.Sub)
                     {
-                        case BinOp.And: return (0, Math.Min(a.Hi, b.Hi));
+
                         case BinOp.Add: return checked(a.Hi + b.Hi) <= max ? (a.Lo + b.Lo, a.Hi + b.Hi) : full;
                         case BinOp.Mul: return checked(a.Hi * b.Hi) <= max ? (a.Lo * b.Lo, a.Hi * b.Hi) : full;
                         case BinOp.Sub: return a.Lo >= b.Hi ? (a.Lo - b.Hi, a.Hi - b.Lo) : full;

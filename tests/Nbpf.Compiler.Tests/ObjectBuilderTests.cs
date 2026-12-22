@@ -178,14 +178,14 @@ public class ObjectBuilderTests
 
     private static TypeSig KernelType(string fullName)
     {
-        var type = IlCorpus.Kernel.Types.Single(t => t.FullName == fullName);
-        return new NamedSig("Nbpf.Kernel", fullName, true, new TypeDefinitionRef(IlCorpus.Kernel, type.Handle));
+        var (assembly, type) = IlCorpus.KernelSurface.SelectMany(a => a.Types.Where(t => t.FullName == fullName).Select(t => (a, t))).Single();
+        return new NamedSig(assembly.Name, fullName, true, new TypeDefinitionRef(assembly, type.Handle));
     }
 
     [Theory]
-    [InlineData(typeof(Nbpf.Kernel.EthHdr), "Nbpf.Kernel.EthHdr")]
-    [InlineData(typeof(Nbpf.Kernel.Ipv4Hdr), "Nbpf.Kernel.Ipv4Hdr")]
-    [InlineData(typeof(Nbpf.Kernel.UdpHdr), "Nbpf.Kernel.UdpHdr")]
+    [InlineData(typeof(Nbpf.Kernel.Structs.Ethhdr), "Nbpf.Kernel.Structs.Ethhdr")]
+    [InlineData(typeof(Nbpf.Kernel.Structs.Iphdr), "Nbpf.Kernel.Structs.Iphdr")]
+    [InlineData(typeof(Nbpf.Kernel.Structs.Udphdr), "Nbpf.Kernel.Structs.Udphdr")]
     public void A_struct_becomes_a_BTF_struct_with_the_runtimes_size_and_member_offsets(Type runtime, string name)
     {
         var btf = new BtfBuilder();
@@ -207,11 +207,14 @@ public class ObjectBuilderTests
         var btf = new BtfBuilder();
         var types = new BtfTypes(btf);
 
-        var eth = (IBtfStruct)BtfReader.Read(Finish(btf, types.For(KernelType("Nbpf.Kernel.EthHdr")))).Find("EthHdr", BtfKind.Struct)!;
-        Assert.Equal("MacAddress", ((IBtfStruct)eth.Members[0].Type).Name); // a struct field is a struct
+        var tcp = (IBtfStruct)BtfReader.Read(Finish(btf, types.For(KernelType("Nbpf.Kernel.Structs.Ipv6hdr")))).Find("Ipv6hdr", BtfKind.Struct)!;
+        var saddr = tcp.Members.Single(m => m.Name == "Saddr");
+        Assert.Equal("In6Addr", ((IBtfStruct)saddr.Type).Name); // a struct field is a struct
+        var flow = (IBtfArray)tcp.Members.Single(m => m.Name == "FlowLbl").Type;
+        Assert.Equal((3u, "unsigned char"), (flow.Length, ((IBtfInt)flow.ElementType).Name)); // an inline array is an array
 
-        var graph = BtfReader.Read(Finish(btf, types.For(KernelType("Nbpf.Kernel.EtherType")))); // an enum is its underlying integer
-        Assert.Equal(("unsigned short", 2), (graph.Find("unsigned short", BtfKind.Int)!.Name, ((IBtfInt)graph.Find("unsigned short", BtfKind.Int)!).SizeBytes));
+        var graph = BtfReader.Read(Finish(btf, types.For(KernelType("Nbpf.Kernel.MapCreateFlags")))); // an enum is its underlying integer
+        Assert.Equal(("unsigned int", 4), (graph.Find("unsigned int", BtfKind.Int)!.Name, ((IBtfInt)graph.Find("unsigned int", BtfKind.Int)!).SizeBytes));
 
         var sig = new ByRefSig(new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32));
         Assert.Equal("unsigned int", ((IBtfPtr)BtfReader.Read(Finish(btf, types.For(sig))).Types.Last()).Pointee!.Name);

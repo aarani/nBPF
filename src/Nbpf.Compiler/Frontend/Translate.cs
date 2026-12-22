@@ -395,6 +395,10 @@ internal sealed partial class FunctionBuilder
                 return null;
             case NamedSig named when TypeLayouts.EnumUnderlying(named) is { } underlying:
                 return MemOf(underlying, out shape);
+            case GenericInstSig { Generic.FullName: "Nbpf.Kernel.KPtr`1" }:
+                // A kernel pointer held in a structure: the address.
+                shape = IrShape.Ptr;
+                return MemType.U64;
             default:
                 return null;
         }

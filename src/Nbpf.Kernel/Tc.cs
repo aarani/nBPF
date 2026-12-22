@@ -15,4 +15,14 @@ public readonly ref partial struct SkBuffContext
 
     /// <summary>A bounds-checked cursor over the packet, from its Ethernet header: the safe way to read it. The same cursor an XDP program has.</summary>
     public Packet Packet => new(_frame);
+
+    /// <summary>
+    /// <c>ctx-&gt;data</c>, the escape hatch for <c>unsafe</c> code that wants raw pointer arithmetic. It lowers to the same code as <see cref="Packet"/>. On the host the
+    /// frame must not move while the pointer is in use.
+    /// </summary>
+    public unsafe byte* Data => (byte*)System.Runtime.CompilerServices.Unsafe.AsPointer(
+        ref System.Runtime.InteropServices.MemoryMarshal.GetReference(_frame));
+
+    /// <summary><c>ctx-&gt;data_end</c>: one past the last byte of the packet.</summary>
+    public unsafe byte* DataEnd => Data + _frame.Length;
 }

@@ -23,7 +23,7 @@ public partial class DiagnosticsTests
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds");
 
     /// <summary>The kernel an object is compiled for, where it is not the default (5.15): the helper rules depend on it.</summary>
     private static CompilerOptions OptionsFor(string name) =>
@@ -199,8 +199,8 @@ public partial class DiagnosticsTests
         var filter = new IlToIr(model, diagnostics).BuildModule().Functions.Single();
         var real = model.Maps.Single();
         var structKey = new MapInfo(real.Field, MapKind.Hash,
-            IlCorpus.Kernel.Types.Single(t => t.FullName == "Nbpf.Kernel.EthHdr") is { } eth
-                ? new NamedSig("Nbpf.Kernel", eth.FullName, true, new TypeDefinitionRef(IlCorpus.Kernel, eth.Handle))
+            IlCorpus.KernelTypes.Types.Single(t => t.FullName == "Nbpf.Kernel.Structs.Ethhdr") is { } eth
+                ? new NamedSig("Nbpf.Kernel", eth.FullName, true, new TypeDefinitionRef(IlCorpus.KernelTypes, eth.Handle))
                 : throw new InvalidOperationException(),
             real.Value, 4);
         foreach (var inst in filter.Instructions.Where(i => i.Op is Op.MapRef or Op.MapLookup))

@@ -130,6 +130,17 @@ public sealed class KernelTypeAttribute(string name) : Attribute
 public readonly ref struct TracepointContext;
 
 /// <summary>
+/// Marks a value type of <c>Nbpf.Kernel.Structs</c>, a kernel structure's layout, with the structure's size in the pinned kernel. The skeleton generator
+/// gives a map's value this very type on the host when the object's structure has its name, its size and its members.
+/// </summary>
+[AttributeUsage(AttributeTargets.Struct)]
+public sealed class KernelLayoutAttribute(int size) : Attribute
+{
+    /// <summary>The structure's size in bytes.</summary>
+    public int Size { get; } = size;
+}
+
+/// <summary>
 /// Marks a method that tells whether a member exists in the kernel the program runs on: the compiler lowers a call to a CO-RE "field exists" relocation
 /// (<c>FIELD_EXISTS</c>), which the loader replaces with 1 where <see cref="Struct"/> has a member called <see cref="Member"/>, else 0. The verifier then knows the answer,
 /// so the branch on it that is not taken is never explored: that is how one object reads the registers of both x86_64 and arm64.

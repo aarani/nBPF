@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using Nbpf.Kernel;
+using Nbpf.Kernel.Structs;
 
 namespace Playground.Kernel;
 
@@ -43,32 +45,32 @@ public static partial class Wire
     public static XdpAction Observe(XdpContext ctx)
     {
         var p = ctx.Packet;
-        if (!p.TryRead(out EthHdr eth) || eth.Proto != EtherType.IPv4) return XdpAction.Pass;
-        if (!p.TryRead(14, out Ipv4Hdr ip)) return XdpAction.Pass;
+        if (!p.TryRead(out Ethhdr eth) || eth.HProto != EtherType.Ip) return XdpAction.Pass;
+        if (!p.TryRead(14, out Iphdr ip)) return XdpAction.Pass;
         seen += 1;
 
         var count = byProtocol.Lookup((uint)ip.Protocol);
         if (!count.IsNull) Atomic.Add(ref count.Value, 1);
 
         if (ip.Protocol != IpProto.Udp) return XdpAction.Pass;
-        var l4 = 14 + ip.HeaderLength;
-        if (!p.TryRead(l4, out UdpHdr udp)) return XdpAction.Pass;
-        if (WatchPort != 0 && udp.DestPort != WatchPort) return XdpAction.Pass;
+        var l4 = 14 + ip.Ihl * 4;
+        if (!p.TryRead(l4, out Udphdr udp)) return XdpAction.Pass;
+        if (WatchPort != 0 && udp.Dest != WatchPort) return XdpAction.Pass;
 
         // A bounded loop over the payload: up to 32 bytes, fewer if the packet ends first.
         uint letters = 0;
         for (uint i = 0; i < 32; i++)
         {
-            if (!p.TryRead(l4 + UdpHdr.Size + (int)i, out byte b)) break;
+            if (!p.TryRead(l4 + Unsafe.SizeOf<Udphdr>() + (int)i, out byte b)) break;
             if ((b | 0x20u) - 97u < 26u) letters++;
         }
 
         DatagramEvent e;
-        e.Source = ip.SourceAddress;
-        e.Dest = ip.DestAddress;
-        e.SourcePort = udp.SourcePort;
-        e.DestPort = udp.DestPort;
-        e.Length = udp.Length;
+        e.Source = ip.Saddr;
+        e.Dest = ip.Daddr;
+        e.SourcePort = udp.Source;
+        e.DestPort = udp.Dest;
+        e.Length = udp.Len;
         e.Letters = (ushort)letters;
         events.Output(e);
         return XdpAction.Pass;
@@ -83,12 +85,12 @@ public static partial class Wire
     {
         var p = ctx.Packet;
         var reason = 0u;
-        if (p.TryRead(out EthHdr eth) && eth.Proto == EtherType.IPv4 && p.TryRead(14, out Ipv4Hdr ip))
+        if (p.TryRead(out Ethhdr eth) && eth.HProto == EtherType.Ip && p.TryRead(14, out Iphdr ip))
         {
             if (ip.Ttl == 0) reason = 1;
-            else if (ip.Protocol == IpProto.Icmp && ip.TotalLength > 1024) reason = 2;
+            else if (ip.Protocol == IpProto.Icmp && ip.TotLen > 1024) reason = 2;
             else if (BlockedPort != 0 && ip.Protocol == IpProto.Udp
-                     && p.TryRead(14 + ip.HeaderLength, out UdpHdr udp) && udp.DestPort == BlockedPort) reason = 3;
+                     && p.TryRead(14 + ip.Ihl * 4, out Udphdr udp) && udp.Dest == BlockedPort) reason = 3;
         }
 
         var slot = verdicts.Lookup(reason);

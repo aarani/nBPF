@@ -40,7 +40,7 @@ public sealed class IlToIr
             Build(program.Method, program);
 
         module.Functions.AddRange(_functions.Values.Where(f => f is not null).Select(f => f!));
-        AnalyzeKinds(module.Functions);
+        PacketBounds.Run(AnalyzeKinds(module.Functions), Diagnostics, Options.CheckPacketBounds);
         foreach (var function in module.Functions)
         {
             RecordReferences.Run(function, Diagnostics);
@@ -58,7 +58,8 @@ public sealed class IlToIr
     /// The pointer kinds of every function, callers before what they call: a function every one of whose callers passes a kernel pointer the verifier knows the type of
     /// reads it with plain loads, as the callers do.
     /// </summary>
-    private void AnalyzeKinds(IReadOnlyList<IrFunction> functions)
+    /// <returns>The functions, callers before what they call.</returns>
+    private IReadOnlyList<IrFunction> AnalyzeKinds(IReadOnlyList<IrFunction> functions)
     {
         var order = new List<IrFunction>();
         var seen = new HashSet<IrFunction>();
@@ -75,11 +76,11 @@ public sealed class IlToIr
             Visit(function);
         order.Reverse();
 
-        var passed = new Dictionary<IrFunction, Dictionary<int, bool>>();
+        var passed = new Dictionary<IrFunction, Dictionary<int, PtrKind?>>();
         foreach (var function in order)
         {
             var trusted = passed.TryGetValue(function, out var arguments)
-                ? arguments.Where(a => a.Value).ToDictionary(a => a.Key, _ => PtrKind.KernelBtf)
+                ? arguments.Where(a => a.Value is not null).ToDictionary(a => a.Key, a => a.Value!.Value)
                 : null;
             KindAnalysis.Run(function, Diagnostics, trusted);
             foreach (var call in function.Instructions.Where(i => i.Op == Op.Call))
@@ -88,9 +89,15 @@ public sealed class IlToIr
                 if (!passed.TryGetValue(callee, out var all))
                     passed[callee] = all = [];
                 for (var i = 0; i < call.Operands.Count; i++)
-                    all[i] = all.GetValueOrDefault(i, true) && call.Operands[i] is { Shape: IrShape.Ptr, Kind: PtrKind.KernelBtf };
+                {
+                    // A kernel pointer and a packet pointer keep their kind through a call when every caller passes one.
+                    PtrKind? kind = call.Operands[i] is { Shape: IrShape.Ptr, Kind: PtrKind.KernelBtf or PtrKind.Packet or PtrKind.PacketEnd } pointer ? pointer.Kind : null;
+                    all[i] = all.TryGetValue(i, out var other) && other != kind ? null : kind;
+                }
             }
         }
+
+        return order;
     }
 
     /// <summary>

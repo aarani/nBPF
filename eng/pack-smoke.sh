@@ -4,7 +4,8 @@
 #
 #   eng/pack.sh && eng/pack-smoke.sh
 #
-# The program has a BPF program that reads fields from three packages (the core types, Nbpf.Kernel.Types.Fs and Nbpf.Kernel.Types.Mm), an XDP program, and an fentry,
+# The program has a BPF program that reads fields from three packages (the core types, Nbpf.Kernel.Types.Fs and Nbpf.Kernel.Types.Mm), an XDP program that reads
+# generated packet headers (of the core and of Nbpf.Kernel.Types.Net), and an fentry,
 # a kprobe and a tracepoint program with typed parameters (Nbpf.Kernel.Types.Net and .Tracepoints among them).
 # It has to build to three object files, which proves the compiler and its targets arrive through Nbpf.Kernel.All, and the kernel types resolve across packages.
 #
@@ -50,6 +51,7 @@ XML
 
 cat > "$dir/Program.cs" <<'CS'
 using Nbpf.Kernel;
+using Nbpf.Kernel.Structs;
 
 [BpfObject(License = "GPL")]
 public static partial class Counter
@@ -60,7 +62,12 @@ public static partial class Counter
     public static XdpAction Filter(XdpContext ctx)
     {
         var p = ctx.Packet;
-        if (!p.TryRead(out EthHdr eth) || eth.Proto != EtherType.IPv4) return XdpAction.Pass;
+        // Headers from two packages: Ethhdr and Iphdr are in the core (Nbpf.Kernel.Types), Tcphdr in Nbpf.Kernel.Types.Net.
+        if (!p.TryRead(out Ethhdr eth) || eth.HProto != EtherType.Ip) return XdpAction.Pass;
+        if (!p.TryRead(14, out Iphdr ip) || ip.Protocol != IpProto.Tcp) return XdpAction.Pass;
+        if (!p.Has<Tcphdr>(34)) return XdpAction.Pass;
+        ref var tcp = ref p.RefAt<Tcphdr>(34);
+        if (tcp.Dest != 80) return XdpAction.Pass;
         var n = drops.Lookup(0);
         if (!n.IsNull) Atomic.Add(ref n.Value, 1);
         return XdpAction.Drop;

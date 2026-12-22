@@ -35,6 +35,12 @@ public sealed record CompilerOptions
     public static readonly KernelVersion Floor = new(5, 15);
 
     /// <summary>
+    /// Whether every access to packet memory has to be proved inside the packet (NBPF1003 to NBPF1006), as the verifier will require. Turn it off only to see
+    /// what the verifier says, as for <see cref="CheckLoopBounds"/>.
+    /// </summary>
+    public bool CheckPacketBounds { get; init; } = true;
+
+    /// <summary>
     /// Whether a loop has to be proved bounded (NBPF6001) and small enough for the verifier (NBPF6002). The
     /// verifier accepts only loops it can follow to the end, so a loop the compiler cannot bound is nearly always
     /// refused there with an unhelpful error; turn this off only to see what the verifier says.

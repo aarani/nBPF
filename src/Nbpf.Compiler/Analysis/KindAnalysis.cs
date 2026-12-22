@@ -70,8 +70,10 @@ public static class KindAnalysis
                 return PtrKind.Stack;
             case Op.GlobalAddr:
                 return PtrKind.Global;
-            case Op.PacketRefAt:
+            case Op.PacketRefAt or Op.PacketData:
                 return PtrKind.Packet;
+            case Op.PacketDataEnd:
+                return PtrKind.PacketEnd;
             case Op.MapLookup or Op.RingbufReserve:
                 return PtrKind.MapValueOrNull;
             case Op.MapValueRef:
@@ -82,11 +84,14 @@ public static class KindAnalysis
             case Op.Phi:
                 return inst.Operands.Select(Of).Aggregate(PtrKind.None, Join);
             case Op.Binary:
-                // Pointer plus an offset stays in what it pointed into.
-                if (inst.BinOp is not (BinOp.Add or BinOp.Sub) || inst.Operands[0].Shape != IrShape.Ptr)
+                // Pointer plus an offset stays in what it pointed into. The pointer is on the left, except where C# writes `offset + pointer`.
+                if (inst.BinOp is not (BinOp.Add or BinOp.Sub))
+                    return PtrKind.Mixed;
+                var (pointer, offset) = inst.Operands[0].Shape == IrShape.Ptr ? (inst.Operands[0], inst.Operands[1]) : (inst.Operands[1], inst.Operands[0]);
+                if (pointer.Shape != IrShape.Ptr || (inst.BinOp == BinOp.Sub && pointer != inst.Operands[0]))
                     return PtrKind.Mixed;
                 // The verifier follows a kernel pointer through a constant offset only.
-                return Of(inst.Operands[0]) == PtrKind.KernelBtf && inst.Operands[1].Op != Op.Const ? PtrKind.Mixed : Of(inst.Operands[0]);
+                return Of(pointer) == PtrKind.KernelBtf && offset.Op != Op.Const ? PtrKind.Mixed : Of(pointer);
             default:
                 return PtrKind.Mixed;
         }

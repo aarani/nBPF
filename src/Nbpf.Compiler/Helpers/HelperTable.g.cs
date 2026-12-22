@@ -225,4 +225,7 @@ internal static partial class HelperTable
         new(210, "cgrp_storage_get", new(6, 2), "void *", ["struct bpf_map *map", "struct cgroup *cgroup", "void *value", "u64 flags"]),
         new(211, "cgrp_storage_delete", new(6, 2), "long", ["struct bpf_map *map", "struct cgroup *cgroup"]),
     ];
+
+    /// <summary>The helpers whose header comment says they change the packet, so that every packet pointer taken before a call to one is invalid after it.</summary>
+    internal static readonly IReadOnlySet<string> ChangesPacket = new HashSet<string> { "bpf_clone_redirect", "bpf_l3_csum_replace", "bpf_l4_csum_replace", "bpf_lwt_push_encap", "bpf_lwt_seg6_action", "bpf_lwt_seg6_adjust_srh", "bpf_lwt_seg6_store_bytes", "bpf_msg_pull_data", "bpf_skb_adjust_room", "bpf_skb_change_head", "bpf_skb_change_proto", "bpf_skb_change_tail", "bpf_skb_pull_data", "bpf_skb_store_bytes", "bpf_skb_vlan_pop", "bpf_skb_vlan_push", "bpf_xdp_adjust_head", "bpf_xdp_adjust_meta", "bpf_xdp_adjust_tail" };
 }

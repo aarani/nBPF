@@ -5,6 +5,7 @@
     <IsPackable>false</IsPackable>
     <!-- Release IL in every configuration, like the positive fixtures. -->
     <Optimize>true</Optimize>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DebugType>portable</DebugType>
     <NoWarn>$(NoWarn);CS0649;CS8618;CS0219;CS0168;CS0414;CS0169;CS1717</NoWarn>
     <!-- These programs are wrong on purpose: valid C#, invalid BPF. -->
@@ -12,5 +13,11 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
+    <ProjectReference Include="../../src/Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
+    <!-- The fixtures build the packages of the kernel types; this is only for the order. -->
+    <ProjectReference Include="../Nbpf.Compiler.Fixtures/Nbpf.Compiler.Fixtures.csproj" ReferenceOutputAssembly="false" />
+    <Reference Include="Nbpf.Kernel.Types.Net">
+      <HintPath>$(MSBuildThisFileDirectory)../../artifacts/kernel-types/Nbpf.Kernel.Types.Net.dll</HintPath>
+    </Reference>
   </ItemGroup>
 </Project>

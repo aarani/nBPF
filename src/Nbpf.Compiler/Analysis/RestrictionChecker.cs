@@ -404,12 +404,28 @@ public static class RestrictionChecker
 
         private void CheckCall(ClrMethod caller, Instruction ins, bool isVirtual)
         {
-            if (ins.Operand is not MethodRef call || KernelSurface.IsIntrinsic(call))
+            if (ins.Operand is not MethodRef call || KernelSurface.IsIntrinsic(call) || KernelSurface.IsSizeOf(call))
                 return;
+
+            // Indexing an array of a kernel structure: C# writes the helper into the program's own assembly.
+            switch (KernelSurface.InlineArray(call))
+            {
+                case InlineArrayAccess.First or InlineArrayAccess.Element:
+                    return;
+                case InlineArrayAccess.Span:
+                    Report(caller, ins.Offset, DiagnosticCodes.UnsupportedType,
+                        "an array in a structure is indexed by a constant (`h.HDest[1]`): a variable index, or a span of the array, needs a range check that throws.");
+                    return;
+            }
 
             var target = call.Definition is { } def && def.Handle.Kind == System.Reflection.Metadata.HandleKind.MethodDefinition
                 ? def.Assembly.GetMethod((System.Reflection.Metadata.MethodDefinitionHandle)def.Handle)
                 : null;
+            // The span a variable index of an array makes is indexed right after: the index above has said what is wrong.
+            if (call.DeclaringType is GenericInstSig { Generic.FullName: "System.Span`1" or "System.ReadOnlySpan`1" }
+                && caller.Body!.Instructions.Any(i => i.Operand is MethodRef other && KernelSurface.InlineArray(other) == InlineArrayAccess.Span))
+                return;
+
             var display = $"{call.DeclaringType}.{call.Name}";
             const string Allowed = "Callable from BPF code: members of Nbpf.Kernel (Bpf.*, Atomic.*, maps, Packet, the header types), and static methods in your own code that follow the same rules.";
 

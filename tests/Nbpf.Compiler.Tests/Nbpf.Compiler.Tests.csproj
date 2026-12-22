@@ -28,4 +28,10 @@
     <ProjectReference Include="../Nbpf.Compiler.Fixtures/Nbpf.Compiler.Fixtures.csproj" />
     <ProjectReference Include="../Nbpf.Compiler.NegativeFixtures/Nbpf.Compiler.NegativeFixtures.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The networking package of the kernel types (the headers in it, such as Udphdr), which the fixtures build if it is not there. -->
+    <Reference Include="Nbpf.Kernel.Types.Net">
+      <HintPath>$(MSBuildThisFileDirectory)../../artifacts/kernel-types/Nbpf.Kernel.Types.Net.dll</HintPath>
+    </Reference>
+  </ItemGroup>
 </Project>

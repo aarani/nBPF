@@ -662,6 +662,52 @@ public sealed class BuildIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void A_map_of_a_generated_header_is_typed_with_that_header_on_the_host()
+    {
+        var types = Path.Combine(Root, "src", "Nbpf.Kernel.Types", "Nbpf.Kernel.Types.csproj");
+        WriteProject("""
+            using Nbpf.Kernel;
+            using Nbpf.Kernel.Structs;
+
+            [BpfObject]
+            public static partial class Counter
+            {
+                [MaxEntries(1)] static ArrayMap<uint, Iphdr> last;
+
+                [Xdp]
+                public static XdpAction Count(XdpContext ctx)
+                {
+                    var slot = last.Lookup(0);
+                    if (!slot.IsNull) ctx.Packet.TryRead(14, out slot.Value);
+                    return XdpAction.Pass;
+                }
+            }
+            """, KernelDirectory, extraReferences: $"""<ProjectReference Include="{types}" />""");
+        WriteHost(skeleton: true);
+        // This does not compile unless the class types the map with the kernel's header, not with a copy of it.
+        File.WriteAllText(Path.Combine(HostDirectory, "Host.cs"), """
+            namespace App;
+
+            public static class Host
+            {
+                public static uint Source()
+                {
+                    using var skeleton = CounterSkeleton.Load();
+                    Nbpf.Core.Maps.BpfMap<uint, Nbpf.Kernel.Structs.Iphdr> last = skeleton.Last;
+                    return last[0u].Saddr;
+                }
+            }
+            """);
+
+        var (exit, output) = DotnetIn(HostDirectory, "build");
+
+        Assert.True(exit == 0, output);
+        var source = File.ReadAllText(Assert.Single(Directory.GetFiles(Path.Combine(HostDirectory, "generated"), "*.Skeleton.g.cs", SearchOption.AllDirectories)));
+        Assert.Contains("global::Nbpf.Kernel.Structs.Iphdr", source);
+        Assert.DoesNotContain("public struct Iphdr", source);
+    }
+
+    [Fact]
     public void An_editors_background_build_of_a_host_hands_the_generator_the_objects_the_last_build_wrote()
     {
         BuildSkeletonHost();

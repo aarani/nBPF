@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Downloads include/uapi/linux/bpf.h and include/uapi/linux/pkt_cls.h at every kernel release
+# Downloads include/uapi/linux/bpf.h, pkt_cls.h, if_ether.h, in.h and in6.h at every kernel release
 # from 3.19 to the newest one the repository pins, into artifacts/kernel-uapi/ (git-ignored).
 # eng/gen-helpers.cs reads them to find the first release that had each BPF helper (COMPILER.md,
-# M7) and each constant (the TC_ACT_* values are macros of pkt_cls.h). Releases are immutable,
+# M7) and each constant (the TC_ACT_* values are macros of pkt_cls.h; EtherType and IpProto come from the
+# last three). Releases are immutable,
 # so a header that is already there is not fetched again.
 #
 #   eng/fetch-uapi.sh                 fetch what is missing
@@ -23,7 +24,7 @@ for minor in $(seq 0 20); do tags+=("v4.$minor"); done
 for minor in $(seq 0 19); do tags+=("v5.$minor"); done
 for minor in $(seq 0 18); do tags+=("v6.$minor"); done
 
-for header in bpf pkt_cls; do
+for header in bpf pkt_cls if_ether in in6; do
     for tag in "${tags[@]}"; do
         file="$out/$header-$tag.h"
         if [ -s "$file" ]; then continue; fi

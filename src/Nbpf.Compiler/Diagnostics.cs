@@ -43,6 +43,18 @@ public static class DiagnosticCodes
     /// <summary>A ring buffer record that is reserved and not submitted or discarded on every path.</summary>
     public const string UnreleasedRecord = "NBPF1002";
 
+    /// <summary>A <c>Packet.RefAt</c> that no <c>Has</c> (or successful <c>TryRead</c>) on every path to it covers.</summary>
+    public const string UncheckedRefAt = "NBPF1003";
+
+    /// <summary>A read or write of packet memory through a pointer that no comparison with <c>DataEnd</c> on every path has proved to be inside the packet.</summary>
+    public const string UncheckedPacketAccess = "NBPF1004";
+
+    /// <summary>Arithmetic on a packet pointer that the verifier refuses: moving <c>DataEnd</c>, or by a value with no bound.</summary>
+    public const string BadPacketArithmetic = "NBPF1005";
+
+    /// <summary>A packet pointer or cursor used after a helper that may move the packet.</summary>
+    public const string StalePacketPointer = "NBPF1006";
+
     /// <summary><c>new</c> of a class, an array, or boxing: BPF has no heap.</summary>
     public const string Allocation = "NBPF2001";
 

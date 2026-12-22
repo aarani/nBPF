@@ -5,6 +5,9 @@ Everything in this assembly that is generated (`Vmlinux.g.cs`) comes from the BT
 GPL-2.0, and these files are `SPDX-License-Identifier: GPL-2.0-only`, which is also the license of the whole repository (see
 `LICENSE` and `REUSE.toml`).
 
+It also has, in `Nbpf.Kernel.Structs`, value types with the layout of the kernel's structures (packet headers among them), from the same BTF; the ones no other package
+embeds are in the group packages.
+
 It is the core of a family: this assembly has the marker type of every kernel structure and the accessors of a curated few, and the accessors of the rest are in
 packages named for what is in them (`Nbpf.Kernel.Types.Net`, `.Fs`, `.Mm`, ...), generated at build time by `eng/build-kernel-types.sh` from the pinned BTF
 (`src/Nbpf.Kernel.Types.Groups`). They have the same origin and the same license.
