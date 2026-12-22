@@ -133,3 +133,5 @@ value bpf_cpumap_val BpfCpumapValLayout
 value bpf_devmap_val BpfDevmapValLayout
 value bpf_perf_event_value BpfPerfEventValueLayout
 value bpf_xdp_sock BpfXdpSockLayout
+# struct bpf_flow_keys as the kernel lays it out: BpfFlowKeys is Nbpf.Kernel's context member type.
+value bpf_flow_keys BpfFlowKeysLayout

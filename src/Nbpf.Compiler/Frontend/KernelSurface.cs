@@ -66,12 +66,6 @@ internal static class KernelSurface
         "Nbpf.Kernel.UsdtContext::TryArg",
         "Nbpf.Kernel.UsdtRuntime::RegistersAddress",
         "Nbpf.Kernel.UsdtRuntime::ArgAt",
-        "Nbpf.Kernel.XdpContext::get_Packet",
-        "Nbpf.Kernel.SkBuffContext::get_Packet",
-        "Nbpf.Kernel.XdpContext::get_Data",
-        "Nbpf.Kernel.XdpContext::get_DataEnd",
-        "Nbpf.Kernel.SkBuffContext::get_Data",
-        "Nbpf.Kernel.SkBuffContext::get_DataEnd",
         "Nbpf.Kernel.Vmlinux::Regs",
         "Nbpf.Kernel.Bpf::KptrRead",
         "Nbpf.Kernel.FentryContext::Arg",
@@ -145,7 +139,7 @@ internal static class KernelSurface
     /// <summary>True for a member the builder lowers by name (<c>Bpf.*</c> included).</summary>
     internal static bool IsIntrinsic(MethodRef method) =>
         OwnerOf(method) is { } owner && IsKernelAssembly(owner.Assembly)
-        && (owner.FullName == "Nbpf.Kernel.Bpf" || IsKeyedMapMember(owner.FullName, method.Name) || IsSequenceMapMember(owner.FullName, method.Name) || MapSurface.IsIntrinsic(owner.FullName, method.Name) ||Intrinsics.Contains($"{owner.FullName}::{method.Name}") || ContextFields.Find(method) is not null || HelperStubs.Find(method) is not null);
+        && (owner.FullName == "Nbpf.Kernel.Bpf" || IsKeyedMapMember(owner.FullName, method.Name) || IsSequenceMapMember(owner.FullName, method.Name) || MapSurface.IsIntrinsic(owner.FullName, method.Name) ||Intrinsics.Contains($"{owner.FullName}::{method.Name}") || ContextFields.Find(method) is not null || ContextFields.FindPacket(method) is not null || HelperStubs.Find(method) is not null);
 
     /// <summary>The framework: never compiled, whatever is on the search path.</summary>
     internal static bool IsFrameworkAssembly(string? name) =>

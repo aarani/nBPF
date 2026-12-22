@@ -498,6 +498,8 @@ public static class ObjectWriter
             ? btf.Pointer(types.XdpMd())
             : parameter is NamedSig { FullName: "Nbpf.Kernel.SkBuffContext" }
             ? btf.Pointer(types.SkBuff())
+            : ContextFields.StructureOf(parameter) is { } structure
+            ? btf.Pointer(btf.Forward(structure)) // the kernel goes by the structure's name
             : TracepointFields.EventOf(parameter) is not null
                 ? btf.Pointer(0)
             : parameter is NamedSig { FullName: "Nbpf.Kernel.TracepointContext" }

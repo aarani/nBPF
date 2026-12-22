@@ -171,11 +171,13 @@ internal sealed partial class FunctionBuilder
 
         if (ContextFields.Find(method) is { } contextField)
         {
-            // A field of the program's context (SkBuffContext.Len): one load at the field's own offset, of its own size, from the context pointer.
-            var type = method.Signature.ReturnType;
-            var mem = MemOf(type, out var shape)
-                ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"a context field of type '{type}' cannot be read.");
-            result = Entry.Of(Load(ValueOf(args[0]), mem, shape, contextField.Offset));
+            result = EmitContextField(method, args, contextField);
+            return true;
+        }
+
+        if (ContextFields.FindPacket(method) is { } packetMember)
+        {
+            result = Entry.Of(EmitContextPacket(args, packetMember));
             return true;
         }
 
@@ -220,25 +222,6 @@ internal sealed partial class FunctionBuilder
                 take.Aux = method.Name == "Pop" ? "bpf_map_pop_elem" : "bpf_map_peek_elem";
                 take.Buffers = ValueBuffer(map, 1);
                 result = Entry.Of(EmitCompare(CmpOp.Eq, take, Const(IrShape.I64, 0)));
-                return true;
-            }
-
-            case "Nbpf.Kernel.XdpContext::get_Packet" or "Nbpf.Kernel.SkBuffContext::get_Packet":
-            {
-                // The packet is the context's data and data_end, two adjacent 32-bit fields: xdp_md's are first (offset 0), __sk_buff's are at 76 and 80.
-                var packet = Emit(Op.PacketOf, IrShape.Packet, ValueOf(args[0]));
-                packet.Imm = owner.FullName == "Nbpf.Kernel.SkBuffContext" ? 76 : 0;
-                result = Entry.Of(packet);
-                return true;
-            }
-
-            case "Nbpf.Kernel.XdpContext::get_Data" or "Nbpf.Kernel.SkBuffContext::get_Data" or "Nbpf.Kernel.XdpContext::get_DataEnd" or "Nbpf.Kernel.SkBuffContext::get_DataEnd":
-            {
-                // data and data_end, two adjacent 32-bit fields of the context, which the verifier reads as packet pointers.
-                var end = method.Name == "get_DataEnd";
-                var pointer = Emit(end ? Op.PacketDataEnd : Op.PacketData, IrShape.Ptr, ValueOf(args[0]));
-                pointer.Imm = (owner.FullName == "Nbpf.Kernel.SkBuffContext" ? 76 : 0) + (end ? 4 : 0);
-                result = Entry.Of(pointer);
                 return true;
             }
 

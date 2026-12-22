@@ -24,11 +24,32 @@ public class ContextFieldTests
 
     private static string Pascal(string name) => string.Concat(name.Split('_', StringSplitOptions.RemoveEmptyEntries).Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
 
-    private static IEnumerable<(string Name, ContextFieldAttribute Field)> Fields =>
-        typeof(SkBuffContext).GetProperties()
-            .Select(p => (p.Name, Field: p.GetCustomAttribute<ContextFieldAttribute>()))
-            .Where(f => f.Field is not null)
-            .Select(f => (f.Name, f.Field!));
+    /// <summary>The types of the kernel surface whose members are fields of a kernel structure, and the structure of each.</summary>
+    private static IEnumerable<(Type Type, string Structure)> Structures =>
+        typeof(SkBuffContext).Assembly.GetExportedTypes()
+            .Select(t => (Type: t, Structure: t.GetCustomAttribute<ProgramContextAttribute>()?.Structure))
+            .Where(t => t.Structure is not null)
+            .Select(t => (t.Type, t.Structure!))
+            .Append((typeof(BpfFlowKeys), "bpf_flow_keys"))
+            .Append((typeof(BpfSocket), "bpf_sock"))
+            .Append((typeof(BpfTcpSocket), "bpf_tcp_sock"));
+
+    /// <summary>A structure's members by name, those of its anonymous unions and structures with them, each at its offset in the whole.</summary>
+    private static IEnumerable<(string Name, IBtfType Type, uint BitOffset)> Members(IBtfType type, uint at = 0)
+    {
+        var members = type switch
+        {
+            IBtfStruct structure => structure.Members,
+            IBtfUnion union => union.Members,
+            _ => throw new NotSupportedException($"{type.Kind}"),
+        };
+        foreach (var member in members)
+            if (member.Name is { Length: > 0 } name)
+                yield return (name, member.Type, at + member.BitOffset);
+            else
+                foreach (var inner in Members(member.Type, at + member.BitOffset))
+                    yield return inner;
+    }
 
     [Fact]
     public void Every_generated_field_is_at_the_offset_and_size_the_pinned_kernels_BTF_has_for_it()
@@ -38,28 +59,46 @@ public class ContextFieldTests
         using var bytes = new MemoryStream();
         gzip.CopyTo(bytes);
         var types = BtfReader.Read(bytes.ToArray());
-        var skb = types.Types.OfType<IBtfStruct>().Single(t => t.Name == "__sk_buff");
-        Assert.Equal(192, skb.SizeBytes);
 
-        var fields = Fields.ToList();
-        Assert.True(fields.Count >= 20);
-        foreach (var (name, field) in fields)
+        var structures = Structures.ToList();
+        Assert.True(structures.Count >= 14);
+        var checkedMembers = 0;
+        foreach (var (type, structure) in structures)
         {
-            var member = skb.Members.Single(m => Pascal(m.Name) == name);
-            Assert.Equal((uint)field.Offset * 8, member.BitOffset);
-            Assert.Equal(field.Size, SizeOf(member.Type));
+            var members = Members(types.Types.OfType<IBtfStruct>().First(t => t.Name == structure)).ToList();
+            // A member of the surface by its C# name: a property, or for an array the accessor that takes its index.
+            foreach (var member in type.GetMembers(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (member.GetCustomAttribute<ContextFieldAttribute>() is { } field)
+                {
+                    var name = member is MethodInfo method && method.ReturnType == typeof(void) ? member.Name["Set".Length..] : member.Name;
+                    var found = members.Single(m => Pascal(m.Name) == name);
+                    Assert.True(found.BitOffset == (uint)field.Offset * 8, $"{structure}.{found.Name} is at {found.BitOffset / 8}, not {field.Offset}");
+                    Assert.True(SizeOf(found.Type) == field.Size * field.Count, $"{structure}.{found.Name} has {SizeOf(found.Type)} bytes, not {field.Size * field.Count}");
+                    checkedMembers++;
+                }
+                else if (member.GetCustomAttribute<ContextPacketAttribute>() is { Part: not ContextPacketPart.Cursor } packet)
+                {
+                    var name = member.Name == "Data" ? "data" : "data_end";
+                    var offset = packet.Offset + (packet.Part == ContextPacketPart.End ? packet.Width : 0);
+                    var found = members.Single(m => m.Name == name || m.Name == "skb_" + name || m.Name == (name == "data" ? "optval" : "optval_end"));
+                    Assert.True(found.BitOffset == (uint)offset * 8, $"{structure}.{found.Name} is at {found.BitOffset / 8}, not {offset}");
+                    Assert.True(SizeOf(found.Type) == packet.Width, $"{structure}.{found.Name} has {SizeOf(found.Type)} bytes, not {packet.Width}");
+                    checkedMembers++;
+                }
+            }
         }
 
-        // What is not a property is what is not generated yet: the packet's own fields, the arrays and the pointers.
-        var named = fields.Select(f => f.Name).ToHashSet();
-        Assert.DoesNotContain("Data", named);
-        Assert.DoesNotContain("Cb", named);
+        Assert.True(checkedMembers > 200, $"only {checkedMembers} members were checked");
     }
 
     private static int SizeOf(IBtfType type) => type switch
     {
         IBtfTypedef typedef => SizeOf(typedef.Target!),
         IBtfInt integer => integer.SizeBytes,
+        IBtfPtr => 8,
+        IBtfArray array => SizeOf(array.ElementType) * (int)array.Length,
+        IBtfUnion union => union.SizeBytes,
         _ => throw new NotSupportedException($"{type.Kind}"),
     };
 

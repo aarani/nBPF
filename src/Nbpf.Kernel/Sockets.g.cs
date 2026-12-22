@@ -33,11 +33,11 @@ public readonly ref partial struct BpfSocket
     [ContextField(20, 4, 4, 14)]
     public uint Priority => throw KernelOnly.Exception();
 
-    /// <summary><c>bpf_sock.src_ip4</c>, at offset 24, added in Linux 4.17.</summary>
+    /// <summary><c>bpf_sock.src_ip4</c>, at offset 24, added in Linux 4.17. Allows 1,2,4-byte read. Stored in network byte order.</summary>
     [ContextField(24, 4, 4, 17)]
     public uint SrcIp4 => throw KernelOnly.Exception();
 
-    /// <summary><c>bpf_sock.src_port</c>, at offset 44, added in Linux 4.17.</summary>
+    /// <summary><c>bpf_sock.src_port</c>, at offset 44, added in Linux 4.17. Allows 4-byte read. Stored in host byte order.</summary>
     [ContextField(44, 4, 4, 17)]
     public uint SrcPort => throw KernelOnly.Exception();
 
@@ -95,7 +95,7 @@ public readonly ref partial struct BpfTcpSocket
     [ContextField(28, 4, 5, 1)]
     public uint MssCache => throw KernelOnly.Exception();
 
-    /// <summary><c>bpf_tcp_sock.ecn_flags</c>, at offset 32, added in Linux 5.1. ECN status bits..</summary>
+    /// <summary><c>bpf_tcp_sock.ecn_flags</c>, at offset 32, added in Linux 5.1. ECN status bits.</summary>
     [ContextField(32, 4, 5, 1)]
     public uint EcnFlags => throw KernelOnly.Exception();
 
@@ -119,19 +119,19 @@ public readonly ref partial struct BpfTcpSocket
     [ContextField(52, 4, 5, 1)]
     public uint TotalRetrans => throw KernelOnly.Exception();
 
-    /// <summary><c>bpf_tcp_sock.segs_in</c>, at offset 56, added in Linux 5.1.</summary>
+    /// <summary><c>bpf_tcp_sock.segs_in</c>, at offset 56, added in Linux 5.1. RFC4898 tcpEStatsPerfSegsIn total number of segments in.</summary>
     [ContextField(56, 4, 5, 1)]
     public uint SegsIn => throw KernelOnly.Exception();
 
-    /// <summary><c>bpf_tcp_sock.data_segs_in</c>, at offset 60, added in Linux 5.1.</summary>
+    /// <summary><c>bpf_tcp_sock.data_segs_in</c>, at offset 60, added in Linux 5.1. RFC4898 tcpEStatsPerfDataSegsIn total number of data segments in.</summary>
     [ContextField(60, 4, 5, 1)]
     public uint DataSegsIn => throw KernelOnly.Exception();
 
-    /// <summary><c>bpf_tcp_sock.segs_out</c>, at offset 64, added in Linux 5.1.</summary>
+    /// <summary><c>bpf_tcp_sock.segs_out</c>, at offset 64, added in Linux 5.1. RFC4898 tcpEStatsPerfSegsOut The total number of segments sent.</summary>
     [ContextField(64, 4, 5, 1)]
     public uint SegsOut => throw KernelOnly.Exception();
 
-    /// <summary><c>bpf_tcp_sock.data_segs_out</c>, at offset 68, added in Linux 5.1.</summary>
+    /// <summary><c>bpf_tcp_sock.data_segs_out</c>, at offset 68, added in Linux 5.1. RFC4898 tcpEStatsPerfDataSegsOut total number of data segments sent.</summary>
     [ContextField(68, 4, 5, 1)]
     public uint DataSegsOut => throw KernelOnly.Exception();
 
@@ -143,15 +143,15 @@ public readonly ref partial struct BpfTcpSocket
     [ContextField(76, 4, 5, 1)]
     public uint SackedOut => throw KernelOnly.Exception();
 
-    /// <summary><c>bpf_tcp_sock.bytes_received</c>, at offset 80, added in Linux 5.1.</summary>
+    /// <summary><c>bpf_tcp_sock.bytes_received</c>, at offset 80, added in Linux 5.1. RFC4898 tcpEStatsAppHCThruOctetsReceived sum(delta(rcv_nxt)), or how many bytes were acked.</summary>
     [ContextField(80, 8, 5, 1)]
     public ulong BytesReceived => throw KernelOnly.Exception();
 
-    /// <summary><c>bpf_tcp_sock.bytes_acked</c>, at offset 88, added in Linux 5.1.</summary>
+    /// <summary><c>bpf_tcp_sock.bytes_acked</c>, at offset 88, added in Linux 5.1. RFC4898 tcpEStatsAppHCThruOctetsAcked sum(delta(snd_una)), or how many bytes were acked.</summary>
     [ContextField(88, 8, 5, 1)]
     public ulong BytesAcked => throw KernelOnly.Exception();
 
-    /// <summary><c>bpf_tcp_sock.dsack_dups</c>, at offset 96, added in Linux 5.3.</summary>
+    /// <summary><c>bpf_tcp_sock.dsack_dups</c>, at offset 96, added in Linux 5.3. RFC4898 tcpEStatsStackDSACKDups total number of DSACK blocks received.</summary>
     [ContextField(96, 4, 5, 3)]
     public uint DsackDups => throw KernelOnly.Exception();
 
