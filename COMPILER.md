@@ -492,6 +492,7 @@ the real shape of the verifier problems is known.
   | NBPF3001 to 3003 | declarations | a map without `[MaxEntries]`; a static constructor that is not constants; a global of an unfit type |
   | NBPF3005 | declarations | an assembly with BPF objects built without optimizations |
   | NBPF3006 | declarations (a warning) | parameters declared for a kernel function the pinned BTF does not have |
+  | NBPF3007 | declarations | two `[BpfObject]` classes with one name (ignoring case), which would be written to one object file |
 
 - **What may be called.** Intrinsics (`KernelSurface.Intrinsics`, plus `Bpf.*`); members of
   `Nbpf.Kernel` that have a body (inlined); static methods of the user's own code, which are
