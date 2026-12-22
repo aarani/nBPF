@@ -35,7 +35,8 @@ internal static class BpfLinker
     /// <summary>
     /// Relocates every program in the object. <paramref name="mapFds"/> is keyed by
     /// <see cref="BpfMapSpec.Name"/>: user maps by symbol name ("counts"), global
-    /// data by section name (".rodata"). CO-RE and externs are not handled yet.
+    /// data by section name (".rodata"). CO-RE relocations are applied before this runs
+    /// (<see cref="CoreRelocator"/>); <paramref name="externs"/> is what the object's externs resolved to.
     /// </summary>
     internal static IReadOnlyList<LinkedProgram> Link(
         IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs = null)

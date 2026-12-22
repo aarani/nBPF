@@ -13,7 +13,7 @@
     Properties (all optional):
       NbpfEnabled            true     set to false to skip the target
       NbpfCompilerPath       -        the compiler's Nbpf.Compiler.dll; found in the package (build/tools), next to this file, or in ../tools
-      NbpfObjectDirectory    $(OutDir) where the objects are written
+      NbpfObjectDirectory    $(TargetDir) where the objects are written
       NbpfTargetKernel       5.15     the oldest kernel the objects must load on (the compiler's target-kernel option)
       NbpfCheckLoopBounds    true     set to false for the compiler's no-loop-check option
       NbpfCheckHelpers       true     set to false for the compiler's no-helper-check option (the kernel's verifier then decides)

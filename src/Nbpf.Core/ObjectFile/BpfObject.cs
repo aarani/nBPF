@@ -13,7 +13,8 @@ namespace Nbpf.Core.ObjectFile;
 /// A relocated and loaded compiled BPF object (a clang `.bpf.o`): CO-RE
 /// relocations applied against the target kernel's BTF, every map created,
 /// every global-data section materialized, every program accepted by the
-/// verifier. Owns all the resulting fds. Externs are not handled yet.
+/// verifier. Owns all the resulting fds. Externs (<c>__ksym</c>, <c>__kconfig</c>,
+/// kernel functions) are resolved against the running kernel.
 /// Programs are not attached on load; attach them yourself, e.g. with
 /// <see cref="BpfProgram.AttachTracepoint(PerfEventAttachMechanism)"/>,
 /// <see cref="BpfProgram.AttachKprobe(PerfEventAttachMechanism)"/>,

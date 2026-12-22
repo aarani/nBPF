@@ -9,7 +9,7 @@ eBPF for C#, with no libbpf and no native dependencies.
   into a `.bpf.o` with no clang involved. Today it handles XDP, tc, tracepoint, kprobe and fentry/fexit programs, with typed maps (array, hash,
   per-CPU, LRU, LPM trie, queue and stack, ring buffer), every helper flag and return value as a generated enum, and the kernel's
   own structures as generated types that programs read with CO-RE. libbpf loads what it writes, which CI checks. A good deal of
-  the kernel's surface (most helpers and program types) has no C# form yet: [COMPILER.md](COMPILER.md) lists what remains.
+  the kernel's surface (most program types, several map types and the helpers that wait for them) has no C# form yet: [COMPILER.md](COMPILER.md) lists what remains.
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code), Anthropic's AI model, working
 > through Claude Code. Across the whole project (library code, tests, fixtures, build scripts and these docs), the
@@ -39,7 +39,7 @@ It is early software. Nothing here has a stable API.
 
 - the .NET 10 SDK
 - Linux at runtime: 5.4 or newer for the loader, **5.15 or newer for programs compiled from C#**
-- root, or `CAP_BPF` and `CAP_NET_ADMIN` (plus `CAP_PERFMON` on 5.8 and newer), to load and attach programs
+- root or `CAP_SYS_ADMIN`, to load and attach programs; on 5.8 and newer `CAP_BPF` with `CAP_NET_ADMIN` (networking) and `CAP_PERFMON` (tracing) is enough
 
 macOS and Windows can build the solution and run the parsing and compiler tests, but anything that loads a program needs
 a Linux kernel (see [Testing](STATUS.md#testing)).
@@ -234,8 +234,9 @@ website/              the documentation site, https://nbpf.io (Docusaurus): the 
 
 ## Example
 
-[`examples/Playground`](examples/README.md) is a program and the application that loads it, which reference only the published packages and use
-the generated classes above: bounded loops of every shape, XDP programs checked with `BPF_PROG_TEST_RUN`, tracepoints on exec and on KVM, and a
+[`examples/Playground`](examples/README.md) is a program and the application that loads it, which reference only the packages (no project in `src/`) and use
+the generated classes above. It asks for `0.1.0-preview.5`, which is not on nuget.org yet; until it is,
+[examples/README.md](examples/README.md) says how to build it from packages you pack yourself. What it has: bounded loops of every shape, XDP programs checked with `BPF_PROG_TEST_RUN`, tracepoints on exec and on KVM, and a
 kprobe and kretprobe on `kernel_clone`.
 
 ## Reading further

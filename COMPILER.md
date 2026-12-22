@@ -7,7 +7,7 @@ accounting) and M4 (the backend: instruction selection, register allocation, fra
 `asm` command) and M5 (the object writer: ELF, BTF and BTF.ext, with the `obj` command) and M6 (loading and running the
 objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: a program-return range check is
 not (kfuncs are done); M8 (subprograms and tail calls), M9 (bounded loops), M11 (events and host-set constants) and M12 (verifier refusals
-at the C# line) are done on 5.15, 6.8 and 6.18 (the first 5.15 run found three differences, see "What the 5.15 run settled"); M10 (CO-RE)
+at the C# line) are done on 5.15, 6.8 and 6.18 (the first 5.15 run found three differences, see "What the 5.15 run settled"); M10
 (CO-RE and the generated kernel types) is done; M13 (MSBuild integration) is done on the host and on 6.8 and 6.18, its verify step not yet
 run on 5.15; M14 (hardening) is not started. Programs can be written for XDP, TC, tracepoints, kprobes, fentry and fexit, with typed maps, flags, generated kernel types,
 parameters typed from the kernel function's prototype and a context type for each tracepoint; packet
@@ -110,9 +110,9 @@ loader suite unchanged. STATUS and DESIGN must state that the two floors differ.
   relocation (M10), so the offsets in the generated struct are only defaults.
 - **Helpers are `Bpf.*`** (`Bpf.KtimeGetNs()`, `Bpf.GetCurrentPidTgid()`),
   PascalCase versions of the kernel names, generated (M7) from the kernel's own headers, with the release
-  that added each one. Only helpers whose arguments and result are plain integers have a stub so far (20 of
-  211). That is a gap, not a design limit (decision 10): the rest follow in the order set out in §14,
-  with argument kinds read from the helper prototypes.
+  that added each one. Every helper is accounted for by the generator: a `Bpf.*` stub, a `Vmlinux.*` one in
+  `Nbpf.Kernel.Types`, a member of a map, or an entry in the list of helpers that wait for a program type or a map
+  type that does not exist yet (issue #73; "Helpers that take more than integers" below).
 - **Atomics are `Atomic.*`,** not `Interlocked`. `Atomic.Add` returns nothing, so
   it emits a plain atomic add; `Atomic.FetchAdd` returns the old value.
 
@@ -975,7 +975,7 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
   `build/` and `buildTransitive/` hold the targets, so a project that references it, directly or through `Nbpf.Kernel.All`, compiles on build with no path to set. The
   targets give the compiler the directories of the program's own Nbpf references (`--ref`), because a library project does not copy package assemblies next to itself
   and the compiler reads the bodies of what a program calls. `eng/pack-smoke.sh` is the check: a new project that references only the two meta packages, from the
-  local feed into an empty package cache, builds both objects, one reading fields from three type packages. Only the project's own assembly is read, not its project references. Visual Studio's MSBuild is not supported (decision 6).
+  local feed into an empty package cache, builds its three objects, one reading fields from three type packages. Only the project's own assembly is read, not its project references. Visual Studio's MSBuild is not supported (decision 6).
 
 ### What the 5.15 run settled
 
@@ -1222,7 +1222,7 @@ Still to do, as work lands:
   accessor-call lowering reads well (M10 is done).
 - **Interop (done, in CI's `interop` job).** One direction: `eng/interop-bpftool.sh` compiles every fixture to an object and has bpftool, which is libbpf, parse its BTF and
   `loadall` it, which is libbpf reading the ELF, creating the maps, applying the relocations (CO-RE against the runner's BTF included) and the verifier loading each program.
-  `eng/interop-expected-failures.txt` lists the objects that are meant to be refused (one). On the first full run libbpf loaded 32 of 33. The other direction: `eng/interop-libbpf-objects.sh`
+  `eng/interop-expected-failures.txt` lists the objects that are meant to be refused (three: one for its map flags, and one per architecture that names the other architecture's system call, so two are refused on any one runner). On the first full run libbpf loaded 32 of 33. The other direction: `eng/interop-libbpf-objects.sh`
   builds `tests/Interop/*.bpf.c`, programs written with libbpf's headers and a `vmlinux.h` made from the running kernel's BTF (a firewall with `.rodata`, `.bss`, a per-CPU array and a
   ring buffer; a tracepoint and a `BPF_KPROBE` with a `BPF_CORE_READ`; five map types), and `InteropTests` has nBPF's loader load, attach and run them and check the values. A test that finds
   no objects fails in the script's run. Not covered: other libbpf features (BTF-defined map-in-map, `bpf_iter`, `SEC("struct_ops")`, skeletons, `.kconfig` and `.ksyms` externs), and
@@ -1255,11 +1255,10 @@ cannot tell that a full buffer dropped its event. `Ipv6LpmKey` has no test.
 **Constants and enums.** The enums of program types that do not exist yet (`bpf_sock_ops` flags, socket options) are not generated. Everything a helper or a program type takes today is.
 
 **Kernel types and docs.** Not generated: floats, arrays of arrays, bit-fields of enum type, zero-length arrays, named members of an unnamed struct type. The pinned BTF is x86_64's, so arm64-only fields
-are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). Links to docs.ebpf.io
-from the generated docs, with a link check, are queued.
+are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). The generated helper, map and program type docs link to docs.ebpf.io, and `eng/check-doc-links.sh` (the weekly `doc-links.yml` workflow) checks that the pages exist.
 
 **Quality and infrastructure.** M14 (hardening: a negative suite, golden outputs, an IR interpreter to fuzz the allocator and encoder, kernel-selftest programs as shape tests) is not started. Interop beyond the first programs (the libbpf features listed under Interop in §14, and the older kernels of the matrix). M13's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
 untested. M12's advice covers ten kinds of refusal, and the verifier's line is not always where the mistake is. The weekly workflow that refreshes the pinned kernel BTF and the helper tables is not built.
 
-**Host side.** Typed, generated access to maps and programs from host code is planned, not built.
+**Host side.** Typed, generated access to maps and programs from host code has a first slice, the skeleton generator (`Nbpf.SourceGen`: programs, maps and integer globals; STATUS.md says what it covers). The rest of the design-time surface (DESIGN.md §6.2 to §6.4) is not built.
 
