@@ -61,7 +61,10 @@ public sealed class KernelConstantAttribute(string name) : Attribute
     public string Name { get; } = name;
 }
 
-/// <summary>A tracepoint program (section <c>tracepoint/group/name</c>).</summary>
+/// <summary>
+/// A tracepoint program (section <c>tracepoint/group/name</c>). Signature: <c>int Name(Tracepoints.Group.Event ctx)</c>, the event's own context type from
+/// <c>Nbpf.Kernel.Types.Tracepoints</c>, whose members read the fields of its record, or <c>int Name(TracepointContext ctx)</c> where none is read.
+/// </summary>
 /// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_TRACEPOINT/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class TracepointAttribute(string group, string name) : Attribute
@@ -70,7 +73,10 @@ public sealed class TracepointAttribute(string group, string name) : Attribute
     public string Name { get; } = name;
 }
 
-/// <summary>A kprobe program (section <c>kprobe/function</c>): it runs when the function is entered. Signature: <c>int Name(KprobeContext ctx)</c>.</summary>
+/// <summary>
+/// A kprobe program (section <c>kprobe/function</c>): it runs when the function is entered. Signature: <c>int Name(...)</c>, whose parameters are an optional <see cref="KprobeContext"/> and then
+/// the function's first arguments, at most six (the registers they are passed in), typed from the function's prototype: <c>static int Name(KprobeContext ctx, KPtr&lt;Vmlinux.Sock&gt; sk)</c>.
+/// </summary>
 /// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class KprobeAttribute(string function) : Attribute
@@ -80,7 +86,7 @@ public sealed class KprobeAttribute(string function) : Attribute
 
 /// <summary>
 /// A kretprobe program (section <c>kretprobe/function</c>): it runs when the function returns, and its context has the return value in the return register.
-/// Signature: <c>int Name(KprobeContext ctx)</c>.
+/// Signature: <c>int Name(...)</c>, whose parameters are an optional <see cref="KprobeContext"/> and then, optionally, the function's return value: <c>static int Name(int result)</c>.
 /// </summary>
 /// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
@@ -89,7 +95,11 @@ public sealed class KretprobeAttribute(string function) : Attribute
     public string Function { get; } = function;
 }
 
-/// <summary>An fentry program (section <c>fentry/function</c>). Its parameters are kernel BTF pointers.</summary>
+/// <summary>
+/// An fentry program (section <c>fentry/function</c>), run on entry to a kernel function with its arguments (Linux 5.5 and later). Signature: <c>int Name(...)</c>, returning 0, whose
+/// parameters are an optional <see cref="FentryContext"/> and then the function's arguments in order, or the first of them: a pointer to a structure as <c>KPtr&lt;T&gt;</c>, read with plain loads,
+/// and an integer as the C# integer of its size. The compiler checks them against the function's prototype in the kernel BTF it was built with.
+/// </summary>
 /// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_TRACING/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class FentryAttribute(string function) : Attribute
@@ -97,7 +107,18 @@ public sealed class FentryAttribute(string function) : Attribute
     public string Function { get; } = function;
 }
 
-/// <summary>An fexit program (section <c>fexit/function</c>). Its parameters are kernel BTF pointers.</summary>
+/// <summary>
+/// Takes a parameter of a program on a kernel function as declared, where the compiler would refuse its structure: the compiler checks against the prototypes of the
+/// kernel BTF it was built with, and the kernel a program is loaded on may have another type there (<c>tcp_v4_connect</c> took a <c>struct sockaddr *</c> before it
+/// took a <c>struct sockaddr_unsized *</c>). It applies to what a <c>KPtr</c> points to; sizes and the number of parameters are still checked.
+/// </summary>
+[AttributeUsage(AttributeTargets.Parameter)]
+public sealed class UncheckedAttribute : Attribute;
+
+/// <summary>
+/// An fexit program (section <c>fexit/function</c>), run when a kernel function returns, with its arguments and what it returned (Linux 5.5 and later). Signature: <c>int Name(...)</c>, returning 0,
+/// whose parameters are an optional <see cref="FexitContext"/>, then the function's arguments in order (see <see cref="FentryAttribute"/>) and, after all of them, the return value.
+/// </summary>
 /// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_TRACING/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class FexitAttribute(string function) : Attribute

@@ -1077,6 +1077,11 @@ were already there) and M9 loop bounds; M11 added ring buffer events and
 host-set constants; M10 added CO-RE and the generated kernel types (kernel fields read with relocations, every structure of the pinned BTF, in packages named for what is in them); M12 translated the verifier's log to the C# line; M13 added the MSBuild target; M14 adds
 hardening.
 
+After M10, programs on kernel functions were added: `[Fentry]` and `[Fexit]`, and `[Kprobe]` programs whose parameters are
+typed from the function's prototype. The compiler carries the pinned BTF for that (it never reads the running kernel's),
+reads the pointers the verifier knows the type of with plain loads and every other with probe reads, and each tracepoint
+has a generated context type ([COMPILER.md, decision 9](COMPILER.md#kernel-pointers-decision-9)).
+
 **Testing.** Each fixture also exists in C, built by clang, as an oracle: clang
 appears nowhere else. The IL reader is checked against the runtime's own reflection
 over real assemblies (COMPILER.md, "What M1 settled"), and the front end's IR by running

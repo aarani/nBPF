@@ -155,10 +155,9 @@ public static class RestrictionChecker
 
         private void CheckProgramSignature(ClrMethod method, ProgramInfo program)
         {
-            if (program.Kind is not (ProgramKind.Xdp or ProgramKind.Tc or ProgramKind.Tracepoint or ProgramKind.Kprobe))
+            if (ProgramParameters.IsOnKernelFunction(program.Kind))
             {
-                Report(method, -1, DiagnosticCodes.UnsupportedProgramType,
-                    $"{program.Kind} programs are not supported yet: the compiler has no context type for them. [Xdp], [Tc], [Tracepoint], [Kprobe] and [Kretprobe] programs compile today.");
+                CheckKernelFunctionSignature(method, program);
                 return;
             }
 
@@ -167,13 +166,17 @@ public static class RestrictionChecker
             {
                 ProgramKind.Xdp => ("[Xdp]", "XdpContext"),
                 ProgramKind.Tc => ("[Tc]", "SkBuffContext"),
-                ProgramKind.Kprobe => ("[Kprobe]/[Kretprobe]", "KprobeContext"),
                 _ => ("[Tracepoint]", "TracepointContext"),
             };
-            if (parameters.Length != 1 || parameters[0] is not NamedSig named || named.FullName != $"Nbpf.Kernel.{context}")
+            if (program.Kind == ProgramKind.Tracepoint && parameters is [var only] && TracepointFields.EventOf(only) is var (group, name))
+            {
+                if (program.Section != $"tracepoint/{group}/{name}")
+                    Report(method, -1, DiagnosticCodes.Signature, $"'{method.Name}' takes the context of the tracepoint {group}/{name}, but its [Tracepoint] attribute names {program.Section["tracepoint/".Length..]}: take that tracepoint's type, or TracepointContext.");
+            }
+            else if (parameters.Length != 1 || parameters[0] is not NamedSig named || named.FullName != $"Nbpf.Kernel.{context}")
             {
                 Report(method, -1, DiagnosticCodes.Signature,
-                    $"a {attribute} program takes exactly one parameter, a {context}; '{method.Name}' takes ({string.Join(", ", parameters)}).");
+                    $"a {attribute} program takes exactly one parameter, a {context}{(program.Kind == ProgramKind.Tracepoint ? " or the tracepoint's own type of Tracepoints" : "")}; '{method.Name}' takes ({string.Join(", ", parameters)}).");
             }
 
             var returns = method.Signature.ReturnType;
@@ -181,13 +184,6 @@ public static class RestrictionChecker
             {
                 if (returns is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 })
                     Report(method, -1, DiagnosticCodes.Signature, $"a [Tracepoint] program returns an int (its return value is ignored); '{method.Name}' returns '{returns}'.");
-                return;
-            }
-
-            if (program.Kind == ProgramKind.Kprobe)
-            {
-                if (returns is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 })
-                    Report(method, -1, DiagnosticCodes.Signature, $"a [Kprobe] or [Kretprobe] program returns an int (0 lets the probed code run on); '{method.Name}' returns '{returns}'.");
                 return;
             }
 
@@ -203,6 +199,25 @@ public static class RestrictionChecker
                 Report(method, -1, DiagnosticCodes.Signature,
                     $"an [Xdp] program returns an XdpAction; '{method.Name}' returns '{returns}'.");
             }
+        }
+
+        /// <summary>A program on a kernel function: what its parameters are is checked against the function's prototype (NBPF2007, or a warning where it cannot be).</summary>
+        private void CheckKernelFunctionSignature(ClrMethod method, ProgramInfo program)
+        {
+            ProgramParameters.Bind(method, program, out var problems);
+            foreach (var problem in problems)
+            {
+                if (problem.Warning)
+                    diagnostics.Warning(DiagnosticCodes.UnknownKernelFunction, problem.Message, method.Body is { } body ? SourceLocations.At(body, 0) : null);
+                else
+                    Report(method, -1, DiagnosticCodes.Signature, problem.Message);
+            }
+
+            var returns = method.Signature.ReturnType;
+            if (returns is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 })
+                Report(method, -1, DiagnosticCodes.Signature, program.Kind == ProgramKind.Kprobe
+                    ? $"a [Kprobe] or [Kretprobe] program returns an int (0 lets the probed code run on); '{method.Name}' returns '{returns}'."
+                    : $"an [Fentry] or [Fexit] program returns an int, which must be 0; '{method.Name}' returns '{returns}'.");
         }
 
         private void CheckRegisterArguments(ClrMethod method)

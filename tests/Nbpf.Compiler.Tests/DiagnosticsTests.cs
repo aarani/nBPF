@@ -140,6 +140,25 @@ public partial class DiagnosticsTests
     }
 
     [Fact]
+    public void A_program_on_a_function_the_compiler_does_not_know_is_warned_about_where_it_declares_parameters()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, "UnknownFunctions");
+        var module = new IlToIr(model, diagnostics).BuildModule();
+        Backend.BackendCompiler.Compile(module, diagnostics);
+
+        var lines = File.ReadAllLines(NegativeSource("UnknownFunctions.cs"))
+            .Select((text, i) => (text, Line: i + 1))
+            .Where(p => p.text.Contains("// warning NBPF3006", StringComparison.Ordinal))
+            .Select(p => p.Line);
+        Assert.Equal(lines, diagnostics.Select(d => d.Location!.Value.Line).Order());
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKernelFunction), (d.Severity, d.Code)));
+        Assert.Equal(3, module.Functions.Count);
+    }
+
+    [Fact]
     public void Every_diagnostic_code_has_a_negative_fixture_that_provokes_it()
     {
         // One negative test per rule: the codes marked across the fixtures must be all the codes there are.
@@ -160,6 +179,8 @@ public partial class DiagnosticsTests
             DiagnosticCodes.BackendLimit, DiagnosticCodes.UnknownHelper,
             // An assembly built without optimizations has no line to mark: BuildIntegrationTests builds a real Debug one.
             DiagnosticCodes.UnoptimizedAssembly,
+            // A warning, which has its own test above.
+            DiagnosticCodes.UnknownKernelFunction,
         };
 
         // The NBPF7xxx codes are the kernel's refusals translated (M12): VerifierDiagnosticsTests provokes them.
@@ -254,7 +275,8 @@ public partial class DiagnosticsTests
         var module = new IlToIr(model, diagnostics).BuildModule();
 
         var programs = module.Functions.Where(f => f.Program is not null).Select(f => f.Method.Name).Order();
-        Assert.Equal(["CleanProgram", "ReadsFields", "ReturnsAnInt"], programs);
+        // ConnectCannotBeRefused breaks a rule that is checked on the IR, after it is built.
+        Assert.Equal(["CleanProgram", "ConnectCannotBeRefused", "ReadsFields", "ReturnsAnInt"], programs);
         // CleanProgram's callees were compiled with it.
         Assert.Contains(module.Functions, f => f.Method.Name == "Checksum");
         Assert.Contains(module.Functions, f => f.Method.Name == "Add");

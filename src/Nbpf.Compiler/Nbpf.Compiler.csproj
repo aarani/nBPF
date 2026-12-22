@@ -17,6 +17,10 @@
     <ProjectReference Include="../Nbpf.Kernel/Nbpf.Kernel.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The pinned kernel BTF (eng/vmlinux): the prototypes a program on a kernel function has its parameters checked against. Kernel-derived, GPL-2.0, as the repository is. -->
+    <EmbeddedResource Include="../../eng/vmlinux/vmlinux-ubuntu-7.0.0-48-generic-amd64.btf.gz" LogicalName="Nbpf.Compiler.vmlinux.btf.gz" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Nbpf.Compiler.Tests" />
     <InternalsVisibleTo Include="nbpf-compiler" />
   </ItemGroup>

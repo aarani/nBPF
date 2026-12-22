@@ -15,6 +15,10 @@ public struct FlowKey
     public FlagBits Bits;
 }
 
+/// <summary>The context of one tracepoint, as Nbpf.Kernel.Types.Tracepoints declares each.</summary>
+[TracepointEvent("sched", "sched_process_exit")]
+public readonly ref struct ExitEvent;
+
 /// <summary>Static state that does not belong to any BPF object.</summary>
 public static class Elsewhere
 {
@@ -212,18 +216,34 @@ public static unsafe partial class Restrictions
         return XdpAction.Pass;
     }
 
-    // ------------------------------------------------------------ NBPF3004 program types
-
-    [Fentry("do_sys_open")]
-    public static int OnOpen(XdpContext ctx)
-    {
-        return 0; // error NBPF3004
-    }
-
     // ------------------------------------------------------------ NBPF2007 a program's signature
 
     [Kprobe("do_sys_open")]
     public static int OnOpenWithTheWrongContext(XdpContext ctx)
+    {
+        return 0; // error NBPF2007
+    }
+
+    [Fentry("vfs_read")]
+    public static int OnReadWithTheWrongParameter(int file)
+    {
+        return 0; // error NBPF2007
+    }
+
+    [Kprobe("do_exit")]
+    public static int OnExitWithAnArgumentItDoesNotHave(long code, long more)
+    {
+        return 0; // error NBPF2007
+    }
+
+    [Fentry("tcp_v4_connect")]
+    public static int ConnectCannotBeRefused(FentryContext ctx)
+    {
+        return (int)ctx.Arg(2); // error NBPF2007
+    }
+
+    [Tracepoint("sched", "sched_process_exec")]
+    public static int OnAnotherEventsContext(ExitEvent ctx)
     {
         return 0; // error NBPF2007
     }

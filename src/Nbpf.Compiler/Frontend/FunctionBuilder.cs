@@ -103,7 +103,8 @@ internal sealed partial class FunctionBuilder
             _cur = prologue;
             _loc = Location(frame.Body, 0);
             var args = new List<IrInst>();
-            for (var i = 0; i < frame.ArgClass.Length; i++)
+            var onKernelFunction = _fn.Program is { } program && ProgramParameters.IsOnKernelFunction(program.Kind);
+            for (var i = 0; !onKernelFunction && i < frame.ArgClass.Length; i++)
             {
                 var cls = frame.ArgClass[i];
                 if (cls.Kind is not (ClassKind.Scalar or ClassKind.Wrapper))
@@ -115,7 +116,11 @@ internal sealed partial class FunctionBuilder
                 args.Add(param);
             }
 
-            EmitFrame(frame, prologue, args);
+            if (onKernelFunction)
+                args = EmitKernelFunctionParameters(frame);
+
+            // Reading the parameters may have left the builder in a later block than the one it began in.
+            EmitFrame(frame, _cur, args);
             Finish();
             return true;
         }

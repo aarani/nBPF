@@ -132,6 +132,8 @@ if (listGroups)
 {
     foreach (var name in groups.Keys)
         Console.WriteLine(name);
+    // The one package that is not of structures: the context types of the tracepoints, which eng/gen-tracepoints.cs generates (Group.csproj chooses the generator).
+    Console.WriteLine("Tracepoints");
     return 0;
 }
 
@@ -257,6 +259,7 @@ foreach (var name in markers)
 {
     var kind = structs[name].Kind == BtfKind.Union ? "union" : "struct";
     text.AppendLine($"    /// <summary><c>{kind} {name}</c>.</summary>");
+    text.AppendLine($"    [KernelType(\"{name}\")]");
     text.AppendLine($"    public struct {typeNames[name]};");
     text.AppendLine();
 }

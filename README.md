@@ -6,7 +6,7 @@ eBPF for C#, with no libbpf and no native dependencies.
   buffers, and attach its programs, all from managed code. It speaks `bpf(2)` directly and parses ELF and BTF itself,
   much as [`cilium/ebpf`](https://github.com/cilium/ebpf) does for Go. This part is the mature one.
 - **A compiler (experimental).** Write the BPF program itself in C#, as a restricted subset, and `dotnet build` turns it
-  into a `.bpf.o` with no clang involved. Today it handles XDP, tc, tracepoint and kprobe programs, with typed maps (array, hash,
+  into a `.bpf.o` with no clang involved. Today it handles XDP, tc, tracepoint, kprobe and fentry/fexit programs, with typed maps (array, hash,
   per-CPU, LRU, LPM trie, queue and stack, ring buffer), every helper flag and return value as a generated enum, and the kernel's
   own structures as generated types that programs read with CO-RE. libbpf loads what it writes, which CI checks. A good deal of
   the kernel's surface (most helpers and program types) has no C# form yet: [COMPILER.md](COMPILER.md) lists what remains.
@@ -26,7 +26,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Load a clang-built `.bpf.o`, with maps, global data and CO-RE | Works, tested on Linux 5.4 to 7.0; programs built with libbpf's headers are loaded and run in CI too |
 | Maps (array, hash, per-CPU, LRU, LPM trie, queue and stack, program array), ring buffers, `BPF_PROG_TEST_RUN` | Works |
 | Attach: XDP, tc, cgroup hooks, tracepoints, kprobes, uprobes, fentry/fexit | Works; [STATUS.md](STATUS.md) lists exactly which |
-| Write programs in C# | **Experimental.** XDP and tc programs, and tracepoint and kprobe programs (kprobe arguments are portable between x86_64 and arm64, checked on x86_64 kernels so far); typed maps (the kinds above) with their flags, and every helper flag, mode and return value as a generated enum; kernel 5.15 or newer; the packages are on nuget.org, as a preview (`0.1.0-preview.4`). libbpf (`bpftool`) loads what the compiler writes: checked in CI |
+| Write programs in C# | **Experimental.** XDP and tc programs, and tracepoint, kprobe, fentry and fexit programs, with arguments typed from the kernel function's prototype and tracepoint fields as typed members; typed maps (the kinds above) with their flags, and every helper flag, mode and return value as a generated enum; kernel 5.15 or newer; the packages are on nuget.org, as a preview (`0.1.0-preview.4`). libbpf (`bpftool`) loads what the compiler writes: checked in CI |
 | C# programs reading kernel structs (tracing, CO-RE) | Every structure of the kernel's BTF has generated, typed accessors (`task_struct` and what it embeds in the core, the rest in packages named for what is in them), read with a CO-RE relocation and followed through pointers. The pinned BTF is x86_64's, so fields only arm64 has are not there yet. 158 of the 211 helpers and most program types have no C# surface yet: [COMPILER.md](COMPILER.md) lists what remains |
 | Load a C# program from the host by its type, `BpfObject.Load(typeof(XdpDrop))` | Works: the host's build embeds the objects of the projects it references |
 | A struct shared by the program and the host (declared once, in a project or a package both reference): map values, events, hash and longest-prefix keys | Works. `RingBuffer<TEvent>` types a ring buffer's events |
@@ -212,10 +212,11 @@ programs built with libbpf's headers. `eng/` has the scripts, and [STATUS.md](ST
 src/Nbpf.Core/        the loader: syscalls, programs, maps, ring buffers, object loading, attach
 src/Nbpf.Btf/         BTF parser and CO-RE relocation engine
 src/Nbpf.Elf/         ELF reader for BPF objects
-src/Nbpf.Kernel/      what C# BPF programs are written against: attributes, maps, helpers, the contexts of XDP, tc and kprobe programs, generated flags and enums
+src/Nbpf.Kernel/      what C# BPF programs are written against: attributes, maps, helpers, the contexts of the program types, generated flags and enums
 src/Nbpf.Kernel.Types/ the generated kernel structures (task_struct and so on), for programs that read kernel memory; its own assembly
                       because it is derived from the Linux kernel (NOTICE.md there). The accessors of the other structures are packages named
-                      for what is in them (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...), built from the pinned kernel BTF by eng/build-kernel-types.sh
+                      for what is in them (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...), built from the pinned kernel BTF by eng/build-kernel-types.sh, as is the
+                      context type of each tracepoint (Nbpf.Kernel.Types.Tracepoints)
 src/Nbpf.SourceGen/   the skeleton generator: a typed class for each program an application embeds (an analyzer, run by the C# compiler)
 src/Nbpf.Compiler/    the C# to BPF compiler and its MSBuild targets
 src/Nbpf.Compiler.Tool/  the compiler's command line as a .NET tool (nbpf-compiler)

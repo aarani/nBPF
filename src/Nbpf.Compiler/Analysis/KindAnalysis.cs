@@ -12,7 +12,8 @@ namespace Nbpf.Compiler.Analysis;
 public static class KindAnalysis
 {
     /// <summary>Fills <see cref="IrInst.Kind"/> for every pointer value and reports misuse to <paramref name="diagnostics"/>.</summary>
-    public static void Run(IrFunction function, DiagnosticBag diagnostics)
+    /// <param name="parameters">The kinds of the arguments every caller of this function passes, where they are all known.</param>
+    public static void Run(IrFunction function, DiagnosticBag diagnostics, IReadOnlyDictionary<int, PtrKind>? parameters = null)
     {
         foreach (var inst in function.Instructions)
             inst.Kind = PtrKind.None;
@@ -27,7 +28,7 @@ public static class KindAnalysis
                 if (inst.Shape != IrShape.Ptr)
                     continue;
 
-                var kind = Transfer(function, inst);
+                var kind = Transfer(function, inst, parameters);
                 if (kind != inst.Kind)
                 {
                     inst.Kind = kind;
@@ -41,14 +42,26 @@ public static class KindAnalysis
             Check(function, inst, diagnostics);
     }
 
-    private static PtrKind Transfer(IrFunction function, IrInst inst)
+    private static PtrKind Transfer(IrFunction function, IrInst inst, IReadOnlyDictionary<int, PtrKind>? parameters)
     {
         switch (inst.Op)
         {
             case Op.Const:
                 return inst.Imm == 0 ? PtrKind.Null : PtrKind.Mixed;
             case Op.Param:
-                return function.Program is { Kind: ProgramKind.Xdp or ProgramKind.Tc or ProgramKind.Tracepoint or ProgramKind.Kprobe } ? PtrKind.Ctx : PtrKind.Mixed;
+                if (parameters is not null && parameters.TryGetValue((int)inst.Imm, out var passed))
+                    return passed;
+                return function.Program is not null ? PtrKind.Ctx : PtrKind.Mixed;
+            case Op.Load when inst.Aux is BtfPointerArgument:
+                return PtrKind.KernelBtf;
+            case Op.KernelLoad:
+                // A pointer read from a structure the verifier knows the type of is one it knows too, where the kernel's type says it is a pointer to a structure.
+                if (Of(inst.Operands[0]) is var read && read != PtrKind.KernelBtf)
+                    return read == PtrKind.None ? read : PtrKind.Mixed;
+                return KernelLoads.Walk(inst) == Walked.StructPointer ? PtrKind.KernelBtf : PtrKind.Mixed;
+            case Op.KernelFieldAddr:
+                // An address inside such a structure is in it still.
+                return Of(inst.Operands[0]) is var from && from is PtrKind.KernelBtf or PtrKind.None ? from : PtrKind.Mixed;
             case Op.StackAddr:
                 return PtrKind.Stack;
             case Op.GlobalAddr:
@@ -66,7 +79,10 @@ public static class KindAnalysis
                 return inst.Operands.Select(Of).Aggregate(PtrKind.None, Join);
             case Op.Binary:
                 // Pointer plus an offset stays in what it pointed into.
-                return inst.BinOp is BinOp.Add or BinOp.Sub && inst.Operands[0].Shape == IrShape.Ptr ? Of(inst.Operands[0]) : PtrKind.Mixed;
+                if (inst.BinOp is not (BinOp.Add or BinOp.Sub) || inst.Operands[0].Shape != IrShape.Ptr)
+                    return PtrKind.Mixed;
+                // The verifier follows a kernel pointer through a constant offset only.
+                return Of(inst.Operands[0]) == PtrKind.KernelBtf && inst.Operands[1].Op != Op.Const ? PtrKind.Mixed : Of(inst.Operands[0]);
             default:
                 return PtrKind.Mixed;
         }

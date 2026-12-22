@@ -4,10 +4,11 @@
 #
 #   eng/pack.sh && eng/pack-smoke.sh
 #
-# The program has a BPF program that reads fields from three packages (the core types, Nbpf.Kernel.Types.Fs and Nbpf.Kernel.Types.Mm) and an XDP program.
-# It has to build to two object files, which proves the compiler and its targets arrive through Nbpf.Kernel.All, and the kernel types resolve across packages.
+# The program has a BPF program that reads fields from three packages (the core types, Nbpf.Kernel.Types.Fs and Nbpf.Kernel.Types.Mm), an XDP program, and an fentry,
+# a kprobe and a tracepoint program with typed parameters (Nbpf.Kernel.Types.Net and .Tracepoints among them).
+# It has to build to three object files, which proves the compiler and its targets arrive through Nbpf.Kernel.All, and the kernel types resolve across packages.
 #
-# A second project, an application that references the first and only Nbpf.Userspace.All (which has to bring the loader), then has to carry both objects inside its
+# A second project, an application that references the first and only Nbpf.Userspace.All (which has to bring the loader), then has to carry every object inside its
 # own assembly: that is Nbpf.Core's targets arriving through the meta package (buildTransitive) and finding the first project's objects, which BpfObject.Load(typeof(Counter))
 # looks for, and the class the generator (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All) writes for each, which the application's code uses. The first project sets nothing for
 # being built as Debug by the application, and the application is not made optimized.
@@ -85,11 +86,45 @@ public static partial class Inspect
         return 0;
     }
 }
+
+// One program of each tracing kind, typed: fentry and kprobe parameters from the kernel function's prototype, and a tracepoint's own context (Nbpf.Kernel.Types.Tracepoints).
+[BpfObject(License = "GPL")]
+public static partial class Trace
+{
+    [MaxEntries(3)] static ArrayMap<uint, ulong> seen;
+
+    private static void Store(uint slot, ulong value)
+    {
+        var entry = seen.Lookup(slot);
+        if (!entry.IsNull) entry.Value = value;
+    }
+
+    [Fentry("tcp_v4_connect")]
+    public static int Connect(KPtr<Vmlinux.Sock> sk)
+    {
+        Store(0, sk.SkCommon.SkcDport);
+        return 0;
+    }
+
+    [Kprobe("vfs_read")]
+    public static int Read(KPtr<Vmlinux.File> file, ulong buffer, ulong count)
+    {
+        Store(1, count);
+        return 0;
+    }
+
+    [Tracepoint("sched", "sched_process_exec")]
+    public static int Exec(Tracepoints.Sched.SchedProcessExec ctx)
+    {
+        Store(2, (ulong)ctx.Pid);
+        return 0;
+    }
+}
 CS
 
 ( cd "$dir" && dotnet build -c Release --configfile nuget.config -nologo -v:m )
 
-for object in Counter Inspect; do
+for object in Counter Inspect Trace; do
     file="$dir/bin/Release/net10.0/$object.bpf.o"
     [ -f "$file" ] || { echo "error: $file was not built" >&2; exit 1; }
     [ "$(head -c 4 "$file" | od -An -c | tr -d ' ')" = '177ELF' ] || { echo "error: $file is not an ELF file" >&2; exit 1; }
@@ -139,7 +174,7 @@ else
     Console.WriteLine("ok: the generated class has its program and its map as typed members");
 }
 
-foreach (var name in new[] { "Nbpf/Smoke/Counter.bpf.o", "Nbpf/Smoke/Inspect.bpf.o" })
+foreach (var name in new[] { "Nbpf/Smoke/Counter.bpf.o", "Nbpf/Smoke/Inspect.bpf.o", "Nbpf/Smoke/Trace.bpf.o" })
 {
     using var stream = typeof(Program).Assembly.GetManifestResourceStream(name);
     if (stream is null) { Console.Error.WriteLine($"error: this assembly has no resource {name}"); return 1; }

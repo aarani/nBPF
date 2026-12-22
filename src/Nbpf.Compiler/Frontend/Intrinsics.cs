@@ -105,6 +105,12 @@ internal sealed partial class FunctionBuilder
             return true;
         }
 
+        if (TracepointFields.Find(method) is { } traced)
+        {
+            result = EmitTracepointRead(method, args, traced);
+            return true;
+        }
+
         if (!KernelSurface.IsIntrinsic(method))
             return false;
         var owner = KernelSurface.OwnerOf(method)!;
@@ -153,6 +159,19 @@ internal sealed partial class FunctionBuilder
                 result = Entry.Of(packet);
                 return true;
             }
+
+            case "Nbpf.Kernel.FentryContext::Arg" or "Nbpf.Kernel.FexitContext::Arg":
+            {
+                var index = PopLike(args[1]);
+                if (index.Op != Op.Const || index.Imm is < 0 or >= MaxArgumentSlots)
+                    throw Unsupported(DiagnosticCodes.DisallowedCall, $"'{owner.FullName["Nbpf.Kernel.".Length..]}.Arg' takes a constant index from 0 to {MaxArgumentSlots - 1}: the verifier checks each read of the context against the function's prototype.");
+                result = Entry.Of(Load(ValueOf(args[0]), MemType.U64, IrShape.I64, index.Imm * 8));
+                return true;
+            }
+
+            case "Nbpf.Kernel.FexitContext::get_ReturnValue":
+                result = Entry.Of(Load(ValueOf(args[0]), MemType.U64, IrShape.I64, ReturnSlot() * 8));
+                return true;
 
             case "Nbpf.Kernel.Vmlinux::Regs":
                 // The context is the pt_regs pointer; as a KPtr it is the same register.
@@ -367,7 +386,7 @@ internal sealed partial class FunctionBuilder
             var embedded = Emit(Op.KernelFieldAddr, IrShape.Ptr, pointer);
             embedded.Imm = field.Offset;
             embedded.Aux = new KernelFieldRead(field, field.ElementSize, false);
-            return index is null ? embedded : ElementAddress(embedded, index, field.ElementSize);
+            return index is null ? embedded : ElementAddress(embedded, index, field.ElementSize, field.Length);
         }
 
         MemType mem;
@@ -386,22 +405,30 @@ internal sealed partial class FunctionBuilder
         }
 
         var size = SizeOf(mem);
-        var slot = NewSlot($"{field.Struct}.{field.Member}", 8, 8, false, null);
+        var info = new KernelFieldRead(field, size, mem is MemType.S8 or MemType.S16 or MemType.S32);
         var address = Emit(Op.KernelFieldAddr, IrShape.Ptr, pointer);
         address.Imm = field.Offset;
-        address.Aux = new KernelFieldRead(field, size, mem is MemType.S8 or MemType.S16 or MemType.S32);
-        var source = index is null ? address : ElementAddress(address, index, size);
+        address.Aux = info;
+        var source = index is null ? address : ElementAddress(address, index, size, field.Length);
 
-        var read = Emit(Op.CallHelper, IrShape.Void, StackAddr(slot, 0), Const(IrShape.I32, size), source);
-        read.Aux = "bpf_probe_read_kernel";
-        return Load(StackAddr(slot, 0), mem, shape, 0);
+        var read = Emit(Op.KernelLoad, shape, source);
+        read.Sub = (int)mem;
+        read.Aux = info;
+        return read;
     }
 
     private static int SizeOf(MemType mem) => mem switch { MemType.U8 or MemType.S8 => 1, MemType.U16 or MemType.S16 => 2, MemType.U32 or MemType.S32 => 4, _ => 8 };
 
-    /// <summary>The element of an array: its relocated start plus index times the element size.</summary>
-    private IrInst ElementAddress(IrInst start, IrInst index, int elementSize)
+    /// <summary>The element of an array: its relocated start plus index times the element size. A constant index inside the array is a constant offset, which a direct load can have.</summary>
+    private IrInst ElementAddress(IrInst start, IrInst index, int elementSize, int length)
     {
+        if (index.Op == Op.Const && index.Imm >= 0 && index.Imm < length)
+        {
+            var at = Emit(Op.Binary, IrShape.Ptr, start, Const(IrShape.I64, index.Imm * elementSize));
+            at.Sub = (int)BinOp.Add;
+            return at;
+        }
+
         var wide = Convert(ConvKind.SExt64, IrShape.I64, index);
         var scaled = elementSize == 1 ? wide : Emit(Op.Binary, IrShape.I64, wide, Const(IrShape.I64, elementSize));
         if (elementSize != 1)
@@ -459,6 +486,20 @@ internal sealed partial class FunctionBuilder
         var field64 = Emit(Op.Binary, IrShape.I64, shifted, Relocated(5, 64 - bitSize, IrShape.I64)); // 5: RSHIFT_U64
         field64.Sub = (int)(signed ? BinOp.SShr : BinOp.UShr);
         return shape == IrShape.I64 ? field64 : Convert(ConvKind.ToI32, IrShape.I32, field64);
+    }
+
+    /// <summary>More arguments than any kernel function takes; what bounds a constant index.</summary>
+    private const int MaxArgumentSlots = 32;
+
+    /// <summary>The context slot of the traced function's return value, which follows its arguments.</summary>
+    private int ReturnSlot()
+    {
+        if (_fn.Program is not { Kind: ProgramKind.Fexit } program)
+            throw Unsupported(DiagnosticCodes.DisallowedCall, "'FexitContext.ReturnValue' is read in the [Fexit] program itself: where the value is depends on which function it is on. Pass it on as an argument.");
+
+        return ProgramParameters.Bind(_fn.Method, program, out _)?.ReturnSlot
+            ?? throw Unsupported(DiagnosticCodes.DisallowedCall,
+                $"'FexitContext.ReturnValue' needs the compiler to know '{ProgramParameters.Function(program)}' and that it returns something; declare the arguments and then the return value as parameters instead.");
     }
 
     /// <summary>The value of an argument, which for an intrinsic is never the address of a variable.</summary>
