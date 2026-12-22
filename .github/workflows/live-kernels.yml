@@ -102,12 +102,14 @@ jobs:
       # The compiled programs: each fixture is compiled by the C# compiler, loaded (so the
       # verifier reads it) and run with BPF_PROG_TEST_RUN against clang's object or a C# model.
       # The checked-in oracles are used as they are: CI's own job rebuilds them.
+      # Category=Kernel is every [KernelFact] and [KernelTheory]. BuildIntegrationTests run `dotnet build`,
+      # which the guest (read-only root, no network) cannot.
       - name: Run compiled-program tests on ${{ matrix.kernel }}
         if: always() && matrix.compiler-tests
         run: >-
           TEST_PROJECT=tests/Nbpf.Compiler.Tests
           ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
-          --filter "FullyQualifiedName~Nbpf.Compiler.Tests.Kernel|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests"
+          --filter "(Category=Kernel&FullyQualifiedName!~BuildIntegrationTests)|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests"
 
       # What this kernel lets each program type call, as eng/gen-helper-probes.sh writes it for the
       # local kernels (eng/helper-probes). Not a check: download the artifact and commit the file to add

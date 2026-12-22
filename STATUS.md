@@ -723,7 +723,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   in QEMU (the **Live kernels** workflow), and the verifier rejects the object when the bounds check is
   loosened. They skip off Linux. The loader sends the kernel the compiler's BTF, and every fixture loads with it
   (`KernelObjectBtfTests`); names C# writes that no kernel takes (a local function's) are made identifiers. Run the tests with `TEST_PROJECT=tests/Nbpf.Compiler.Tests eng/test-linux.sh --filter
-  FullyQualifiedName~Nbpf.Compiler.Tests.Kernel`.
+  Category=Kernel`.
 
   The helper table (M7) is generated from the kernel's own headers: `eng/fetch-uapi.sh` downloads `bpf.h` at every
   release from 3.19 to 6.18, and `dotnet run eng/gen-helpers.cs` writes all 211 helpers with their ids, prototypes
