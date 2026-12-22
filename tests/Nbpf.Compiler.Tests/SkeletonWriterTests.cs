@@ -96,6 +96,8 @@ public class SkeletonWriterTests
     [InlineData("uretprobe", "UprobeProgram")]
     [InlineData("fentry/do_unlinkat", "TracingProgram")]
     [InlineData("fexit/do_unlinkat", "TracingProgram")]
+    [InlineData("fentry.s/do_sys_openat2", "TracingProgram")]
+    [InlineData("fexit.s/do_sys_openat2", "TracingProgram")]
     [InlineData("cgroup_skb/egress", "CgroupProgram")]
     [InlineData("cgroup/connect4", "CgroupProgram")]
     [InlineData("socket", null)]       // no wrapper for it: a plain BpfProgram

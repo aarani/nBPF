@@ -16,7 +16,7 @@ internal static class ProgramKinds
         if (Is("tracepoint") || Is("tp")) return "TracepointProgram";
         if (Is("kprobe") || Is("kretprobe")) return "KprobeProgram";
         if (Is("uprobe") || Is("uretprobe")) return "UprobeProgram";
-        if (Is("fentry") || Is("fexit")) return "TracingProgram";
+        if (Is("fentry") || Is("fentry.s") || Is("fexit") || Is("fexit.s")) return "TracingProgram";
         // cgroup_skb/ingress, cgroup/connect4 and the rest: every cgroup hook starts with cgroup.
         if (section.StartsWith("cgroup", StringComparison.Ordinal)) return "CgroupProgram";
         return null;
