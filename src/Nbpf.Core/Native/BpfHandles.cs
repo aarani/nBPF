@@ -10,7 +10,16 @@ public abstract partial class BpfFdHandle : SafeHandle
     public override bool IsInvalid => (int)handle < 0;
 
     /// <summary>The raw fd. Valid only while the handle is alive; do not close it yourself.</summary>
-    public int Fd => (int)handle;
+    /// <exception cref="ObjectDisposedException">The handle is closed, so its number may already be something else's, or it never held an fd.</exception>
+    public int Fd
+    {
+        get
+        {
+            // IsClosed stays false after Dispose while a DangerousAddRef keeps the fd open.
+            ObjectDisposedException.ThrowIf(IsClosed || IsInvalid, this);
+            return (int)handle;
+        }
+    }
 
     internal void SetFd(int fd) => SetHandle(fd);
 
