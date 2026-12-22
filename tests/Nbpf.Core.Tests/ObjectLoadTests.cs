@@ -62,6 +62,47 @@ public class ObjectLoadTests
         Assert.Equal(42ul, counts[1234u]);
     }
 
+    [KernelFeatureFact(MapType = BpfMapType.RingBuf, ProgType = BpfProgType.Tracepoint)]
+    public void Disposing_a_typed_view_leaves_the_objects_map_usable()
+    {
+        using var obj = BpfObject.Load(ObjectFixture.Bytes);
+
+        using (var view = obj.Maps["counts"].AsTyped<uint, ulong>())
+            view.Update(1u, 2ul);
+
+        Assert.Equal(2ul, obj.Maps["counts"].AsTyped<uint, ulong>()[1u]);
+    }
+
+    [LinuxFact]
+    public void Disposing_a_typed_view_does_not_close_the_objects_fd()
+    {
+        // Any fd will do to show who closes it, so no bpf(2) is needed.
+        var file = File.OpenHandle("/dev/null");
+        using var handle = new BpfMapHandle();
+        handle.SetFd((int)file.DangerousGetHandle());
+        file.SetHandleAsInvalid(); // the map handle owns the fd now
+        var spec = new BpfMapSpec(
+            "counts", BpfMapType.Hash, KeySize: 4, ValueSize: 8, MaxEntries: 1,
+            BpfMapCreateFlags.None, InitialValue: null, Freeze: false);
+
+        new BpfObjectMap(spec, handle).AsTyped<uint, ulong>().Dispose();
+
+        Assert.False(handle.IsClosed);
+    }
+
+    [LinuxFact]
+    public void Disposing_an_owning_map_closes_its_fd()
+    {
+        var file = File.OpenHandle("/dev/null");
+        using var handle = new BpfMapHandle();
+        handle.SetFd((int)file.DangerousGetHandle());
+        file.SetHandleAsInvalid();
+
+        new Maps.BpfMap<uint, ulong>(handle, BpfMapType.Hash, maxEntries: 1, ownsHandle: true).Dispose();
+
+        Assert.True(handle.IsClosed);
+    }
+
     [Fact]
     public void Typed_view_rejects_mismatched_sizes()
     {

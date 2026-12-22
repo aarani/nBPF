@@ -71,4 +71,18 @@ public class MapTests
         Assert.True(map.TryGetValue(3u, out var value));
         Assert.Equal(0, value);
     }
+
+    // No syscall: the type is refused first.
+    [Theory]
+    [InlineData(BpfMapType.PerCpuHash)]
+    [InlineData(BpfMapType.PerCpuArray)]
+    [InlineData(BpfMapType.LruPerCpuHash)]
+    [InlineData((BpfMapType)21)] // PERCPU_CGROUP_STORAGE, which the enum does not name
+    [InlineData(BpfMapType.Queue)]
+    [InlineData(BpfMapType.Stack)]
+    public void Create_refuses_a_type_it_cannot_represent(BpfMapType type)
+    {
+        var e = Assert.Throws<ArgumentException>(() => BpfMap<uint, ulong>.Create(type, maxEntries: 1));
+        Assert.Contains(type.ToString(), e.Message);
+    }
 }
