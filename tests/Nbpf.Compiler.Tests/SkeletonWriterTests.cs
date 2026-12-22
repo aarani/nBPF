@@ -10,6 +10,16 @@ namespace Nbpf.Compiler.Tests;
 /// </summary>
 public class SkeletonWriterTests
 {
+    [Fact]
+    public void The_globals_of_a_clang_object_are_read_at_their_symbols_offsets()
+    {
+        var clang = ObjectDescription.Read("SubprogCalls", File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "subprog-calls.bpf.o")));
+
+        var second = clang.Globals.Single(g => g.Name == "second");
+        Assert.Equal((4, 4), (second.Offset, second.Size));
+        Assert.Equal(new byte[] { 2, 0, 0, 0 }, second.Default);
+    }
+
     private static ObjectDescription Describe(string fixture) => ObjectDescription.Read(fixture, ObjectWriterTests.WriteObject(fixture));
 
     private static string Write(string fixture, Func<StructShape, string?>? host = null) => SkeletonWriter.Write(Describe(fixture), "Host", "Programs", host);

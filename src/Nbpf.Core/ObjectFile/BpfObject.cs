@@ -5,6 +5,7 @@ using Nbpf.Btf;
 using Nbpf.Core.Maps;
 using Nbpf.Core.Native;
 using Nbpf.Elf;
+using Nbpf.Shared;
 
 namespace Nbpf.Core.ObjectFile;
 
@@ -30,17 +31,32 @@ public sealed class BpfObject : IDisposable
     /// <summary>Loaded programs keyed by C function name ("handle_exec").</summary>
     public IReadOnlyDictionary<string, BpfProgram> Programs { get; }
 
+    /// <summary>
+    /// The object's BTF as the kernel has it: what its maps, programs and line numbers name their types in. Null when the object has none, or the kernel
+    /// refused it, which <see cref="BtfError"/> then says.
+    /// </summary>
+    public BpfBtfHandle? BtfHandle { get; }
+
+    /// <summary>
+    /// Why the kernel refused the object's BTF, or null. The object is loaded all the same, without it: no line numbers in the verifier's log or in
+    /// <c>bpftool</c>, and no types on its maps.
+    /// </summary>
+    public string? BtfError { get; }
+
     private readonly Dictionary<string, GlobalVariable> _globals;
 
     /// <summary>Where a global variable is: the section it is in, and its place there.</summary>
     private readonly record struct GlobalVariable(BpfObjectMap Section, int Offset, int Size);
 
     private BpfObject(
-        Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, Dictionary<string, GlobalVariable> globals)
+        Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, Dictionary<string, GlobalVariable> globals,
+        BpfBtfHandle? btf, string? btfError)
     {
         Maps = maps;
         Programs = programs;
         _globals = globals;
+        BtfHandle = btf;
+        BtfError = btfError;
     }
 
     /// <summary>
@@ -72,22 +88,32 @@ public sealed class BpfObject : IDisposable
     public static BpfObject Load(byte[] objectFile, BpfLoadOptions? options = null)
     {
         var elf = ElfReader.Read(objectFile);
-        var btf = elf.FindSection(".BTF") is { } btfSection
-            ? BtfReader.Read(btfSection.Data)
+        // What clang leaves out of its BTF is filled in first: the kernel wants it, and it is where the globals are.
+        var rawBtf = elf.FindSection(".BTF") is { } btfSection
+            ? BtfDatasecFixup.Apply(btfSection.Data, elf)
             : null;
+        var btf = rawBtf is null ? null : BtfReader.Read(rawBtf);
+        var extInfo = ReadBtfExt(elf);
 
         // Parsed at most once, and only if CO-RE or an fentry/fexit program needs it.
         var kernelBtf = new Lazy<IBtfTypeGraph>(TracingAttachment.LoadKernelBtf);
 
-        ApplyCoreRelocations(elf, btf, options, kernelBtf);
+        ApplyCoreRelocations(elf, btf, extInfo, options, kernelBtf);
 
+        var features = options?.Features ?? KernelFeatures.Running;
         var maps = new Dictionary<string, BpfObjectMap>();
         var programs = new Dictionary<string, BpfProgram>();
+        BpfBtfHandle? btfHandle = null;
         try
         {
+            string? btfError = null;
+            if (rawBtf is not null)
+                (btfHandle, btfError) = LoadBtf(rawBtf, features);
+            var btfStrings = btfHandle is not null && extInfo is not null ? BtfRecords.StringOffsets(rawBtf!) : null;
+
             var unplaced = new HashSet<string>(options?.Constants?.Keys ?? []);
             foreach (var spec in BpfMapPlanner.Plan(elf, btf))
-                maps.Add(spec.Name, CreateMap(spec.Name == ".rodata" ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true));
+                maps.Add(spec.Name, CreateMap(spec.Name == ".rodata" ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true, btfHandle));
 
             if (unplaced.Count > 0)
                 throw new ArgumentException(
@@ -95,7 +121,6 @@ public sealed class BpfObject : IDisposable
 
             var mapFds = maps.ToDictionary(m => m.Key, m => m.Value.Handle.Fd);
             string license = License(elf);
-            var features = options?.Features ?? KernelFeatures.Running;
             foreach (var linked in BpfLinker.Link(elf, mapFds))
             {
                 // Last step before the kernel sees it: swap helpers this kernel lacks
@@ -113,11 +138,15 @@ public sealed class BpfObject : IDisposable
                     ? TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features)
                     : ((uint)(cgroupHook ?? 0), 0u);
 
+                var programBtf = btfStrings is null
+                    ? default
+                    : ProgramBtfInfo.For(btfHandle!.Fd, linked.Segments, extInfo!, btfStrings);
+
                 BpfProgHandle handle;
                 try
                 {
                     handle = BpfSyscall.LoadProgram(
-                        linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId);
+                        linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId, programBtf);
                 }
                 catch (BpfVerifierException refused)
                 {
@@ -140,6 +169,8 @@ public sealed class BpfObject : IDisposable
                 }
                 programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing, cgroupHook));
             }
+
+            return new BpfObject(maps, programs, GlobalsOf(btf, maps), btfHandle, btfError);
         }
         catch
         {
@@ -149,10 +180,33 @@ public sealed class BpfObject : IDisposable
                 map.Section?.Dispose();
                 map.Handle.Dispose();
             }
+            btfHandle?.Dispose();
             throw;
         }
+    }
 
-        return new BpfObject(maps, programs, GlobalsOf(btf, maps));
+    /// <summary>The object's BTF in the kernel, rewritten for what this kernel lacks; or why it would not have it, in which case the object is loaded without.</summary>
+    private static (BpfBtfHandle? Handle, string? Error) LoadBtf(byte[] btf, IKernelFeatures features)
+    {
+        try
+        {
+            return (BpfSyscall.LoadBtf(BtfSanitizer.Apply(btf, features.HasBtfFeature)), null);
+        }
+        catch (BpfException refused)
+        {
+            return (null, refused.Message);
+        }
+    }
+
+    /// <summary>The parsed <c>.BTF.ext</c>, or null: CO-RE relocations, and which function and source line each instruction is.</summary>
+    private static IBtfExtInfo? ReadBtfExt(IElfObject elf)
+    {
+        if (elf.FindSection(".BTF.ext") is not { } extSection)
+            return null;
+        if (elf.FindSection(".BTF") is not { } btfSection)
+            throw new InvalidDataException(
+                "The object has a .BTF.ext section but no .BTF section to resolve it against.");
+        return BtfExtReader.Read(extSection.Data, btfSection.Data);
     }
 
     /// <summary>The object's global variables, from the datasec of each global-data section: <c>.rodata</c>, <c>.data</c> and <c>.bss</c>.</summary>
@@ -176,20 +230,13 @@ public sealed class BpfObject : IDisposable
     /// only loaded when the object actually carries relocations, so non-CO-RE objects
     /// keep loading on kernels without <c>/sys/kernel/btf/vmlinux</c>.</summary>
     private static void ApplyCoreRelocations(
-        IElfObject elf, IBtfTypeGraph? btf, BpfLoadOptions? options, Lazy<IBtfTypeGraph> kernelBtf)
+        IElfObject elf, IBtfTypeGraph? btf, IBtfExtInfo? extInfo, BpfLoadOptions? options, Lazy<IBtfTypeGraph> kernelBtf)
     {
-        if (elf.FindSection(".BTF.ext") is not { } extSection)
-            return;
-        if (btf is null)
-            throw new InvalidDataException(
-                "The object has a .BTF.ext section but no .BTF section to resolve it against.");
-
-        var extInfo = BtfExtReader.Read(extSection.Data, elf.FindSection(".BTF")!.Data);
-        if (extInfo.CoreRelos.Count == 0)
+        if (extInfo is null || extInfo.CoreRelos.Count == 0)
             return;
 
         var target = options?.TargetBtf ?? kernelBtf.Value;
-        CoreRelocator.Apply(elf, btf, extInfo, target, new CoreReloResolver());
+        CoreRelocator.Apply(elf, btf!, extInfo, target, new CoreReloResolver()); // ReadBtfExt: there is .BTF
     }
 
     /// <summary>The <c>.rodata</c> spec with the host's values written over what the object was compiled with.</summary>
@@ -219,15 +266,16 @@ public sealed class BpfObject : IDisposable
         return spec with { InitialValue = bytes };
     }
 
-    private static BpfObjectMap CreateMap(in BpfMapSpec spec, bool mmap)
+    private static BpfObjectMap CreateMap(in BpfMapSpec spec, bool mmap, BpfBtfHandle? btf)
     {
+        var types = btf is null ? default : new MapBtf(btf.Fd, spec.BtfKeyTypeId, spec.BtfValueTypeId);
         // A writable global-data section is created so that it can be mapped into this process where the kernel allows it (5.5); an older one refuses the flag, and the map is made without.
         BpfMapHandle? handle = null;
         var mmapable = false;
         if (mmap && spec.Name is ".data" or ".bss")
         {
             MemlockLimit.EnsureRaised();
-            var fd = BpfSyscall.TryCreateMap(spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries, (uint)spec.Flags | (uint)BpfMapCreateFlags.Mmapable, KernelName(spec.Name));
+            var fd = BpfSyscall.TryCreateMap(spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries, (uint)spec.Flags | (uint)BpfMapCreateFlags.Mmapable, KernelName(spec.Name), types);
             if (fd >= 0)
             {
                 handle = new BpfMapHandle();
@@ -237,7 +285,7 @@ public sealed class BpfObject : IDisposable
         }
         handle ??= BpfSyscall.CreateMap(
             spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries,
-            (uint)spec.Flags, KernelName(spec.Name));
+            (uint)spec.Flags, KernelName(spec.Name), types);
 
         // Populate before freezing, freeze before any program loads: the verifier
         // reads frozen .rodata at load time and treats it as constant, which is
@@ -281,5 +329,6 @@ public sealed class BpfObject : IDisposable
             map.Section?.Dispose(); // unmaps first: the mapping outlives nothing
             map.Handle.Dispose();
         }
+        BtfHandle?.Dispose();
     }
 }

@@ -16,6 +16,7 @@ internal enum BpfCmd
     ProgDetach = 9,
     ProgTestRun = 10,
     RawTracepointOpen = 17,
+    ObjGetInfoByFd = 15,
     BtfLoad = 18,
     MapFreeze = 22,
     LinkCreate = 28,

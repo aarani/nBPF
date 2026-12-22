@@ -19,6 +19,30 @@ internal unsafe struct MapCreateAttr
     public uint InnerMapFd;
     public uint NumaNode;
     public fixed byte MapName[16];
+    public uint MapIfIndex;
+    public uint BtfFd;           // the BTF the two type ids are in; 0 with no ids
+    public uint BtfKeyTypeId;    // 0 = no type given (a global-data section has none)
+    public uint BtfValueTypeId;
+}
+
+/// <summary>Attr for BPF_BTF_LOAD.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct BtfLoadAttr
+{
+    public ulong Btf;         // user-space pointer to the .BTF blob
+    public ulong BtfLogBuf;   // user-space pointer
+    public uint BtfSize;
+    public uint BtfLogSize;
+    public uint BtfLogLevel;
+}
+
+/// <summary>Attr for BPF_OBJ_GET_INFO_BY_FD.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct ObjInfoByFdAttr
+{
+    public uint BpfFd;
+    public uint InfoLen;
+    public ulong Info;   // user-space pointer to the bpf_*_info
 }
 
 /// <summary>
@@ -114,4 +138,10 @@ internal struct ProgAttachAttr
     public uint AttachBpfFd;  // the program (detach: which one, with BPF_F_ALLOW_MULTI)
     public uint AttachType;
     public uint AttachFlags;  // BPF_F_ALLOW_OVERRIDE / BPF_F_ALLOW_MULTI
+}
+
+/// <summary>The BTF a map is created with: the loaded BTF's fd, and the types of its keys and values in it (0 = none).</summary>
+internal readonly record struct MapBtf(int Fd, uint KeyTypeId, uint ValueTypeId)
+{
+    public bool HasTypes => KeyTypeId != 0 || ValueTypeId != 0;
 }

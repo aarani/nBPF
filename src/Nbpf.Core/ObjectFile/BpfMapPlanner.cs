@@ -14,7 +14,9 @@ internal readonly record struct BpfMapSpec(
     uint MaxEntries,
     BpfMapCreateFlags Flags,
     byte[]? InitialValue,   // written at key 0 before load; null = nothing to write
-    bool Freeze);           // BPF_MAP_FREEZE after populating (only .rodata)
+    bool Freeze,            // BPF_MAP_FREEZE after populating (only .rodata)
+    uint BtfKeyTypeId = 0,  // the types of keys and values in the object's BTF, 0 = none
+    uint BtfValueTypeId = 0);
 
 /// <summary>
 /// Decides which maps an object needs: the BTF-defined user maps from ".maps",
@@ -42,7 +44,8 @@ internal static class BpfMapPlanner
         foreach (var name in new[] { ".rodata", ".data", ".bss" })
         {
             if (elf.FindSection(name) is { Size: > 0 } section)
-                specs.Add(GlobalDataMap(section));
+                // A global-data map has no key type; its one value is the whole section, which the DATASEC describes.
+                specs.Add(GlobalDataMap(section) with { BtfValueTypeId = (uint)(btf?.Find(name, BtfKind.Datasec)?.Id ?? 0) });
         }
 
         return specs;
@@ -57,7 +60,8 @@ internal static class BpfMapPlanner
 
         return new BpfMapSpec(
             def.Name, type, def.KeySize, def.ValueSize, def.MaxEntries,
-            (BpfMapCreateFlags)def.MapFlags, InitialValue: null, Freeze: false);
+            (BpfMapCreateFlags)def.MapFlags, InitialValue: null, Freeze: false,
+            (uint)(def.KeyType?.Id ?? 0), (uint)(def.ValueType?.Id ?? 0));
     }
 
     private static BpfMapSpec GlobalDataMap(IElfSection section)

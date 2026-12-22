@@ -1,5 +1,6 @@
 using Nbpf.Btf;
 using Nbpf.Elf;
+using Nbpf.Shared;
 
 namespace Nbpf.SourceGen;
 
@@ -52,7 +53,8 @@ internal sealed class ObjectDescription
     public static ObjectDescription Read(string name, byte[] objectFile)
     {
         var elf = ElfReader.Read(objectFile);
-        var btf = elf.FindSection(".BTF") is { } btfSection ? BtfReader.Read(btfSection.Data) : null;
+        // Fixed up as the loader does it: clang leaves the offsets of globals to the ELF symbols.
+        var btf = elf.FindSection(".BTF") is { } btfSection ? BtfReader.Read(BtfDatasecFixup.Apply(btfSection.Data, elf)) : null;
 
         // The programs the loader would load: functions of the executable sections that are not .text (which holds the subprograms).
         var programs = new List<ProgramDescription>();

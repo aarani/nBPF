@@ -242,7 +242,7 @@ a parse-and-forget.
 
 Also needed:
 
-- **BTF sanitization** — strip kinds an older kernel rejects before `BPF_BTF_LOAD`.
+- **BTF sanitization** — rewrite kinds an older kernel rejects before `BPF_BTF_LOAD`.
 - **vmlinux BTF loading** from `/sys/kernel/btf/vmlinux`, plus module BTF under
   `/sys/kernel/btf/*`.
 - **A netstandard2.0-compatible slice** — the generator needs this parser and cannot
@@ -254,11 +254,19 @@ outset so the slice never has to be retrofitted. Parsing is two-pass — decode 
 then resolve ids — because BTF ids may point forward. Void is modelled as a null
 reference rather than a type entry, which is why `IBtfPtr.Pointee` and the qualifier
 targets are nullable: `const void *` really does encode as PTR → CONST → void.
-Sanitization and vmlinux/module BTF loading are still outstanding.
+Sanitization and vmlinux BTF loading are in `Nbpf.Core`; module BTF is still outstanding.
 
 ### 4.4 Relocations
 
 Must be applied in dependency order.
+
+**0. BTF.** Before any of it, the object's `.BTF` is completed (`DATASEC` sizes from
+the ELF sections, global offsets from the symbols) and, after CO-RE, loaded into the
+kernel with `BPF_BTF_LOAD`, rewritten for what the kernel lacks (§4.3). A kernel that
+refuses it gets the object without it, and `BpfObject.BtfError` says so. With it, maps
+are created with their key and value type ids, and programs loaded with `.BTF.ext`'s
+`func_info` and `line_info`, whose byte offsets in ELF sections are moved to instruction
+indexes of the linked program.
 
 **1. Maps.** `ld_imm64` with `src_reg == BPF_PSEUDO_MAP_FD (1)` — patch in the real fd.
 `BPF_PSEUDO_MAP_VALUE (2)` is the global-variable case, where the second half of the
@@ -276,7 +284,8 @@ constant from the verifier's point of view.
 
 **3. Subprograms.** `BPF_PSEUDO_CALL` requires appending each referenced subprogram to
 the calling program's instruction stream and rewriting relative offsets. Static
-linking, essentially.
+linking, essentially. A call between static functions of one section has no relocation,
+only the distance, and is followed all the same.
 
 **4. CO-RE.** Driven by `.BTF.ext`'s `core_relo` records. Each relocation is a "spec" —
 an access string like `0:1:2` against a local type — re-resolved against target vmlinux
@@ -333,10 +342,12 @@ EPERM is never read as "unsupported": a probe that can't run says so.
   as libbpf does: an fentry load aimed at BTF id 1, which is never a function. Only a
   kernel that has tracing programs gets far enough to say "attach_btf_id 1 is not a
   function". Their helpers still can't be probed without a real target.
+- **BTF features.** Global functions, `FLOAT`, `DECL_TAG`, `TYPE_TAG` and `ENUM64` are
+  each probed by loading the smallest BTF that uses it; the fallback is the rewrite of
+  §4.3.
 - **Gaps.** `LSM`, `EXT` and `STRUCT_OPS` need the same treatment once built. `bpf_link`, TCX,
-  `kprobe_multi`, BTF kinds and batch ops wait on the attachment and BTF-loading
-  code that would use them; each lands with its consumer, so every probe ships
-  with its fallback or error.
+  `kprobe_multi` and batch ops wait on the code that would use them; each lands with its
+  consumer, so every probe ships with its fallback or error.
 
 ### 4.6 Attachment
 

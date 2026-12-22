@@ -11,7 +11,7 @@ namespace Nbpf.Core.Native;
 internal static unsafe partial class BpfSyscall
 {
     private const int EPERM = 1, E2BIG = 7, EACCES = 13, EFAULT = 14, ENOENT = 2, EEXIST = 17,
-                      EINVAL = 22, EOPNOTSUPP = 95, ENOTSUPP = 524;
+                      EINVAL = 22, ENOSPC = 28, EOPNOTSUPP = 95, ENOTSUPP = 524;
 
     // __NR_bpf differs per architecture; there is no portable constant.
     private static readonly long BpfNr = RuntimeInformation.ProcessArchitecture switch
@@ -44,10 +44,10 @@ internal static unsafe partial class BpfSyscall
 
     internal static BpfMapHandle CreateMap(
         BpfMapType type, uint keySize, uint valueSize, uint maxEntries,
-        uint flags = 0, string? name = null)
+        uint flags = 0, string? name = null, MapBtf btf = default)
     {
         MemlockLimit.EnsureRaised();
-        int result = TryCreateMap(type, keySize, valueSize, maxEntries, flags, name);
+        int result = TryCreateMap(type, keySize, valueSize, maxEntries, flags, name, btf);
         if (result < 0)
         {
             int errno = -result;
@@ -64,9 +64,12 @@ internal static unsafe partial class BpfSyscall
     }
 
     /// <summary>BPF_MAP_CREATE without any error interpretation: the new fd, or the
-    /// negated errno. The feature probes build on this, so it must never probe.</summary>
+    /// negated errno. The feature probes build on this, so it must never probe.
+    /// A map the kernel refuses with <paramref name="btf"/>'s types is asked for again
+    /// without them: ring buffers, queues, stacks and others take none, and which do
+    /// varies by kernel (libbpf does the same).</summary>
     internal static int TryCreateMap(
-        BpfMapType type, uint keySize, uint valueSize, uint maxEntries, uint flags, string? name)
+        BpfMapType type, uint keySize, uint valueSize, uint maxEntries, uint flags, string? name, MapBtf btf = default)
     {
         var attr = new MapCreateAttr
         {
@@ -77,7 +80,77 @@ internal static unsafe partial class BpfSyscall
             MapFlags = flags,
         };
         CopyName(name, attr.MapName);
+        if (btf.HasTypes)
+        {
+            attr.BtfFd = (uint)btf.Fd;
+            attr.BtfKeyTypeId = btf.KeyTypeId;
+            attr.BtfValueTypeId = btf.ValueTypeId;
+            int typed = Invoke(BpfCmd.MapCreate, ref attr);
+            if (typed >= 0)
+                return typed;
+            attr.BtfFd = attr.BtfKeyTypeId = attr.BtfValueTypeId = 0;
+        }
         return Invoke(BpfCmd.MapCreate, ref attr);
+    }
+
+    /// <summary>BPF_BTF_LOAD: the kernel's copy of an object's types, which maps and programs name theirs in.</summary>
+    /// <exception cref="BpfException">The kernel refused it; the message ends with what its log said.</exception>
+    internal static BpfBtfHandle LoadBtf(ReadOnlySpan<byte> btf)
+    {
+        MemlockLimit.EnsureRaised();
+        int result = TryLoadBtf(btf, out _, withLog: false);
+        if (result < 0)
+        {
+            int errno = -result;
+            if (errno == EPERM)
+                throw TranslateError(errno, "BPF_BTF_LOAD");
+            // Again with the log, to say why. The errno stays the first one: a log that overflows changes it.
+            result = TryLoadBtf(btf, out string log, withLog: true);
+            if (result < 0)
+            {
+                var tail = string.Join(" | ", log.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(4));
+                throw new BpfException(
+                    $"BPF_BTF_LOAD failed with errno {errno}." + (tail.Length > 0 ? $" Kernel log ends: {(tail.Length > 600 ? tail[^600..] : tail)}" : ""),
+                    errno);
+            }
+        }
+
+        var handle = new BpfBtfHandle();
+        handle.SetFd(result);
+        return handle;
+    }
+
+    /// <summary>BPF_BTF_LOAD without any error interpretation: the new fd, or the negated errno. The feature probes build on this.</summary>
+    internal static int TryLoadBtf(ReadOnlySpan<byte> btf, out string log, bool withLog)
+    {
+        var logBuf = withLog ? new byte[1024 * 1024] : [];
+        fixed (byte* btfPtr = btf)
+        fixed (byte* logPtr = logBuf)
+        {
+            var attr = new BtfLoadAttr { Btf = (ulong)btfPtr, BtfSize = (uint)btf.Length };
+            if (withLog)
+            {
+                attr.BtfLogLevel = 1;
+                attr.BtfLogSize = (uint)logBuf.Length;
+                attr.BtfLogBuf = (ulong)logPtr;
+            }
+
+            int result = Invoke(BpfCmd.BtfLoad, ref attr);
+            int nul = Array.IndexOf<byte>(logBuf, 0);
+            log = Encoding.ASCII.GetString(logBuf, 0, nul < 0 ? logBuf.Length : nul);
+            return result;
+        }
+    }
+
+    /// <summary>BPF_OBJ_GET_INFO_BY_FD: fills <paramref name="info"/> with what the kernel says of a map, program or BTF, as far as it is long.</summary>
+    internal static void GetInfo(BpfFdHandle handle, Span<byte> info)
+    {
+        fixed (byte* infoPtr = info)
+        {
+            var attr = new ObjInfoByFdAttr { BpfFd = (uint)handle.Fd, InfoLen = (uint)info.Length, Info = (ulong)infoPtr };
+            int result = Invoke(BpfCmd.ObjGetInfoByFd, ref attr);
+            if (result < 0) throw TranslateError(-result, "BPF_OBJ_GET_INFO_BY_FD");
+        }
     }
 
     internal static bool LookupElem(BpfMapHandle map, void* key, void* value)
@@ -154,14 +227,18 @@ internal static unsafe partial class BpfSyscall
     /// programs need (zero for every other type).</summary>
     internal static BpfProgHandle LoadProgram(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null,
-        uint expectedAttachType = 0, uint attachBtfId = 0)
+        uint expectedAttachType = 0, uint attachBtfId = 0, ProgramBtfInfo btf = default)
     {
         MemlockLimit.EnsureRaised();
-        int result = TryLoadProgram(type, insns, license, name, out _, withLog: false, expectedAttachType, attachBtfId);
+        int result = TryLoadProgram(type, insns, license, name, out _, withLog: false, expectedAttachType, attachBtfId, btf: btf);
         if (result < 0 && -result is EACCES or EINVAL or EFAULT)
         {
             // Retry with the verifier log enabled so the exception can carry it.
-            result = TryLoadProgram(type, insns, license, name, out string log, withLog: true, expectedAttachType, attachBtfId);
+            result = TryLoadProgram(type, insns, license, name, out string log, withLog: true, expectedAttachType, attachBtfId, btf: btf);
+            // Before 6.4 a log that does not fit is cut off at its end, where the reason is, and line info makes logs long: ask for a bigger one.
+            if (result == -ENOSPC)
+                result = TryLoadProgram(type, insns, license, name, out log, withLog: true, expectedAttachType, attachBtfId,
+                                        logBytes: 16 * 1024 * 1024, btf: btf);
             if (result < 0 && log.Length > 0)
             {
                 // A helper this kernel lacks (or doesn't offer this program type) is a
@@ -190,7 +267,7 @@ internal static unsafe partial class BpfSyscall
         {
             // The log says whether the program is long or too much work to verify.
             // A verifier that gave up has walked a lot: ask for a log big enough to hold a good part of it.
-            TryLoadProgram(type, insns, license, name, out string tooBigLog, withLog: true, expectedAttachType, attachBtfId, logBytes: 8 * 1024 * 1024);
+            TryLoadProgram(type, insns, license, name, out string tooBigLog, withLog: true, expectedAttachType, attachBtfId, logBytes: 8 * 1024 * 1024, btf: btf);
             throw new BpfProgramTooLargeException(insns.Length, errno, tooBigLog);
         }
         // An unknown program type is rejected with EINVAL before the verifier runs,
@@ -205,7 +282,8 @@ internal static unsafe partial class BpfSyscall
     /// (empty otherwise). The feature probes build on this, so it must never probe.</summary>
     internal static int TryLoadProgram(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license, string? name,
-        out string log, bool withLog, uint expectedAttachType = 0, uint attachBtfId = 0, int logBytes = 256 * 1024)
+        out string log, bool withLog, uint expectedAttachType = 0, uint attachBtfId = 0, int logBytes = 256 * 1024,
+        ProgramBtfInfo btf = default)
     {
         Span<byte> licenseBytes = stackalloc byte[license.Length + 1];
         Encoding.ASCII.GetBytes(license, licenseBytes);
@@ -215,6 +293,8 @@ internal static unsafe partial class BpfSyscall
         fixed (BpfInsn* insnPtr = insns)
         fixed (byte* licensePtr = licenseBytes)
         fixed (byte* logPtr = logBuf)
+        fixed (byte* funcInfoPtr = btf.FuncInfo)
+        fixed (byte* lineInfoPtr = btf.LineInfo)
         {
             var attr = new ProgLoadAttr
             {
@@ -226,6 +306,16 @@ internal static unsafe partial class BpfSyscall
                 AttachBtfId = attachBtfId,
             };
             CopyName(name, attr.ProgName);
+            if (btf.FuncInfoCount > 0 || btf.LineInfoCount > 0)
+            {
+                attr.ProgBtfFd = (uint)btf.BtfFd;
+                attr.FuncInfoRecSize = ProgramBtfInfo.FuncInfoSize;
+                attr.FuncInfo = (ulong)funcInfoPtr;
+                attr.FuncInfoCnt = (uint)btf.FuncInfoCount;
+                attr.LineInfoRecSize = ProgramBtfInfo.LineInfoSize;
+                attr.LineInfo = (ulong)lineInfoPtr;
+                attr.LineInfoCnt = (uint)btf.LineInfoCount;
+            }
             if (withLog)
             {
                 attr.LogLevel = 1;

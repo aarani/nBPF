@@ -45,6 +45,20 @@ internal sealed class BtfBuilder
         return offset;
     }
 
+    /// <summary>
+    /// A name as the kernel takes one for a type, member, function or parameter: a C identifier (dots allowed), short enough for the oldest kernel. C# writes others
+    /// (<c>&lt;Entry&gt;g__Twice|0_0</c> for a local function, <c>&lt;Value&gt;k__BackingField</c>), and one of them has the kernel refuse the whole BTF.
+    /// </summary>
+    internal static string Identifier(string name)
+    {
+        const int longest = 127; // KSYM_NAME_LEN - 1, before 6.1
+        var chars = name.Length > longest ? name.ToCharArray(0, longest) : name.ToCharArray();
+        for (var i = 0; i < chars.Length; i++)
+            if (!(char.IsAsciiLetter(chars[i]) || chars[i] is '_' or '.' || (i > 0 && char.IsAsciiDigit(chars[i]))))
+                chars[i] = '_';
+        return new string(chars);
+    }
+
     private int Add(uint name, int kind, int vlen, uint sizeOrType, bool kindFlag = false, params uint[] tail)
     {
         _types.Add(name);
@@ -98,7 +112,7 @@ internal sealed class BtfBuilder
     {
         if (_enums.TryGetValue((name, bytes), out var known))
             return known;
-        return _enums[(name, bytes)] = Add(String(name), KindEnum, 1, (uint)bytes, tail: [String(name + "_none"), 0u]);
+        return _enums[(name, bytes)] = Add(String(Identifier(name)), KindEnum, 1, (uint)bytes, tail: [String(Identifier(name + "_none")), 0u]);
     }
 
     /// <summary>A struct. Members must be listed in order of offset.</summary>
@@ -109,12 +123,12 @@ internal sealed class BtfBuilder
         var tail = new List<uint>();
         foreach (var member in members)
         {
-            tail.Add(String(member.Name));
+            tail.Add(String(Identifier(member.Name)));
             tail.Add((uint)member.Type);
             tail.Add(kindFlag ? ((uint)member.BitfieldSize << 24) | (uint)member.BitOffset : (uint)member.BitOffset);
         }
 
-        return Add(name.Length == 0 ? 0 : String(name), KindStruct, members.Count, (uint)sizeBytes, kindFlag, tail: [.. tail]);
+        return Add(name.Length == 0 ? 0 : String(Identifier(name)), KindStruct, members.Count, (uint)sizeBytes, kindFlag, tail: [.. tail]);
     }
 
     /// <summary>A function prototype: a return type and named parameters.</summary>
@@ -123,7 +137,7 @@ internal sealed class BtfBuilder
         var tail = new List<uint>();
         foreach (var (name, type) in parameters)
         {
-            tail.Add(String(name));
+            tail.Add(String(Identifier(name)));
             tail.Add((uint)type);
         }
 
@@ -132,7 +146,7 @@ internal sealed class BtfBuilder
 
     /// <summary>A function of a prototype. A global one (a program, an entry point) is linkage 1; a static one 0.</summary>
     internal int Func(string name, int proto, bool global) =>
-        Add(String(name), KindFunc, global ? 1 : 0, (uint)proto);
+        Add(String(Identifier(name)), KindFunc, global ? 1 : 0, (uint)proto);
 
     /// <summary>A variable of a type, with global (1) or static (0) linkage.</summary>
     internal int Var(string name, int type, bool global) =>

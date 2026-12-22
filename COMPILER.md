@@ -599,6 +599,8 @@ the real shape of the verifier problems is known.
   record wherever the C# line changes, with the file, the line's text read from the source file (or
   "&lt;source not available&gt;"), and `line << 10 | column`; the first record is at the function's first
   instruction, as the kernel insists. No CO-RE records (M10).
+  Since [#42](https://github.com/aarani/nBPF/issues/42), type, member, function and parameter names are made C identifiers
+  (C# writes `<Entry>g__Twice|0_0` for a local function), which the kernel requires.
 - **A bug the tests found.** `.BTF.ext` names its strings in `.BTF`'s string table, and they were added after
   `.BTF` had been written out, so every offset ran off the end. `.BTF.ext` is now built first.
 - **How it is checked.** The object is read back by `Nbpf.Elf`, `Nbpf.Btf` and `BtfExtReader`, and then goes
@@ -617,8 +619,8 @@ the real shape of the verifier problems is known.
     locals in the symbol table, a different map-definition member order.
 - **Not claimed.** No kernel and no libbpf has read these files: `bpftool` and `pahole` are not installed
   here, so the BTF is checked only against this repository's strict reader. The kernel's BTF validator
-  and verifier read the programs in M6, but the loader does not pass BTF to the kernel yet, so the kernel
-  has still not validated our BTF; that matters from M12.
+  and verifier read the programs in M6. The loader passed no BTF to the kernel then; it does since
+  [#42](https://github.com/aarani/nBPF/issues/42), and every fixture loads with its BTF.
 
 ### What M6 settled
 
@@ -652,8 +654,8 @@ the real shape of the verifier problems is known.
 - **Not claimed.** The 5.15.227 tarball's sha256 was read from the cdn.kernel.org mirror without checking the
   PGP signature of `sha256sums.asc`; the build verified the download against it, which is the check that
   ran. The 5.15 run is of the QEMU x86_64 kernel and the 6.8 run of an arm64 one, so the two differ in
-  architecture as well as version. CI's clang oracle step has still not run. Programs are loaded without BTF, so the kernel has not
-  read our BTF or `.BTF.ext`. Only `PROG_TEST_RUN` is used: nothing is attached to an interface. At M6 only XDP
+  architecture as well as version. CI's clang oracle step has still not run. Programs were loaded without BTF, so the kernel had not
+  read our BTF or `.BTF.ext` (it does since [#42](https://github.com/aarani/nBPF/issues/42)). Only `PROG_TEST_RUN` is used: nothing is attached to an interface. At M6 only XDP
   programs existed in the surface, so no other program type was covered (TC, tracepoints and kprobes came later).
 
 ### What M7 settled
@@ -791,7 +793,7 @@ the real shape of the verifier problems is known.
   ring buffer, and a way for the host to set the constants.
 - **Typed ring buffer and shared types** (after M13). `RingBuffer<TEvent>` is the same map with the event type in the field's type: its members take no type argument (`Output(in e)`, `Reserve()`, `Submit`, `Discard`), the
   intrinsics normalize to the untyped ones with the size from the buffer's type argument, and the result is the same instructions and the same map (a test compiles `Events` and `TypedEvents`, which differ only in the field's type, and
-  compares them; changing the size computation fails it). The map's `Value` records the event type in the compiler, and the object says it too, by a decl tag: a ring buffer's BTF definition has only `type` and `max_entries`, and a `value` member would make libbpf create the map with a value size the kernel refuses, so the event struct itself is tagged (`BTF_KIND_DECL_TAG`, text `nbpf:ringbuf:<map name>`, `component_idx` -1) and a host skeleton reads it to type the buffer. libbpf and bpftool read the tag and load the object (checked with bpftool 6.8); the loader sends no BTF to the kernel, so one before 5.16 never sees it. Layouts of types in other assemblies were already followed when the
+  compares them; changing the size computation fails it). The map's `Value` records the event type in the compiler, and the object says it too, by a decl tag: a ring buffer's BTF definition has only `type` and `max_entries`, and a `value` member would make libbpf create the map with a value size the kernel refuses, so the event struct itself is tagged (`BTF_KIND_DECL_TAG`, text `nbpf:ringbuf:<map name>`, `component_idx` -1) and a host skeleton reads it to type the buffer. libbpf and bpftool read the tag and load the object (checked with bpftool 6.8); for a kernel before 5.16 the loader rewrites it, as libbpf does. Layouts of types in other assemblies were already followed when the
   assembly sits beside the program's (a project reference); a package's assemblies do not, in a library, so `Nbpf.Compiler.targets` now passes every reference that is not the framework's to the compiler (it passed `Nbpf.*` only), and a
   changed shared assembly is an input of the target. **Struct keys of hash maps** were refused (`Lookup(TKey key)` by value hits NBPF2011) while the trie took `in TKey`; the hash, per-CPU hash and LRU maps now take `in TKey` for `Lookup`, `Update` and `Delete`. Nothing in the compiler changed: the backend already treated a key that arrives as an address (a pointer-shaped operand) as the helper's argument, and a scalar `Lookup(0)` becomes a temporary whose address is taken, so scalar keys take the same route (the compiled-versus-clang oracle comparisons all still agree). The array maps keep a by-value key, which is always a `uint`.
 - **Ring buffer.** `RingBuffer` is a map type (`[MaxEntries(1 << 16)] static RingBuffer events;`, BPF type 27, no key or
@@ -829,7 +831,7 @@ the real shape of the verifier problems is known.
 
 - **The log, and what the compiler already wrote.** When a program is refused, the verifier's log names an instruction
   of the *linked* program (`6: (79) r0 = *(u64 *)(r0 +0)` then the reason). The object already carries `.BTF.ext` line
-  info (M5), so no BTF has to go to the kernel: the compiler maps the instruction itself. The loader says how the
+  info (M5), so the compiler maps the instruction itself, whatever the kernel was sent. The loader says how the
   program was put together (`BpfInsnSegment`: the program's own run, then each callee, with where each came from in
   the object), the line info says which source line each instruction of a section is, and the two together give the
   line. A test checks every instruction of six linked fixtures, subprogram callees included, against the line the

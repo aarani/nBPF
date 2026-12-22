@@ -27,5 +27,8 @@ public sealed class BpfMapHandle : BpfFdHandle { }
 public sealed class BpfProgHandle : BpfFdHandle { }
 public sealed class BpfLinkHandle : BpfFdHandle { }
 
+/// <summary>BTF loaded into the kernel (BPF_BTF_LOAD): what maps, programs and, later, kfunc calls name types in.</summary>
+public sealed class BpfBtfHandle : BpfFdHandle { }
+
 /// <summary>An open cgroup directory, the target BPF_PROG_ATTACH and cgroup links name.</summary>
 internal sealed class CgroupDirHandle : BpfFdHandle { }
