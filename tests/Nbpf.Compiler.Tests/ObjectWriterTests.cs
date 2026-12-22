@@ -440,6 +440,23 @@ public class ObjectWriterShapeTests
         Assert.NotNull(graph.Find(".bss", BtfKind.Datasec));
     }
 
+    [Fact]
+    public void A_type_that_leads_back_to_itself_through_pointers_is_one_BTF_type()
+    {
+        var elf = ElfReader.Read(ObjectWriterTests.WriteObject("LinkedNodes"));
+        var graph = BtfReader.Read(elf.FindSection(".BTF")!.Data);
+
+        IBtfType? Pointee(IBtfType type) => ((IBtfPtr)type).Pointee;
+        IBtfStruct Struct(string name) => (IBtfStruct)graph.Find(name, BtfKind.Struct)!;
+
+        var node = Struct("ListNode");
+        Assert.Same(node, Pointee(node.Members[0].Type));
+
+        var (parent, child) = (Struct("Parent"), Struct("Child"));
+        Assert.Same(child, Pointee(parent.Members.Single().Type));
+        Assert.Same(parent, Pointee(child.Members.Single().Type));
+    }
+
     // ------------------------------------------------------------ several programs, and calls
 
     [Fact]
