@@ -316,7 +316,7 @@ public static class ObjectModelReader
         if (cctor?.Body is not { } body)
             return values;
 
-        long? pending = null;
+        object? pending = null; // the constant on the stack: an int or a long, as in IL
         foreach (var instruction in body.Instructions)
         {
             var op = instruction.OpCode;
@@ -328,13 +328,11 @@ public static class ObjectModelReader
                 pending = ImplicitConstant(op);
             else if (instruction.Operand is long l && op == OpCodes.Ldc_I8)
                 pending = l;
-            else if (op == OpCodes.Conv_I8 || op == OpCodes.Conv_U8 || op == OpCodes.Conv_I4 || op == OpCodes.Conv_U4)
-            {
-                // A constant widened or narrowed by the C# compiler: the value is already right.
-            }
+            else if (pending is not null && Converted(op, pending) is { } converted)
+                pending = converted;
             else if (op == OpCodes.Stsfld && instruction.Operand is FieldRef field && pending is { } value)
             {
-                values[field.Name] = value;
+                values[field.Name] = value is int narrow ? narrow : (long)value;
                 pending = null;
             }
             else
@@ -349,9 +347,21 @@ public static class ObjectModelReader
         return values;
     }
 
-    private static long ImplicitConstant(OpCode op) => op.Name switch
+    /// <summary>What a conversion makes of an int or long constant, or null when the instruction is not one that is read.</summary>
+    private static object? Converted(OpCode op, object value)
+    {
+        if (op == OpCodes.Conv_I8)
+            return value is int i ? (long)i : value;
+        if (op == OpCodes.Conv_U8)
+            return value is int u ? (long)(uint)u : value; // zero-extends
+        if (op == OpCodes.Conv_I4 || op == OpCodes.Conv_U4)
+            return value is long l ? unchecked((int)l) : value;
+        return null;
+    }
+
+    private static int ImplicitConstant(OpCode op) => op.Name switch
     {
         "ldc.i4.m1" => -1,
-        var name => long.Parse(name![7..], System.Globalization.CultureInfo.InvariantCulture),
+        var name => int.Parse(name![7..], System.Globalization.CultureInfo.InvariantCulture),
     };
 }
