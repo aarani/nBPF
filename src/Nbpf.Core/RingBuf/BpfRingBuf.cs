@@ -124,6 +124,12 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
     /// thread); the enumeration ends when the token is cancelled or the
     /// enumerator is disposed.
     /// </summary>
+    /// <remarks>
+    /// A record is taken from the ring only when the caller asks for the next one, so
+    /// stopping early leaves the rest in the ring, and a slow caller fills the ring
+    /// (the producer's reserve fails) rather than the heap. Each record is a round
+    /// trip between two threads; use <see cref="Consume"/> for throughput.
+    /// </remarks>
     public async IAsyncEnumerable<TEvent> ReadAllAsync([EnumeratorCancellation] CancellationToken ct = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -131,11 +137,22 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
             new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var demand = new AutoResetEvent(initialState: true); // set when the caller wants a record
         var thread = new Thread(() =>
         {
             try
             {
-                Consume((scoped ref readonly TEvent e) => channel.Writer.TryWrite(e), linked.Token);
+                WaitHandle[] wake = [demand, linked.Token.WaitHandle];
+                while (WaitHandle.WaitAny(wake) == 0)
+                {
+                    // One record per Consume: cancelling in the handler stops Drain after it.
+                    using var one = CancellationTokenSource.CreateLinkedTokenSource(linked.Token);
+                    Consume((scoped ref readonly TEvent e) =>
+                    {
+                        channel.Writer.TryWrite(e);
+                        one.Cancel();
+                    }, one.Token);
+                }
                 channel.Writer.TryComplete();
             }
             catch (Exception ex)
@@ -151,7 +168,10 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
             while (await channel.Reader.WaitToReadAsync(CancellationToken.None).ConfigureAwait(false))
             {
                 while (channel.Reader.TryRead(out var e))
+                {
                     yield return e;
+                    demand.Set();
+                }
             }
         }
         finally

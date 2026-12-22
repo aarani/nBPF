@@ -542,7 +542,7 @@ then `epoll` on the map fd.
 Expose two APIs over the same machinery:
 
 ```csharp
-// Ergonomic: copies out, allocation-free per item, cancellable
+// Ergonomic: copies out, takes a record only when the caller asks for it, cancellable
 IAsyncEnumerable<TEvent> ReadAllAsync(CancellationToken ct);
 
 // Zero-copy: ref points directly into mapped memory

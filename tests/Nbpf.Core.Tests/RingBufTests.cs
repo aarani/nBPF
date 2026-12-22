@@ -14,10 +14,10 @@ public class RingBufTests
     /// Hand-assembles the Phase 0 producer:
     ///   *(u64*)(fp - 8) = value
     ///   r1 = ringbuf; r2 = fp - 8; r3 = 8; r4 = 0
-    ///   call bpf_ringbuf_output(ringbuf, &value, 8, 0)
+    ///   call bpf_ringbuf_output(ringbuf, &value, size, 0)
     ///   r0 = 0; exit
     /// </summary>
-    private static BpfProgram BuildEmitter(BpfRingBuf<ulong> rb, int value)
+    private static BpfProgram BuildEmitter(BpfRingBuf<ulong> rb, int value, int size = 8)
     {
         var (lo, hi) = Asm.LoadMapFd(Reg.R1, rb.Handle.Fd);
         ReadOnlySpan<BpfInsn> insns =
@@ -26,7 +26,7 @@ public class RingBufTests
             lo, hi,
             Asm.MovReg(Reg.R2, Reg.R10),
             Asm.AddImm(Reg.R2, -8),
-            Asm.MovImm(Reg.R3, 8),
+            Asm.MovImm(Reg.R3, size),
             Asm.MovImm(Reg.R4, 0),
             Asm.CallHelper(Asm.HelperRingbufOutput),
             Asm.MovImm(Reg.R0, 0),
@@ -76,6 +76,60 @@ public class RingBufTests
         }
 
         Assert.Equal([7UL, 7UL, 7UL], events);
+    }
+
+    private static void Emit(BpfRingBuf<ulong> rb, int value, int size = 8)
+    {
+        using var prog = BuildEmitter(rb, value, size);
+        prog.TestRun(new byte[64]);
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.RingBuf)]
+    public async Task ReadAllAsync_leaves_undelivered_records_in_the_ring()
+    {
+        using var rb = BpfRingBuf<ulong>.Create(RingSize);
+        for (int i = 0; i < 10; i++)
+            Emit(rb, i);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        var first = new List<ulong>();
+        await foreach (var e in rb.ReadAllAsync(cts.Token))
+        {
+            first.Add(e);
+            await Task.Delay(50); // time for a consumer that reads ahead to do so
+            if (first.Count == 3) break;
+        }
+
+        var rest = new List<ulong>();
+        await foreach (var e in rb.ReadAllAsync(cts.Token))
+        {
+            rest.Add(e);
+            if (rest.Count == 7) break;
+        }
+
+        Assert.Equal([0UL, 1, 2], first);
+        Assert.Equal([3UL, 4, 5, 6, 7, 8, 9], rest);
+
+        using var idle = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        rb.Consume((scoped ref readonly ulong e) => Assert.Fail($"delivered twice: {e}"), idle.Token);
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.RingBuf)]
+    public async Task ReadAllAsync_throws_on_a_record_of_the_wrong_size()
+    {
+        using var rb = BpfRingBuf<ulong>.Create(RingSize);
+        Emit(rb, 1);
+        Emit(rb, 2, size: 4);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        var events = new List<ulong>();
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await foreach (var e in rb.ReadAllAsync(cts.Token))
+                events.Add(e);
+        });
+
+        Assert.Equal([1UL], events);
     }
 
     [KernelFeatureFact(MapType = BpfMapType.RingBuf)]
