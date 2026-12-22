@@ -199,6 +199,7 @@ public class KernelHelperTests
         Assert.Equal("(struct ", Encoding.ASCII.GetString(BitConverter.GetBytes(seen[11u])));
         Assert.Equal(6ul, seen[6u]); // "40-2-" and the NUL: a null %s is the empty string
         Assert.Equal(12ul, seen[7u]);
+        Assert.Equal(8ul, seen[8u]); // "helpers" and the NUL
         Assert.Equal(1ul, seen[9u]);
     }
 }

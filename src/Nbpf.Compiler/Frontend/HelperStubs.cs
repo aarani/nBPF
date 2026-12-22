@@ -78,12 +78,15 @@ internal sealed partial class FunctionBuilder
             ? value
             : throw Unsupported(DiagnosticCodes.DisallowedCall, $"'{method.Name}' takes a string literal: the kernel reads the text from the program's read-only data.");
 
-    /// <summary>The arguments of a format string as an array of 8-byte values on the stack; a null pointer when there are none.</summary>
+    /// <summary>
+    /// The arguments of a format string as an array of 8-byte values on the stack. With none it is null, given as the number 0: the same register, and not a pointer
+    /// the program would be asked to check for null.
+    /// </summary>
     private IrInst Listed(IrInst[] values, out int bytes)
     {
         bytes = values.Length * 8;
         if (values.Length == 0)
-            return Const(IrShape.Ptr, 0);
+            return Const(IrShape.I64, 0);
 
         var slot = NewSlot("format arguments", bytes, 8, false, null);
         for (var i = 0; i < values.Length; i++)

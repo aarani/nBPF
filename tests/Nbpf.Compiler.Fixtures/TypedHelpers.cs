@@ -83,6 +83,7 @@ public static partial class TypedHelpers
         PathBytes text = default;
         Store(6, (ulong)Bpf.Snprintf(ref text, "%d-%d-%s", 40, 2, (long)0));
         Store(7, (ulong)Bpf.Snprintf(ref text, "%d.%d.%d.%d.%d.%d", 1, 2, 3, 4, 5, 6));
+        Store(8, (ulong)Bpf.Snprintf(ref text, "helpers")); // a format with no values
         Store(9, Bpf.TracePrintk("nbpf helpers %d %d %d\n", 1, 2, 3) > 0 ? 1UL : 0);
         return 0;
     }
