@@ -1,15 +1,18 @@
 using Nbpf.Core;
 using Nbpf.Core.Native;
 using Xunit;
+using Xunit.Abstractions;
+using Xunit.Sdk;
 
 namespace Nbpf.Compiler.Tests;
 
 /// <summary>
 /// A fact that needs a Linux kernel to load programs into: skipped (not failed) on other systems, without
 /// BPF privileges, or when the kernel lacks the program type. Run these with eng/test-linux.sh, which
-/// takes the test project from TEST_PROJECT.
+/// takes the test project from TEST_PROJECT. It carries the trait Category=Kernel, which is how CI selects these tests.
 /// </summary>
-public sealed class KernelFactAttribute : FactAttribute
+[TraitDiscoverer(KernelTraitDiscoverer.TypeName, KernelTraitDiscoverer.AssemblyName)]
+public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
 {
     public BpfProgType ProgType { get; set; } = BpfProgType.Xdp;
 
@@ -36,7 +39,8 @@ public sealed class KernelFactAttribute : FactAttribute
 }
 
 /// <summary>The <see cref="TheoryAttribute"/> form of <see cref="KernelFactAttribute"/>.</summary>
-public sealed class KernelTheoryAttribute : TheoryAttribute
+[TraitDiscoverer(KernelTraitDiscoverer.TypeName, KernelTraitDiscoverer.AssemblyName)]
+public sealed class KernelTheoryAttribute : TheoryAttribute, ITraitAttribute
 {
     public BpfProgType ProgType { get; set; } = BpfProgType.Xdp;
 
@@ -45,6 +49,14 @@ public sealed class KernelTheoryAttribute : TheoryAttribute
         get => base.Skip ?? KernelRequirement.SkipReason(ProgType);
         set => base.Skip = value;
     }
+}
+
+public sealed class KernelTraitDiscoverer : ITraitDiscoverer
+{
+    internal const string AssemblyName = "Nbpf.Compiler.Tests";
+    internal const string TypeName = AssemblyName + "." + nameof(KernelTraitDiscoverer);
+
+    public IEnumerable<KeyValuePair<string, string>> GetTraits(IAttributeInfo traitAttribute) => [new("Category", "Kernel")];
 }
 
 internal static class KernelRequirement
