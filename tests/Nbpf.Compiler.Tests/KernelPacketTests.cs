@@ -126,6 +126,25 @@ public class KernelPacketTests
         Assert.Equal((0x20010DB8u, 0x11223344u, (byte)IpProto.Udp, (byte)6), (ipv6.Saddr.In6U.U6Addr32[0].Value, ipv6.Saddr.In6U.U6Addr32[3].Value, ipv6.Nexthdr, ipv6.Version));
     }
 
+    [KernelTheory]
+    [InlineData("OverAnAssignedLocal")]
+    [InlineData("IntoANewLocal")]
+    [InlineData("IntoAStruct")]
+    [InlineData("IntoAField")]
+    [InlineData("IntoAMapValue")]
+    public void A_failed_read_leaves_default_as_on_the_host(string program)
+    {
+        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("FailedReads"));
+        var frame = new byte[14];
+
+        // The host runs the same C#, except where it takes a map.
+        var method = typeof(FailedReads).GetMethod(program)!;
+        var expected = program == "IntoAMapValue" ? XdpAction.Drop : method.CreateDelegate<Func<XdpContext, XdpAction>>()(new XdpContext(frame));
+
+        Assert.Equal(XdpAction.Drop, expected);
+        Assert.Equal((uint)expected, obj.Programs[program].TestRun(frame));
+    }
+
     // ------------------------------------------------------------ the bounds analysis and the verifier
 
     /// <summary>Compiles some of the programs of the negative fixture <c>PacketBounds</c>, with or without the check.</summary>

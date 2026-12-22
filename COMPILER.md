@@ -551,7 +551,8 @@ the real shape of the verifier problems is known.
   goto fail`, then the copy in aligned 8/4/2/1-byte chunks. A variable offset is first checked
   `<= 0xFFFF` (unsigned, so a negative one fails), because the verifier rejects packet arithmetic with an
   unbounded register. A read whose result only feeds the next branch jumps straight to the branch's
-  targets. The 6.8.12 and 5.15.227 verifiers accept the variable-offset sequence as written (M6).
+  targets. A failed `TryRead` zeroes its destination on the way to `fail`, as `value = default` does on
+  the host. The 6.8.12 and 5.15.227 verifiers accept the variable-offset sequence as written (M6).
 - **Patterns the selector applies** (selection, not optimization): compare feeding a branch becomes one
   jump; packet check feeding a branch becomes direct jumps; constant conversions and returns become
   immediates; constants and stack addresses fold into immediates and `r10 + offset`; self-moves and jumps
