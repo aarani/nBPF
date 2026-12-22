@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 using Nbpf.Core.Insns;
@@ -151,6 +152,14 @@ internal static unsafe partial class BpfSyscall
             int result = Invoke(BpfCmd.ObjGetInfoByFd, ref attr);
             if (result < 0) throw TranslateError(-result, "BPF_OBJ_GET_INFO_BY_FD");
         }
+    }
+
+    /// <summary>The id the kernel gave a loaded program (struct bpf_prog_info's second field).</summary>
+    internal static uint GetProgramId(BpfProgHandle program)
+    {
+        Span<byte> info = stackalloc byte[2 * sizeof(uint)];
+        GetInfo(program, info);
+        return BinaryPrimitives.ReadUInt32LittleEndian(info[sizeof(uint)..]);
     }
 
     internal static bool LookupElem(BpfMapHandle map, void* key, void* value)

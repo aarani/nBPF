@@ -297,9 +297,9 @@ hook 5.4 has), tc and fentry/fexit programs load and attach. XDP:
     ask for netlink on purpose, when the program should outlive the process.
 
   Netlink is spoken directly, with no libmnl or iproute2, and nBPF never
-  replaces a program it didn't attach. Errors say what happened: an unknown
-  interface, a program already attached, a driver without native XDP, or links
-  missing (5.9). On kernels from 4.12, they also include the kernel's own reason.
+  replaces or detaches a program it didn't attach. Errors say what happened: an
+  unknown interface, a program already attached, a driver without native XDP, or
+  links missing (5.9). On kernels from 4.12, they also include the kernel's own reason.
 - The `xdp-drop.bpf.o` fixture drops and counts UDP traffic to one port. Its
   packet logic is checked through `BPF_PROG_TEST_RUN` with hand-built frames:
   - VLAN and QinQ tags
