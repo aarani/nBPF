@@ -673,7 +673,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   strings, objects, arrays (2006), a bad signature or more than five register
   arguments (2007), recursion (2008), a stack over 512 bytes (2009), static state that
   is not the object's own (2010), copying a struct by value (2011), and `stackalloc`,
-  `typeof` and the like (2012). Declaration mistakes are NBPF3001 to 3003 and 3005, and a parameter the compiler cannot check is the warning NBPF3006. For example:
+  `typeof` and the like (2012). Declaration mistakes are NBPF3001 to 3003, 3005 and 3007, and a parameter the compiler cannot check is the warning NBPF3006. For example:
 
   ```
   Restrictions.cs(165,9): error NBPF2008: recursion is not supported (Factorial calls Factorial): the verifier must bound the stack. Use a bounded loop.

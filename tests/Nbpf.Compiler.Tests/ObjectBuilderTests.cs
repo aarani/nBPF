@@ -289,6 +289,31 @@ public class ObjectBuilderTests
     }
 
     [Fact]
+    public void The_obj_command_refuses_two_objects_that_would_be_written_to_one_file()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "nbpf-obj-" + Guid.NewGuid().ToString("N"));
+        var assembly = typeof(Nbpf.Compiler.NegativeFixtures.NullChecks).Assembly.Location;
+        try
+        {
+            var error = new StringWriter();
+            Assert.Equal(1, Cli.Run(["obj", assembly, "--type", "SameNames", "--out", directory], new StringWriter(), error));
+            Assert.Contains("NBPF3007", error.ToString());
+            Assert.Contains("SameNames.One.Twin", error.ToString());
+            Assert.Contains("SameNames.Two.TWIN", error.ToString());
+            Assert.False(Directory.Exists(directory));
+
+            // With the filter taking only one of the two there is no collision, and objects of different names are all written.
+            Assert.Equal(0, Cli.Run(["obj", assembly, "--type", "SameNames.Two", "--out", directory], new StringWriter(), new StringWriter()));
+            Assert.Equal(["Single.bpf.o", "TWIN.bpf.o"], Directory.GetFiles(directory).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
     public void The_obj_command_rejects_bad_usage()
     {
         Assert.Equal(2, Cli.Run(["obj"], new StringWriter(), new StringWriter()));
