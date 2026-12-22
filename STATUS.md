@@ -202,8 +202,9 @@ Phase 2 (CO-RE) is complete. Its exit criterion, the same binary running on 5.4 
   bitfield load computation, and the exists-probe-zero vs. poison split for
   missing targets. `Nbpf.Core.ObjectFile.CoreRelocator.Patch` applies a
   resolved value to the right instruction field (memory offset, ALU
-  immediate, or two-slot `ld_imm64`), validating baked-in values and
-  poisoning unresolvable instructions with the invalid-call marker.
+  immediate, or two-slot `ld_imm64`), validating baked-in values, giving a
+  load or store the target field's width, and poisoning unresolvable or
+  unsafely resized instructions with the invalid-call marker.
   `Nbpf.Core.KernelBtf` loads `/sys/kernel/btf/vmlinux`, and
   `BpfObject.Load` applies it all automatically — kernel BTF is the default
   relocation target, or pass a `BpfLoadOptions` with an explicit graph for
