@@ -243,3 +243,26 @@ public static partial class LoopPressure
         return XdpAction.Drop;
     }
 }
+
+/// <summary>Each iteration writes the entry the one before it looked up, so the pointer checked before the loop changes in it.</summary>
+[BpfObject]
+public static partial class LoopRelookup
+{
+    [MaxEntries(8)] static ArrayMap<uint, ulong> slots;
+
+    [Xdp]
+    public static XdpAction Run(XdpContext ctx)
+    {
+        var slot = slots.Lookup(0);
+        uint i = 1;
+        if (slot.IsNull) return XdpAction.Aborted;
+        do
+        {
+            slot.Value += 1;
+            slot = slots.Lookup(i);
+            if (slot.IsNull) return XdpAction.Drop;
+            i++;
+        } while (i <= 4);
+        return XdpAction.Pass;
+    }
+}
