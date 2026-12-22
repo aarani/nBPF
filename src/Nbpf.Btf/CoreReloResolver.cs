@@ -92,6 +92,8 @@ public sealed class CoreReloResolver : ICoreReloResolver
         var (oldValue, validate) = CalcField(relo, local.BitOffset, local.Leaf, local.BitfieldSize);
 
         ulong? newValue = null;
+        IBtfType? newLeaf = null;
+        byte newBitfieldSize = 0;
         foreach (var candidate in Candidates(root, targetBtf))
         {
             if (!TryMatchField(spec[0], local.Accessors, candidate,
@@ -103,6 +105,8 @@ public sealed class CoreReloResolver : ICoreReloResolver
                 throw new CoreReloException(
                     $"Ambiguous CO-RE relocation '{relo.AccessString}' against '{root.Name}': " +
                     $"target candidates disagree ({seen} vs {value}).");
+            if (newValue is null)
+                (newLeaf, newBitfieldSize) = (leaf, bitfieldSize);
             newValue = value;
         }
 
@@ -111,7 +115,32 @@ public sealed class CoreReloResolver : ICoreReloResolver
                 ? new CoreReloResult(oldValue, 0, Poison: false, Validate: true)
                 : new CoreReloResult(oldValue, 0, Poison: true, Validate: validate);
 
-        return new CoreReloResult(oldValue, newValue.Value, Poison: false, Validate: validate);
+        var result = new CoreReloResult(oldValue, newValue.Value, Poison: false, Validate: validate);
+        if (relo.Kind != BtfCoreReloKind.FieldByteOffset)
+            return result;
+
+        int oldSize = AccessSize(local.Leaf, local.BitfieldSize);
+        int newSize = AccessSize(newLeaf, newBitfieldSize);
+        if (oldSize == newSize)
+            return result;
+
+        // Narrowing or widening a load keeps the value only where it zero-extends.
+        bool safe = local.BitfieldSize == 0 && newBitfieldSize == 0 &&
+                    (local.Leaf, newLeaf) is (IBtfPtr, IBtfPtr)
+                        or (IBtfInt { IsSigned: false }, IBtfInt { IsSigned: false });
+        return result with { OldSize = oldSize, NewSize = newSize, PoisonAccess = !safe };
+    }
+
+    /// <summary>The bytes one access of the field moves: an array's is one element's, and
+    /// a bitfield has no size of its own (0).</summary>
+    private static int AccessSize(IBtfType? leaf, byte bitfieldSize)
+    {
+        if (bitfieldSize > 0)
+            return 0;
+
+        while (SkipModsAndTypedefs(leaf) is IBtfArray array)
+            leaf = array.ElementType;
+        return (int)SizeOf(leaf);
     }
 
     private readonly record struct Accessor(string? Name, int Index, IBtfType? MemberType);

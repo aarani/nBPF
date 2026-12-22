@@ -44,11 +44,30 @@ internal static class BpfMapPlanner
         foreach (var name in new[] { ".rodata", ".data", ".bss" })
         {
             if (elf.FindSection(name) is { Size: > 0 } section)
+            {
+                var datasec = btf?.Find(name, BtfKind.Datasec);
+                CheckGlobals(section, datasec as IBtfDatasec);
                 // A global-data map has no key type; its one value is the whole section, which the DATASEC describes.
-                specs.Add(GlobalDataMap(section) with { BtfValueTypeId = (uint)(btf?.Find(name, BtfKind.Datasec)?.Id ?? 0) });
+                specs.Add(GlobalDataMap(section) with { BtfValueTypeId = (uint)(datasec?.Id ?? 0) });
+            }
         }
 
         return specs;
+    }
+
+    /// <summary>The loader takes a global's place from the object, and reads and writes there: it has to be inside the section.</summary>
+    private static void CheckGlobals(IElfSection section, IBtfDatasec? datasec)
+    {
+        // Offsets into the section are ints from here on.
+        if (section.Size > int.MaxValue)
+            throw new InvalidDataException($"Section '{section.Name}' is {section.Size} bytes, too large for a global-data map.");
+
+        foreach (var variable in datasec?.Variables ?? [])
+        {
+            if ((ulong)variable.Offset + variable.Size > section.Size)
+                throw new InvalidDataException(
+                    $"Global '{variable.Variable.Name}' ({variable.Size} bytes at offset {variable.Offset}) is outside section '{section.Name}', which is {section.Size} bytes.");
+        }
     }
 
     private static BpfMapSpec UserMap(in BtfMapDef def)

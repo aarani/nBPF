@@ -57,10 +57,12 @@ internal static class CoreRelocator
 
     /// <summary>
     /// Patches the single instruction at <paramref name="index"/> with a resolved
-    /// relocation. A poisoned result replaces the instruction with the invalid call.
-    /// Otherwise the patched field follows from the instruction class: the 16-bit
+    /// relocation. A poisoned result replaces the instruction (both slots of an
+    /// ld_imm64) with the invalid call. Otherwise the patched field follows from the instruction class: the 16-bit
     /// offset of a memory access (LDX/ST/STX), the imm of an ALU/ALU64 op, or the
-    /// 64-bit imm spread across a two-slot ld_imm64. Anything else — or a value that
+    /// 64-bit imm spread across a two-slot ld_imm64. A memory access whose field has
+    /// another size on the target also gets that width, or is poisoned where that would
+    /// change the value (<see cref="CoreReloResult.PoisonAccess"/>). Anything else — or a value that
     /// does not fit the field, or a validated mismatch against
     /// <see cref="CoreReloResult.OldValue"/> — is an <see cref="InvalidDataException"/>.
     /// </summary>
@@ -71,7 +73,7 @@ internal static class CoreRelocator
 
         if (result.Poison)
         {
-            insns[index] = Asm.CallHelper(PoisonCallImm);
+            PoisonInstruction(insns, index);
             return;
         }
 
@@ -90,6 +92,15 @@ internal static class CoreRelocator
                 // would come back negative.
                 if (result.NewValue > (ulong)short.MaxValue)
                     throw new InvalidDataException($"Relocated offset {result.NewValue} does not fit in a signed 16-bit offset");
+
+                if (result.PoisonAccess)
+                {
+                    PoisonInstruction(insns, index);
+                    break;
+                }
+
+                if (result.OldSize != result.NewSize)
+                    insn = WithAccessSize(insn, index, result.OldSize, result.NewSize);
 
                 insns[index] = insn.WithOffset((short)result.NewValue);
                 break;
@@ -119,5 +130,37 @@ internal static class CoreRelocator
             default:
                 throw new InvalidDataException($"Instruction at index {index} is not a relocatable class (LDX/ST/STX/ALU/ALU64/LD_IMM64): {opCode:X2}");
         }
+    }
+
+    /// <summary>Replaces an instruction with the invalid call. The verifier checks every
+    /// opcode, reachable or not, so the second slot of an ld_imm64 must become one too.</summary>
+    private static void PoisonInstruction(Span<BpfInsn> insns, int index)
+    {
+        if (insns[index].OpCode == Asm.LdImm64OpCode)
+        {
+            if (index + 1 >= insns.Length)
+                throw new InvalidDataException($"Instruction at index {index} is a two-slot ld_imm64, but the next slot is missing");
+
+            insns[index + 1] = Asm.CallHelper(PoisonCallImm);
+        }
+
+        insns[index] = Asm.CallHelper(PoisonCallImm);
+    }
+
+    private static BpfInsn WithAccessSize(in BpfInsn insn, int index, int oldSize, int newSize)
+    {
+        int carried = (insn.OpCode & Asm.SizeMask) switch { Asm.BPF_B => 1, Asm.BPF_H => 2, Asm.BPF_W => 4, _ => 8 };
+        if (carried != oldSize)
+            throw new InvalidDataException($"Expected a {oldSize}-byte access at index {index}, but the instruction moves {carried} bytes");
+
+        byte size = newSize switch
+        {
+            1 => Asm.BPF_B,
+            2 => Asm.BPF_H,
+            4 => Asm.BPF_W,
+            8 => Asm.BPF_DW,
+            _ => throw new InvalidDataException($"The field accessed at index {index} is {newSize} bytes on the target, which no load or store can move"),
+        };
+        return new BpfInsn((byte)(insn.OpCode & ~Asm.SizeMask | size), insn.Dst, insn.Src, insn.Offset, insn.Imm);
     }
 }

@@ -202,8 +202,9 @@ Phase 2 (CO-RE) is complete. Its exit criterion, the same binary running on 5.4 
   bitfield load computation, and the exists-probe-zero vs. poison split for
   missing targets. `Nbpf.Core.ObjectFile.CoreRelocator.Patch` applies a
   resolved value to the right instruction field (memory offset, ALU
-  immediate, or two-slot `ld_imm64`), validating baked-in values and
-  poisoning unresolvable instructions with the invalid-call marker.
+  immediate, or two-slot `ld_imm64`), validating baked-in values, giving a
+  load or store the target field's width, and poisoning unresolvable or
+  unsafely resized instructions with the invalid-call marker.
   `Nbpf.Core.KernelBtf` loads `/sys/kernel/btf/vmlinux`, and
   `BpfObject.Load` applies it all automatically — kernel BTF is the default
   relocation target, or pass a `BpfLoadOptions` with an explicit graph for
@@ -672,7 +673,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   strings, objects, arrays (2006), a bad signature or more than five register
   arguments (2007), recursion (2008), a stack over 512 bytes (2009), static state that
   is not the object's own (2010), copying a struct by value (2011), and `stackalloc`,
-  `typeof` and the like (2012). Declaration mistakes are NBPF3001 to 3003 and 3005, and a parameter the compiler cannot check is the warning NBPF3006. For example:
+  `typeof` and the like (2012). Declaration mistakes are NBPF3001 to 3003, 3005 and 3007, and a parameter the compiler cannot check is the warning NBPF3006. For example:
 
   ```
   Restrictions.cs(165,9): error NBPF2008: recursion is not supported (Factorial calls Factorial): the verifier must bound the stack. Use a bounded loop.
@@ -723,7 +724,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   in QEMU (the **Live kernels** workflow), and the verifier rejects the object when the bounds check is
   loosened. They skip off Linux. The loader sends the kernel the compiler's BTF, and every fixture loads with it
   (`KernelObjectBtfTests`); names C# writes that no kernel takes (a local function's) are made identifiers. Run the tests with `TEST_PROJECT=tests/Nbpf.Compiler.Tests eng/test-linux.sh --filter
-  FullyQualifiedName~Nbpf.Compiler.Tests.Kernel`.
+  Category=Kernel`.
 
   The helper table (M7) is generated from the kernel's own headers: `eng/fetch-uapi.sh` downloads `bpf.h` at every
   release from 3.19 to 6.18, and `dotnet run eng/gen-helpers.cs` writes all 211 helpers with their ids, prototypes

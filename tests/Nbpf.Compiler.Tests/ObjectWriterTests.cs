@@ -332,6 +332,42 @@ public class ObjectWriterShapeTests
     }
 
     [Fact]
+    public void Initial_values_keep_their_width_and_sign()
+    {
+        var elf = ElfReader.Read(ObjectWriterTests.WriteObject("WideGlobals"));
+
+        void Holds(string name, byte[] expected)
+        {
+            var symbol = Assert.Single(elf.Symbols, s => s.Name == name);
+            var section = elf.Sections[symbol.SectionIndex];
+            Assert.Equal(char.IsUpper(name[0]) ? ".rodata" : ".data", section.Name);
+            Assert.Equal(expected, section.Data.AsSpan((int)symbol.Value, (int)symbol.Size).ToArray());
+        }
+
+        foreach (var (rodata, data, value) in new[]
+        {
+            ("AboveInt", "aboveInt", 0x0000_0000_8000_0000ul),
+            ("UIntMax", "uintMax", 0x0000_0000_FFFF_FFFFul),
+            ("Negative", "negative", unchecked((ulong)-3000000000)),
+            ("NegativeInt", "negativeInt", unchecked((ulong)-5L)),
+            ("LongMin", "longMin", 0x8000_0000_0000_0000ul),
+            ("AboveLong", "aboveLong", 0x8000_0000_0000_0001ul),
+            ("ULongMax", "ulongMax", ulong.MaxValue),
+        })
+        {
+            var expected = new byte[8];
+            BinaryPrimitives.WriteUInt64LittleEndian(expected, value);
+            Holds(rodata, expected);
+            Holds(data, expected);
+        }
+
+        Holds("Narrow", [0xFF, 0xFF, 0xFF, 0xFF]);
+        Holds("Tiny", [0xFF]);
+        Holds("narrow", [0xFF, 0xFF]);
+        Holds("truth", [1]);
+    }
+
+    [Fact]
     public void Each_global_is_a_symbol_at_its_offset_in_its_section()
     {
         var elf = ElfReader.Read(ObjectWriterTests.WriteObject("Globals"));

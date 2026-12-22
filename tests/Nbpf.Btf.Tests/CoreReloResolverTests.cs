@@ -36,6 +36,71 @@ public class CoreReloResolverTests
         Assert.Equal(new CoreReloResult(4, 4, Poison: false, Validate: true), result);
     }
 
+    [Theory]
+    [InlineData(8, false, 4, false, false)]
+    [InlineData(4, false, 8, false, false)]
+    [InlineData(4, true, 8, true, true)]
+    [InlineData(4, true, 8, false, true)]
+    [InlineData(4, false, 8, true, true)]
+    public void A_field_of_another_size_reports_both_sizes(
+        int localSize, bool localSigned, int targetSize, bool targetSigned, bool poisonAccess)
+    {
+        static BtfBlobBuilder Graph(int size, bool signed, out int root)
+        {
+            var graph = new BtfBlobBuilder();
+            var type = graph.AddInt("t", size, signed ? BtfBlobBuilder.IntEncoding.Signed : BtfBlobBuilder.IntEncoding.None);
+            root = graph.AddStruct("s", size, new Member("f", type, 0));
+            return graph;
+        }
+
+        var local = Graph(localSize, localSigned, out var ls);
+
+        var result = Resolve(local, ls, "0:0", BtfCoreReloKind.FieldByteOffset, Graph(targetSize, targetSigned, out _));
+
+        Assert.Equal(
+            new CoreReloResult(0, 0, Poison: false, Validate: true)
+            { OldSize = localSize, NewSize = targetSize, PoisonAccess = poisonAccess },
+            result);
+    }
+
+    [Fact]
+    public void An_array_element_reports_the_elements_size()
+    {
+        static BtfBlobBuilder Graph(int size, out int root)
+        {
+            var graph = new BtfBlobBuilder();
+            var type = graph.AddInt("t", size);
+            var array = graph.AddArray(type, type, 4);
+            root = graph.AddStruct("s", size * 4, new Member("f", array, 0));
+            return graph;
+        }
+
+        var local = Graph(8, out var ls);
+        var target = Graph(4, out _);
+
+        var element = Resolve(local, ls, "0:0:1", BtfCoreReloKind.FieldByteOffset, target);
+        var whole = Resolve(local, ls, "0:0", BtfCoreReloKind.FieldByteOffset, target);
+
+        Assert.Equal((8, 4, false), (element.OldSize, element.NewSize, element.PoisonAccess));
+        Assert.Equal((8, 4, true), (whole.OldSize, whole.NewSize, whole.PoisonAccess));
+    }
+
+    [Fact]
+    public void A_field_that_became_a_bitfield_cannot_be_accessed()
+    {
+        var local = new BtfBlobBuilder();
+        var lint = local.AddInt("unsigned int", 4);
+        var ls = local.AddStruct("s", 4, new Member("f", lint, 0));
+
+        var target = new BtfBlobBuilder();
+        var tint = target.AddInt("unsigned int", 4);
+        target.AddStruct("s", 4, new Member("f", tint, 0, BitfieldSize: 3));
+
+        var result = Resolve(local, ls, "0:0", BtfCoreReloKind.FieldByteOffset, target);
+
+        Assert.True(result.PoisonAccess);
+    }
+
     [Fact]
     public void Members_are_matched_by_name_not_by_position()
     {
@@ -153,7 +218,7 @@ public class CoreReloResolverTests
 
         var result = Resolve(local, ls, "0:0:3", BtfCoreReloKind.FieldByteOffset, target);
 
-        Assert.Equal(new CoreReloResult(12, 24, Poison: false, Validate: true), result);
+        Assert.Equal(new CoreReloResult(12, 24, Poison: false, Validate: true) { OldSize = 4, NewSize = 8 }, result);
     }
 
     [Fact]
