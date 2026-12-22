@@ -226,7 +226,7 @@ public sealed class BpfProgram : IDisposable
     /// <summary>
     /// Attaches this kprobe-type program as a uprobe on <paramref name="function"/> in the
     /// executable or shared library <paramref name="binaryPath"/> (looked up in its symbol
-    /// tables), <paramref name="offset"/> bytes in. It fires in every process that maps the
+    /// tables: a bare name is the default version, <c>name@VERSION</c> another), <paramref name="offset"/> bytes in. It fires in every process that maps the
     /// binary, or only in <paramref name="processId"/>. The probe is created through the
     /// uprobe perf PMU (4.17+) and removed when this process exits.
     /// </summary>
