@@ -112,6 +112,16 @@ public class KernelLoopTests
         Assert.Equal(Models["OverPacket"](frame).Total, obj.Maps["total"].AsTyped<uint, ulong>()[0u]);
     }
 
+    [KernelFact]
+    public void A_loop_writes_through_the_pointer_it_looked_up_last()
+    {
+        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("LoopRelookup"));
+
+        Assert.Equal(Pass, obj.Programs["Run"].TestRun(Frame(0)));
+        var slots = obj.Maps["slots"].AsTyped<uint, ulong>();
+        Assert.Equal([1UL, 1, 1, 1, 0], Enumerable.Range(0, 5).Select(i => slots[(uint)i]));
+    }
+
     // ------------------------------------------------------------ what the verifier refuses
 
     private static byte[] CompileUnchecked(string name)

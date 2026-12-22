@@ -121,7 +121,7 @@ internal sealed partial class FunctionBuilder
         {
             if (_def.TryGetValue((variable, block), out var value))
                 return Canon(value);
-            if (block.Preds.Count != 1)
+            if (!block.Sealed || block.Preds.Count != 1)
                 return null;
             block = block.Preds[0];
         }
@@ -558,21 +558,41 @@ internal sealed partial class FunctionBuilder
     private void EmitBranch(Frame f, IlBlock il, List<Entry> st, IrInst condition, bool jumpIfTrue)
     {
         Spill(f, st);
-        var target = f.Ir[il.Successors[0].Index];
-        var fallThrough = f.Ir[il.Successors[1].Index];
-        var whenTrue = jumpIfTrue ? target : fallThrough;
-        var whenFalse = jumpIfTrue ? fallThrough : target;
+        var whenTrue = il.Successors[jumpIfTrue ? 0 : 1];
+        var whenFalse = il.Successors[jumpIfTrue ? 1 : 0];
 
         var branch = Emit(Op.Branch, IrShape.Void, condition);
-        branch.Targets.Add(whenTrue);
-        branch.Targets.Add(whenFalse);
-        AddEdge(_cur, whenTrue);
-        AddEdge(_cur, whenFalse);
+        AddBranchEdge(f, branch, whenTrue, true, whenTrue != whenFalse);
+        AddBranchEdge(f, branch, whenFalse, false, whenTrue != whenFalse);
+    }
 
-        if (whenTrue != whenFalse)
+    private void AddBranchEdge(Frame f, IrInst branch, IlBlock successor, bool truthy, bool hasFacts)
+    {
+        var from = branch.Block;
+        var target = f.Ir[successor.Index];
+        var facts = new List<EdgeFact>();
+        if (hasFacts)
+            CollectFacts(branch.Operands[0], truthy, facts);
+
+        // A loop header is translated before its back edges exist, and what one edge proves does not hold
+        // for the others: the facts go in a block of their own on this edge.
+        if (facts.Count > 0 && f.Cfg.IsLoopHeader(successor))
         {
-            CollectFacts(condition, true, whenTrue.EntryFacts);
-            CollectFacts(condition, false, whenFalse.EntryFacts);
+            var edge = NewBlock();
+            edge.Sealed = true;
+            branch.Targets.Add(edge);
+            AddEdge(from, edge);
+            edge.EntryFacts.AddRange(facts);
+            _cur = edge;
+            ApplyFacts(f, edge);
+            EmitJump(target);
+            _cur = from;
+        }
+        else
+        {
+            branch.Targets.Add(target);
+            AddEdge(from, target);
+            target.EntryFacts.AddRange(facts);
         }
     }
 
