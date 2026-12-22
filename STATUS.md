@@ -13,16 +13,17 @@ The long-term goal is a compile-time, type-provider-style surface generated
 from kernel BTF, so map names, program names, tracepoints, and event struct
 layouts are all real C# types instead of strings. See [DESIGN.md](DESIGN.md)
 for the full plan, rationale, and phasing. A compiler from a restricted subset of
-C# straight to BPF, with no clang, is planned as a parallel track; see
-[COMPILER.md](COMPILER.md). Its first two milestones exist, the authoring surface
-and an IL reader with a `dump` command, then a front end that compiles C# programs to
-SSA IR (`ir` command), then a backend that compiles that to BPF instructions (`asm` command);
-then an object writer that produces a `.bpf.o` file (`obj` command) the repository's own loader accepts and 6.8 and 5.15 kernels load and run.
+C# straight to BPF, with no clang, is a parallel track; see
+[COMPILER.md](COMPILER.md). It is built and experimental: the authoring surface, an IL reader
+(`dump` command), a front end that compiles C# programs to SSA IR (`ir` command), a backend that
+compiles that to BPF instructions (`asm` command), an object writer that produces a `.bpf.o` file
+(`obj` command) the repository's own loader and libbpf accept, a `verify` command that loads it into the running kernel,
+and MSBuild targets that run it on `dotnet build`. Kernels from 5.15 to 7.0 load and run what it writes.
 
 > **Status:** early. Phases 0–3 are done — see
-> [Current status](#current-status) below. Everything past that is design, not
-> code, apart from the C# compiler's authoring surface, IL reader and IR front end
-> (milestones M0 to M13, M7 mostly done; M13's verify step not yet run on 5.15; M14, hardening, not started).
+> [Current status](#current-status) below. Past that, three things are code and the rest is design:
+> the C# compiler (milestones M0 to M13, M7 mostly done; M13's verify step not yet run on 5.15; M14, hardening, not started),
+> the first slice of the skeleton generator (`Nbpf.SourceGen`), and the NuGet packages (`0.1.0-preview.4` is on nuget.org).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -39,10 +40,9 @@ then an object writer that produces a `.bpf.o` file (`obj` command) the reposito
 
 - .NET 10 SDK
 - Linux 5.4+ at runtime (the loader talks to the kernel via `bpf(2)`).
-  Programs compiled from C#, once the compiler exists, will need 5.15+;
-  the loader's own floor stays at 5.4.
-- `CAP_BPF`/`CAP_SYS_ADMIN` (and `CAP_PERFMON` on 5.8+) to load and run
-  programs
+  Programs compiled from C# need 5.15+; the loader's own floor stays at 5.4.
+- root or `CAP_SYS_ADMIN` to load and run programs; from 5.8, `CAP_BPF` with
+  `CAP_PERFMON` (tracing) and `CAP_NET_ADMIN` (networking) is enough
 
 ## Repository layout
 
@@ -100,6 +100,8 @@ eng/gen-site-docs.sh   Writes the website's generated pages: the API reference (
 eng/pack.sh            Makes every NuGet package into artifacts/packages (a local feed; the release job in ci.yml publishes them)
 eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone
 eng/interop-bpftool.sh, eng/interop-libbpf-objects.sh  Interop with libbpf in both directions (CI's `interop` job): bpftool loads every object our compiler writes; our loader runs the libbpf-style programs of tests/Interop
+eng/interop-expected-failures.txt  The objects the first of them expects libbpf or the verifier to refuse
+eng/check-doc-links.sh  Checks that every docs.ebpf.io link in the sources is a page that exists (the weekly doc-links.yml workflow)
 eng/version.sh         The version of the checked-out commit, from the git tags (MinVer, in eng/version/); eng/check-release-tag.sh refuses a release tag that must not be published
 eng/build-kernel-types.sh  Builds the group packages (Nbpf.Kernel.Types.Net, ...) from it
 eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF (Ubuntu's kernel package, verified by apt and a pinned hash) to eng/vmlinux/
@@ -116,8 +118,8 @@ eng/qemu-init.sh       The QEMU guest's init: mounts, runs the tests, powers off
 ```
 
 `Nbpf.Btf` and `Nbpf.Elf` target netstandard2.0 rather than net10.0 on purpose.
-The Roslyn source generator planned in
-[DESIGN.md §6.6](DESIGN.md#66-generator-engineering-constraints) needs both —
+The Roslyn source generator (`src/Nbpf.SourceGen`, constraints in
+[DESIGN.md §6.6](DESIGN.md#66-generator-engineering-constraints)) needs both —
 it reads a `.bpf.o` and parses the BTF inside it — and a generator cannot
 reference a net10.0 assembly. Note this puts the ELF reader in its own package
 rather than in `Nbpf.Core` as
@@ -603,15 +605,17 @@ dev container has one.
 Not yet started: attachment for
 `kprobe_multi` and `uprobe_multi`, USDT probes, cgroup hooks newer than 5.4
 and the sockopt/sock_ops program types, fmod_ret/LSM/iter tracing programs,
-and all of the source-generator and design-time tooling described in
-DESIGN.md. There is no BPF program compiler here yet — programs are either
-hand-assembled or loaded from an already-compiled object.
+and the design-time tooling described in DESIGN.md (the attach surface, the
+kernel-types generator for host code, the verifier analyzer); of its source
+generators only the skeleton generator has a first slice (below). Programs are
+hand-assembled, loaded from an object clang compiled, or compiled from C# by the
+compiler of the next section.
 
 ### C# → BPF compiler (parallel track)
 
-A C# → BPF compiler is planned as a parallel track alongside phase 4 and later, in
+A C# → BPF compiler is a parallel track alongside phase 4 and later, planned in
 [COMPILER.md](COMPILER.md) and
-[DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Only its
+[DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf). Its
 milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on 6.8, 6.18 and 5.15 (and the compiled-program tests pass on CI's 7.0 runner kernel), and M13 is done:
 
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
@@ -621,8 +625,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   cursor, `ctx.Data` and `ctx.DataEnd` for `unsafe` code, the `EtherType` and `IpProto` numbers, and headers that are generated (below). The maps and helpers are stubs that
   throw on the host. The packet cursor, headers and atomics run on the host, which
   is how their layouts are tested.
-- **`Nbpf.Compiler`**, a console program with one command so far, and the IL reader
-  behind it (M1). The reader reads an assembly from its file without loading it:
+- **`Nbpf.Compiler`**, a console program with five commands (`dump`, `ir`, `asm`, `obj` and `verify`, each
+  described below), and the IL reader behind the first (M1). The reader reads an assembly from its file without loading it:
   every method's instructions with their operands decoded, signatures and locals as
   types, custom attributes with their arguments, exception regions, and the
   source line of each statement from the portable PDB. Tokens are resolved to
@@ -813,7 +817,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   loaded one, and a missing one is a `FileNotFoundException` that says what the build needs. The application builds as Debug and the
   program's project, which it references, still builds optimized, with nothing set in either (the application is not made optimized; a project that is both an application and a program is
   stopped by the compiler's `NBPF3005` unless it sets `Optimize` itself). `-p:NbpfEmbedObjects=false` embeds nothing. Checked by two `dotnet build` tests (the object is in the host's assembly and follows a change;
-  it can be turned off and a program the compiler refuses stops the host's build), unit tests of the lookup, a Linux test that loads by type, and `eng/pack-smoke.sh` (an application that gets the targets through `Nbpf.Userspace.All`). Not done: a typed skeleton (names and types as C# members) over it. **Packaging** (built; `0.1.0-preview.4` is on nuget.org): `eng/pack.sh` makes the packages and `eng/pack-smoke.sh` builds a program from them (see below). **Versions and releases:** the git tags are the only place a version is written. A tag `v<major>.<minor>.<patch>[-<prerelease>]` is that version (`v0.1.0-preview.2` is 0.1.0-preview.2, `v0.1.0` is stable; a suffix makes it a prerelease on nuget.org), and `eng/version.sh` works it out with MinVer (`eng/version/Nbpf.Version.csproj`, the only project that uses it): a commit after a tag is `<tag>.<commits since>` (0.1.0-preview.2.5), before any tag 0.1.0-preview.0.<commits>, and after a stable tag the next patch as `0.1.1-preview.0.<commits>`. `eng/pack.sh` passes that version to every pack and writes it to `artifacts/version.txt`; an ordinary build is 0.0.0-dev. To release: tag a commit of `main` and push the tag (`git tag v0.1.0-preview.2 && git push origin v0.1.0-preview.2`). **Publishing to nuget.org:** the tag runs `ci.yml`, whose `packages` job first runs `eng/check-release-tag.sh` (the tag is a version, its commit is on `main`, and the version worked out from the checkout is exactly the tag's, so nothing follows it), and its `publish` job, after build, packages and linux-tests pass, pushes every `.nupkg` and `.snupkg` with `dotnet nuget push --skip-duplicate`. There is no API key: the job runs in the `package` environment with `id-token: write`, and `NuGet/login` trades its OIDC token for a short-lived key under a trusted publishing policy on nuget.org (owner is the nuget.org user in the repository variable `NUGET_USER`, patterns `nBPF*` and `Nbpf.*`, repository `aarani/nBPF`, workflow `ci.yml`, environment `package`). Each package carries `PACKAGE.md` as its readme, its XML documentation (for what an editor shows; not the compiler's), a symbols package (none for the metas and the compiler, which have no assembly), and a deterministic build; `eng/pack.sh` turns on `ContinuousIntegrationBuild` in CI only (it rewrites the PDBs' source paths to `/_/`, which the tests, reading sources by those paths, cannot have).
+  it can be turned off and a program the compiler refuses stops the host's build), unit tests of the lookup, a Linux test that loads by type, and `eng/pack-smoke.sh` (an application that gets the targets through `Nbpf.Userspace.All`). The typed skeleton over it (names and types as C# members) is the skeleton generator above. **Packaging** (built; `0.1.0-preview.4` is on nuget.org): `eng/pack.sh` makes the packages and `eng/pack-smoke.sh` builds a program from them (see below). **Versions and releases:** the git tags are the only place a version is written. A tag `v<major>.<minor>.<patch>[-<prerelease>]` is that version (`v0.1.0-preview.2` is 0.1.0-preview.2, `v0.1.0` is stable; a suffix makes it a prerelease on nuget.org), and `eng/version.sh` works it out with MinVer (`eng/version/Nbpf.Version.csproj`, the only project that uses it): a commit after a tag is `<tag>.<commits since>` (0.1.0-preview.2.5), before any tag 0.1.0-preview.0.<commits>, and after a stable tag the next patch as `0.1.1-preview.0.<commits>`. `eng/pack.sh` passes that version to every pack and writes it to `artifacts/version.txt`; an ordinary build is 0.0.0-dev. To release: tag a commit of `main` and push the tag (`git tag v0.1.0-preview.2 && git push origin v0.1.0-preview.2`). **Publishing to nuget.org:** the tag runs `ci.yml`, whose `packages` job first runs `eng/check-release-tag.sh` (the tag is a version, its commit is on `main`, and the version worked out from the checkout is exactly the tag's, so nothing follows it), and its `publish` job, after build, packages and linux-tests pass, pushes every `.nupkg` and `.snupkg` with `dotnet nuget push --skip-duplicate`. There is no API key: the job runs in the `package` environment with `id-token: write`, and `NuGet/login` trades its OIDC token for a short-lived key under a trusted publishing policy on nuget.org (owner is the nuget.org user in the repository variable `NUGET_USER`, patterns `nBPF*` and `Nbpf.*`, repository `aarani/nBPF`, workflow `ci.yml`, environment `package`). Each package carries `PACKAGE.md` as its readme, its XML documentation (for what an editor shows; not the compiler's), a symbols package (none for the metas and the compiler, which have no assembly), and a deterministic build; `eng/pack.sh` turns on `ContinuousIntegrationBuild` in CI only (it rewrites the PDBs' source paths to `/_/`, which the tests, reading sources by those paths, cannot have).
 
   **Externs and kfuncs.** The loader resolves what an object declares with `__ksym` and `__kconfig` (libbpf's externs): kernel functions by name in the running
   kernel's BTF, typed variables likewise, untyped symbols from `/proc/kallsyms`, and configuration values into a read-only map (weak ones the kernel lacks are
@@ -841,7 +845,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   tracefs formats and the pinned BTF): `[Tracepoint("sched", "sched_process_exec")] static int OnExec(Tracepoints.Sched.SchedProcessExec ctx)` reads `ctx.Pid`,
   copies `ctx.ReadFilename(ref name)`, and so on; the parameter must be the type of the tracepoint the attribute names. Numbers and pointers are loads from the
   context, arrays and variable-length data probe reads, with CO-RE relocations where the record's kernel structure has the field (the syscall events and events of
-  modules have none, and read at the format's offsets). The pinned formats are those of the x86_64 7.0 kernel of CI's runner (the pinned BTF's release), which the
+  modules have none, and read at the format's offsets). The pinned formats are those of the x86_64 7.0 kernel of CI's runner (Ubuntu's 7.0.0 azure kernel; the pinned BTF is its 7.0.0 generic kernel's), which the
   interop job uploads for refreshing them; events only arm64 has are not among them. Tested in real kernels (`KernelTracingTests`, `KernelTracepointReadTests`).
 
   **Packet headers and raw packet pointers** (COMPILER.md, "Packet headers, raw pointers and packet bounds"). Every structure of the pinned BTF also has a value type in
@@ -865,8 +869,9 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 - **A fixture and its oracle** (M0): `tests/Nbpf.Compiler.Fixtures` holds the XDP drop
   counter in C# (`XdpDrop.cs`) next to its clang-built twin
   (`Oracles/XdpDrop.bpf.c`, built for ISA v3). The tests check the C# metadata the
-  compiler will read and the oracle's sections, symbols and constants. Nothing
-  compiles the C# to BPF yet, so the two are not compared.
+  compiler reads and the oracle's sections, symbols and constants. Since M6 the two are
+  compared in a kernel: the kernel tests compile the C# fixture, load both objects and run them on
+  the same packets with `BPF_PROG_TEST_RUN`.
 
 ## Building
 
@@ -907,8 +912,9 @@ dotnet test tests/Nbpf.Compiler.Tests
 
 Its oracles (`tests/Nbpf.Compiler.Fixtures/Oracles/*.bpf.o`) are checked in too.
 After changing a `.bpf.c` there, run `eng/gen-oracles.sh` (needs clang with a BPF
-target) and commit the result. CI rebuilds them with its own clang before it runs
-those tests, so the oracles are always exercised fresh there.
+target) and commit the result. CI's `build` job rebuilds them with its own clang before it runs
+those tests, so the tests that need no kernel see fresh oracles there. The jobs that load
+programs into a kernel (`linux-tests` and Live kernels) use the checked-in oracles as they are.
 
 Their fixtures are checked in, so clang is not needed to run them. If you
 change any of the `*.bpf.c` sources, regenerate them with `eng/gen-fixtures.sh` (needs
@@ -993,9 +999,9 @@ compiling, that every option in it survives `make olddefconfig`.
 Apple's `container` can't run processes on kernels before 5.6: its in-VM agent
 fails with `ENOSYS`, most likely on `openat2`. So the **Live kernels** workflow
 (`.github/workflows/live-kernels.yml`) runs the Linux suite on those in QEMU/KVM
-on a GitHub runner, on every push to `main` and every PR. It currently covers
-5.4.302 (the loader suite) and 5.15.227, the C# compiler's floor (the loader suite and the compiled-program
-tests). Each kernel comes from `KERNEL_FLAVOR=qemu eng/build-kernel.sh`: an
+on a GitHub runner, on every push to `main` and every PR. It covers eight kernels:
+5.4.302 and 5.10.276 (the loader suite), and 5.15.227, the C# compiler's floor, 6.1.196, 6.6.166, 6.12.123,
+6.18.64 and 7.0.14 (the loader suite and the compiled-program tests). Each kernel comes from `KERNEL_FLAVOR=qemu eng/build-kernel.sh`: an
 x86_64 bzImage from the kernel's own defconfig and KVM guest config, plus
 `eng/kernel/qemu-x86.config` and the same BPF fragments. 5.4 builds in a Debian
 bullseye container (gcc 10, pahole 1.20) and fetches bullseye from

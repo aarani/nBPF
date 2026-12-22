@@ -39,16 +39,18 @@ extern steps of §4.4 are done (#46). Phase 3 is done, and these attach targets 
 That completes phase 3. Two items were deferred on purpose: the attach-related
 probes of §4.5 (`bpf_link`, TCX, `kprobe_multi`), whose `EINVAL` fallbacks
 already work, and XDP on a physical NIC, which neither CI nor the dev
-container has. Everything past phase 3 is still design. A compiler from a
-restricted subset of C# straight to BPF is planned as a parallel track
+container has. Past phase 3, the first slice of the skeleton generator of
+[§6.1](#61-p1--skeleton-from-bpfo) is built (`Nbpf.SourceGen`) and the packages of
+[§10](#10-package-layout) are published as previews; the rest of phases 4 to 8 is still design. A compiler from a
+restricted subset of C# straight to BPF is a parallel track
 ([§11.1](#111-parallel-track-compiling-c-to-bpf), detail in
-[COMPILER.md](COMPILER.md)); only its milestones M0 to M6 exist, with M7 mostly done, M8, M9, M11 and M12 done on 5.15, 6.8 and 6.18, and M13 done: the `Nbpf.Kernel`
+[COMPILER.md](COMPILER.md)); its milestones M0 to M6 are done, with M7 mostly done, M8, M9, M11 and M12 done on 5.15, 6.8 and 6.18, M10 done, and M13 done (M14, hardening, is not started): the `Nbpf.Kernel`
 authoring surface, the first fixture with its clang oracle, `Nbpf.Compiler`'s IL
 reader with a `dump` command, its SSA front end with pointer-kind analysis and the
-null-check diagnostic, the restriction checker with stack accounting, and the backend that
-compiles to BPF instructions and writes them as a BPF object file the loader reads; 6.8 and 5.15 kernels load and run those objects. See STATUS.md for what actually works today.
+null-check diagnostic, the restriction checker with stack accounting, the backend that
+compiles to BPF instructions and writes them as a BPF object file the loader reads, loops, CO-RE against generated kernel types, and the MSBuild targets that run it on `dotnet build`; kernels from 5.15 to 7.0 load and run those objects in CI. See STATUS.md for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime
-loader), Linux 5.15+ (programs compiled from C#, planned).
+loader), Linux 5.15+ (programs compiled from C#).
 
 ---
 
@@ -383,8 +385,9 @@ XDP attach details, as built:
   `EINVAL`, which is how 5.4–5.8 answer an XDP link. The interface index is checked
   first, so that `EINVAL` can't mean a bad index. Callers can force either mechanism.
 - **Not replacing other programs.** Netlink attaches with `XDP_FLAGS_UPDATE_IF_NOEXIST`,
-  so neither mechanism replaces a program it didn't attach. On 5.4 a netlink detach
-  can't check whose program it removes: `IFLA_XDP_EXPECTED_FD` only arrived in 5.7.
+  so neither mechanism replaces a program it didn't attach. A netlink detach does not
+  check whose program it removes, on any kernel: it sends no `IFLA_XDP_EXPECTED_FD`, which
+  only arrived in 5.7, so a program someone else attached in the meantime is removed too.
 - **Lifetime.** A link attachment is finalized like any other handle, so one that
   becomes unreachable detaches. A netlink attachment detaches only on `Dispose`.
 
@@ -729,7 +732,7 @@ holds no more than the core's source, and the core's accessors are what the comp
 describe (a scan for `Vmlinux.*`, generating the closure with pointer fields cut off) is not needed: compiling everything is cheap, as measured below.
 
 **Measured** on the pinned BTF, Ubuntu 26.04's Linux 7.0.0-48-generic for x86_64 (`eng/fetch-ubuntu-btf.sh`; 11,861 structures and unions, a 7.0 MiB BTF):
-the core, `Nbpf.Kernel.Types`, is 0.6 MiB (a marker type for every structure and 394 accessors for the curated ones), and the other accessors are 12
+the core, `Nbpf.Kernel.Types`, is 0.6 MiB (a marker type for every structure and 394 accessors for the curated ones; 419 accessors today), and the other accessors are 12
 packages totalling 15.4 MiB, the largest `Misc` (4,933 structures, 27,281 accessors, 5.9 MiB) and `Drivers` (2.8 MiB), built one after another in about a minute.
 BTF names no source file or subsystem, so which package a structure is in is a guess from the first word of its name, and `Misc` is where the guesses give out.
 (The first measurement, on a 7,515-structure minimal-config BTF, was 10.5 MiB in one assembly in 11.5 s with a peak of 1.7 GB; that is the figure the next
@@ -748,8 +751,8 @@ with no errors, which also checks the generator's output for every structure. XM
 types stay nested in `Vmlinux`. If you see a compiler server holding many GB, it is a long-lived shared one that has compiled something large:
 `dotnet build-server shutdown` frees it, and a build with `-p:UseSharedCompilation=false` does not leave one behind.
 
-**What is still open:** a distro kernel's BTF has several times the types, and none has been generated, so the package sizes there are an estimate; and
-the list of structures in the core (`roots.txt`) grows by need.
+**What is still open:** the list of structures in the core (`roots.txt`) grows by need. (The pinned BTF is a distro kernel's, so the sizes above are
+measured, not estimated.)
 
 For the value structs host code can copy, `LayoutKind.Explicit` with `[FieldOffset]` taken from BTF
 ([§5.1](#51-structs-generated-from-btf-never-hand-written)) still applies, and the pointer-cut rule
@@ -959,13 +962,13 @@ the guest's init. Bring-up lessons, each now a comment in the scripts:
 - `dotnet test` needs loopback up.
 - Output must go to a file, not only the slow serial console.
 
-On 5.4.302: 75 pass, and 8 skip because there's no ring buffer. This is the
-matrix to grow toward the five kernels above, and to carry the attach-path tests
-once phase 3 builds them.
+On the first 5.4.302 run: 75 passed, and 8 skipped because there's no ring buffer. The
+matrix has since grown past the five kernels above to eight (5.4.302, 5.10.276, 5.15.227,
+6.1.196, 6.6.166, 6.12.123, 6.18.64 and 7.0.14), and carries the attach-path tests phase 3 built.
 
-The compiler track ([§11.1](#111-parallel-track-compiling-c-to-bpf)) needs a 5.15
-kernel here, built like 5.4, before its milestone M6. Compiled programs require
-5.15, so the 5.4 job can't run them; it keeps running the loader suite unchanged.
+The compiler track ([§11.1](#111-parallel-track-compiling-c-to-bpf)) runs its
+compiled-program tests here on 5.15 and every newer kernel of the matrix. Compiled programs require
+5.15, so the 5.4 and 5.10 jobs can't run them; they run the loader suite only.
 
 ---
 
@@ -992,19 +995,23 @@ kernel here, built like 5.4, before its milestone M6. Compiled programs require
 
 | Package | Contents | TFM |
 |---|---|---|
-| `Nbpf.Core` | syscalls, maps, links, ringbuf, relocation engine. Zero native deps. | net10.0+ |
+| `Nbpf.Core` | syscalls, maps, links, ringbuf, relocation engine. Zero native deps. **Built.** | net10.0+ |
 | `Nbpf.Btf` | BTF parser, shared with generator. **Built.** | netstandard2.0 |
 | `Nbpf.Elf` | ELF64 reader, shared with generator. **Built.** | netstandard2.0 |
-| `Nbpf.Build` | MSBuild targets, clang orchestration, `vmlinux.h` | — |
-| `Nbpf.SourceGen` | incremental generator — P1, P2, P3 | netstandard2.0 |
-| `Nbpf.Analyzers` | design-time verifier — P4 | netstandard2.0 |
-| `Nbpf.Testing` | `PROG_TEST_RUN`, packet builders, xunit helpers | net10.0+ |
-| `Nbpf.Tool` | `dotnet nbpf` global tool | net10.0+ |
-| `Nbpf.LibBpf` | libbpf P/Invoke backend — bootstrap, then permanent test oracle | net10.0+ |
+| `Nbpf.Build` | MSBuild targets, clang orchestration, `vmlinux.h`. Not built: the targets that exist ship inside `Nbpf.Compiler` (compile on build) and `Nbpf.Core` (embed the objects in the host). | — |
+| `Nbpf.SourceGen` | incremental generator — P1, P2, P3. **Built (first slice of P1, the skeleton).** | netstandard2.0 |
+| `Nbpf.Analyzers` | design-time verifier — P4. Not built (#59). | netstandard2.0 |
+| `Nbpf.Testing` | `PROG_TEST_RUN`, packet builders, xunit helpers. Not built (#51). | net10.0+ |
+| `Nbpf.Tool` | `dotnet nbpf` global tool. Not built (#51). | net10.0+ |
+| `Nbpf.LibBpf` | libbpf P/Invoke backend — bootstrap, then permanent test oracle. Not built (#65). | net10.0+ |
 | *(the website)* | not a package: `website/`, a Docusaurus site at nbpf.io that holds the guide (these Markdown files), a blog, the API reference generated from the libraries' XML documentation, and an availability matrix by kernel built from `eng/helper-probes`. Published to GitHub Pages by `.github/workflows/pages.yml`. The kernel structures in its API reference carry the GPL-2.0-only notice of `Nbpf.Kernel.Types`. | Docusaurus (Node) |
-| `Nbpf.Kernel.Types` | the generated kernel structures and their field accessors (`Vmlinux.TaskStruct`, `task.Pid`), from the pinned kernel BTF; a separate assembly so that `Nbpf.Kernel` holds nothing derived from the kernel's internals ([§6.3](#63-p3--kernel-types-all-of-them-trimmed-from-output), `NOTICE.md` there). **Built (first pass, `task_struct`).** | net10.0 |
+| `Nbpf.Kernel.Types` | the generated kernel structures and their field accessors (`Vmlinux.TaskStruct`, `task.Pid`), from the pinned kernel BTF; a separate assembly so that `Nbpf.Kernel` holds nothing derived from the kernel's internals ([§6.3](#63-p3--kernel-types-all-of-them-trimmed-from-output), `NOTICE.md` there). **Built:** every structure of the pinned BTF has a marker type, with the accessors of `task_struct` and what it embeds. | net10.0 |
+| `Nbpf.Kernel.Types.<Group>` | the accessors of the other structures, one package per group named for what is in it (`.Net`, `.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, `.Virt`, `.Arch`, `.Misc`), and `Nbpf.Kernel.Types.Tracepoints`, a context type for each tracepoint; generated at pack time from the pinned BTF (`src/Nbpf.Kernel.Types.Groups`). **Built.** | net10.0 |
 | `Nbpf.Kernel` | authoring surface for BPF programs in C#: attributes, typed maps, helper stubs, context types; no logic beyond the host-runnable packet cursor, headers and atomics ([§11.1](#111-parallel-track-compiling-c-to-bpf)). **Built (M0).** | net10.0 |
-| `Nbpf.Compiler` | build-time C# → BPF compiler: IL reader, IR, backend, ELF/BTF/BTF.ext writers; run by `dotnet build` as its own process ([§11.1](#111-parallel-track-compiling-c-to-bpf)). The IL reader, the SSA front end, the restriction checker, the backend and the object writer are built (M1 to M5; commands `dump`, `ir`, `asm`, `obj`), and the objects load and run on 6.8 and 5.15 (M6); the helper table (M7) is generated from the kernel headers with a `--target-kernel` check; loops, CO-RE and MSBuild integration are planned. | net10.0 |
+| `Nbpf.Compiler` | build-time C# → BPF compiler: IL reader, IR, backend, ELF/BTF/BTF.ext writers; run by `dotnet build` as its own process ([§11.1](#111-parallel-track-compiling-c-to-bpf)). The IL reader, the SSA front end, the restriction checker, the backend and the object writer are built (M1 to M5; commands `dump`, `ir`, `asm`, `obj`), and the objects load and run on 6.8 and 5.15 (M6); the helper table (M7) is generated from the kernel headers with a `--target-kernel` check; subprograms, loops, CO-RE, the `verify` command and the MSBuild integration are built (M8 to M13). **Built, experimental.** | net10.0 |
+| `Nbpf.Compiler.Tool` | the compiler's command line as a .NET tool, `nbpf-compiler`. **Built.** | net10.0 |
+| `Nbpf.Kernel.All` | meta package, the kernel side: `Nbpf.Kernel`, `Nbpf.Compiler` and every kernel types package. **Built.** | net10.0 |
+| `Nbpf.Userspace.All` | meta package, the userspace side: `Nbpf.Core`, `Nbpf.Btf`, `Nbpf.Elf` and `Nbpf.SourceGen`. **Built.** | net10.0 |
 
 ---
 

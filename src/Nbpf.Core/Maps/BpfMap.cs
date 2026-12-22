@@ -3,8 +3,9 @@ using Nbpf.Core.Native;
 namespace Nbpf.Core.Maps;
 
 /// <summary>
-/// A typed BPF map. Phase 0 cut: create + element CRUD + key enumeration.
-/// Batch ops and per-CPU maps come later (per-CPU intentionally gets its own type).
+/// A typed BPF map: create, element CRUD and key enumeration. A per-CPU map has its own
+/// type, <see cref="BpfPerCpuMap{TKey, TValue}"/>, and a queue or stack <see cref="BpfSequenceMap{TValue}"/>;
+/// batch operations are not built (issue #52).
 /// </summary>
 public sealed unsafe class BpfMap<TKey, TValue> : IDisposable
     where TKey : unmanaged
