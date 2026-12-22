@@ -28,7 +28,21 @@ namespace Nbpf.Btf;
 /// compiler may have emitted against a different ordering of the same BTF.
 /// </param>
 public readonly record struct CoreReloResult(
-    ulong OldValue, ulong NewValue, bool Poison, bool Validate);
+    ulong OldValue, ulong NewValue, bool Poison, bool Validate)
+{
+    /// <summary>The bytes a load or store of the field moves as compiled. Set, like
+    /// <see cref="NewSize"/>, only for a byte-offset relocation whose two sizes differ.
+    /// A bitfield counts as 0.</summary>
+    public int OldSize { get; init; }
+
+    /// <summary>The bytes it has to move on the target.</summary>
+    public int NewSize { get; init; }
+
+    /// <summary>True when the sizes differ and changing the access width would still read
+    /// or write the wrong value: anything but pointers and unsigned integers on both sides.
+    /// A memory access is then poisoned.</summary>
+    public bool PoisonAccess { get; init; }
+}
 
 /// <summary>
 /// A CO-RE relocation that cannot be resolved <em>as stated</em>: a malformed access

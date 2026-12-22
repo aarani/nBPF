@@ -15,7 +15,8 @@ public static class Asm
     internal const byte ClassMask = 0x07;
     internal const byte BPF_K = 0x00, BPF_X = 0x08;
     internal const byte BPF_MOV = 0xb0, BPF_ADD = 0x00;
-    internal const byte BPF_IMM = 0x00, BPF_MEM = 0x60, BPF_DW = 0x18, BPF_W = 0x00;
+    internal const byte BPF_IMM = 0x00, BPF_MEM = 0x60, BPF_DW = 0x18, BPF_W = 0x00, BPF_H = 0x08, BPF_B = 0x10;
+    internal const byte SizeMask = 0x18;
     internal const byte BPF_EXIT = 0x90, BPF_CALL = 0x80, BPF_JEQ = 0x10;
 
     /// <summary>src_reg value marking a ld_imm64 whose imm is a map fd.</summary>

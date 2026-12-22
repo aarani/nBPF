@@ -28,6 +28,67 @@ public class CoreRelocatorTests
     }
 
     [Fact]
+    public void Poison_replaces_both_slots_of_a_ld_imm64()
+    {
+        var insns = new[] { new BpfInsn(0x18, Reg.R1, 0, 0, 4), new BpfInsn(0, 0, 0, 0, 0), Asm.Exit() };
+
+        CoreRelocator.Patch(insns, 0, new CoreReloResult(4, 0, Poison: true, Validate: true));
+
+        var poison = Asm.CallHelper(CoreRelocator.PoisonCallImm);
+        Assert.Equal([poison, poison, Asm.Exit()], insns);
+    }
+
+    [Fact]
+    public void Poisoning_a_ld_imm64_missing_its_second_slot_throws()
+    {
+        var insns = new[] { new BpfInsn(0x18, Reg.R1, 0, 0, 4) };
+
+        Assert.Throws<InvalidDataException>(() =>
+            CoreRelocator.Patch(insns, 0, new CoreReloResult(4, 0, Poison: true, Validate: true)));
+    }
+
+    [Theory]
+    [InlineData(0x79, 0x61, 8, 4)] // LDX DW -> W
+    [InlineData(0x61, 0x79, 4, 8)] // LDX W -> DW
+    [InlineData(0x7a, 0x62, 8, 4)] // ST
+    [InlineData(0x62, 0x7a, 4, 8)]
+    [InlineData(0x7b, 0x63, 8, 4)] // STX
+    [InlineData(0x63, 0x7b, 4, 8)]
+    [InlineData(0x69, 0x71, 2, 1)] // LDX H -> B
+    [InlineData(0x71, 0x69, 1, 2)]
+    public void A_memory_access_takes_the_target_fields_size(byte before, byte after, int oldSize, int newSize)
+    {
+        var insns = new[] { new BpfInsn(before, Reg.R1, Reg.R2, 4, 7) };
+
+        CoreRelocator.Patch(insns, 0,
+            new CoreReloResult(4, 16, Poison: false, Validate: true) { OldSize = oldSize, NewSize = newSize });
+
+        Assert.Equal(new BpfInsn(after, Reg.R1, Reg.R2, 16, 7), insns[0]);
+    }
+
+    [Fact]
+    public void A_memory_access_that_cannot_be_resized_is_poisoned()
+    {
+        var insns = new[] { Asm.LoadDword(Reg.R1, Reg.R2, 4) };
+
+        CoreRelocator.Patch(insns, 0,
+            new CoreReloResult(4, 16, Poison: false, Validate: true) { OldSize = 8, NewSize = 4, PoisonAccess = true });
+
+        Assert.Equal(Asm.CallHelper(CoreRelocator.PoisonCallImm), insns[0]);
+    }
+
+    [Theory]
+    [InlineData(4, 2)] // the DW load is not the 4-byte access the field calls for
+    [InlineData(8, 16)] // no load moves 16 bytes
+    public void A_size_that_cannot_be_encoded_throws(int oldSize, int newSize)
+    {
+        var insns = new[] { Asm.LoadDword(Reg.R1, Reg.R2, 4) };
+
+        Assert.Throws<InvalidDataException>(() => CoreRelocator.Patch(insns, 0,
+            new CoreReloResult(4, 16, Poison: false, Validate: true) { OldSize = oldSize, NewSize = newSize }));
+    }
+
+    [Fact]
     public void A_memory_access_is_patched_in_its_offset()
     {
         var insns = new[] { Asm.LoadDword(Reg.R1, Reg.R2, 4), Asm.Exit() };
