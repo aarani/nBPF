@@ -981,7 +981,10 @@ kernel phase 2's cross-kernel exit criterion boots.
 
 Each kernel is Apple's default kernel config (`eng/kernel/kata-6.18.15.config`)
 plus the BPF and tracing options in `eng/kernel/nbpf.config`, built from a pinned
-kernel.org tarball by `eng/build-kernel.sh`. Kernels before 6.10 also
+kernel.org tarball by `eng/build-kernel.sh`. Options that exist only from a
+release on are in `eng/kernel/nbpf-since-<version>.config`, merged for that
+version and newer ones (LSM programs, fprobe, HID-BPF, sched_ext, the BPF
+qdisc). Kernels before 6.10 also
 merge `eng/kernel/nbpf-pre-6.10.config`, which turns on module support: until
 then, `BPF_JIT` and `KPROBES` depend on it. Prebuilt distro kernels
 don't work here: they ship vsock, virtiofs and overlayfs as modules, and
@@ -1016,7 +1019,21 @@ x86_64 bzImage from the kernel's own defconfig and KVM guest config, plus
 bullseye container (gcc 10, pahole 1.20) and fetches bullseye from
 `archive.debian.org`, now that its security updates are gone from the regular
 mirrors. The kernel is cached on the build script and fragments, so it's only
-rebuilt when they change.
+rebuilt when they change. The workflow also uploads it as a workflow artifact,
+`qemu-kernel-<version>-<hash of the script and fragments>`, which a later run
+(another pull request, whose cache can't see this one's) downloads instead of
+building.
+
+To boot one on a Linux machine with KVM, download it from the latest run that
+uploaded it and hand it to `eng/qemu-test.sh`, after building the test project:
+
+```bash
+gh api 'repos/aarani/nBPF/actions/artifacts?per_page=100' \
+  --jq '.artifacts[] | select(.name | startswith("qemu-kernel-7.0.14-")) | "\(.workflow_run.id) \(.name)"' | head -1
+gh run download <run> -R aarani/nBPF -n <name> -D artifacts/kernel
+dotnet build tests/Nbpf.Core.Tests -c Release
+eng/qemu-test.sh artifacts/kernel/bzImage-7.0.14-nbpf
+```
 
 `eng/qemu-test.sh <bzImage>` boots it with no disk image. The guest's root
 filesystem is the runner's own, shared read-only over 9p, so the same .NET SDK

@@ -18,6 +18,7 @@
 #            + eng/kernel/qemu-x86.config   9p root, serial console, debug info
 #
 #   either + eng/kernel/nbpf.config          the BPF/tracing options on top
+#          + eng/kernel/nbpf-since-<x.y>.config  the options that exist from x.y on
 #          + eng/kernel/nbpf-pre-6.10.config for kernels before 6.10 only: module
 #                                            support, which BPF_JIT and KPROBES
 #                                            depend on there
@@ -73,6 +74,16 @@ if [ -z "$tarball_sha256" ]; then
     echo "error: no pinned sha256/base config for kernel $kernel_version; add it to eng/kernel/versions.tsv" >&2
     exit 1
 fi
+
+# Options that exist only from some release on are in eng/kernel/nbpf-since-<version>.config,
+# merged for that version and every newer one.
+for since_fragment in "$root"/eng/kernel/nbpf-since-*.config; do
+    since="${since_fragment##*/nbpf-since-}"
+    since="${since%.config}"
+    if [ "$(printf '%s\n' "$since" "$kernel_version" | sort -V | head -n1)" = "$since" ]; then
+        extra_fragments="$extra_fragments nbpf-since-$since.config"
+    fi
+done
 
 case "$flavor" in
     container)
