@@ -17,7 +17,8 @@ public struct PathBytes
 /// <c>seen</c>: 0 the length of the script's path, 1 whether the exec's <c>pid</c> is the task's, 2 openats of the current directory, 3 the flags of the last,
 /// 4 switches away whose <c>prev_comm</c> was the thread's name, read one byte at a time and copied, 5 the port connected to, 6 the destination address copied out,
 /// 7 the first byte of it read by index, 8 whether <c>skaddr</c> was there, 9 whether the address space of an <c>mmap_lock</c> event, a structure pointer read
-/// through, had mappings.
+/// through, had mappings,
+/// 10 the <c>oom_score_adj</c> of a new thread or process, a negative number in a field of two bytes.
 /// </summary>
 [BpfObject(License = "GPL")]
 public static partial class TracepointReads
@@ -113,6 +114,14 @@ public static partial class TracepointReads
         var mm = ctx.Mm;
         if (!mm.IsNull && mm.MapCount > 0)
             Store(9, 1);
+        return 0;
+    }
+
+    [Tracepoint("task", "task_newtask")]
+    public static int OnNewTask(Tracepoints.Task.TaskNewtask ctx)
+    {
+        if (IsTheThread())
+            Store(10, (ulong)ctx.OomScoreAdj);
         return 0;
     }
 }

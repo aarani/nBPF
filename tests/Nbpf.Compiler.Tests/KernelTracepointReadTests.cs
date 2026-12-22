@@ -5,7 +5,9 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 using Nbpf.Btf;
+using Nbpf.Compiler.Backend;
 using Nbpf.Compiler.Fixtures;
+using Nbpf.Compiler.Frontend;
 using Nbpf.Core;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
@@ -38,6 +40,21 @@ public class KernelTracepointReadTests
         Assert.DoesNotContain(btf.Types.OfType<IBtfStruct>(), s => s.Name.Contains("openat", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void A_signed_field_read_from_the_record_keeps_its_sign()
+    {
+        var diagnostics = new DiagnosticBag();
+        var model = Assert.Single(ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics, t => t.FullName.EndsWith(".TracepointReads", StringComparison.Ordinal)));
+        var module = new IlToIr(model, diagnostics).BuildModule();
+        var function = module.Functions.Single(f => f.Method.Name == "OnNewTask");
+
+        var text = Disassembler.Format(BackendCompiler.Compile(function, diagnostics)!);
+
+        Assert.Empty(diagnostics);
+        // The two bytes of oom_score_adj are loaded zero-extended: shifted up and arithmetically back down.
+        Assert.Contains("s>>= 0x10", text);
+    }
+
     [KernelFact(ProgType = BpfProgType.Tracepoint, Tracefs = true)]
     [SupportedOSPlatform("linux")]
     public void The_fields_of_each_event_are_what_happened()
@@ -63,11 +80,23 @@ public class KernelTracepointReadTests
         using var onSwitch = obj.Programs["OnSwitch"].AttachTracepoint();
         using var onState = obj.Programs["OnState"].AttachTracepoint();
         using var onLock = obj.Programs["OnLock"].AttachTracepoint();
+        using var onNewTask = obj.Programs["OnNewTask"].AttachTracepoint();
 
         Marshal.FreeHGlobal(Marshal.AllocHGlobal(1 << 24)); // a mapping made and removed
 
-        using (var process = Process.Start(script))
+        // A new process is given its parent's oom_score_adj, which task_newtask records as a short.
+        var score = File.ReadAllText("/proc/self/oom_score_adj");
+        File.WriteAllText("/proc/self/oom_score_adj", "-500");
+        try
+        {
+            using var process = Process.Start(script);
             process.WaitForExit();
+        }
+        finally
+        {
+            File.WriteAllText("/proc/self/oom_score_adj", score);
+        }
+
         using (File.OpenHandle("/proc/self/status"))
         {
         }
@@ -96,6 +125,7 @@ public class KernelTracepointReadTests
         Assert.Equal(0x0100007Ful, seen[6u]); // 127.0.0.1, the bytes as they are in memory
         Assert.Equal(127ul, seen[7u]);
         Assert.Equal(1ul, seen[8u]);
+        Assert.Equal(unchecked((ulong)-500L), seen[10u]);
         Assert.Equal(1ul, seen[9u]);
     }
 }
