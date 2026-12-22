@@ -196,7 +196,7 @@ internal sealed partial class FunctionBuilder
             case "ldnull":
                 st.Add(Entry.Of(Const(IrShape.Ptr, 0)));
                 return false;
-            case "ldftn" when Callbacks.FirstRegister(next) is { } firstRegister:
+            case "ldftn" when Callbacks.Of(next) is { } wanted:
             {
                 // A callback, named: the function is compiled on its own, and the helper is given its address.
                 var named = (MethodRef)ins.Operand!;
@@ -206,12 +206,13 @@ internal sealed partial class FunctionBuilder
                 if (callback?.Body is null || callback.Signature.HasThis || !named.GenericArguments.IsDefaultOrEmpty)
                     throw Unsupported(DiagnosticCodes.IndirectCall, $"'{named.Name}' cannot be a callback: give a static method of your own, by name (a lambda is not one).");
                 var address = Emit(Op.FuncAddr, IrShape.Ptr);
-                address.Aux = _owner.Callback(callback, firstRegister)
+                var offset = wanted.Node is { } node ? NodeOffset(named, wanted.Object!, node) : 0;
+                address.Aux = _owner.Callback(callback, wanted.FirstRegister, offset)
                     ?? throw Unsupported(DiagnosticCodes.DisallowedCall, $"'{named.Name}' could not be compiled; see the errors reported for it.");
                 st.Add(Entry.Of(address));
                 return false;
             }
-            case "newobj" when Callbacks.FirstRegister(ins) is not null:
+            case "newobj" when Callbacks.Of(ins) is not null:
             {
                 // The delegate is the function: drop the null target it was given.
                 var function = Pop(st);
@@ -685,6 +686,16 @@ internal sealed partial class FunctionBuilder
             var mapRef = Emit(Op.MapRef, IrShape.Map);
             mapRef.Aux = map;
             st.Add(Entry.Of(mapRef));
+            return;
+        }
+
+        if (obj.FindKernelVariable(field.Name) is { } variable)
+        {
+            if (stem != "ldsfld")
+                throw Unsupported(DiagnosticCodes.StaticState, $"kernel variable '{field.Name}' cannot be assigned or have its address taken.");
+            var symbol = Emit(Op.KsymAddr, IrShape.Ptr);
+            symbol.Aux = variable;
+            st.Add(Entry.Of(symbol));
             return;
         }
 

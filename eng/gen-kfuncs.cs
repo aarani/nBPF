@@ -32,12 +32,17 @@ var unsupported = new (string Pattern, string Needs)[]
     (@"^(scx_|hid_bpf_|bpf_qdisc_|bpf_skb_set_hash|bpf_kfunc_dst)", "a struct_ops program (#43)"),
     (@"^(tcp_|bbr_|cubictcp_|dctcp_)", "a struct_ops program: TCP congestion control (#43)"),
     (@"^bpf_arena_", "arena maps and address spaces (#47)"),
-    (@"^(bpf_obj_|bpf_percpu_obj_|bpf_refcount_|bpf_list_|bpf_rbtree_)", "allocated objects and graph structures, described in BTF"),
+
     (@"^bpf_session_", "kprobe session programs (#44)"),
 };
 
 // Written by hand (KfuncsByHand.cs): their signatures say less than what they take.
-var byHand = new HashSet<string> { "bpf_wq_set_callback", "bpf_task_work_schedule_resume", "bpf_task_work_schedule_signal", "bpf_cast_to_kern_ctx", "bpf_rdonly_cast", "bpf_stream_vprintk" };
+var byHand = new HashSet<string>
+{
+    "bpf_obj_new_impl", "bpf_obj_drop_impl", "bpf_percpu_obj_new_impl", "bpf_percpu_obj_drop_impl", "bpf_refcount_acquire_impl", "bpf_list_push_front_impl",
+    "bpf_list_push_back_impl", "bpf_list_pop_front", "bpf_list_pop_back", "bpf_list_front", "bpf_list_back", "bpf_rbtree_add_impl", "bpf_rbtree_first", "bpf_rbtree_root",
+    "bpf_rbtree_left", "bpf_rbtree_right", "bpf_rbtree_remove", "bpf_wq_set_callback", "bpf_task_work_schedule_resume", "bpf_task_work_schedule_signal", "bpf_cast_to_kern_ctx", "bpf_rdonly_cast", "bpf_stream_vprintk",
+};
 foreach (var name in byHand.Where(n => kfuncs.All(f => f.Name != n)))
     return Fail($"'{name}' is listed as written by hand and is no kfunc of the pinned kernel");
 

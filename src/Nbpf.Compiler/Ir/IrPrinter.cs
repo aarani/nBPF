@@ -118,6 +118,7 @@ public static class IrPrinter
             Op.PacketHas => $"packet.has {Operands()}, size {inst.Imm}",
             Op.PacketRefAt => $"packet.refat {Operands()}, size {inst.Imm}",
             Op.PacketTryRead => $"packet.tryread {Operands()}, size {inst.Imm}  ; {inst.Aux}",
+            Op.KsymAddr => $"ksym {((KernelVariable)inst.Aux!).Name}",
             Op.MapRef => $"mapref {((MapInfo)inst.Aux!).Name}",
             Op.MapLookup => $"map.lookup {Operands()}",
             Op.RingbufReserve => $"ringbuf.reserve {Operands()}, size {inst.Imm}",

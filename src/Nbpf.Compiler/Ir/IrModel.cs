@@ -65,6 +65,9 @@ public enum Op
     StackAddr,
     GlobalAddr,
 
+    /// <summary>The address of the kernel variable in <c>Aux</c> (a <c>KernelVariable</c>), which the loader fills in.</summary>
+    KsymAddr,
+
     /// <summary>The address of a function of the program (an <see cref="IrFunction"/> in <c>Aux</c>), for a helper that calls it back.</summary>
     FuncAddr,
 
@@ -73,6 +76,9 @@ public enum Op
 
     /// <summary>The id in the running kernel's BTF of the structure named in <c>Aux</c>, which the loader fills in (<c>TYPE_ID_TARGET</c>).</summary>
     KernelTypeId,
+
+    /// <summary>The id the object's own BTF gives the type in <c>Aux</c> (a <see cref="IL.TypeSig"/>), for <c>bpf_obj_new</c>.</summary>
+    LocalTypeId,
     Load,
     Store,
     MemZero,
@@ -250,6 +256,9 @@ public sealed class IrFunction(string name, ClrMethod method)
 
     /// <summary>The register (from 0) the first parameter arrives in: not 0 for a callback whose kernel signature passes something first.</summary>
     public int FirstParameterRegister { get; internal init; }
+
+    /// <summary>For a callback whose pointer parameters point at a node inside an object: where the node is, so that the method is given the object.</summary>
+    public int NodeOffset { get; internal init; }
 
     public List<IrSlot> Slots { get; } = [];
 

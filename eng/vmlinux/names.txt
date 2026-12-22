@@ -72,10 +72,16 @@ member user_regs_struct32.__ss RawSs
 # A structure in that namespace must not be spelled as a type of Nbpf.Kernel is: a program opens both.
 value tc_action TcActionObject
 value mac_address MacAddressBytes
-# Nbpf.Kernel's own BpfSpinLock, BpfTimer and BpfDynptr are what a program puts in a map value or on its stack; these are the kernel's layouts of them.
+# Nbpf.Kernel's own BpfSpinLock, BpfTimer, BpfDynptr and the list, tree and reference count types are what a program puts in a map value, an allocated object
+# or on its stack; these are the kernel's layouts of them.
 value bpf_spin_lock BpfSpinLockLayout
 value bpf_timer BpfTimerLayout
 value bpf_dynptr BpfDynptrLayout
+value bpf_list_head BpfListHeadLayout
+value bpf_list_node BpfListNodeLayout
+value bpf_rb_root BpfRbRootLayout
+value bpf_rb_node BpfRbNodeLayout
+value bpf_refcount BpfRefcountLayout
 # The raw form of a name that also has a plain one.
 value class___task_rq_lock_t RawClassTaskRqLockT
 # A member spelled as its structure is (C# does not allow it): the word the whole of it can be read as.

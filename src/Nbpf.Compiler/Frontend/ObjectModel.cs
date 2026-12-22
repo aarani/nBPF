@@ -95,6 +95,9 @@ public sealed class GlobalInfo
     public byte[]? Literal { get; }
 }
 
+/// <summary>A variable of the kernel a <c>[Ksym]</c> field declares: the field's name is the variable's, and <see cref="Type"/> the variable's type.</summary>
+public sealed record KernelVariable(string Name, TypeSig Type);
+
 /// <summary>One <c>[BpfObject]</c> class: what it declares, before any code is compiled.</summary>
 public sealed class BpfObjectModel(ClrType type, string license)
 {
@@ -104,6 +107,9 @@ public sealed class BpfObjectModel(ClrType type, string license)
     public List<MapInfo> Maps { get; } = [];
     public List<GlobalInfo> Globals { get; } = [];
     public List<ProgramInfo> Programs { get; } = [];
+    public List<KernelVariable> KernelVariables { get; } = [];
+
+    public KernelVariable? FindKernelVariable(string fieldName) => KernelVariables.FirstOrDefault(v => v.Name == fieldName);
 
     /// <summary>The map a static field belongs to, if it is one.</summary>
     public MapInfo? FindMap(string fieldName) => Maps.FirstOrDefault(m => m.Name == fieldName);
@@ -169,6 +175,15 @@ public static class ObjectModelReader
 
         foreach (var field in type.Fields.Where(f => f.IsStatic))
         {
+            if (field.CustomAttributes.Any(a => a.TypeName == "Nbpf.Kernel.KsymAttribute"))
+            {
+                if (field.FieldType is GenericInstSig { Generic.FullName: "Nbpf.Kernel.PercpuPtr`1" } perCpu)
+                    model.KernelVariables.Add(new KernelVariable(field.Name, perCpu.Arguments[0]));
+                else
+                    diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}.{field.Name}' is [Ksym] and has type '{field.FieldType}'; a kernel variable is declared as a PercpuPtr<T>.", null);
+                continue;
+            }
+
             if (field.FieldType is GenericInstSig sequence && KernelSurface.SequenceMaps.ContainsKey(sequence.Generic.FullName))
             {
                 var capacity = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MaxEntriesAttribute");

@@ -817,9 +817,10 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 
   **Externs and kfuncs.** The loader resolves what an object declares with `__ksym` and `__kconfig` (libbpf's externs): kernel functions by name in the running
   kernel's BTF, typed variables likewise, untyped symbols from `/proc/kallsyms`, and configuration values into a read-only map (weak ones the kernel lacks are
-  zero). In C#, `Kfuncs.*` in `Nbpf.Kernel.Types` has a stub for 176 of the 272 kernel functions the pinned kernel tags (`eng/gen-kfuncs.cs`): task, cgroup and
-  cpumask references, RCU locks, dynptrs, packet slices, open-coded iterators, crypto, work queues, casts and more. The others need struct_ops, arena maps or
-  kprobe sessions (issue #76), or allocated objects and graph structures. Run on real kernels (`ExternTests`, `KernelKfuncTests`).
+  zero). In C#, `Kfuncs.*` in `Nbpf.Kernel.Types` has a stub for 193 of the 272 kernel functions the pinned kernel tags (`eng/gen-kfuncs.cs`): task, cgroup and
+  cpumask references, RCU locks, dynptrs, packet slices, open-coded iterators, crypto, work queues, casts, allocated objects in linked lists and red-black trees
+  (`Kptr<T>` and `PercpuKptr<T>` in map values) and more. A per-CPU kernel variable is declared `[Ksym]` and read through `Bpf.ThisCpuPtr` and its siblings. The others need struct_ops, arena maps or
+  kprobe sessions (issue #76). Run on real kernels (`ExternTests`, `KernelKfuncTests`).
 
   **Helpers.** Every BPF helper is accounted for by `eng/gen-helpers.cs`: a `Bpf.*` stub (a buffer and its size are one `ref T` or `in T`), a `Vmlinux.*` one in
   `Nbpf.Kernel.Types` for those that take or give kernel structures, a member of the maps (`ForEach`, `LookupOnCpu`, `InitTimer`, `SetTimerCallback`,

@@ -108,4 +108,43 @@ public static partial class Bpf
     /// </summary>
     [HelperStub("loop", "0,1,2,#0")]
     public static long Loop<TContext>(uint count, LoopCallback<TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Puts <paramref name="obj"/> in <paramref name="field"/> and takes what was there, null at first (<c>bpf_kptr_xchg</c>, Linux 6.1).</summary>
+    [HelperStub("kptr_xchg", "0,1")]
+    public static MapValue<T> KptrXchg<T>(ref Kptr<T> field, MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Takes what is in <paramref name="field"/>, leaving it empty (<c>bpf_kptr_xchg</c> with NULL).</summary>
+    [HelperStub("kptr_xchg", "0,#0")]
+    public static MapValue<T> KptrTake<T>(ref Kptr<T> field) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The copy of a per-CPU object for the CPU the program runs on (<c>bpf_this_cpu_ptr</c>, Linux 5.10).</summary>
+    [HelperStub("this_cpu_ptr", "0")]
+    public static MapValue<T> ThisCpuPtr<T>(PercpuPtr<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The copy of a per-CPU object for CPU <paramref name="cpu"/>, null when there is no such CPU (<c>bpf_per_cpu_ptr</c>, Linux 5.10).</summary>
+    [HelperStub("per_cpu_ptr", "0,1")]
+    public static MapValue<T> PerCpuPtr<T>(PercpuPtr<T> obj, uint cpu) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Puts a per-CPU object in <paramref name="field"/> and takes what was there, null at first (<c>bpf_kptr_xchg</c>).</summary>
+    [HelperStub("kptr_xchg", "0,1")]
+    public static PercpuPtr<T> KptrXchg<T>(ref PercpuKptr<T> field, PercpuPtr<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Puts a referenced kernel object in <paramref name="field"/> and takes what was there, null at first (<c>bpf_kptr_xchg</c>).</summary>
+    [HelperStub("kptr_xchg", "0,1")]
+    public static KPtr<T> KptrXchg<T>(ref Kptr<T> field, KPtr<T> value) where T : struct => throw KernelOnly.Exception();
+
+    /// <summary>Takes the kernel object out of <paramref name="field"/>, leaving it empty; the caller releases it or puts it back.</summary>
+    [HelperStub("kptr_xchg", "0,#0")]
+    public static KPtr<T> KptrTakeKernel<T>(ref Kptr<T> field) where T : struct => throw KernelOnly.Exception();
+
+    /// <summary>This CPU's copy of a per-CPU kernel structure (<c>bpf_this_cpu_ptr</c>).</summary>
+    [HelperStub("this_cpu_ptr", "0")]
+    public static KPtr<T> ThisCpuStruct<T>(PercpuPtr<T> variable) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>A CPU's copy of a per-CPU kernel structure; null for a CPU there is none of (<c>bpf_per_cpu_ptr</c>).</summary>
+    [HelperStub("per_cpu_ptr", "0,1")]
+    public static KPtr<T> PerCpuStruct<T>(PercpuPtr<T> variable, uint cpu) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>What <paramref name="field"/> keeps, which stays there; null when it is empty. A plain load of the map value.</summary>
+    public static PercpuPtr<T> KptrRead<T>(ref PercpuKptr<T> field) where T : unmanaged => throw KernelOnly.Exception();
 }

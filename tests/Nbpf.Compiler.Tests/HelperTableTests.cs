@@ -177,7 +177,8 @@ public class HelperTableTests
     [Fact]
     public void The_hand_written_buffer_stubs_are_helpers_whose_sizes_the_buffer_types_give()
     {
-        var written = AllStubs.Where(s => s.IsGenericMethodDefinition && !HasHelperStub(s)).ToList();
+        // KptrRead is no helper: it is a load of a map value that the verifier knows by the field.
+        var written = AllStubs.Where(s => s.IsGenericMethodDefinition && !HasHelperStub(s) && s.Name != nameof(Nbpf.Kernel.Bpf.KptrRead)).ToList();
         Assert.Equal(["CsumDiff", "CsumDiff", "GetCurrentComm", "SkbLoadBytes"], written.Select(s => s.Name).Order());
         foreach (var stub in written)
         {

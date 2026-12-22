@@ -51,10 +51,27 @@ internal sealed class BtfTypes(BtfBuilder btf)
                 return btf.Pointer(0);
             case GenericInstSig generic when TypeLayouts.Of(generic, out _)?.Array is { } array:
                 return Array(array);
+            // A list head or a tree root is opaque, under the kernel's name; what it holds is said by a tag on the member it is (Struct).
+            case GenericInstSig { Generic.FullName: ListHead }:
+                return Opaque("bpf_list_head", 16);
+            case GenericInstSig { Generic.FullName: RbRoot }:
+                return Opaque("bpf_rb_root", 16);
+            case GenericInstSig { Generic.FullName: "Nbpf.Kernel.Kptr`1" or "Nbpf.Kernel.PercpuKptr`1" } kptr:
+                // __kptr / __percpu_kptr: a pointer with that type tag to the object's type; a kernel structure is only its name, which the kernel finds in its BTF.
+                var target = kptr.Arguments[0];
+                var pointed = target is NamedSig kernel && KernelName(kernel) is { } kernelType ? btf.Struct(kernelType, 0, []) : For(target);
+                return btf.Pointer(btf.TypeTag(kptr.Generic.FullName == "Nbpf.Kernel.Kptr`1" ? "kptr" : "percpu_kptr", pointed));
             default:
                 throw new NotSupportedException($"'{type}' has no BTF type");
         }
     }
+
+    private const string ListHead = "Nbpf.Kernel.BpfListHead`1", RbRoot = "Nbpf.Kernel.BpfRbRoot`1";
+
+    private int Opaque(string name, int size) => _structs.TryGetValue(name, out var id) ? id : _structs[name] = btf.Struct(name, size, []);
+
+    /// <summary>The type of an extern variable: a kernel structure is only its name, as in a kfunc's prototype.</summary>
+    internal int Extern(TypeSig type) => type is NamedSig named && KernelName(named) is { } kernel ? Opaque(kernel, 0) : For(type);
 
     private int Array(InlineArrayLayout array) => btf.Array(For(array.Element), ArrayIndex, array.Length);
 
@@ -68,13 +85,34 @@ internal sealed class BtfTypes(BtfBuilder btf)
             .OrderBy(f => f.Value.Offset)
             .Select(f => new BtfMemberSpec(f.Key, For(f.Value.Type), f.Value.Offset * 8))
             .ToList();
-        // A type the kernel knows by name (bpf_spin_lock, bpf_timer) is written under it: the verifier finds it in a map value by that name.
-        var simple = type.Definition is { } definition
-            && definition.Assembly.GetType(definition.Handle).CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.KernelTypeAttribute")?.FixedArguments[0].Value is string kernelName
-            ? kernelName
-            : type.DisplayName[(type.DisplayName.LastIndexOfAny(['.', '+']) + 1)..];
-        return _structs[type.FullName] = btf.Struct(simple, layout.Size, members);
+        var id = _structs[type.FullName] = btf.Struct(Name(type), layout.Size, members);
+
+        // __contains(node type, member): what a list head or a tree root holds, on the member that it is.
+        var component = 0;
+        foreach (var field in layout.Fields.OrderBy(f => f.Value.Offset))
+        {
+            if (field.Value.Type is GenericInstSig { Generic.FullName: ListHead or RbRoot } holder && holder.Arguments[0] is NamedSig node)
+            {
+                var link = holder.Generic.FullName == ListHead ? "bpf_list_node" : "bpf_rb_node";
+                var member = TypeLayouts.Of(node, out _)?.Fields.Where(f => f.Value.Type is NamedSig n && KernelName(n) == link).Select(f => f.Key).ToList() ?? [];
+                if (member.Count != 1)
+                    throw new NotSupportedException($"'{node}', which '{field.Key}' holds, needs exactly one field of the type for {link}");
+                For(node); // the node type is in the BTF, under its name
+                btf.DeclTag($"contains:{Name(node)}:{member[0]}", id, component);
+            }
+
+            component++;
+        }
+
+        return id;
     }
+
+    /// <summary>The name of a structure in the BTF: the kernel's for one it knows by name (bpf_spin_lock, bpf_timer), which the verifier finds by it.</summary>
+    private static string Name(NamedSig type) => KernelName(type) ?? type.DisplayName[(type.DisplayName.LastIndexOfAny(['.', '+']) + 1)..];
+
+    private static string? KernelName(NamedSig type) => type.Definition is { } definition
+        ? definition.Assembly.GetType(definition.Handle).CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.KernelTypeAttribute")?.FixedArguments[0].Value as string
+        : null;
 
     /// <summary><c>struct xdp_md</c>, the context an XDP program is given.</summary>
     internal int XdpMd()

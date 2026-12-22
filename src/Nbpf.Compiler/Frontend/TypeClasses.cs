@@ -61,6 +61,7 @@ internal sealed record TypeClass(
                     _ => Unsupported($"'{type}' has no BPF representation (no floating point, strings or objects)"),
                 };
             case NamedSig { FullName: "Nbpf.Kernel.BpfSocket" or "Nbpf.Kernel.BpfTcpSocket" }: // a pointer that may be null, checked like a map value
+            case GenericInstSig { Generic.FullName: "Nbpf.Kernel.PercpuPtr`1" }:
             case GenericInstSig { Generic.FullName: "Nbpf.Kernel.MapValue`1" }:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr, IsMapValue: true);
             case GenericInstSig { Generic.FullName: "Nbpf.Kernel.KPtr`1" }:

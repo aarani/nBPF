@@ -149,12 +149,12 @@ public class KernelHelperTests
         Assert.Equal(1ul, states[0u].Fired);
     }
 
-    private static byte[] NewerKernel()
+    internal static byte[] NewerKernel(string name = "NewerKernel")
     {
         var diagnostics = new DiagnosticBag();
         using var assemblies = new AssemblySet();
         var assembly = assemblies.Open(typeof(Nbpf.Compiler.NegativeFixtures.NewerKernel).Assembly.Location);
-        var model = Assert.Single(ObjectModelReader.Read(assembly, diagnostics, t => t.FullName.EndsWith(".NewerKernel", StringComparison.Ordinal)));
+        var model = Assert.Single(ObjectModelReader.Read(assembly, diagnostics, t => t.FullName.EndsWith("." + name, StringComparison.Ordinal)));
         var module = new IlToIr(model, diagnostics, new CompilerOptions { TargetKernel = new KernelVersion(6, 8) }).BuildModule();
         var bytes = ObjectWriter.Write(BackendCompiler.Compile(module, diagnostics), model, diagnostics);
         Assert.Empty(diagnostics);

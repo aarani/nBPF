@@ -56,6 +56,7 @@ public static class Disassembler
             {
                 { Kind: RelocKind.MapFd } r => $"{R(dst, false)} = map[{((MapInfo)r.Target).Name}] ll",
                 { Kind: RelocKind.GlobalData } r => $"{R(dst, false)} = global[{((GlobalInfo)r.Target).Name}] ll",
+                { Kind: RelocKind.Ksym } r => $"{R(dst, false)} = ksym[{((KernelVariable)r.Target).Name}] ll",
                 { Kind: RelocKind.Function } r => $"{R(dst, false)} = func {((IrFunction)r.Target).Name} ll",
                 _ => $"{R(dst, false)} = {Hex((long)(uint)insn.Imm | ((long)next.Imm << 32))} ll",
             };

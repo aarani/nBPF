@@ -52,12 +52,17 @@ public static class KindAnalysis
             case Op.CallHelper when inst.Aux is "bpf_map_lookup_percpu_elem" or "bpf_dynptr_data" or "bpf_sk_lookup_tcp" or "bpf_sk_lookup_udp" or "bpf_skc_lookup_tcp"
                 or "bpf_sk_fullsock" or "bpf_tcp_sock" or "bpf_get_listener_sock":
                 return PtrKind.MapValueOrNull;
+            // These two give a value of the program's (checked for null here) or a kernel structure (checked by the verifier).
+            case Op.CallHelper when inst.Aux is "bpf_per_cpu_ptr" or "bpf_kptr_xchg" && inst.Sub != HelperResults.KernelPointer:
+                return PtrKind.MapValueOrNull;
             case Op.Const:
                 return inst.Imm == 0 ? PtrKind.Null : PtrKind.Mixed;
             case Op.Param:
                 if (parameters is not null && parameters.TryGetValue((int)inst.Imm, out var passed))
                     return passed;
                 return function.Program is not null ? PtrKind.Ctx : PtrKind.Mixed;
+            case Op.Load when inst.Aux is KptrLoad: // a kptr field may be empty
+                return PtrKind.MapValueOrNull;
             case Op.Load when inst.Aux is BtfPointerArgument:
                 return PtrKind.KernelBtf;
             case Op.KernelLoad:
@@ -72,6 +77,8 @@ public static class KindAnalysis
                 return PtrKind.Stack;
             case Op.GlobalAddr:
                 return PtrKind.Global;
+            case Op.KsymAddr:
+                return PtrKind.KernelBtf;
             case Op.PacketRefAt or Op.PacketData:
                 return PtrKind.Packet;
             case Op.PacketDataEnd:
@@ -129,7 +136,7 @@ public static class KindAnalysis
                 RequireChecked(inst.Operands[0], inst, diagnostics, "writing through it");
                 break;
             // Submit and discard of a ring buffer record have a message of their own (ReferenceAnalysis).
-            case Op.CallHelper or Op.CallKfunc when inst.Aux is not ("bpf_ringbuf_submit" or "bpf_ringbuf_discard"):
+            case Op.CallHelper or Op.CallKfunc when inst.Aux is not ("bpf_ringbuf_submit" or "bpf_ringbuf_discard" or "bpf_kptr_xchg"):
                 foreach (var argument in inst.Operands.Where(o => o.Shape == IrShape.Ptr))
                     RequireChecked(argument, inst, diagnostics, "passing it to a helper");
                 break;

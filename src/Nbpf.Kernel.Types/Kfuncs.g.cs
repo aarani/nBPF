@@ -6,11 +6,10 @@
 namespace Nbpf.Kernel;
 
 /// <summary>
-/// The kernel functions programs may call (kfuncs), 170 of the 272 the pinned kernel tags (6 more are written by hand). The loader resolves each by name in the running kernel's BTF, and says
+/// The kernel functions programs may call (kfuncs), 170 of the 272 the pinned kernel tags (23 more are written by hand). The loader resolves each by name in the running kernel's BTF, and says
 /// which the kernel lacks. Not here, for want of what they need:
 /// a struct_ops program (#43): 63.
 /// a struct_ops program: TCP congestion control (#43): 11.
-/// allocated objects and graph structures, described in BTF: 17.
 /// arena maps and address spaces (#47): 3.
 /// kprobe session programs (#44): 2.
 /// </summary>
