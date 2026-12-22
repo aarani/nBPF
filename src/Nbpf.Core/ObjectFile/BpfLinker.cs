@@ -38,7 +38,7 @@ internal static class BpfLinker
     /// data by section name (".rodata"). CO-RE and externs are not handled yet.
     /// </summary>
     internal static IReadOnlyList<LinkedProgram> Link(
-        IElfObject elf, IReadOnlyDictionary<string, int> mapFds)
+        IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs = null)
     {
         if (elf.Class != ElfClass.Elf64 || elf.Endianness != ElfEndianness.Little)
             throw new NotSupportedException(
@@ -64,7 +64,7 @@ internal static class BpfLinker
             foreach (var symbol in elf.Symbols)
             {
                 if (symbol.Type == ElfSymbolType.Func && symbol.SectionIndex == section.Index)
-                    programs.Add(LinkProgram(elf, mapFds, section, symbol, progType));
+                    programs.Add(LinkProgram(elf, mapFds, externs, section, symbol, progType));
             }
         }
 
@@ -72,7 +72,7 @@ internal static class BpfLinker
     }
 
     private static LinkedProgram LinkProgram(
-        IElfObject elf, IReadOnlyDictionary<string, int> mapFds,
+        IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs,
         IElfSection section, in ElfSymbol program, BpfProgType progType)
     {
         var insns = new List<BpfInsn>();
@@ -99,6 +99,13 @@ internal static class BpfLinker
             }
 
             var symbol = ResolveSymbol(elf, relocation);
+            // An extern (__ksym, __kconfig) is in no section of the object.
+            if (symbol.SectionIndex == 0 && externs is not null && externs.TryGet(symbol.Name, out var found))
+            {
+                PatchExtern(program.Name, insns, index, relocation.Type, symbol.Name, found, mapFds);
+                continue;
+            }
+
             var target = ResolveSection(elf, program.Name, symbol);
 
             switch (relocation.Type)
@@ -125,6 +132,37 @@ internal static class BpfLinker
 
         return new LinkedProgram(program.Name, section.Name, progType, insns.ToArray(), segments);
     }
+
+    /// <summary>A call of a kfunc, or an ld_imm64 of a kernel function, variable, symbol or configuration value.</summary>
+    private static void PatchExtern(
+        string programName, List<BpfInsn> insns, int index, BpfRelocationType type, string name, in Extern found, IReadOnlyDictionary<string, int> mapFds)
+    {
+        if (type == BpfRelocationType.Bpf64_32)
+        {
+            if (insns[index].OpCode != Asm.CallOpCode || found.Kind != ExternKind.Function)
+                throw new InvalidDataException($"Program '{programName}': the call of '{name}' is not a call of a kernel function.");
+            // A weak kfunc the kernel lacks leaves a call that no verifier takes, to be skipped by the program's own check (bpf_ksym_exists).
+            insns[index] = found.Missing ? insns[index].WithSrcImm(0, MissingKfunc) : insns[index].WithSrcImm(Asm.PseudoKfuncCall, found.BtfId);
+            return;
+        }
+
+        if (type != BpfRelocationType.Bpf64_64 || index + 1 >= insns.Count || insns[index].OpCode != Asm.LdImm64OpCode)
+            throw new InvalidDataException($"Program '{programName}': the reference to '{name}' does not land on a two-slot ld_imm64 instruction.");
+
+        var addend = insns[index].Imm;
+        var (source, low, high) = found.Kind switch
+        {
+            _ when found.Missing => ((byte)0, 0, 0),
+            ExternKind.Function or ExternKind.Variable => (Asm.PseudoBtfId, found.BtfId, 0),
+            ExternKind.Address => ((byte)0, unchecked((int)(found.Address + (ulong)addend)), unchecked((int)((found.Address + (ulong)addend) >> 32))),
+            _ => (Asm.PseudoMapValue, mapFds[".kconfig"], found.Offset + addend),
+        };
+        insns[index] = insns[index].WithSrcImm(source, low);
+        insns[index + 1] = insns[index + 1].WithImm(high);
+    }
+
+    /// <summary>The helper number a call of a missing weak kfunc is given: none has it, so the verifier refuses it only if it can be reached.</summary>
+    private const int MissingKfunc = 0x0bad2310;
 
     /// <summary>Map and global-data references: a two-slot ld_imm64 whose imm gets
     /// the map fd — and, for data, whose high slot gets the offset into the value.</summary>

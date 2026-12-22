@@ -15,6 +15,9 @@ public enum RelocKind
     /// <summary>An LD_IMM64 that loads the address of another function (pseudo func), for a callback.</summary>
     Function,
 
+    /// <summary>A call of a kernel function (a kfunc), by name: an ELF relocation against an undefined symbol.</summary>
+    Kfunc,
+
     /// <summary>A BPF-to-BPF call to another function.</summary>
     Call,
 

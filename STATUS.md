@@ -599,8 +599,8 @@ Deferred, by decision: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once their
 consumer exists (`bpf_link`, TCX, `kprobe_multi`, batch map ops). The attach code's `EINVAL` fallbacks already do their job
 without them. Also deferred: XDP on a physical NIC, since neither CI nor the
-dev container has one. Extern resolution (kconfig, kfuncs)
-from [DESIGN.md §4.4](DESIGN.md#44-relocations) is also still open. Not yet started: attachment for
+dev container has one.
+Not yet started: attachment for
 `kprobe_multi` and `uprobe_multi`, USDT probes, cgroup hooks newer than 5.4
 and the sockopt/sock_ops program types, fmod_ret/LSM/iter tracing programs,
 and all of the source-generator and design-time tooling described in
@@ -735,7 +735,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   and a helper that kernel does not have (`NBPF5001`), or that the program type may not call on the kernels
   measured (`NBPF5002`, `NBPF5003`), is an error at the C# line that names the release it needs. Nothing is
   said about program types below the oldest kernel measured (5.15), and `-p:NbpfCheckHelpers=false` (`--no-helper-check`) hands the
-  decision to the verifier. XDP on 5.15 may call 58 helpers against 87 on 6.8. kfuncs and a program-return range check are not done.
+  decision to the verifier. XDP on 5.15 may call 58 helpers against 87 on 6.8. a program-return range check is not done.
 
   Tail calls (M8): `[MaxEntries(n)] static ProgramArray next;` declares a program array, and
   `next.TailCall(ctx, 1)` jumps to the program in slot 1 (`bpf_tail_call`), carrying on with the code after it when
@@ -814,6 +814,12 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   program's project, which it references, still builds optimized, with nothing set in either (the application is not made optimized; a project that is both an application and a program is
   stopped by the compiler's `NBPF3005` unless it sets `Optimize` itself). `-p:NbpfEmbedObjects=false` embeds nothing. Checked by two `dotnet build` tests (the object is in the host's assembly and follows a change;
   it can be turned off and a program the compiler refuses stops the host's build), unit tests of the lookup, a Linux test that loads by type, and `eng/pack-smoke.sh` (an application that gets the targets through `Nbpf.Userspace.All`). Not done: a typed skeleton (names and types as C# members) over it. **Packaging** (built; `0.1.0-preview.4` is on nuget.org): `eng/pack.sh` makes the packages and `eng/pack-smoke.sh` builds a program from them (see below). **Versions and releases:** the git tags are the only place a version is written. A tag `v<major>.<minor>.<patch>[-<prerelease>]` is that version (`v0.1.0-preview.2` is 0.1.0-preview.2, `v0.1.0` is stable; a suffix makes it a prerelease on nuget.org), and `eng/version.sh` works it out with MinVer (`eng/version/Nbpf.Version.csproj`, the only project that uses it): a commit after a tag is `<tag>.<commits since>` (0.1.0-preview.2.5), before any tag 0.1.0-preview.0.<commits>, and after a stable tag the next patch as `0.1.1-preview.0.<commits>`. `eng/pack.sh` passes that version to every pack and writes it to `artifacts/version.txt`; an ordinary build is 0.0.0-dev. To release: tag a commit of `main` and push the tag (`git tag v0.1.0-preview.2 && git push origin v0.1.0-preview.2`). **Publishing to nuget.org:** the tag runs `ci.yml`, whose `packages` job first runs `eng/check-release-tag.sh` (the tag is a version, its commit is on `main`, and the version worked out from the checkout is exactly the tag's, so nothing follows it), and its `publish` job, after build, packages and linux-tests pass, pushes every `.nupkg` and `.snupkg` with `dotnet nuget push --skip-duplicate`. There is no API key: the job runs in the `package` environment with `id-token: write`, and `NuGet/login` trades its OIDC token for a short-lived key under a trusted publishing policy on nuget.org (owner is the nuget.org user in the repository variable `NUGET_USER`, patterns `nBPF*` and `Nbpf.*`, repository `aarani/nBPF`, workflow `ci.yml`, environment `package`). Each package carries `PACKAGE.md` as its readme, its XML documentation (for what an editor shows; not the compiler's), a symbols package (none for the metas and the compiler, which have no assembly), and a deterministic build; `eng/pack.sh` turns on `ContinuousIntegrationBuild` in CI only (it rewrites the PDBs' source paths to `/_/`, which the tests, reading sources by those paths, cannot have).
+
+  **Externs and kfuncs.** The loader resolves what an object declares with `__ksym` and `__kconfig` (libbpf's externs): kernel functions by name in the running
+  kernel's BTF, typed variables likewise, untyped symbols from `/proc/kallsyms`, and configuration values into a read-only map (weak ones the kernel lacks are
+  zero). In C#, `Kfuncs.*` in `Nbpf.Kernel.Types` has a stub for 176 of the 272 kernel functions the pinned kernel tags (`eng/gen-kfuncs.cs`): task, cgroup and
+  cpumask references, RCU locks, dynptrs, packet slices, open-coded iterators, crypto, work queues, casts and more. The others need struct_ops, arena maps or
+  kprobe sessions (issue #76), or allocated objects and graph structures. Run on real kernels (`ExternTests`, `KernelKfuncTests`).
 
   **Helpers.** Every BPF helper is accounted for by `eng/gen-helpers.cs`: a `Bpf.*` stub (a buffer and its size are one `ref T` or `in T`), a `Vmlinux.*` one in
   `Nbpf.Kernel.Types` for those that take or give kernel structures, a member of the maps (`ForEach`, `LookupOnCpu`, `InitTimer`, `SetTimerCallback`,

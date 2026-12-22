@@ -19,7 +19,7 @@ internal sealed class BtfBuilder
 {
     private const ushort Magic = 0xEB9F;
 
-    private const int KindInt = 1, KindPtr = 2, KindArray = 3, KindStruct = 4, KindEnum = 6, KindConst = 10,
+    private const int KindInt = 1, KindPtr = 2, KindArray = 3, KindStruct = 4, KindUnion = 5, KindEnum = 6, KindConst = 10,
         KindFunc = 12, KindFuncProto = 13, KindVar = 14, KindDatasec = 15, KindDeclTag = 17;
 
     private readonly List<uint> _types = [];
@@ -145,6 +145,12 @@ internal sealed class BtfBuilder
     }
 
     /// <summary>A function of a prototype. A global one (a program, an entry point) is linkage 1; a static one 0.</summary>
+    /// <summary>A function of the kernel the program calls (extern linkage).</summary>
+    internal int ExternFunc(string name, int proto) => Add(String(Identifier(name)), KindFunc, 2, (uint)proto);
+
+    /// <summary>A union of no members, for a name a prototype refers to.</summary>
+    internal int Union(string name) => Add(String(Identifier(name)), KindUnion, 0, 0);
+
     internal int Func(string name, int proto, bool global) =>
         Add(String(Identifier(name)), KindFunc, global ? 1 : 0, (uint)proto);
 

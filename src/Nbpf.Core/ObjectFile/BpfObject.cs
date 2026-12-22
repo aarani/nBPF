@@ -102,6 +102,8 @@ public sealed class BpfObject : IDisposable
         var kernelBtf = new Lazy<IBtfTypeGraph>(TracingAttachment.LoadKernelBtf);
 
         ApplyCoreRelocations(elf, btf, extInfo, options, kernelBtf);
+        // __ksym and __kconfig, against the running kernel.
+        var externs = Externs.Resolve(elf, btf, kernelBtf);
 
         var features = options?.Features ?? KernelFeatures.Running;
         var maps = new Dictionary<string, BpfObjectMap>();
@@ -111,12 +113,21 @@ public sealed class BpfObject : IDisposable
         {
             string? btfError = null;
             if (rawBtf is not null)
-                (btfHandle, btfError) = LoadBtf(rawBtf, features);
+                (btfHandle, btfError) = LoadBtf(BtfExternFixup.Apply(rawBtf, externs.ConfigLayout), features);
             var btfStrings = btfHandle is not null && extInfo is not null ? BtfRecords.StringOffsets(rawBtf!) : null;
 
             var unplaced = new HashSet<string>(options?.Constants?.Keys ?? []);
             foreach (var spec in BpfMapPlanner.Plan(elf, btf))
                 maps.Add(spec.Name, CreateMap(spec.Name == ".rodata" ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true, btfHandle));
+
+            // The configuration values, in a map the programs read and cannot write.
+            if (externs.Config is { } config)
+            {
+                var datasec = btf!.Find(".kconfig", BtfKind.Datasec)!;
+                maps.Add(".kconfig", CreateMap(
+                    new BpfMapSpec(".kconfig", BpfMapType.Array, 4, (uint)config.Length, 1, BpfMapCreateFlags.RdonlyProg, config, true, 0, (uint)datasec.Id),
+                    mmap: false, btfHandle));
+            }
 
             if (unplaced.Count > 0)
                 throw new ArgumentException(
@@ -124,7 +135,7 @@ public sealed class BpfObject : IDisposable
 
             var mapFds = maps.ToDictionary(m => m.Key, m => m.Value.Handle.Fd);
             string license = License(elf);
-            foreach (var linked in BpfLinker.Link(elf, mapFds))
+            foreach (var linked in BpfLinker.Link(elf, mapFds, externs))
             {
                 // Last step before the kernel sees it: swap helpers this kernel lacks
                 // for older equivalents (DESIGN §4.5).

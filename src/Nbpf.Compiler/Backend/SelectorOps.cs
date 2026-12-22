@@ -131,6 +131,9 @@ internal sealed partial class Selector
             case Op.AtomicAdd:
                 SelectAtomic(inst);
                 break;
+            case Op.CallKfunc:
+                SelectKfuncCall(inst);
+                break;
             case Op.CallHelper:
                 SelectHelperCall(inst);
                 break;
@@ -673,6 +676,23 @@ internal sealed partial class Selector
         var call = new MInst { Kind = MKind.Call, HelperId = helper.Id };
         foreach (var argument in inst.Operands)
             call.Args.AddRange(ArgsFor(argument));
+        Add(call);
+        if (inst.Shape != IrShape.Void)
+            Mov(Reg(inst), 0, false);
+    }
+
+    private void SelectKfuncCall(IrInst inst)
+    {
+        // The loader puts the function's id in the running kernel's BTF into the call.
+        var call = new MInst { Kind = MKind.Call, RelocKind = RelocKind.Kfunc, RelocTarget = ((KfuncCall)inst.Aux!).Name };
+        foreach (var argument in inst.Operands)
+            call.Args.AddRange(ArgsFor(argument));
+        if (call.Args.Count > 5)
+        {
+            Fail(DiagnosticCodes.BackendLimit, $"the call of {call.RelocTarget} passes {call.Args.Count} register arguments; BPF passes at most 5.");
+            return;
+        }
+
         Add(call);
         if (inst.Shape != IrShape.Void)
             Mov(Reg(inst), 0, false);

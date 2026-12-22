@@ -142,3 +142,13 @@ public sealed class HelperStubAttribute(string helper, string registers) : Attri
     public string Helper { get; } = helper;
     public string Registers { get; } = registers;
 }
+
+/// <summary>
+/// On a generated stub of a kernel function (a kfunc): its name, and what fills each argument, in the form of <see cref="HelperStubAttribute"/>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class KfuncStubAttribute(string function, string registers) : Attribute
+{
+    public string Function { get; } = function;
+    public string Registers { get; } = registers;
+}

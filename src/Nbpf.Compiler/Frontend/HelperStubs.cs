@@ -5,21 +5,24 @@ using Nbpf.Compiler.Ir;
 namespace Nbpf.Compiler.Frontend;
 
 /// <summary>What the <c>[HelperStub]</c> of a method says: the helper it calls and what fills each register.</summary>
-internal sealed record HelperStub(string Helper, IReadOnlyList<string> Registers);
+internal sealed record HelperStub(string Helper, IReadOnlyList<string> Registers, bool Kfunc = false);
+
+/// <summary>A call of a kfunc: its name, and whether what it returns may be null and has to be checked.</summary>
+internal sealed record KfuncCall(string Name, bool Nullable);
 
 internal static class HelperStubs
 {
-    private const string AttributeName = "Nbpf.Kernel.HelperStubAttribute";
+    private const string AttributeName = "Nbpf.Kernel.HelperStubAttribute", KfuncAttributeName = "Nbpf.Kernel.KfuncStubAttribute";
 
     internal static HelperStub? Find(MethodRef method)
     {
         if (method.Definition is not { } definition || definition.Handle.Kind != HandleKind.MethodDefinition
             || definition.Assembly.GetMethod((MethodDefinitionHandle)definition.Handle) is not { } callee
-            || callee.CustomAttributes.FirstOrDefault(a => a.TypeName == AttributeName) is not { } attribute)
+            || callee.CustomAttributes.FirstOrDefault(a => a.TypeName is AttributeName or KfuncAttributeName) is not { } attribute)
             return null;
 
         var registers = (string)attribute.FixedArguments[1].Value!;
-        return new HelperStub((string)attribute.FixedArguments[0].Value!, registers.Split(',', StringSplitOptions.RemoveEmptyEntries));
+        return new HelperStub((string)attribute.FixedArguments[0].Value!, registers.Split(',', StringSplitOptions.RemoveEmptyEntries), attribute.TypeName == KfuncAttributeName);
     }
 }
 
@@ -37,6 +40,7 @@ internal sealed partial class FunctionBuilder
                 '#' => Const(IrShape.I64, long.Parse(register[1..])),
                 's' => Const(IrShape.I32, SizeOfReferent(method, int.Parse(register[1..]))),
                 'b' => TypedPointer(method, values[int.Parse(register[1..])], int.Parse(register[1..])),
+                'i' => TypeId(method, int.Parse(register[1..])),
                 't' => Text(method, values[int.Parse(register[1..])]),
                 'n' => Const(IrShape.I32, Text(method, values[int.Parse(register[1..])]).Aux is GlobalInfo { Literal: { } bytes } ? bytes.Length : 0),
                 'v' => Listed(values[int.Parse(register[1..])..], out listed),
@@ -46,8 +50,8 @@ internal sealed partial class FunctionBuilder
             .ToArray();
 
         var cls = TypeClass.Classify(method.Signature.ReturnType);
-        var call = Emit(Op.CallHelper, cls.Kind == ClassKind.Void ? IrShape.Void : cls.Shape, operands);
-        call.Aux = "bpf_" + stub.Helper;
+        var call = Emit(stub.Kfunc ? Op.CallKfunc : Op.CallHelper, cls.Kind == ClassKind.Void ? IrShape.Void : cls.Shape, operands);
+        call.Aux = stub.Kfunc ? new KfuncCall(stub.Helper, cls.IsMapValue) : "bpf_" + stub.Helper;
         // An "s" register is the size of what a ref or in parameter refers to, and that parameter's own register is the memory of that size.
         call.Buffers = stub.Registers
             .Where(register => register[0] == 's')
@@ -64,19 +68,26 @@ internal sealed partial class FunctionBuilder
     /// </summary>
     private IrInst TypedPointer(MethodRef method, IrInst value, int parameter)
     {
-        var name = method.GenericArguments[parameter] is NamedSig { Definition: { } definition }
-            ? definition.Assembly.GetType(definition.Handle).CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.KernelTypeAttribute")?.FixedArguments[0].Value as string
-            : null;
-        if (name is null)
-            throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{method.Name}' takes a pointer to a kernel structure, of the generated types.");
-
         var slot = NewSlot("btf_ptr", 16, 8, false, null);
-        var id = Emit(Op.KernelTypeId, IrShape.I32);
-        id.Aux = name;
+        var id = TypeId(method, parameter);
         Store(StackAddr(slot, 0), value, MemType.U64, 0);
         Store(StackAddr(slot, 8), id, MemType.U32, 0);
         Store(StackAddr(slot, 12), Const(IrShape.I32, 0), MemType.U32, 0);
         return StackAddr(slot, 0);
+    }
+
+    /// <summary>The id in the running kernel's BTF of the kernel structure that is the method's generic argument at <paramref name="argument"/>.</summary>
+    private IrInst TypeId(MethodRef method, int argument)
+    {
+        var name = method.GenericArguments[argument] is NamedSig { Definition: { } definition }
+            ? definition.Assembly.GetType(definition.Handle).CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.KernelTypeAttribute")?.FixedArguments[0].Value as string
+            : null;
+        if (name is null)
+            throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{method.Name}' takes a kernel structure, of the generated types.");
+
+        var id = Emit(Op.KernelTypeId, IrShape.I32);
+        id.Aux = name;
+        return id;
     }
 
     /// <summary>A string argument, which has to be a literal: the helper is given its bytes in read-only data.</summary>

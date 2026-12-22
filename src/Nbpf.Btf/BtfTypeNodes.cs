@@ -257,18 +257,25 @@ internal sealed class BtfDatasecNode(int id, string name, uint sizeBytes, RawSec
     public override BtfKind Kind => BtfKind.Datasec;
     public uint SizeBytes { get; } = sizeBytes;
     public IReadOnlyList<BtfDatasecVar> Variables { get; private set; } = Array.Empty<BtfDatasecVar>();
+    public IReadOnlyList<IBtfFunc> Functions { get; private set; } = Array.Empty<IBtfFunc>();
 
     internal override void Link(BtfTypeGraph graph)
     {
-        var variables = new BtfDatasecVar[_raw.Length];
+        var variables = new List<BtfDatasecVar>(_raw.Length);
+        var functions = new List<IBtfFunc>();
         for (var i = 0; i < _raw.Length; i++)
         {
             var raw = _raw[i];
-            var variable = graph.ResolveRequired<IBtfVar>(raw.TypeId, this, $"entry {i}");
-            variables[i] = new BtfDatasecVar(variable, raw.Offset, raw.Size);
+            // An entry is a variable, or, in .ksyms, an external function.
+            var entry = graph.ResolveRequired<IBtfType>(raw.TypeId, this, $"entry {i}");
+            if (entry is IBtfFunc function)
+                functions.Add(function);
+            else
+                variables.Add(new BtfDatasecVar(graph.ResolveRequired<IBtfVar>(raw.TypeId, this, $"entry {i}"), raw.Offset, raw.Size));
         }
 
-        Variables = Array.AsReadOnly(variables);
+        Variables = variables.AsReadOnly();
+        Functions = functions.AsReadOnly();
     }
 }
 

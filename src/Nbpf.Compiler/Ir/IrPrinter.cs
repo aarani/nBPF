@@ -128,6 +128,7 @@ public static class IrPrinter
             Op.KernelFieldAddr => $"kernel.fieldaddr {Operands()}, +{inst.Imm}  ; {((Frontend.KernelFieldRead)inst.Aux!).Field.Struct}.{((Frontend.KernelFieldRead)inst.Aux!).Field.Member}",
             Op.AtomicAdd => $"{(inst.Imm == 1 ? "atomic.fetchadd" : "atomic.add")}.{inst.MemType.ToString().ToLowerInvariant()} {Operands()}",
             Op.CallHelper => $"call.helper {inst.Aux}({Operands()})",
+            Op.CallKfunc => $"call.kfunc {((Frontend.KfuncCall)inst.Aux!).Name}({Operands()})",
             Op.Call => $"call {((IrFunction)inst.Aux!).Name}({Operands()})",
             Op.Jump => $"jmp {inst.Targets[0].Name}",
             Op.Branch => $"br {Operands()}, {inst.Targets[0].Name}, {inst.Targets[1].Name}",

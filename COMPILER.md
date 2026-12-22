@@ -711,14 +711,12 @@ the real shape of the verifier problems is known.
   `HelperCalls` fixture runs in the kernel. Mutations that make a test fail: the wrong id in the call, the
   release comparison flipped, a helper dated after the kernel that has it, a probe table that differs from its file.
 - **Not done, and why.**
-  - **kfuncs.** They come from the kernel's own BTF (functions tagged `bpf_kfunc`), which the pinned fixtures
-    do not carry and which needs the generated kernel types of P3. They move to M10, where those types land.
   - **Return-range checks.** What the table records is each helper's C result type, and the result is typed
     from it. A check of a program's return value against what the verifier accepts for its type has no case
     yet: none of the program types the surface has (XDP, TC, tracepoints, kprobes) is constrained (any scalar is accepted, an unknown
     action aborts). It arrives with the first program type that has a range, such as the cgroup ones.
   - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object. They have their C# forms now ("Helpers that take more than integers", below),
-    except those waiting for program types, map types, externs or kfuncs.
+    except those waiting for program types or map types (kfuncs have their own section, below).
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
     reports it.
   - **5.4 program-type data.** Only 5.15, 6.8 and 6.18 are measured; the loader's 5.4 floor is below the compiler's.
@@ -740,6 +738,17 @@ helper it cannot account for.
 - **Spin locks and timers** are `BpfSpinLock` and `BpfTimer` fields of a map value, written to the BTF under the kernel's names.
 - **Sleepable programs** (`[Fentry(..., Sleepable = true)]`, `fentry.s`) may call `CopyFromUser`. The kernel lets an fentry program sleep on a function that
   error injection allows (system calls, on a kernel built with it).
+
+### Kernel functions (kfuncs)
+
+`eng/gen-kfuncs.cs` writes a `[KfuncStub]` for each function of the pinned BTF tagged `bpf_kfunc`, from its prototype: a struct pointer is a `KPtr<T>`, a
+pointer before an `__sz`/`__szk` argument and it are one `ref T`, `__str` is a literal, `__map` a map, `__ign` an address, and the iterator and work structures are
+opaque value types. It fails on a function it can neither generate nor list with what it needs. Casts, callbacks and `vprintk` are written by hand
+(`KfuncsByHand.cs`).
+
+A call is a `call` with `BPF_PSEUDO_KFUNC_CALL` relocated against an undefined symbol; the object's BTF declares the function `extern` with the pinned
+prototype, in `.ksyms`, which is what libbpf and nBPF's loader resolve by name against the running kernel. The verifier enforces the rest: trusted arguments,
+references released, the program types and the release that have the function.
 
 ### What M8 settled
 
@@ -1002,7 +1011,7 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
 - **The bounds analysis** (`Analysis/PacketBounds`) keeps, at each point, what the verifier would know: how many bytes from the start of the packet have been
   checked (every pointer made from it with constant offsets may use them), how many after each other checked pointer (a pointer moved by a value has its own
   identity, and so does a `Has` at a variable offset), and which pointers were taken before a helper that moves the packet (the helpers whose header comment says
-  so, generated into the helper table). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
+  so, generated into the helper table, and the kfunc `bpf_xdp_pull_data`). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
   `bool` made of several (`a && b`) adds what all the ways to it checked; callers give callees the least they checked. Reported: `NBPF1003` (a `RefAt` that
   no `Has` covers), `NBPF1004` (a raw read or write not proved inside the packet), `NBPF1005` (arithmetic on `DataEnd`, or by a value with no bound) and
   `NBPF1006` (a pointer or cursor used after a helper that moved the packet). `--no-packet-check` (`NbpfCheckPacketBounds`) turns them off.
@@ -1182,7 +1191,7 @@ Still to do, as work lands:
     (`struct { ... } nanosleep;`: nothing sound can name them). The pinned BTF is **Ubuntu 26.04's 7.0.0-48-generic for x86_64** (`eng/fetch-ubuntu-btf.sh` takes it from Ubuntu's kernel package, verified by apt
     and a pinned hash; BTFHub stops at Ubuntu 20.04, which is older than this, because later releases ship their BTF), so the offsets in the attributes are x86 7.0's and only defaults, and a field that exists only
     on x86 (`fpu`) has a relocation that is poisoned on an arm64 kernel, harmless unless the program reaches it; a field that exists only on arm64 is not
-    generated at all. The shipping form is decided: everything, split into named packages (DESIGN.md §6.3). kfuncs come from the kernel BTF's `bpf_kfunc` tags and are not started.
+    generated at all. The shipping form is decided: everything, split into named packages (DESIGN.md §6.3). kfuncs come from the kernel BTF's `bpf_kfunc` tags ("Kernel functions", below).
   - **Docs:** the packages ship their XML documentation (`src/Directory.Build.props` turns on `GenerateDocumentationFile`; until then none did, so an editor showed no comments at all), and the generated accessors' docs are built from names and offsets only, because BTF carries no comments. Descriptions
     from the kernel's source (kernel-doc) are not extracted; they would need a struct-to-header mapping BTF does not have.
   - **License (decided):** the repository is GPL-2.0-only, the kernel's own license, so kernel-derived files (the generated types, the pinned
