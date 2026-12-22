@@ -369,6 +369,15 @@ public static partial class PacketBounds
         return data[0] == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1006
     }
 
+    [Xdp]
+    public static unsafe XdpAction StaleAfterAPull(XdpContext ctx)
+    {
+        var data = ctx.Data;
+        if (data + 14 > ctx.DataEnd) return XdpAction.Pass;
+        Kfuncs.BpfXdpPullData(ctx, 64);
+        return data[0] == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1006
+    }
+
     private static void Grow(XdpContext ctx) => Bpf.XdpAdjustHead(ctx, -4);
 
     [Xdp]

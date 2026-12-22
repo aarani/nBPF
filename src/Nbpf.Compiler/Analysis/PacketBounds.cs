@@ -51,8 +51,12 @@ internal static class PacketBounds
         }
     }
 
+    /// <summary>The kfuncs that change the packet, as the helpers of <see cref="HelperTable.ChangesPacket"/> do. Nothing in the kernel's BTF says which these are.</summary>
+    private static readonly HashSet<string> KfuncsThatChangePacket = ["bpf_xdp_pull_data"];
+
     private static bool Moves(IrInst inst, HashSet<IrFunction> moves) =>
         (inst.Op == Op.CallHelper && inst.Aux is string helper && HelperTable.ChangesPacket.Contains(helper))
+        || (inst.Op == Op.CallKfunc && inst.Aux is KfuncCall kfunc && KfuncsThatChangePacket.Contains(kfunc.Name))
         || (inst.Op is Op.Call or Op.FuncAddr && inst.Aux is IrFunction callee && moves.Contains(callee)); // a callback the helper runs moves it too
 
     /// <summary>What every call of a function passes: the least checked from the packet's start, and after each pointer parameter.</summary>

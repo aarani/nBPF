@@ -1011,7 +1011,7 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
 - **The bounds analysis** (`Analysis/PacketBounds`) keeps, at each point, what the verifier would know: how many bytes from the start of the packet have been
   checked (every pointer made from it with constant offsets may use them), how many after each other checked pointer (a pointer moved by a value has its own
   identity, and so does a `Has` at a variable offset), and which pointers were taken before a helper that moves the packet (the helpers whose header comment says
-  so, generated into the helper table). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
+  so, generated into the helper table, and the kfunc `bpf_xdp_pull_data`). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
   `bool` made of several (`a && b`) adds what all the ways to it checked; callers give callees the least they checked. Reported: `NBPF1003` (a `RefAt` that
   no `Has` covers), `NBPF1004` (a raw read or write not proved inside the packet), `NBPF1005` (arithmetic on `DataEnd`, or by a value with no bound) and
   `NBPF1006` (a pointer or cursor used after a helper that moved the packet). `--no-packet-check` (`NbpfCheckPacketBounds`) turns them off.
