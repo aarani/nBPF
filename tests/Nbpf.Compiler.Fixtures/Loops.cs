@@ -243,3 +243,68 @@ public static partial class LoopPressure
         return XdpAction.Drop;
     }
 }
+
+/// <summary>Inner loops bounded by the counter of a do/while, which holds its start value the first time round.</summary>
+[BpfObject]
+public static partial class LoopDoWhile
+{
+    [MaxEntries(1)] static ArrayMap<uint, ulong> total;
+
+    [Xdp]
+    public static XdpAction Run(XdpContext ctx)
+    {
+        var slot = total.Lookup(0);
+        if (slot.IsNull) return XdpAction.Aborted;
+        ulong sum = 0;
+        uint up = 0;
+        do
+        {
+            for (uint j = 0; j < 16 - up; j++) sum += j;
+            up++;
+        } while (up < 8);
+
+        uint down = 10;
+        do
+        {
+            for (uint j = 0; j < down; j++) sum += j;
+            down--;
+        } while (down > 1);
+
+        int i = 0;
+        do
+        {
+            for (int j = 8; j > i; j--) sum += (ulong)j;
+            i++;
+        } while (i < 4);
+
+        slot.Value = sum;
+        return XdpAction.Drop;
+    }
+}
+
+/// <summary>Bounds checked by a signed comparison against a value that may be negative.</summary>
+[BpfObject]
+public static partial class LoopSignedLower
+{
+    [MaxEntries(1)] static ArrayMap<uint, ulong> total;
+
+    [Xdp]
+    public static XdpAction Run(XdpContext ctx)
+    {
+        var slot = total.Lookup(0);
+        if (slot.IsNull) return XdpAction.Aborted;
+        if (!ctx.Packet.TryRead(0, out byte first)) return XdpAction.Pass;
+        int n = first & 7;
+        int m = (sbyte)first;
+        ulong sum = 0;
+        if (n > m)
+            for (int j = 10; j > n; j--) sum += (ulong)j;
+        if (m < n)
+            for (int j = 10; j > n; j--) sum += (ulong)j;
+        if (n >= m)
+            for (int j = 10; j >= n; j--) sum += (ulong)j;
+
+        slot.Value = sum;
+        return XdpAction.Drop;
+    }
+}

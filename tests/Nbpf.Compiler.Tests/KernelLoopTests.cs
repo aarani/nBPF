@@ -70,6 +70,22 @@ public class KernelLoopTests
 
             return (Drop, a ^ b ^ c ^ d ^ e ^ ff ^ g ^ h);
         },
+        ["DoWhile"] = _ =>
+        {
+            ulong s = 0;
+            for (uint i = 0; i < 8; i++) for (uint j = 0; j < 16 - i; j++) s += j;
+            for (uint i = 10; i > 1; i--) for (uint j = 0; j < i; j++) s += j;
+            for (var i = 0; i < 4; i++) for (var j = 8; j > i; j--) s += (ulong)j;
+            return (Drop, s);
+        },
+        ["SignedLower"] = f =>
+        {
+            int n = f[0] & 7, m = (sbyte)f[0];
+            ulong s = 0;
+            if (n > m) for (var j = 10; j > n; j--) s += 2 * (ulong)j;
+            if (n >= m) for (var j = 10; j >= n; j--) s += (ulong)j;
+            return (Drop, s);
+        },
     };
 
     public static TheoryData<string, byte> Cases

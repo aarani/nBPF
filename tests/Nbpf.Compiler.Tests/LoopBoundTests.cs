@@ -68,6 +68,14 @@ public class LoopBoundTests
     }
 
     [Fact]
+    public void An_unsigned_comparison_with_a_negative_value_bounds_nothing()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(typeof(Nbpf.Compiler.NegativeFixtures.NullChecks).Assembly.Location);
+        Assert.Equal(15, Assert.Single(LoopsOf(assembly, "LoopBounds", "BelowANegativeAsUnsigned")).Trips);
+    }
+
+    [Fact]
     public void A_loop_the_compiler_cannot_bound_has_no_trip_count()
     {
         using var set = new AssemblySet();
