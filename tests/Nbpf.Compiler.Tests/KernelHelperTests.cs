@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using Nbpf.Compiler.Backend;
@@ -10,8 +11,11 @@ using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Object;
 using Nbpf.Core;
+using Nbpf.Core.Insns;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
+using Nbpf.Elf;
+using Nbpf.Kernel;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -163,6 +167,47 @@ public class KernelHelperTests
 
     [Fact]
     public void Helpers_newer_than_the_default_target_compile_for_a_newer_one() => Assert.NotEmpty(NewerKernel());
+
+    [Fact]
+    public void The_compiler_knows_every_register_of_the_shipped_stubs()
+    {
+        var registers = new[] { typeof(Bpf).Assembly, typeof(Vmlinux).Assembly }.Distinct()
+            .SelectMany(assembly => assembly.GetTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            .SelectMany(method => (method.GetCustomAttribute<HelperStubAttribute>()?.Registers ?? method.GetCustomAttribute<KfuncStubAttribute>()?.Registers ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries))
+            .Distinct()
+            .ToList();
+
+        Assert.Contains("sR", registers);
+        Assert.All(registers, register => Assert.NotNull(HelperStubs.ParseRegister(register)));
+    }
+
+    [Fact]
+    public void The_size_of_what_DynptrData_returns_is_its_third_argument()
+    {
+        var elf = ElfReader.Read(NewerKernel("NewerDynptr"));
+        var insns = Assert.Single(BpfLinker.Link(elf, new Dictionary<string, int> { ["seen"] = 7, ["records"] = 8 })).Insns;
+
+        // r3 as it is at each call of bpf_dynptr_data (helper 203).
+        var sizes = Enumerable.Range(0, insns.Length)
+            .Where(i => insns[i].OpCode == (byte)(Isa.JMP | Isa.CALL) && insns[i].Imm == 203)
+            .Select(i => insns[..i].Last(insn => (byte)insn.Dst == 3).Imm);
+
+        Assert.Equal([8, 16], sizes);
+    }
+
+    [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "5.19")]
+    public void A_dynptrs_data_is_written_through_the_pointer_it_gives()
+    {
+        using var obj = BpfObject.Load(NewerKernel("NewerDynptr"));
+        var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+
+        obj.Programs["Run"].TestRun(new byte[64]);
+
+        Assert.Equal(0x1122334455667788ul, seen[0u]);
+        Assert.Equal(42ul, seen[1u]);
+    }
 
     [KernelFact(ProgType = BpfProgType.Tracing, MinKernel = "5.17")]
     public void A_loop_runs_its_callback_until_it_says_to_stop()

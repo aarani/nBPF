@@ -237,3 +237,44 @@ public static partial class NewerKsyms
         return TcAction.Ok;
     }
 }
+
+/// <summary>
+/// No mistakes: a ring buffer record written through the pointers <c>bpf_dynptr_data</c> (5.19) gives. Slots of <c>seen</c>: 0 and 1 the words read back.
+/// </summary>
+[BpfObject(License = "GPL")]
+public static partial class NewerDynptr
+{
+    [MaxEntries(2)] static ArrayMap<uint, ulong> seen;
+    [MaxEntries(4096)] static RingBuffer records;
+
+    private static void Store(uint slot, ulong value)
+    {
+        var entry = seen.Lookup(slot);
+        if (!entry.IsNull)
+            entry.Value = value;
+    }
+
+    [Tc]
+    public static TcAction Run(SkBuffContext skb)
+    {
+        BpfDynptr record = default;
+        if (Bpf.RingbufReserveDynptr(records, 24, 0, ref record) == 0)
+        {
+            var first = Bpf.DynptrData<ulong>(in record, 0);
+            var rest = Bpf.DynptrData<Sixteen>(in record, 8);
+            if (!first.IsNull && !rest.IsNull)
+            {
+                first.Value = 0x1122334455667788;
+                rest.Value.High = 42;
+                ulong word = 0;
+                Bpf.DynptrRead(ref word, in record, 0, 0);
+                Store(0, word);
+                Bpf.DynptrRead(ref word, in record, 16, 0);
+                Store(1, word);
+            }
+        }
+
+        Bpf.RingbufDiscardDynptr(ref record, 0);
+        return TcAction.Ok;
+    }
+}
