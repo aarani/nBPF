@@ -216,7 +216,7 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
-            case "Nbpf.Kernel.MapValue`1::get_IsNull" or "Nbpf.Kernel.KPtr`1::get_IsNull":
+            case "Nbpf.Kernel.MapValue`1::get_IsNull" or "Nbpf.Kernel.KPtr`1::get_IsNull" or "Nbpf.Kernel.BpfSocket::get_IsNull" or "Nbpf.Kernel.BpfTcpSocket::get_IsNull":
                 result = Entry.Of(EmitCompare(CmpOp.Eq, ValueOf(args[0]), Const(IrShape.Ptr, 0)));
                 return true;
 
@@ -306,6 +306,12 @@ internal sealed partial class FunctionBuilder
                 result = Entry.Of(swap);
                 return true;
             }
+        }
+
+        if (HelperStubs.Find(method) is { } stub)
+        {
+            result = EmitHelperStub(method, args, stub);
+            return true;
         }
 
         if (owner.FullName == "Nbpf.Kernel.Bpf" && method.Name is "GetCurrentComm" or "CsumDiff" or "SkbLoadBytes")

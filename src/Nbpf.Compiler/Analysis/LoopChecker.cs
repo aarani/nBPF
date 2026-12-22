@@ -65,7 +65,7 @@ internal static class LoopChecker
         foreach (var block in function.Blocks)
         {
             long weight = block.Insts.Count(i => i.Op is not (Op.Phi or Op.Const or Op.Undef or Op.Param or Op.StackAddr or Op.GlobalAddr or Op.MapRef or Op.Refine));
-            foreach (var call in block.Insts.Where(i => i.Op == Op.Call && i.Aux is IrFunction))
+            foreach (var call in block.Insts.Where(i => i.Op is Op.Call or Op.FuncAddr && i.Aux is IrFunction))
                 weight += Cost((IrFunction)call.Aux!, analyses, memo);
 
             total = Saturate(total, weight, analysis.Multiplier(block));
@@ -90,7 +90,7 @@ internal static class LoopChecker
     {
         if (from == to)
             return true;
-        return from.Instructions.Any(i => i.Op == Op.Call && i.Aux is IrFunction callee && callee != from && Reachable(callee, to, analyses));
+        return from.Instructions.Any(i => i.Op is Op.Call or Op.FuncAddr && i.Aux is IrFunction callee && callee != from && Reachable(callee, to, analyses));
     }
 }
 

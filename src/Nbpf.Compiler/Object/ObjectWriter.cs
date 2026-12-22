@@ -71,19 +71,20 @@ public static class ObjectWriter
         var placedGlobals = new List<(GlobalInfo Global, string Section, int Offset, int Size)>();
         foreach (var global in obj.Globals)
         {
-            var size = TypeLayouts.Of(global.Type, out _)?.Size ?? 8;
+            var size = global.Literal?.Length ?? TypeLayouts.Of(global.Type!, out _)?.Size ?? 8;
+            var alignment = global.Literal is null ? (ulong)size : 1;
             var name = global.ReadOnly ? ".rodata" : global.Initial is not (null or 0) ? ".data" : ".bss";
             var (bytes, align, current) = sections.GetValueOrDefault(name, ([], 1, 0));
-            var offset = (int)((current + (ulong)size - 1) / (ulong)size * (ulong)size);
+            var offset = (int)((current + alignment - 1) / alignment * alignment);
             if (name != ".bss")
             {
                 bytes.AddRange(new byte[offset - bytes.Count]);
                 var value = new byte[8];
                 BinaryPrimitives.WriteInt64LittleEndian(value, global.Initial ?? 0);
-                bytes.AddRange(value.AsSpan(0, size).ToArray());
+                bytes.AddRange(global.Literal ?? value.AsSpan(0, size).ToArray());
             }
 
-            sections[name] = (bytes, Math.Max(align, (ulong)size), (ulong)(offset + size));
+            sections[name] = (bytes, Math.Max(align, alignment), (ulong)(offset + size));
             placedGlobals.Add((global, name, offset, size));
         }
 
@@ -122,6 +123,15 @@ public static class ObjectWriter
         var licenseIndex = elf.Add(new ElfSection("license", ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfWrite, 1, license));
         elf.AddSymbol(new ElfSym("_license", ElfSymbolKind.Object, true, licenseIndex, 0, (ulong)license.Length));
 
+        // The address of a function (a callback) is relocated against .text itself, with the function's offset in the instruction: libbpf takes a
+        // function's own symbol for an address only where it is global.
+        ElfSym? text = null;
+        ElfSym Address(ElfSection section, ulong instruction, ElfSym function)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(section.Data.AsSpan((int)instruction + 4), (int)function.Value);
+            return text ??= elf.AddSymbol(new ElfSym("", ElfSymbolKind.Section, global: false, function.Section, 0, 0));
+        }
+
         // ---- relocations
         foreach (var (section, functions) in codeSections)
         {
@@ -134,6 +144,7 @@ public static class ObjectWriter
                     {
                         MapInfo map when mapSymbols.TryGetValue(map, out var s) => (s, ElfBuilder.RBpf6464),
                         GlobalInfo global when globalSymbols.TryGetValue(global, out var s) => (s, ElfBuilder.RBpf6464),
+                        IrFunction callee when functionSymbols.TryGetValue(callee, out var s) && relocation.Kind == RelocKind.Function => (Address(section, baseOffset + (ulong)relocation.Index * 8, s), ElfBuilder.RBpf6464),
                         IrFunction callee when functionSymbols.TryGetValue(callee, out var s) => (s, ElfBuilder.RBpf6432),
                         _ => (null, 0u),
                     };
@@ -250,7 +261,7 @@ public static class ObjectWriter
             var variables = new List<BtfSectionVar>();
             foreach (var (global, _, offset, size) in section)
             {
-                var type = types.For(global.Type);
+                var type = global.Literal is { } text ? btf.Array(btf.Int("char", 1, signed: true), btf.Int("__ARRAY_SIZE_TYPE__", 4, signed: false), text.Length) : types.For(global.Type!);
                 variables.Add(new BtfSectionVar(btf.Var(global.Name, global.ReadOnly ? btf.Const(type) : type, global: true), offset, size));
             }
 
@@ -269,7 +280,8 @@ public static class ObjectWriter
         var reads = codeSections.SelectMany(s => s.Functions)
             .SelectMany(f => f.Relocations)
             .Where(r => r.Kind.IsCore())
-            .Select(r => (KernelFieldRead)r.Target)
+            .Select(r => r.Target)
+            .OfType<KernelFieldRead>()
             .GroupBy(r => r.Field.Struct);
         var result = new Dictionary<string, (int, Dictionary<string, int>)>();
 
@@ -315,6 +327,13 @@ public static class ObjectWriter
             result[group.Key] = (id, members.Select((r, i) => (r.Field.Member, i)).ToDictionary(p => p.Member, p => p.i));
         }
 
+        // A type asked for by id alone is an empty struct of its name: the loader matches it by name.
+        foreach (var named in codeSections.SelectMany(s => s.Functions).SelectMany(f => f.Relocations).Select(r => r.Target).OfType<string>().Distinct())
+        {
+            if (!result.ContainsKey(named))
+                result[named] = (Empty(named), []);
+        }
+
         return result;
     }
 
@@ -345,6 +364,12 @@ public static class ObjectWriter
             {
                 foreach (var relocation in function.Relocations.Where(r => r.Kind.IsCore()))
                 {
+                    if (relocation.Target is string named) // a type's id: the type itself, with no member
+                    {
+                        coreInfo.Add((offset + (uint)relocation.Index * 8, kernelStructs[named].TypeId, "0", relocation.Kind.CoreKind()));
+                        continue;
+                    }
+
                     var read = (KernelFieldRead)relocation.Target;
                     var (typeId, index) = kernelStructs[read.Field.Struct];
                     coreInfo.Add((offset + (uint)relocation.Index * 8, typeId, $"0:{index[read.Field.Member]}", relocation.Kind.CoreKind()));

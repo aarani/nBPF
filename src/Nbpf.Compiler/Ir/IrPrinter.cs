@@ -109,6 +109,7 @@ public static class IrPrinter
             Op.Bswap => $"bswap{inst.Imm} {Operands()}",
             Op.StackAddr => $"stackaddr s{((IrSlot)inst.Aux!).Index}" + Offset(inst),
             Op.GlobalAddr => $"globaladdr {((GlobalInfo)inst.Aux!).Name}",
+            Op.FuncAddr => $"funcaddr {((IrFunction)inst.Aux!).Name}",
             Op.Load => $"load.{inst.MemType.ToString().ToLowerInvariant()} [{Operands()}{Offset(inst)}]",
             Op.Store => $"store.{inst.MemType.ToString().ToLowerInvariant()} [{Name(inst.Operands[0], names)}{Offset(inst)}], {Name(inst.Operands[1], names)}",
             Op.MemZero => $"memzero {Operands()}, {inst.Imm}",

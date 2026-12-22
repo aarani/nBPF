@@ -54,6 +54,8 @@ internal static class KernelSurface
         "Nbpf.Kernel.Packet::RefAt",
         "Nbpf.Kernel.MapValue`1::get_IsNull",
         "Nbpf.Kernel.KPtr`1::get_IsNull",
+        "Nbpf.Kernel.BpfSocket::get_IsNull",
+        "Nbpf.Kernel.BpfTcpSocket::get_IsNull",
         "Nbpf.Kernel.Vmlinux::CurrentTask",
         "Nbpf.Kernel.MapValue`1::get_Value",
         "Nbpf.Kernel.ProgramArray::TailCall",
@@ -92,7 +94,7 @@ internal static class KernelSurface
     /// <summary>True for a member the builder lowers by name (<c>Bpf.*</c> included).</summary>
     internal static bool IsIntrinsic(MethodRef method) =>
         OwnerOf(method) is { } owner && IsKernelAssembly(owner.Assembly)
-        && (owner.FullName == "Nbpf.Kernel.Bpf" || IsKeyedMapMember(owner.FullName, method.Name) || IsSequenceMapMember(owner.FullName, method.Name) || Intrinsics.Contains($"{owner.FullName}::{method.Name}") || ContextFields.Find(method) is not null);
+        && (owner.FullName == "Nbpf.Kernel.Bpf" || IsKeyedMapMember(owner.FullName, method.Name) || IsSequenceMapMember(owner.FullName, method.Name) || Intrinsics.Contains($"{owner.FullName}::{method.Name}") || ContextFields.Find(method) is not null || HelperStubs.Find(method) is not null);
 
     /// <summary>The framework: never compiled, whatever is on the search path.</summary>
     internal static bool IsFrameworkAssembly(string? name) =>

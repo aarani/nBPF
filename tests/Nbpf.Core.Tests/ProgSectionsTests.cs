@@ -82,7 +82,7 @@ public class ProgSectionsTests
     [InlineData("sockops")]
     [InlineData("tc/forward")]
     [InlineData("fmod_ret/do_unlinkat")]
-    [InlineData("fentry.s/do_unlinkat")]
+    [InlineData("kprobe.multi/do_unlinkat")]
     [InlineData("tcx")]
     [InlineData("")]
     public void Unknown_section_names_are_rejected(string section)
@@ -93,7 +93,7 @@ public class ProgSectionsTests
     [Fact]
     public void Supported_name_lists_name_every_entry_once()
     {
-        Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'uprobe/', 'uretprobe/', 'fentry/', 'fexit/', 'xdp/'",
+        Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'uprobe/', 'uretprobe/', 'fentry/', 'fentry.s/', 'fexit/', 'fexit.s/', 'xdp/'",
             ProgSections.SupportedPrefixes);
         Assert.Equal(
             "'xdp', 'tc/ingress', 'tc/egress', 'tcx/ingress', 'tcx/egress', 'tc', 'classifier', " +

@@ -54,6 +54,7 @@ internal static class Emitter
                     {
                         RelocKind.MapFd => (Isa.PseudoMapFd, 0),
                         RelocKind.GlobalData => (Isa.PseudoMapValue, 0),
+                        RelocKind.Function => (Isa.PseudoFunc, 0),
                         _ => ((byte)0, (int)inst.Imm64),
                     };
                     if (inst.RelocKind is { } kind)

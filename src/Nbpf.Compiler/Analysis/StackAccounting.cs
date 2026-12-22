@@ -75,7 +75,7 @@ public static class StackAccounting
 
         var below = 0;
         IrFunction? next = null;
-        foreach (var callee in function.Instructions.Where(i => i.Op == Op.Call).Select(i => (IrFunction)i.Aux!).Distinct())
+        foreach (var callee in function.Instructions.Where(i => i.Op is Op.Call or Op.FuncAddr).Select(i => (IrFunction)i.Aux!).Distinct())
         {
             var depth = Chain(callee, deepest, active);
             if (depth > below)

@@ -105,6 +105,9 @@ public sealed class KretprobeAttribute(string function) : Attribute
 public sealed class FentryAttribute(string function) : Attribute
 {
     public string Function { get; } = function;
+
+    /// <summary>The program may sleep (<c>fentry.s</c>, Linux 5.10): it may then call <c>Bpf.CopyFromUser</c>. The kernel allows it on system calls and a few other functions.</summary>
+    public bool Sleepable { get; init; }
 }
 
 /// <summary>
@@ -124,4 +127,18 @@ public sealed class UncheckedAttribute : Attribute;
 public sealed class FexitAttribute(string function) : Attribute
 {
     public string Function { get; } = function;
+
+    /// <summary>The program may sleep (<c>fentry.s</c>, Linux 5.10): it may then call <c>Bpf.CopyFromUser</c>. The kernel allows it on system calls and a few other functions.</summary>
+    public bool Sleepable { get; init; }
+}
+
+/// <summary>
+/// On a generated stub of a helper that takes memory or a kernel object: the helper's name, and what fills each of its registers, in order: the number of a C#
+/// parameter, or <c>s</c> and the number of a <c>ref</c> or <c>in</c> parameter for the size of what it refers to.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class HelperStubAttribute(string helper, string registers) : Attribute
+{
+    public string Helper { get; } = helper;
+    public string Registers { get; } = registers;
 }

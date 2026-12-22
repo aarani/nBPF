@@ -41,4 +41,71 @@ public static partial class Bpf
     /// </summary>
     /// <seealso href="https://docs.ebpf.io/linux/helper-function/bpf_csum_diff/"/>
     public static long CsumDiff<TFrom, TTo>(in TFrom from, in TTo to, uint seed) where TFrom : unmanaged where TTo : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>A line in the kernel's trace pipe (<c>/sys/kernel/tracing/trace_pipe</c>), for debugging (<c>bpf_trace_printk</c>). <paramref name="format"/> is a literal with the kernel's <c>printk</c> conversions.</summary>
+    [HelperStub("trace_printk", "t0,n0")]
+    public static long TracePrintk(string format) => throw KernelOnly.Exception();
+
+    /// <summary>A line in the kernel's trace pipe (<c>/sys/kernel/tracing/trace_pipe</c>), for debugging (<c>bpf_trace_printk</c>). <paramref name="format"/> is a literal with the kernel's <c>printk</c> conversions.</summary>
+    [HelperStub("trace_printk", "t0,n0,1")]
+    public static long TracePrintk(string format, long a) => throw KernelOnly.Exception();
+
+    /// <summary>A line in the kernel's trace pipe (<c>/sys/kernel/tracing/trace_pipe</c>), for debugging (<c>bpf_trace_printk</c>). <paramref name="format"/> is a literal with the kernel's <c>printk</c> conversions.</summary>
+    [HelperStub("trace_printk", "t0,n0,1,2")]
+    public static long TracePrintk(string format, long a, long b) => throw KernelOnly.Exception();
+
+    /// <summary>A line in the kernel's trace pipe (<c>/sys/kernel/tracing/trace_pipe</c>), for debugging (<c>bpf_trace_printk</c>). <paramref name="format"/> is a literal with the kernel's <c>printk</c> conversions.</summary>
+    [HelperStub("trace_printk", "t0,n0,1,2,3")]
+    public static long TracePrintk(string format, long a, long b, long c) => throw KernelOnly.Exception();
+
+    /// <summary>A line in the kernel's trace pipe (<c>/sys/kernel/tracing/trace_pipe</c>), for debugging (<c>bpf_trace_vprintk</c>, Linux 5.16). <paramref name="format"/> is a literal with the kernel's <c>printk</c> conversions.</summary>
+    [HelperStub("trace_vprintk", "t0,n0,v1,z")]
+    public static long TracePrintk(string format, long a, long b, long c, long d) => throw KernelOnly.Exception();
+
+    /// <summary>A line in the kernel's trace pipe (<c>/sys/kernel/tracing/trace_pipe</c>), for debugging (<c>bpf_trace_vprintk</c>, Linux 5.16). <paramref name="format"/> is a literal with the kernel's <c>printk</c> conversions.</summary>
+    [HelperStub("trace_vprintk", "t0,n0,v1,z")]
+    public static long TracePrintk(string format, long a, long b, long c, long d, long e) => throw KernelOnly.Exception();
+
+    /// <summary>A line in the kernel's trace pipe (<c>/sys/kernel/tracing/trace_pipe</c>), for debugging (<c>bpf_trace_vprintk</c>, Linux 5.16). <paramref name="format"/> is a literal with the kernel's <c>printk</c> conversions.</summary>
+    [HelperStub("trace_vprintk", "t0,n0,v1,z")]
+    public static long TracePrintk(string format, long a, long b, long c, long d, long e, long f) => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments into <paramref name="buffer"/> (<c>bpf_snprintf</c>, Linux 5.13): the result is the length the text needs, NUL included.</summary>
+    [HelperStub("snprintf", "0,s0,t1,v2,z")]
+    public static long Snprintf<T>(ref T buffer, string format) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments into <paramref name="buffer"/> (<c>bpf_snprintf</c>, Linux 5.13): the result is the length the text needs, NUL included.</summary>
+    [HelperStub("snprintf", "0,s0,t1,v2,z")]
+    public static long Snprintf<T>(ref T buffer, string format, long a) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments into <paramref name="buffer"/> (<c>bpf_snprintf</c>, Linux 5.13): the result is the length the text needs, NUL included.</summary>
+    [HelperStub("snprintf", "0,s0,t1,v2,z")]
+    public static long Snprintf<T>(ref T buffer, string format, long a, long b) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments into <paramref name="buffer"/> (<c>bpf_snprintf</c>, Linux 5.13): the result is the length the text needs, NUL included.</summary>
+    [HelperStub("snprintf", "0,s0,t1,v2,z")]
+    public static long Snprintf<T>(ref T buffer, string format, long a, long b, long c) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments into <paramref name="buffer"/> (<c>bpf_snprintf</c>, Linux 5.13): the result is the length the text needs, NUL included.</summary>
+    [HelperStub("snprintf", "0,s0,t1,v2,z")]
+    public static long Snprintf<T>(ref T buffer, string format, long a, long b, long c, long d) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments into <paramref name="buffer"/> (<c>bpf_snprintf</c>, Linux 5.13): the result is the length the text needs, NUL included.</summary>
+    [HelperStub("snprintf", "0,s0,t1,v2,z")]
+    public static long Snprintf<T>(ref T buffer, string format, long a, long b, long c, long d, long e) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments into <paramref name="buffer"/> (<c>bpf_snprintf</c>, Linux 5.13): the result is the length the text needs, NUL included.</summary>
+    [HelperStub("snprintf", "0,s0,t1,v2,z")]
+    public static long Snprintf<T>(ref T buffer, string format, long a, long b, long c, long d, long e, long f) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>Compares <paramref name="s1"/>, a NUL-terminated string in a buffer, with a literal as C's <c>strncmp</c> does, looking no further than the buffer's size (<c>bpf_strncmp</c>, Linux 5.17).</summary>
+    [HelperStub("strncmp", "0,s0,t1")]
+    public static long Strncmp<T>(in T s1, string s2) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>
+    /// Calls <paramref name="callback"/> <paramref name="count"/> times at most, with the index of each (<c>bpf_loop</c>, Linux 5.17): a loop the verifier does not
+    /// have to walk, so <paramref name="count"/> may be large and need not be a constant. The result is how many times it was called, or a negative error.
+    /// </summary>
+    [HelperStub("loop", "0,1,2,#0")]
+    public static long Loop<TContext>(uint count, LoopCallback<TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
 }

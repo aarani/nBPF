@@ -447,7 +447,7 @@ the real shape of the verifier problems is known.
   false positive fails as surely as a miss. A torture test builds every method of five
   assemblies: nothing may crash, and what is accepted must verify. That found one bug, a
   `void` return behind a `modreq` (`init` setters) read as a value.
-- **Known limits, on purpose.** No floating point, strings, exceptions, arrays or
+- **Known limits, on purpose.** No floating point, strings (literals for helpers came with #40), exceptions, arrays or
   allocation (rejected); no struct copy by value; `ctx.Data`/`DataEnd` raw pointers are not
   lowered yet; `Packet.RefAt` is not yet required to follow a `Has`; no bounds analysis for
   packet reads (loops have one, M9); the lookup key and `Update` value are IR operands, and M4 puts them in stack
@@ -475,9 +475,9 @@ the real shape of the verifier problems is known.
   | NBPF2001 | allocation | `new object()`, `new int[4]`, boxing |
   | NBPF2002 | floating point | `double`, `float`, `conv.r8` |
   | NBPF2003 | exceptions | `throw`, `try`/`finally`/`using`/`lock`, `checked` arithmetic |
-  | NBPF2004 | indirect calls | function pointers and delegates, virtual and interface methods |
+  | NBPF2004 | indirect calls | function pointers and delegates (but a static method given to a helper that calls it back), virtual and interface methods |
   | NBPF2005 | disallowed call | the framework, generic methods, instance methods of classes |
-  | NBPF2006 | unsupported type | strings, objects, arrays, a map or `MapValue` passed or returned |
+  | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a map or `MapValue` passed or returned |
   | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0 |
   | NBPF2008 | recursion | a function that reaches itself, with the cycle named |
   | NBPF2009 | stack | a call chain needing more than 512 bytes, with where they go |
@@ -712,11 +712,29 @@ the real shape of the verifier problems is known.
     from it. A check of a program's return value against what the verifier accepts for its type has no case
     yet: none of the program types the surface has (XDP, TC, tracepoints, kprobes) is constrained (any scalar is accepted, an unknown
     action aborts). It arrives with the first program type that has a range, such as the cgroup ones.
-  - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object (the ones that take only the program's context and integers
-    are generated); 3 of them have a stub so far (`get_current_comm`, `csum_diff` and `skb_load_bytes`, whose buffers are a type's own size), and each of the others needs the type that describes its argument. Varargs helpers (`bpf_trace_printk`) too.
+  - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object. They have their C# forms now ("Helpers that take more than integers", below),
+    except those waiting for program types, map types, externs or kfuncs.
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
     reports it.
   - **5.4 program-type data.** Only 5.15, 6.8 and 6.18 are measured; the loader's 5.4 floor is below the compiler's.
+
+### Helpers that take more than integers
+
+`eng/gen-helpers.cs` accounts for all 211 helpers: a stub, a member of the surface (the maps' methods, `RingBuffer`, ...), or the issue one waits for. It fails on a
+helper it cannot account for.
+
+- **What fills each register** is on the stub: `[HelperStub("probe_read", "0,s0,1")]` is the first C# argument, the size of what it refers to, then the second.
+  A buffer and its size are so one `ref T` or `in T`, sized by its type. The compiler lowers every such stub the same way. Argument roles come from the prototypes,
+  with a small table in the generator where the header only says `void *`.
+- **Kernel pointers** are `KPtr<T>`; stubs that name kernel structures are in `Nbpf.Kernel.Types` (`Vmlinux.*`). The socket helpers give `BpfSocket` and
+  `BpfTcpSocket`, the UAPI's structures, checked for null like a map value and then read with plain loads.
+- **Strings** are literals only, kept in `.rodata` (`__str<n>`, which the generated host classes leave out): `TracePrintk`, `Snprintf`, `Strncmp`.
+- **Callbacks** are static methods named where a delegate with `[BpfCallback]` is wanted (`Bpf.Loop`, a map's `ForEach` and `SetTimerCallback`, `Vmlinux.FindVma`).
+  The C# compiler's delegate cache is taken out of the IL; the method is compiled as a function, and its address is a `BPF_PSEUDO_FUNC` `ld_imm64` that the
+  loader points at the appended function. The kernel wants the object's function info for that, so it needs the BTF (#42).
+- **Spin locks and timers** are `BpfSpinLock` and `BpfTimer` fields of a map value, written to the BTF under the kernel's names.
+- **Sleepable programs** (`[Fentry(..., Sleepable = true)]`, `fentry.s`) may call `CopyFromUser`. The kernel lets an fentry program sleep on a function that
+  error injection allows (system calls, on a kernel built with it).
 
 ### What M8 settled
 
@@ -1057,16 +1075,11 @@ Still to do, as work lands:
   grows with the paths and kernels prune differently. Needs a conservative rule so it does not fire on every loop.
 - **Surface completeness (decision 10).** The compiler reaches only part of what the kernel defines today.
   In the order I would close the gaps:
-  - **Helpers:** 158 of 211 have no `Bpf.*` stub. 50 are generated (integers, and the program's own context: `SkBuffContext` or `XdpContext`, from the doc comments'
-    `struct sk_buff *` and `struct xdp_buff *`), and 3 are written because they take a buffer on the stack, sized by its type: `GetCurrentComm<T>(ref T)`,
-    `CsumDiff` (a multiple of 4 bytes, or `NBPF2006`) and `SkbLoadBytes<T>(ctx, offset, ref T)`. All are tested on real kernels (comm as a tracepoint, because XDP may
-    not call it on 5.15). **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`, `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the
-    checksum and VLAN ones...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again after the call, as the kernel's verifier requires. The compiler
-    does not check this yet, so a stale cursor is a verifier refusal, which `verify` and M12's advice report at the line. Stack-buffer helpers next: `skb_store_bytes`
-    (needs a host-side way to see the changed packet to test it) and `perf_event_output` (needs the perf event array map type, and the host side that
-    reads it; the ring buffer is the modern route and exists), then ones that take a map (`redirect_map`), then the rest, including those
-    that take kernel pointers once `KPtr` exists. Argument kinds come from the helper prototypes, with a small curated
-    table where the header says only `void *`.
+  - **Helpers:** every one is generated, covered by a member of the surface, or listed against the issue it waits for (#43 program types, #47 map types, #46
+    externs and kfuncs); see "Helpers that take more than integers". **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`,
+    `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the checksum and VLAN ones...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again
+    after the call, as the kernel's verifier requires. The compiler does not check this yet, so a stale cursor is a verifier refusal, which `verify` and M12's advice
+    report at the line.
   - **Program types:** **kprobes** (`[Kprobe("fn")]` and `[Kretprobe("fn")]`, `KprobeContext`: the context is a `struct pt_regs *`. `ctx.Arg0` to `Arg5`, `ctx.ReturnValue`,
     `ctx.InstructionPointer` and `ctx.StackPointer` read the register the architecture uses, x86_64's `di`, `si`, `dx`, `cx`, `r8`, `r9` or arm64's `x0` to `x5`: one object, because
     `Vmlinux.HasX86Registers()` is a CO-RE "field exists" relocation (`pt_regs.di`) that the loader sets to 1 or 0, so the verifier explores only the branch of the architecture it
@@ -1146,7 +1159,7 @@ Still to do, as work lands:
 
 One list, from the notes above and from the milestone sections. What a gap is and why is in the text that names it; this is only the inventory, so that nothing is lost between them.
 
-**Language.** On purpose: no floats, strings, exceptions, arrays, allocation or recursion; a struct is not copied by value (`NBPF2011`); a map is a static field and is not passed to a method.
+**Language.** On purpose: no floats, strings (but a literal given to a helper), exceptions, arrays, allocation or recursion; a struct is not copied by value (`NBPF2011`); a map is a static field and is not passed to a method.
 Not lowered: raw `ctx.Data` and `ctx.DataEnd` pointers. Not required: `Packet.RefAt` after a `Has`. No bounds analysis for packet reads. Loops refused although the verifier would take
 them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
@@ -1158,10 +1171,9 @@ allowed return values too, and the check of a program's return against them (M7)
 **Context fields.** TC's array fields (`cb`, `remote_ip6`, `local_ip6`) and pointer fields (`flow_keys`, `sk`) are not generated, and reading a field newer than the target kernel is
 not a compile error (the verifier refuses it).
 
-**Helpers (158 of 211 have no stub).** Those that take a map (`redirect_map` and the rest) wait for the redirect maps; `perf_event_output` waits for the perf event array and a host reader;
-`skb_store_bytes` waits for a host-side way to see the changed packet; those that take kernel pointers, varargs ones (`trace_printk`), the ring buffer's `ringbuf_query` and dynptr
-variants, timers, and kfuncs are not started. After a helper that changes the packet, a stale `Packet` cursor is caught by the verifier, not by the compiler. Helper availability is measured
-only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and helpers that need a GPL license are not checked at compile time.
+**Helpers.** Those that need a program type, a map type, an extern or a kfunc that does not exist yet have no stub. After a helper that changes the packet, a stale
+`Packet` cursor is caught by the verifier, not by the compiler. Helper availability is measured only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and
+helpers that need a GPL license are not checked at compile time.
 
 **Maps.** Done: array, hash, program array, ring buffer, per-CPU array and hash, LRU hash and per-CPU LRU hash, LPM trie, queue and stack. Not done: bloom filter, maps of maps, device, CPU and
 XSK maps, socket maps, perf event array, stack trace, the storage maps (task, inode, socket, cgroup), cgroup array, arena, user ring buffer. `RingBuffer.Output` returns nothing, so a program

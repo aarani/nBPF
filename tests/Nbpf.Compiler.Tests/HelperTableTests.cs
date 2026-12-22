@@ -107,8 +107,8 @@ public class HelperTableTests
 
     /// <summary>The program's own context, which the stubs take as a parameter of its own type ("struct sk_buff *skb" is how the headers' doc comments name <c>__sk_buff</c>).</summary>
     private static Type? ContextType(string parameter) =>
-        System.Text.RegularExpressions.Regex.Match(parameter, @"^struct (?<struct>__sk_buff|sk_buff|xdp_md|xdp_buff) \*\w+$") is { Success: true } m
-            ? (m.Groups["struct"].Value.Contains("sk_buff") ? typeof(Nbpf.Kernel.SkBuffContext) : typeof(Nbpf.Kernel.XdpContext))
+        System.Text.RegularExpressions.Regex.Match(parameter, @"^struct (?<struct>__sk_buff|sk_buff|xdp_md|xdp_buff|pt_regs) \*\w+$") is { Success: true } m
+            ? (m.Groups["struct"].Value == "pt_regs" ? typeof(Nbpf.Kernel.KprobeContext) : m.Groups["struct"].Value.Contains("sk_buff") ? typeof(Nbpf.Kernel.SkBuffContext) : typeof(Nbpf.Kernel.XdpContext))
             : null;
 
     private static bool IsExpressibleParameter(string parameter) => IsScalarParameter(parameter) || ContextType(parameter) is not null;
@@ -117,8 +117,47 @@ public class HelperTableTests
 
     private static IEnumerable<MethodInfo> AllStubs => typeof(Nbpf.Kernel.Bpf).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
 
-    /// <summary>The stubs eng/gen-helpers.cs writes: plain integers in and out. The generic ones (a buffer on the stack, sized by its type) are written by hand.</summary>
-    private static IEnumerable<MethodInfo> Stubs => AllStubs.Where(s => !s.IsGenericMethodDefinition);
+    private static bool HasHelperStub(MethodInfo stub) => stub.GetCustomAttribute<Nbpf.Kernel.HelperStubAttribute>() is not null;
+
+    /// <summary>The stubs of plain integers in and out. The ones that take memory say how in [HelperStub], or are written by hand (a buffer on the stack, sized by its type).</summary>
+    private static IEnumerable<MethodInfo> Stubs => AllStubs.Where(s => !s.IsGenericMethodDefinition && !HasHelperStub(s));
+
+    /// <summary>Every member that says which helper it calls and how, wherever it is.</summary>
+    private static IEnumerable<MethodInfo> TypedStubs => new[] { typeof(Nbpf.Kernel.Bpf), typeof(Nbpf.Kernel.Vmlinux), typeof(Nbpf.Kernel.RingBuffer), typeof(Nbpf.Kernel.ArrayMap<,>), typeof(Nbpf.Kernel.HashMap<,>), typeof(Nbpf.Kernel.LruHashMap<,>), typeof(Nbpf.Kernel.PerCpuArrayMap<,>), typeof(Nbpf.Kernel.PerCpuHashMap<,>), typeof(Nbpf.Kernel.LruPerCpuHashMap<,>) }
+        .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        .Where(HasHelperStub);
+
+    [Fact]
+    public void Every_helper_stub_fills_the_helpers_registers_from_its_parameters()
+    {
+        Assert.True(TypedStubs.Count() >= 50);
+        foreach (var stub in TypedStubs)
+        {
+            var says = stub.GetCustomAttribute<Nbpf.Kernel.HelperStubAttribute>()!;
+            var helper = HelperTable.FindByKernelName("bpf_" + says.Helper);
+            Assert.True(helper is not null, $"{stub.Name} names {says.Helper}, which is no helper");
+
+            var registers = says.Registers.Split(',', StringSplitOptions.RemoveEmptyEntries);
+            var variadic = helper!.Parameters is [.., "..."];
+            Assert.True(
+                variadic ? registers.Length >= helper.Parameters.Length - 1 && registers.Length <= 5 : helper.Parameters.Length == registers.Length,
+                $"{stub.Name} fills {registers.Length} registers of bpf_{says.Helper}, which takes {helper.Parameters.Length}");
+
+            // The receiver of an instance method is the first argument of the call, as it is in IL.
+            var parameters = stub.GetParameters().Select(p => p.ParameterType).ToList();
+            if (!stub.IsStatic)
+                parameters.Insert(0, stub.DeclaringType!);
+            foreach (var register in registers)
+            {
+                if (register is "sR" or "z" || register[0] == '#')
+                    continue;
+                var index = int.Parse(register.TrimStart('s', 't', 'n', 'v', 'b'));
+                Assert.InRange(index, 0, register[0] == 'v' ? parameters.Count : parameters.Count - 1);
+                if (register[0] == 's')
+                    Assert.True(parameters[index].IsByRef && parameters[index].GetElementType()!.IsGenericMethodParameter, $"{stub.Name}: {register} is the size of something that is not a ref to a type argument");
+            }
+        }
+    }
 
     [Fact]
     public void Every_Bpf_stub_is_a_helper_with_the_same_signature()
@@ -138,7 +177,7 @@ public class HelperTableTests
     [Fact]
     public void The_hand_written_buffer_stubs_are_helpers_whose_sizes_the_buffer_types_give()
     {
-        var written = AllStubs.Where(s => s.IsGenericMethodDefinition).ToList();
+        var written = AllStubs.Where(s => s.IsGenericMethodDefinition && !HasHelperStub(s)).ToList();
         Assert.Equal(["CsumDiff", "CsumDiff", "GetCurrentComm", "SkbLoadBytes"], written.Select(s => s.Name).Order());
         foreach (var stub in written)
         {
@@ -169,7 +208,7 @@ public class HelperTableTests
             (h.ReturnType == "void" || Scalars.ContainsKey(h.ReturnType))
             && h.Parameters.All(IsExpressibleParameter));
 
-        Assert.Equal(expressible.Select(h => h.MethodName).Order(), stubs.Order());
+        Assert.Empty(expressible.Select(h => h.MethodName).Except(stubs.Concat(TypedStubs.Select(s => s.Name))));
     }
 
     // ------------------------------------------------------------ the probe data

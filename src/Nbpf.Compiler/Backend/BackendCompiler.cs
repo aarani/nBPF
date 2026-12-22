@@ -58,7 +58,7 @@ public static class BackendCompiler
                 return 0;
 
             var below = function.Relocations
-                .Where(r => r.Kind == RelocKind.Call && byFunction.ContainsKey((IrFunction)r.Target))
+                .Where(r => r.Kind is RelocKind.Call or RelocKind.Function && byFunction.ContainsKey((IrFunction)r.Target))
                 .Select(r => Depth(byFunction[(IrFunction)r.Target], path))
                 .DefaultIfEmpty(0)
                 .Max();

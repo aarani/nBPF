@@ -32,6 +32,21 @@ public sealed class ArrayMap<TKey, TValue>
 {
     private ArrayMap() { }
 
+    /// <summary>Sets up <paramref name="timer"/>, a field of one of this map's values, to use the clock <paramref name="clockId"/> (<c>bpf_timer_init</c>; 1 is <c>CLOCK_MONOTONIC</c>).</summary>
+    [HelperStub("timer_init", "1,0,2")]
+    public long InitTimer(ref BpfTimer timer, ulong clockId) => throw KernelOnly.Exception();
+
+    /// <summary>What <paramref name="timer"/>, set up on this map, runs when it expires (<c>bpf_timer_set_callback</c>).</summary>
+    [HelperStub("timer_set_callback", "1,2")]
+    public long SetTimerCallback(ref BpfTimer timer, TimerCallback<TKey, TValue> callback) => throw KernelOnly.Exception();
+
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
+
     public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
 
     /// <summary>Stores <paramref name="value"/> at <paramref name="key"/> (<c>bpf_map_update_elem</c>). An array has every key from the start, so <see cref="MapUpdateFlags.NoExist"/> always fails.</summary>
@@ -45,6 +60,21 @@ public sealed class HashMap<TKey, TValue>
     where TValue : unmanaged
 {
     private HashMap() { }
+
+    /// <summary>Sets up <paramref name="timer"/>, a field of one of this map's values, to use the clock <paramref name="clockId"/> (<c>bpf_timer_init</c>; 1 is <c>CLOCK_MONOTONIC</c>).</summary>
+    [HelperStub("timer_init", "1,0,2")]
+    public long InitTimer(ref BpfTimer timer, ulong clockId) => throw KernelOnly.Exception();
+
+    /// <summary>What <paramref name="timer"/>, set up on this map, runs when it expires (<c>bpf_timer_set_callback</c>).</summary>
+    [HelperStub("timer_set_callback", "1,2")]
+    public long SetTimerCallback(ref BpfTimer timer, TimerCallback<TKey, TValue> callback) => throw KernelOnly.Exception();
+
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
 
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
 
@@ -69,8 +99,19 @@ public sealed class PerCpuArrayMap<TKey, TValue>
 {
     private PerCpuArrayMap() { }
 
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The running CPU's copy of the value at <paramref name="key"/>.</summary>
     public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
+
+    /// <summary>The copy of the value that belongs to CPU <paramref name="cpu"/> (<c>bpf_map_lookup_percpu_elem</c>, Linux 5.19).</summary>
+    [HelperStub("map_lookup_percpu_elem", "0,1,2")]
+    public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
 
     /// <summary>Stores <paramref name="value"/> as the running CPU's copy (<c>bpf_map_update_elem</c>); the other CPUs' copies are not touched.</summary>
     public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
@@ -87,8 +128,19 @@ public sealed class PerCpuHashMap<TKey, TValue>
 {
     private PerCpuHashMap() { }
 
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The running CPU's copy of the value at <paramref name="key"/>, or a missing one.</summary>
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
+
+    /// <summary>The copy of the value that belongs to CPU <paramref name="cpu"/> (<c>bpf_map_lookup_percpu_elem</c>, Linux 5.19).</summary>
+    [HelperStub("map_lookup_percpu_elem", "0,1,2")]
+    public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
 
     /// <summary>Stores <paramref name="value"/> as the running CPU's copy; a new key gets it on every CPU's copy that has not been written, which are zero.</summary>
     public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
@@ -107,6 +159,21 @@ public sealed class LruHashMap<TKey, TValue>
 {
     private LruHashMap() { }
 
+    /// <summary>Sets up <paramref name="timer"/>, a field of one of this map's values, to use the clock <paramref name="clockId"/> (<c>bpf_timer_init</c>; 1 is <c>CLOCK_MONOTONIC</c>).</summary>
+    [HelperStub("timer_init", "1,0,2")]
+    public long InitTimer(ref BpfTimer timer, ulong clockId) => throw KernelOnly.Exception();
+
+    /// <summary>What <paramref name="timer"/>, set up on this map, runs when it expires (<c>bpf_timer_set_callback</c>).</summary>
+    [HelperStub("timer_set_callback", "1,2")]
+    public long SetTimerCallback(ref BpfTimer timer, TimerCallback<TKey, TValue> callback) => throw KernelOnly.Exception();
+
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
+
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
 
     public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
@@ -122,7 +189,18 @@ public sealed class LruPerCpuHashMap<TKey, TValue>
 {
     private LruPerCpuHashMap() { }
 
+    /// <summary>
+    /// Calls <paramref name="callback"/> for each element, until it returns 1 (<c>bpf_for_each_map_elem</c>, Linux 5.13; a per-CPU map's are the running CPU's). The
+    /// result is how many elements it was called for.
+    /// </summary>
+    [HelperStub("for_each_map_elem", "0,1,2,#0")]
+    public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
+
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
+
+    /// <summary>The copy of the value that belongs to CPU <paramref name="cpu"/> (<c>bpf_map_lookup_percpu_elem</c>, Linux 5.19).</summary>
+    [HelperStub("map_lookup_percpu_elem", "0,1,2")]
+    public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
 
     public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
@@ -223,6 +301,10 @@ public sealed class RingBuffer
 {
     private RingBuffer() { }
 
+    /// <summary>How much of the buffer is in use, its size or where the reader and writer are (<c>bpf_ringbuf_query</c>, Linux 5.8).</summary>
+    [HelperStub("ringbuf_query", "0,1")]
+    public ulong Query(RingbufQueryFlags what) => throw KernelOnly.Exception();
+
     /// <summary>
     /// Copies <paramref name="value"/> into the buffer as one event (<c>bpf_ringbuf_output</c>). When the buffer is full the event is lost. The flags say whether to wake
     /// the host that is waiting on the buffer: by default the kernel decides, <see cref="RingbufFlags.NoWakeup"/> never does and <see cref="RingbufFlags.ForceWakeup"/> always does.
@@ -264,4 +346,36 @@ public sealed class RingBuffer<TEvent> where TEvent : unmanaged
 
     /// <summary>Gives a reserved record back without sending it (<c>bpf_ringbuf_discard</c>).</summary>
     public void Discard(MapValue<TEvent> record, RingbufFlags flags = 0) => throw KernelOnly.Exception();
+}
+
+/// <summary>
+/// A dynamic pointer (<c>struct bpf_dynptr</c>): memory whose bounds the kernel keeps and checks, made by <c>Bpf.DynptrFromMem</c> or
+/// <c>Bpf.RingbufReserveDynptr</c>. It lives on the program's stack and only helpers look inside it.
+/// </summary>
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+public struct BpfDynptr
+{
+    private ulong _opaque0, _opaque1;
+}
+
+/// <summary>
+/// A spin lock in a map value (<c>struct bpf_spin_lock</c>, Linux 5.1), taken with <c>Bpf.SpinLock</c> and released with <c>Bpf.SpinUnlock</c>. While it is held
+/// the program calls nothing else. Network programs have it; tracing programs do not.
+/// </summary>
+[KernelType("bpf_spin_lock")]
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+public struct BpfSpinLock
+{
+    private uint _value;
+}
+
+/// <summary>
+/// A timer in a map value (<c>struct bpf_timer</c>, Linux 5.15): set up with the map's <c>InitTimer</c> and <c>SetTimerCallback</c>, started with
+/// <c>Bpf.TimerStart</c>. It lives as long as its element does.
+/// </summary>
+[KernelType("bpf_timer")]
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+public struct BpfTimer
+{
+    private ulong _opaque0, _opaque1;
 }
