@@ -7,6 +7,7 @@ using Xunit;
 namespace Nbpf.Core.Tests;
 
 /// <summary>Externs: <c>__kconfig</c> values, <c>__ksym</c> variables and symbols, and kfunc calls (the extern fixture, built by clang).</summary>
+[Collection(TracingAttachTests.TestRuns)]
 public class ExternTests
 {
     private static byte[] Fixture => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "extern.bpf.o"));

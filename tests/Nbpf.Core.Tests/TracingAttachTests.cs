@@ -11,8 +11,15 @@ namespace Nbpf.Core.Tests;
 /// calls once per BPF_PROG_TEST_RUN of a tracing program, so a test can trigger it on
 /// demand and expect exact counts. fentry is 5.5+; on 5.4 the load itself must say so.
 /// </summary>
+[Collection(TracingAttachTests.TestRuns)]
 public class TracingAttachTests
 {
+    /// <summary>
+    /// A test run of any tracing program calls <c>bpf_fentry_test1</c>, whose calls these tests count, so every class that test-runs one is in this collection,
+    /// which runs its tests one at a time.
+    /// </summary>
+    internal const string TestRuns = "Test runs of tracing programs";
+
     private const int Runs = 3;
 
     private static readonly byte[] CountObject =
