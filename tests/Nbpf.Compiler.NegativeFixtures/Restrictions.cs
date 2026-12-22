@@ -278,6 +278,35 @@ public static unsafe partial class Restrictions
         return 0; // error NBPF2007
     }
 
+    [CgroupSkb(CgroupSkbHook.Ingress)]
+    public static int AnIngressProgramCannotReportCongestion(SkBuffContext ctx)
+    {
+        return 2; // error NBPF2007
+    }
+
+    [CgroupSockAddr(CgroupSockAddrHook.RecvMsg4)]
+    public static int AReceiveCannotBeRefused(SockAddrContext ctx)
+    {
+        return 0; // error NBPF2007
+    }
+
+    [CgroupDevice]
+    public static int AValueTheCompilerCannotSee(CgroupDevContext ctx)
+    {
+        return (int)ctx.Major; // error NBPF2007
+    }
+
+    [SockOps]
+    public static int TheWrongContextForSockOps(SkBuffContext ctx)
+    {
+        return 1; // error NBPF2007
+    }
+
+    [SkLookup]
+    public static XdpAction TheWrongVerdict(SkLookupContext ctx)
+    {
+        return XdpAction.Pass; // error NBPF2007
+    }
     // ------------------------------------------------------------ controls: all of these compile
 
     static int Add(int a, int b) => a + b;

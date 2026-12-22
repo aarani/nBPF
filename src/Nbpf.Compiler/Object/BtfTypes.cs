@@ -1,3 +1,4 @@
+using Nbpf.Btf;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.IL;
 using System.Reflection.Metadata;
@@ -139,6 +140,25 @@ internal sealed class BtfTypes(BtfBuilder btf)
             return new BtfMemberSpec(member.Name, member.Count == 1 ? type : btf.Array(type, u32, member.Count), member.Offset * 8);
         }).ToList();
         return _contexts[structure] = btf.Struct(structure, layout.Size, members);
+    }
+
+    /// <summary>
+    /// A context structure the UAPI header does not have (<c>bpf_nf_ctx</c>), as the pinned kernel BTF lays it out: each member a pointer to a structure that is
+    /// only its name here.
+    /// </summary>
+    internal int KernelContext(string structure)
+    {
+        if (_contexts.TryGetValue(structure, out var known))
+            return known;
+
+        var layout = KernelPrototypes.Structure(structure);
+        var members = layout.Members.Select(member =>
+        {
+            var pointee = KernelPrototypes.Strip(KernelPrototypes.Strip(member.Type) is IBtfPtr pointer ? pointer.Pointee : null)
+                ?? throw new NotSupportedException($"{structure}.{member.Name} is not a pointer");
+            return new BtfMemberSpec(member.Name, btf.Pointer(Opaque(pointee.Name, 0)), (int)member.BitOffset);
+        }).ToList();
+        return _contexts[structure] = btf.Struct(structure, KernelPrototypes.SizeOf(layout), members);
     }
 }
 

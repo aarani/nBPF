@@ -135,3 +135,5 @@ value bpf_perf_event_value BpfPerfEventValueLayout
 value bpf_xdp_sock BpfXdpSockLayout
 # struct bpf_flow_keys as the kernel lays it out: BpfFlowKeys is Nbpf.Kernel's context member type.
 value bpf_flow_keys BpfFlowKeysLayout
+# struct device_type, the driver core's: DeviceType is Nbpf.Kernel's kind of a device node.
+value device_type DeviceTypeLayout

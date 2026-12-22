@@ -44,7 +44,8 @@ internal static class HelperAvailability
         ProgramKind.Tc => "SchedCls",
         ProgramKind.Tracepoint => "Tracepoint",
         ProgramKind.Kprobe => "Kprobe",
-        _ => null,
+        ProgramKind.Fentry or ProgramKind.Fexit => null,
+        _ => kind.ToString(), // the others are named as the loader names their program type
     };
 
     internal static HelperDecision Decide(HelperInfo helper, ProgramKind kind, KernelVersion target, IReadOnlyList<ProbedKernel>? probed = null)

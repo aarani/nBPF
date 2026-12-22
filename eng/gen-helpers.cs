@@ -167,6 +167,33 @@ if (tcAction.Members.Count < 9)
 standalone.Add(("TcAction", "What a traffic control program returns (the <c>TC_ACT_*</c> values of <c>linux/pkt_cls.h</c>): what the kernel does with the packet next.", tcAction, false, "int"));
 standalone.Add(("MapCreateFlags", "What a map is created with (the kernel's <c>BPF_F_NO_PREALLOC</c> and the rest of the flags of <c>BPF_MAP_CREATE</c>); a program asks for them with <c>[MapFlags]</c> on the map.", mapCreate, true, "uint"));
 
+// What the other program types return and are told: enums of bpf.h, found by name, by the comment above them or by their first member.
+foreach (var (name, summary, found, flags, underlying) in new (string, string, FlagEnum?, bool, string)[]
+{
+    ("BpfRetCode", "What a lightweight tunnel or flow dissector program returns (<c>enum bpf_ret_code</c>).", ReadNamedEnum(newestText, "bpf_ret_code"), false, "int"),
+    ("SockOpsOp", "The event a <c>sockops</c> program is run for, <c>SockOpsContext.Op</c> (the <c>BPF_SOCK_OPS_*</c> operators).", ReadCommentedEnum(newestText, "List of known BPF sock_ops operators"), false, "uint"),
+    ("SockOpsCbFlags", "The callbacks a <c>sockops</c> program asks for on a connection, the flags of <c>Bpf.SockOpsCbFlagsSet</c>.", ReadCommentedEnum(newestText, "Definitions for bpf_sock_ops_cb_flags"), true, "int"),
+    ("TcpState", "The states of a TCP connection, as <c>SockOpsContext.Args</c> gives them to a <c>StateCb</c> event.", ReadCommentedEnum(newestText, "List of TCP states"), false, "uint"),
+    ("DeviceAccess", "What is asked of a device node: the high 16 bits of <c>CgroupDevContext.AccessType</c>.", ReadEnumWith(newestText, "BPF_DEVCG_ACC_MKNOD"), true, "uint"),
+    ("DeviceType", "The kind of a device node: the low 16 bits of <c>CgroupDevContext.AccessType</c>.", ReadEnumWith(newestText, "BPF_DEVCG_DEV_BLOCK"), false, "uint"),
+})
+{
+    if (found is null)
+        return Fail($"the enum of {name} is not found in {releases[^1].Tag}");
+    standalone.Add((name, summary, found, flags, underlying));
+}
+// What a netfilter program returns, and what an infrared decoder reads: macros of netfilter.h and lirc.h.
+var netfilter = Path.Combine(uapi, $"netfilter-{releases[^1].Tag}.h");
+var lirc = Path.Combine(uapi, $"lirc-{releases[^1].Tag}.h");
+if (!File.Exists(netfilter) || !File.Exists(lirc))
+    return Fail("no netfilter.h or lirc.h in artifacts/kernel-uapi: run eng/fetch-uapi.sh");
+var verdicts = ReadMacroEnum(File.ReadAllText(netfilter), "NF_(?!VERDICT_)");
+var lircModes = new FlagEnum("", "value", [], ReadNumbers(File.ReadAllText(lirc), "LIRC_MODE2_").Select(n => (n.Name, n.Value)).ToList(), 0);
+if (verdicts.Members.Count < 6 || lircModes.Members.Count < 5)
+    return Fail("NF_* or LIRC_MODE2_* macros not found");
+standalone.Add(("NfVerdict", "What a netfilter program returns (the <c>NF_*</c> verdicts of <c>linux/netfilter.h</c>); the kernel lets a BPF program drop or accept.", verdicts, false, "int"));
+standalone.Add(("LircMode2", "The kind of an infrared sample, its high byte (the <c>LIRC_MODE2_*</c> values of <c>linux/lirc.h</c>); <c>Mask</c> takes it from a sample and the rest is its length in microseconds.", lircModes, false, "uint"));
+
 // The numbers in a packet's headers: the EtherTypes of linux/if_ether.h and the IP protocols of linux/in.h and in6.h. Constants and not enums, so that one
 // compares with the field of a header (`eth.HProto == EtherType.Ip`, `ip.Protocol == IpProto.Tcp`) with no cast.
 var numberHeaders = new (string Header, string Class)[] { ("if_ether", "EtherType"), ("in", "IpProto"), ("in6", "IpProto") };
@@ -206,6 +233,15 @@ foreach (var release in releases)
             if (flagNames.Contains(d.Groups["n"].Value))
                 flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
 }
+foreach (var release in releases)
+    foreach (var (header, prefix) in new[] { ("netfilter", "NF_"), ("lirc", "LIRC_") })
+    {
+        var at = Path.Combine(uapi, $"{header}-{release.Tag}.h");
+        if (File.Exists(at))
+            foreach (Match d in Regex.Matches(File.ReadAllText(at), $@"^#define\s+(?<n>{prefix}[A-Z0-9_]+)\b", RegexOptions.Multiline))
+                if (flagNames.Contains(d.Groups["n"].Value))
+                    flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
+    }
 foreach (var release in releases)
     foreach (Match d in Regex.Matches(File.ReadAllText(release.Path), @"^(?:#define\s+|\s*)(?<n>(?:BPF|BTF|XDP|SK)_[A-Z0-9_]+)\b(?=\s*(?:=|,|\s|$))", RegexOptions.Multiline))
         if (flagNames.Contains(d.Groups["n"].Value))
@@ -1213,6 +1249,15 @@ static FlagEnum? ReadNamedEnum(string header, string name)
     return m.Success ? new FlagEnum(name, "value", [], EnumMembers(m.Groups["b"].Value), 0) : null;
 }
 
+/// <summary>The anonymous enum that has the member <paramref name="member"/>.</summary>
+static FlagEnum? ReadEnumWith(string header, string member)
+{
+    foreach (Match m in Regex.Matches(header, @"^enum\s*\{(?<b>[^}]*?)\n\};", RegexOptions.Multiline))
+        if (Regex.IsMatch(m.Groups["b"].Value, $@"\b{member}\b"))
+            return new FlagEnum("", "flags", [], EnumMembers(m.Groups["b"].Value), 0);
+    return null;
+}
+
 /// <summary>The anonymous enum under a comment that contains <paramref name="comment"/>.</summary>
 static FlagEnum? ReadCommentedEnum(string header, string comment)
 {
@@ -1228,9 +1273,10 @@ static List<(string Name, ulong Value)> EnumMembers(string body)
     var members = new List<(string Name, ulong Value)>();
     var known = new Dictionary<string, ulong>();
     ulong next = 0;
-    foreach (var raw in body.Split('\n'))
+    // Comments go first, whole: one that runs on to the next line would otherwise hide the member it follows.
+    foreach (var raw in Regex.Replace(body, @"/\*.*?\*/", "", RegexOptions.Singleline).Split('\n'))
     {
-        var line = Regex.Replace(Regex.Replace(raw, @"/\*.*?\*/", ""), @"//.*$", "").Trim();
+        var line = Regex.Replace(raw, @"//.*$", "").Trim();
         var member = Regex.Match(line, @"^(?<n>[A-Z][A-Z0-9_]*)\s*(?:=\s*(?<v>[^,]+?))?\s*,?$");
         if (!member.Success)
             continue;

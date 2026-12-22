@@ -338,8 +338,8 @@ public partial class DiagnosticsTests
         var module = new IlToIr(model, diagnostics).BuildModule();
 
         var programs = module.Functions.Where(f => f.Program is not null).Select(f => f.Method.Name).Order();
-        // ConnectCannotBeRefused breaks a rule that is checked on the IR, after it is built.
-        Assert.Equal(["CleanProgram", "ConnectCannotBeRefused", "ReadsFields", "ReturnsAnInt"], programs);
+        // Those named for what they cannot return break a rule that is checked on the IR, after it is built.
+        Assert.Equal(["AnIngressProgramCannotReportCongestion", "AReceiveCannotBeRefused", "AValueTheCompilerCannotSee", "CleanProgram", "ConnectCannotBeRefused", "ReadsFields", "ReturnsAnInt"], programs);
         // CleanProgram's callees were compiled with it.
         Assert.Contains(module.Functions, f => f.Method.Name == "Checksum");
         Assert.Contains(module.Functions, f => f.Method.Name == "Add");

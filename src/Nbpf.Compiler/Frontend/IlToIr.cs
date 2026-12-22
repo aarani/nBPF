@@ -46,7 +46,7 @@ public sealed class IlToIr
             RecordReferences.Run(function, Diagnostics);
             KernelLoads.Lower(function);
         }
-        TracingReturns.Check(module, Diagnostics);
+        ProgramReturns.Check(module, Diagnostics);
         StackAccounting.Run(module, Diagnostics);
         if (Options.CheckHelpers)
             HelperChecker.Run(module, Options.TargetKernel, Diagnostics);

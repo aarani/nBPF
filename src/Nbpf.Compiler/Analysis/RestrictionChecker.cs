@@ -161,6 +161,12 @@ public static class RestrictionChecker
                 return;
             }
 
+            if (ProgramTypes.Of(program.Kind) is { } type)
+            {
+                CheckTypedSignature(method, type);
+                return;
+            }
+
             var parameters = method.Signature.Parameters;
             var (attribute, context) = program.Kind switch
             {
@@ -199,6 +205,27 @@ public static class RestrictionChecker
                 Report(method, -1, DiagnosticCodes.Signature,
                     $"an [Xdp] program returns an XdpAction; '{method.Name}' returns '{returns}'.");
             }
+        }
+
+        /// <summary>A program on a socket, a cgroup, a tunnel or netfilter: its context, and an int or its own verdict.</summary>
+        private void CheckTypedSignature(ClrMethod method, ProgramType type)
+        {
+            var parameters = method.Signature.Parameters;
+            if (type.Context is { } context)
+            {
+                if (parameters is not [NamedSig named] || named.FullName != $"Nbpf.Kernel.{context}")
+                    Report(method, -1, DiagnosticCodes.Signature, $"a {type.Attribute} program takes exactly one parameter, a {context}; '{method.Name}' takes ({string.Join(", ", parameters)}).");
+            }
+            else if (!ProgramParameters.IsNetfilterArguments(parameters))
+            {
+                Report(method, -1, DiagnosticCodes.Signature,
+                    $"a {type.Attribute} program takes the hook's state and packet, (KPtr<Vmlinux.NfHookState> state, KPtr<Vmlinux.SkBuff> skb), or the first of them; '{method.Name}' takes ({string.Join(", ", parameters)}).");
+            }
+
+            var returns = method.Signature.ReturnType;
+            if (returns is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 }
+                && !(type.Verdict is { } verdict && returns is NamedSig named2 && named2.FullName == $"Nbpf.Kernel.{verdict}"))
+                Report(method, -1, DiagnosticCodes.Signature, $"a {type.Attribute} program returns {(type.Verdict is { } expected ? $"a {expected} or an int" : "an int")}; '{method.Name}' returns '{returns}'.");
         }
 
         /// <summary>A program on a kernel function: what its parameters are is checked against the function's prototype (NBPF2007, or a warning where it cannot be).</summary>
