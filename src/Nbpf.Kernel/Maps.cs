@@ -76,7 +76,7 @@ public sealed class HashMap<TKey, TValue>
     [HelperStub("for_each_map_elem", "0,1,2,#0")]
     public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
 
-    public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
+    public MapValue<TValue> Lookup(scoped in TKey key) => throw KernelOnly.Exception();
 
     /// <summary>
     /// Stores <paramref name="value"/> at <paramref name="key"/> (<c>bpf_map_update_elem</c>): by default it creates or replaces the entry, <see cref="MapUpdateFlags.NoExist"/>
@@ -111,7 +111,7 @@ public sealed class PerCpuArrayMap<TKey, TValue>
 
     /// <summary>The copy of the value that belongs to CPU <paramref name="cpu"/> (<c>bpf_map_lookup_percpu_elem</c>, Linux 5.19).</summary>
     [HelperStub("map_lookup_percpu_elem", "0,1,2")]
-    public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
+    public MapValue<TValue> LookupOnCpu(scoped in TKey key, uint cpu) => throw KernelOnly.Exception();
 
     /// <summary>Stores <paramref name="value"/> as the running CPU's copy (<c>bpf_map_update_elem</c>); the other CPUs' copies are not touched.</summary>
     public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
@@ -136,11 +136,11 @@ public sealed class PerCpuHashMap<TKey, TValue>
     public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The running CPU's copy of the value at <paramref name="key"/>, or a missing one.</summary>
-    public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
+    public MapValue<TValue> Lookup(scoped in TKey key) => throw KernelOnly.Exception();
 
     /// <summary>The copy of the value that belongs to CPU <paramref name="cpu"/> (<c>bpf_map_lookup_percpu_elem</c>, Linux 5.19).</summary>
     [HelperStub("map_lookup_percpu_elem", "0,1,2")]
-    public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
+    public MapValue<TValue> LookupOnCpu(scoped in TKey key, uint cpu) => throw KernelOnly.Exception();
 
     /// <summary>Stores <paramref name="value"/> as the running CPU's copy; a new key gets it on every CPU's copy that has not been written, which are zero.</summary>
     public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
@@ -174,7 +174,7 @@ public sealed class LruHashMap<TKey, TValue>
     [HelperStub("for_each_map_elem", "0,1,2,#0")]
     public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
 
-    public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
+    public MapValue<TValue> Lookup(scoped in TKey key) => throw KernelOnly.Exception();
 
     public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
@@ -196,11 +196,11 @@ public sealed class LruPerCpuHashMap<TKey, TValue>
     [HelperStub("for_each_map_elem", "0,1,2,#0")]
     public long ForEach<TContext>(MapElementCallback<TKey, TValue, TContext> callback, ref TContext context) where TContext : unmanaged => throw KernelOnly.Exception();
 
-    public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
+    public MapValue<TValue> Lookup(scoped in TKey key) => throw KernelOnly.Exception();
 
     /// <summary>The copy of the value that belongs to CPU <paramref name="cpu"/> (<c>bpf_map_lookup_percpu_elem</c>, Linux 5.19).</summary>
     [HelperStub("map_lookup_percpu_elem", "0,1,2")]
-    public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
+    public MapValue<TValue> LookupOnCpu(scoped in TKey key, uint cpu) => throw KernelOnly.Exception();
 
     public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
@@ -221,7 +221,7 @@ public sealed class LpmTrieMap<TKey, TValue>
     private LpmTrieMap() { }
 
     /// <summary>The value of the longest prefix in the map that matches the first <c>PrefixLength</c> bits of the key's data, or a missing one when none does. The key is taken by reference (<c>in</c>): it has more than a register's worth of bytes.</summary>
-    public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
+    public MapValue<TValue> Lookup(scoped in TKey key) => throw KernelOnly.Exception();
 
     /// <summary>Stores <paramref name="value"/> for exactly the prefix <paramref name="key"/> names.</summary>
     public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();

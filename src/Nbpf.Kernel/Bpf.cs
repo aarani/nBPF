@@ -139,11 +139,11 @@ public static partial class Bpf
 
     /// <summary>Puts <paramref name="obj"/> in <paramref name="field"/> and takes what was there, null at first (<c>bpf_kptr_xchg</c>, Linux 6.1).</summary>
     [HelperStub("kptr_xchg", "0,1")]
-    public static MapValue<T> KptrXchg<T>(ref Kptr<T> field, MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> KptrXchg<T>(scoped ref Kptr<T> field, scoped MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>Takes what is in <paramref name="field"/>, leaving it empty (<c>bpf_kptr_xchg</c> with NULL).</summary>
     [HelperStub("kptr_xchg", "0,#0")]
-    public static MapValue<T> KptrTake<T>(ref Kptr<T> field) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> KptrTake<T>(scoped ref Kptr<T> field) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The copy of a per-CPU object for the CPU the program runs on (<c>bpf_this_cpu_ptr</c>, Linux 5.10).</summary>
     [HelperStub("this_cpu_ptr", "0")]
