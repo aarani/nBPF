@@ -1018,7 +1018,7 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   as an `Array{n}<T>` (an `[InlineArray]`), a pointer as a `KPtr<T>`, a bit-field as a property over the bytes that hold it, and a `__be16`, `__be32` or `__be64`
   (which BTF keeps as typedefs) read and written in host order (in an array, its elements are `Be16`, `Be32` or `Be64` with a `Value`). A structure is in the
   package its accessors are in, except one that another package's structure embeds, which is in the core, so no package needs another. A top-level one carries `[KernelLayout(size)]`, by which the skeleton generator gives a map value of that name and size
-  this very type on the host. A few names are the
+  this very type on the host, when the object's members are at its offsets. A few names are the
   generator's to refuse: `eng/vmlinux/names.txt` spells them (`value tc_action TcActionObject`, since `Nbpf.Kernel.TcAction` is what a program returns).
   The `EtherType` and `IpProto` numbers are generated from the kernel's `if_ether.h`, `in.h` and `in6.h` by `eng/gen-helpers.cs`, as constants, so that a header
   field compares with one with no cast (`eth.HProto == EtherType.Ip`).

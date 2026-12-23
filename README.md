@@ -185,7 +185,7 @@ Console.WriteLine(xdp.Drops[0u]);                                     // a BpfMa
 ```
 
 A struct that is a key, a value or an event is the application's own type when it has a public one of that name (a struct declared once, in a project
-or a package both sides reference), and otherwise is written into the class at the offsets the object has. A global the program writes (a `static` field that is not `readonly`) is a get/set property: the host reads and writes the memory the program uses (a kernel from 5.5 maps it
+or a package both sides reference; one laid out differently from the object's is a build error), and otherwise is written into the class at the offsets the object has. A global the program writes (a `static` field that is not `readonly`) is a get/set property: the host reads and writes the memory the program uses (a kernel from 5.5 maps it
 into the host; an older one goes through the map syscalls). A `RingBuffer<TEvent>` is a ready `BpfRingBuf<TEvent>` (the untyped `RingBuffer` stays the map itself, to read with `AsRingBuf<T>()`). A program is the kind its section says (`XdpProgram`, `TcProgram`, `TracepointProgram`, `KprobeProgram`, `UprobeProgram`, `CgroupProgram`, `TracingProgram`), so attaching it a way its kind does not have is a compile error; the plain `BpfProgram` is its `Program`.
 
 ## Building and testing
