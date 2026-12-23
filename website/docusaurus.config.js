@@ -79,6 +79,7 @@ const config = {
           { type: 'docSidebar', sidebarId: 'learn', position: 'left', label: 'Learn' },
           { type: 'docSidebar', sidebarId: 'api', position: 'left', label: 'API reference' },
           { to: '/availability', label: 'Availability', position: 'left' },
+          { to: '/playground', label: 'Playground', position: 'left' },
           { type: 'docSidebar', sidebarId: 'guide', position: 'left', label: 'Project' },
           { to: '/blog', label: 'Blog', position: 'left' },
           { href: 'https://www.nuget.org/packages/Nbpf.Core', label: 'NuGet', position: 'right' },

@@ -6,6 +6,8 @@ sidebar_position: 2
 
 # 2. Remember things in a map
 
+[Open this chapter in VS Code, in your browser](/playground?sample=Counter)
+
 One number is not much. In this chapter the program counts new programs *for each user*, which needs a table: a
 [map](../concepts/maps.md).
 

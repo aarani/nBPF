@@ -6,6 +6,8 @@ sidebar_position: 8
 
 # 8. When something fails
 
+[Open this chapter in VS Code, in your browser](/playground?sample=Debugging)
+
 There are three moments at which things go wrong, and each has its own kind of message.
 
 | When | Who says no | What you see |
@@ -38,6 +40,14 @@ gave up. Count with a variable that moves by a constant and stop at a value that
 ```
 
 The helper checks are made against Linux 5.15 unless you name another kernel: `dotnet build -p:NbpfTargetKernel=6.1`.
+
+To see them without installing anything, open a program that makes the mistake, fix it, and watch the error go:
+
+- [a loop with no visible end](/playground?sample=UnboundedLoop)
+- [a map value used without `IsNull`](/playground?sample=MissingNullCheck)
+- [a packet read with no bounds check](/playground?sample=UncheckedPacket)
+- [an object created in a program](/playground?sample=Allocation)
+- [more than the stack holds](/playground?sample=TooMuchStack)
 
 ## At load time: the verifier
 

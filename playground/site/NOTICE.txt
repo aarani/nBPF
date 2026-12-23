@@ -1,0 +1,2 @@
+This folder holds Visual Studio Code, built from https://github.com/microsoft/vscode (MIT, vscode/LICENSE*). Its icon font, Codicons
+(https://github.com/microsoft/vscode-codicons), is licensed CC BY 4.0. The nBPF extension beside it is GPL-2.0-only, with .NET and Roslyn (MIT).

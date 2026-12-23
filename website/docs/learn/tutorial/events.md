@@ -6,6 +6,8 @@ sidebar_position: 3
 
 # 3. Send events to your application
 
+[Open this chapter in VS Code, in your browser](/playground?sample=Events)
+
 Counters tell you how many. Often you want each event itself, as it happens: *this* program was started, by *this* user. For that
 the program writes records into a **ring buffer**, and the application reads them as they arrive.
 

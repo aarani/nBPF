@@ -1,0 +1,11 @@
+.frame {
+  border: 0;
+  width: 100%;
+  height: calc(100vh - var(--ifm-navbar-height));
+}
+
+.start {
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+}

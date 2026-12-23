@@ -71,10 +71,12 @@ async Task Sample(string name, Func<IPage, Task> checks)
 
 static async Task Open(IPage page, string folder, string file)
 {
-    var entry = page.GetByRole(AriaRole.Treeitem, new() { Name = file, Exact = true });
-    if (!await entry.IsVisibleAsync())
-        await page.GetByRole(AriaRole.Treeitem, new() { Name = folder, Exact = true }).ClickAsync();
-    await entry.DblClickAsync();
+    // The tree may still be revealing the file the page opened with: ask the folder whether it is open, rather than click it on the chance that it is not.
+    await page.WaitForTimeoutAsync(1000);
+    var parent = page.GetByRole(AriaRole.Treeitem, new() { Name = folder, Exact = true });
+    if (await parent.GetAttributeAsync("aria-expanded") == "false")
+        await parent.ClickAsync();
+    await page.GetByRole(AriaRole.Treeitem, new() { Name = file, Exact = true }).DblClickAsync();
     await page.Locator(".view-line").First.WaitForAsync();
 }
 
