@@ -39,6 +39,34 @@ public static class ObjectWriter
             .GroupBy(f => f.Source.Program?.Section ?? ".text")
             .OrderBy(g => g.Key == ".text")
             .ToList();
+        // Programs, maps, globals and externs are found by their names; every other symbol is given a name none of them has.
+        var taken = new HashSet<string>(
+            [.. obj.Programs.Select(p => p.Method.Name), .. obj.Maps.Select(m => m.Name), .. obj.Globals.Select(g => g.Name)], StringComparer.Ordinal);
+        foreach (var relocation in module.Functions.SelectMany(f => f.Relocations))
+        {
+            if (relocation.Kind == RelocKind.Kfunc && relocation.Target is string kfunc && !taken.Add(kfunc)
+                && (obj.Programs.Any(p => p.Method.Name == kfunc) || obj.FindMap(kfunc) is not null || obj.FindGlobal(kfunc) is not null))
+            {
+                diagnostics.Error(DiagnosticCodes.AmbiguousName,
+                    $"'{obj.Name}.{kfunc}' has the name of a kernel function the object calls, and one object cannot have both: rename it.", null);
+                return null;
+            }
+
+            if (relocation.Target is KernelVariable variable)
+                taken.Add(variable.Name);
+        }
+
+        string Unused(string name)
+        {
+            var candidate = name;
+            for (var i = 2; !taken.Add(candidate); i++)
+                candidate = $"{name}_{i}";
+            return candidate;
+        }
+
+        // Overloads, and classes of one simple name, would otherwise share a subprogram's name.
+        var names = module.Functions.ToDictionary(
+            f => f.Source, f => f.Source.Program is not null ? SymbolName(f.Source) : Unused(SymbolName(f.Source)));
         var placed = new Dictionary<CompiledFunction, (ElfSection Section, ulong Offset)>();
         var functionSymbols = new Dictionary<IrFunction, ElfSym>();
         var codeSections = new List<(ElfSection Section, List<CompiledFunction> Functions)>();
@@ -59,7 +87,7 @@ public static class ObjectWriter
             {
                 var (_, offset) = placed[function];
                 functionSymbols[function.Source] = elf.AddSymbol(new ElfSym(
-                    SymbolName(function.Source), ElfSymbolKind.Func, global: function.Source.Program is not null,
+                    names[function.Source], ElfSymbolKind.Func, global: function.Source.Program is not null,
                     index, offset, (ulong)function.Instructions.Length * 8));
             }
 
@@ -122,7 +150,7 @@ public static class ObjectWriter
         // ---- license
         var license = Encoding.ASCII.GetBytes(obj.License + "\0");
         var licenseIndex = elf.Add(new ElfSection("license", ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfWrite, 1, license));
-        elf.AddSymbol(new ElfSym("_license", ElfSymbolKind.Object, true, licenseIndex, 0, (ulong)license.Length));
+        elf.AddSymbol(new ElfSym(Unused("_license"), ElfSymbolKind.Object, true, licenseIndex, 0, (ulong)license.Length));
 
         // The address of a function (a callback) is relocated against .text itself, with the function's offset in the instruction: libbpf takes a
         // function's own symbol for an address only where it is global.
@@ -179,7 +207,7 @@ public static class ObjectWriter
             DescribeMaps(btf, types, obj);
             DescribeGlobals(btf, types, placedGlobals);
             var kernelStructs = DescribeKernelStructs(btf, codeSections);
-            DescribeFunctions(btf, ext, types, codeSections, sources, kernelStructs);
+            DescribeFunctions(btf, ext, types, codeSections, names, sources, kernelStructs);
             DescribeExterns(btf, types, kfuncs.Keys, ksyms.Values.Select(k => k.Variable));
         }
         catch (NotSupportedException e)
@@ -195,7 +223,10 @@ public static class ObjectWriter
         return elf.Build();
     }
 
-    /// <summary>The ELF symbol for a function: a program is its method's name, anything it calls is qualified by its type.</summary>
+    /// <summary>
+    /// The ELF symbol for a function: a program is its method's name, anything it calls is qualified by its type. A callee whose name is taken gets a
+    /// number after it when the object is written.
+    /// </summary>
     internal static string SymbolName(IrFunction function) =>
         function.Program is not null ? function.Method.Name : function.Name.Replace('.', '_');
 
@@ -406,7 +437,7 @@ public static class ObjectWriter
 
     private static void DescribeFunctions(
         BtfBuilder btf, BtfExtBuilder ext, BtfTypes types,
-        List<(ElfSection Section, List<CompiledFunction> Functions)> codeSections, SourceText sources,
+        List<(ElfSection Section, List<CompiledFunction> Functions)> codeSections, Dictionary<IrFunction, string> names, SourceText sources,
         Dictionary<string, (int TypeId, Dictionary<string, int> MemberIndex)> kernelStructs)
     {
         foreach (var (section, functions) in codeSections)
@@ -447,7 +478,7 @@ public static class ObjectWriter
                         .ToList();
                 var returns = method.Signature.ReturnType.IsVoid() ? 0 : Try(types, method.Signature.ReturnType) ?? btf.Int("long long", 8, true);
                 var proto = btf.FuncProto(returns, parameters);
-                var id = btf.Func(SymbolName(function.Source), proto, global: function.Source.Program is not null);
+                var id = btf.Func(names[function.Source], proto, global: function.Source.Program is not null);
                 funcInfo.Add((offset, id));
 
                 SourceLocation? last = null;

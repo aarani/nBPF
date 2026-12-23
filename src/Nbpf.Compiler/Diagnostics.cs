@@ -112,6 +112,12 @@ public static class DiagnosticCodes
     /// <summary>A <c>[BpfObject]</c> class that is not static, so its programs, maps and globals need not be.</summary>
     public const string NonStaticObject = "NBPF3008";
 
+    /// <summary>
+    /// A name or method that does not say which thing is meant: two programs of one name, a method with two program attributes, or a program, map or global
+    /// with the name of a kernel function the object calls.
+    /// </summary>
+    public const string AmbiguousName = "NBPF3009";
+
     /// <summary>Signed division or remainder, which needs ISA v4 (kernel 6.6): v3 has only unsigned.</summary>
     public const string SignedDivision = "NBPF4001";
 
