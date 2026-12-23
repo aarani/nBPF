@@ -311,9 +311,10 @@ Also built, from [DESIGN.md §9](DESIGN.md#9-deployment-and-privileges): the
 BPF maps and programs against that limit, 64 KiB by default. So, like libbpf, the
 first map or program created raises it to unlimited, but only on kernels that
 still charge it: they're the ones without `bpf_ktime_get_coarse_ns`, which arrived
-with memcg accounting in 5.11. If the limit can't be raised, an `EPERM` says so
-instead of blaming capabilities. Set `MemlockLimit.AutoRaise = false` first to
-manage it yourself.
+with memcg accounting in 5.11; where that probe is refused, the kernel's release
+decides. If the limit can't be raised, an `EPERM` says so, and names capabilities
+too unless the probe showed an old kernel. Set `MemlockLimit.AutoRaise = false`
+first to manage it yourself.
 
 Phase 3 (attachment) is done. XDP, tracepoint, kprobe, uprobe (one at a time
 or many at once), USDT, cgroup, tc and fentry/fexit programs load and attach,

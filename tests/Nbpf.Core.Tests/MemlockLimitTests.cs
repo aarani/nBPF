@@ -12,6 +12,26 @@ namespace Nbpf.Core.Tests;
 /// </summary>
 public class MemlockLimitTests
 {
+    [Theory]
+    [InlineData(true, "4.18", "Memcg")] // backported
+    [InlineData(false, "5.10", "Memlock")]
+    [InlineData(null, "5.11", "Memcg")]
+    [InlineData(null, "6.8", "Memcg")]
+    [InlineData(null, "5.10", "Unknown")]
+    public void The_release_counts_only_when_the_probe_is_refused(bool? probedMemcg, string release, string expected) =>
+        Assert.Equal(expected, MemlockLimit.Classify(probedMemcg, Version.Parse(release)).ToString());
+
+    [Fact]
+    public void A_refused_probe_on_an_old_kernel_names_both_causes()
+    {
+        var hint = MemlockLimit.Describe(MemlockLimit.Charging.Unknown, "64 KiB");
+
+        Assert.Contains("CAP_BPF", hint);
+        Assert.Contains("RLIMIT_MEMLOCK", hint);
+        Assert.DoesNotContain("This kernel predates", hint);
+        Assert.Null(MemlockLimit.Describe(MemlockLimit.Charging.Memcg, "64 KiB"));
+    }
+
     [LinuxFact]
     public void A_map_far_beyond_the_default_limit_creates_on_any_kernel()
     {
