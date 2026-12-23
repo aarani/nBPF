@@ -7,7 +7,7 @@ using Xunit;
 namespace Nbpf.Core.Tests;
 
 /// <summary>
-/// struct_ops variables of objects that no compiler writes: types that do not come to an end, members past their variable and sections with nothing in them.
+/// struct_ops variables of objects that no compiler writes: types nested deeper than is followed, members past their variable and sections with nothing in them.
 /// Each is refused as invalid data, and none hangs, overflows the stack or gets an argument exception out of a span. No kernel is needed.
 /// </summary>
 public class StructOpsObjectTests
@@ -43,33 +43,41 @@ public class StructOpsObjectTests
         return Assert.Throws<InvalidDataException>(() => StructOpsObject.Layout(definition, Kernel()));
     }
 
-    [Fact]
-    public void A_variable_whose_type_is_a_typedef_of_itself_is_refused()
+    // One more than is followed (StructOpsObject.MaxTypeDepth, libbpf's MAX_RESOLVE_DEPTH). A type that contains itself never gets this far: the BTF reader refuses it.
+    private const int TooDeep = 33;
+
+    private static int Typedefs(BtfBlobBuilder builder, int type)
     {
-        // The next id is the typedef's own.
-        var btf = Object((builder, integer) => builder.AddTypedef("loop", integer + 1));
+        for (var i = 0; i < TooDeep; i++)
+            type = builder.AddTypedef("step", type);
+        return type;
+    }
+
+    [Fact]
+    public void A_variable_behind_more_typedefs_than_are_followed_is_refused()
+    {
+        var btf = Object(Typedefs);
         Assert.Contains("does not come to an end", Assert.Throws<InvalidDataException>(() => Read(btf)).Message);
     }
 
     [Fact]
-    public void A_member_that_is_an_array_of_itself_is_refused()
+    public void A_member_of_more_arrays_of_arrays_than_are_followed_is_refused()
     {
         var refused = LayoutRefuses((builder, integer) =>
         {
-            var array = builder.AddArray(integer + 1, integer, 1);
+            var array = integer;
+            for (var i = 0; i < TooDeep; i++)
+                array = builder.AddArray(array, integer, 1);
             return builder.AddStruct("some_ops", 8, new BtfBlobBuilder.Member("flags", array, 0));
         });
         Assert.Contains("does not come to an end", refused.Message);
     }
 
     [Fact]
-    public void A_member_that_is_a_typedef_of_itself_is_refused()
+    public void A_member_behind_more_typedefs_than_are_followed_is_refused()
     {
         var refused = LayoutRefuses((builder, integer) =>
-        {
-            var loop = builder.AddTypedef("loop", integer + 1);
-            return builder.AddStruct("some_ops", 8, new BtfBlobBuilder.Member("flags", loop, 0));
-        });
+            builder.AddStruct("some_ops", 8, new BtfBlobBuilder.Member("flags", Typedefs(builder, integer), 0)));
         Assert.Contains("does not come to an end", refused.Message);
     }
 
