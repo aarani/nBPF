@@ -30,6 +30,7 @@ internal sealed class BtfBuilder
     private readonly Dictionary<int, int> _consts = [];
     private readonly Dictionary<(int, int, int), int> _arrays = [];
     private readonly Dictionary<(string, int), int> _enums = [];
+    private readonly Dictionary<int, int> _structAt = []; // where in _types each struct's record starts
     private int _count;
 
     /// <summary>The offset of <paramref name="text"/> in the string table, adding it if it is new.</summary>
@@ -128,8 +129,14 @@ internal sealed class BtfBuilder
             tail.Add(kindFlag ? ((uint)member.BitfieldSize << 24) | (uint)member.BitOffset : (uint)member.BitOffset);
         }
 
-        return Add(name.Length == 0 ? 0 : String(Identifier(name)), KindStruct, members.Count, (uint)sizeBytes, kindFlag, tail: [.. tail]);
+        var start = _types.Count;
+        var id = Add(name.Length == 0 ? 0 : String(Identifier(name)), KindStruct, members.Count, (uint)sizeBytes, kindFlag, tail: [.. tail]);
+        _structAt[id] = start;
+        return id;
     }
+
+    /// <summary>Gives a member its type after the struct has its id, for a type that leads back to the struct.</summary>
+    internal void SetMemberType(int structId, int member, int type) => _types[_structAt[structId] + 3 + member * 3 + 1] = (uint)type;
 
     /// <summary>A function prototype: a return type and named parameters.</summary>
     internal int FuncProto(int returnType, IReadOnlyList<(string Name, int Type)> parameters)
