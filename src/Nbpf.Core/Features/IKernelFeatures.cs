@@ -24,4 +24,8 @@ public interface IKernelFeatures
     /// <summary>Whether the kernel takes BTF that uses <paramref name="feature"/>; the loader rewrites what it does not.
     /// An implementation that does not say answers as the running kernel does.</summary>
     bool HasBtfFeature(BpfBtfFeature feature) => KernelFeatures.Running.HasBtfFeature(feature);
+
+    /// <summary>Whether the kernel can load or attach programs the way <paramref name="feature"/> says; where it cannot, the loader does without.
+    /// An implementation that does not say answers as the running kernel does.</summary>
+    bool HasAttachFeature(BpfAttachFeature feature) => KernelFeatures.Running.HasAttachFeature(feature);
 }

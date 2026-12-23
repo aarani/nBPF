@@ -221,6 +221,30 @@ public class TcAttachTests
         return client;
     }
 
+    [KernelFeatureTheory(ProgType = BpfProgType.SchedCls)]
+    [InlineData(TcAttachMechanism.Auto)]
+    [InlineData(TcAttachMechanism.Netlink)]
+    public void The_program_of_an_attachment_is_replaced_while_it_stays_attached(TcAttachMechanism mechanism)
+    {
+        using var obj = BpfObject.Load(DropObject);
+        using var pass = BpfProgram.Load(BpfProgType.SchedCls, [Insns.Asm.MovImm(Insns.Reg.R0, 0), Insns.Asm.Exit()]);
+        using var blocked = Receiver(BlockedPort);
+        using var sender = new UdpClient(AddressFamily.InterNetwork);
+
+        using var attachment = pass.AttachTc(Loopback, TcAttachType.Egress, mechanism);
+        Send(sender, BlockedPort);
+        Assert.Equal(Payload, Receive(blocked));
+
+        attachment.Update(obj.Programs["drop_egress"]);
+        TrySend(sender, BlockedPort);
+        Assert.Equal(1ul, Hits(obj, 0));
+
+        attachment.Update(pass);
+        Send(sender, BlockedPort);
+        Assert.Equal(Payload, Receive(blocked));
+        Assert.Equal(1ul, Hits(obj, 0));
+    }
+
     private static void Send(UdpClient sender, ushort port)
         => sender.Send(Payload, Payload.Length, new IPEndPoint(IPAddress.Loopback, port));
 

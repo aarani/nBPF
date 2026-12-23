@@ -58,6 +58,19 @@ public class TcNetlinkTests
     }
 
     [Fact]
+    public void Replace_request_names_the_filter_and_creates_none()
+    {
+        var message = TcNetlink.EncodeReplaceBpfFilter(Sequence, ifindex: 1, TcNetlink.EgressParent, new TcNetlink.Filter(1, 49152), progFd: 5);
+
+        Assert.Equal(TcNetlink.RTM_NEWTFILTER, BinaryPrimitives.ReadUInt16LittleEndian(message.AsSpan(4)));
+        // NLM_F_REQUEST | NLM_F_ACK | NLM_F_REPLACE, and neither NLM_F_CREATE nor NLM_F_EXCL.
+        Assert.Equal(0x105, BinaryPrimitives.ReadUInt16LittleEndian(message.AsSpan(6)));
+        Assert.Equal(1u, BinaryPrimitives.ReadUInt32LittleEndian(message.AsSpan(24)));            // tcm_handle
+        Assert.Equal(TcNetlink.EgressParent, BinaryPrimitives.ReadUInt32LittleEndian(message.AsSpan(28)));
+        Assert.Equal(49152u << 16 | TcNetlink.AllProtocols, BinaryPrimitives.ReadUInt32LittleEndian(message.AsSpan(32)));
+    }
+
+    [Fact]
     public void Delete_request_names_the_exact_filter()
     {
         var message = TcNetlink.EncodeDeleteFilter(

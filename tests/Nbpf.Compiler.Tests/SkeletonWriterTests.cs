@@ -92,6 +92,17 @@ public class SkeletonWriterTests
     // ------------------------------------------------------------ what is written
 
     [Fact]
+    public void A_USDT_object_has_its_programs_and_not_the_loaders_map()
+    {
+        var text = Write("UsdtProbes");
+
+        Assert.Contains("public global::Nbpf.Core.UsdtProgram ReadArgs { get; }", text);
+        Assert.Contains("Read { get; }", text);
+        Assert.DoesNotContain("__bpf_usdt", text);
+        Assert.DoesNotContain("BpfUsdt", text);
+    }
+
+    [Fact]
     public void The_class_has_the_program_the_map_and_the_global_as_typed_members()
     {
         var text = Write("XdpDrop");
@@ -123,6 +134,13 @@ public class SkeletonWriterTests
     [InlineData("kretprobe/do_sys_openat2", "KprobeProgram")]
     [InlineData("uprobe/usr/lib/libc.so.6:malloc", "UprobeProgram")]
     [InlineData("uretprobe", "UprobeProgram")]
+    [InlineData("xdp.frags", "XdpProgram")]
+    [InlineData("kprobe.multi/vfs_*", "KprobeMultiProgram")]
+    [InlineData("kretprobe.multi", "KprobeMultiProgram")]
+    [InlineData("uprobe.multi/usr/lib/libc.so.6:pthread_*", "UprobeMultiProgram")]
+    [InlineData("uretprobe.multi", "UprobeMultiProgram")]
+    [InlineData("usdt/usr/lib/libc.so.6:libc:setjmp", "UsdtProgram")]
+    [InlineData("usdt", "UsdtProgram")]
     [InlineData("fentry/do_unlinkat", "TracingProgram")]
     [InlineData("fexit/do_unlinkat", "TracingProgram")]
     [InlineData("fentry.s/do_sys_openat2", "TracingProgram")]

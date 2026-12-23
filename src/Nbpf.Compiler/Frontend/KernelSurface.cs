@@ -23,6 +23,12 @@ internal static class KernelSurface
 {
     internal const string Assembly = "Nbpf.Kernel";
 
+    /// <summary>The context of a USDT program, whose members the compiler lowers to the methods of <see cref="UsdtRuntime"/>.</summary>
+    internal const string UsdtContext = "Nbpf.Kernel.UsdtContext";
+
+    /// <summary>The class of Nbpf.Kernel that reads USDT arguments: its methods are inlined, and its map is one of the object's.</summary>
+    internal const string UsdtRuntime = "Nbpf.Kernel.UsdtRuntime";
+
     /// <summary>The generated kernel types (Vmlinux.*), which are their own assembly so that nothing derived from the kernel's internals is in Nbpf.Kernel.</summary>
     internal const string TypesAssembly = "Nbpf.Kernel.Types";
 
@@ -54,6 +60,12 @@ internal static class KernelSurface
     /// <summary>Members of Nbpf.Kernel the builder lowers by name. <c>Bpf.*</c> is handled by prefix.</summary>
     internal static readonly IReadOnlySet<string> Intrinsics = new HashSet<string>
     {
+        "Nbpf.Kernel.UsdtContext::get_ArgCount",
+        "Nbpf.Kernel.UsdtContext::get_Cookie",
+        "Nbpf.Kernel.UsdtContext::Arg",
+        "Nbpf.Kernel.UsdtContext::TryArg",
+        "Nbpf.Kernel.UsdtRuntime::RegistersAddress",
+        "Nbpf.Kernel.UsdtRuntime::ArgAt",
         "Nbpf.Kernel.XdpContext::get_Packet",
         "Nbpf.Kernel.SkBuffContext::get_Packet",
         "Nbpf.Kernel.XdpContext::get_Data",

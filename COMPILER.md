@@ -244,6 +244,23 @@ public static int OnConnected(FexitContext ctx, KPtr<Vmlinux.Sock> sk, ulong uad
   which can therefore take the first six arguments at most.
 - An fentry or fexit program returns 0, which the verifier requires (NBPF2007 for a return that may be another value).
 
+**Uprobes, multi probes and USDT.** `[KprobeMulti]`, `[Uprobe]`, `[UprobeMulti]`, their return forms and `[Usdt]` are all
+kprobe programs; the section is what tells them apart, and it is libbpf's.
+
+- A kprobe_multi program that names one function is checked against its prototype like a kprobe; with a pattern or no name
+  there is no one prototype, and the parameters are read as declared. A user-space function has no prototype to read at all,
+  so a uprobe's parameters are integers, and a pointer is refused as a `KPtr<T>`: it is an address in another address space,
+  read with `Bpf.ProbeReadUser`.
+- **USDT arguments are read by C# in `Nbpf.Kernel`** (`UsdtRuntime`, the counterpart of libbpf's `usdt.bpf.h`), inlined into
+  the program, with libbpf's map name and the layout of libbpf 1.7 (a 304-byte `struct __bpf_usdt_spec`, which has the index
+  register and scale of an indexed argument) so one loader serves C and C# objects. The object gets the map only if it has a
+  `[Usdt]` program. The spec id is the attach cookie, which the compiled programs' floor of 5.15 has, so there is no address map.
+  An argument index is a constant: the offset into the map value is then fixed, and the verifier needs no bound proved.
+- A parameter of a `[Usdt]` program is the argument at its position; one the probe lacks or that cannot be read is 0, as
+  libbpf's `BPF_USDT` leaves it unchecked. `TryArg` is for telling them apart.
+- **`[Xdp(Frags = true)]`** is `xdp.frags`. The kernel loads it only from 5.18, so its helpers are checked against 5.18
+  when the target is older.
+
 **Tracepoint context types.** A `[Tracepoint]` program takes `TracepointContext`, which has no fields, or the event's own type,
 `Tracepoints.<Group>.<Event>` from `Nbpf.Kernel.Types.Tracepoints`, which must be the event the attribute names.
 `eng/gen-tracepoints.cs` generates one for each event of a pinned list of tracefs formats (`eng/tracefs`, written by
@@ -1168,7 +1185,7 @@ Still to do, as work lands:
     tested against a kernel BTF of each shape built in the test (`KprobeRegistersTests`), and both halves in real kernels (x86_64 in CI, arm64
     in the container kernels `eng/build-kernel.sh` builds). Tested on a real kernel only where kprobes run. **fentry and fexit** (`[Fentry]`, `[Fexit]`, `FentryContext`, `FexitContext`),
     typed arguments of kprobes, fentry and fexit from the function's prototype, and the **tracepoint context types** are described with decision 9 above; they are tested in real kernels
-    (`KernelTracingTests`). Uprobes are not done. XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
+    (`KernelTracingTests`). **Uprobes, multi probes and USDT** are described there too. XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
     are at offsets 76 and 80, so `ctx.Packet` is the cursor an XDP program has; the object describes `__sk_buff` in its BTF; tested in the kernel through
     `BPF_PROG_TEST_RUN`) have an attribute and context. TC's scalar context fields (`ctx.Len`, `Mark`, `Protocol`, `Ifindex`, ... 26 of them) are generated from the UAPI header with
     their offsets and the release that added each (`[ContextField]`), and read as one load at the field's offset, of its size; the offsets are tested against the pinned kernel's BTF and
@@ -1247,7 +1264,7 @@ Loops refused although the verifier would take
 them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
 
-**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. No attribute or context yet for: uprobes, cgroup (skb, sock,
+**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. No attribute or context yet for: cgroup (skb, sock,
 sock_addr, sysctl, device), sock_ops, sk_msg and sk_skb, flow dissector, LWT, perf_event, raw tracepoints, socket filter, sk_lookup, LSM, struct_ops, syscall, netfilter. Each needs its
 allowed return values too, and the check of a program's return against them (M7) is built only for fentry and fexit (they return 0). `xdp_md`'s fields beyond the packet are not exposed.
 

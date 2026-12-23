@@ -50,6 +50,19 @@ public abstract class BpfAttachment : IDisposable
         PinnedPath = null;
     }
 
+    /// <summary>
+    /// Puts <paramref name="program"/> where the attachment's program is, in one step: every event runs the one or the other, none goes by
+    /// unhandled. A bpf_link does this with BPF_LINK_UPDATE (Linux 5.7); XDP, tc and cgroup attachments that are no link replace theirs in their
+    /// own way. The program must be of the kind the attachment takes.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The attachment keeps its program: attach the new one, then dispose this.</exception>
+    public virtual void Update(BpfProgram program)
+    {
+        var link = LinkHandle ?? throw new InvalidOperationException(
+            "This attachment keeps its program: attach the new program, then dispose this attachment.");
+        LinkUpdate.Apply(link, program, expected: null);
+    }
+
     /// <summary>Gives up this process's hold of the attachment, which detaches it unless it is pinned.</summary>
     public abstract void Dispose();
 }

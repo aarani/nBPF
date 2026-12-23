@@ -11,11 +11,14 @@ internal static class ProgramKinds
     {
         bool Is(string name) => section == name || section.StartsWith(name + "/", StringComparison.Ordinal);
 
-        if (Is("xdp")) return "XdpProgram";
+        if (Is("xdp") || Is("xdp.frags")) return "XdpProgram";
         if (Is("tc") || Is("tcx") || section == "classifier") return "TcProgram";
         if (Is("tracepoint") || Is("tp")) return "TracepointProgram";
         if (Is("kprobe") || Is("kretprobe")) return "KprobeProgram";
         if (Is("uprobe") || Is("uretprobe")) return "UprobeProgram";
+        if (Is("kprobe.multi") || Is("kretprobe.multi")) return "KprobeMultiProgram";
+        if (Is("uprobe.multi") || Is("uretprobe.multi")) return "UprobeMultiProgram";
+        if (Is("usdt")) return "UsdtProgram";
         if (Is("fentry") || Is("fentry.s") || Is("fexit") || Is("fexit.s")) return "TracingProgram";
         // cgroup_skb/ingress, cgroup/connect4 and the rest: every cgroup hook starts with cgroup.
         if (section.StartsWith("cgroup", StringComparison.Ordinal)) return "CgroupProgram";

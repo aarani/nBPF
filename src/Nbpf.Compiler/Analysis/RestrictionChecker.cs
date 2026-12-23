@@ -216,7 +216,7 @@ public static class RestrictionChecker
             var returns = method.Signature.ReturnType;
             if (returns is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 })
                 Report(method, -1, DiagnosticCodes.Signature, program.Kind == ProgramKind.Kprobe
-                    ? $"a [Kprobe] or [Kretprobe] program returns an int (0 lets the probed code run on); '{method.Name}' returns '{returns}'."
+                    ? $"{(ProgramParameters.StyleOf(program) == ProbeStyle.Kernel ? "a [Kprobe] or [Kretprobe]" : $"a {ProgramParameters.Attribute(program)}")} program returns an int (0 lets the probed code run on); '{method.Name}' returns '{returns}'."
                     : $"an [Fentry] or [Fexit] program returns an int, which must be 0; '{method.Name}' returns '{returns}'.");
         }
 

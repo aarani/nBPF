@@ -33,4 +33,20 @@ internal static class DetachSettle
 
         throw new XunitException($"The probe was still counting {Limit.TotalSeconds} seconds after it was detached (count {last}).");
     }
+
+    /// <summary>
+    /// Waits for <paramref name="done"/>, which is something the kernel does when the last reference to what was disposed is dropped. That is not
+    /// always when <c>Dispose</c> returns, nor when the program stops running: a process another test is starting holds copies of this one's file
+    /// descriptors until it runs its program, and the kernel gives a probe's semaphore back after it has detached the program.
+    /// </summary>
+    public static void Until(Func<bool> done, string otherwise)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!done())
+        {
+            if (clock.Elapsed > Limit)
+                throw new XunitException($"{Limit.TotalSeconds} seconds after it was detached, {otherwise}.");
+            Thread.Sleep(1);
+        }
+    }
 }

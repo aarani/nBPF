@@ -22,6 +22,12 @@ internal sealed partial class FunctionBuilder
                 _mapUses.Add((map, _loc));
         }
 
+        if (KernelSurface.OwnerOf(method)?.FullName == KernelSurface.UsdtContext)
+        {
+            st.Add(EmitUsdtMember(f, method, args));
+            return;
+        }
+
         if (TryIntrinsic(method, args, out var result))
         {
             if (result is { } value)
@@ -90,6 +96,34 @@ internal sealed partial class FunctionBuilder
             : Entry.Of(ReadVar(new Var(frame.Id, VarKind.Ret, 0), returnBlock));
     }
 
+    // ------------------------------------------------------------------ USDT
+
+    /// <summary>The most arguments a USDT probe has, and the bytes of the description of one (Nbpf.Kernel's UsdtArgSpec): libbpf 1.7's.</summary>
+    private const int UsdtArguments = 12, UsdtArgSpecSize = 24;
+
+    /// <summary>A method of Nbpf.Kernel's UsdtRuntime, inlined here.</summary>
+    private Entry InlineUsdt(Frame frame, string name, params IrInst[] args)
+    {
+        var kernel = _fn.Method.DeclaringType.Assembly.Set.Find(KernelSurface.Assembly)!;
+        var runtime = kernel.GetType(kernel.FindType(KernelSurface.UsdtRuntime)!.Value);
+        return InlineCall(frame, runtime.Methods.First(m => m.Name == name), [.. args])!.Value;
+    }
+
+    /// <summary>ctx.Arg, TryArg, ArgCount and Cookie of a UsdtContext.</summary>
+    private Entry EmitUsdtMember(Frame frame, MethodRef method, Entry[] args)
+    {
+        var context = ValueOf(args[0]);
+        if (method.Name is "get_ArgCount" or "get_Cookie")
+            return InlineUsdt(frame, method.Name[4..], context);
+
+        var index = PopLike(args[1]);
+        if (index.Op != Op.Const || index.Imm is < 0 or >= UsdtArguments)
+            throw Unsupported(DiagnosticCodes.DisallowedCall, $"'UsdtContext.{method.Name}' takes a constant index from 0 to {UsdtArguments - 1}.");
+        return method.Name == "Arg"
+            ? InlineUsdt(frame, "ArgValue", context, index)
+            : InlineUsdt(frame, "TryArg", context, index, PopLike(args[2]));
+    }
+
     // ------------------------------------------------------------------ the kernel surface
 
     /// <summary>Recognizes members of Nbpf.Kernel that mean something to the compiler beyond their body.</summary>
@@ -142,6 +176,22 @@ internal sealed partial class FunctionBuilder
             var mem = MemOf(type, out var shape)
                 ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"a context field of type '{type}' cannot be read.");
             result = Entry.Of(Load(ValueOf(args[0]), mem, shape, contextField.Offset));
+            return true;
+        }
+
+        if (owner.FullName == KernelSurface.UsdtRuntime)
+        {
+            // The context as a number, which register offsets are added to, and a pointer to one of the specs in the map value.
+            if (method.Name == "RegistersAddress")
+            {
+                result = Entry.Of(ValueOf(args[0]));
+                return true;
+            }
+
+            var index = PopLike(args[1]);
+            if (index.Op != Op.Const)
+                throw Unsupported(DiagnosticCodes.DisallowedCall, "the index of a USDT argument must be a constant.");
+            result = Entry.Of(Offset(PopLike(args[0]), index.Imm * UsdtArgSpecSize));
             return true;
         }
 

@@ -16,6 +16,15 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o           tc programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o      fentry/fexit programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o      uprobe programs for the attach tests
+#   tests/Nbpf.Elf.Tests/Fixtures/multi-probe.bpf.o       kprobe.multi and uprobe.multi programs
+#   tests/Nbpf.Elf.Tests/Fixtures/multi-cookie.bpf.o      the same with attach cookies
+#   tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.o              USDT programs, against the system's usdt.bpf.h (libbpf 1.6 or older)
+#   tests/Nbpf.Elf.Tests/Fixtures/usdt-1.7.bpf.o          the same against the usdt.bpf.h of libbpf 1.7
+#   tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so          the user-space library with USDT probes they attach to
+#   tests/Nbpf.Elf.Tests/Fixtures/xdp-frags.bpf.o         a multi-buffer XDP program
+#   tests/Nbpf.Elf.Tests/Fixtures/cgroup-newer.bpf.o      cgroup programs of the hooks newer than 5.4
+#   tests/Nbpf.Elf.Tests/Fixtures/cgroup-sockopt.bpf.o    cgroup_sockopt programs
+#   tests/Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o       cgroup programs of the unix socket hooks
 #   tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o           a map pinned by name, for the pinning tests
 #   tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o            __kconfig, __ksym and kfunc externs
 #   tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o     subprograms and globals, for the BTF tests
@@ -118,6 +127,39 @@ compile "$uprobe_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" -
 pin_src="$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.c"
 compile "$pin_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
 
+# The multi-probe and multi-buffer XDP fixtures, likewise.
+for name in multi-probe multi-cookie xdp-frags; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2
+done
+
+# The cgroup hooks newer than 5.4 and sockopt, and the unix socket ones (6.7) apart: a kernel without a hook does not load its program.
+for name in cgroup-newer cgroup-sockopt cgroup-unix; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2
+done
+
+# The USDT fixtures: a BPF object built against libbpf's usdt.bpf.h (needs libbpf-dev, 1.6 or older: this is the fixture of the older layout),
+# and the user-space library it probes (x86_64 only, so it is rebuilt only on such a machine).
+compile "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.o" -mcpu=v2 -D__TARGET_ARCH_x86 \
+    -I/usr/include/x86_64-linux-gnu -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+# The same programs against the usdt.bpf.h of libbpf 1.7, which lays struct __bpf_usdt_spec out differently and reads indexed arguments. Only
+# that header is libbpf 1.7's, fetched at its pinned hash (1.8's is the same file); what it includes is the system's.
+usdt17_sha256=c88a507912c9ea1dcc793be4d63e627f51ffa877e3521969860dc0665d93fb73
+mkdir -p "$tmp/libbpf-1.7/bpf"
+curl --fail --silent --show-error --location --retry 3 --max-time 60 -o "$tmp/libbpf-1.7/bpf/usdt.bpf.h" \
+    https://raw.githubusercontent.com/libbpf/libbpf/v1.7.0/src/usdt.bpf.h
+echo "$usdt17_sha256  $tmp/libbpf-1.7/bpf/usdt.bpf.h" | sha256sum -c --quiet - || {
+    echo "error: usdt.bpf.h is not the libbpf v1.7.0 header pinned in eng/gen-fixtures.sh" >&2
+    exit 1
+}
+compile "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-1.7.bpf.o" -mcpu=v2 -D__TARGET_ARCH_x86 \
+    -I"$tmp/libbpf-1.7" -idirafter /usr/include/bpf -I/usr/include/x86_64-linux-gnu \
+    -fdebug-prefix-map="$tmp/"= -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+if [ "$(uname -m)" = x86_64 ]; then
+    "$clang" -O2 -fPIC -shared -nostdlib -fvisibility=hidden -Wl,--build-id=none \
+        -o "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so" "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.c"
+    "$objcopy" --strip-debug "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so"
+fi
+
 # The BTF fixture: nested static calls, a global function, several globals, -mcpu=v2 so that it loads on 5.4.
 calls_src="$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.c"
 # Its line info names the source relative to the checkout, so the object is the same wherever it is built.
@@ -150,6 +192,15 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/multi-probe.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/multi-cookie.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-1.7.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/xdp-frags.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-newer.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-sockopt.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o" \

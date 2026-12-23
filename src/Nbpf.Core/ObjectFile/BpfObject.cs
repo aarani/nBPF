@@ -94,7 +94,7 @@ public sealed class BpfObject : IDisposable
         var elf = ElfReader.Read(objectFile);
         // What clang leaves out of its BTF is filled in first: the kernel wants it, and it is where the globals are.
         var rawBtf = elf.FindSection(".BTF") is { } btfSection
-            ? BtfDatasecFixup.Apply(btfSection.Data, elf)
+            ? BtfHiddenFunctions.Apply(BtfDatasecFixup.Apply(btfSection.Data, elf), elf)
             : null;
         var btf = rawBtf is null ? null : BtfReader.Read(rawBtf);
         var extInfo = ReadBtfExt(elf);
@@ -160,6 +160,7 @@ public sealed class BpfObject : IDisposable
             string license = License(elf);
             var linkedPrograms = BpfLinker.Link(elf, mapFds, externs);
             pins.CheckPrograms(linkedPrograms);
+            var usdt = UsdtMaps.Of(maps);
             foreach (var linked in linkedPrograms)
             {
                 // Last step before the kernel sees it: swap helpers this kernel lacks
@@ -176,6 +177,15 @@ public sealed class BpfObject : IDisposable
                 var (expectedAttachType, attachBtfId) = tracing is not null
                     ? TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features)
                     : ((uint)(cgroupHook ?? 0), 0u);
+                // A program of a multi-probe section is loaded for the multi link where the kernel has it, and as a plain kprobe where not.
+                BpfAttachType? multi = linked.Type != BpfProgType.Kprobe ? null
+                    : ProgSections.IsKprobeMulti(linked.SectionName) && features.HasAttachFeature(BpfAttachFeature.KprobeMulti) ? BpfAttachType.TraceKprobeMulti
+                    : ProgSections.IsUprobeMulti(linked.SectionName) && features.HasAttachFeature(BpfAttachFeature.UprobeMulti) ? BpfAttachType.TraceUprobeMulti
+                    : null;
+                if (multi is { } multiType)
+                    expectedAttachType = (uint)multiType;
+                var flags = (tracing is { Sleepable: true } ? SleepableFlag : 0)
+                    | (ProgSections.IsXdpFrags(linked.SectionName) ? KernelFeatures.XdpHasFragsFlag : 0);
 
                 var programBtf = btfStrings is null
                     ? default
@@ -186,7 +196,7 @@ public sealed class BpfObject : IDisposable
                 {
                     handle = BpfSyscall.LoadProgram(
                         linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId, programBtf,
-                        tracing is { Sleepable: true } ? SleepableFlag : 0);
+                        flags);
                 }
                 catch (BpfVerifierException refused)
                 {
@@ -207,7 +217,11 @@ public sealed class BpfObject : IDisposable
                     tooBig.Segments = linked.Segments;
                     throw;
                 }
-                programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing, cgroupHook));
+                programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing, cgroupHook)
+                {
+                    LoadedForMulti = multi is not null,
+                    Usdt = linked.Type == BpfProgType.Kprobe ? usdt : null,
+                });
             }
 
             pins.PinPrograms(programs);

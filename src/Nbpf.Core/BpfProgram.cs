@@ -30,6 +30,12 @@ public sealed partial class BpfProgram : IDisposable
     /// <summary>Set once the program has been attached, so a refused second attach can say why.</summary>
     internal bool TracingAttachedBefore { get; set; }
 
+    /// <summary>
+    /// Whether the program was loaded for a multi-probe link, which the kernel then refuses anything else; false when it was not, and null for a
+    /// program opened from a pin, which the kernel does not say it of.
+    /// </summary>
+    internal bool? LoadedForMulti { get; init; } = false;
+
     /// <summary>For a cgroup program, the hook it was loaded for: from its section name
     /// (e.g. <c>SEC("cgroup/connect4")</c>) or <see cref="LoadCgroup"/>. A cgroup_sock
     /// program from <see cref="Load"/> is a sock_create one, as the kernel reads it. Null for
@@ -50,16 +56,16 @@ public sealed partial class BpfProgram : IDisposable
 
     /// <summary>Loads a hand-assembled program. For fentry/fexit programs, which need
     /// their target at load time, use <see cref="LoadTracing"/>; for cgroup_sock_addr
-    /// programs, which need their hook, <see cref="LoadCgroup"/>.</summary>
+    /// and cgroup_sockopt programs, which need their hook, <see cref="LoadCgroup"/>.</summary>
     public static BpfProgram Load(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
     {
         if (type == BpfProgType.Tracing)
             throw new ArgumentException(
                 "Tracing programs are loaded for a specific kernel function; use LoadTracing.", nameof(type));
-        if (type == BpfProgType.CgroupSockAddr)
+        if (type is BpfProgType.CgroupSockAddr or BpfProgType.CgroupSockopt)
             throw new ArgumentException(
-                "cgroup_sock_addr programs are loaded for a specific cgroup hook; use LoadCgroup.", nameof(type));
+                "cgroup_sock_addr and cgroup_sockopt programs are loaded for a specific cgroup hook; use LoadCgroup.", nameof(type));
         var handle = BpfSyscall.LoadProgram(type, insns, license, name);
         // With no expected_attach_type, the kernel takes a cgroup_sock program as sock_create.
         return new BpfProgram(handle, type,

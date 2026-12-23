@@ -54,9 +54,9 @@ public sealed class XdpAttachment : BpfAttachment
 
     private readonly BpfLinkHandle? _link;
 
-    // For netlink only: detaching names the program, so its handle is kept open by a
-    // reference, and disposing the BpfProgram first doesn't strand the attachment.
-    private readonly BpfProgHandle? _program;
+    // For netlink only: the program on the interface, which detaching and a replacement name (XDP_FLAGS_REPLACE). Its handle is kept open by
+    // a reference, so disposing the BpfProgram first doesn't strand the attachment.
+    private BpfProgHandle? _program;
     private bool _detached;
 
     /// <summary>The interface's index (if_nametoindex).</summary>
@@ -153,6 +153,41 @@ public sealed class XdpAttachment : BpfAttachment
 
         return new XdpAttachment(
             interfaceIndex, name, mode, XdpAttachMechanism.Netlink, link: null, program.Handle);
+    }
+
+    /// <summary>
+    /// Replaces the program on the interface with <paramref name="program"/> in one step. A netlink attachment does so only while the interface
+    /// still has the program this object put there (Linux 5.7); before 5.7 the kernel cannot check that, and replaces what is there.
+    /// </summary>
+    public override void Update(BpfProgram program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        if (program.Type != BpfProgType.Xdp)
+            throw new ArgumentException($"Only XDP programs can be attached to an interface; this one is {program.Type}.", nameof(program));
+        ObjectDisposedException.ThrowIf(_detached, this);
+        if (_link is not null)
+        {
+            base.Update(program);
+            return;
+        }
+
+        var ack = RtNetlink.SetXdp(InterfaceIndex, program.Handle.Fd, (uint)Mode | XDP_FLAGS_REPLACE, expectedFd: _program!.Fd);
+        if (ack.Errno == EINVAL) // 5.4–5.6 know no XDP_FLAGS_REPLACE; without it the request replaces.
+            ack = RtNetlink.SetXdp(InterfaceIndex, program.Handle.Fd, (uint)Mode);
+        if (ack.Errno == EEXIST)
+            throw new BpfException(
+                $"Replacing the XDP program on {InterfaceName} failed: it no longer has the program this attachment put there.", ack.Errno);
+        if (ack.Errno != 0)
+            throw AttachError("RTM_SETLINK (IFLA_XDP)", ack.Errno, ack.Message, InterfaceName, Mode);
+        Hold(program.Handle);
+    }
+
+    private void Hold(BpfProgHandle program)
+    {
+        var added = false;
+        program.DangerousAddRef(ref added);
+        _program?.DangerousRelease();
+        _program = program;
     }
 
     /// <summary>Detaches the program. A link is closed; a netlink attachment is

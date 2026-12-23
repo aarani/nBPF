@@ -34,6 +34,59 @@ public sealed class KernelFeatures : IKernelFeatures
         return Succeeded(BpfSyscall.TryLoadBtf(BtfProbes.Blob(feature), out _, withLog: false), $"probing BTF {feature}");
     }
 
+    private readonly ConcurrentDictionary<BpfAttachFeature, bool> _attach = new();
+
+    public bool HasAttachFeature(BpfAttachFeature feature) => _attach.GetOrAdd(feature, ProbeAttachFeature);
+
+    /// <summary>
+    /// Like libbpf, each is found by asking for it in a way that can only fail: a kernel that has the thing gets far enough to refuse the
+    /// argument, and one without it refuses the request.
+    /// </summary>
+    private static bool ProbeAttachFeature(BpfAttachFeature feature)
+    {
+        const int EBADF = 9, ESRCH = 3, EINVAL = 22;
+        RequireLinux();
+        ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
+        if (feature == BpfAttachFeature.XdpFrags)
+            return Succeeded(BpfSyscall.TryLoadProgram(BpfProgType.Xdp, insns, "GPL", name: null, out _, withLog: false, progFlags: XdpHasFragsFlag),
+                             "probing xdp.frags");
+
+        var expected = feature switch
+        {
+            BpfAttachFeature.KprobeMulti => BpfAttachType.TraceKprobeMulti,
+            BpfAttachFeature.UprobeMulti => BpfAttachType.TraceUprobeMulti,
+            BpfAttachFeature.PerfLinkCookie => default,
+            _ => throw new ArgumentOutOfRangeException(nameof(feature), feature, null),
+        };
+        int loaded = BpfSyscall.TryLoadProgram(BpfProgType.Kprobe, insns, "GPL", name: null, out _, withLog: false, (uint)expected);
+        if (loaded == -EPERM)
+            throw new BpfPermissionException($"probing {feature}", EPERM);
+        if (loaded < 0)
+            return false;
+
+        using var program = new BpfProgHandle();
+        program.SetFd(loaded);
+        return feature switch
+        {
+            BpfAttachFeature.KprobeMulti => Refused(BpfSyscall.TryCreateKprobeMultiLink(program, ["nbpf_no_such_function"], default, returnProbe: false), ESRCH),
+            // "/" is no file to probe; and the first uprobe_multi filtered by thread, not process, which the second request tells apart.
+            BpfAttachFeature.UprobeMulti =>
+                Refused(BpfSyscall.TryCreateUprobeMultiLink(program, "/", [0], default, default, returnProbe: false, pid: 0), EBADF) &&
+                Refused(BpfSyscall.TryCreateUprobeMultiLink(program, "/", [0], default, default, returnProbe: false, pid: -1), EINVAL),
+            _ => Refused(BpfSyscall.TryCreatePerfLink(program, -1, cookie: 0), EBADF),
+        };
+
+        bool Refused(int result, int errno)
+        {
+            if (result >= 0)
+                BpfFdHandle.CloseFd(result);
+            return result == -errno;
+        }
+    }
+
+    /// <summary>BPF_F_XDP_HAS_FRAGS.</summary>
+    internal const uint XdpHasFragsFlag = 1u << 5;
+
     public bool HasMapType(BpfMapType type) => _maps.GetOrAdd(type, ProbeMapType);
 
     public bool HasProgramType(BpfProgType type) => _programs.GetOrAdd(type, ProbeProgramType);
@@ -86,10 +139,14 @@ public sealed class KernelFeatures : IKernelFeatures
     }
 
     /// <summary>The expected_attach_type a probe of <paramref name="type"/> loads with.
-    /// cgroup sock_addr programs don't load without one (any of their hooks will do);
-    /// every other probeable type takes 0.</summary>
-    private static uint ProbeExpectedAttachType(BpfProgType type)
-        => type == BpfProgType.CgroupSockAddr ? (uint)BpfAttachType.CgroupInet4Connect : 0;
+    /// cgroup sock_addr and sockopt programs don't load without one (any of their hooks will
+    /// do); every other probeable type takes 0.</summary>
+    private static uint ProbeExpectedAttachType(BpfProgType type) => type switch
+    {
+        BpfProgType.CgroupSockAddr => (uint)BpfAttachType.CgroupInet4Connect,
+        BpfProgType.CgroupSockopt => (uint)CgroupAttachType.Getsockopt,
+        _ => 0,
+    };
 
     /// <summary>
     /// Tracing programs can't load without an attach target, so, like libbpf, this loads

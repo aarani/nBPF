@@ -128,7 +128,7 @@ internal sealed class Externs
                     text = KernelVersionCode().ToString(CultureInfo.InvariantCulture);
                     break;
                 case "LINUX_HAS_BPF_COOKIE":
-                    text = KernelVersionCode() >= (5 << 16 | 15 << 8) ? "y" : "n";
+                    text = HasBpfCookie ? "y" : "n";
                     break;
                 case "LINUX_HAS_SYSCALL_WRAPPER":
                     text = File.ReadLines("/proc/kallsyms").Any(l => l.EndsWith(" __x64_sys_bpf", StringComparison.Ordinal) || l.EndsWith(" __arm64_sys_bpf", StringComparison.Ordinal)) ? "y" : "n";
@@ -231,6 +231,18 @@ internal sealed class Externs
         IBtfArray a => (int)a.Length * SizeOf(Strip(a.ElementType)!),
         _ => throw new InvalidOperationException($"a .kconfig value of BTF kind {type.Kind} is not supported: use bool, a tristate, a number or a char array."),
     };
+
+    /// <summary>BPF_FUNC_get_attach_cookie.</summary>
+    private const int GetAttachCookie = 174;
+
+    /// <summary>
+    /// What <c>LINUX_HAS_BPF_COOKIE</c> says: a program may ask for its attach cookie, and a perf-event link gives it one. Found by asking the
+    /// kernel, as libbpf's <c>FEAT_BPF_COOKIE</c> is, and not from its version (5.15 upstream): a distribution's older kernel may have them.
+    /// The USDT attachments, which pass the cookie the program then asks for, go by the same answer.
+    /// </summary>
+    internal static bool HasBpfCookie =>
+        KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.PerfLinkCookie)
+        && KernelFeatures.Running.HasHelper(BpfProgType.Kprobe, GetAttachCookie);
 
     /// <summary>KERNEL_VERSION(major, minor, patch) of the running kernel; Ubuntu's signature file has the upstream version where uname does not.</summary>
     private static int KernelVersionCode()
