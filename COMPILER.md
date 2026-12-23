@@ -86,7 +86,9 @@ loader suite unchanged. STATUS and DESIGN must state that the two floors differ.
 ### Authoring surface (decided)
 
 - **One `[BpfObject]` static class is one `.o`.** Its maps and global data are
-  shared by its programs; an assembly may hold several objects.
+  shared by its programs; an assembly may hold several objects. A class that is not
+  static is refused (NBPF3008), so every program and callback is a static method, with
+  its context in R1, and every map and global a static field.
 - **Maps are attributed fields, with no initializer:**
   `[MaxEntries(1)] static ArrayMap<uint, ulong> drops;`. No static-constructor IL
   to recognize.
@@ -493,6 +495,7 @@ the real shape of the verifier problems is known.
   | NBPF3005 | declarations | an assembly with BPF objects built without optimizations |
   | NBPF3006 | declarations (a warning) | parameters declared for a kernel function the pinned BTF does not have |
   | NBPF3007 | declarations | two `[BpfObject]` classes with one name (ignoring case), which would be written to one object file |
+  | NBPF3008 | declarations | a `[BpfObject]` class that is not static (an instance program would take `this` first, and read its context from R2) |
 
 - **What may be called.** Intrinsics (`KernelSurface.Intrinsics`, plus `Bpf.*`); members of
   `Nbpf.Kernel` that have a body (inlined); static methods of the user's own code, which are
