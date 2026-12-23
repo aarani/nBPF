@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection.Metadata;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
@@ -25,6 +26,19 @@ internal static class HelperStubs
         var node = attribute.NamedArguments.FirstOrDefault(n => n.Name == "Node").Value as string;
         return new HelperStub((string)attribute.FixedArguments[0].Value!, registers.Split(',', StringSplitOptions.RemoveEmptyEntries), attribute.TypeName == KfuncAttributeName, node);
     }
+
+    /// <summary>
+    /// A register of a stub: what fills it (its letter, <c>R</c> for <c>sR</c>, the size of what the method returns, or <c>'\0'</c> for an argument as it is)
+    /// and the number that goes with it. Null for one the compiler does not know.
+    /// </summary>
+    internal static (char Kind, long Number)? ParseRegister(string register)
+    {
+        if (register is "z" or "sR")
+            return (register[^1], 0);
+        var kind = register.Length > 0 && "#sbilNtnv".Contains(register[0]) ? register[0] : '\0';
+        var style = kind == '#' ? NumberStyles.AllowLeadingSign : NumberStyles.None;
+        return long.TryParse(register.AsSpan(kind == '\0' ? 0 : 1), style, CultureInfo.InvariantCulture, out var number) ? (kind, number) : null;
+    }
 }
 
 internal sealed partial class FunctionBuilder
@@ -36,20 +50,22 @@ internal sealed partial class FunctionBuilder
         // The bytes of the array of the arguments from "v" on, which "z" is the size of.
         var listed = 0;
         var operands = stub.Registers
-            .Select(register => register[0] switch
+            .Select(register => HelperStubs.ParseRegister(register) switch
             {
-                '#' => Const(IrShape.I64, long.Parse(register[1..])),
-                's' => Const(IrShape.I32, SizeOfReferent(method, int.Parse(register[1..]))),
-                'b' => TypedPointer(method, values[int.Parse(register[1..])], int.Parse(register[1..])),
-                'i' => TypeId(method, int.Parse(register[1..])),
-                'l' => LocalTypeId(method.GenericArguments[int.Parse(register[1..])]),
+                ('\0', var n) => values[(int)n],
+                ('#', var n) => Const(IrShape.I64, n),
+                ('R', _) => Const(IrShape.I32, SizeOfResult(method)),
+                ('s', var n) => Const(IrShape.I32, SizeOfReferent(method, (int)n)),
+                ('b', var n) => TypedPointer(method, values[(int)n], (int)n),
+                ('i', var n) => TypeId(method, (int)n),
+                ('l', var n) => LocalTypeId(method.GenericArguments[(int)n]),
                 // The node of the object that argument is: the list or tree takes it by its link.
-                'N' => Offset(values[int.Parse(register[1..])], NodeOffset(method, method.GenericArguments[0], stub.Node!), BinOp.Add),
-                't' => Text(method, values[int.Parse(register[1..])]),
-                'n' => Const(IrShape.I32, Text(method, values[int.Parse(register[1..])]).Aux is GlobalInfo { Literal: { } bytes } ? bytes.Length : 0),
-                'v' => Listed(values[int.Parse(register[1..])..], out listed),
-                'z' => Const(IrShape.I32, listed),
-                _ => values[int.Parse(register)],
+                ('N', var n) => Offset(values[(int)n], NodeOffset(method, method.GenericArguments[0], stub.Node!), BinOp.Add),
+                ('t', var n) => Text(method, values[(int)n]),
+                ('n', var n) => Const(IrShape.I32, Text(method, values[(int)n]).Aux is GlobalInfo { Literal: { } bytes } ? bytes.Length : 0),
+                ('v', var n) => Listed(values[(int)n..], out listed),
+                ('z', _) => Const(IrShape.I32, listed),
+                _ => throw Unsupported(DiagnosticCodes.DisallowedCall, $"'{method.Name}' has a stub register '{register}' the compiler does not know."),
             })
             .ToArray();
 
@@ -182,6 +198,12 @@ internal sealed partial class FunctionBuilder
             Store(StackAddr(slot, i * 8), values[i], MemType.U64, 0);
         return StackAddr(slot, 0);
     }
+
+    /// <summary>The size of the <c>T</c> of the <c>MapValue&lt;T&gt;</c> the method returns.</summary>
+    private int SizeOfResult(MethodRef method) =>
+        method.Signature.ReturnType is GenericInstSig { Arguments: [GenericParamSig { IsMethod: true } generic] }
+            ? SizeOfGeneric(method, generic.Index)
+            : throw Unsupported(DiagnosticCodes.UnsupportedType, $"the size of what '{method.Name}' returns cannot be told.");
 
     /// <summary>The size of what a <c>ref</c> or <c>in</c> parameter refers to, its type being one of the method's generic parameters.</summary>
     private int SizeOfReferent(MethodRef method, int parameter)
