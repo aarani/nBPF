@@ -126,6 +126,43 @@ public class KernelTracingProgramTests
         Assert.Equal((seen[0u], seen[1u], seen[2u]), (seen[3u], seen[4u], seen[5u]));
     }
 
+    // ------------------------------------------------------------ freplace, and fentry and fexit on a program
+
+    [KernelFact(ProgType = BpfProgType.Ext)]
+    public void Compiled_programs_watch_and_replace_a_compiled_program()
+    {
+        using var target = BpfObject.Load(ObjectOf("ReplaceableFilter"));
+        var filter = new XdpProgram(target.Programs["Filter"]);
+        using var obj = BpfObject.Load(ObjectOf("FilterReplacement"), new BpfLoadOptions
+        {
+            AttachTargets = new Dictionary<string, BpfProgramTarget>
+            {
+                ["Drop"] = new(filter), ["Entered"] = new(filter), ["Left"] = new(filter),
+            },
+        });
+        var packet = new byte[64];
+        var entries = obj.Global<ulong>("entries");
+        var exits = obj.Global<ulong>("exits");
+        using (var entered = new TracingProgram(obj.Programs["Entered"]).Attach())
+        using (var left = new TracingProgram(obj.Programs["Left"]).Attach())
+        {
+            Assert.Equal((uint)Nbpf.Kernel.XdpAction.Pass, filter.TestRun(packet));
+            Assert.Equal((1ul, 1ul, (ulong)Nbpf.Kernel.XdpAction.Pass), (entries.Value, exits.Value, obj.Global<ulong>("lastReturn").Value));
+        }
+
+        // The kernel takes no replacement of a function it traces: once the tracing programs are off it.
+        DetachSettle.Settle(() => filter.TestRun(packet), () => entries.Value);
+        DetachSettle.Settle(() => filter.TestRun(packet), () => exits.Value);
+        using (var replacement = new FreplaceProgram(obj.Programs["Drop"]).Attach())
+        {
+            Assert.Equal("Filter", replacement.Function);
+            Assert.Equal((uint)Nbpf.Kernel.XdpAction.Drop, filter.TestRun(packet));
+            Assert.Equal(1ul, obj.Global<ulong>("replaced").Value);
+        }
+
+        DetachSettle.Until(() => filter.TestRun(packet) == (uint)Nbpf.Kernel.XdpAction.Pass, "the program was still replaced");
+    }
+
     // ------------------------------------------------------------ raw_tp.w
 
     [KernelFact(ProgType = BpfProgType.RawTracepointWritable)]

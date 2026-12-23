@@ -22,6 +22,7 @@ internal static class ProgramKinds
         if (Is("uprobe.multi") || Is("uretprobe.multi")) return "UprobeMultiProgram";
         if (Is("usdt")) return "UsdtProgram";
         if (Is("fentry") || Is("fentry.s") || Is("fexit") || Is("fexit.s") || Is("fmod_ret") || Is("fmod_ret.s") || Is("tp_btf")) return "TracingProgram";
+        if (Is("freplace")) return "FreplaceProgram";
         if (Is("raw_tp") || Is("raw_tracepoint") || Is("raw_tp.w") || Is("raw_tracepoint.w")) return "RawTracepointProgram";
         if (Is("lsm") || Is("lsm.s")) return "LsmProgram";
         if (Is("lsm_cgroup")) return "CgroupProgram";

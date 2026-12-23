@@ -198,6 +198,10 @@ internal static class ProgramParameters
         if (style == ProbeStyle.User || (style == ProbeStyle.KernelMulti && (function.Length == 0 || function.AsSpan().ContainsAny('*', '?'))))
             return Unchecked(method, program, first, problems);
 
+        // A BPF program's function has no prototype here: the parameters are read as declared, and the loader checks them against the target's BTF.
+        if (program.OnBpfProgram)
+            return Unchecked(method, program, first, problems);
+
         var candidates = Candidates(program);
         if (candidates.Count == 0)
         {
@@ -419,6 +423,23 @@ internal static class ProgramParameters
     private static TypeSig? Referenced(TypeSig type) => type is ByRefSig reference ? reference.Element : null;
 
     private static ParameterBinding Buffer(int slot) => new(ParameterSource.Argument, slot, 8, false, true) { Writable = true };
+
+    /// <summary>
+    /// What a program on a BPF program's function declares of the function's parameters (and, for an fexit, of what it returns), for the loader to check against the
+    /// target's BTF: for each, <c>s</c> or <c>u</c> and a size in bytes, <c>b</c> for a bool, <c>p</c> for a pointer; comma separated.
+    /// </summary>
+    internal static string Declaration(ClrMethod method, ProgramInfo program)
+    {
+        var parameters = method.Signature.Parameters;
+        var first = parameters.Length > 0 && parameters[0] is NamedSig { FullName: var context } && context == $"Nbpf.Kernel.{ContextName(program)}" ? 1 : 0;
+        return string.Join(",", parameters.Skip(first).Select(type => Declared(type) switch
+        {
+            null => "?", // refused already, where the parameters were bound
+            { Pointer: true } => "p",
+            _ when IsBool(type) => "b",
+            var scalar => (scalar.Signed ? "s" : "u") + scalar.Size,
+        }));
+    }
 
     /// <summary>What a C# parameter type reads, on its own: null for a type a kernel argument cannot be.</summary>
     private static ParameterBinding? Declared(TypeSig type)

@@ -4,6 +4,21 @@ namespace Nbpf.Kernel;
 // programs, perf events and struct_ops.
 
 /// <summary>
+/// A program that replaces a function of a loaded BPF program (section <c>freplace/function</c>, Linux 5.6): every call of the function runs this instead,
+/// until it is detached. The function is a global one of the target (the whole of an XDP or tc program is one), and the program is named when the object is
+/// loaded (<c>BpfLoadOptions.AttachTargets</c>). Signature: the function's, a static method whose parameters are the program's context type
+/// (<c>XdpContext</c>, <c>SkBuffContext</c>, …) or numbers, as the function has them, and which returns a number:
+/// <c>static XdpAction Replacement(XdpContext ctx)</c>. The kernel checks the two against each other when the object is loaded, and verifies this program as one
+/// of the target's type.
+/// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_EXT/"/>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class FreplaceAttribute(string function) : Attribute
+{
+    public string Function { get; } = function;
+}
+
+/// <summary>
 /// A raw tracepoint program (section <c>raw_tp/name</c>, Linux 4.17): it runs at the tracepoint with its arguments as the kernel passes them, before any record
 /// is made of them. Signature: <c>int Name(...)</c>, whose parameters are an optional <see cref="RawTracepointContext"/> and then the tracepoint's arguments in
 /// order, or the first of them: <c>static int OnSwitch(bool preempt, KPtr&lt;Vmlinux.TaskStruct&gt; prev, KPtr&lt;Vmlinux.TaskStruct&gt; next)</c>. A pointer's

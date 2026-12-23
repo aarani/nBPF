@@ -117,7 +117,9 @@ internal sealed partial class FunctionBuilder
                 var param = Emit(Op.Param, cls.Shape);
                 param.Imm = i + _fn.FirstParameterRegister;
                 _fn.ParamShapes.Add(cls.Shape);
-                args.Add(_fn.NodeOffset != 0 && cls.Shape == IrShape.Ptr ? Offset(param, _fn.NodeOffset, BinOp.Sub) : param);
+                // What calls the function an freplace program replaces need not leave the high bits of a narrow argument clear.
+                args.Add(_fn.Program is { Kind: ProgramKind.Freplace } ? NarrowArgument(param, ArgType(frame, i))
+                    : _fn.NodeOffset != 0 && cls.Shape == IrShape.Ptr ? Offset(param, _fn.NodeOffset, BinOp.Sub) : param);
             }
 
             if (onPrototype)

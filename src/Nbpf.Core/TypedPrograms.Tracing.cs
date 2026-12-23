@@ -58,6 +58,22 @@ public sealed class IteratorProgram
     public static implicit operator BpfProgram(IteratorProgram program) => program.Program;
 }
 
+/// <summary>An freplace program (section <c>freplace/function</c>): put in the place of a function of another program.</summary>
+public sealed class FreplaceProgram
+{
+    public BpfProgram Program { get; }
+
+    public FreplaceProgram(BpfProgram program) => Program = TypedProgram.Expect(program, "an freplace", BpfProgType.Ext);
+
+    /// <summary>Replaces the function the program was loaded for; dispose the result to put it back.</summary>
+    public FreplaceAttachment Attach() => Program.AttachFreplace();
+
+    /// <summary>Replaces <paramref name="function"/> of <paramref name="target"/>, with the same signature and program type (Linux 5.10).</summary>
+    public FreplaceAttachment Attach(BpfProgram target, string function) => Program.AttachFreplace(target, function);
+
+    public static implicit operator BpfProgram(FreplaceProgram program) => program.Program;
+}
+
 /// <summary>A syscall program (section <c>syscall</c>): not attached, but run with a context, in the calling thread.</summary>
 public sealed class SyscallProgram
 {

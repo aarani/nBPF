@@ -109,8 +109,9 @@ public sealed class KernelFeatures : IKernelFeatures
     }
 
     /// <summary>Program types a bare helper call can be loaded as, so a helper probe can
-    /// work. Tracing, LSM and struct_ops programs need a real attach target to load at all.</summary>
-    internal static bool CanProbeHelpers(BpfProgType type) => type is not (BpfProgType.Tracing or BpfProgType.Lsm or BpfProgType.StructOps);
+    /// work. Tracing, LSM, struct_ops and freplace programs need a real attach target to load at all.</summary>
+    internal static bool CanProbeHelpers(BpfProgType type) =>
+        type is not (BpfProgType.Tracing or BpfProgType.Lsm or BpfProgType.StructOps or BpfProgType.Ext);
 
     private const int ENOTSUPP = 524;
 
@@ -234,6 +235,8 @@ public sealed class KernelFeatures : IKernelFeatures
             return ProbeTracing(insns);
         if (type == BpfProgType.Lsm)
             return ProbeAttachTarget(BpfProgType.Lsm, BpfAttachType.LsmMac);
+        if (type == BpfProgType.Ext)
+            return ProbeExtension(insns);
         if (type == BpfProgType.StructOps)
         {
             // A struct_ops program names the structure and member it implements; a kernel with the type says it has no such one (ENOTSUPP), one without refuses the type.
@@ -284,6 +287,23 @@ public sealed class KernelFeatures : IKernelFeatures
         if (-result == EPERM)
             throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(BpfProgType.Tracing)}", EPERM);
         return log.Contains("is not a function", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// As libbpf: an freplace program aimed at type 1 of the kernel's BTF, with no target program. A kernel with these programs says it replaces no kernel
+    /// function; one without them (before 5.6) rejects the program type itself.
+    /// </summary>
+    private static bool ProbeExtension(ReadOnlySpan<BpfInsn> insns)
+    {
+        int result = BpfSyscall.TryLoadProgram(BpfProgType.Ext, insns, "GPL", name: null, out string log, withLog: true, attachBtfId: 1);
+        if (result >= 0)
+        {
+            BpfFdHandle.CloseFd(result);
+            return true;
+        }
+        if (-result == EPERM)
+            throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(BpfProgType.Ext)}", EPERM);
+        return log.Contains("Cannot replace kernel functions", StringComparison.Ordinal);
     }
 
     /// <summary>

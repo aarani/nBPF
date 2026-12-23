@@ -26,6 +26,8 @@ public class KernelObjectBtfTests
         foreach (var type in typeof(Nbpf.Compiler.Fixtures.XdpDrop).Assembly.GetTypes().OrderBy(t => t.Name, StringComparer.Ordinal))
             // BadMapFlags is made to be refused; a sleepable program needs a kernel with error injection and the function of its architecture (KernelHelperTests).
             if (type.GetCustomAttribute<Nbpf.Kernel.BpfObjectAttribute>() is not null && type.Name != "BadMapFlags" && !type.Name.StartsWith("Sleepable", StringComparison.Ordinal)
+                // FilterReplacement is loaded for a function of another program, which KernelTracingProgramTests gives it.
+                && type.Name != "FilterReplacement"
                 && !(type.Name.StartsWith("Kfunc", StringComparison.Ordinal) && Environment.OSVersion.Version < new Version(6, 10))
                 && !(type.Name.StartsWith("Latest", StringComparison.Ordinal) && Environment.OSVersion.Version < new Version(6, 16))
                 // xdp.frags and bpf_xdp_get_buff_len (KernelXdpFragsTests), and attach cookies, which USDT programs and MultiProbes read.

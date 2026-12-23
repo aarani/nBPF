@@ -91,6 +91,12 @@ public sealed class TracingAttachment : BpfAttachment
         // uses it too; BPF_LINK_CREATE would only add cookies.
         int result = BpfSyscall.TryRawTracepointOpen(program.Handle);
 
+        // A program on a BPF program's function has no target to be attached to again once it has been: the kernel keeps only the kernel's.
+        if (result < 0 && program.ProgramTarget is not null && program.TracingAttachedBefore)
+            throw new BpfException(
+                $"BPF_RAW_TRACEPOINT_OPEN ({ToSectionPrefix(target.AttachType)}/{target.Function}) failed with errno {-result}: a program on a BPF program's function " +
+                "attaches once. Load it again to attach it again.", -result);
+
         // Before 5.13 the first attach clears the program's saved target, so a second attach of the
         // same program finds nothing to attach to and the kernel answers ENOENT (5.10 does, 5.12 does
         // too; 5.13 added an explicit re-attach path). Say that, not a bare errno 2; load the program
@@ -230,7 +236,7 @@ public sealed class TracingAttachment : BpfAttachment
         return ((uint)AttachTypeFor(target.AttachType), (uint)found.Id);
     }
 
-    private static BpfAttachType AttachTypeFor(TracingAttachType type) => type switch
+    internal static BpfAttachType AttachTypeFor(TracingAttachType type) => type switch
     {
         TracingAttachType.Fentry => BpfAttachType.TraceFentry,
         TracingAttachType.Fexit => BpfAttachType.TraceFexit,

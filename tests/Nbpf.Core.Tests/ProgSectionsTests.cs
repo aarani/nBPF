@@ -141,6 +141,7 @@ public class ProgSectionsTests
     [InlineData("syscall/bpf")]
     [InlineData("perf_event/cpu")]
     [InlineData(".struct_ops")]
+    [InlineData("freplace.s/packet_verdict")]
     [InlineData("tcx")]
     [InlineData("")]
     public void Unknown_section_names_are_rejected(string section)
@@ -167,7 +168,7 @@ public class ProgSectionsTests
         Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'uprobe/', 'uretprobe/', 'kprobe.multi/', 'kretprobe.multi/', 'uprobe.multi/', " +
             "'uretprobe.multi/', 'usdt/', 'fentry/', 'fentry.s/', 'fexit/', 'fexit.s/', 'xdp/', 'xdp.frags/', " +
             "'raw_tp/', 'raw_tracepoint/', 'raw_tp.w/', 'raw_tracepoint.w/', 'tp_btf/', 'fmod_ret/', 'fmod_ret.s/', 'iter/', 'iter.s/', " +
-            "'lsm/', 'lsm.s/', 'lsm_cgroup/', 'struct_ops/', 'struct_ops.s/'",
+            "'lsm/', 'lsm.s/', 'lsm_cgroup/', 'struct_ops/', 'struct_ops.s/', 'freplace/'",
             ProgSections.SupportedPrefixes);
         Assert.Equal(
             "'xdp', 'xdp.frags', 'tc/ingress', 'tc/egress', 'tcx/ingress', 'tcx/egress', 'tc', 'classifier', " +
@@ -180,7 +181,7 @@ public class ProgSectionsTests
             "'cgroup/sendmsg6', 'cgroup/recvmsg4', 'cgroup/recvmsg6', 'cgroup/sock_release', 'cgroup/getpeername4', " +
             "'cgroup/getpeername6', 'cgroup/getsockname4', 'cgroup/getsockname6', 'cgroup/connect_unix', 'cgroup/sendmsg_unix', " +
             "'cgroup/recvmsg_unix', 'cgroup/getpeername_unix', 'cgroup/getsockname_unix', 'cgroup/getsockopt', 'cgroup/setsockopt', " +
-            "'raw_tp', 'raw_tracepoint', 'raw_tp.w', 'raw_tracepoint.w', 'syscall', 'perf_event', 'struct_ops', 'struct_ops.s'",
+            "'raw_tp', 'raw_tracepoint', 'raw_tp.w', 'raw_tracepoint.w', 'syscall', 'perf_event', 'struct_ops', 'struct_ops.s', 'freplace'",
             ProgSections.SupportedFixedNames);
     }
 }

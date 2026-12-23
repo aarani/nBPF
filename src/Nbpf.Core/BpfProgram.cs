@@ -12,6 +12,7 @@ namespace Nbpf.Core;
 /// cgroup programs with <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>,
 /// tc programs with <see cref="AttachTc(string, TcAttachMechanism)"/>,
 /// fentry, fexit, fmod_ret, tp_btf and LSM programs with <see cref="AttachTracing"/>,
+/// freplace programs with <see cref="AttachFreplace()"/>,
 /// raw tracepoint programs with <see cref="AttachRawTracepoint()"/>, iterators with <see cref="AttachIterator"/>,
 /// perf_event programs with <see cref="AttachPerfEvent(PerfEventOptions, PerfEventAttachMechanism)"/> (syscall programs are not attached but run,
 /// with <see cref="RunSyscall()"/>, and struct_ops programs are registered through <see cref="ObjectFile.BpfObject.StructOps"/>),
@@ -32,6 +33,9 @@ public sealed partial class BpfProgram : IDisposable
 
     /// <summary>Set once the program has been attached, so a refused second attach can say why.</summary>
     internal bool TracingAttachedBefore { get; set; }
+
+    /// <summary>For an freplace, fentry or fexit program loaded for a function of another program, that function; null for every other program.</summary>
+    internal ResolvedProgramTarget? ProgramTarget { get; init; }
 
     /// <summary>
     /// Whether the program was loaded for a multi-probe link, which the kernel then refuses anything else; false when it was not, and null for a
@@ -66,6 +70,9 @@ public sealed partial class BpfProgram : IDisposable
         if (type is BpfProgType.Tracing or BpfProgType.Lsm)
             throw new ArgumentException(
                 "Tracing and LSM programs are loaded for a specific kernel function; use LoadTracing.", nameof(type));
+        if (type == BpfProgType.Ext)
+            throw new ArgumentException(
+                "freplace programs are loaded for a function of a loaded program; load an object that has one, with BpfLoadOptions.AttachTargets.", nameof(type));
         if (type == BpfProgType.StructOps)
             throw new ArgumentException(
                 "struct_ops programs are loaded for a member of a kernel structure; load an object that declares it.", nameof(type));
@@ -346,6 +353,18 @@ public sealed partial class BpfProgram : IDisposable
     /// this process exits. Dispose the result to detach sooner.
     /// </summary>
     public TracingAttachment AttachTracing() => TracingAttachment.Attach(this);
+
+    /// <summary>
+    /// Puts this freplace program in the place of the function it was loaded for (<see cref="ObjectFile.BpfLoadOptions.AttachTargets"/>): from now on the
+    /// target program runs this instead. Dispose the result to put the function back.
+    /// </summary>
+    public FreplaceAttachment AttachFreplace() => FreplaceAttachment.Attach(this);
+
+    /// <summary>
+    /// Puts this freplace program in the place of <paramref name="function"/> of <paramref name="target"/>, another program or function than it was loaded
+    /// for, with the same signature and of the same program type (Linux 5.10).
+    /// </summary>
+    public FreplaceAttachment AttachFreplace(BpfProgram target, string function) => FreplaceAttachment.Attach(this, target, function);
 
     public void Dispose() => Handle.Dispose();
 }

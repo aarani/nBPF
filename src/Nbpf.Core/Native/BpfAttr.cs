@@ -113,6 +113,26 @@ internal unsafe struct ProgLoadAttr
     public uint AttachBtfObjFd;  // 0 = vmlinux; a module's BTF fd otherwise (5.11)
 }
 
+/// <summary>Attr for BPF_BTF_GET_FD_BY_ID.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct BtfGetFdByIdAttr
+{
+    public uint BtfId;
+    public uint NextId;
+    public uint OpenFlags;
+}
+
+/// <summary>Attr for BPF_LINK_CREATE of an freplace program: <see cref="LinkCreateAttr"/> and the function of the target program, by its id in that program's BTF.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct LinkCreateTargetAttr
+{
+    public uint ProgFd;
+    public uint TargetFd;
+    public uint AttachType;
+    public uint Flags;
+    public uint TargetBtfId;
+}
+
 /// <summary>Attr for BPF_RAW_TRACEPOINT_OPEN. With a null name it attaches a BTF-typed
 /// tracing program (fentry/fexit) to the target it was loaded for, and returns a link
 /// fd (5.5+; the fd became a full bpf_link in 5.7).</summary>

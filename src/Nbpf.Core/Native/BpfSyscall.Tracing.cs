@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -110,6 +111,51 @@ internal static unsafe partial class BpfSyscall
             var attr = new MapElemAttr { MapFd = (uint)map.Fd, Key = (ulong)k, Value = (ulong)v };
             return Invoke(BpfCmd.MapUpdateElem, ref attr);
         }
+    }
+
+    /// <summary>BPF_LINK_CREATE of an freplace program on the function <paramref name="targetBtfId"/> of the program <paramref name="targetFd"/>: the new link fd, or the negated errno.</summary>
+    internal static int TryCreateFreplaceLink(BpfProgHandle prog, int targetFd, uint targetBtfId)
+    {
+        var attr = new LinkCreateTargetAttr { ProgFd = (uint)prog.Fd, TargetFd = unchecked((uint)targetFd), TargetBtfId = targetBtfId };
+        return Invoke(BpfCmd.LinkCreate, ref attr);
+    }
+
+    /// <summary>The BTF a program was loaded with, as the kernel has it, or null when it has none.</summary>
+    internal static byte[]? GetProgramBtf(BpfProgHandle program)
+    {
+        // struct bpf_prog_info: btf_id is at byte 128.
+        Span<byte> info = stackalloc byte[136];
+        info.Clear();
+        GetInfo(program, info);
+        var id = BinaryPrimitives.ReadUInt32LittleEndian(info[128..]);
+        if (id == 0)
+            return null;
+
+        var attr = new BtfGetFdByIdAttr { BtfId = id };
+        int fd = Invoke(BpfCmd.BtfGetFdById, ref attr);
+        if (fd < 0)
+            throw TranslateError(-fd, "BPF_BTF_GET_FD_BY_ID");
+        using var btf = new BpfBtfHandle();
+        btf.SetFd(fd);
+
+        // struct bpf_btf_info: a buffer and its size in, the data and the BTF's size out. Asked first with none, for the size.
+        var size = ReadBtf(btf, []);
+        var data = new byte[size];
+        ReadBtf(btf, data);
+        return data;
+    }
+
+    private static uint ReadBtf(BpfBtfHandle btf, byte[] data)
+    {
+        Span<byte> info = stackalloc byte[16];
+        info.Clear();
+        fixed (byte* to = data)
+        {
+            BinaryPrimitives.WriteUInt64LittleEndian(info, (ulong)to);
+            BinaryPrimitives.WriteUInt32LittleEndian(info[8..], (uint)data.Length);
+            GetInfo(btf, info);
+        }
+        return BinaryPrimitives.ReadUInt32LittleEndian(info[8..]);
     }
 
     /// <summary>BPF_LINK_CREATE of a struct_ops map (BPF_F_LINK): the new link fd, or the negated errno.</summary>

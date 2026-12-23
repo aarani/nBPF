@@ -11,6 +11,9 @@ public enum ProgramKind
     Kprobe,
     Fentry,
     Fexit,
+
+    /// <summary>An freplace program: it takes the place of a function of another program, with that function's parameters.</summary>
+    Freplace,
     CgroupSkb,
     CgroupSock,
     CgroupSockAddr,
@@ -56,6 +59,9 @@ public sealed class ProgramInfo(ClrMethod method, ProgramKind kind, string secti
 
     /// <summary>For a member of a <c>[StructOps]</c> class: the interface's structure and member it implements.</summary>
     internal StructOpsSlot? Slot { get; init; }
+
+    /// <summary>An fentry or fexit program on a function of a BPF program, not of the kernel: the pinned kernel says nothing of it, and the loader is told the program.</summary>
+    internal bool OnBpfProgram { get; init; }
 
     public string Describe() => $"{Kind.ToString().ToLowerInvariant()}, section {Section}";
 }
@@ -405,6 +411,7 @@ public static class ObjectModelReader
         {
             string Text(int i) => attribute.FixedArguments[i].Value as string ?? "";
             string Sleeps() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "Sleepable").Value is true ? ".s" : "";
+            bool OnBpfProgram() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "BpfProgram").Value is true;
             // The probes that may leave where they attach to the loader: [KprobeMulti] is "kprobe.multi", [Uprobe("/bin/x", "f")] "uprobe//bin/x:f".
             string Probe(string section) => attribute.FixedArguments.Length switch
             {
@@ -445,9 +452,11 @@ public static class ObjectModelReader
                 case "Nbpf.Kernel.UsdtAttribute":
                     return new ProgramInfo(method, ProgramKind.Kprobe, Probe("usdt"));
                 case "Nbpf.Kernel.FentryAttribute":
-                    return new ProgramInfo(method, ProgramKind.Fentry, $"fentry{Sleeps()}/{Text(0)}");
+                    return new ProgramInfo(method, ProgramKind.Fentry, $"fentry{Sleeps()}/{Text(0)}") { OnBpfProgram = OnBpfProgram() };
                 case "Nbpf.Kernel.FexitAttribute":
-                    return new ProgramInfo(method, ProgramKind.Fexit, $"fexit{Sleeps()}/{Text(0)}");
+                    return new ProgramInfo(method, ProgramKind.Fexit, $"fexit{Sleeps()}/{Text(0)}") { OnBpfProgram = OnBpfProgram() };
+                case "Nbpf.Kernel.FreplaceAttribute":
+                    return new ProgramInfo(method, ProgramKind.Freplace, $"freplace/{Text(0)}");
             }
         }
 

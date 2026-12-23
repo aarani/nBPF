@@ -165,6 +165,7 @@ public class SkeletonWriterTests
     [InlineData("fexit/do_unlinkat", "TracingProgram")]
     [InlineData("fentry.s/do_sys_openat2", "TracingProgram")]
     [InlineData("fexit.s/do_sys_openat2", "TracingProgram")]
+    [InlineData("freplace/packet_verdict", "FreplaceProgram")]
     [InlineData("cgroup_skb/egress", "CgroupProgram")]
     [InlineData("cgroup/connect4", "CgroupProgram")]
     [InlineData("sockops", "CgroupProgram")]

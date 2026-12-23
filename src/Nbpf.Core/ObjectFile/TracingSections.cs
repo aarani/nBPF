@@ -4,7 +4,7 @@ namespace Nbpf.Core.ObjectFile;
 
 /// <summary>
 /// The section names of the tracing program types, as libbpf spells them (see <see cref="ProgSections"/>): raw tracepoints, the BTF-typed programs
-/// (<c>tp_btf</c>, <c>fmod_ret</c>, iterators, LSM), syscall, perf_event and struct_ops programs.
+/// (<c>tp_btf</c>, <c>fmod_ret</c>, iterators, LSM), syscall, perf_event, struct_ops and freplace programs.
 /// </summary>
 internal static class TracingSections
 {
@@ -24,6 +24,7 @@ internal static class TracingSections
         ("lsm_cgroup/", BpfProgType.Lsm),
         ("struct_ops/", BpfProgType.StructOps),
         ("struct_ops.s/", BpfProgType.StructOps),
+        ("freplace/", BpfProgType.Ext),
     ];
 
     internal static readonly (string Name, BpfProgType Type)[] Fixed =
@@ -36,5 +37,6 @@ internal static class TracingSections
         ("perf_event", BpfProgType.PerfEvent),
         ("struct_ops", BpfProgType.StructOps),
         ("struct_ops.s", BpfProgType.StructOps),
+        ("freplace", BpfProgType.Ext),
     ];
 }

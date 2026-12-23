@@ -470,11 +470,16 @@ public static partial class ObjectWriter
                     : function.Source.Program is { Kind: ProgramKind.Netfilter }
                     ? [("ctx", btf.Pointer(types.KernelContext("bpf_nf_ctx")))]
                     : method.Signature.Parameters
-                        .Select((p, i) => (method.ParameterNames[i], ParameterType(btf, types, p)))
+                        .Select((p, i) => (method.ParameterNames[i], function.Source.Program is { Kind: ProgramKind.Freplace } && ContextStructure(p) is { } context
+                            ? btf.Pointer(btf.Struct(context, 0, [])) // the kernel matches a replacement's context by the name of a structure, not of a declaration
+                            : ParameterType(btf, types, p)))
                         .ToList();
                 var returns = method.Signature.ReturnType.IsVoid() ? 0 : Try(types, method.Signature.ReturnType) ?? btf.Int("long long", 8, true);
                 var proto = btf.FuncProto(returns, parameters);
                 var id = btf.Func(SymbolName(function.Source), proto, global: function.Source.Program is not null);
+                // The program's BTF prototype is its context's; what it declares of the target's parameters is in a tag beside it, for the loader to check.
+                if (function.Source.Program is { OnBpfProgram: true } traced)
+                    btf.DeclTag(TargetParametersTag + ProgramParameters.Declaration(method, traced), id);
                 funcInfo.Add((offset, id));
 
                 SourceLocation? last = null;
@@ -497,6 +502,15 @@ public static partial class ObjectWriter
             ext.AddCoreRelocations(section.Name, coreInfo);
         }
     }
+
+    /// <summary>The text of the decl tag on a program on a BPF program's function, before the parameters it declares (what the loader reads: <c>ProgramTargets.DeclaredTag</c>).</summary>
+    internal const string TargetParametersTag = "nbpf:target:";
+
+    /// <summary>The structure of a context that is not written out in the object's BTF, or null: XDP's and the socket buffer's are.</summary>
+    private static string? ContextStructure(TypeSig parameter) =>
+        parameter is NamedSig { FullName: "Nbpf.Kernel.XdpContext" or "Nbpf.Kernel.SkBuffContext" } ? null
+            : parameter is NamedSig { FullName: "Nbpf.Kernel.PerfEventContext" } ? "bpf_perf_event_data"
+            : ContextFields.StructureOf(parameter);
 
     private static int ParameterType(BtfBuilder btf, BtfTypes types, TypeSig parameter) =>
         ContextFields.StructureOf(parameter) is { } structure

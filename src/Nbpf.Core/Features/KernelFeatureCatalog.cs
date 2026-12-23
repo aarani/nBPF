@@ -78,6 +78,7 @@ internal static partial class KernelFeatureCatalog
         [BpfProgType.Netfilter] = ("BPF_PROG_TYPE_NETFILTER", "6.4"),
         [BpfProgType.RawTracepointWritable] = ("BPF_PROG_TYPE_RAW_TRACEPOINT_WRITABLE", "5.2"),
         [BpfProgType.StructOps] = ("BPF_PROG_TYPE_STRUCT_OPS", "5.6"),
+        [BpfProgType.Ext] = ("BPF_PROG_TYPE_EXT", "5.6"),
         [BpfProgType.Lsm] = ("BPF_PROG_TYPE_LSM", "5.7"),
         [BpfProgType.Syscall] = ("BPF_PROG_TYPE_SYSCALL", "5.14"),
     };

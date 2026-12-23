@@ -170,6 +170,9 @@ public sealed class BpfObject : IDisposable
             string license = License(elf);
             var linkedPrograms = BpfLinker.Link(elf, mapFds, externs, arena);
             pins.CheckPrograms(linkedPrograms);
+            foreach (var name in options?.AttachTargets?.Keys ?? [])
+                if (linkedPrograms.All(p => p.Name != name))
+                    throw new ArgumentException($"The object has no program named '{name}' (BpfLoadOptions.AttachTargets).");
             var usdt = UsdtMaps.Of(maps);
             // A struct_ops program is loaded for the structure and member that name it, which the object's struct_ops variables say.
             var (structOps, slots) = LayOutStructOps(elf, btf, linkedPrograms, kernelBtf, features);
@@ -194,7 +197,13 @@ public sealed class BpfObject : IDisposable
                 // cgroup programs are verified for the hook their section names, and
                 // cgroup_sock_addr ones don't load at all without it.
                 var cgroupHook = CgroupAttachment.ParseSection(linked.SectionName);
-                var (expectedAttachType, attachBtfId) = tracing is not null
+                // An freplace program, and an fentry or fexit program given a target, are loaded for a function of another program instead.
+                var onProgram = ResolveProgramTarget(linked, tracing, options, btf, features);
+                if (onProgram is not null && tracing is not null)
+                    tracing = tracing with { Function = onProgram.Function };
+                var (expectedAttachType, attachBtfId) = onProgram is not null
+                    ? (tracing is null ? 0u : (uint)TracingAttachment.AttachTypeFor(tracing.AttachType), onProgram.BtfId)
+                    : tracing is not null
                     ? TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features)
                     : linked.Type == BpfProgType.StructOps ? (slot.Member, slot.BtfId)
                     : (cgroupHook is { } hook ? (uint)hook : ProgSections.ExpectedAttachType(linked.SectionName), 0u);
@@ -217,7 +226,7 @@ public sealed class BpfObject : IDisposable
                 {
                     handle = BpfSyscall.LoadProgram(
                         linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId, programBtf,
-                        flags);
+                        flags, onProgram?.Program.Handle.Fd ?? 0);
                 }
                 catch (BpfVerifierException refused)
                 {
@@ -241,6 +250,7 @@ public sealed class BpfObject : IDisposable
                 programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing, cgroupHook)
                 {
                     LoadedForMulti = multi is not null,
+                    ProgramTarget = onProgram,
                     Usdt = linked.Type == BpfProgType.Kprobe ? usdt : null,
                 });
             }
@@ -259,6 +269,37 @@ public sealed class BpfObject : IDisposable
             btfHandle?.Dispose();
             throw;
         }
+    }
+
+    /// <summary>The function of a loaded program that <paramref name="linked"/> is loaded to be attached to, or null for one that attaches to the kernel.</summary>
+    private static ResolvedProgramTarget? ResolveProgramTarget(
+        LinkedProgram linked, TracingTarget? tracing, BpfLoadOptions? options, IBtfTypeGraph? btf, IKernelFeatures features)
+    {
+        const int EINVAL = 22; // what a kernel without the program type answers BPF_PROG_LOAD
+        var target = options?.AttachTargets?.GetValueOrDefault(linked.Name);
+        if (linked.Type == BpfProgType.Ext)
+        {
+            if (!features.HasProgramType(BpfProgType.Ext))
+                throw KernelFeatureCatalog.Unsupported(BpfProgType.Ext, EINVAL);
+            if (target is null)
+                throw new InvalidOperationException(
+                    $"'{linked.Name}' is an freplace program (section '{linked.SectionName}'): name the loaded program whose function it replaces in BpfLoadOptions.AttachTargets.");
+        }
+        else
+        {
+            if (target is null)
+                return null;
+            if (tracing?.AttachType == TracingAttachType.ModifyReturn)
+                throw new ArgumentException(
+                    $"'{linked.Name}' is an fmod_ret program, which the kernel lets change only what kernel functions return, never a BPF program's (BpfLoadOptions.AttachTargets).");
+            if (tracing?.AttachType is not (TracingAttachType.Fentry or TracingAttachType.Fexit))
+                throw new ArgumentException(
+                    $"'{linked.Name}' (section '{linked.SectionName}') cannot be attached to a BPF program: only freplace, fentry and fexit programs can (BpfLoadOptions.AttachTargets).");
+            if (!features.HasProgramType(BpfProgType.Tracing))
+                throw KernelFeatureCatalog.Unsupported(BpfProgType.Tracing, EINVAL);
+        }
+
+        return ProgramTargets.Resolve(linked.Name, linked.SectionName, tracing, target, btf);
     }
 
     /// <summary>The object's struct_ops variables laid out for the running kernel, and for each program they name, the structure and member it is loaded for.</summary>

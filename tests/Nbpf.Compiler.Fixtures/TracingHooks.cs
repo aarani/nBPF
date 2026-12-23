@@ -153,6 +153,49 @@ public static partial class FailTestRuns
     public static XdpAction Pass(XdpContext ctx) => XdpAction.Pass;
 }
 
+/// <summary>An XDP program that passes every packet, for <see cref="FilterReplacement"/>'s programs to be put on.</summary>
+[BpfObject(License = "GPL")]
+public static partial class ReplaceableFilter
+{
+    [Xdp]
+    public static XdpAction Filter(XdpContext ctx) => XdpAction.Pass;
+}
+
+/// <summary>
+/// Programs on <see cref="ReplaceableFilter.Filter"/>, which the loader is told: one that replaces it and drops every packet, and two that count its runs and see
+/// what it returned.
+/// </summary>
+[BpfObject(License = "GPL")]
+public static partial class FilterReplacement
+{
+    static ulong replaced;
+    static ulong entries;
+    static ulong exits;
+    static ulong lastReturn;
+
+    [Freplace("Filter")]
+    public static XdpAction Drop(XdpContext ctx)
+    {
+        Atomic.Add(ref replaced, 1);
+        return XdpAction.Drop;
+    }
+
+    [Fentry("Filter", BpfProgram = true)]
+    public static int Entered(KPtr<Vmlinux.XdpBuff> xdp)
+    {
+        Atomic.Add(ref entries, 1);
+        return 0;
+    }
+
+    [Fexit("Filter", BpfProgram = true)]
+    public static int Left(KPtr<Vmlinux.XdpBuff> xdp, XdpAction action)
+    {
+        Atomic.Add(ref exits, 1);
+        lastReturn = (ulong)action;
+        return 0;
+    }
+}
+
 /// <summary>Refuses every <c>bind</c> of the cgroup it is attached to, with <c>EACCES</c>.</summary>
 [BpfObject(License = "GPL")]
 public static partial class RefuseBind

@@ -1154,6 +1154,12 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
 - **Values the verifier takes** are checked as for fentry: an iterator 0 or 1, an LSM hook an errno (a bool for the hooks in the kernel's `bool_lsm_hooks` set, which no header
   or BTF says, so `eng/gen-lsm-hooks.cs` reads it from the source of the pinned release), lsm_cgroup 0 or 1, and
   what the modules before an LSM program decided may be passed on.
+- **Programs on programs.** `[Freplace("function")]` is a function with the target's own parameters, in registers: the context type (`XdpContext`, `SkBuffContext`,
+  another program context) or numbers, at most five, and a number returned. Its BTF prototype is that, which the kernel compares with the target's, a context by the
+  name of its structure; it is checked for helpers as an XDP program where it takes an `XdpContext`, and by the verifier alone otherwise. A target written in C# can
+  be replaced as a whole program (its methods that are called are static functions, which the kernel does not replace). `[Fentry]` and `[Fexit]` take
+  `BpfProgram = true` for a function of a program: the parameters are read as declared (an fexit's return value after all of them; `ctx.ReturnValue` needs a kernel
+  function), the program's BTF carries them in a decl tag, `nbpf:target:`, and the loader checks count, sizes and signs against the target's BTF.
 - **LSM sleepable and lsm_cgroup** are separate attributes and sections; which cgroup an lsm_cgroup program sees is the kernel's choice per hook.
 - **Syscall programs** take `ref` the host's struct: the context is that struct, and the host passes it with `RunSyscall`, which gives back the `int` the program returns. `Bpf.SysBpf` gives the program
   BPF system calls, its attribute a struct the program declares.

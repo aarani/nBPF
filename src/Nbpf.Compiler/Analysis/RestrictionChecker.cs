@@ -166,6 +166,12 @@ public static class RestrictionChecker
                 if (ProgramTypes.UnknownHook(given) is { } problem)
                     Report(method, -1, DiagnosticCodes.Signature, $"'{method.Name}': {problem}");
 
+            if (program.Kind == ProgramKind.Freplace)
+            {
+                CheckReplacementSignature(method, program);
+                return;
+            }
+
             if (program.Kind is ProgramKind.Syscall or ProgramKind.PerfEvent)
             {
                 CheckCalledSignature(method, program);
@@ -318,6 +324,33 @@ public static class RestrictionChecker
 
             Report(method, -1, DiagnosticCodes.Signature,
                 $"'{method.Name}' returns '{returns}', but '{slot.Member}' of 'struct {slot.Structure}' returns '{KernelPrototypes.Describe(slot.Prototype.ReturnType)}': declare it as {expected}.");
+        }
+
+        /// <summary>
+        /// An freplace program has the parameters of the function it replaces, in its registers: contexts and numbers, which is all the kernel matches (the target's
+        /// BTF against the program's, when it is loaded).
+        /// </summary>
+        private void CheckReplacementSignature(ClrMethod method, ProgramInfo program)
+        {
+            var parameters = method.Signature.Parameters;
+            for (var i = 0; i < parameters.Length; i++)
+            {
+                var type = parameters[i];
+                if (type is NamedSig { FullName: "Nbpf.Kernel.XdpContext" or "Nbpf.Kernel.SkBuffContext" or "Nbpf.Kernel.PerfEventContext" }
+                    || ContextFields.StructureOf(type) is not null || IsNumber(type))
+                    continue;
+                Report(method, -1, DiagnosticCodes.Signature,
+                    $"parameter '{method.ParameterNames[i]}' of '{method.Name}' is '{type}': an [Freplace] program takes the program's context or numbers, as the function it replaces does.");
+            }
+
+            if (parameters.Length > MaxRegisterArguments)
+                Report(method, -1, DiagnosticCodes.Signature, $"'{method.Name}' takes {parameters.Length} parameters; a BPF function takes at most {MaxRegisterArguments}.");
+
+            var returns = method.Signature.ReturnType;
+            if (!IsNumber(returns))
+                Report(method, -1, DiagnosticCodes.Signature, $"an [Freplace] program returns a number, as the function it replaces does; '{method.Name}' returns '{returns}'.");
+
+            static bool IsNumber(TypeSig type) => !type.IsVoid() && TypeClass.Classify(type) is { Kind: ClassKind.Scalar, Shape: not IrShape.Ptr };
         }
 
         private void CheckRegisterArguments(ClrMethod method)

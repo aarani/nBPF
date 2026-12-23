@@ -44,7 +44,7 @@ internal static class HelperAvailability
         ProgramKind.Tc => "SchedCls",
         ProgramKind.Tracepoint => "Tracepoint",
         ProgramKind.Kprobe => "Kprobe",
-        ProgramKind.Fentry or ProgramKind.Fexit or ProgramKind.BtfTracepoint or ProgramKind.FmodRet or ProgramKind.Iterator => null,
+        ProgramKind.Fentry or ProgramKind.Fexit or ProgramKind.Freplace or ProgramKind.BtfTracepoint or ProgramKind.FmodRet or ProgramKind.Iterator => null,
         ProgramKind.LsmCgroup => "Lsm",
         _ => kind.ToString(), // the others are named as the loader names their program type
     };

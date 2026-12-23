@@ -50,6 +50,15 @@ public static partial class TracingMisuse
     [RawTracepoint("bpf_test_finish")]
     public static int NotWritable(ref int err) => 0; // error NBPF2007
 
+    [Freplace("verdict")]
+    public static int ReplacesWithAPointer(KPtr<Vmlinux.File> file) => 0; // error NBPF2007
+
+    [Freplace("verdict")]
+    public static void ReplacesWithNoResult(XdpContext ctx) { } // error NBPF2007
+
+    [Freplace("verdict")]
+    public static int ReplacesWithSixParameters(int a, int b, int c, int d, int e, int f) => 0; // error NBPF2007
+
     [FmodRet("security_file_open")]
     public static int WrongReturnValue(KPtr<Vmlinux.File> file, long ret) => 0; // error NBPF2007
 

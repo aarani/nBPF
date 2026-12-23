@@ -316,7 +316,8 @@ manage it yourself.
 Phase 3 (attachment) is done. XDP, tracepoint, kprobe, uprobe (one at a time
 or many at once), USDT, cgroup, tc and fentry/fexit programs load and attach,
 and so do raw and BTF tracepoints, fmod_ret, LSM (lsm_cgroup included), BPF
-iterators, syscall, perf_event and struct_ops programs (below). XDP:
+iterators, syscall, perf_event and struct_ops programs, and freplace, fentry and
+fexit programs on other programs (below). XDP:
 
 - `BpfObject.Load` recognizes XDP programs: `SEC("xdp")`, `SEC("xdp/...")`
   and their multi-buffer forms `SEC("xdp.frags")` and `SEC("xdp.frags/...")`,
@@ -857,7 +858,19 @@ told the release it needs (`BpfFeatureUnsupportedException`).
 | Syscall | `syscall` | 5.14 | `RunSyscall(ref context)`, which returns the program's `int` |
 | perf_event | `perf_event` | 4.9 | `AttachPerfEvent(options)` |
 | struct_ops | `struct_ops/`, `struct_ops.s/`; `.struct_ops`, `.struct_ops.link` | 5.6 | `BpfObject.StructOps[name].Attach()` |
+| freplace | `freplace/`, `freplace` | 5.6 | `AttachFreplace()` |
+| fentry, fexit on a BPF program | `fentry/`, `fexit/` | 5.5 | `AttachTracing()` |
 
+- **Programs on programs.** `BpfLoadOptions.AttachTargets` says, by the object's
+  program name, which loaded program (and which function of it, by default the one
+  the section names) an freplace program replaces or an fentry or fexit program
+  traces, as `bpf_program__set_attach_target` does; the loader finds the function
+  in that program's BTF. The function is a global one (an XDP or tc program's own
+  is); the kernel compares an freplace program's signature with it. An freplace
+  program is a bpf_link; from 5.10 it can be attached again, and also to the same
+  function of another program (`AttachFreplace(target, function)`). fentry and
+  fexit on a program attach once per load. The kernel refuses fmod_ret on a BPF
+  program, and takes no replacement of a function it traces.
 - **LSM** programs run only where `bpf` is among the active security modules.
   The kernel loads and attaches them elsewhere too, so the attach reads
   `/sys/kernel/security/lsm` and fails there instead of never running.
@@ -882,8 +895,9 @@ told the release it needs (`BpfFeatureUnsupportedException`).
   kernel bug.
 - **Tests:** `TracingProgramTypeTests` (hand-assembled, every type, with the
   release each is refused before), `StructOpsTests` (a clang object) and
-  `TypedProgramTests` in the loader's project; `KernelTracingProgramTests` runs
-  each compiled program type in a real kernel.
+  `TypedProgramTests` in the loader's project, `ProgramOnProgramTests` (clang
+  objects, programs on programs) and `IteratorOptionsTests` there;
+  `KernelTracingProgramTests` runs each compiled program type in a real kernel.
 
 Deferred, by decision: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once their
@@ -1057,8 +1071,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   with a BTF decl tag on the event struct, `nbpf:ringbuf:<map name>` (a ring buffer's definition cannot carry a value type: libbpf would give the map a value size, which the kernel refuses), which the generator reads; the untyped `RingBuffer` has none and stays the map itself. libbpf reads the tag: `bpftool btf dump` lists it and
   `bpftool prog loadall` loads the object (bpftool 6.8, in a Linux container). **Typed attaching**: a program is the kind its section says it is, with only that kind's ways of attaching: `XdpProgram.Attach("eth0")`, `TcProgram`
   (`Attach(interface)` for the direction the section names, or with a `TcAttachType`), `TracepointProgram.Attach()` (the tracepoint the section names, or a category and name), `KprobeProgram` (`Attach()`, `Attach(function)`, `AttachReturn`), `UprobeProgram`, `KprobeMultiProgram`, `UprobeMultiProgram`, `UsdtProgram`, `CgroupProgram.Attach(cgroupPath)`
-  `TracingProgram.Attach()` (fentry, fexit, fmod_ret, tp_btf), `RawTracepointProgram`, `LsmProgram`, `IteratorProgram`, `SyscallProgram` (`Run`) and `PerfEventProgram`, in `Nbpf.Core` (`TypedPrograms.cs`, `TypedPrograms.Tracing.cs`), each wrapping the `BpfProgram` (its `Program`, to which it converts implicitly; `XdpProgram` and `TcProgram` also have `TestRun`) and refusing a program of another type. The generator picks the kind from the program's section, as
-  libbpf's names go (`xdp`, `tc`, `tcx/…`, `classifier`, `tracepoint/…`, `tp/…`, `kprobe/…`, `kretprobe/…`, `uprobe/…`, `kprobe.multi`, `uprobe.multi`, `usdt`, `xdp.frags`, `fentry/…`, `fexit/…`, `fmod_ret/…`, `tp_btf/…`, `raw_tp/…`, `lsm/…`, `iter/…`, `syscall`, `perf_event`, `cgroup…`, `lsm_cgroup/…`, and their return forms); a section none is for stays a `BpfProgram`. A wrong way of attaching is a compile error (an XDP program has no `AttachTracepoint`), and the attach
+  `TracingProgram.Attach()` (fentry, fexit, fmod_ret, tp_btf), `RawTracepointProgram`, `LsmProgram`, `IteratorProgram`, `SyscallProgram` (`Run`), `PerfEventProgram` and `FreplaceProgram`, in `Nbpf.Core` (`TypedPrograms.cs`, `TypedPrograms.Tracing.cs`), each wrapping the `BpfProgram` (its `Program`, to which it converts implicitly; `XdpProgram` and `TcProgram` also have `TestRun`) and refusing a program of another type. The generator picks the kind from the program's section, as
+  libbpf's names go (`xdp`, `tc`, `tcx/…`, `classifier`, `tracepoint/…`, `tp/…`, `kprobe/…`, `kretprobe/…`, `uprobe/…`, `kprobe.multi`, `uprobe.multi`, `usdt`, `xdp.frags`, `fentry/…`, `fexit/…`, `fmod_ret/…`, `tp_btf/…`, `raw_tp/…`, `lsm/…`, `iter/…`, `syscall`, `perf_event`, `freplace/…`, `cgroup…`, `lsm_cgroup/…`, and their return forms); a section none is for stays a `BpfProgram`. A wrong way of attaching is a compile error (an XDP program has no `AttachTracepoint`), and the attach
   methods of `BpfProgram` are unchanged. Checked: the wrappers' refusals and conversions (on any host), the generator's choice for every section name, and an XDP program attached to loopback through the wrapper in a Linux container. Not done: a load-time check of members and offsets, and the host-side use of the class under CI's kernels.
   **Shared types and typed ring buffers** (built; after M13): a struct that is a map's value, a longest-prefix key or an event can be declared in a third project, or in a package, that both the program and the host reference: the
   compiler reads its layout from the assembly it is in (the targets give it every reference that is not the framework's, as `--ref`, since a library does not copy a package's assemblies beside itself), and the host uses the very same CLR type with
@@ -1157,7 +1171,9 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   tracepoint hands it, taken by `ref`. A `[StructOps("tcp_congestion_ops")]` class nested in the object implements one of the kernel's
   interfaces: `[StructOpsMember]` methods are the functions, constants the data members (integers, bools, enums and character arrays only: a nested struct or
   union cannot be set, and in the pinned kernel the ones there are, `list` links, are the kernel's own), and the object has the `.struct_ops` (or
-  `.struct_ops.link`) variable clang would write. Values the verifier refuses to be returned are NBPF2007. Each is loaded and run on real kernels (`KernelTracingProgramTests`).
+  `.struct_ops.link`) variable clang would write. `[Freplace("function")]` replaces a function of a loaded program, with that function's parameters (a context
+  and numbers), and `[Fentry]` and `[Fexit]` with `BpfProgram = true` trace one, their parameters declared as the function has them and checked by the loader
+  against its BTF. Values the verifier refuses to be returned are NBPF2007. Each is loaded and run on real kernels (`KernelTracingProgramTests`).
   **Tracepoint fields.** `Nbpf.Kernel.Types.Tracepoints` has a context type for each tracepoint of `eng/tracefs` (generated by `eng/gen-tracepoints.cs` from the
   tracefs formats and the pinned BTF): `[Tracepoint("sched", "sched_process_exec")] static int OnExec(Tracepoints.Sched.SchedProcessExec ctx)` reads `ctx.Pid`,
   copies `ctx.ReadFilename(ref name)`, and so on; the parameter must be the type of the tracepoint the attribute names. Numbers and pointers are loads from the

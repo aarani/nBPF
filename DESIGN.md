@@ -40,8 +40,8 @@ extern steps of §4.4 are done (#46). Phase 3 is done, and these attach targets 
   kprobe_multi and uprobe_multi with a probe per function as the fallback, USDT probes,
   `xdp.frags`, and another program in an attachment's place (§4.6).
 - **The other tracing and interface types.** Raw and BTF tracepoints, fmod_ret,
-  LSM and lsm_cgroup, BPF iterators, syscall programs, perf_event programs and
-  struct_ops (§4.6).
+  LSM and lsm_cgroup, BPF iterators, syscall programs, perf_event programs,
+  struct_ops, and freplace, fentry and fexit on BPF programs (§4.6).
 
 That completes phase 3. Two items were deferred on purpose: the attach-related
 probes of §4.5 (`bpf_link`, TCX), whose `EINVAL` fallbacks
@@ -468,6 +468,15 @@ fentry/fexit details, as built:
 
 The other tracing and interface types, as built:
 
+- **Programs on programs.** freplace programs, and fentry and fexit on a BPF
+  program, take their target from `BpfLoadOptions.AttachTargets`
+  (libbpf's `set_attach_target`): the load names the target program's fd and the
+  function's id in that program's BTF, which the loader reads back from the kernel
+  (`BPF_BTF_GET_FD_BY_ID`). freplace attaches by `BPF_LINK_CREATE` with the target
+  (5.10+), else `BPF_RAW_TRACEPOINT_OPEN`, which fentry and fexit always use: the
+  kernel retargets only freplace. The kernel compares signatures for freplace
+  alone, so for a C# fentry or fexit the compiler records the declared parameters
+  in a decl tag, and the loader compares them.
 - **Load-time targets.** As for fentry, the section names what the program is for,
   and the loader finds it in the running kernel's BTF as libbpf does: a tracepoint
   by the typedef `btf_trace_<name>`, a hook by `bpf_lsm_<hook>`, an iterator by

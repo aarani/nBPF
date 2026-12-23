@@ -26,6 +26,9 @@
     <None Include="../Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o"
           Link="Fixtures/global-sections.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o" Link="Fixtures/iter-walk.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/replace-target.bpf.o" Link="Fixtures/replace-target.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/on-program.bpf.o" Link="Fixtures/on-program.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+
     <None Include="../Nbpf.Elf.Tests/Fixtures/extern.bpf.o"
           Link="Fixtures/extern.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/sample.bpf.o"

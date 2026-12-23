@@ -1,3 +1,4 @@
+using System.Reflection.Metadata;
 using Nbpf.Btf;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
@@ -109,6 +110,23 @@ internal sealed partial class FunctionBuilder
         }
 
         return result;
+    }
+
+    /// <summary>An argument in a register, cut to its C# type where that is narrower than the register's low half.</summary>
+    private IrInst NarrowArgument(IrInst value, TypeSig type)
+    {
+        var underlying = type is NamedSig named ? TypeLayouts.EnumUnderlying(named) ?? type : type;
+        ConvKind? kind = underlying is PrimitiveSig primitive
+            ? primitive.Code switch
+            {
+                PrimitiveTypeCode.Boolean or PrimitiveTypeCode.Byte => ConvKind.ZExt8,
+                PrimitiveTypeCode.SByte => ConvKind.SExt8,
+                PrimitiveTypeCode.Char or PrimitiveTypeCode.UInt16 => ConvKind.ZExt16,
+                PrimitiveTypeCode.Int16 => ConvKind.SExt16,
+                _ => null,
+            }
+            : null;
+        return kind is { } conversion ? Convert(conversion, IrShape.I32, value) : value;
     }
 
     /// <summary>The low bytes of a 64-bit argument, as the C# type has them.</summary>

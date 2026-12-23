@@ -28,6 +28,8 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o           a map pinned by name, for the pinning tests
 #   tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o        a TCP congestion control, for the struct_ops tests
 #   tests/Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o         cgroup and task iterators, for the iterator options tests
+#   tests/Nbpf.Elf.Tests/Fixtures/replace-target.bpf.o    XDP and tc programs with global functions to replace and trace
+#   tests/Nbpf.Elf.Tests/Fixtures/on-program.bpf.o        freplace, fentry and fexit programs on those functions
 #   tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o            __kconfig, __ksym and kfunc externs
 #   tests/Nbpf.Elf.Tests/Fixtures/net-attach.bpf.o, lwt*.bpf.o  programs attached to sockmaps, sockets, the flow dissector and routes
 #   tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o     subprograms and globals, for the BTF tests
@@ -130,6 +132,11 @@ compile "$struct_ops_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o"
 # The iterator fixture, likewise.
 compile "$root/tests/Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
 
+# The programs on programs, and the programs they are on, likewise.
+for name in replace-target on-program; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+done
+
 # The uprobe fixture, likewise.
 uprobe_src="$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.c"
 compile "$uprobe_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" -mcpu=v2
@@ -218,6 +225,7 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o" \
+         "$root"/tests/Nbpf.Elf.Tests/Fixtures/{replace-target,on-program}.bpf.o \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/multi-probe.bpf.o" \
