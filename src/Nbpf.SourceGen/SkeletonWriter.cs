@@ -18,8 +18,9 @@ internal static class SkeletonWriter
     {
         var className = Names.Pascal(description.Name) + "Skeleton";
         var resource = $"Nbpf/{assemblyName}/{description.Name}.bpf.o";
-        var types = new TypeMap(findHostType ?? (_ => null));
         var taken = new HashSet<string>(StringComparer.Ordinal) { className };
+        var types = new TypeMap(findHostType ?? (_ => null), taken);
+        types.Reserve(description.Maps.SelectMany(m => new[] { m.Key, m.Value, m.Event }));
 
         var members = new StringBuilder();   // properties
         var fields = new StringBuilder();    // what the properties of the writable globals are over
@@ -65,13 +66,21 @@ internal static class SkeletonWriter
             members.AppendLine();
         }
 
-        foreach (var map in description.Maps)
+        // Every member is named before the first struct is written, which must take none of their names.
+        // The USDT argument specs are the loader's, which fills them as it attaches.
+        var maps = description.Maps.Where(map => !map.Name.StartsWith("__bpf_usdt", StringComparison.Ordinal))
+            .Select(map => (map, Name: Names.Unique(Names.Pascal(map.Name), "Map", taken))).ToList();
+        var globals = description.Globals.Select(global =>
         {
-            // The USDT argument specs are the loader's, which fills them as it attaches.
-            if (map.Name.StartsWith("__bpf_usdt", StringComparison.Ordinal))
-                continue;
+            var type = global.Size is 1 or 2 or 4 or 8 ? Scalar(global.Type) : null;
+            var property = type is not null && global.Kind != GlobalKind.ReadOnly ? Names.Unique(Names.Pascal(global.Name), "Global", taken) : null;
+            if (property is not null)
+                taken.Add("_global" + property);
+            return (global, type, property);
+        }).ToList();
 
-            var name = Names.Unique(Names.Pascal(map.Name), "Map", taken);
+        foreach (var (map, name) in maps)
+        {
             var (type, create) = MapMember(map, types);
             members.AppendLine($"        /// <summary>The map <c>{map.Name}</c>{Describe(map)}.</summary>");
             members.AppendLine($"        public {type} {name} {{ get; }}");
@@ -85,19 +94,17 @@ internal static class SkeletonWriter
         var options = new StringBuilder();
         var constants = new StringBuilder();
         var defaults = new StringBuilder();
-        foreach (var global in description.Globals)
+        foreach (var (global, type, property) in globals)
         {
-            var type = Scalar(global.Type);
-            if (type is null || global.Size is not (1 or 2 or 4 or 8))
+            if (type is null)
             {
                 skipped.Add($"{global.Name} ({global.Section}, {global.Size} bytes, not an integer)");
                 continue;
             }
 
             // A writable global is read and written while the program runs: a property over the loaded object's own view of it.
-            if (global.Kind != GlobalKind.ReadOnly)
+            if (property is not null)
             {
-                var property = Names.Unique(Names.Pascal(global.Name), "Global", taken);
                 var field = "_global" + property;
                 fields.AppendLine($"        private readonly global::Nbpf.Core.Maps.BpfGlobal<{type}> {field};");
                 members.AppendLine($"        /// <summary>The program's global <c>{global.Name}</c> ({global.Section}), as the program has it now: read it, or set it for the program's next run.</summary>");

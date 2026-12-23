@@ -55,6 +55,9 @@ internal sealed class ObjectDescription
     /// <summary>The same object with other programs, so that a test can give the writer one in a section it would not otherwise meet.</summary>
     internal ObjectDescription WithPrograms(IReadOnlyList<ProgramDescription> programs) => new(Name, programs, Maps, Globals) { StructOps = StructOps };
 
+    /// <summary>The same object with other maps, so that a test can give the writer types of any name.</summary>
+    internal ObjectDescription WithMaps(IReadOnlyList<MapDescription> maps) => new(Name, Programs, maps, Globals) { StructOps = StructOps };
+
     /// <summary>The same object with other globals, so that a test can give the writer one that the compiler would not write.</summary>
     internal ObjectDescription WithGlobals(IReadOnlyList<GlobalDescription> globals) => new(Name, Programs, Maps, globals) { StructOps = StructOps };
 

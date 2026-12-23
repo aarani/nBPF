@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Nbpf.Btf;
 using Nbpf.SourceGen;
 using Xunit;
 
@@ -353,6 +354,40 @@ public class SkeletonWriterTests
 
         Assert.Contains($"namespace {expected}{Environment.NewLine}", text);
         Assert.DoesNotContain(CSharpSyntaxTree.ParseText(text).GetDiagnostics(), d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
+    }
+
+    private sealed record Struct(string Name, int SizeBytes, IReadOnlyList<BtfMember> Members) : IBtfStruct
+    {
+        public int Id => 0;
+        public BtfKind Kind => BtfKind.Struct;
+    }
+
+    [Fact]
+    public void A_struct_named_as_something_the_class_declares_is_given_another_name()
+    {
+        static Struct Of(string name, params (string Name, IBtfType Type)[] members) =>
+            new(name, 8, members.Select((m, i) => new BtfMember(m.Name, m.Type, (uint)i * 32, 0)).ToList());
+        static MapDescription Map(string name, IBtfType value) => new(name, ObjectDescription.MapQueue, 0, 8, 1, null, value);
+
+        var stats = Of("Stats"); // a map's name
+        var options = Of("Options");
+        var own = Of("XdpDropSkeleton", ("options", options));
+        var field = Of("value", ("value", stats));      // a field's own name
+        var taken = Of("StatsStruct");                  // the object's, so not Stats's to take
+        MapDescription[] maps = [Map("Stats", stats), Map("read_object", own), Map("values", field), Map("others", taken)];
+
+        foreach (var order in new[] { maps, maps.Reverse().ToArray() })
+        {
+            var text = SkeletonWriter.Write(Describe("XdpDrop").WithMaps(order), "Host", "Programs");
+
+            Assert.Contains("BpfSequenceMap<StatsStruct2> Stats { get; }", text);
+            Assert.Contains("BpfSequenceMap<XdpDropSkeletonStruct> ReadObjectMap { get; }", text);
+            Assert.Contains("BpfSequenceMap<valueStruct> Values { get; }", text);
+            Assert.Contains("BpfSequenceMap<StatsStruct> Others { get; }", text);
+            Assert.Contains("public OptionsStruct options;", text);
+            Assert.Contains("public StatsStruct2 value;", text);
+            AssertCompiles(text);
+        }
     }
 
     [Fact]
