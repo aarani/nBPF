@@ -96,7 +96,7 @@ public class RingBufTests
         await foreach (var e in rb.ReadAllAsync(cts.Token))
         {
             first.Add(e);
-            await Task.Delay(50); // time for a consumer that reads ahead to do so
+            await Task.Delay(50); // time for anything reading ahead to do so
             if (first.Count == 3) break;
         }
 
@@ -171,7 +171,51 @@ public class RingBufTests
         Assert.True(sw.ElapsedMilliseconds < 5000, $"took {sw.ElapsedMilliseconds}ms");
     }
 
-    // The dispose tests have no `using`: after a regression, a second Dispose could hang the test.
+    [KernelFeatureFact(MapType = BpfMapType.RingBuf)]
+    public async Task ReadAllAsync_is_the_only_consumer_until_it_ends()
+    {
+        using var rb = BpfRingBuf<ulong>.Create(RingSize);
+        Emit(rb, 1);
+        Emit(rb, 2);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        await foreach (var _ in rb.ReadAllAsync(cts.Token))
+        {
+            Assert.Throws<InvalidOperationException>(() => rb.Consume((scoped ref readonly ulong _) => { }, cts.Token));
+            await using var second = rb.ReadAllAsync(cts.Token).GetAsyncEnumerator();
+            await Assert.ThrowsAsync<InvalidOperationException>(async () => await second.MoveNextAsync());
+            break;
+        }
+
+        ulong next = 0;
+        using var once = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        rb.Consume((scoped ref readonly ulong e) => { next = e; once.Cancel(); }, once.Token);
+        Assert.Equal(2UL, next);
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.RingBuf)]
+    public async Task ReadAllAsync_waits_for_records_and_ends_on_cancellation()
+    {
+        using var rb = BpfRingBuf<ulong>.Create(RingSize);
+        using var cts = new CancellationTokenSource();
+        await using var events = rb.ReadAllAsync(cts.Token).GetAsyncEnumerator();
+
+        for (int i = 0; i < 3; i++)
+        {
+            var next = events.MoveNextAsync().AsTask();
+            await Task.Delay(50); // let it block in epoll_wait
+            Assert.False(next.IsCompleted);
+            Emit(rb, i);
+            Assert.True(await next.WaitAsync(Timeout));
+            Assert.Equal((ulong)i, events.Current);
+        }
+
+        var last = events.MoveNextAsync().AsTask();
+        await Task.Delay(50);
+        cts.Cancel();
+        Assert.False(await last.WaitAsync(Timeout));
+    }
+
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     [KernelFeatureFact(MapType = BpfMapType.RingBuf)]
@@ -206,6 +250,31 @@ public class RingBufTests
 
         Assert.Equal([5UL], seen);
         Assert.Throws<ObjectDisposedException>(() => rb.Consume((scoped ref readonly ulong _) => { }, CancellationToken.None));
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.RingBuf)]
+    public async Task Dispose_does_not_wait_for_a_running_handler()
+    {
+        var rb = BpfRingBuf<ulong>.Create(RingSize);
+        Emit(rb, 6);
+
+        using var entered = new SemaphoreSlim(0);
+        using var leave = new ManualResetEventSlim();
+        ulong seen = 0;
+        var consumer = Task.Run(() => rb.Consume((scoped ref readonly ulong e) =>
+        {
+            entered.Release();
+            leave.Wait(Timeout);
+            seen = e; // after Dispose returned: still mapped
+        }, CancellationToken.None));
+        Assert.True(await entered.WaitAsync(Timeout));
+
+        await Task.Run(() => { rb.Dispose(); rb.Dispose(); }).WaitAsync(Timeout);
+        Assert.False(consumer.IsCompleted);
+
+        leave.Set();
+        await consumer.WaitAsync(Timeout);
+        Assert.Equal(6UL, seen);
     }
 
     [KernelFeatureFact(MapType = BpfMapType.RingBuf)]

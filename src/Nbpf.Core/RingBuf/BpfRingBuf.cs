@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using System.Threading.Channels;
+using System.Threading.Tasks.Sources;
 using Nbpf.Core.Native;
 
 namespace Nbpf.Core;
@@ -34,9 +34,12 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
     private readonly ulong _mask;
     private readonly Epoll _epoll;
     private readonly int _eventFd;
-    // _gate guards the three fields below it; Drain only reads _disposed.
+    // _gate guards the four fields below it (Drain and the waiter read _disposed without it). Nothing blocks
+    // and no caller's code runs while it is held. The mapping and the two descriptors are touched only under
+    // it, after a check, or by whoever set _inUse, which postpones Release until it clears it.
     private readonly object _gate = new();
-    private Thread? _consumer;
+    private bool _hasConsumer; // a Consume call or an enumeration is running
+    private bool _inUse;       // Consume, or an enumeration's waiter thread, is inside the ring
     private volatile bool _disposed;
     private bool _released;
 
@@ -100,14 +103,21 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
     /// Consumes records zero-copy on the calling thread until the token is
     /// cancelled or the buffer is disposed. Blocks in epoll_wait while the ring is empty.
     /// </summary>
+    /// <remarks>
+    /// <para>This is the fast path: <see cref="ReadAllAsync"/> copies and locks for each record, and costs several times as much.</para>
+    /// <para>A record counts as consumed when the handler returns; one whose handler throws is delivered again.</para>
+    /// <para>The handler may call <see cref="Dispose"/>, or wait on a thread that does: Dispose waits for nothing.
+    /// The record stays valid until the handler returns. A record picked up just as another thread calls Dispose can
+    /// still reach the handler after Dispose has returned.</para>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">Another Consume call or enumeration is running, or a record is not the size of <typeparamref name="TEvent"/>.</exception>
+    /// <exception cref="ObjectDisposedException">The buffer is already disposed.</exception>
     public void Consume(RingBufferHandler<TEvent> handler, CancellationToken ct)
     {
         lock (_gate)
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_consumer is not null)
-                throw new InvalidOperationException("BpfRingBuf supports one concurrent consumer.");
-            _consumer = Thread.CurrentThread;
+            TakeConsumerRole();
+            _inUse = true;
         }
         try
         {
@@ -123,78 +133,81 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
         {
             lock (_gate)
             {
-                _consumer = null;
-                if (_disposed) Release(); // Dispose left it to us
+                _hasConsumer = false;
+                Leave();
             }
         }
     }
 
     /// <summary>
-    /// Copies records out as an async stream. The epoll loop runs on a
-    /// dedicated thread (a pool thread blocked in epoll_wait is a stolen pool
-    /// thread); the enumeration ends when the token is cancelled, or the
-    /// enumerator or the buffer is disposed.
+    /// Copies records out as an async stream. The enumeration ends, without an exception, when the token is
+    /// cancelled or the buffer is disposed.
     /// </summary>
     /// <remarks>
-    /// A record is taken from the ring only when the caller asks for the next one, so
-    /// stopping early leaves the rest in the ring, and a slow caller fills the ring
-    /// (the producer's reserve fails) rather than the heap. Each record is a round
-    /// trip between two threads; use <see cref="Consume"/> for throughput.
+    /// <para>Nothing is read ahead. A record is taken from the ring by the <c>MoveNextAsync</c> that returns it, and
+    /// counts as consumed from then on: if the loop body throws, it is not delivered again. Stopping early leaves the
+    /// later records in the ring, and a slow loop fills the ring (the producer's reserve fails) rather than the heap.</para>
+    /// <para>While the ring has records, <c>MoveNextAsync</c> completes synchronously on the calling thread, so a loop
+    /// over a ring that never runs empty does not yield. When it is empty, a dedicated thread waits in epoll_wait and the
+    /// loop resumes on the thread pool; that hand-over costs some tens of microseconds. <see cref="Consume"/> is the
+    /// faster path, with no copy and no lock per record: for 8-byte events about 3 ns a record against 24 ns here, and
+    /// about 8 microseconds from submit to delivery on an empty ring against 23.</para>
+    /// <para>The enumeration is the buffer's one consumer from its first <c>MoveNextAsync</c> until it ends or is
+    /// disposed (<c>await foreach</c> disposes it). The loop body may call <see cref="Dispose"/>. One enumerator is, as
+    /// usual, not for use from two threads at once.</para>
     /// </remarks>
+    /// <exception cref="InvalidOperationException">From <c>MoveNextAsync</c>: another Consume call or enumeration is running, or a record is not the size of <typeparamref name="TEvent"/>.</exception>
+    /// <exception cref="ObjectDisposedException">From the first <c>MoveNextAsync</c>: the buffer is already disposed.</exception>
     public async IAsyncEnumerable<TEvent> ReadAllAsync([EnumeratorCancellation] CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        var channel = Channel.CreateUnbounded<TEvent>(
-            new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
-
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        using var demand = new AutoResetEvent(initialState: true); // set when the caller wants a record
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                WaitHandle[] wake = [demand, linked.Token.WaitHandle];
-                while (WaitHandle.WaitAny(wake) == 0)
-                {
-                    // One record per Consume: cancelling in the handler stops Drain after it.
-                    using var one = CancellationTokenSource.CreateLinkedTokenSource(linked.Token);
-                    Consume((scoped ref readonly TEvent e) =>
-                    {
-                        channel.Writer.TryWrite(e);
-                        one.Cancel();
-                    }, one.Token);
-                    if (!one.IsCancellationRequested) break; // disposed with nothing delivered
-                }
-                channel.Writer.TryComplete();
-            }
-            catch (ObjectDisposedException) when (_disposed)
-            {
-                channel.Writer.TryComplete(); // disposed before the next Consume
-            }
-            catch (Exception ex)
-            {
-                channel.Writer.TryComplete(ex);
-            }
-        })
-        { IsBackground = true, Name = "nbpf-ringbuf-consumer" };
-        thread.Start();
-
+        lock (_gate)
+            TakeConsumerRole();
+        Waiter? waiter = null; // started the first time the ring has nothing to give
+        CancellationTokenRegistration reg = default;
         try
         {
-            while (await channel.Reader.WaitToReadAsync(CancellationToken.None).ConfigureAwait(false))
+            while (!ct.IsCancellationRequested)
             {
-                while (channel.Reader.TryRead(out var e))
+                RingState state = TryTake(out TEvent record);
+                if (state == RingState.Disposed) break;
+                if (state == RingState.Record)
                 {
-                    yield return e;
-                    demand.Set();
+                    yield return record;
+                }
+                else if (state != RingState.Discarded)
+                {
+                    if (waiter is null)
+                    {
+                        waiter = new Waiter(this, ct);
+                        reg = ct.Register(SignalWakeup);
+                    }
+                    await waiter.WaitAsync().ConfigureAwait(false);
                 }
             }
         }
         finally
         {
-            linked.Cancel();
-            thread.Join();
+            reg.Dispose();
+            waiter?.Dispose();
+            lock (_gate)
+                _hasConsumer = false;
         }
+    }
+
+    /// <summary>Under _gate.</summary>
+    private void TakeConsumerRole()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_hasConsumer)
+            throw new InvalidOperationException("BpfRingBuf supports one concurrent consumer.");
+        _hasConsumer = true;
+    }
+
+    /// <summary>Under _gate, by whoever set _inUse.</summary>
+    private void Leave()
+    {
+        _inUse = false;
+        if (_disposed) Release(); // Dispose left it to us
     }
 
     /// <summary>libbpf's ring__process loop: drain until empty or a producer is mid-write.</summary>
@@ -213,27 +226,176 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
             {
                 if (ct.IsCancellationRequested || _disposed) return;
 
-                byte* record = _data + (cons & _mask);
-                uint header = Volatile.Read(ref Unsafe.AsRef<uint>(record));
-                if ((header & BusyBit) != 0)
+                if (!TryReadRecord(cons, out byte* payload, out ulong next))
                     return; // producer reserved but not yet submitted; epoll fires on submit
+                cons = next;
 
-                uint sampleLen = header & LenMask;
-                cons += (HeaderSize + sampleLen + 7ul) & ~7ul;
-
-                if ((header & DiscardBit) == 0)
-                {
-                    if (sampleLen != (uint)sizeof(TEvent))
-                        throw new InvalidOperationException(
-                            $"Ring buffer record is {sampleLen} bytes but {typeof(TEvent).Name} is {sizeof(TEvent)} — " +
-                            "the producer and consumer disagree on the event type.");
-                    handler(in Unsafe.AsRef<TEvent>(record + HeaderSize));
-                }
+                if (payload != null)
+                    handler(in Unsafe.AsRef<TEvent>(payload));
 
                 // Publish our progress; this is what lets the kernel reuse the space.
                 Volatile.Write(ref consumerPos, cons);
             }
         }
+    }
+
+    private enum RingState { Record, Discarded, Empty, Busy, Disposed }
+
+    /// <summary>Copies the record at the head out and consumes it.</summary>
+    private unsafe RingState TryTake(out TEvent record)
+    {
+        record = default;
+        lock (_gate)
+        {
+            if (_disposed) return RingState.Disposed;
+
+            ref ulong consumerPos = ref Unsafe.AsRef<ulong>(_consumerPage);
+            ulong cons = Volatile.Read(ref consumerPos);
+            if (cons >= Volatile.Read(ref Unsafe.AsRef<ulong>(_producerPages))) return RingState.Empty;
+            if (!TryReadRecord(cons, out byte* payload, out ulong next)) return RingState.Busy;
+
+            if (payload != null)
+                record = *(TEvent*)payload;
+            Volatile.Write(ref consumerPos, next);
+            return payload != null ? RingState.Record : RingState.Discarded;
+        }
+    }
+
+    /// <summary>
+    /// Parses the record at <paramref name="cons"/>: false while its producer has not submitted it.
+    /// <paramref name="payload"/> is null for a discarded record.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private unsafe bool TryReadRecord(ulong cons, out byte* payload, out ulong next)
+    {
+        byte* record = _data + (cons & _mask);
+        uint header = Volatile.Read(ref Unsafe.AsRef<uint>(record));
+        payload = null;
+        next = cons;
+        if ((header & BusyBit) != 0) return false;
+
+        uint sampleLen = header & LenMask;
+        next = cons + ((HeaderSize + sampleLen + 7ul) & ~7ul);
+        if ((header & DiscardBit) == 0)
+        {
+            if (sampleLen != (uint)sizeof(TEvent)) ThrowWrongSize(sampleLen);
+            payload = record + HeaderSize;
+        }
+        return true;
+    }
+
+    private static unsafe void ThrowWrongSize(uint sampleLen) =>
+        throw new InvalidOperationException(
+            $"Ring buffer record is {sampleLen} bytes but {typeof(TEvent).Name} is {sizeof(TEvent)} — " +
+            "the producer and consumer disagree on the event type.");
+
+    /// <summary>Empty, Busy, or Record when there is something for <see cref="TryTake"/> to step over.</summary>
+    private unsafe RingState Peek()
+    {
+        ulong cons = Volatile.Read(ref Unsafe.AsRef<ulong>(_consumerPage));
+        if (cons >= Volatile.Read(ref Unsafe.AsRef<ulong>(_producerPages))) return RingState.Empty;
+        uint header = Volatile.Read(ref Unsafe.AsRef<uint>(_data + (cons & _mask)));
+        return (header & BusyBit) != 0 ? RingState.Busy : RingState.Record;
+    }
+
+    /// <summary>Blocks until the head record can be taken, the token is cancelled or the buffer is disposed.</summary>
+    private void WaitForRecord(CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _inUse = true;
+        }
+        try
+        {
+            var spin = new SpinWait();
+            while (!ct.IsCancellationRequested && !_disposed)
+            {
+                switch (Peek())
+                {
+                    case RingState.Empty:
+                        WaitForData();
+                        spin.Reset();
+                        break;
+                    case RingState.Busy:
+                        // Reserved, not yet submitted. The map fd polls readable all the same, so
+                        // epoll_wait would return at once: spin briefly, then sleep between looks.
+                        if (spin.Count < 32) spin.SpinOnce(sleep1Threshold: -1);
+                        else Thread.Sleep(1);
+                        break;
+                    default:
+                        return;
+                }
+            }
+        }
+        finally
+        {
+            lock (_gate)
+                Leave();
+        }
+    }
+
+    /// <summary>
+    /// The thread an enumeration blocks in epoll_wait on (a pool thread blocked there is a stolen pool
+    /// thread), and the awaitable it completes. One wait at a time, no allocation per wait.
+    /// </summary>
+    private sealed class Waiter : IValueTaskSource, IDisposable
+    {
+        private readonly BpfRingBuf<TEvent> _ring;
+        private readonly CancellationToken _ct;
+        private readonly SemaphoreSlim _requested = new(0);
+        private readonly Thread _thread;
+        private volatile bool _stop;
+        // Asynchronous continuations: the caller's loop must never run on this thread, which Dispose joins.
+        private ManualResetValueTaskSourceCore<bool> _done = new() { RunContinuationsAsynchronously = true };
+
+        public Waiter(BpfRingBuf<TEvent> ring, CancellationToken ct)
+        {
+            _ring = ring;
+            _ct = ct;
+            _thread = new Thread(Run) { IsBackground = true, Name = "nbpf-ringbuf-consumer" };
+            _thread.Start();
+        }
+
+        public ValueTask WaitAsync()
+        {
+            _done.Reset();
+            var wait = new ValueTask(this, _done.Version);
+            _requested.Release();
+            return wait;
+        }
+
+        private void Run()
+        {
+            for (;;)
+            {
+                _requested.Wait();
+                if (_stop) return;
+                try
+                {
+                    _ring.WaitForRecord(_ct);
+                    _done.SetResult(true);
+                }
+                catch (Exception ex)
+                {
+                    _done.SetException(ex);
+                }
+            }
+        }
+
+        /// <summary>Only between waits (an iterator cannot be disposed while it awaits), so the join is short.</summary>
+        public void Dispose()
+        {
+            _stop = true;
+            _requested.Release();
+            _thread.Join();
+            _requested.Dispose();
+        }
+
+        void IValueTaskSource.GetResult(short token) => _done.GetResult(token);
+        ValueTaskSourceStatus IValueTaskSource.GetStatus(short token) => _done.GetStatus(token);
+        void IValueTaskSource.OnCompleted(Action<object?> continuation, object? state, short token, ValueTaskSourceOnCompletedFlags flags)
+            => _done.OnCompleted(continuation, state, token, flags);
     }
 
     private void WaitForData()
@@ -250,7 +412,11 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
     private unsafe void SignalWakeup()
     {
         ulong one = 1;
-        Libc.write(_eventFd, &one, sizeof(ulong));
+        lock (_gate)
+        {
+            if (!_released) // the descriptor's number may be someone else's by now
+                Libc.write(_eventFd, &one, sizeof(ulong));
+        }
     }
 
     private unsafe void DrainWakeupFd()
@@ -268,32 +434,33 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
     }
 
     /// <summary>
-    /// Stops the consumer, waits for it to leave, then unmaps the ring. Called from the
-    /// handler, it returns at once and the ring is released when <see cref="Consume"/>
-    /// returns. The handler must not wait on a thread that is in this method.
+    /// Disposes the buffer without waiting for anything, so it is safe to call from any thread at any time,
+    /// including from a <see cref="Consume"/> handler or a <see cref="ReadAllAsync"/> loop body.
     /// </summary>
+    /// <remarks>
+    /// <para>A blocked Consume or enumeration is woken and ends. No enumeration returns a record from a
+    /// <c>MoveNextAsync</c> started after this call returns.</para>
+    /// <para>The ring is unmapped and the descriptors closed here if nothing is using them. Otherwise that happens
+    /// shortly after, when the running handler returns or the wait ends; this call (a second one too) does not wait
+    /// for it. To know that a handler has finished, wait for the Consume call itself to return.</para>
+    /// </remarks>
     public void Dispose()
     {
         lock (_gate)
         {
-            if (!_disposed)
-            {
-                _disposed = true;
-                if (_consumer is null) Release();
-                else SignalWakeup();
-            }
-            while (!_released && _consumer != Thread.CurrentThread)
-                Monitor.Wait(_gate);
+            if (_disposed) return;
+            _disposed = true;
+            if (_inUse) SignalWakeup(); // whoever is inside releases on the way out
+            else Release();
         }
     }
 
-    /// <summary>Called once, under _gate, when disposed and no consumer is left.</summary>
+    /// <summary>Called once, under _gate, when disposed and nothing is inside the ring.</summary>
     private void Release()
     {
         ReleaseNative();
         if (_ownsHandle)
             Handle.Dispose();
         _released = true;
-        Monitor.PulseAll(_gate);
     }
 }
