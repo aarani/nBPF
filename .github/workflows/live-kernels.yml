@@ -11,6 +11,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # ci.yml runs the matrix for a v* tag and publishes only if it passes.
+  workflow_call:
 
 permissions:
   contents: read
