@@ -1099,9 +1099,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   **Map types** (COMPILER.md, "Map types beyond tables"): perf event array, stack trace, cgroup array, device, CPU and XSK maps (with
   `[XdpDevMap]` and `[XdpCpuMap]` programs), sockmap, sockhash, reuseport socket array, socket, inode, task and cgroup storage (and the
   legacy cgroup storage), maps of maps, bloom filter, user ring buffer and arena are declared as static fields like the others, with
-  their helpers as members; the skeleton types each map that has one view. The legacy cgroup storage's and inode storage's helpers are
-  for cgroup and LSM programs: those objects are compiled, not run. The rest are run in
-  QEMU on the CI kernels that have them.
+  their helpers as members; the skeleton types each map that has one view. They are run in
+  QEMU on the CI kernels that have them, the legacy cgroup storage from a cgroup program and inode storage from an LSM one.
 
   Verifier refusals (M12): when the kernel refuses a program, the compiler says why at the C# line.
 
@@ -1146,10 +1145,14 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   delegates), socket lookups (`BpfSocket`), dynptrs, spin locks and timers in map values (`BpfSpinLock`, `BpfTimer`), and sleepable fentry/fexit programs for
   `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`); the structures some helpers take (`bpf_fib_lookup`, a socket tuple) are
   unmanaged structs the program declares.
-  The helpers of one kind of program take its context or kernel types: socket options, `bind` and `sysctl` for
-  cgroup programs, header options and callback flags for sockops, the sk_msg, lightweight tunnel and infrared ones, branch records for perf events, the
+  The helpers of one kind of program take its context or kernel types: socket options (sockops and socket address programs
+  give their context, a `cgroup/setsockopt` program the context's socket, `ctx.Sk`), `bind` and `sysctl` for
+  cgroup programs, header options and callback flags for sockops, the sk_msg, lightweight tunnel, SRv6 and infrared ones, branch records for perf events, the
   sequence file of iterators, `SysBpf`, BTF and symbol lookups for syscall programs, `bprm` flags and IMA digests for LSM programs and `TcpSendAck` for a
-  congestion control (`KernelProgramHelperTests`, `KernelTracingProgramTests`).
+  congestion control (`KernelProgramHelperTests`, `KernelProgramMapHelperTests`, `KernelSegmentRoutingTests`, `KernelTracingProgramTests`; reading
+  branch records that are there needs a CPU that keeps them, which the CI guests have not). The levels and option names of the socket
+  options are constants generated from the UAPI headers (`SockOptLevel`, `SocketOption`, `TcpSocketOption`, `IpSocketOption`,
+  `Ipv6SocketOption`), so any other number can be given too.
   One kernel bug to know of: `Bpf.SysctlSetNewValue` returns success and the value written is applied instead on
   Linux 5.18 to 7.1 unless the kernel has commit `2566c3b24219` ("bpf: Restore sysctl new-value from 1 to 0"); it is in 7.2 and in the 6.1.178, 6.6.145,
   6.12.96, 6.18.39 and 7.1.4 stable releases, and distribution kernels may or may not carry it.

@@ -1370,13 +1370,13 @@ struct_ops structures of kernel modules are not supported (module BTF is not rea
 
 **Context fields.** Reading a field newer than the target kernel is not a compile error (the verifier refuses it).
 
-**Helpers.** Those that need an extern or a kfunc that does not exist yet, and the socket maps' redirect and update helpers, have no stub. After a helper that changes the packet, a stale
+**Helpers.** Those that need an extern or a kfunc that does not exist yet have no stub. After a helper that changes the packet, a stale
 `Packet` cursor or packet pointer is a compile error (`NBPF1006`). Packet memory given to a helper (a `ref T` or `in T` argument, a map's key or value) has to be checked as a read does (`NBPF1004`). Helper availability is measured only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and
 helpers that need a GPL license are not checked at compile time.
 
 **Maps.** Every map type has a declaration; a struct_ops map is written from a `[StructOps]` class. `Ipv6LpmKey` has no test.
 
-**Constants and enums.** The enums of program types that do not exist yet (`bpf_sock_ops` flags, socket options) are not generated. Everything a helper or a program type takes today is.
+**Constants and enums.** Everything a helper or a program type takes by name today is generated.
 
 **Kernel types and docs.** Not generated: floats, arrays of arrays, bit-fields of enum type, zero-length arrays, named members of an unnamed struct type. The pinned BTF is x86_64's, so arm64-only fields
 are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). The generated helper, map and program type docs link to docs.ebpf.io, and `eng/check-doc-links.sh` (the weekly `doc-links.yml` workflow) checks that the pages exist.
