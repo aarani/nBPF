@@ -60,6 +60,14 @@ internal static class ProgramParameters
 
     private const string KPtr = "Nbpf.Kernel.KPtr`1";
 
+    /// <summary>A netfilter program's parameters: the state of the hook and the packet, in the context's two slots, or the first of them or none.</summary>
+    internal static bool IsNetfilterArguments(IReadOnlyList<TypeSig> parameters)
+    {
+        string[] pointees = ["NfHookState", "SkBuff"];
+        return parameters.Count <= pointees.Length && parameters.Select((p, i) =>
+            p is GenericInstSig { Generic.FullName: "Nbpf.Kernel.KPtr`1", Arguments: [NamedSig pointee] } && pointee.FullName.EndsWith("Vmlinux+" + pointees[i], StringComparison.Ordinal)).All(ok => ok);
+    }
+
     internal static bool IsOnKernelFunction(ProgramKind kind) => kind is ProgramKind.Fentry or ProgramKind.Fexit or ProgramKind.Kprobe;
 
     /// <summary>The most arguments of a USDT probe a program takes.</summary>

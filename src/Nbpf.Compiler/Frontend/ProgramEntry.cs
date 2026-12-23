@@ -63,6 +63,27 @@ internal sealed partial class FunctionBuilder
         return result;
     }
 
+    /// <summary>
+    /// The parameters of a netfilter program. Its context is <c>struct bpf_nf_ctx</c>, the hook's state and the packet, two pointers the verifier knows the kernel
+    /// types of: the program is compiled to take the context, and each parameter is read from its slot.
+    /// </summary>
+    private List<IrInst> EmitNetfilterParameters(Frame frame)
+    {
+        var context = Emit(Op.Param, IrShape.Ptr);
+        context.Imm = 0;
+        _fn.ParamShapes.Add(IrShape.Ptr);
+
+        var result = new List<IrInst>();
+        for (var i = 0; i < frame.ArgClass.Length; i++)
+        {
+            var load = Load(context, MemType.U64, IrShape.Ptr, i * 8);
+            load.Aux = BtfPointerArgument.Instance;
+            result.Add(load);
+        }
+
+        return result;
+    }
+
     /// <summary>The low bytes of a 64-bit argument, as the C# type has them.</summary>
     private IrInst Narrow(IrInst value, ParameterBinding binding)
     {

@@ -502,7 +502,7 @@ the real shape of the verifier problems is known.
   | NBPF2004 | indirect calls | function pointers and delegates (but a static method given to a helper that calls it back), virtual and interface methods |
   | NBPF2005 | disallowed call | the framework, generic methods, instance methods of classes, a program called or given as a callback |
   | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a map or `MapValue` passed or returned, a map chosen at run time (but the one a map of maps holds) |
-  | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0 |
+  | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0; an attribute given a hook its enum does not have |
   | NBPF2008 | recursion | a function that reaches itself, with the cycle named |
   | NBPF2009 | stack | a call chain needing more than 512 bytes, with where they go |
   | NBPF2010 | static state | a static field outside the object, a map assigned, a readonly global written |
@@ -803,9 +803,8 @@ gives each type its kernel number and its BTF definition, and the object model, 
   and the JIT turn into the kernel's view. A program must reference the arena to cast, so the backend loads the map once in such a function.
 - **Arena pages** are kfuncs, generated with the rest: `Kfuncs.BpfArenaAllocPages`, `BpfArenaFreePages` and `BpfArenaReservePages` take the arena (an `Arena`, no
   other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
-- **Where a program's type is not there yet.** The legacy cgroup storage's helper is for cgroup programs, inode storage's for LSM programs and the socket maps'
-  `Redirect` for `sk_skb` programs, and the helpers that fill socket maps and pick from them take the contexts of `sock_ops`, `sk_msg` and `sk_reuseport` programs:
-  the compiler has none of these program types (#43).
+- **Where a program's type is not there yet.** Inode storage's helper is for LSM programs, which the compiler has none of (#43). The helpers that fill socket maps
+  and pick from them, which take the contexts of `sock_ops`, `sk_msg` and `sk_reuseport` programs, have no C# form yet (#43).
 - **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
   are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)
@@ -1117,7 +1116,7 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   checks). A check of the packet's length by subtracting (`data_end - data >= 14`) teaches neither the verifier nor the analysis anything. A structure's array is
   indexed by constants only. The BTF's floats and a few unnamed or zero-length members have no field.
 
-### Program contexts
+### Program contexts and program types
 
 - **Contexts are generated.** `eng/gen-helpers.cs` reads each context structure of `linux/bpf.h` at every release (`xdp_md`, `__sk_buff`, `bpf_sock`, `bpf_sock_addr`,
   `bpf_sock_ops`, `sk_msg_md`, `sk_reuseport_md`, `bpf_sk_lookup`, `bpf_sockopt`, `bpf_sysctl`, `bpf_cgroup_dev_ctx`, and `bpf_flow_keys` which a context points to) and
@@ -1138,7 +1137,13 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   may read or write each is still the verifier's to say, as for C (a tc program, for one, may not read the addresses and ports of `__sk_buff`, and reads them from
   `ctx.Sk`). A store to a context is always from a register.
 - **BTF.** The object describes each program's context structure in full, from the same headers (`ContextLayouts.g.cs`). The kernel takes a context type only as a
-  structure: with a forward declaration it would hold the program's prototype unreliable, and nothing could replace the program (`freplace`).
+  structure: with a forward declaration it would hold the program's prototype unreliable, and nothing could replace the program (`freplace`). A netfilter
+  program's `bpf_nf_ctx` is no part of the UAPI header and is described from the pinned kernel BTF; an infrared decoder's context is a plain `unsigned int`.
+- **A program type is an attribute** (`ProgramTypes` in `Nbpf.Kernel`), which names the libbpf section the loader reads, and a row in `Frontend/ProgramTypes.cs`: its
+  context, what it may return besides an int (`SkAction`, `BpfRetCode`, `NfVerdict`, all generated from the headers) and the values the verifier takes. Where the
+  verifier checks the return value (cgroup programs, sockops, sk_lookup, netfilter, fentry and fexit), a return the compiler cannot see is in the range is NBPF2007.
+- **Netfilter** programs take the hook's two pointers as parameters (`KPtr<Vmlinux.NfHookState>`, `KPtr<Vmlinux.SkBuff>`), read from the two slots of `bpf_nf_ctx` as
+  kernel pointers, so their fields are read directly.
 
 ## 8. Design rules to hold throughout
 
@@ -1257,8 +1262,8 @@ Still to do, as work lands:
     typed arguments of kprobes, fentry and fexit from the function's prototype, and the **tracepoint context types** are described with decision 9 above; they are tested in real kernels
     (`KernelTracingTests`). **Uprobes, multi probes and USDT** are described there too. XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
     are at offsets 76 and 80, so `ctx.Packet` is the cursor an XDP program has; the object describes `__sk_buff` in its BTF; tested in the kernel through
-    `BPF_PROG_TEST_RUN`) have an attribute and context. The fields of the contexts are generated (see "Program contexts" above); reading a field newer than the target kernel is refused by the
-    verifier, not yet by the compiler. Each of the other program types gets an attribute too, with its allowed return values.
+    `BPF_PROG_TEST_RUN`) have an attribute and context, and so do the programs on cgroups, sockets, tunnels and netfilter (see "Program contexts and program types" above). Reading a
+    context field newer than the target kernel is refused by the verifier, not yet by the compiler.
   - **Constants, flags and enums:** the flags, modes and levels of the helpers are typed enums (19 enums, 58 members), generated by `eng/gen-helpers.cs` from the
     enums of `bpf.h`: the header puts each under a comment that names its helpers (`BPF_FUNC_skb_store_bytes flags.`), which ties it to the `flags`, `mode` or `level`
     parameter of those helpers (`Bpf.Redirect(ifindex, RedirectFlags.Ingress)`, `Bpf.SkbAdjustRoom(ctx, 0, AdjRoomMode.Net, SkbAdjustRoomFlags.FixedGso)`), whichever
@@ -1331,10 +1336,8 @@ Loops refused although the verifier would take
 them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
 
-**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. No attribute or context yet for: cgroup (skb, sock,
-sock_addr, sysctl, device), sock_ops, sk_msg and sk_skb, flow dissector, LWT, perf_event, raw tracepoints, socket filter, sk_lookup, LSM, struct_ops, syscall, netfilter. Each needs its
-allowed return values too, and the check of a program's return against them (M7) is built only for fentry and fexit (they return 0). The contexts that are structures
-of the UAPI header are generated already (see "Program contexts").
+**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. No attribute or context yet for: perf_event, raw
+tracepoints, LSM, struct_ops and syscall programs (#43). Each needs its allowed return values too, and the check of a program's return against them (M7).
 
 **Context fields.** Reading a field newer than the target kernel is not a compile error (the verifier refuses it).
 

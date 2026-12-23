@@ -464,6 +464,8 @@ public static class ObjectWriter
                 // A program on a kernel function takes one parameter, its context, whatever its C# method declares (the rest are read from it).
                 var parameters = function.Source.Program is { Kind: var kind } && ProgramParameters.IsOnKernelFunction(kind)
                     ? [("ctx", kind == ProgramKind.Kprobe ? btf.Pointer(0) : btf.Pointer(btf.Int("unsigned long long", 8, false)))]
+                    : function.Source.Program is { Kind: ProgramKind.Netfilter }
+                    ? [("ctx", btf.Pointer(types.KernelContext("bpf_nf_ctx")))]
                     : method.Signature.Parameters
                         .Select((p, i) => (method.ParameterNames[i], ParameterType(btf, types, p)))
                         .ToList();
@@ -496,6 +498,8 @@ public static class ObjectWriter
     private static int ParameterType(BtfBuilder btf, BtfTypes types, TypeSig parameter) =>
         ContextFields.StructureOf(parameter) is { } structure
             ? btf.Pointer(types.Context(structure))
+            : parameter is NamedSig { FullName: "Nbpf.Kernel.LircContext" }
+                ? btf.Pointer(btf.Int("unsigned int", 4, false))
             : TracepointFields.EventOf(parameter) is not null
                 ? btf.Pointer(0)
             : parameter is NamedSig { FullName: "Nbpf.Kernel.TracepointContext" }

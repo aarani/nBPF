@@ -23,7 +23,15 @@ internal static class ProgramKinds
         if (Is("usdt")) return "UsdtProgram";
         if (Is("fentry") || Is("fentry.s") || Is("fexit") || Is("fexit.s")) return "TracingProgram";
         // cgroup_skb/ingress, cgroup/connect4 and the rest: every cgroup hook starts with cgroup.
-        if (section.StartsWith("cgroup", StringComparison.Ordinal)) return "CgroupProgram";
+        if (section.StartsWith("cgroup", StringComparison.Ordinal) || Is("sockops")) return "CgroupProgram";
+        if (Is("socket")) return "SocketFilterProgram";
+        if (Is("sk_reuseport")) return "SkReuseportProgram";
+        if (Is("sk_msg") || Is("sk_skb")) return "SockMapProgram";
+        if (Is("flow_dissector")) return "FlowDissectorProgram";
+        if (Is("sk_lookup")) return "SkLookupProgram";
+        if (Is("netfilter")) return "NetfilterProgram";
+        if (Is("lwt_in") || Is("lwt_out") || Is("lwt_xmit") || Is("lwt_seg6local")) return "LwtProgram";
+        if (Is("lirc_mode2")) return "LircProgram";
         return null;
     }
 }

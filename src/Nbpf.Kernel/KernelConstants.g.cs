@@ -133,6 +133,243 @@ public enum MapCreateFlags : uint
     NoUserConv = 0x40000U,
 }
 
+/// <summary>What a lightweight tunnel or flow dissector program returns (<c>enum bpf_ret_code</c>).</summary>
+public enum BpfRetCode : int
+{
+    /// <summary><c>BPF_OK</c> = 0, added in Linux 4.10.</summary>
+    [KernelConstant("BPF_OK")]
+    Ok = 0,
+    /// <summary><c>BPF_DROP</c> = 2, added in Linux 4.10.</summary>
+    [KernelConstant("BPF_DROP")]
+    Drop = 2,
+    /// <summary><c>BPF_REDIRECT</c> = 7, added in Linux 4.10.</summary>
+    [KernelConstant("BPF_REDIRECT")]
+    Redirect = 7,
+    /// <summary><c>BPF_LWT_REROUTE</c> = 128, added in Linux 5.1.</summary>
+    [KernelConstant("BPF_LWT_REROUTE")]
+    LwtReroute = 128,
+    /// <summary><c>BPF_FLOW_DISSECTOR_CONTINUE</c> = 129, added in Linux 6.1.</summary>
+    [KernelConstant("BPF_FLOW_DISSECTOR_CONTINUE")]
+    FlowDissectorContinue = 129,
+}
+
+/// <summary>The event a <c>sockops</c> program is run for, <c>SockOpsContext.Op</c> (the <c>BPF_SOCK_OPS_*</c> operators).</summary>
+public enum SockOpsOp : uint
+{
+    /// <summary><c>BPF_SOCK_OPS_VOID</c> = 0, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_VOID")]
+    Void = 0U,
+    /// <summary><c>BPF_SOCK_OPS_TIMEOUT_INIT</c> = 1, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TIMEOUT_INIT")]
+    TimeoutInit = 1U,
+    /// <summary><c>BPF_SOCK_OPS_RWND_INIT</c> = 2, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RWND_INIT")]
+    RwndInit = 2U,
+    /// <summary><c>BPF_SOCK_OPS_TCP_CONNECT_CB</c> = 3, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TCP_CONNECT_CB")]
+    TcpConnectCb = 3U,
+    /// <summary><c>BPF_SOCK_OPS_ACTIVE_ESTABLISHED_CB</c> = 4, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_ACTIVE_ESTABLISHED_CB")]
+    ActiveEstablishedCb = 4U,
+    /// <summary><c>BPF_SOCK_OPS_PASSIVE_ESTABLISHED_CB</c> = 5, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_PASSIVE_ESTABLISHED_CB")]
+    PassiveEstablishedCb = 5U,
+    /// <summary><c>BPF_SOCK_OPS_NEEDS_ECN</c> = 6, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_NEEDS_ECN")]
+    NeedsEcn = 6U,
+    /// <summary><c>BPF_SOCK_OPS_BASE_RTT</c> = 7, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_BASE_RTT")]
+    BaseRtt = 7U,
+    /// <summary><c>BPF_SOCK_OPS_RTO_CB</c> = 8, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RTO_CB")]
+    RtoCb = 8U,
+    /// <summary><c>BPF_SOCK_OPS_RETRANS_CB</c> = 9, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RETRANS_CB")]
+    RetransCb = 9U,
+    /// <summary><c>BPF_SOCK_OPS_STATE_CB</c> = 0xA, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_STATE_CB")]
+    StateCb = 0xAU,
+    /// <summary><c>BPF_SOCK_OPS_TCP_LISTEN_CB</c> = 0xB, added in Linux 4.19.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TCP_LISTEN_CB")]
+    TcpListenCb = 0xBU,
+    /// <summary><c>BPF_SOCK_OPS_RTT_CB</c> = 0xC, added in Linux 5.3.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RTT_CB")]
+    RttCb = 0xCU,
+    /// <summary><c>BPF_SOCK_OPS_PARSE_HDR_OPT_CB</c> = 0xD, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_PARSE_HDR_OPT_CB")]
+    ParseHdrOptCb = 0xDU,
+    /// <summary><c>BPF_SOCK_OPS_HDR_OPT_LEN_CB</c> = 0xE, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_HDR_OPT_LEN_CB")]
+    HdrOptLenCb = 0xEU,
+    /// <summary><c>BPF_SOCK_OPS_WRITE_HDR_OPT_CB</c> = 0xF, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_WRITE_HDR_OPT_CB")]
+    WriteHdrOptCb = 0xFU,
+    /// <summary><c>BPF_SOCK_OPS_TSTAMP_SCHED_CB</c> = 0x10, added in Linux 6.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TSTAMP_SCHED_CB")]
+    TstampSchedCb = 0x10U,
+    /// <summary><c>BPF_SOCK_OPS_TSTAMP_SND_SW_CB</c> = 0x11, added in Linux 6.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TSTAMP_SND_SW_CB")]
+    TstampSndSwCb = 0x11U,
+    /// <summary><c>BPF_SOCK_OPS_TSTAMP_SND_HW_CB</c> = 0x12, added in Linux 6.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TSTAMP_SND_HW_CB")]
+    TstampSndHwCb = 0x12U,
+    /// <summary><c>BPF_SOCK_OPS_TSTAMP_ACK_CB</c> = 0x13, added in Linux 6.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TSTAMP_ACK_CB")]
+    TstampAckCb = 0x13U,
+    /// <summary><c>BPF_SOCK_OPS_TSTAMP_SENDMSG_CB</c> = 0x14, added in Linux 6.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TSTAMP_SENDMSG_CB")]
+    TstampSendmsgCb = 0x14U,
+}
+
+/// <summary>The callbacks a <c>sockops</c> program asks for on a connection, the flags of <c>Bpf.SockOpsCbFlagsSet</c>.</summary>
+[Flags]
+public enum SockOpsCbFlags : int
+{
+    /// <summary><c>BPF_SOCK_OPS_RTO_CB_FLAG</c> = 1, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RTO_CB_FLAG")]
+    RtoCbFlag = 1,
+    /// <summary><c>BPF_SOCK_OPS_RETRANS_CB_FLAG</c> = 2, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RETRANS_CB_FLAG")]
+    RetransCbFlag = 2,
+    /// <summary><c>BPF_SOCK_OPS_STATE_CB_FLAG</c> = 4, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_STATE_CB_FLAG")]
+    StateCbFlag = 4,
+    /// <summary><c>BPF_SOCK_OPS_RTT_CB_FLAG</c> = 8, added in Linux 5.3.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RTT_CB_FLAG")]
+    RttCbFlag = 8,
+    /// <summary><c>BPF_SOCK_OPS_PARSE_ALL_HDR_OPT_CB_FLAG</c> = 16, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_PARSE_ALL_HDR_OPT_CB_FLAG")]
+    ParseAllHdrOptCbFlag = 16,
+    /// <summary><c>BPF_SOCK_OPS_PARSE_UNKNOWN_HDR_OPT_CB_FLAG</c> = 32, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_PARSE_UNKNOWN_HDR_OPT_CB_FLAG")]
+    ParseUnknownHdrOptCbFlag = 32,
+    /// <summary><c>BPF_SOCK_OPS_WRITE_HDR_OPT_CB_FLAG</c> = 64, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_WRITE_HDR_OPT_CB_FLAG")]
+    WriteHdrOptCbFlag = 64,
+    /// <summary><c>BPF_SOCK_OPS_ALL_CB_FLAGS</c> = 127, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_ALL_CB_FLAGS")]
+    AllCbFlags = 127,
+}
+
+/// <summary>The states of a TCP connection, as <c>SockOpsContext.Args</c> gives them to a <c>StateCb</c> event.</summary>
+public enum TcpState : uint
+{
+    /// <summary><c>BPF_TCP_ESTABLISHED</c> = 1, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_ESTABLISHED")]
+    Established = 1U,
+    /// <summary><c>BPF_TCP_SYN_SENT</c> = 2, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_SYN_SENT")]
+    SynSent = 2U,
+    /// <summary><c>BPF_TCP_SYN_RECV</c> = 3, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_SYN_RECV")]
+    SynRecv = 3U,
+    /// <summary><c>BPF_TCP_FIN_WAIT1</c> = 4, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_FIN_WAIT1")]
+    FinWait1 = 4U,
+    /// <summary><c>BPF_TCP_FIN_WAIT2</c> = 5, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_FIN_WAIT2")]
+    FinWait2 = 5U,
+    /// <summary><c>BPF_TCP_TIME_WAIT</c> = 6, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_TIME_WAIT")]
+    TimeWait = 6U,
+    /// <summary><c>BPF_TCP_CLOSE</c> = 7, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_CLOSE")]
+    Close = 7U,
+    /// <summary><c>BPF_TCP_CLOSE_WAIT</c> = 8, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_CLOSE_WAIT")]
+    CloseWait = 8U,
+    /// <summary><c>BPF_TCP_LAST_ACK</c> = 9, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_LAST_ACK")]
+    LastAck = 9U,
+    /// <summary><c>BPF_TCP_LISTEN</c> = 0xA, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_LISTEN")]
+    Listen = 0xAU,
+    /// <summary><c>BPF_TCP_CLOSING</c> = 0xB, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_CLOSING")]
+    Closing = 0xBU,
+    /// <summary><c>BPF_TCP_NEW_SYN_RECV</c> = 0xC, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_NEW_SYN_RECV")]
+    NewSynRecv = 0xCU,
+    /// <summary><c>BPF_TCP_BOUND_INACTIVE</c> = 0xD, added in Linux 6.8.</summary>
+    [KernelConstant("BPF_TCP_BOUND_INACTIVE")]
+    BoundInactive = 0xDU,
+    /// <summary><c>BPF_TCP_MAX_STATES</c> = 0xE, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_MAX_STATES")]
+    MaxStates = 0xEU,
+}
+
+/// <summary>What is asked of a device node: the high 16 bits of <c>CgroupDevContext.AccessType</c>.</summary>
+[Flags]
+public enum DeviceAccess : uint
+{
+    /// <summary><c>BPF_DEVCG_ACC_MKNOD</c> = 1, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_DEVCG_ACC_MKNOD")]
+    Mknod = 1U,
+    /// <summary><c>BPF_DEVCG_ACC_READ</c> = 2, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_DEVCG_ACC_READ")]
+    Read = 2U,
+    /// <summary><c>BPF_DEVCG_ACC_WRITE</c> = 4, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_DEVCG_ACC_WRITE")]
+    Write = 4U,
+}
+
+/// <summary>The kind of a device node: the low 16 bits of <c>CgroupDevContext.AccessType</c>.</summary>
+public enum DeviceType : uint
+{
+    /// <summary><c>BPF_DEVCG_DEV_BLOCK</c> = 1, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_DEVCG_DEV_BLOCK")]
+    Block = 1U,
+    /// <summary><c>BPF_DEVCG_DEV_CHAR</c> = 2, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_DEVCG_DEV_CHAR")]
+    Char = 2U,
+}
+
+/// <summary>What a netfilter program returns (the <c>NF_*</c> verdicts of <c>linux/netfilter.h</c>); the kernel lets a BPF program drop or accept.</summary>
+public enum NfVerdict : int
+{
+    /// <summary><c>NF_DROP</c> = 0, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_DROP")]
+    Drop = 0,
+    /// <summary><c>NF_ACCEPT</c> = 1, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_ACCEPT")]
+    Accept = 1,
+    /// <summary><c>NF_STOLEN</c> = 2, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_STOLEN")]
+    Stolen = 2,
+    /// <summary><c>NF_QUEUE</c> = 3, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_QUEUE")]
+    Queue = 3,
+    /// <summary><c>NF_REPEAT</c> = 4, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_REPEAT")]
+    Repeat = 4,
+    /// <summary><c>NF_STOP</c> = 5, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_STOP")]
+    Stop = 5,
+}
+
+/// <summary>The kind of an infrared sample, its high byte (the <c>LIRC_MODE2_*</c> values of <c>linux/lirc.h</c>); <c>Mask</c> takes it from a sample and the rest is its length in microseconds.</summary>
+public enum LircMode2 : uint
+{
+    /// <summary><c>LIRC_MODE2_SPACE</c> = 0, added in Linux 4.5.</summary>
+    [KernelConstant("LIRC_MODE2_SPACE")]
+    Space = 0U,
+    /// <summary><c>LIRC_MODE2_PULSE</c> = 0x1000000, added in Linux 4.5.</summary>
+    [KernelConstant("LIRC_MODE2_PULSE")]
+    Pulse = 0x1000000U,
+    /// <summary><c>LIRC_MODE2_FREQUENCY</c> = 0x2000000, added in Linux 4.5.</summary>
+    [KernelConstant("LIRC_MODE2_FREQUENCY")]
+    Frequency = 0x2000000U,
+    /// <summary><c>LIRC_MODE2_TIMEOUT</c> = 0x3000000, added in Linux 4.5.</summary>
+    [KernelConstant("LIRC_MODE2_TIMEOUT")]
+    Timeout = 0x3000000U,
+    /// <summary><c>LIRC_MODE2_OVERFLOW</c> = 0x4000000, added in Linux 5.18.</summary>
+    [KernelConstant("LIRC_MODE2_OVERFLOW")]
+    Overflow = 0x4000000U,
+    /// <summary><c>LIRC_MODE2_MASK</c> = 0xFF000000, added in Linux 4.5.</summary>
+    [KernelConstant("LIRC_MODE2_MASK")]
+    Mask = 0xFF000000U,
+}
+
 /// <summary>The protocol an Ethernet frame carries (the <c>ETH_P_*</c> values of <c>linux/if_ether.h</c>), in host order, as <c>Ethhdr.HProto</c> reads it.</summary>
 public static class EtherType
 {

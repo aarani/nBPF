@@ -13,7 +13,7 @@ namespace Nbpf.Core.Tests;
 /// <see cref="Pinning"/> a BPF filesystem mounted at /sys/fs/bpf,
 /// <see cref="Cgroup2"/> a cgroup v2 mount, for tests that attach to a cgroup, and
 /// <see cref="Ipv6Loopback"/> a usable ::1, for tests that need IPv6 traffic (containers
-/// often run without it).
+/// often run without it). <see cref="KernelFeatureFactAttribute.MinKernel"/> is for what no probe shows: how a kernel behaves from a release on.
 /// </summary>
 public sealed class KernelFeatureFactAttribute : FactAttribute
 {
@@ -24,9 +24,14 @@ public sealed class KernelFeatureFactAttribute : FactAttribute
     public bool Ipv6Loopback { get; set; }
     public bool Pinning { get; set; }
 
+    /// <summary>The oldest kernel the test can run on, such as "5.8".</summary>
+    public string? MinKernel { get; set; }
+
     public override string? Skip
     {
-        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback, Pinning);
+        get => base.Skip
+            ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
+            ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback, Pinning);
         set => base.Skip = value;
     }
 }

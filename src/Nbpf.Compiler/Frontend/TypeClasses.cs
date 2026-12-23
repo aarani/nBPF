@@ -70,7 +70,7 @@ internal sealed record TypeClass(
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr, IsMapValue: true);
             case GenericInstSig { Generic.FullName: "Nbpf.Kernel.KPtr`1" }:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr);
-            case NamedSig { FullName: "Nbpf.Kernel.BpfFlowKeys" or "Nbpf.Kernel.TracepointContext" or "Nbpf.Kernel.KprobeContext" or KernelSurface.UsdtContext or "Nbpf.Kernel.FentryContext" or "Nbpf.Kernel.FexitContext" }:
+            case NamedSig { FullName: "Nbpf.Kernel.BpfFlowKeys" or "Nbpf.Kernel.LircContext" or "Nbpf.Kernel.TracepointContext" or "Nbpf.Kernel.KprobeContext" or KernelSurface.UsdtContext or "Nbpf.Kernel.FentryContext" or "Nbpf.Kernel.FexitContext" }:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr);
             case NamedSig { FullName: "Nbpf.Kernel.Packet" }:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Packet);

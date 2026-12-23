@@ -11,6 +11,25 @@ public enum ProgramKind
     Kprobe,
     Fentry,
     Fexit,
+    CgroupSkb,
+    CgroupSock,
+    CgroupSockAddr,
+    CgroupDevice,
+    CgroupSysctl,
+    CgroupSockopt,
+    SockOps,
+    SkMsg,
+    SkSkb,
+    SkReuseport,
+    SkLookup,
+    FlowDissector,
+    SocketFilter,
+    LwtIn,
+    LwtOut,
+    LwtXmit,
+    LwtSeg6Local,
+    LircMode2,
+    Netfilter,
 }
 
 /// <summary>A method marked as a BPF program entry point.</summary>
@@ -368,6 +387,8 @@ public static class ObjectModelReader
                 1 => Text(0).Length == 0 ? section : $"{section}/{Text(0)}",
                 _ => $"{section}/{string.Join(':', Enumerable.Range(0, attribute.FixedArguments.Length).Select(Text))}",
             };
+            if (ProgramTypes.Of(attribute) is var (kind, section))
+                return new ProgramInfo(method, kind, section);
             switch (attribute.TypeName)
             {
                 case "Nbpf.Kernel.XdpAttribute":

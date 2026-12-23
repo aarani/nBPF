@@ -110,9 +110,8 @@ public class MapKindObjectTests
     [Fact]
     public void The_socket_maps_verdicts_call_their_helpers()
     {
-        // Only sk_skb programs may call them, so this tc object is compiled with the helper check off.
-        var bytes = Newer("SocketVerdicts", new CompilerOptions { CheckHelpers = false });
-        var code = ElfReader.Read(bytes).Sections.Single(s => s.Name == "tc").Data;
+        var bytes = ObjectWriterTests.WriteObject("SocketVerdicts");
+        var code = ElfReader.Read(bytes).Sections.Single(s => s.Name == "sk_skb/stream_verdict").Data;
 
         var called = Enumerable.Range(0, code.Length / 8).Where(i => code[i * 8] == 0x85).Select(i => BinaryPrimitives.ReadInt32LittleEndian(code.AsSpan(i * 8 + 4))).ToList();
         Assert.Contains(52, called); // bpf_sk_redirect_map

@@ -185,7 +185,7 @@ public sealed class BpfObject : IDisposable
                 var cgroupHook = CgroupAttachment.ParseSection(linked.SectionName);
                 var (expectedAttachType, attachBtfId) = tracing is not null
                     ? TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features)
-                    : (cgroupHook is { } hook ? (uint)hook : ProgSections.XdpAttachType(linked.SectionName), 0u);
+                    : (cgroupHook is { } hook ? (uint)hook : ProgSections.ExpectedAttachType(linked.SectionName), 0u);
                 // A program of a multi-probe section is loaded for the multi link where the kernel has it, and as a plain kprobe where not.
                 BpfAttachType? multi = linked.Type != BpfProgType.Kprobe ? null
                     : ProgSections.IsKprobeMulti(linked.SectionName) && features.HasAttachFeature(BpfAttachFeature.KprobeMulti) ? BpfAttachType.TraceKprobeMulti

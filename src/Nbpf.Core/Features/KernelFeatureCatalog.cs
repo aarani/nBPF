@@ -63,6 +63,18 @@ internal static partial class KernelFeatureCatalog
         [BpfProgType.CgroupSockopt] = ("BPF_PROG_TYPE_CGROUP_SOCKOPT", "5.3"),
         [BpfProgType.CgroupSysctl] = ("BPF_PROG_TYPE_CGROUP_SYSCTL", "5.2"),
         [BpfProgType.Tracing] = ("BPF_PROG_TYPE_TRACING", "5.5"),
+        [BpfProgType.SockOps] = ("BPF_PROG_TYPE_SOCK_OPS", "4.13"),
+        [BpfProgType.SkSkb] = ("BPF_PROG_TYPE_SK_SKB", "4.14"),
+        [BpfProgType.SkMsg] = ("BPF_PROG_TYPE_SK_MSG", "4.17"),
+        [BpfProgType.SkReuseport] = ("BPF_PROG_TYPE_SK_REUSEPORT", "4.19"),
+        [BpfProgType.SkLookup] = ("BPF_PROG_TYPE_SK_LOOKUP", "5.9"),
+        [BpfProgType.FlowDissector] = ("BPF_PROG_TYPE_FLOW_DISSECTOR", "4.20"),
+        [BpfProgType.LwtIn] = ("BPF_PROG_TYPE_LWT_IN", "4.10"),
+        [BpfProgType.LwtOut] = ("BPF_PROG_TYPE_LWT_OUT", "4.10"),
+        [BpfProgType.LwtXmit] = ("BPF_PROG_TYPE_LWT_XMIT", "4.10"),
+        [BpfProgType.LwtSeg6Local] = ("BPF_PROG_TYPE_LWT_SEG6LOCAL", "4.18"),
+        [BpfProgType.LircMode2] = ("BPF_PROG_TYPE_LIRC_MODE2", "4.18"),
+        [BpfProgType.Netfilter] = ("BPF_PROG_TYPE_NETFILTER", "6.4"),
     };
 
     // Helper ids from the kernel's uapi helper list (include/uapi/linux/bpf.h).

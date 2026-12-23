@@ -61,6 +61,12 @@
           Link="Fixtures/usdt-1.7.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/usdt.bpf.o"
           Link="Fixtures/usdt.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/net-attach.bpf.o"
+          Link="Fixtures/net-attach.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/lwt.bpf.o"
+          Link="Fixtures/lwt.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/lwt-seg6local.bpf.o"
+          Link="Fixtures/lwt-seg6local.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/xdp-frags.bpf.o"
           Link="Fixtures/xdp-frags.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/cgroup-newer.bpf.o"

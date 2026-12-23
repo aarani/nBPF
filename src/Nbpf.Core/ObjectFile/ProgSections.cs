@@ -51,7 +51,25 @@ internal static class ProgSections
         ("uprobe.multi", BpfProgType.Kprobe),
         ("uretprobe.multi", BpfProgType.Kprobe),
         ("usdt", BpfProgType.Kprobe),
-        // cgroup_skb/ingress, cgroup/connect4 and the rest: one per hook.
+        ("socket", BpfProgType.SocketFilter),
+        ("sk_msg", BpfProgType.SkMsg),
+        ("sk_skb", BpfProgType.SkSkb),
+        ("sk_skb/stream_parser", BpfProgType.SkSkb),
+        ("sk_skb/stream_verdict", BpfProgType.SkSkb),
+        ("sk_skb/verdict", BpfProgType.SkSkb),
+        ("sk_reuseport", BpfProgType.SkReuseport),
+        ("sk_reuseport/migrate", BpfProgType.SkReuseport),
+        ("sk_lookup", BpfProgType.SkLookup),
+        ("flow_dissector", BpfProgType.FlowDissector),
+        ("lwt_in", BpfProgType.LwtIn),
+        ("lwt_out", BpfProgType.LwtOut),
+        ("lwt_xmit", BpfProgType.LwtXmit),
+        ("lwt_seg6local", BpfProgType.LwtSeg6Local),
+        ("lirc_mode2", BpfProgType.LircMode2),
+        ("netfilter", BpfProgType.Netfilter),
+        // A cgroup_skb program that names no direction: the hook is given where it is attached.
+        ("cgroup/skb", BpfProgType.CgroupSkb),
+        // cgroup_skb/ingress, cgroup/connect4 and the rest (sockops among them): one per hook.
         .. CgroupAttachment.Sections.Select(c => (c.Section, CgroupAttachment.ProgramTypeFor(c.AttachType))),
     ];
 
@@ -79,6 +97,18 @@ internal static class ProgSections
         return false;
     }
 
+    /// <summary>The expected_attach_type a section loads with where the name alone says it, 0 for those that take none (cgroup hooks and tracing are told apart elsewhere).</summary>
+    internal static uint ExpectedAttachType(string sectionName) => sectionName switch
+    {
+        "sk_lookup" => (uint)BpfAttachType.SkLookup,
+        "sk_reuseport/migrate" => (uint)BpfAttachType.SkReuseportSelectOrMigrate,
+        "netfilter" => (uint)BpfAttachType.Netfilter,
+        // An XDP program that runs where a device or CPU map sends a frame, rather than on an interface (libbpf's names, multi-buffer forms too).
+        "xdp/devmap" or "xdp.frags/devmap" => (uint)BpfAttachType.XdpDevMap,
+        "xdp/cpumap" or "xdp.frags/cpumap" => (uint)BpfAttachType.XdpCpuMap,
+        _ => 0,
+    };
+
     /// <summary>A program that takes packets in several buffers: it is loaded with BPF_F_XDP_HAS_FRAGS.</summary>
     internal static bool IsXdpFrags(string sectionName) => Is(sectionName, "xdp.frags");
 
@@ -94,17 +124,6 @@ internal static class ProgSections
     /// <summary>The name itself, or the name followed by "/" and more.</summary>
     private static bool Is(string sectionName, string name) =>
         sectionName.StartsWith(name, StringComparison.Ordinal) && (sectionName.Length == name.Length || sectionName[name.Length] == '/');
-
-    /// <summary>
-    /// The expected_attach_type of an XDP program that runs where a device or CPU map sends a frame, rather than on an interface: <c>xdp/devmap</c> and
-    /// <c>xdp/cpumap</c>, and their multi-buffer <c>xdp.frags/…</c> forms, as libbpf names them. 0 for any other section.
-    /// </summary>
-    internal static uint XdpAttachType(string sectionName) => sectionName switch
-    {
-        "xdp/devmap" or "xdp.frags/devmap" => (uint)BpfAttachType.XdpDevMap,
-        "xdp/cpumap" or "xdp.frags/cpumap" => (uint)BpfAttachType.XdpCpuMap,
-        _ => 0,
-    };
 
     internal static string SupportedPrefixes { get; } =
         string.Join(", ", Prefixes.Select(p => $"'{p.Prefix}'").Distinct());
