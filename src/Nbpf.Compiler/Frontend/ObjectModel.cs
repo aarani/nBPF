@@ -231,7 +231,11 @@ public sealed class BpfObjectModel(ClrType type, string license)
     {
         if (!_literals.TryGetValue((text, writable), out var literal))
         {
-            _literals[(text, writable)] = literal = new GlobalInfo($"__str{_literals.Count}", text, readOnly: !writable);
+            // The name is generated, so it gives way to a field or method of the class: they would be two symbols of one name.
+            var name = $"__str{_literals.Count}";
+            while (Type.Fields.Any(f => f.Name == name) || Type.Methods.Any(m => m.Name == name))
+                name += "_";
+            _literals[(text, writable)] = literal = new GlobalInfo(name, text, readOnly: !writable);
             Globals.Add(literal);
         }
 
@@ -347,8 +351,21 @@ public static class ObjectModelReader
 
         foreach (var method in type.Methods)
         {
-            if (ProgramOf(method) is { } program)
-                model.Programs.Add(program);
+            var programs = ProgramsOf(method).ToList();
+            if (programs.Count == 0)
+                continue;
+
+            if (programs.Count > 1)
+                diagnostics.Error(DiagnosticCodes.AmbiguousName,
+                    $"'{type.FullName}.{method.Name}' is marked as {programs.Count} programs ({string.Join(", ", programs.Select(p => p.Describe()))}), and one method is one program: keep one attribute, and give each of the others its own method.", null);
+            model.Programs.Add(programs[0]);
+        }
+
+        foreach (var same in model.Programs.GroupBy(p => p.Name, StringComparer.Ordinal).Where(g => g.Count() > 1))
+        {
+            var methods = same.Select(p => $"[{p.Kind}] {same.Key}({string.Join(", ", p.Method.Signature.Parameters.Select(t => t.ToString()!.Split('.', '+')[^1]))})");
+            diagnostics.Error(DiagnosticCodes.AmbiguousName,
+                $"[BpfObject] class '{type.FullName}' has programs of one name, {string.Join(" and ", methods)}: a program is found by its method's name, so rename all but one.", null);
         }
 
         return model;
@@ -408,63 +425,66 @@ public static class ObjectModelReader
         return kernel.GetType(kernel.FindType(KernelSurface.UsdtRuntime)!.Value).Fields.Where(f => f.FieldType is GenericInstSig);
     }
 
-    internal static ProgramInfo? ProgramOf(ClrMethod method)
+    internal static ProgramInfo? ProgramOf(ClrMethod method) => ProgramsOf(method).FirstOrDefault();
+
+    /// <summary>What each program attribute of a method makes of it. A method is one program, so more than one is refused where the object is read.</summary>
+    private static IEnumerable<ProgramInfo> ProgramsOf(ClrMethod method) =>
+        method.CustomAttributes.Select(attribute => ProgramOf(method, attribute)).OfType<ProgramInfo>();
+
+    private static ProgramInfo? ProgramOf(ClrMethod method, ClrAttribute attribute)
     {
-        foreach (var attribute in method.CustomAttributes)
+        string Text(int i) => attribute.FixedArguments[i].Value as string ?? "";
+        string Sleeps() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "Sleepable").Value is true ? ".s" : "";
+        bool OnBpfProgram() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "BpfProgram").Value is true;
+        // The probes that may leave where they attach to the loader: [KprobeMulti] is "kprobe.multi", [Uprobe("/bin/x", "f")] "uprobe//bin/x:f".
+        string Probe(string section) => attribute.FixedArguments.Length switch
         {
-            string Text(int i) => attribute.FixedArguments[i].Value as string ?? "";
-            string Sleeps() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "Sleepable").Value is true ? ".s" : "";
-            bool OnBpfProgram() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "BpfProgram").Value is true;
-            // The probes that may leave where they attach to the loader: [KprobeMulti] is "kprobe.multi", [Uprobe("/bin/x", "f")] "uprobe//bin/x:f".
-            string Probe(string section) => attribute.FixedArguments.Length switch
-            {
-                0 => section,
-                1 => Text(0).Length == 0 ? section : $"{section}/{Text(0)}",
-                _ => $"{section}/{string.Join(':', Enumerable.Range(0, attribute.FixedArguments.Length).Select(Text))}",
-            };
-            if ((ProgramTypes.Of(attribute) ?? TracingProgramTypes.Of(attribute)) is var (kind, section))
-                return new ProgramInfo(method, kind, section);
-            switch (attribute.TypeName)
-            {
-                case "Nbpf.Kernel.XdpAttribute":
-                    return new ProgramInfo(method, ProgramKind.Xdp, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Frags").Value is true ? "xdp.frags" : "xdp");
-                case "Nbpf.Kernel.XdpDevMapAttribute":
-                    return new ProgramInfo(method, ProgramKind.Xdp, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Frags").Value is true ? "xdp.frags/devmap" : "xdp/devmap");
-                case "Nbpf.Kernel.XdpCpuMapAttribute":
-                    return new ProgramInfo(method, ProgramKind.Xdp, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Frags").Value is true ? "xdp.frags/cpumap" : "xdp/cpumap");
-                case "Nbpf.Kernel.TcAttribute":
-                    return new ProgramInfo(method, ProgramKind.Tc, "tc");
-                case "Nbpf.Kernel.TracepointAttribute":
-                    return new ProgramInfo(method, ProgramKind.Tracepoint, $"tracepoint/{Text(0)}/{Text(1)}");
-                case "Nbpf.Kernel.KprobeAttribute":
-                    return new ProgramInfo(method, ProgramKind.Kprobe, $"kprobe/{Text(0)}");
-                case "Nbpf.Kernel.KretprobeAttribute":
-                    return new ProgramInfo(method, ProgramKind.Kprobe, $"kretprobe/{Text(0)}");
-                case "Nbpf.Kernel.KprobeMultiAttribute":
-                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kprobe.multi"));
-                case "Nbpf.Kernel.KretprobeMultiAttribute":
-                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kretprobe.multi"));
-                case "Nbpf.Kernel.UprobeAttribute":
-                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe"));
-                case "Nbpf.Kernel.UretprobeAttribute":
-                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uretprobe"));
-                case "Nbpf.Kernel.UprobeMultiAttribute":
-                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe.multi"));
-                case "Nbpf.Kernel.UretprobeMultiAttribute":
-                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uretprobe.multi"));
-                case "Nbpf.Kernel.KprobeSessionAttribute":
-                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kprobe.session"));
-                case "Nbpf.Kernel.UprobeSessionAttribute":
-                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe.session"));
-                case "Nbpf.Kernel.UsdtAttribute":
-                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("usdt"));
-                case "Nbpf.Kernel.FentryAttribute":
-                    return new ProgramInfo(method, ProgramKind.Fentry, $"fentry{Sleeps()}/{Text(0)}") { OnBpfProgram = OnBpfProgram() };
-                case "Nbpf.Kernel.FexitAttribute":
-                    return new ProgramInfo(method, ProgramKind.Fexit, $"fexit{Sleeps()}/{Text(0)}") { OnBpfProgram = OnBpfProgram() };
-                case "Nbpf.Kernel.FreplaceAttribute":
-                    return new ProgramInfo(method, ProgramKind.Freplace, $"freplace/{Text(0)}");
-            }
+            0 => section,
+            1 => Text(0).Length == 0 ? section : $"{section}/{Text(0)}",
+            _ => $"{section}/{string.Join(':', Enumerable.Range(0, attribute.FixedArguments.Length).Select(Text))}",
+        };
+        if ((ProgramTypes.Of(attribute) ?? TracingProgramTypes.Of(attribute)) is var (kind, section))
+            return new ProgramInfo(method, kind, section);
+        switch (attribute.TypeName)
+        {
+            case "Nbpf.Kernel.XdpAttribute":
+                return new ProgramInfo(method, ProgramKind.Xdp, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Frags").Value is true ? "xdp.frags" : "xdp");
+            case "Nbpf.Kernel.XdpDevMapAttribute":
+                return new ProgramInfo(method, ProgramKind.Xdp, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Frags").Value is true ? "xdp.frags/devmap" : "xdp/devmap");
+            case "Nbpf.Kernel.XdpCpuMapAttribute":
+                return new ProgramInfo(method, ProgramKind.Xdp, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Frags").Value is true ? "xdp.frags/cpumap" : "xdp/cpumap");
+            case "Nbpf.Kernel.TcAttribute":
+                return new ProgramInfo(method, ProgramKind.Tc, "tc");
+            case "Nbpf.Kernel.TracepointAttribute":
+                return new ProgramInfo(method, ProgramKind.Tracepoint, $"tracepoint/{Text(0)}/{Text(1)}");
+            case "Nbpf.Kernel.KprobeAttribute":
+                return new ProgramInfo(method, ProgramKind.Kprobe, $"kprobe/{Text(0)}");
+            case "Nbpf.Kernel.KretprobeAttribute":
+                return new ProgramInfo(method, ProgramKind.Kprobe, $"kretprobe/{Text(0)}");
+            case "Nbpf.Kernel.KprobeMultiAttribute":
+                return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kprobe.multi"));
+            case "Nbpf.Kernel.KretprobeMultiAttribute":
+                return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kretprobe.multi"));
+            case "Nbpf.Kernel.UprobeAttribute":
+                return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe"));
+            case "Nbpf.Kernel.UretprobeAttribute":
+                return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uretprobe"));
+            case "Nbpf.Kernel.UprobeMultiAttribute":
+                return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe.multi"));
+            case "Nbpf.Kernel.UretprobeMultiAttribute":
+                return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uretprobe.multi"));
+            case "Nbpf.Kernel.KprobeSessionAttribute":
+                return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kprobe.session"));
+            case "Nbpf.Kernel.UprobeSessionAttribute":
+                return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe.session"));
+            case "Nbpf.Kernel.UsdtAttribute":
+                return new ProgramInfo(method, ProgramKind.Kprobe, Probe("usdt"));
+            case "Nbpf.Kernel.FentryAttribute":
+                return new ProgramInfo(method, ProgramKind.Fentry, $"fentry{Sleeps()}/{Text(0)}") { OnBpfProgram = OnBpfProgram() };
+            case "Nbpf.Kernel.FexitAttribute":
+                return new ProgramInfo(method, ProgramKind.Fexit, $"fexit{Sleeps()}/{Text(0)}") { OnBpfProgram = OnBpfProgram() };
+            case "Nbpf.Kernel.FreplaceAttribute":
+                return new ProgramInfo(method, ProgramKind.Freplace, $"freplace/{Text(0)}");
         }
 
         return null;

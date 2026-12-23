@@ -1,8 +1,12 @@
 using System.Text.RegularExpressions;
+using Nbpf.Btf;
+using Nbpf.Compiler.Backend;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
+using Nbpf.Compiler.Object;
+using Nbpf.Elf;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -185,6 +189,8 @@ public partial class DiagnosticsTests
             DiagnosticCodes.DuplicateObjectName,
             // A rule about a class, which has no line to mark: A_class_that_is_not_static_is_refused_as_a_whole provokes it.
             DiagnosticCodes.NonStaticObject,
+            // A rule about a class's names, which has no line to mark: A_name_that_would_mean_two_things_is_refused provokes it.
+            DiagnosticCodes.AmbiguousName,
         };
 
         // The NBPF7xxx codes are the kernel's refusals translated (M12): VerifierDiagnosticsTests provokes them.
@@ -263,6 +269,50 @@ public partial class DiagnosticsTests
         Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.NonStaticObject), (error.Severity, error.Code));
         Assert.Contains("has to be a static method", error.Message);
         Assert.Empty(module.Functions);
+    }
+
+    [Theory]
+    [InlineData("OverloadedPrograms", "[Xdp] Run(XdpContext) and [Tc] Run(SkBuffContext)")]
+    [InlineData("TwoAttributes", "is marked as 2 programs")]
+    [InlineData("ProgramNamedAsKfunc", "has the name of a kernel function")]
+    public void A_name_that_would_mean_two_things_is_refused(string type, string expected)
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, type);
+        var module = new IlToIr(model, diagnostics).BuildModule();
+        if (!diagnostics.HasErrors)
+            Assert.Null(ObjectWriter.Write(BackendCompiler.Compile(module, diagnostics), model, diagnostics));
+
+        var error = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.AmbiguousName), (error.Severity, error.Code));
+        Assert.Contains(expected, error.Message);
+    }
+
+    [Fact]
+    public void Helpers_that_share_a_name_get_symbols_of_their_own()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, "SharedNames");
+        var module = new IlToIr(model, diagnostics).BuildModule();
+        var bytes = ObjectWriter.Write(BackendCompiler.Compile(module, diagnostics), model, diagnostics);
+        Assert.Empty(diagnostics);
+
+        var elf = ElfReader.Read(bytes!);
+        var names = elf.Symbols.Select(s => s.Name).Where(n => n.Length > 0).ToList();
+        Assert.Equal(names.Distinct(), names);
+        // Two overloads and a method of another class of the same simple name; the global has the name the first would have had.
+        Assert.Equal(
+            ["SharedNames_Add_2", "SharedNames_Add_3", "SharedNames_Add_4"],
+            elf.Symbols.Where(s => s.Type == ElfSymbolType.Func && s.Name.StartsWith("SharedNames_", StringComparison.Ordinal)).Select(s => s.Name).Order());
+        Assert.Contains("run", names);
+        Assert.Contains("Run", names);
+        Assert.Equal(
+            names.Where(n => n.StartsWith("SharedNames_Add_", StringComparison.Ordinal)).Order(),
+            BtfReader.Read(elf.FindSection(".BTF")!.Data).Types.OfType<IBtfFunc>().Select(f => f.Name).Where(n => n.StartsWith("SharedNames_", StringComparison.Ordinal)).Order());
     }
 
     [Fact]
