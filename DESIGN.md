@@ -211,7 +211,7 @@ Sections that matter:
 - program sections (named by `SEC()`)
 - `.maps` (BTF-defined maps)
 - `.rodata`, `.data`, `.bss`, and their `.rodata.*` (e.g. `.rodata.str1.1`), `.data.*`, `.bss.*` forms
-- `license`
+- `license` (an object without one is loaded with an empty license, as libbpf does: not GPL-compatible)
 - `.BTF`, `.BTF.ext`
 - `.rel*` relocation sections
 
@@ -544,7 +544,7 @@ then `epoll` on the map fd.
 Expose two APIs over the same machinery:
 
 ```csharp
-// Ergonomic: copies out, allocation-free per item, cancellable
+// Ergonomic: copies out, takes a record from the ring only as the caller pulls it, cancellable
 IAsyncEnumerable<TEvent> ReadAllAsync(CancellationToken ct);
 
 // Zero-copy: ref points directly into mapped memory
@@ -557,8 +557,9 @@ The `scoped` keyword is doing real work in the second signature — it makes it 
 lifetime bug this API would otherwise invite.
 
 **Run the epoll loop on a dedicated thread**, not a thread-pool thread. A pool thread
-blocked in `epoll_wait` is a pool thread you have stolen. Add an `eventfd` to the epoll
-set for prompt cancellation.
+blocked in `epoll_wait` is a pool thread you have stolen. `ReadAllAsync` takes records on the
+caller's thread while there are any and uses such a thread only to wait. Add an `eventfd` to the epoll
+set for prompt cancellation. `Dispose` never blocks: whoever is inside the ring releases it on leaving.
 
 Ship a **perf-buffer implementation** too (per-CPU mmap'd rings) for pre-5.8 kernels,
 behind the same interface.

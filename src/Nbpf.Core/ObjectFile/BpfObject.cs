@@ -326,11 +326,12 @@ public sealed class BpfObject : IDisposable
     }
 
     /// <summary>Contents of the object's license section; the kernel gates some
-    /// helpers on it being GPL-compatible.</summary>
-    private static string License(IElfObject elf)
+    /// helpers on it being GPL-compatible. Empty when the object declares none, as
+    /// libbpf has it: no license is claimed on the author's behalf.</summary>
+    internal static string License(IElfObject elf)
     {
-        if (elf.FindSection("license") is not { } section || section.Data.Length == 0)
-            return "GPL";
+        if (elf.FindSection("license") is not { } section)
+            return "";
 
         int nul = Array.IndexOf<byte>(section.Data, 0);
         return Encoding.ASCII.GetString(

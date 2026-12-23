@@ -1,5 +1,8 @@
+using System.Buffers.Binary;
+using System.Text;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
+using Nbpf.Elf;
 using Xunit;
 
 namespace Nbpf.Core.Tests;
@@ -116,4 +119,56 @@ public class ObjectLoadTests
         Assert.Throws<ArgumentException>(() => map.AsTyped<uint, uint>());   // value too small
         Assert.Throws<ArgumentException>(() => map.AsTyped<ulong, ulong>()); // key too big
     }
+
+    /// <summary>The clang object with its license section renamed away, or holding <paramref name="license"/> instead.</summary>
+    private static byte[] Relicensed(byte[] objectFile, string? license)
+    {
+        var index = ElfReader.Read(objectFile).FindSection("license")!.Index;
+        var text = license is null ? [] : Encoding.ASCII.GetBytes(license + "\0");
+        byte[] copy = [.. objectFile, .. text];
+        // The ELF64 section header: e_shoff at 0x28, 64 bytes each; sh_name at 0, sh_offset at 24, sh_size at 32.
+        var header = copy.AsSpan((int)BinaryPrimitives.ReadUInt64LittleEndian(copy.AsSpan(0x28)) + index * 64, 64);
+        if (license is null)
+        {
+            // One character into its own name: "icense".
+            BinaryPrimitives.WriteUInt32LittleEndian(header, BinaryPrimitives.ReadUInt32LittleEndian(header) + 1);
+        }
+        else
+        {
+            BinaryPrimitives.WriteUInt64LittleEndian(header[24..], (ulong)objectFile.Length);
+            BinaryPrimitives.WriteUInt64LittleEndian(header[32..], (ulong)text.Length);
+        }
+        return copy;
+    }
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData("Dual BSD/GPL", "Dual BSD/GPL")]
+    public void License_is_what_the_object_declares(string? declared, string expected)
+    {
+        var elf = ElfReader.Read(Relicensed(ObjectFixture.Bytes, declared));
+
+        Assert.Equal(expected, BpfObject.License(elf));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
+    public void Object_without_a_license_loads_when_it_calls_no_gpl_only_helper()
+    {
+        using var obj = BpfObject.Load(Relicensed(Fixture("xdp-drop"), null));
+
+        Assert.All(obj.Programs.Values, p => Assert.False(p.Handle.IsInvalid));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Kprobe)]
+    public void Object_without_a_license_may_not_call_a_gpl_only_helper()
+    {
+        // bpf_probe_read_kernel (bpf_probe_read on 5.4) is GPL-only.
+        var refused = Assert.Throws<BpfVerifierException>(
+            () => BpfObject.Load(Relicensed(Fixture("kprobe-count"), null)));
+
+        Assert.Contains("cannot call GPL-restricted function from non-GPL compatible program", refused.Message);
+    }
+
+    private static byte[] Fixture(string name) =>
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"{name}.bpf.o"));
 }
