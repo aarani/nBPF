@@ -574,9 +574,11 @@ internal sealed partial class FunctionBuilder
         if (hasFacts)
             CollectFacts(branch.Operands[0], truthy, facts);
 
-        // A loop header is translated before its back edges exist, and what one edge proves does not hold
-        // for the others: the facts go in a block of their own on this edge.
-        if (facts.Count > 0 && f.Cfg.IsLoopHeader(successor))
+        // A loop header is translated before its back edges exist, and what one edge into a join proves does
+        // not hold for the others: the facts go in a block of their own on this edge, and the join's phi keeps
+        // them where every edge has them.
+        if (facts.Count > 0 && (f.Cfg.IsLoopHeader(successor)
+            || successor.Predecessors.Count > 1 && facts.Any(fact => fact.Fact == Fact.NonNull)))
         {
             var edge = NewBlock();
             edge.Sealed = true;

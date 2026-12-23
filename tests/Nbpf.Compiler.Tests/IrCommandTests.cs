@@ -35,7 +35,7 @@ public class IrCommandTests
 
         Assert.Equal(1, code);
         var lines = error.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(8, lines.Length);
+        Assert.Equal(9, lines.Length);
         Assert.All(lines, l => Assert.Matches(@"NullChecks\.cs\(\d+,\d+\): error NBPF1001: possible null dereference", l));
     }
 

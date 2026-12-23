@@ -19,6 +19,26 @@ public class KernelProgramTests
 
     private static BpfObject Load(string name) => BpfObject.Load(ObjectWriterTests.WriteObject(name));
 
+    // ------------------------------------------------------------ LookupOrInit
+
+    [Fact]
+    public void A_pointer_checked_on_every_way_to_a_join_can_be_used_after_it() => ObjectWriterTests.WriteObject("LookupOrInit");
+
+    [KernelFact]
+    public void Looking_up_or_making_an_entry_passes_the_verifier_and_counts()
+    {
+        using var obj = Load("LookupOrInit");
+        for (var run = 0; run < 2; run++)
+        {
+            Assert.Equal(Drop, obj.Programs["Count"].TestRun(Blank));
+            Assert.Equal(Drop, obj.Programs["CountBoth"].TestRun(Blank));
+        }
+
+        Assert.Equal(2ul, obj.Maps["counts"].AsTyped<uint, ulong>()[0u]);
+        var tally = obj.Maps["tallies"].AsTyped<uint, Fixtures.LookupOrInit.Tally>();
+        Assert.Equal((2ul, 4ul), (tally[0u].Packets, tally[0u].Twice));
+    }
+
     // ------------------------------------------------------------ PackedFields
 
     [KernelFact]

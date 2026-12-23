@@ -69,7 +69,7 @@ public partial class DiagnosticsTests
         var module = new IlToIr(model, diagnostics).BuildModule();
 
         Assert.Equal(model.Programs.Count, module.Functions.Count);
-        Assert.Equal(8, diagnostics.Count(d => d.Code == DiagnosticCodes.PossibleNullDereference));
+        Assert.Equal(9, diagnostics.Count(d => d.Code == DiagnosticCodes.PossibleNullDereference));
     }
 
     [Fact]

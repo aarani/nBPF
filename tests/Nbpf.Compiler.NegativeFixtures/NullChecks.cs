@@ -108,7 +108,38 @@ public static partial class NullChecks
         return XdpAction.Drop;
     }
 
+    [Xdp]
+    public static XdpAction LookupOrInit(XdpContext ctx)
+    {
+        uint key = 0;
+        var n = counts.Lookup(key);
+        if (n.IsNull)
+        {
+            counts.Update(key, 0);
+            n = counts.Lookup(key);
+            if (n.IsNull) return XdpAction.Pass;
+        }
+
+        n.Value++;
+        return XdpAction.Drop;
+    }
+
     // ------------------------------------------------------------ rejected
+
+    [Xdp]
+    public static XdpAction RelookupUncheckedOnOneArm(XdpContext ctx)
+    {
+        uint key = 0;
+        var n = counts.Lookup(key);
+        if (n.IsNull)
+        {
+            counts.Update(key, 0);
+            n = counts.Lookup(key);
+        }
+
+        n.Value++; // error NBPF1001
+        return XdpAction.Drop;
+    }
 
     [Xdp]
     public static XdpAction UncheckedRelookupInLoop(XdpContext ctx)
