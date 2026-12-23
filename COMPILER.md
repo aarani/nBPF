@@ -1094,8 +1094,9 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   call when every caller passes one. `ctx.DataMeta` is the same kind of pointer, into the metadata before the packet (`xdp_md` at 8, `__sk_buff` at 140).
 - **The bounds analysis** (`Analysis/PacketBounds`) keeps, at each point, what the verifier would know: how many bytes from the start of the packet have been
   checked (every pointer made from it with constant offsets may use them), how many after each other checked pointer (a pointer moved by a value has its own
-  identity, and so does a `Has` at a variable offset), and which pointers were taken before a helper that moves the packet (the helpers whose header comment says
-  so, generated into the helper table, and the kfunc `bpf_xdp_pull_data`). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
+  identity, and so does a `Has` at a variable offset), and which pointers were taken before a helper that moves the packet (the kernel's
+  `bpf_helper_changes_pkt_data`, generated into the helper table from the header comments that say so plus the four the generator lists whose comments do
+  not, and the kfunc `bpf_xdp_pull_data`; a tail call is one of them, since the program it jumps to may move the packet). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
   `bool` made of several (`a && b`) adds what all the ways to it checked; callers give callees the least they checked. Reported: `NBPF1003` (a `RefAt` that
   no `Has` covers), `NBPF1004` (a raw read or write not proved inside the packet), `NBPF1005` (arithmetic on `DataEnd`, or by a value with no bound) and
   `NBPF1006` (a pointer or cursor used after a helper that moved the packet). `--no-packet-check` (`NbpfCheckPacketBounds`) turns them off. The metadata before the
@@ -1273,7 +1274,7 @@ Still to do, as work lands:
 - **Surface completeness (decision 10).** The compiler reaches only part of what the kernel defines today.
   In the order I would close the gaps:
   - **Helpers:** every one is generated or covered by a member of the surface; see "Helpers that take more than integers". **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`,
-    `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the checksum and VLAN ones...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again
+    `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the checksum, VLAN, `sk_msg` and header option ones, a tail call...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again
     after the call, as the kernel's verifier requires. The compiler reports a cursor or raw pointer used after one (`NBPF1006`; see "Packet headers, raw pointers and
     packet bounds").
   - **Program types:** **kprobes** (`[Kprobe("fn")]` and `[Kretprobe("fn")]`, `KprobeContext`: the context is a `struct pt_regs *`. `ctx.Arg0` to `Arg5`, `ctx.ReturnValue`,

@@ -102,11 +102,20 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
 }
 text.AppendLine("    ];");
 text.AppendLine();
-// Which helpers move or change the packet: the headers say so in the helper's own comment, and the compiler forgets what it had proved about the packet at a call.
+// Which helpers move or change the packet, so that the compiler forgets what it had proved about the packet at a call. The headers say so in most of those helpers'
+// own comments. The kernel's own list is bpf_helper_changes_pkt_data() in net/core/filter.c: compare the two when the newest header moves on.
 var movers = ReadPacketMovers(File.ReadAllText(newest.Path), helpers.Values.Select(h => h.Name).ToHashSet());
 if (movers.Count < 15 || !movers.Contains("xdp_adjust_head") || !movers.Contains("skb_pull_data"))
     return Fail($"found {movers.Count} helpers that change the packet: the reading of the header is wrong");
-text.AppendLine("    /// <summary>The helpers whose header comment says they change the packet, so that every packet pointer taken before a call to one is invalid after it.</summary>");
+// What the kernel's list has and no comment says: these helpers' descriptions lack the warning, and a tail-called program could call any of the others.
+foreach (var unsaid in new[] { "msg_pop_data", "msg_push_data", "store_hdr_opt", "tail_call" })
+{
+    if (!helpers.Values.Any(h => h.Name == unsaid))
+        return Fail($"'{unsaid}' is listed as changing the packet and is no helper");
+    if (!movers.Add(unsaid))
+        return Fail($"the header now says that {unsaid} changes the packet: take it off the generator's list");
+}
+text.AppendLine("    /// <summary>The helpers that change the packet (the kernel's <c>bpf_helper_changes_pkt_data</c>), so that every packet pointer taken before a call to one is invalid after it.</summary>");
 text.AppendLine($"    internal static readonly IReadOnlySet<string> ChangesPacket = new HashSet<string> {{ {string.Join(", ", movers.Order(StringComparer.Ordinal).Select(m => Quote("bpf_" + m)))} }};");
 text.AppendLine("}");
 
