@@ -463,6 +463,42 @@ public partial class KernelMapKindTests
         }
     }
 
+    [KernelFact(ProgType = BpfProgType.Tracing, MinKernel = "6.9")]
+    public void A_program_allocates_and_frees_pages_of_an_arena()
+    {
+        using var obj = Load("ArenaPages", KernelTracingTests.NameThisThread("nbpf-pages"));
+        var arena = obj.Maps["memory"].AsArena();
+        var page = obj.Global<ulong>("page");
+
+        using (obj.Programs["Allocate"].AttachTracing())
+            obj.Programs["Allocate"].TestRunTracing(); // calls the hooked function
+
+        Assert.NotEqual(0ul, page.Value);
+        Assert.Equal(0x6e627066ul, arena.Ref<ulong>(page.Value));
+
+        using (obj.Programs["Free"].AttachTracing())
+            obj.Programs["Free"].TestRunTracing();
+
+        // The page is gone: touching it makes a new one, of zeros.
+        Assert.Equal(0ul, arena.Ref<ulong>(page.Value));
+    }
+
+    [KernelFact(ProgType = BpfProgType.Tracing, MinKernel = "6.16")]
+    public void A_reserved_page_of_an_arena_is_not_allocated()
+    {
+        using var obj = Load("ArenaReserve", KernelTracingTests.NameThisThread("nbpf-reserve"));
+        var arena = obj.Maps["memory"].AsArena();
+        obj.Global<ulong>("address").Value = arena.Address + (ulong)Environment.SystemPageSize;
+        obj.Global<ulong>("allocated").Value = 1;
+
+        using (obj.Programs["Reserve"].AttachTracing())
+            obj.Programs["Reserve"].TestRunTracing();
+
+        Assert.Equal(0, obj.Global<long>("first").Value);
+        Assert.True(obj.Global<long>("again").Value < 0, "A reserved page was reserved twice.");
+        Assert.Equal(0ul, obj.Global<ulong>("allocated").Value);
+    }
+
     [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.9")]
     public void A_program_uses_the_globals_and_the_pointers_of_an_arena()
     {

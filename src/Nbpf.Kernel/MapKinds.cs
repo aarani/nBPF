@@ -172,6 +172,13 @@ public sealed class SockMap
 
     /// <summary>Takes the socket at <paramref name="key"/> out of the map.</summary>
     public void Delete(uint key) => throw KernelOnly.Exception();
+
+    /// <summary>
+    /// The verdict of an <c>sk_skb</c> program that sends what it was given to the socket at <paramref name="key"/> (<c>bpf_sk_redirect_map</c>): <c>Pass</c>, or <c>Drop</c>
+    /// when there is none. With <see cref="RedirectFlags.Ingress"/> it goes to what that socket receives, otherwise to what it sends.
+    /// </summary>
+    [HelperStub("sk_redirect_map", "1,0,2,3")]
+    public SkAction Redirect(SkBuffContext ctx, uint key, RedirectFlags flags = 0) => throw KernelOnly.Exception();
 }
 
 /// <summary>A hash map of sockets (<c>BPF_MAP_TYPE_SOCKHASH</c>): <see cref="SockMap"/> with keys of any type.</summary>
@@ -185,6 +192,10 @@ public sealed class SockHash<TKey> where TKey : unmanaged
 
     /// <summary>Takes the socket at <paramref name="key"/> out of the map.</summary>
     public void Delete(in TKey key) => throw KernelOnly.Exception();
+
+    /// <summary>See <see cref="SockMap.Redirect"/> (<c>bpf_sk_redirect_hash</c>).</summary>
+    [HelperStub("sk_redirect_hash", "1,0,2,3")]
+    public SkAction Redirect(SkBuffContext ctx, in TKey key, RedirectFlags flags = 0) => throw KernelOnly.Exception();
 }
 
 /// <summary>

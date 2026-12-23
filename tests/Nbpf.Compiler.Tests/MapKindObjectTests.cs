@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Nbpf.Btf;
 using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.Backend;
@@ -104,6 +105,28 @@ public class MapKindObjectTests
         var legacy = Maps(Newer("LegacyCgroupStorage", new CompilerOptions { CheckHelpers = false }));
         Assert.Equal((19u, 0u, 16u, 8u, 0u), Shape(legacy["shared"]));
         Assert.Equal((21u, 0u, 16u, 8u, 0u), Shape(legacy["perCpu"]));
+    }
+
+    [Fact]
+    public void The_socket_maps_verdicts_call_their_helpers()
+    {
+        // Only sk_skb programs may call them, so this tc object is compiled with the helper check off.
+        var bytes = Newer("SocketVerdicts", new CompilerOptions { CheckHelpers = false });
+        var code = ElfReader.Read(bytes).Sections.Single(s => s.Name == "tc").Data;
+
+        var called = Enumerable.Range(0, code.Length / 8).Where(i => code[i * 8] == 0x85).Select(i => BinaryPrimitives.ReadInt32LittleEndian(code.AsSpan(i * 8 + 4))).ToList();
+        Assert.Contains(52, called); // bpf_sk_redirect_map
+        Assert.Contains(72, called); // bpf_sk_redirect_hash
+    }
+
+    [Fact]
+    public void The_arena_kfuncs_take_an_arena_and_no_other_map()
+    {
+        // The C# type is what refuses another map: the verifier lets one through, and the kernel then gives no page.
+        var kfuncs = typeof(Nbpf.Kernel.Kfuncs).GetMethods().Where(m => m.Name.StartsWith("BpfArena", StringComparison.Ordinal)).ToList();
+
+        Assert.NotEmpty(kfuncs);
+        Assert.All(kfuncs, m => Assert.Equal(typeof(Nbpf.Kernel.Arena), m.GetParameters()[0].ParameterType));
     }
 
     [Fact]

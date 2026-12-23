@@ -6,11 +6,10 @@
 namespace Nbpf.Kernel;
 
 /// <summary>
-/// The kernel functions programs may call (kfuncs), 170 of the 272 the pinned kernel tags (23 more are written by hand). The loader resolves each by name in the running kernel's BTF, and says
+/// The kernel functions programs may call (kfuncs), 173 of the 272 the pinned kernel tags (23 more are written by hand). The loader resolves each by name in the running kernel's BTF, and says
 /// which the kernel lacks. Not here, for want of what they need:
 /// a struct_ops program (#43): 63.
 /// a struct_ops program: TCP congestion control (#43): 11.
-/// arena maps and address spaces (#47): 3.
 /// kprobe session programs (#76): 2.
 /// </summary>
 public static partial class Kfuncs
@@ -26,6 +25,18 @@ public static partial class Kfuncs
     /// <summary>The kernel function <c>__scx_bpf_select_cpu_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("__scx_bpf_select_cpu_and", "0,1,2")]
     public static int ScxBpfSelectCpuAnd(KPtr<Vmlinux.TaskStruct> p, KPtr<Vmlinux.Cpumask> cpusAllowed, KPtr<Vmlinux.ScxBpfSelectCpuAndArgs> args) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_arena_alloc_pages</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.</summary>
+    [KfuncStub("bpf_arena_alloc_pages", "0,1,2,3,4")]
+    public static ulong BpfArenaAllocPages(Arena arena, ulong addr, uint pageCnt, int nodeId, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_arena_free_pages</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.</summary>
+    [KfuncStub("bpf_arena_free_pages", "0,1,2")]
+    public static void BpfArenaFreePages(Arena arena, ulong ptr, uint pageCnt) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_arena_reserve_pages</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.</summary>
+    [KfuncStub("bpf_arena_reserve_pages", "0,1,2")]
+    public static int BpfArenaReservePages(Arena arena, ulong ptr, uint pageCnt) => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cgroup_acquire</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cgroup_acquire", "0")]

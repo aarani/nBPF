@@ -13,10 +13,10 @@ namespace Nbpf.Compiler.Tests;
 /// </summary>
 public class KernelObjectBtfTests
 {
-    /// <summary>The fixtures that use what a kernel newer than the compiled programs' floor brought: a map type, for one.</summary>
+    /// <summary>The fixtures that use what a kernel newer than the compiled programs' floor brought: a map type or a kfunc.</summary>
     private static readonly Dictionary<string, Version> Since = new()
     {
-        ["BloomMaps"] = new(5, 16), ["ArenaMaps"] = new(6, 9), ["PinnedArena"] = new(6, 9),
+        ["BloomMaps"] = new(5, 16), ["ArenaMaps"] = new(6, 9), ["PinnedArena"] = new(6, 9), ["ArenaPages"] = new(6, 9), ["ArenaReserve"] = new(6, 16),
     };
 
     public static TheoryData<string> Fixtures()
