@@ -18,7 +18,8 @@ public interface IKernelFeatures
 
     /// <summary>Whether programs of <paramref name="programType"/> may call helper
     /// <paramref name="helperId"/>. Helpers are offered per program type, so a helper
-    /// can exist in the kernel and still be unavailable to a given type.</summary>
+    /// can exist in the kernel and still be unavailable to a given type. For a type whose hooks may not call the same helpers
+    /// (cgroup_sock_addr, cgroup_sockopt), true if a program for one of its hooks may.</summary>
     bool HasHelper(BpfProgType programType, int helperId);
 
     /// <summary>Whether the kernel takes BTF that uses <paramref name="feature"/>; the loader rewrites what it does not.

@@ -36,7 +36,7 @@ internal static class HelperChecker
                 if (info is null)
                     continue; // the selector reports a name that is not in the table
 
-                var decision = HelperAvailability.Decide(info, kind, floor, probed);
+                var decision = HelperAvailability.Decide(info, kind, floor, probed, program.Program.Section);
                 if (decision.Verdict == HelperVerdict.Allowed)
                     continue;
 

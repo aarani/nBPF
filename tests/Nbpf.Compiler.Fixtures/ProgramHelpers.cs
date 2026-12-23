@@ -106,6 +106,51 @@ public static partial class CgroupHelpers
     }
 }
 
+/// <summary>Socket options set and read back by a sockops program and by a cgroup/setsockopt one, whose helpers take the context's socket.</summary>
+[BpfObject]
+public static partial class SocketOptionHelpers
+{
+    [MaxEntries(6)] static ArrayMap<uint, long> seen;
+
+    private static void Set(uint slot, long value)
+    {
+        var entry = seen.Lookup(slot);
+        if (!entry.IsNull)
+            entry.Value = value;
+    }
+
+    /// <summary>Gives each connection its cgroup makes priority 4, and reads it back.</summary>
+    [SockOps]
+    public static int Prioritize(SockOpsContext ctx)
+    {
+        if ((SockOpsOp)ctx.Op != SockOpsOp.ActiveEstablishedCb)
+            return 1;
+        int priority = 4;
+        Set(0, Bpf.Setsockopt(ctx, SockOptLevel.Socket, SocketOption.Priority, in priority));
+        int read = 0;
+        Set(1, Bpf.Getsockopt(ctx, SockOptLevel.Socket, SocketOption.Priority, ref read));
+        Set(2, read);
+        return 1;
+    }
+
+    /// <summary>When a process turns keepalive on, gives that socket priority 6 as well, and reads it back.</summary>
+    [CgroupSockopt(CgroupSockoptHook.Set)]
+    public static int OnKeepalive(SockoptContext ctx)
+    {
+        if (ctx.Level != SockOptLevel.Socket || ctx.Optname != SocketOption.Keepalive)
+            return 1;
+        var socket = ctx.Sk;
+        if (socket.IsNull)
+            return 1;
+        int priority = 6;
+        Set(3, Bpf.Setsockopt(socket, SockOptLevel.Socket, SocketOption.Priority, in priority));
+        int read = 0;
+        Set(4, Bpf.Getsockopt(socket, SockOptLevel.Socket, SocketOption.Priority, ref read));
+        Set(5, read);
+        return 1;
+    }
+}
+
 /// <summary>A sockops program that writes a TCP option into what its connections send and reads it from what they receive.</summary>
 [BpfObject]
 public static partial class SockOpsHelpers

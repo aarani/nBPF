@@ -44,6 +44,41 @@ public class KernelProgramHelperTests
         Assert.Equal(5, Seen(obj, 3));
     }
 
+    [KernelFact(ProgType = BpfProgType.SockOps, MinKernel = "5.15", Cgroup2 = true)]
+    public void A_sockops_program_sets_and_reads_its_connections_options()
+    {
+        using var obj = Load("SocketOptionHelpers");
+        using var cgroup = TestCgroup.Create();
+        using var prioritize = obj.Programs["Prioritize"].AttachCgroup(cgroup.Path);
+        using var listener = Listener();
+        using var client = cgroup.Inside(Tcp);
+        client.Connect(listener.LocalEndPoint!);
+
+        Assert.Equal([0L, 0L, 4L], new[] { Seen(obj, 0), Seen(obj, 1), Seen(obj, 2) });
+        Assert.Equal(4, Priority(client));
+    }
+
+    [KernelFact(ProgType = BpfProgType.CgroupSockopt, MinKernel = "5.15", Cgroup2 = true)] // the helpers came to cgroup/setsockopt in 5.15
+    public void A_setsockopt_program_sets_and_reads_options_of_the_callers_socket()
+    {
+        using var obj = Load("SocketOptionHelpers");
+        using var cgroup = TestCgroup.Create();
+        using var keepalive = obj.Programs["OnKeepalive"].AttachCgroup(cgroup.Path);
+        using var socket = cgroup.Inside(Tcp);
+        socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+
+        Assert.Equal([0L, 0L, 6L], new[] { Seen(obj, 3), Seen(obj, 4), Seen(obj, 5) });
+        Assert.Equal(6, Priority(socket));
+    }
+
+    /// <summary>SO_PRIORITY of a socket, as getsockopt gives it.</summary>
+    private static int Priority(Socket socket)
+    {
+        var value = new byte[sizeof(int)];
+        Assert.Equal(sizeof(int), socket.GetRawSocketOption(Nbpf.Kernel.SockOptLevel.Socket, Nbpf.Kernel.SocketOption.Priority, value));
+        return BinaryPrimitives.ReadInt32LittleEndian(value);
+    }
+
     [KernelFact(ProgType = BpfProgType.CgroupSysctl, MinKernel = "5.15")]
     public void A_sysctl_program_reads_the_name_and_value_and_replaces_what_is_written()
     {

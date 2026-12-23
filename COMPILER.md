@@ -702,7 +702,10 @@ the real shape of the verifier problems is known.
 - **Which program types may call a helper is not in any header.** It is kernel code (`*_func_proto`), so it is
   measured: `eng/gen-helper-probes.sh` loads a program that only calls each helper as each program type, through
   the loader's own `KernelFeatures.HasHelper`, and records the ids that load into `eng/helper-probes/<release>.txt`.
-  The generator folds those into `HelperPrograms.g.cs`. Recorded: **5.15.227, 6.8.12 and 6.18.64**, as a process with
+  The generator folds those into `HelperPrograms.g.cs`. Where the hooks of a type may call different helpers (`cgroup_sockopt`: only
+  setsockopt may set options; `cgroup_sock_addr`: only connect may bind), the type's line is one hook (getsockopt, connect4) and every
+  other hook has a line of its own (`CgroupSockopt/setsockopt`). A hook no recording has a line for is not measured, and the compiler
+  refuses nothing on it: what another hook may call says nothing of it. Recorded: **5.15.227, 6.8.12 and 6.18.64**, as a process with
   every capability (an unprivileged one is refused more). They differ in ways that matter: XDP may call
   `bpf_get_current_pid_tgid` on 6.18 but not on 6.8, `bpf_ktime_get_coarse_ns` is refused to tracepoint and kprobe
   programs on both, `bpf_redirect_peer` to XDP on both. Tracing programs (fentry, fexit) cannot be probed, since
