@@ -54,6 +54,11 @@ async Task Sample(string name, Func<IPage, Task> checks)
     {
         await page.GotoAsync(string.Format(url, name));
         await page.WaitForSelectorAsync(".monaco-workbench");
+        // A browser that has not been here is first told what the page is; the service loads behind the dialog.
+        var about = page.Locator(".monaco-dialog-box");
+        await about.GetByText("the usual C# compiler (Roslyn)").WaitForAsync();
+        await about.GetByRole(AriaRole.Button, new() { Name = "OK" }).ClickAsync();
+        await about.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
         await page.GetByText("nBPF ready").First.WaitForAsync();
         Console.WriteLine($"{name}: ready after {clock.ElapsedMilliseconds} ms");
         await checks(page);
