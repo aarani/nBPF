@@ -385,9 +385,10 @@ XDP attach details, as built:
   `EINVAL`, which is how 5.4–5.8 answer an XDP link. The interface index is checked
   first, so that `EINVAL` can't mean a bad index. Callers can force either mechanism.
 - **Not replacing other programs.** Netlink attaches with `XDP_FLAGS_UPDATE_IF_NOEXIST`,
-  so neither mechanism replaces a program it didn't attach. A netlink detach does not
-  check whose program it removes, on any kernel: it sends no `IFLA_XDP_EXPECTED_FD`, which
-  only arrived in 5.7, so a program someone else attached in the meantime is removed too.
+  so neither mechanism replaces a program it didn't attach. A netlink detach names its own
+  program (`XDP_FLAGS_REPLACE` with `IFLA_XDP_EXPECTED_FD`, 5.7+), so it leaves another's
+  alone. 5.4–5.6 reject the flag, and there nBPF compares program ids and then detaches,
+  which leaves a small window between the check and the detach.
 - **Lifetime.** A link attachment is finalized like any other handle, so one that
   becomes unreachable detaches. A netlink attachment detaches only on `Dispose`.
 

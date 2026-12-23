@@ -37,7 +37,8 @@ public enum XdpAttachMechanism
 }
 
 /// <summary>
-/// An XDP program attached to a network interface. <see cref="Dispose"/> detaches it.
+/// An XDP program attached to a network interface. <see cref="Dispose"/> detaches it,
+/// and leaves alone a program that has since taken its place.
 /// </summary>
 /// <remarks>
 /// Keep a reference for as long as the program should stay attached. A
@@ -48,10 +49,14 @@ public enum XdpAttachMechanism
 /// </remarks>
 public sealed class XdpAttachment : IDisposable
 {
-    private const uint XDP_FLAGS_UPDATE_IF_NOEXIST = 1;
+    private const uint XDP_FLAGS_UPDATE_IF_NOEXIST = 1, XDP_FLAGS_REPLACE = 16;
     private const int EPERM = 1, EBUSY = 16, EEXIST = 17, ENODEV = 19, EINVAL = 22, EOPNOTSUPP = 95;
 
     private readonly BpfLinkHandle? _link;
+
+    // For netlink only: detaching names the program, so its handle is kept open by a
+    // reference, and disposing the BpfProgram first doesn't strand the attachment.
+    private readonly BpfProgHandle? _program;
     private bool _detached;
 
     /// <summary>The interface's index (if_nametoindex).</summary>
@@ -73,13 +78,14 @@ public sealed class XdpAttachment : IDisposable
 
     private XdpAttachment(
         int interfaceIndex, string interfaceName, XdpAttachMode mode,
-        XdpAttachMechanism mechanism, BpfLinkHandle? link)
+        XdpAttachMechanism mechanism, BpfLinkHandle? link, BpfProgHandle? program)
     {
         InterfaceIndex = interfaceIndex;
         InterfaceName = interfaceName;
         Mode = mode;
         Mechanism = mechanism;
         _link = link;
+        _program = program;
     }
 
     internal static XdpAttachment Attach(
@@ -108,7 +114,7 @@ public sealed class XdpAttachment : IDisposable
             {
                 var link = new BpfLinkHandle();
                 link.SetFd(result);
-                return new XdpAttachment(interfaceIndex, name, mode, XdpAttachMechanism.Link, link);
+                return new XdpAttachment(interfaceIndex, name, mode, XdpAttachMechanism.Link, link, program: null);
             }
 
             int errno = -result;
@@ -123,18 +129,29 @@ public sealed class XdpAttachment : IDisposable
                           "links (5.9+); the netlink fallback was tried next. ";
         }
 
-        // UPDATE_IF_NOEXIST: refuse to replace a program someone else attached, as a
-        // link would. Detach (below) must not carry it.
-        var ack = RtNetlink.SetXdp(interfaceIndex, program.Handle.Fd, (uint)mode | XDP_FLAGS_UPDATE_IF_NOEXIST);
-        if (ack.Errno != 0)
-            throw AttachError("RTM_SETLINK (IFLA_XDP)", ack.Errno, ack.Message, name, mode, linkFailure);
+        bool added = false;
+        program.Handle.DangerousAddRef(ref added);
+        try
+        {
+            // UPDATE_IF_NOEXIST: refuse to replace a program someone else attached, as a
+            // link would. Detach (below) must not carry it.
+            var ack = RtNetlink.SetXdp(interfaceIndex, program.Handle.Fd, (uint)mode | XDP_FLAGS_UPDATE_IF_NOEXIST);
+            if (ack.Errno != 0)
+                throw AttachError("RTM_SETLINK (IFLA_XDP)", ack.Errno, ack.Message, name, mode, linkFailure);
+        }
+        catch
+        {
+            program.Handle.DangerousRelease();
+            throw;
+        }
 
-        return new XdpAttachment(interfaceIndex, name, mode, XdpAttachMechanism.Netlink, link: null);
+        return new XdpAttachment(
+            interfaceIndex, name, mode, XdpAttachMechanism.Netlink, link: null, program.Handle);
     }
 
     /// <summary>Detaches the program. A link is closed; a netlink attachment is
-    /// removed with another RTM_SETLINK. Detaching from an interface that has since
-    /// disappeared is not an error.</summary>
+    /// removed with another RTM_SETLINK, only if the interface still runs this program.
+    /// It is not an error if it no longer does, or if the interface has disappeared.</summary>
     public void Dispose()
     {
         if (_detached)
@@ -147,13 +164,54 @@ public sealed class XdpAttachment : IDisposable
             return;
         }
 
-        var ack = RtNetlink.SetXdp(InterfaceIndex, RtNetlink.DetachFd, (uint)Mode);
+        try
+        {
+            DetachNetlink();
+        }
+        finally
+        {
+            _program!.DangerousRelease();
+        }
+    }
+
+    private void DetachNetlink()
+    {
+        // XDP_FLAGS_REPLACE (5.7+): the kernel detaches only if the program there is this one.
+        var ack = RtNetlink.SetXdp(
+            InterfaceIndex, RtNetlink.DetachFd, (uint)Mode | XDP_FLAGS_REPLACE, expectedFd: _program!.Fd);
+        if (ack.Errno == EINVAL)
+        {
+            // 5.4–5.6 reject the unknown flag. Compare program ids, then detach.
+            if (!IsStillAttached())
+                return;
+            ack = RtNetlink.SetXdp(InterfaceIndex, RtNetlink.DetachFd, (uint)Mode);
+        }
+        // EEXIST: another program, or none, is there. EBUSY: a link has taken the place.
+        else if (ack.Errno is EEXIST or EBUSY && !IsStillAttached())
+        {
+            return;
+        }
+
         if (ack.Errno != 0 && ack.Errno != ENODEV)
             throw new BpfException(
                 $"Detaching the XDP program from {InterfaceName} failed with errno {ack.Errno}" +
                 (ack.Message is null ? "." : $": {ack.Message}.") +
                 " It is still attached; netlink attachments outlive the process.",
                 ack.Errno);
+    }
+
+    private bool IsStillAttached()
+    {
+        if (RtNetlink.GetXdpProgramIds(InterfaceIndex) is not { } ids)
+            return false;
+        uint id = BpfSyscall.GetProgramId(_program!);
+        return Mode switch
+        {
+            XdpAttachMode.Generic => ids.Generic == id,
+            XdpAttachMode.Native => ids.Driver == id,
+            XdpAttachMode.Offload => ids.Offload == id,
+            _ => ids.Driver == id || ids.Generic == id,
+        };
     }
 
     private static BpfException AttachError(

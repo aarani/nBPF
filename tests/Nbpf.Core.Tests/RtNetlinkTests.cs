@@ -47,6 +47,32 @@ public class RtNetlinkTests
     }
 
     [Fact]
+    public void Expected_fd_follows_the_flags()
+    {
+        // XDP_FLAGS_SKB_MODE | XDP_FLAGS_REPLACE, expecting program fd 5.
+        var message = RtNetlink.EncodeSetXdp(
+            Sequence, ifindex: 3, progFd: RtNetlink.DetachFd, xdpFlags: 2 | 16, expectedFd: 5);
+
+        Assert.Equal(60, message.Length);
+        Assert.Equal(60u, BinaryPrimitives.ReadUInt32LittleEndian(message));
+        Assert.Equal(28, BinaryPrimitives.ReadUInt16LittleEndian(message.AsSpan(32))); // IFLA_XDP
+        Assert.Equal<byte>([0x08, 0x00, 0x08, 0x00, 0x05, 0x00, 0x00, 0x00], message[52..]);
+    }
+
+    [Fact]
+    public void Program_ids_are_read_from_a_link_message()
+    {
+        var link = new NetlinkMessageBuilder(RtNetlink.RTM_NEWLINK, 0, Sequence);
+        link.Reserve(RtNetlink.IfInfoMsgLength);
+        link.AddString(TestVethPair.IFLA_IFNAME, "lo");
+        int xdp = link.BeginNested(RtNetlink.IFLA_XDP);
+        link.AddUInt32(RtNetlink.IFLA_XDP_SKB_PROG_ID, 42);
+        link.EndNested(xdp);
+
+        Assert.Equal(new RtNetlink.XdpProgramIds(0, 42, 0), RtNetlink.ParseXdpProgramIds(link.Build()));
+    }
+
+    [Fact]
     public void Success_ack_has_no_errno_and_no_message()
     {
         var ack = RtNetlink.ParseAck(Ack(error: 0, RtNetlink.NLM_F_CAPPED), Sequence);
