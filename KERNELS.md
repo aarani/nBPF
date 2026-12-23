@@ -1,0 +1,16 @@
+# Supported kernels
+
+Supported means tested: the kernel series the **Live kernels** workflow
+([.github/workflows/live-kernels.yml](.github/workflows/live-kernels.yml)) boots in QEMU on every pull request, on x86_64.
+
+| Series | The loader | Programs compiled from C# |
+|---|---|---|
+| 5.4, 5.10 | supported | not supported (the compiler's floor is 5.15) |
+| 5.15, 6.1, 6.6, 6.12, 6.18, 7.0 | supported | supported |
+
+- Any other kernel from 5.4 on (a series in between, a newer one, a distribution's patched kernel) and any other
+  architecture is best effort: expected to work, and not tested by CI.
+- A series stays supported after kernel.org ends it, as it has 5.4, 5.10 and 5.15, for as long as CI can still build
+  and boot it: distributions go on shipping these kernels.
+- Dropping a series or raising a floor is a decision, and the release notes of the release before say so.
+- A series is added when CI boots it.
