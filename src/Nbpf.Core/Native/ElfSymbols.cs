@@ -8,17 +8,28 @@ namespace Nbpf.Core.Native;
 /// Finds a function in an ELF binary (an executable or shared library such as libc) and
 /// turns it into the file offset a uprobe is placed at, as libbpf does:
 /// <c>st_value − sh_addr + sh_offset</c> of the section the symbol is in. Only the
-/// section headers, the symbol table and its string table are read, so large binaries
-/// cost little. Nbpf.Elf isn't used: it reads BPF objects only, by design.
+/// section headers, the symbol tables, their string tables and the symbol version sections
+/// are read, so large binaries cost little. Nbpf.Elf isn't used: it reads BPF objects only,
+/// by design.
 /// </summary>
 internal static class ElfSymbols
 {
     private const int SectionHeaderSize = 64, SymbolSize = 24;
-    private const uint SHT_SYMTAB = 2, SHT_DYNSYM = 11;
+    private const uint SHT_SYMTAB = 2, SHT_DYNSYM = 11, SHT_GNU_VERDEF = 0x6FFFFFFD, SHT_GNU_VERSYM = 0x6FFFFFFF;
     private const byte STT_FUNC = 2, STT_GNU_IFUNC = 10;
+    private const byte STB_LOCAL = 0, STB_WEAK = 2;
+    private const ushort VERSYM_HIDDEN = 0x8000, VER_FLG_BASE = 1;
     private const ushort SHN_UNDEF = 0, SHN_LORESERVE = 0xFF00;
 
-    /// <summary>The file offset of function <paramref name="function"/> in <paramref name="path"/>.</summary>
+    /// <summary>A defined function symbol whose name matched.</summary>
+    private readonly record struct Candidate(string Name, byte Binding, ulong Offset, int Rank, bool IsIfunc);
+
+    /// <summary>
+    /// The file offset of function <paramref name="function"/> in <paramref name="path"/>. A bare
+    /// name means what the linker would bind a new caller to: the default version before the
+    /// compat ones, then a global symbol before a weak one before a local one. <c>name@VERSION</c>
+    /// or <c>name@@VERSION</c> selects that version.
+    /// </summary>
     internal static ulong FileOffsetOf(string path, string function)
     {
         using var file = OpenRead(path);
@@ -40,10 +51,10 @@ internal static class ElfSymbols
         var sections = new byte[sectionCount * SectionHeaderSize];
         ReadExactly(file, sections, sectionTable, path);
 
-        // The full symbol table (locals included) when the binary isn't stripped; the
-        // dynamic one, which a stripped shared library like libc still has, otherwise.
+        // The dynamic table first, as in libbpf: it says what other binaries bind to. The full
+        // one (locals included), which stripping removes, for everything that isn't exported.
         bool sawSymbols = false;
-        foreach (uint wanted in new[] { SHT_SYMTAB, SHT_DYNSYM })
+        foreach (uint wanted in new[] { SHT_DYNSYM, SHT_SYMTAB })
         {
             for (int i = 0; i < sectionCount; i++)
             {
@@ -55,7 +66,8 @@ internal static class ElfSymbols
                 uint link = BinaryPrimitives.ReadUInt32LittleEndian(sh[40..]);
                 if (link >= sectionCount)
                     throw new InvalidDataException($"'{path}': symbol table {i} links to no string table.");
-                if (FindFunction(file, path, sections, sh, Section(sections, (int)link), function) is { } offset)
+                var versions = wanted == SHT_DYNSYM ? ReadVersions(file, path, sections, i) : default;
+                if (FindFunction(file, path, sections, sh, Section(sections, (int)link), versions, function) is { } offset)
                     return offset;
             }
         }
@@ -68,14 +80,18 @@ internal static class ElfSymbols
 
     private static ulong? FindFunction(
         SafeFileHandle file, string path, byte[] sections, ReadOnlySpan<byte> symtab, ReadOnlySpan<byte> strtab,
-        string function)
+        (byte[]? Versym, Dictionary<int, string>? Names) versions, string function)
     {
         var symbols = new byte[(long)BinaryPrimitives.ReadUInt64LittleEndian(symtab[32..])];
         ReadExactly(file, symbols, (long)BinaryPrimitives.ReadUInt64LittleEndian(symtab[24..]), path);
         var names = new byte[(long)BinaryPrimitives.ReadUInt64LittleEndian(strtab[32..])];
         ReadExactly(file, names, (long)BinaryPrimitives.ReadUInt64LittleEndian(strtab[24..]), path);
+        if (versions.Versym is { } versym && versym.Length / 2 < symbols.Length / SymbolSize)
+            throw new InvalidDataException($"'{path}': the symbol version table is shorter than the symbol table.");
 
-        byte[] wanted = Encoding.UTF8.GetBytes(function);
+        var (name, version) = SplitVersion(function);
+        byte[] wanted = Encoding.UTF8.GetBytes(name);
+        var candidates = new List<Candidate>();
         for (int o = 0; o + SymbolSize <= symbols.Length; o += SymbolSize)
         {
             var sym = symbols.AsSpan(o, SymbolSize);
@@ -88,23 +104,131 @@ internal static class ElfSymbols
             ulong value = BinaryPrimitives.ReadUInt64LittleEndian(sym[8..]);
             if (sectionIndex == SHN_UNDEF || sectionIndex >= SHN_LORESERVE)
                 continue; // an import (or an absolute/common symbol), not code in this file
-            if (type == STT_GNU_IFUNC)
-                throw new NotSupportedException(
-                    $"'{function}' in '{path}' is an IFUNC: the symbol is the resolver that picks an " +
-                    "implementation at load time, not the code that runs. Probe the implementation instead.");
-            if (type != STT_FUNC)
+            if (type != STT_FUNC && type != STT_GNU_IFUNC)
+                continue;
+
+            // .symtab spells a version in the name; .dynsym keeps it in the version sections.
+            var rest = names.AsSpan((int)nameOffset);
+            string symbolName = Encoding.UTF8.GetString(rest[..rest.IndexOf((byte)0)]);
+            string? symbolVersion = SplitVersion(symbolName).Version;
+            bool hidden = symbolVersion is not null && !symbolName.Contains("@@", StringComparison.Ordinal);
+            if (versions.Versym is { } table)
+            {
+                ushort entry = BinaryPrimitives.ReadUInt16LittleEndian(table.AsSpan(o / SymbolSize * 2));
+                hidden = (entry & VERSYM_HIDDEN) != 0;
+                if (versions.Names!.TryGetValue(entry & ~VERSYM_HIDDEN, out symbolVersion))
+                    symbolName += (hidden ? "@" : "@@") + symbolVersion;
+            }
+            if (version is not null && version != symbolVersion)
                 continue;
 
             var section = Section(sections, sectionIndex);
             ulong address = BinaryPrimitives.ReadUInt64LittleEndian(section[16..]);
             ulong offset = BinaryPrimitives.ReadUInt64LittleEndian(section[24..]);
-            return value - address + offset;
+            byte binding = (byte)(sym[4] >> 4);
+            int rank = (hidden ? 0 : 3) + binding switch { STB_LOCAL => 0, STB_WEAK => 1, _ => 2 };
+            candidates.Add(new(symbolName, binding, value - address + offset, rank, type == STT_GNU_IFUNC));
         }
-        return null;
+        if (candidates.Count == 0)
+            return null;
+
+        int bestRank = candidates.Max(c => c.Rank);
+        var best = candidates.Where(c => c.Rank == bestRank).ToList();
+        if (best.Any(c => c.IsIfunc))
+            throw new NotSupportedException(
+                $"'{function}' in '{path}' is an IFUNC: the symbol is the resolver that picks an " +
+                "implementation at load time, not the code that runs. Probe the implementation instead.");
+        if (best.Any(c => c.Offset != best[0].Offset))
+            throw new ArgumentException(
+                $"'{function}' is ambiguous in '{path}': " +
+                string.Join(", ", best.Select(c =>
+                    $"{c.Name} ({(c.Binding == STB_LOCAL ? "local" : c.Binding == STB_WEAK ? "weak" : "global")}, " +
+                    $"file offset 0x{c.Offset:x})")) +
+                ". Name a version as function@VERSION if they differ in one, or probe by file offset.",
+                nameof(function));
+        return best[0].Offset;
     }
 
+    /// <summary>The .gnu.version entries of symbol table <paramref name="symtab"/> and the names
+    /// .gnu.version_d gives their indexes; no entries when the file doesn't version it.</summary>
+    private static (byte[]? Versym, Dictionary<int, string>? Names) ReadVersions(
+        SafeFileHandle file, string path, byte[] sections, int symtab)
+    {
+        byte[]? versym = null;
+        var names = new Dictionary<int, string>();
+        int count = sections.Length / SectionHeaderSize;
+        for (int i = 0; i < count; i++)
+        {
+            var sh = Section(sections, i);
+            uint type = BinaryPrimitives.ReadUInt32LittleEndian(sh[4..]);
+            uint link = BinaryPrimitives.ReadUInt32LittleEndian(sh[40..]);
+            if (type == SHT_GNU_VERSYM && link == symtab)
+            {
+                versym = ReadSection(file, path, sh);
+            }
+            else if (type == SHT_GNU_VERDEF)
+            {
+                if (link >= count)
+                    throw new InvalidDataException($"'{path}': the version definitions link to no string table.");
+                ReadVersionNames(path, ReadSection(file, path, sh), ReadSection(file, path, Section(sections, (int)link)), names);
+            }
+        }
+        return (versym, names);
+    }
+
+    private static void ReadVersionNames(string path, byte[] verdef, byte[] strings, Dictionary<int, string> names)
+    {
+        // Elf64_Verdef (20 bytes) chained by vd_next, each with its name in an Elf64_Verdaux (8 bytes).
+        for (long at = 0; ;)
+        {
+            if (at + 20 > verdef.Length)
+                throw new InvalidDataException($"'{path}': the version definitions are truncated.");
+            var entry = verdef.AsSpan((int)at);
+            long aux = at + BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]);
+            if (aux + 8 > verdef.Length)
+                throw new InvalidDataException($"'{path}': the version definitions are truncated.");
+            uint nameOffset = BinaryPrimitives.ReadUInt32LittleEndian(verdef.AsSpan((int)aux));
+            int length = nameOffset < strings.Length ? strings.AsSpan((int)nameOffset).IndexOf((byte)0) : -1;
+            if (length < 0)
+                throw new InvalidDataException($"'{path}': a version name lies outside its string table.");
+
+            // The base definition names the file itself, which no symbol is versioned as.
+            if ((BinaryPrimitives.ReadUInt16LittleEndian(entry[2..]) & VER_FLG_BASE) == 0)
+                names[BinaryPrimitives.ReadUInt16LittleEndian(entry[4..])] = Encoding.UTF8.GetString(strings, (int)nameOffset, length);
+
+            uint next = BinaryPrimitives.ReadUInt32LittleEndian(entry[16..]);
+            if (next == 0)
+                return;
+            at += next;
+        }
+    }
+
+    private static byte[] ReadSection(SafeFileHandle file, string path, ReadOnlySpan<byte> sh)
+    {
+        ulong offset = BinaryPrimitives.ReadUInt64LittleEndian(sh[24..]);
+        ulong size = BinaryPrimitives.ReadUInt64LittleEndian(sh[32..]);
+        ulong fileLength = (ulong)RandomAccess.GetLength(file);
+        if (size > fileLength || offset > fileLength - size || size > (ulong)Array.MaxLength)
+            throw new InvalidDataException($"'{path}' is truncated: it ends inside its symbol version sections.");
+        var data = new byte[(int)size];
+        ReadExactly(file, data, (long)offset, path);
+        return data;
+    }
+
+    private static (string Name, string? Version) SplitVersion(string symbol)
+    {
+        int at = symbol.IndexOf('@');
+        if (at < 0)
+            return (symbol, null);
+        int start = at + 1 < symbol.Length && symbol[at + 1] == '@' ? at + 2 : at + 1;
+        return (symbol[..at], symbol[start..]);
+    }
+
+    /// <summary>Whether the string at the start of <paramref name="names"/> is <paramref name="wanted"/>,
+    /// with or without a version suffix.</summary>
     private static bool NameIs(ReadOnlySpan<byte> names, ReadOnlySpan<byte> wanted)
-        => names.StartsWith(wanted) && names.Length > wanted.Length && names[wanted.Length] == 0;
+        => names.StartsWith(wanted) && names.Length > wanted.Length && names[wanted.Length] is 0 or (byte)'@'
+            && names[wanted.Length..].Contains((byte)0);
 
     private static ReadOnlySpan<byte> Section(byte[] sections, int index)
         => sections.AsSpan(index * SectionHeaderSize, SectionHeaderSize);

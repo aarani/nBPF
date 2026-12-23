@@ -425,15 +425,19 @@ Uprobes:
   unless `processId` limits it to one.
 - **Under the hood:** it's the kprobe route with the uprobe perf PMU (4.17+):
   the binary's path and a file offset instead of a function name. The function
-  is found by nBPF's own small ELF symbol resolver. It reads `.symtab`, or
-  `.dynsym` in stripped libraries like libc, and computes
-  `st_value − sh_addr + sh_offset`, as libbpf does. It reads only the headers
-  and symbol tables, not the whole file. IFUNCs are refused with an
-  explanation, since the symbol is the resolver, not the code that runs.
+  is found by nBPF's own small ELF symbol resolver. It reads `.dynsym`, then
+  `.symtab` for what isn't exported, and computes
+  `st_value − sh_addr + sh_offset`, as libbpf does. A bare name picks the
+  default symbol version over compat ones, then global over weak over local,
+  and is refused if that leaves two addresses; `function@VERSION` selects a
+  version. It reads only the headers, symbol and version tables, not the whole
+  file. IFUNCs are refused with an explanation, since the symbol is the
+  resolver, not the code that runs.
 - **Lifetime:** the probe disappears with the process, like a kprobe.
 - **Tests:**
   - `ElfSymbolsTests` checks the resolver against the checked-in BPF fixture,
-    cross-checked with Nbpf.Elf's own reading of it.
+    cross-checked with Nbpf.Elf's own reading of it, and the choice between
+    symbols of one name against hand-built files.
   - `UprobeAttachTests` probes `getpgid` in the libc the test process has
     mapped, and calls it with yet another magic pid. The entry count is exact,
     and the uretprobe sees `-1`, through `Auto` and the forced ioctl.
