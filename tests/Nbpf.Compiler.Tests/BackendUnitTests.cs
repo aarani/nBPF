@@ -154,7 +154,8 @@ public class BackendUnitTests
         var plain = Disassembler.Format(BackendCompiler.Compile(xdp, new DiagnosticBag())!);
 
         Assert.Contains("*(u64 *)(r10 - 0x8) = 0x0", text);
-        Assert.DoesNotContain(plain.Split('\n'), l => l.Contains("*(u64 *)(r10 -") && l.EndsWith("= 0x0", StringComparison.Ordinal));
+        var entry = plain.Split('\n').TakeWhile(l => !l.Contains("goto")); // a failed TryRead zeroes its slot further down
+        Assert.DoesNotContain(entry, l => l.Contains("*(u64 *)(r10 -") && l.EndsWith("= 0x0", StringComparison.Ordinal));
     }
 
     [Fact]

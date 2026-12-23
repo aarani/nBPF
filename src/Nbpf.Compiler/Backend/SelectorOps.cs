@@ -86,7 +86,7 @@ internal sealed partial class Selector
                 SelectStore(inst);
                 break;
             case Op.MemZero:
-                SelectMemZero(inst);
+                Zero(inst.Operands[0], (int)inst.Imm);
                 break;
             case Op.PacketOf:
                 var data = RegsOf(inst);
@@ -489,10 +489,10 @@ internal sealed partial class Selector
             StoreSized(baseReg, off, Reg(value), size, strict);
     }
 
-    private void SelectMemZero(IrInst inst)
+    private void Zero(IrInst destination, int size)
     {
-        var (baseReg, off) = Address(inst.Operands[0], 0);
-        var remaining = (int)inst.Imm;
+        var (baseReg, off) = Address(destination, 0);
+        var remaining = size;
         for (var at = 0; remaining > 0;)
         {
             var chunk = remaining >= 8 ? 8 : remaining >= 4 ? 4 : remaining >= 2 ? 2 : 1;
@@ -533,6 +533,9 @@ internal sealed partial class Selector
             successBlock = EdgeTarget(block, branch.Targets[0], OccurrenceOf(branch, 0));
             failBlock = EdgeTarget(block, branch.Targets[1], OccurrenceOf(branch, 1));
             _branchesDone.Add(branch);
+            // A failed TryRead leaves default(T) in its out value: the false target is reached through a block that zeroes it.
+            if (inst.Op == Op.PacketTryRead)
+                failBlock = ZeroingBlock(inst.Operands[2], size, failBlock);
         }
 
         void FailJump(byte opcode, int dst, int src = MFunction.NoReg, int imm = 0)
@@ -582,8 +585,23 @@ internal sealed partial class Selector
         MovImm(result, 1, true);
         JumpToLabel(Isa.Jmp(Isa.JA, Isa.K, false), done);
         Label(fail);
+        if (inst.Op == Op.PacketTryRead)
+            Zero(inst.Operands[2], size);
         MovImm(result, 0, true);
         Label(done);
+    }
+
+    /// <summary>A block that zeroes <paramref name="destination"/> and goes on to <paramref name="next"/>. It goes last, out of the way of the fall-throughs.</summary>
+    private MBlock ZeroingBlock(IrInst destination, int size, MBlock next)
+    {
+        var block = new MBlock($"zero->{next.Name}");
+        _m.Blocks.Add(block);
+        var saved = _cur;
+        _cur = block;
+        Zero(destination, size);
+        JumpToBlock(Isa.Jmp(Isa.JA, Isa.K, false), next);
+        _cur = saved;
+        return block;
     }
 
     private void CopyFromPacket(int source, IrInst destination, int size)
