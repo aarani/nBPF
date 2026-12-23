@@ -528,7 +528,9 @@ Replacing an attached program:
 - A bpf_link uses `BPF_LINK_UPDATE` (5.7): cgroup, XDP and TCX links take it.
   An attachment that is no link replaces in its own way: cgroup with
   `BPF_F_REPLACE` (5.6; before it the new program is attached before the old
-  one is detached, so both run for a moment), XDP over netlink with
+  one is detached, so both run for a moment, and if the old one cannot be
+  detached the new one is taken off again and the update fails), XDP over
+  netlink with
   `XDP_FLAGS_REPLACE` naming the old program (5.7; before it a plain replace),
   and tc by replacing the `cls_bpf` filter.
 - Perf-event, tracing and probe attachments keep their program, and say so:

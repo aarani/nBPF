@@ -347,6 +347,9 @@ public sealed class CgroupAttachment : BpfAttachment
     /// Replaces the program at the hook with <paramref name="program"/>: in the link, or with BPF_F_REPLACE (Linux 5.6), in one step. Before 5.6
     /// an attachment that is no link has the new program attached before the old one is detached, so both run for a moment.
     /// </summary>
+    /// <exception cref="BpfException">
+    /// The kernel refused. The attachment is then as it was, the old program attached; where even that could not be restored the message says so.
+    /// </exception>
     public override void Update(BpfProgram program)
     {
         ArgumentNullException.ThrowIfNull(program);
@@ -367,7 +370,23 @@ public sealed class CgroupAttachment : BpfAttachment
         {
             result = BpfSyscall.TryProgAttach(_cgroup.Fd, program.Handle, kernelType, BPF_F_ALLOW_MULTI);
             if (result >= 0)
-                BpfSyscall.TryProgDetach(_cgroup.Fd, _program!, kernelType);
+            {
+                // The old program must go, or it would run at the hook for good with nothing left that detaches it. One the kernel no longer has
+                // there (ENOENT) is gone already.
+                int detached = BpfSyscall.TryProgDetach(_cgroup.Fd, _program!, kernelType);
+                if (detached < 0 && detached != -ENOENT)
+                {
+                    // Back to what was: the new program off again, and this attachment still the old one's.
+                    int undone = BpfSyscall.TryProgDetach(_cgroup.Fd, program.Handle, kernelType);
+                    throw new BpfException(
+                        $"Replacing the program on {target} failed: the new program was attached, but BPF_PROG_DETACH of the old one failed with " +
+                        $"errno {-detached}. " + (undone >= 0 || undone == -ENOENT
+                            ? "The new program was detached again, so the old one is still the one attached."
+                            : $"Detaching the new program again failed too (errno {-undone}), so both are attached; this attachment still " +
+                              "detaches the old one only."),
+                        -detached);
+                }
+            }
         }
 
         if (result < 0)
