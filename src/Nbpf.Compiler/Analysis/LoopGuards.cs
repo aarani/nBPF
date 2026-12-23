@@ -8,7 +8,8 @@ namespace Nbpf.Compiler.Analysis;
 /// verifiers decide that branch from the ranges, so they see the loop end. The 5.15 verifier decides a branch only when one side is a
 /// constant: it keeps exploring "stay in the loop" while the counter climbs (its log showed 12,203) until it gives up at the limit
 /// of 8,192 jumps (<c>The sequence of 8193 jumps is too complex</c>). The loop analysis has already proved the most the limit can be,
-/// so the loop also leaves when the counter reaches that constant, which any verifier can decide.</para>
+/// so the loop also leaves when the counter reaches that constant, which any verifier can decide. A counter that starts from a signed value
+/// which can be negative gets the same kind of exit on the end of the start's range.</para>
 /// <para>It cannot change what the program does: the new exit is taken only where the original test, which the loop has just passed,
 /// is already false for every value the limit can have. It is emitted whatever the target, since a program that verifies on the
 /// oldest kernel should not depend on the newest one being smarter.</para>
@@ -20,11 +21,11 @@ internal static class LoopGuards
         var changed = false;
         foreach (var loop in loops)
         {
-            if (loop.Guard is not { } plan)
-                continue;
-
-            Insert(function, plan);
-            changed = true;
+            foreach (var plan in loop.Guards)
+            {
+                Insert(function, plan);
+                changed = true;
+            }
         }
 
         if (!changed)

@@ -331,3 +331,28 @@ public static partial class LoopSignedLower
         return XdpAction.Drop;
     }
 }
+
+/// <summary>A signed limit from a map, only checked from above: a negative one means no iterations.</summary>
+[BpfObject]
+public static partial class LoopSignedLimit
+{
+    [MaxEntries(1)] static ArrayMap<uint, ulong> total;
+    [MaxEntries(1)] static ArrayMap<uint, int> limit;
+
+    [Xdp]
+    public static XdpAction Run(XdpContext ctx)
+    {
+        var slot = total.Lookup(0);
+        if (slot.IsNull) return XdpAction.Aborted;
+        var bound = limit.Lookup(0);
+        if (bound.IsNull) return XdpAction.Aborted;
+        int n = bound.Value;
+        if (n > 64) return XdpAction.Pass;
+        ulong sum = 0;
+        for (int i = 0; i < n; i++) sum += (ulong)i;
+        for (int i = n; i > 0; i--) sum += (ulong)i * 10_000;
+        for (long i = 0; i < n; i++) sum += 100_000_000;
+        slot.Value = sum;
+        return XdpAction.Drop;
+    }
+}

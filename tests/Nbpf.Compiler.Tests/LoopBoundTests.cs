@@ -38,6 +38,17 @@ public class LoopBoundTests
     }
 
     [Fact]
+    public void A_signed_limit_checked_only_from_above_bounds_a_loop_counting_to_it_or_down_from_it()
+    {
+        // int n, then `if (n > 64) return`: a negative n runs no iterations.
+        var loops = LoopsOf(IlCorpus.Fixtures, "LoopSignedLimit", "Run");
+        Assert.Equal([64L, 64L, 64L], loops.Select(l => l.Trips!.Value));
+        // The loop that counts down from n tests a constant, so its exit is on the start: i <= 64.
+        var guard = Assert.Single(loops[1].Guards);
+        Assert.Equal((Ir.CmpOp.Sle, 64L), (guard.Op, guard.Constant));
+    }
+
+    [Fact]
     public void Nested_loops_each_get_their_own_bound()
     {
         var loops = LoopsOf(IlCorpus.Fixtures, "LoopNested", "Run");

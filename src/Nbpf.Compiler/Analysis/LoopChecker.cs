@@ -104,8 +104,8 @@ internal sealed class LoopInfo(IrBlock header, HashSet<IrBlock> blocks, List<IrB
     /// <summary>The most iterations of the body, once proved.</summary>
     internal long? Trips { get; set; }
 
-    /// <summary>The redundant constant exit to add (see <see cref="LoopGuards"/>), when the bound the analysis found is not itself a constant.</summary>
-    internal GuardPlan? Guard { get; set; }
+    /// <summary>The redundant constant exits to add (see <see cref="LoopGuards"/>), when the bound the analysis found is not itself a constant.</summary>
+    internal List<GuardPlan> Guards { get; } = [];
 
     /// <summary>
     /// Where the loop is written: the earliest line of its header's first statement and of the jumps back to it. A
@@ -127,10 +127,11 @@ internal sealed class LoopInfo(IrBlock header, HashSet<IrBlock> blocks, List<IrB
 }
 
 /// <summary>
-/// A constant exit for a loop whose exit test compares the counter with a value the analysis only has a range for.
+/// A constant exit for a loop whose exit test compares the counter with a value the analysis only has a range for, or
+/// whose counter starts from a signed value that can be negative.
 /// <paramref name="Block"/> ends in <paramref name="Branch"/>, which stays in the loop on its <paramref name="StaysOnTrue"/> side;
 /// <paramref name="Counter"/> is what that compare tests, and <paramref name="Op"/> the comparison that keeps the loop going
-/// (the counter on the left). <paramref name="Constant"/> is the end of the limit's range the loop is bounded by.
+/// (the counter on the left). <paramref name="Constant"/> is the end of the limit's or the start's range the loop is bounded by.
 /// </summary>
 internal sealed record GuardPlan(IrBlock Block, IrInst Branch, bool StaysOnTrue, IrInst Counter, CmpOp Op, long Constant);
 
@@ -201,7 +202,7 @@ internal sealed class FunctionLoops
                 diagnostics.Error(DiagnosticCodes.UnboundedLoop,
                     "this loop has no bound the compiler can prove, so the verifier would have to walk it until it gave up. " +
                     "Count with a variable that moves by a constant and stop at a value that is bounded: " +
-                    "a constant (`i < 64`), a clamped value (`i < (n & 63)`), a value checked before the loop (`if (n > 64) return ...;`), or add a counter to the condition (`while (cond && steps < 64)`).",
+                    "a constant (`i < 64`), a clamped value (`i < (n & 63)`), a value checked before the loop (`if (n > 64) return ...;`, with a signed counter if `n` can be negative: compared as unsigned, a negative value is a huge one), or add a counter to the condition (`while (cond && steps < 64)`).",
                     loop.Where);
         }
     }
@@ -235,8 +236,8 @@ internal sealed class FunctionLoops
     private long? Bound(LoopInfo loop)
     {
         long? best = null;
-        GuardPlan? plan = null;
-        void Consider(long? trips, CmpOp keepGoing, IrInst counter, (long Lo, long Hi) limit, IrBlock block, IrInst branch, bool staysOnTrue)
+        List<GuardPlan> plans = [];
+        void Consider(long? trips, CmpOp keepGoing, InductionVariable iv, IrInst counter, (long Lo, long Hi) limit, IrBlock block, IrInst branch, bool staysOnTrue)
         {
             if (trips is not { } t || (best is not null && t >= best.Value))
                 return;
@@ -244,9 +245,15 @@ internal sealed class FunctionLoops
             // A limit that is a constant needs no help. One that is a range in a register is what some kernels cannot decide a
             // branch against, so the loop gets an exit on the end of that range, which they can.
             // That exit must never be taken by a state the program can reach: `limit` must hold every value the limit can have.
-            plan = limit.Lo == limit.Hi || keepGoing is CmpOp.Eq or CmpOp.Ne
-                ? null
-                : new GuardPlan(block, branch, staysOnTrue, counter, keepGoing, keepGoing is CmpOp.Ugt or CmpOp.Sgt or CmpOp.Uge or CmpOp.Sge ? limit.Lo : limit.Hi);
+            plans.Clear();
+            if (limit.Lo != limit.Hi && keepGoing is not (CmpOp.Eq or CmpOp.Ne))
+                plans.Add(new GuardPlan(block, branch, staysOnTrue, counter, keepGoing, keepGoing is CmpOp.Ugt or CmpOp.Sgt or CmpOp.Uge or CmpOp.Sge ? limit.Lo : limit.Hi));
+
+            // A start that can be negative gets one too. Its bound may have come from a check made after the value was copied
+            // to the stack, which some kernels do not carry over to the copy the counter starts from.
+            var start = iv.SignedStart;
+            if (IsSigned(keepGoing) && start.Lo < 0 && start.Lo != start.Hi)
+                plans.Add(new GuardPlan(block, branch, staysOnTrue, counter, iv.Step > 0 ? CmpOp.Sge : CmpOp.Sle, iv.Step > 0 ? start.Lo : start.Hi));
         }
 
         foreach (var block in loop.Blocks)
@@ -266,22 +273,22 @@ internal sealed class FunctionLoops
             var (left, right) = (condition.Operands[0], condition.Operands[1]);
             if (CounterIn(left, loop) is { } induction)
             {
-                var limit = RangeAt(right, block, 3);
-                Consider(TripsFor(op, induction, limit, left, right), op, left, limit, block, branch, staysOnTrue);
+                var limit = LimitRange(op, right, block);
+                Consider(TripsFor(op, induction, limit, left, right), op, induction, left, limit, block, branch, staysOnTrue);
             }
             else if (CounterIn(right, loop) is { } swapped)
             {
-                var limit = RangeAt(left, block, 3);
-                Consider(TripsFor(Swap(op), swapped, limit, right, left), Swap(op), right, limit, block, branch, staysOnTrue);
+                var limit = LimitRange(Swap(op), left, block);
+                Consider(TripsFor(Swap(op), swapped, limit, right, left), Swap(op), swapped, right, limit, block, branch, staysOnTrue);
             }
         }
 
-        loop.Guard = plan;
+        loop.Guards.AddRange(plans);
         return best;
     }
 
     /// <param name="Advanced">The compare sees the counter after this iteration's step (a do/while), not the phi.</param>
-    private sealed record InductionVariable(IrInst Phi, (long Lo, long Hi) Start, long Step, long Wrap, bool Advanced = false);
+    private sealed record InductionVariable(IrInst Phi, (long Lo, long Hi) Start, (long Lo, long Hi) SignedStart, long Step, long Wrap, bool Advanced = false);
 
     /// <summary>A header phi that starts outside the loop and moves by the same constant on every back edge.</summary>
     private InductionVariable? Induction(IrInst value, LoopInfo loop)
@@ -292,6 +299,7 @@ internal sealed class FunctionLoops
         long? step = null;
         long wrap = 0;
         (long Lo, long Hi)? start = null;
+        (long Lo, long Hi) signedStart = (long.MaxValue, long.MinValue);
         for (var i = 0; i < value.Operands.Count; i++)
         {
             var from = loop.Header.Preds[i];
@@ -300,6 +308,8 @@ internal sealed class FunctionLoops
             {
                 var range = RangeAt(operand, from, 3);
                 start = start is null ? range : (Math.Min(start.Value.Lo, range.Lo), Math.Max(start.Value.Hi, range.Hi));
+                var signed = SignedRangeAt(operand, from, 3);
+                signedStart = (Math.Min(signedStart.Lo, signed.Lo), Math.Max(signedStart.Hi, signed.Hi));
                 continue;
             }
 
@@ -333,7 +343,7 @@ internal sealed class FunctionLoops
             wrap = Math.Max(wrap, limit);
         }
 
-        return step is { } s && start is { } range0 ? new InductionVariable(value, range0, s, wrap) : null;
+        return step is { } s && start is { } range0 ? new InductionVariable(value, range0, signedStart, s, wrap) : null;
     }
 
     /// <summary>The counter as a compare sees it: the header phi, or the value it takes on the back edge (a do/while tests that one).</summary>
@@ -347,7 +357,12 @@ internal sealed class FunctionLoops
                 continue;
             for (var i = 0; i < phi.Operands.Count; i++)
                 if (loop.Blocks.Contains(loop.Header.Preds[i]) && phi.Operands[i] == value)
-                    return iv with { Start = (iv.Start.Lo + iv.Step, iv.Start.Hi + iv.Step), Advanced = true };
+                    return iv with
+                    {
+                        Start = (iv.Start.Lo + iv.Step, iv.Start.Hi + iv.Step),
+                        SignedStart = (iv.SignedStart.Lo + iv.Step, iv.SignedStart.Hi + iv.Step),
+                        Advanced = true,
+                    };
         }
 
         return null;
@@ -362,6 +377,12 @@ internal sealed class FunctionLoops
         _ => null,
     };
 
+    /// <summary>The limit as the comparison reads it: a signed one can be negative.</summary>
+    private (long Lo, long Hi) LimitRange(CmpOp op, IrInst limit, IrBlock block) =>
+        IsSigned(op) ? SignedRangeAt(limit, block, 3) : RangeAt(limit, block, 3);
+
+    private static bool IsSigned(CmpOp op) => op is CmpOp.Slt or CmpOp.Sle or CmpOp.Sgt or CmpOp.Sge;
+
     /// <summary>The most iterations of a loop that continues while <c>iv op limit</c>, or null when that cannot be shown.</summary>
     private long? TripsFor(CmpOp op, InductionVariable iv, (long Lo, long Hi) limit, IrInst counter, IrInst limitValue)
     {
@@ -369,22 +390,32 @@ internal sealed class FunctionLoops
         var wide = counter.Shape == IrShape.I64 || limitValue.Shape == IrShape.I64;
         var domainMax = wide ? long.MaxValue / 2 : uint.MaxValue;
         var signedMax = wide ? long.MaxValue / 2 : int.MaxValue;
-        var signed = op is CmpOp.Slt or CmpOp.Sle or CmpOp.Sgt or CmpOp.Sge;
-        var (start, step) = (iv.Start, iv.Step);
+        var signedMin = wide ? long.MinValue / 2 : int.MinValue;
+        var signed = IsSigned(op);
+        var (start, step) = (signed ? iv.SignedStart : iv.Start, iv.Step);
         // A do/while's compare sees the counter a step on, but the body starts from where the phi does.
         var first = iv.Advanced ? (Lo: start.Lo - step, Hi: start.Hi - step) : start;
-        if (iv.Advanced && iv.Wrap != 0 && start.Hi > iv.Wrap)
+        if (iv.Advanced && iv.Wrap != 0 && (start.Lo < 0 || start.Hi > iv.Wrap))
             return null; // the first step wraps
         long Div(long a, long b) => a <= 0 ? 0 : (a + b - 1) / b;
 
         // A limit that is only as large as its type allows is no bound: the loop is as long as the counter can count.
         if (limit.Hi >= (wide ? 1L << 62 : uint.MaxValue) && op is not (CmpOp.Ugt or CmpOp.Sgt or CmpOp.Uge or CmpOp.Sge))
             return null;
+        if (signed && step > 0 && limit.Hi == int.MaxValue)
+            return null; // the same for a signed one: an int nothing has checked from above
 
         // Both ends must sit where signed and unsigned order agree, so neither a wrap nor a sign flip can fool the compare.
         if (start.Lo < 0 || start.Hi > signedMax || limit.Lo < 0 || limit.Hi > signedMax)
         {
-            if (!(start.Lo >= 0 && start.Hi <= domainMax && limit.Lo >= 0 && limit.Hi <= domainMax && !signed && op is CmpOp.Ult or CmpOp.Ule or CmpOp.Ugt or CmpOp.Uge))
+            // Signed, a negative value is only a loop that may not run at all, so it runs at most (high end - low end) / step times:
+            // the limit minus the start counting up, the start minus the limit counting down. Both ends must be real bounds, inside
+            // int and not just the type's own, and the counter must not wrap (checked here for its start, below for its steps).
+            var (low, high) = step > 0 ? (start.Lo, limit.Hi) : (limit.Lo, start.Hi);
+            var bounded = signed
+                ? low > int.MinValue && high < int.MaxValue && start.Lo >= signedMin && start.Hi <= signedMax
+                : start.Lo >= 0 && start.Hi <= domainMax && limit.Lo >= 0 && limit.Hi <= domainMax && op is CmpOp.Ult or CmpOp.Ule or CmpOp.Ugt or CmpOp.Uge;
+            if (!bounded)
                 return null;
         }
 
@@ -395,9 +426,9 @@ internal sealed class FunctionLoops
             {
                 var inclusive = op is CmpOp.Ule or CmpOp.Sle ? 1 : 0;
                 var top = limit.Hi + inclusive; // the largest value i can hold at the check, plus one
-                if (top + step > (iv.Wrap != 0 ? iv.Wrap : domainMax) + 1)
+                if (top > (iv.Wrap != 0 ? iv.Wrap : signed ? signedMax : domainMax) + 1 - step)
                     return null; // the increment could wrap past the limit
-                trips = Div(top - start.Lo, step);
+                trips = Div(Math.Max(top, start.Lo) - start.Lo, step);
                 break;
             }
 
@@ -406,8 +437,9 @@ internal sealed class FunctionLoops
                 var inclusive = op is CmpOp.Uge or CmpOp.Sge ? 1 : 0;
                 var down = -step;
                 // An unsigned counter must not wrap below zero: while the loop runs i is at least limit (+1 when strict),
-                // and the next i, |step| lower, has to stay at or above zero. A signed one may go negative and simply fail the test.
-                if (!signed && limit.Lo + (1 - inclusive) < down)
+                // and the next i, |step| lower, has to stay at or above zero. A signed one may go negative and simply fail the
+                // test, as long as it does not wrap below its type's minimum; a byte or a short is unsigned whatever the compare.
+                if (limit.Lo + (1 - inclusive) < (signed && iv.Wrap == 0 ? signedMin + down : down))
                     return null;
                 trips = Div(start.Hi - limit.Lo + inclusive, down);
                 break;
@@ -427,8 +459,12 @@ internal sealed class FunctionLoops
         {
             _ranges.Clear(); // what was found before this counter had a range may be found closer now
             // What the counter can hold, for a loop nested inside this one to use. A signed counter that counts down ends below zero.
+            // A negative 32-bit value has no place in these ranges, which read one as unsigned: such a counter gets none.
             if (step > 0)
-                _inductionRanges[phi] = (Math.Min(first.Lo, first.Hi), Math.Max(first.Hi, limit.Hi + step));
+            {
+                if (wide || first.Lo >= 0)
+                    _inductionRanges[phi] = (Math.Min(first.Lo, first.Hi), Math.Max(first.Hi, limit.Hi + step));
+            }
             else if (!signed)
                 _inductionRanges[phi] = (0, Math.Max(first.Hi, limit.Hi));
             return iv.Advanced ? t + 1 : t; // a do/while runs its body once before the first test
@@ -453,7 +489,55 @@ internal sealed class FunctionLoops
 
         var range = BaseRange(value, depth);
 
-        // A branch whose one side has only that branch before it, and whose side dominates this block, decided its condition.
+        foreach (var (op, other, at) in Conditions(value, block))
+            range = Refine(range, op, RangeAt(other, at, depth - 1));
+
+        return range;
+    }
+
+    /// <summary>
+    /// What <see cref="RangeAt"/> says, read as signed numbers and narrowed by signed comparisons, which hold whatever the value's
+    /// sign: after <c>if (n > 64) return</c> an <c>int n</c> is in [int.MinValue, 64]. The verifier tracks the same signed bounds.
+    /// </summary>
+    private (long Lo, long Hi) SignedRangeAt(IrInst value, IrBlock block, int depth)
+    {
+        (long Lo, long Hi) range;
+        if (value.Op == Op.Convert && (ConvKind)value.Sub == ConvKind.SExt64)
+            range = SignedRangeAt(value.Operands[0], block, depth);
+        else
+        {
+            range = RangeAt(value, block, depth);
+            if (value.Shape == IrShape.I32 && range.Hi > int.MaxValue)
+                range = range.Lo > int.MaxValue ? (range.Lo - (1L << 32), range.Hi - (1L << 32)) : (int.MinValue, int.MaxValue);
+        }
+
+        if (depth <= 0)
+            return range;
+
+        foreach (var (op, other, at) in Conditions(value, block))
+        {
+            if (!IsSigned(op) && op != CmpOp.Eq)
+                continue;
+            var (lo, hi) = SignedRangeAt(other, at, depth - 1);
+            range = op switch
+            {
+                CmpOp.Slt => (range.Lo, Math.Min(range.Hi, hi - 1)),
+                CmpOp.Sle => (range.Lo, Math.Min(range.Hi, hi)),
+                CmpOp.Sgt => (Math.Max(range.Lo, lo + 1), range.Hi),
+                CmpOp.Sge => (Math.Max(range.Lo, lo), range.Hi),
+                _ => (Math.Max(range.Lo, lo), Math.Min(range.Hi, hi)),
+            };
+        }
+
+        return range;
+    }
+
+    /// <summary>
+    /// The comparisons decided on the way to <paramref name="block"/>, with <paramref name="value"/> on the left: a branch whose one side
+    /// has only that branch before it, and whose side dominates the block, decided its condition.
+    /// </summary>
+    private IEnumerable<(CmpOp Op, IrInst Other, IrBlock At)> Conditions(IrInst value, IrBlock block)
+    {
         for (var x = block; ; x = _idom[x])
         {
             if (x.Preds.Count == 1 && x.Preds[0].Terminator is { Op: Op.Branch } branch && branch.Targets[0] != branch.Targets[1]
@@ -463,16 +547,14 @@ internal sealed class FunctionLoops
                 if (branch.Targets[0] != x)
                     op = Negate(op);
                 if (compare.Operands[0] == value)
-                    range = Refine(range, op, RangeAt(compare.Operands[1], x.Preds[0], depth - 1));
+                    yield return (op, compare.Operands[1], x.Preds[0]);
                 else if (compare.Operands[1] == value)
-                    range = Refine(range, Swap(op), RangeAt(compare.Operands[0], x.Preds[0], depth - 1));
+                    yield return (Swap(op), compare.Operands[0], x.Preds[0]);
             }
 
             if (_idom[x] == x)
                 break;
         }
-
-        return range;
     }
 
     private static (long Lo, long Hi) Refine((long Lo, long Hi) range, CmpOp op, (long Lo, long Hi) other)
