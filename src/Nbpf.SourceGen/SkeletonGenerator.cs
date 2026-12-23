@@ -18,6 +18,10 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
     private static readonly DiagnosticDescriptor Unreadable = new(
         "NBPFGEN001", "A BPF object could not be read", "'{0}' could not be read as a BPF object, so it has no skeleton: {1}", "Nbpf", DiagnosticSeverity.Warning, isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor Misaligned = new(
+        "NBPFGEN002", "A host struct is not laid out as the object's", "'{0}' has the name and fields of the struct '{1}' of {2}.bpf.o but not its layout: {3}. Lay it out as the object does, or rename it and the class writes its own.",
+        "Nbpf", DiagnosticSeverity.Error, isEnabledByDefault: true);
+
     private sealed record Input(string Path, string Assembly, byte[]? Bytes, string? Error);
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -53,7 +57,7 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
                 return;
             }
 
-            var text = SkeletonWriter.Write(description, rootNamespace ?? compilation.AssemblyName ?? "Nbpf.Skeletons", file.Assembly, shape => FindHostType(compilation, shape));
+            var text = SkeletonWriter.Write(description, rootNamespace ?? compilation.AssemblyName ?? "Nbpf.Skeletons", file.Assembly, shape => FindHostType(compilation, shape, description.Name, output.ReportDiagnostic));
             output.AddSource($"{file.Assembly}.{description.Name}.Skeleton.g.cs", SourceText.From(text, Encoding.UTF8));
         });
     }
@@ -88,23 +92,37 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
         name.StartsWith("System", StringComparison.Ordinal) || name.StartsWith("Microsoft.", StringComparison.Ordinal) || name is "mscorlib" or "netstandard"
         || name.StartsWith("Nbpf.Kernel.Types", StringComparison.Ordinal) || name is "Nbpf.Core" or "Nbpf.Btf" or "Nbpf.Elf";
 
-    /// <summary>A public struct of the compilation or of what it references that is the object's: the same name, and a field for each member the object names.</summary>
-    private static string? FindHostType(Compilation compilation, StructShape shape)
+    /// <summary>
+    /// A public struct of the compilation or of what it references that is the object's: the same name, a field for each member the object names, and the same
+    /// layout. One with the name and fields but another layout is an error, unless a later one is right: reading the object's bytes as it would give wrong data.
+    /// </summary>
+    private static string? FindHostType(Compilation compilation, StructShape shape, string objectName, Action<Diagnostic> report)
     {
-        if (Search(compilation.Assembly.GlobalNamespace, shape) is { } own)
-            return own;
-        foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
-            if (!Skipped(assembly.Name) && Search(assembly.GlobalNamespace, shape) is { } found)
-                return found;
-        return FindKernelLayout(compilation, shape);
+        var layouts = new HostLayouts(compilation);
+        Diagnostic? refused = null;
+        var assemblies = new[] { compilation.Assembly }.Concat(compilation.SourceModule.ReferencedAssemblySymbols.Where(a => !Skipped(a.Name)));
+        foreach (var type in assemblies.SelectMany(a => Search(a.GlobalNamespace, shape)))
+        {
+            if (layouts.Difference(type, shape.Btf) is not { } difference)
+                return type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            // Only a place in this compilation can be pointed at.
+            var location = type.Locations.FirstOrDefault(l => l.SourceTree is { } tree && compilation.ContainsSyntaxTree(tree)) ?? Location.None;
+            refused ??= Diagnostic.Create(Misaligned, location, type.ToDisplayString(), shape.Name, objectName, difference);
+        }
+
+        if (FindKernelLayout(compilation, shape, layouts) is { } kernel)
+            return kernel;
+        if (refused is not null)
+            report(refused);
+        return null;
     }
 
     /// <summary>
     /// The kernel's own layout of a structure (<c>Nbpf.Kernel.Structs.Iphdr</c>), when it is the object's: looked up by name, since their assemblies are too large
     /// to search. Its size is the object's, and every member of the object's is a public field of it, the private field behind one of its properties
-    /// (<c>_TotLen</c>, a big-endian field) or bytes of its bit-fields.
+    /// (<c>_TotLen</c>, a big-endian field) or bytes of its bit-fields. Its fields lie where the object's members do; when not, the class writes the object's own.
     /// </summary>
-    private static string? FindKernelLayout(Compilation compilation, StructShape shape)
+    private static string? FindKernelLayout(Compilation compilation, StructShape shape, HostLayouts layouts)
     {
         if (compilation.GetTypeByMetadataName("Nbpf.Kernel.Structs." + shape.Name) is not { TypeKind: TypeKind.Struct } type)
             return null;
@@ -115,28 +133,28 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
         var fields = new HashSet<string>(type.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && f.DeclaredAccessibility == Accessibility.Public).Select(f => f.Name), StringComparer.Ordinal);
         var properties = new HashSet<string>(type.GetMembers().OfType<IPropertySymbol>().Where(p => p.DeclaredAccessibility == Accessibility.Public).Select(p => p.Name), StringComparer.Ordinal);
         var same = shape.Members.All(m => fields.Contains(m) || m.StartsWith("_bits", StringComparison.Ordinal) || (m.StartsWith("_", StringComparison.Ordinal) && properties.Contains(m.Substring(1))));
-        return same ? type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) : null;
+        return same && layouts.Difference(type, shape.Btf) is null ? type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) : null;
     }
 
-    private static string? Search(INamespaceOrTypeSymbol container, StructShape shape)
+    private static IEnumerable<INamedTypeSymbol> Search(INamespaceOrTypeSymbol container, StructShape shape)
     {
         foreach (var member in container.GetMembers())
         {
             switch (member)
             {
                 case INamespaceSymbol nested:
-                    if (Search(nested, shape) is { } inNamespace)
-                        return inNamespace;
+                    foreach (var inNamespace in Search(nested, shape))
+                        yield return inNamespace;
                     break;
                 case INamedTypeSymbol type:
                     if (type.TypeKind == TypeKind.Struct && type.Name == shape.Name && type.DeclaredAccessibility == Accessibility.Public && type.TypeParameters.Length == 0 && Matches(type, shape))
-                        return type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    if (type.DeclaredAccessibility == Accessibility.Public && Search(type, shape) is { } inType)
-                        return inType;
+                        yield return type;
+                    if (type.DeclaredAccessibility == Accessibility.Public)
+                        foreach (var inType in Search(type, shape))
+                            yield return inType;
                     break;
             }
         }
-        return null;
     }
 
     private static bool Matches(INamedTypeSymbol type, StructShape shape)

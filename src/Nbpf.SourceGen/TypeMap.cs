@@ -3,8 +3,8 @@ using Nbpf.Btf;
 
 namespace Nbpf.SourceGen;
 
-/// <summary>A struct of the object's BTF, as a host type could be told apart from another: its name, its size and the names of its members.</summary>
-internal sealed record StructShape(string Name, int Size, IReadOnlyList<string> Members);
+/// <summary>A struct of the object's BTF, as a host type could be told apart from another: its name, its size and the names of its members, and the struct itself for its layout.</summary>
+internal sealed record StructShape(string Name, int Size, IReadOnlyList<string> Members, IBtfStruct Btf);
 
 /// <summary>
 /// Turns BTF types into C# types for the generated class. An integer is the C# integer of its size and sign, a struct is the host's own type of that name when it has one
@@ -15,6 +15,7 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType)
 {
     private readonly Dictionary<string, string> _generated = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _generatedSize = new(StringComparer.Ordinal);
+    private readonly Dictionary<IBtfStruct, string?> _host = new(); // asked once each, so a refusal is reported once
 
     /// <summary>The structs written into the class, in the order they were asked for: their C# source.</summary>
     public IReadOnlyList<string> GeneratedStructs => _generated.Values.ToList();
@@ -52,6 +53,16 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType)
     private string? Struct(IBtfStruct structure)
     {
         var name = structure.Name;
+
+        // The host's own type, when it has one that is this: the same name, every member of the object's by name, and the same layout.
+        if (!_host.TryGetValue(structure, out var host))
+        {
+            var shape = new StructShape(name, structure.SizeBytes, structure.Members.Where(m => m.Name.Length > 0).Select(m => m.Name).ToList(), structure);
+            _host.Add(structure, host = findHostType(shape));
+        }
+        if (host is not null)
+            return host;
+
         var members = new List<(string Name, string Type, int Offset)>();
         foreach (var member in structure.Members)
         {
@@ -61,11 +72,6 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType)
             if (Describe(member.Type) is { } type)
                 members.Add((member.Name, type, (int)(member.BitOffset / 8)));
         }
-
-        // The host's own type, when it has one that is this: the same name, and every member of the object's by name.
-        var shape = new StructShape(name, structure.SizeBytes, structure.Members.Where(m => m.Name.Length > 0).Select(m => m.Name).ToList());
-        if (findHostType(shape) is { } host)
-            return host;
 
         if (_generated.ContainsKey(name))
             return _generatedSize[name] == structure.SizeBytes ? Names.Member(name) : null; // two structs of one name and different sizes: the second is not expressed
