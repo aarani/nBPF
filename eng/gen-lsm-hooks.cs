@@ -41,6 +41,8 @@ if (!File.Exists(source) || !Pinned(File.ReadAllBytes(source)))
 {
     var url = $"https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain/kernel/bpf/bpf_lsm.c?h={tag}";
     using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(1) };
+    // git.kernel.org refuses a request that names no client (403).
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("kernel-source-fetch/1.0");
     byte[] downloaded;
     for (var attempt = 1; ; attempt++)
     {
