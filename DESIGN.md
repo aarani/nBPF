@@ -310,7 +310,8 @@ Implement in this order:
 5. bitfield extraction — last, it is the fiddliest
 
 **5. Externs** (done, #46). `BPF_PSEUDO_BTF_ID` for kernel variables, `BPF_PSEUDO_KFUNC_CALL` for
-kfuncs, the address for untyped symbols and a read-only map for `.kconfig`. The BTF is rewritten for the kernel as libbpf does it.
+kfuncs, the address for untyped symbols and a read-only map for `.kconfig`. A kfunc is found by its name without the last `___flavour` suffix, as libbpf
+finds it. The BTF is rewritten for the kernel as libbpf does it.
 
 ### 4.5 Feature probes
 
@@ -589,6 +590,11 @@ kprobe_multi and uprobe_multi, as built:
   of names the caller gives stays names, and so does a pattern where the addresses are
   hidden (`kptr_restrict`) or there is no tracefs. The per-function fallback uses names
   too, and a uprobe_multi link file offsets.
+- **Sessions** (`kprobe.session`, `uprobe.session`) are one link, never a probe each. A
+  program opened from a pin does not say that it is one (neither `bpf_prog_info` nor
+  fdinfo has the expected attach type), so the loader asks the kernel for a session
+  link on a function or file that does not exist, which only a session program gets
+  past the attach type check.
 
 USDT, as built:
 
