@@ -30,8 +30,56 @@ public sealed class BtfReader : IBtfReader
         foreach (var node in nodes)
             node.Link(graph);
 
+        RefuseCycles(nodes);
         return graph;
     }
+
+    /// <summary>
+    /// The kernel's "Loop detected": a type that contains itself with no pointer in between has no size, and whoever walks it
+    /// never returns. Pointers and function prototypes end a chain, so their targets are not followed.
+    /// </summary>
+    private static void RefuseCycles(List<BtfTypeNode> nodes)
+    {
+        const byte OnPath = 1, Done = 2;
+        var state = new byte[nodes.Count + 1];
+        var path = new Stack<(BtfTypeNode Node, int Next)>(); // not recursion: a chain can be as long as the blob
+        foreach (var root in nodes)
+        {
+            if (state[root.Id] == Done)
+                continue;
+
+            state[root.Id] = OnPath;
+            path.Push((root, 0));
+            while (path.Count > 0)
+            {
+                var (node, next) = path.Pop();
+                if (Contained(node, next) is not BtfTypeNode child)
+                {
+                    state[node.Id] = Done;
+                    continue;
+                }
+
+                path.Push((node, next + 1));
+                if (state[child.Id] == OnPath)
+                    throw new BtfFormatException($"BTF type {child} contains itself with no pointer in between");
+
+                if (state[child.Id] != Done)
+                {
+                    state[child.Id] = OnPath;
+                    path.Push((child, 0));
+                }
+            }
+        }
+    }
+
+    /// <summary>The <paramref name="index"/>th type that is part of <paramref name="node"/> itself, or null when there are no more.</summary>
+    private static IBtfType? Contained(BtfTypeNode node, int index) => node switch
+    {
+        BtfModifierNode modifier => index == 0 ? modifier.Target : null,
+        BtfArrayNode array => index == 0 ? array.ElementType : null,
+        BtfCompositeNode composite => index < composite.Members.Count ? composite.Members[index].Type : null,
+        _ => null,
+    };
 
     private static BtfTypeNode ReadType(BtfCursor c, BtfStringTable strings, int id)
     {
