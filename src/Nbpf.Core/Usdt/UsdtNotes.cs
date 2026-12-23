@@ -64,8 +64,7 @@ internal static class UsdtNotes
         if (notes is null)
             throw new ArgumentException($"'{path}' has no USDT probes (no .note.stapsdt section).", nameof(path));
 
-        var table = new byte[segmentCount * ProgramHeaderSize];
-        ElfSymbols.ReadExactly(file, table, (long)segmentTable, path);
+        var table = ElfSymbols.ReadRange(file, path, segmentTable, (ulong)segmentCount * ProgramHeaderSize, "its program headers");
         var segments = new List<Segment>();
         for (var i = 0; i < segmentCount; i++)
         {
@@ -78,21 +77,22 @@ internal static class UsdtNotes
 
         var locations = new List<UsdtLocation>();
         var others = new SortedSet<string>(StringComparer.Ordinal);
-        for (var at = 0; at + 12 <= notes.Length;)
+        // The sizes are the file's own, up to four gigabytes each: the sums are 64-bit, so that none wraps round to pass for a small one.
+        for (long at = 0; at + 12 <= notes.Length;)
         {
-            var nameSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(notes.AsSpan(at));
-            var descriptionSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(notes.AsSpan(at + 4));
-            var noteType = BinaryPrimitives.ReadUInt32LittleEndian(notes.AsSpan(at + 8));
-            var owner = at + 12;
-            var description = owner + Align4(nameSize);
-            if (nameSize < 0 || descriptionSize < 0 || description + (long)descriptionSize > notes.Length)
+            long nameSize = BinaryPrimitives.ReadUInt32LittleEndian(notes.AsSpan((int)at));
+            long descriptionSize = BinaryPrimitives.ReadUInt32LittleEndian(notes.AsSpan((int)at + 4));
+            var noteType = BinaryPrimitives.ReadUInt32LittleEndian(notes.AsSpan((int)at + 8));
+            long owner = at + 12;
+            long description = owner + Align4(nameSize);
+            if (description + descriptionSize > notes.Length)
                 throw new InvalidDataException($"'{path}': a .note.stapsdt note runs past its section.");
             at = description + Align4(descriptionSize);
-            if (noteType != NoteType || Text(notes, owner) != "stapsdt" || descriptionSize < 24)
+            if (noteType != NoteType || Text(notes, (int)owner) != "stapsdt" || descriptionSize < 24)
                 continue;
 
             // Three addresses, then the provider, the name and the arguments, each ending in a NUL.
-            var body = notes.AsSpan(description, descriptionSize);
+            var body = notes.AsSpan((int)description, (int)descriptionSize);
             var address = BinaryPrimitives.ReadUInt64LittleEndian(body);
             var linkedBase = BinaryPrimitives.ReadUInt64LittleEndian(body[8..]);
             var semaphore = BinaryPrimitives.ReadUInt64LittleEndian(body[16..]);
@@ -146,7 +146,7 @@ internal static class UsdtNotes
         return null;
     }
 
-    private static int Align4(int size) => (size + 3) & ~3;
+    private static long Align4(long size) => (size + 3) & ~3L;
 
     private static string Text(byte[] bytes, int offset)
     {

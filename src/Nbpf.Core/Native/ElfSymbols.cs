@@ -98,7 +98,7 @@ internal static class ElfSymbols
                     var name = Encoding.UTF8.GetString(text[..Math.Max(0, text.IndexOf((byte)0))]);
                     if (name.Length == 0 || !wanted(name))
                         continue;
-                    var section = Section(sections, sectionIndex);
+                    var section = SectionOf(sections, sectionIndex, name, path);
                     ulong value = BinaryPrimitives.ReadUInt64LittleEndian(sym[8..]);
                     found.TryAdd(value - BinaryPrimitives.ReadUInt64LittleEndian(section[16..]) + BinaryPrimitives.ReadUInt64LittleEndian(section[24..]), name);
                 }
@@ -121,37 +121,44 @@ internal static class ElfSymbols
                 $"'{path}' is not a little-endian 64-bit ELF file; only those can be probed here.");
 
         type = BinaryPrimitives.ReadUInt16LittleEndian(header[0x10..]);
-        long sectionTable = (long)BinaryPrimitives.ReadUInt64LittleEndian(header[0x28..]);
+        ulong sectionTable = BinaryPrimitives.ReadUInt64LittleEndian(header[0x28..]);
         int sectionCount = BinaryPrimitives.ReadUInt16LittleEndian(header[0x3C..]);
         if (sectionTable == 0 || sectionCount == 0)
             throw new ArgumentException($"'{path}' has no section headers, so it has no symbols to find.", nameof(path));
 
-        var sections = new byte[sectionCount * SectionHeaderSize];
-        ReadExactly(file, sections, sectionTable, path);
-        return sections;
+        return ReadRange(file, path, sectionTable, (ulong)sectionCount * SectionHeaderSize, "its section headers");
     }
 
     /// <summary>The bytes of the section whose header is <paramref name="header"/>.</summary>
+    /// <exception cref="InvalidDataException">The header puts the section outside the file.</exception>
     internal static byte[] ReadSection(SafeFileHandle file, string path, ReadOnlySpan<byte> header)
+        => ReadRange(
+            file, path, BinaryPrimitives.ReadUInt64LittleEndian(header[24..]), BinaryPrimitives.ReadUInt64LittleEndian(header[32..]), "a section");
+
+    /// <summary>
+    /// <paramref name="size"/> bytes of the file at <paramref name="offset"/>, both as the file itself gives them: they are checked against its
+    /// length before anything is allocated, so a file that claims more than it has costs nothing.
+    /// </summary>
+    internal static byte[] ReadRange(SafeFileHandle file, string path, ulong offset, ulong size, string what)
     {
-        ulong offset = BinaryPrimitives.ReadUInt64LittleEndian(header[24..]);
-        ulong size = BinaryPrimitives.ReadUInt64LittleEndian(header[32..]);
-        ulong fileLength = (ulong)RandomAccess.GetLength(file);
-        if (size > fileLength || offset > fileLength - size || size > (ulong)Array.MaxLength)
-            throw new InvalidDataException($"'{path}' is truncated: it ends inside one of its sections.");
-        var data = new byte[(int)size];
-        ReadExactly(file, data, (long)offset, path);
-        return data;
+        ulong length = (ulong)RandomAccess.GetLength(file);
+        if (offset > length || size > length - offset)
+            throw new InvalidDataException(
+                $"'{path}' is damaged or truncated: {what} would be {size} bytes at offset {offset}, and the file has {length}.");
+        if (size > (ulong)Array.MaxLength)
+            throw new InvalidDataException($"'{path}': {what} is {size} bytes, more than can be read at once.");
+
+        var bytes = new byte[(int)size];
+        ReadExactly(file, bytes, (long)offset, path);
+        return bytes;
     }
 
     private static ulong? FindFunction(
         SafeFileHandle file, string path, byte[] sections, ReadOnlySpan<byte> symtab, ReadOnlySpan<byte> strtab,
         (byte[]? Versym, Dictionary<int, string>? Names) versions, string function)
     {
-        var symbols = new byte[(long)BinaryPrimitives.ReadUInt64LittleEndian(symtab[32..])];
-        ReadExactly(file, symbols, (long)BinaryPrimitives.ReadUInt64LittleEndian(symtab[24..]), path);
-        var names = new byte[(long)BinaryPrimitives.ReadUInt64LittleEndian(strtab[32..])];
-        ReadExactly(file, names, (long)BinaryPrimitives.ReadUInt64LittleEndian(strtab[24..]), path);
+        var symbols = ReadSection(file, path, symtab);
+        var names = ReadSection(file, path, strtab);
         if (versions.Versym is { } versym && versym.Length / 2 < symbols.Length / SymbolSize)
             throw new InvalidDataException($"'{path}': the symbol version table is shorter than the symbol table.");
 
@@ -188,7 +195,7 @@ internal static class ElfSymbols
             if (version is not null && version != symbolVersion)
                 continue;
 
-            var section = Section(sections, sectionIndex);
+            var section = SectionOf(sections, sectionIndex, function, path);
             ulong address = BinaryPrimitives.ReadUInt64LittleEndian(section[16..]);
             ulong offset = BinaryPrimitives.ReadUInt64LittleEndian(section[24..]);
             byte binding = (byte)(sym[4] >> 4);
@@ -284,8 +291,17 @@ internal static class ElfSymbols
         => names.StartsWith(wanted) && names.Length > wanted.Length && names[wanted.Length] is 0 or (byte)'@'
             && names[wanted.Length..].Contains((byte)0);
 
+    /// <summary>The header of the section a symbol says it is in, which the file must have.</summary>
+    private static ReadOnlySpan<byte> SectionOf(byte[] sections, ushort index, string symbol, string path)
+        => index < sections.Length / SectionHeaderSize
+            ? Section(sections, index)
+            : throw new InvalidDataException(
+                $"'{path}': symbol '{symbol}' is in section {index}, and the file has {sections.Length / SectionHeaderSize} sections.");
+
     internal static ReadOnlySpan<byte> Section(byte[] sections, int index)
-        => sections.AsSpan(index * SectionHeaderSize, SectionHeaderSize);
+        => index >= 0 && index < sections.Length / SectionHeaderSize
+            ? sections.AsSpan(index * SectionHeaderSize, SectionHeaderSize)
+            : throw new InvalidDataException($"The ELF file has no section {index}: it has {sections.Length / SectionHeaderSize}.");
 
     internal static SafeFileHandle OpenRead(string path)
     {
@@ -301,6 +317,8 @@ internal static class ElfSymbols
 
     internal static void ReadExactly(SafeFileHandle file, Span<byte> buffer, long offset, string path)
     {
+        if (offset < 0)
+            throw new InvalidDataException($"'{path}' is damaged: one of its ELF tables is at an offset no file has.");
         int total = 0;
         while (total < buffer.Length)
         {

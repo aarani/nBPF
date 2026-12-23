@@ -443,12 +443,18 @@ Uprobes:
   and is refused if that leaves two addresses; `function@VERSION` selects a
   version. It reads only the headers, symbol and version tables, not the whole
   file. IFUNCs are refused with an explanation, since the symbol is the
-  resolver, not the code that runs.
+  resolver, not the code that runs. What the binary says of sizes and indices
+  (sections, symbols, USDT notes) is checked against the file before it is
+  used, so a damaged or crafted one is an `InvalidDataException`, not a huge
+  allocation.
 - **Lifetime:** the probe disappears with the process, like a kprobe.
 - **Tests:**
   - `ElfSymbolsTests` checks the resolver against the checked-in BPF fixture,
     cross-checked with Nbpf.Elf's own reading of it, and the choice between
     symbols of one name against hand-built files.
+  - `CraftedElfTests` writes binaries with one size or index wrong each
+    (a symbol in a section that is not there, a symbol table or notes larger
+    than the file, note sizes that overflow) and checks each is refused.
   - `UprobeAttachTests` probes `getpgid` in the libc the test process has
     mapped, and calls it with yet another magic pid. The entry count is exact,
     and the uretprobe sees `-1`, through `Auto` and the forced ioctl.
