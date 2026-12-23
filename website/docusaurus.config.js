@@ -2,8 +2,9 @@
 import { themes as prismThemes } from 'prism-react-renderer';
 
 // The site is served from https://nbpf.io (GitHub Pages with a custom domain: static/CNAME names it, and the domain is set in the repository's Pages settings).
-// Its pages come from three places: src/pages (the landing page, React), docs/ (what is written by hand)
-// and docs/guide and docs/api, which eng/gen-site-docs.sh writes from the repository's Markdown files and the
+// Its pages come from three places: src/pages (the landing page, React), docs/learn (written by hand for people learning eBPF and nBPF:
+// the concepts, the tutorial, the how-to pages; their code samples are checked against examples/Tutorial by eng/gen-site-docs.cs)
+// and docs/guide and docs/api, which eng/gen-site-docs.sh writes from the repository's Markdown files (the "Project" section) and the
 // XML documentation of the libraries. The generated two are not checked in.
 
 /** @type {import('@docusaurus/types').Config} */
@@ -75,9 +76,10 @@ const config = {
         title: 'nBPF',
         logo: { alt: 'nBPF', src: 'img/logo.svg' },
         items: [
-          { type: 'docSidebar', sidebarId: 'guide', position: 'left', label: 'Guide' },
+          { type: 'docSidebar', sidebarId: 'learn', position: 'left', label: 'Learn' },
           { type: 'docSidebar', sidebarId: 'api', position: 'left', label: 'API reference' },
           { to: '/availability', label: 'Availability', position: 'left' },
+          { type: 'docSidebar', sidebarId: 'guide', position: 'left', label: 'Project' },
           { to: '/blog', label: 'Blog', position: 'left' },
           { href: 'https://www.nuget.org/packages/Nbpf.Core', label: 'NuGet', position: 'right' },
           { href: 'https://github.com/aarani/nBPF', label: 'GitHub', position: 'right' },
@@ -87,10 +89,17 @@ const config = {
         style: 'dark',
         links: [
           {
-            title: 'Docs',
+            title: 'Learn',
             items: [
-              { label: 'Overview', to: '/guide/overview' },
-              { label: 'Status', to: '/guide/status' },
+              { label: 'Start here', to: '/learn' },
+              { label: 'eBPF in small steps', to: '/learn/concepts/what-is-ebpf' },
+              { label: 'Tutorial', to: '/learn/tutorial/setup' },
+            ],
+          },
+          {
+            title: 'Reference',
+            items: [
+              { label: 'What works today', to: '/guide/status' },
               { label: 'API reference', to: '/api' },
               { label: 'Availability by kernel', to: '/availability' },
               { label: 'Blog', to: '/blog' },
@@ -103,6 +112,7 @@ const config = {
               { label: 'Releases and changelog', href: 'https://github.com/aarani/nBPF/releases' },
               { label: 'NuGet', href: 'https://www.nuget.org/packages/Nbpf.Core' },
               { label: 'docs.ebpf.io', href: 'https://docs.ebpf.io' },
+              { label: 'Credits', to: '/learn/credits' },
             ],
           },
         ],

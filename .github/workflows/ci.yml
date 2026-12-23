@@ -73,6 +73,9 @@ jobs:
         run: eng/pack.sh Release
       - name: Build a program from them
         run: eng/pack-smoke.sh
+      # The code of the website's tutorial (examples/Tutorial), built from the same packages and run for a few seconds each on the runner's kernel.
+      - name: Build and run the tutorial
+        run: eng/tutorial-smoke.sh --run
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: nuget-packages

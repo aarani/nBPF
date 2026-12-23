@@ -1,7 +1,7 @@
 name: Website
 
-# The website (https://nbpf.io, a Docusaurus site in website/): the guide, the blog, and the API reference generated from the libraries' XML documentation
-# (eng/gen-site-docs.sh). A pull request builds it, so a broken link or a page that fails to render is found before it is merged; a push to main publishes it to GitHub Pages.
+# The website (https://nbpf.io, a Docusaurus site in website/): the learning pages (website/docs/learn, whose code samples must be the files of examples/Tutorial),
+# the project pages, the blog, and the API reference generated from the libraries' XML documentation (eng/gen-site-docs.sh). A pull request builds it, so a broken link or a page that fails to render is found before it is merged; a push to main publishes it to GitHub Pages.
 # Once, in the repository's settings: Pages > Source: GitHub Actions, and the custom domain nbpf.io (website/static/CNAME names it, and the DNS points at GitHub).
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - 'src/**'
       - '*.md'
       - 'examples/README.md'
+      - 'examples/Tutorial/**'
       - 'eng/gen-site-docs.*'
       - '.config/dotnet-tools.json'
       - '.github/workflows/pages.yml'
@@ -20,6 +21,7 @@ on:
       - 'src/**'
       - '*.md'
       - 'examples/README.md'
+      - 'examples/Tutorial/**'
       - 'eng/gen-site-docs.*'
       - '.config/dotnet-tools.json'
       - '.github/workflows/pages.yml'
@@ -46,8 +48,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: website/package-lock.json
-      # The API pages (DefaultDocumentation, from the XML documentation of Nbpf.Core, .Kernel, .Btf and .Elf) and the guide (the repository's Markdown files).
-      - name: Generate the API reference and the guide
+      # The API pages (DefaultDocumentation, from the XML documentation of Nbpf.Core, .Kernel, .Btf and .Elf) and the project pages (the repository's Markdown files);
+      # it also checks the code samples of the learning pages against examples/Tutorial.
+      - name: Generate the API reference and the project pages
         run: eng/gen-site-docs.sh
       - name: Install the site's dependencies
         working-directory: website

@@ -20,7 +20,7 @@ body:
     attributes:
       label: nBPF version
       description: The version of the Nbpf packages, or the commit.
-      placeholder: 0.1.0-preview.4
+      placeholder: 0.1.0-preview.5
     validations:
       required: true
   - type: input

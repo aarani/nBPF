@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <!-- A map is a field with no initializer: the nBPF compiler gives it its meaning. -->
+    <NoWarn>CS0649;CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Nbpf.Kernel.All" Version="0.1.0-preview.5" />
+  </ItemGroup>
+</Project>
