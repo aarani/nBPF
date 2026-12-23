@@ -134,12 +134,13 @@ internal sealed partial class FunctionBuilder
     }
 
     /// <summary>
-    /// A map is one map's address, put in the instruction by the loader: every call has to name one. A phi of maps that is
-    /// left over (one that is only compared, say) has no register to be in either.
+    /// A map is one map's address, put in the instruction by the loader: every call has to name one, or take the map a map of maps holds
+    /// (a pointer the program looked up, which the verifier types as that map). A phi of maps that is left over (one that is only compared,
+    /// say) has no register to be in either.
     /// </summary>
     private void CheckMapsAreStatic()
     {
-        var bad = _mapUses.Where(u => Canon(u.Map).Op != Op.MapRef).Select(u => u.Location)
+        var bad = _mapUses.Where(u => Canon(u.Map).Op is not (Op.MapRef or Op.InnerMap)).Select(u => u.Location)
             .Concat(_fn.Instructions.Where(i => i is { Op: Op.Phi, Shape: IrShape.Map }).Select(i => i.Loc))
             .ToList();
         if (bad.Count == 0)
