@@ -19,11 +19,13 @@ internal static unsafe class RtNetlink
 {
     // linux/netlink.h, linux/rtnetlink.h, linux/if_link.h
     internal const ushort NLMSG_ERROR = 2;
-    internal const ushort RTM_SETLINK = 19;
+    internal const ushort RTM_NEWLINK = 16, RTM_GETLINK = 18, RTM_SETLINK = 19;
     internal const ushort NLM_F_REQUEST = 0x1, NLM_F_ACK = 0x4;
     internal const ushort NLM_F_CAPPED = 0x100, NLM_F_ACK_TLVS = 0x200;
     internal const ushort NLA_F_NESTED = 0x8000, NLA_TYPE_MASK = 0x3FFF;
     internal const ushort IFLA_XDP = 43, IFLA_XDP_FD = 1, IFLA_XDP_FLAGS = 3;
+    internal const ushort IFLA_XDP_DRV_PROG_ID = 5, IFLA_XDP_SKB_PROG_ID = 6, IFLA_XDP_HW_PROG_ID = 7;
+    internal const ushort IFLA_XDP_EXPECTED_FD = 8;
     internal const ushort NLMSGERR_ATTR_MSG = 1;
 
     internal const int NlMsgHdrLength = 16, IfInfoMsgLength = 16, NlAttrHdrLength = 4;
@@ -32,7 +34,7 @@ internal static unsafe class RtNetlink
     /// mode the flags name.</summary>
     internal const int DetachFd = -1;
 
-    private const int EINTR = 4, EAGAIN = 11;
+    private const int EINTR = 4, EAGAIN = 11, ENODEV = 19;
     private static int _sequence;
 
     /// <summary>The kernel's answer to one request: 0 or a positive errno, plus the
@@ -48,20 +50,21 @@ internal static unsafe class RtNetlink
     /// IFLA_XDP | NLA_F_NESTED                                               4 bytes
     ///   IFLA_XDP_FD     s32 program fd                                      8 bytes
     ///   IFLA_XDP_FLAGS  u32 XDP_FLAGS_*                                     8 bytes
+    ///   IFLA_XDP_EXPECTED_FD  s32 program fd, only if given                 8 bytes
     /// </code>
     /// </summary>
-    internal static byte[] EncodeSetXdp(uint sequence, int ifindex, int progFd, uint xdpFlags)
+    internal static byte[] EncodeSetXdp(uint sequence, int ifindex, int progFd, uint xdpFlags, int? expectedFd = null)
     {
         const int fdAttrLength = NlAttrHdrLength + sizeof(int);
         const int flagsAttrLength = NlAttrHdrLength + sizeof(uint);
-        const int xdpAttrLength = NlAttrHdrLength + fdAttrLength + flagsAttrLength;
-        const int totalLength = NlMsgHdrLength + IfInfoMsgLength + xdpAttrLength;
+        int xdpAttrLength = NlAttrHdrLength + fdAttrLength + flagsAttrLength + (expectedFd is null ? 0 : fdAttrLength);
+        int totalLength = NlMsgHdrLength + IfInfoMsgLength + xdpAttrLength;
 
         var message = new byte[totalLength];
         var span = message.AsSpan();
 
         // nlmsghdr; the kernel fills in the sender pid, so 0 is fine.
-        BinaryPrimitives.WriteUInt32LittleEndian(span, totalLength);
+        BinaryPrimitives.WriteUInt32LittleEndian(span, (uint)totalLength);
         BinaryPrimitives.WriteUInt16LittleEndian(span[4..], RTM_SETLINK);
         BinaryPrimitives.WriteUInt16LittleEndian(span[6..], NLM_F_REQUEST | NLM_F_ACK);
         BinaryPrimitives.WriteUInt32LittleEndian(span[8..], sequence);
@@ -81,6 +84,13 @@ internal static unsafe class RtNetlink
         var flags = fd[fdAttrLength..];
         WriteAttrHeader(flags, flagsAttrLength, IFLA_XDP_FLAGS);
         BinaryPrimitives.WriteUInt32LittleEndian(flags[NlAttrHdrLength..], xdpFlags);
+
+        if (expectedFd is { } expected)
+        {
+            var attr = flags[flagsAttrLength..];
+            WriteAttrHeader(attr, fdAttrLength, IFLA_XDP_EXPECTED_FD);
+            BinaryPrimitives.WriteInt32LittleEndian(attr[NlAttrHdrLength..], expected);
+        }
 
         return message;
     }
@@ -141,23 +151,29 @@ internal static unsafe class RtNetlink
 
     private static string? FindStringAttr(ReadOnlySpan<byte> attrs, ushort wanted)
     {
+        var value = FindAttr(attrs, wanted);
+        if (value.IsEmpty)
+            return null;
+        int nul = value.IndexOf((byte)0);
+        return Encoding.UTF8.GetString(nul < 0 ? value : value[..nul]);
+    }
+
+    /// <summary>The value of the first attribute of type <paramref name="wanted"/>, or empty.</summary>
+    private static ReadOnlySpan<byte> FindAttr(ReadOnlySpan<byte> attrs, ushort wanted)
+    {
         while (attrs.Length >= NlAttrHdrLength)
         {
             ushort length = BinaryPrimitives.ReadUInt16LittleEndian(attrs);
             ushort type = BinaryPrimitives.ReadUInt16LittleEndian(attrs[2..]);
             if (length < NlAttrHdrLength || length > attrs.Length)
-                return null; // a truncated attribute; the errno still stands on its own
+                return default; // a truncated attribute; an ack's errno still stands on its own
 
             if ((type & NLA_TYPE_MASK) == wanted)
-            {
-                var value = attrs[NlAttrHdrLength..length];
-                int nul = value.IndexOf((byte)0);
-                return Encoding.UTF8.GetString(nul < 0 ? value : value[..nul]);
-            }
+                return attrs[NlAttrHdrLength..length];
 
             attrs = attrs[Math.Min(Align4(length), attrs.Length)..];
         }
-        return null;
+        return default;
     }
 
     /// <summary>The next request sequence number; acks and echoes carry it back.</summary>
@@ -167,10 +183,48 @@ internal static unsafe class RtNetlink
     /// Sends one RTM_SETLINK IFLA_XDP request to the kernel and waits for its ack.
     /// <paramref name="progFd"/> is the program to attach, or <see cref="DetachFd"/>.
     /// </summary>
-    internal static Ack SetXdp(int ifindex, int progFd, uint xdpFlags)
+    internal static Ack SetXdp(int ifindex, int progFd, uint xdpFlags, int? expectedFd = null)
     {
         uint sequence = NextSequence();
-        return Request(EncodeSetXdp(sequence, ifindex, progFd, xdpFlags), sequence, "RTM_SETLINK").Ack;
+        return Request(EncodeSetXdp(sequence, ifindex, progFd, xdpFlags, expectedFd), sequence, "RTM_SETLINK").Ack;
+    }
+
+    /// <summary>The ids of the XDP programs on an interface, per mode; 0 where there is none.</summary>
+    internal readonly record struct XdpProgramIds(uint Driver, uint Generic, uint Offload);
+
+    /// <summary>Asks for the interface with RTM_GETLINK and returns the XDP programs on it,
+    /// or null if there is no such interface.</summary>
+    internal static XdpProgramIds? GetXdpProgramIds(int ifindex)
+    {
+        uint sequence = NextSequence();
+        var request = new NetlinkMessageBuilder(RTM_GETLINK, NLM_F_REQUEST | NLM_F_ACK, sequence);
+        BinaryPrimitives.WriteInt32LittleEndian(request.Reserve(IfInfoMsgLength)[4..], ifindex);
+
+        var (ack, link) = Request(request.Build(), sequence, "RTM_GETLINK", RTM_NEWLINK);
+        if (ack.Errno == ENODEV)
+            return null;
+        if (ack.Errno != 0 || link is null)
+            throw new BpfException(
+                $"RTM_GETLINK for interface {ifindex} failed with errno {ack.Errno}" +
+                (ack.Message is null ? "." : $": {ack.Message}."),
+                ack.Errno);
+        return ParseXdpProgramIds(link);
+    }
+
+    /// <summary>Reads the program ids out of an RTM_NEWLINK message's IFLA_XDP attribute.</summary>
+    internal static XdpProgramIds ParseXdpProgramIds(ReadOnlySpan<byte> link)
+    {
+        var xdp = FindAttr(link[(NlMsgHdrLength + IfInfoMsgLength)..], IFLA_XDP);
+        return new XdpProgramIds(
+            ReadId(xdp, IFLA_XDP_DRV_PROG_ID),
+            ReadId(xdp, IFLA_XDP_SKB_PROG_ID),
+            ReadId(xdp, IFLA_XDP_HW_PROG_ID));
+
+        static uint ReadId(ReadOnlySpan<byte> attrs, ushort type)
+        {
+            var value = FindAttr(attrs, type);
+            return value.Length < sizeof(uint) ? 0 : BinaryPrimitives.ReadUInt32LittleEndian(value);
+        }
     }
 
     /// <summary>
@@ -196,7 +250,7 @@ internal static unsafe class RtNetlink
             }
 
             byte[]? echo = null;
-            var reply = new byte[8192];
+            var reply = new byte[32768]; // an RTM_GETLINK reply describes the whole interface
             while (true)
             {
                 nint received;

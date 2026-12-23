@@ -552,7 +552,8 @@ the real shape of the verifier problems is known.
   goto fail`, then the copy in aligned 8/4/2/1-byte chunks. A variable offset is first checked
   `<= 0xFFFF` (unsigned, so a negative one fails), because the verifier rejects packet arithmetic with an
   unbounded register. A read whose result only feeds the next branch jumps straight to the branch's
-  targets. The 6.8.12 and 5.15.227 verifiers accept the variable-offset sequence as written (M6).
+  targets. A failed `TryRead` zeroes its destination on the way to `fail`, as `value = default` does on
+  the host. The 6.8.12 and 5.15.227 verifiers accept the variable-offset sequence as written (M6).
 - **Patterns the selector applies** (selection, not optimization): compare feeding a branch becomes one
   jump; packet check feeding a branch becomes direct jumps; constant conversions and returns become
   immediates; constants and stack addresses fold into immediates and `r10 + offset`; self-moves and jumps
@@ -815,7 +816,8 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
   every iteration (it dominates every back edge) compares an induction variable, a header phi that moves by the
   same constant on every back edge from a start the analysis can range, with a value whose range is known. Counting
   up or down, strictly or not, signed or unsigned, 32 or 64 bits, bytes and shorts that wrap included, `!=` with a
-  constant start and limit, and a `do`/`while` that tests the incremented counter (whose body runs once more). A
+  constant start and limit, and a `do`/`while` that tests the incremented counter (whose body runs once more, unless
+  the first step wraps). A
   limit is known when it is a constant, masked (`n & 31`), a narrow load (a byte or a short), a value an earlier
   branch checked, or an outer loop's counter; a limit that is only as large as its type is no bound.
 - **Then the budget** (**NBPF6002**): the verifier walks the iterations one after another, with a budget of one
@@ -828,7 +830,7 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
 - **How it is checked.** On **6.8.12 and 6.18.64**: each of the 11 bounded shapes runs in the kernel on 10 inputs
   against a C# model of the same loop (110 cases), and a packet loop on 6 frame lengths; the three refused shapes are
   compiled with the check off and refused by both kernels, so the errors are not spurious. On the host: negative
-  fixtures with the expected lines marked (`LoopBounds` holds 14 loops, 6 refused, among them byte counters that wrap,
+  fixtures with the expected lines marked (`LoopBounds` holds 17 loops, 8 refused, among them byte counters that wrap,
   `!=` a variable, a limit from a map value, a loop bounded by a parameter of its callee, and a counter whose test only
   runs on some iterations), and the exact trip count of each loop. Mutations that make a test fail: a bound off by one,
   the wrap check removed, a type-wide limit accepted as a bound, an exit that need not run every iteration.

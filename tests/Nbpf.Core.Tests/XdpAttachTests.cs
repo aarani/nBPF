@@ -152,6 +152,56 @@ public class XdpAttachTests
         Assert.Equal(hasLinks ? XdpAttachMechanism.Link : XdpAttachMechanism.Netlink, auto.Mechanism);
     }
 
+    [KernelFeatureTheory(ProgType = BpfProgType.Xdp)]
+    [InlineData(XdpAttachMode.Generic, XdpAttachMechanism.Netlink)]
+    [InlineData(XdpAttachMode.Default, XdpAttachMechanism.Netlink)]
+    [InlineData(XdpAttachMode.Generic, XdpAttachMechanism.Auto)] // a link on 5.9+
+    public void Disposing_a_netlink_attachment_leaves_a_replacement_program_attached(
+        XdpAttachMode mode, XdpAttachMechanism replacement)
+    {
+        using var ours = BpfObject.Load(XdpTestRunTests.XdpObject);
+        using var theirs = BpfObject.Load(XdpTestRunTests.XdpObject);
+        int loopback = NetworkInterfaces.IndexOf(Loopback);
+        var other = theirs.Programs["xdp_bad_udp"];
+
+        var attachment = ours.Programs["xdp_bad_udp"].AttachXdp(Loopback, mode, XdpAttachMechanism.Netlink);
+        // Someone else detaches it and attaches their own.
+        Assert.Equal(0, RtNetlink.SetXdp(loopback, RtNetlink.DetachFd, (uint)XdpAttachMode.Generic).Errno);
+        using var newer = other.AttachXdp(Loopback, XdpAttachMode.Generic, replacement);
+
+        attachment.Dispose();
+
+        Assert.Equal(BpfSyscall.GetProgramId(other.Handle), RtNetlink.GetXdpProgramIds(loopback)!.Value.Generic);
+    }
+
+    [KernelFeatureTheory(ProgType = BpfProgType.Xdp)]
+    [InlineData(XdpAttachMode.Generic)]
+    [InlineData(XdpAttachMode.Default)]
+    public void Netlink_attachment_detaches_after_its_program_was_disposed(XdpAttachMode mode)
+    {
+        int loopback = NetworkInterfaces.IndexOf(Loopback);
+        XdpAttachment attachment;
+        using (var obj = BpfObject.Load(XdpTestRunTests.XdpObject))
+            attachment = obj.Programs["xdp_bad_udp"].AttachXdp(Loopback, mode, XdpAttachMechanism.Netlink);
+        Assert.NotEqual(0u, RtNetlink.GetXdpProgramIds(loopback)!.Value.Generic);
+
+        attachment.Dispose();
+
+        Assert.Equal(default(RtNetlink.XdpProgramIds), RtNetlink.GetXdpProgramIds(loopback));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
+    public void Disposing_a_netlink_attachment_that_was_already_detached_is_not_an_error()
+    {
+        using var obj = BpfObject.Load(XdpTestRunTests.XdpObject);
+        var attachment = obj.Programs["xdp_bad_udp"]
+            .AttachXdp(Loopback, XdpAttachMode.Generic, XdpAttachMechanism.Netlink);
+        int loopback = NetworkInterfaces.IndexOf(Loopback);
+        Assert.Equal(0, RtNetlink.SetXdp(loopback, RtNetlink.DetachFd, (uint)XdpAttachMode.Generic).Errno);
+
+        attachment.Dispose();
+    }
+
     private static UdpClient Receiver(ushort port)
     {
         var client = FixedPort.UdpReceiver(new IPEndPoint(IPAddress.Loopback, port));
