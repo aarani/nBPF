@@ -68,7 +68,7 @@ the verifier sees them. A program the verifier refuses throws `BpfVerifierExcept
 
 ## Packages
 
-The packages are on nuget.org. The current release, `0.1.0-preview.4`, is a preview, so add `--prerelease` (or a version) when you install one. (`eng/pack.sh` makes every package into `artifacts/packages/`, a folder you can use as a NuGet source, if you build them yourself.) Two meta packages split them by where the code runs:
+The packages are on nuget.org. The current release, `0.1.0-preview.5`, is a preview, so add `--prerelease` (or a version) when you install one. (`eng/pack.sh` makes every package into `artifacts/packages/`, a folder you can use as a NuGet source, if you build them yourself.) Two meta packages split them by where the code runs:
 
 | Meta package | Code that runs | Brings |
 |---|---|---|
@@ -100,9 +100,8 @@ dotnet add package Nbpf.Kernel.All --prerelease
 ```
 
 `Program.cs`, a program that drops UDP datagrams to port 13132 and counts them. The headers (`Ethhdr`, `Iphdr`, `Udphdr`, `Tcphdr`, `Ipv6hdr`, ...) are
-every structure of the kernel, generated, in `Nbpf.Kernel.Structs`, with `__be16` and `__be32` fields read in host order. (They arrive with the release after
-`0.1.0-preview.4`, which still has the hand-written `EthHdr`, `Ipv4Hdr` and `UdpHdr`.) The kernel also has structures named `file` and `path`: in a file
-that uses `System.IO` too, alias the ones you need (`using Iphdr = Nbpf.Kernel.Structs.Iphdr;`).
+every structure of the kernel, generated, in `Nbpf.Kernel.Structs`, with `__be16` and `__be32` fields read in host order. The kernel also has
+structures named `file` and `path`: in a file that uses `System.IO` too, alias the ones you need (`using Iphdr = Nbpf.Kernel.Structs.Iphdr;`).
 
 ```csharp
 using Nbpf.Kernel;
@@ -228,21 +227,22 @@ src/Nbpf.Compiler/    the C# to BPF compiler and its MSBuild targets
 src/Nbpf.Compiler.Tool/  the compiler's command line as a .NET tool (nbpf-compiler)
 src/Nbpf.Kernel.All/, src/Nbpf.Userspace.All/  the two meta packages: everything for writing programs, and everything for loading them
 tests/                one test project per library, plus the compiler's fixtures and, in tests/Interop, programs built with libbpf's headers
-examples/             programs built from the nuget.org packages alone, outside nBPF.sln (examples/README.md)
+examples/             programs built from the nuget.org packages alone, outside nBPF.sln (examples/README.md): the Playground, and the code of the
+                      website's tutorial
 eng/                  scripts: Linux test runner, kernel builds, generators, packaging, the interop checks
-website/              the documentation site, https://nbpf.io (Docusaurus): the guide, the API reference, a blog, and which kernels have what
+website/              the documentation site, https://nbpf.io (Docusaurus): pages for learning eBPF and nBPF (concepts, a tutorial), the API reference,
+                      a blog, and which kernels have what
 ```
 
 ## Example
 
 [`examples/Playground`](examples/README.md) is a program and the application that loads it, which reference only the packages (no project in `src/`) and use
-the generated classes above. It asks for `0.1.0-preview.5`, which is not on nuget.org yet; until it is,
-[examples/README.md](examples/README.md) says how to build it from packages you pack yourself. What it has: bounded loops of every shape, XDP programs checked with `BPF_PROG_TEST_RUN`, tracepoints on exec and on KVM, and a
-kprobe and kretprobe on `kernel_clone`.
+the generated classes above. What it has: bounded loops of every shape, XDP programs checked with `BPF_PROG_TEST_RUN`, tracepoints on exec and
+on KVM, and a kprobe and kretprobe on `kernel_clone`.
 
 ## Reading further
 
-- [nbpf.io](https://nbpf.io): this documentation as a website, with the API reference, a blog and a matrix of which helpers, program types and map types each kernel has (`website/`, built by the **Website** workflow; [STATUS.md](STATUS.md#the-website) says how to build it).
+- [nbpf.io](https://nbpf.io): the website. Start there if you are new to eBPF: [eBPF in small steps](https://nbpf.io/learn/concepts/what-is-ebpf) explains the ideas, and the [tutorial](https://nbpf.io/learn/tutorial/setup) builds a program and its application chapter by chapter. It also has the API reference, a blog and a matrix of which helpers, program types and map types each kernel has (`website/`, built by the **Website** workflow; [STATUS.md](STATUS.md#the-website) says how to build it).
 - [STATUS.md](STATUS.md): what exists and works today, milestone by milestone, with every limit that is known.
 - [DESIGN.md](DESIGN.md): the plan, the architecture and why.
 - [COMPILER.md](COMPILER.md): the C# to BPF compiler's plan, decisions and what each milestone settled.

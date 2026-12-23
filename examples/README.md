@@ -2,11 +2,36 @@
 
 Programs that use nBPF the way anyone outside this repository would: from the packages on nuget.org, with no project
 reference into `src/`. `examples/Directory.Build.props` is empty on purpose, so the repository's own build settings do not
-reach them, and `examples/nuget.config` restores from nuget.org alone. They are not part of `nBPF.sln` and CI does not
-build them.
+reach them, and `examples/nuget.config` restores from nuget.org alone. They are not part of `nBPF.sln`. CI does not build the
+Playground; it builds and runs the Tutorial, from the packages it has just packed.
 
-The Playground asks for `0.1.0-preview.5`, the first release with the generated packet headers (`Nbpf.Kernel.Structs`) it reads; until that tag is
-published, build the packages with `NBPF_VERSION=0.1.0-preview.5 eng/pack.sh` and add `artifacts/packages` to `examples/nuget.config`.
+Both ask for `0.1.0-preview.5`.
+
+## Tutorial
+
+The code of the [tutorial on nbpf.io](https://nbpf.io/learn/tutorial/setup), which teaches eBPF and nBPF one small step at a time. `Kernel/` has one
+`[BpfObject]` class for each chapter, and each `Host.<Chapter>/` is that chapter's application: its `Program.cs` is what the page tells the reader to put
+in their own `Host/Program.cs`. The pages show these files, and the website's build fails if a page and its file differ.
+
+| Chapter | Object | What it teaches |
+|---|---|---|
+| 1 | `Hello` | A tracepoint program that counts execs in a global; load, attach, read |
+| 2 | `Counter` | A hash map: execs by user |
+| 3 | `Events` | A ring buffer of typed events, with a struct both sides share |
+| 4 | `Family` | Kernel structures: `task_struct` and its parents, read with CO-RE |
+| 5 | `Packets` | XDP: read packet headers, count by protocol |
+| 6 | `Firewall` | XDP: drop a UDP port set by the application; `BPF_PROG_TEST_RUN` |
+| 7 | `Timing` | A kprobe and a kretprobe on `kernel_clone`, joined by a map |
+| 8 | `Debugging` | `bpf_trace_printk`, and catching the loader's exceptions |
+
+```bash
+cd examples/Tutorial/Host.Hello
+dotnet build
+sudo dotnet bin/Debug/net10.0/Host.dll
+```
+
+`eng/tutorial-smoke.sh` builds all of it from `artifacts/packages`; with `--run` it runs each application for a few seconds as root and checks its output, which
+is what CI does.
 
 ## Playground
 

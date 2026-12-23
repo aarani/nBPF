@@ -23,7 +23,7 @@ and MSBuild targets that run it on `dotnet build`. Kernels from 5.15 to 7.0 load
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Past that, three things are code and the rest is design:
 > the C# compiler (milestones M0 to M13, M7 mostly done; M13's verify step not yet run on 5.15; M14, hardening, not started),
-> the first slice of the skeleton generator (`Nbpf.SourceGen`), and the NuGet packages (`0.1.0-preview.4` is on nuget.org).
+> the first slice of the skeleton generator (`Nbpf.SourceGen`), and the NuGet packages (`0.1.0-preview.5` is on nuget.org).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
 > Anthropic's AI model, working through Claude Code. Across the whole project
@@ -77,12 +77,15 @@ src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR 
                       backend to BPF instructions (Backend/), object writer (Object/), verifier log translation
                       (Verify/), helper table (Helpers/), and the MSBuild targets (build/) (net10.0)
 src/Shared/           Small source files linked into the netstandard2.0 projects (the raw BTF passes also into Nbpf.Core)
-examples/              Programs that use the published nuget.org packages, as an outside user would (not in nBPF.sln, not built by CI); its own
+examples/              Programs that use the published nuget.org packages, as an outside user would (not in nBPF.sln); its own
                       Directory.Build.props and nuget.config keep the repository's settings and local feeds out. examples/Playground: Kernel/ is a library
                       of four C# BPF objects (Loops, Wire, Sched, Hypervisor: XDP, tracepoints, a kprobe and a kretprobe); Host/ is the application that
-                      references it, loads each through its generated skeleton class and checks them; run-linux.sh runs it in a container
-website/               The documentation site (https://nbpf.io): a Docusaurus (React) site with a landing page, the guide, a blog, an availability matrix of
-                      helpers, program types and map types by kernel, and the API reference. The guide and the API pages are generated, not checked in
+                      references it, loads each through its generated skeleton class and checks them; run-linux.sh runs it in a container (not built by CI).
+                      examples/Tutorial: the code of the website's tutorial, a Kernel/ library with one small object for each chapter and one
+                      application for each (Host.Hello, Host.Counter, ...); CI builds and runs it from the packed packages (eng/tutorial-smoke.sh)
+website/               The documentation site (https://nbpf.io): a Docusaurus (React) site with a landing page, the learning pages (website/docs/learn, written
+                      by hand: eBPF's concepts, a tutorial and how-to pages), the project pages (these Markdown files), a blog, an availability matrix of
+                      helpers, program types and map types by kernel, and the API reference. The project and API pages are generated, not checked in
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
@@ -106,9 +109,11 @@ eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, a
 eng/gen-tracepoints.cs Generates the context types of the tracepoints from the formats in eng/tracefs/ and the pinned BTF (dotnet run; Group.csproj runs it)
 eng/dump-tracefs.sh    Writes the formats of the running kernel's tracepoints (the content of a file in eng/tracefs/)
 eng/gen-site-docs.sh   Writes the website's generated pages: the API reference (DefaultDocumentation, a tool in .config/dotnet-tools.json, from the libraries' XML docs)
-                      and the guide (the repository's Markdown files); eng/gen-site-docs.cs finishes them and writes the data of the availability matrix
+                      and the project pages (the repository's Markdown files); eng/gen-site-docs.cs finishes them, writes the data of the availability
+                      matrix, and checks that every code sample of the learning pages is the file of examples/Tutorial it names
 eng/pack.sh            Makes every NuGet package into artifacts/packages (a local feed; the release job in ci.yml publishes them)
 eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone, and runs the tool package on it
+eng/tutorial-smoke.sh  Builds examples/Tutorial from those packages; with --run, runs each chapter's application as root and checks what it prints
 eng/interop-bpftool.sh, eng/interop-libbpf-objects.sh  Interop with libbpf in both directions (CI's `interop` job): bpftool loads every object our compiler writes; our loader runs the libbpf-style programs of tests/Interop
 eng/interop-expected-failures.txt  The objects the first of them expects libbpf or the verifier to refuse
 eng/check-doc-links.sh  Checks that every docs.ebpf.io link in the sources is a page that exists (the weekly doc-links.yml workflow)
@@ -1134,7 +1139,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   loaded one, and a missing one is a `FileNotFoundException` that says what the build needs. The application builds as Debug and the
   program's project, which it references, still builds optimized, with nothing set in either (the application is not made optimized; a project that is both an application and a program is
   stopped by the compiler's `NBPF3005` unless it sets `Optimize` itself). `-p:NbpfEmbedObjects=false` embeds nothing. Checked by two `dotnet build` tests (the object is in the host's assembly and follows a change;
-  it can be turned off and a program the compiler refuses stops the host's build), unit tests of the lookup, a Linux test that loads by type, and `eng/pack-smoke.sh` (an application that gets the targets through `Nbpf.Userspace.All`). The typed skeleton over it (names and types as C# members) is the skeleton generator above. **Packaging** (built; `0.1.0-preview.4` is on nuget.org): `eng/pack.sh` makes the packages and `eng/pack-smoke.sh` builds a program from them (see below). **Versions and releases:** the git tags are the only place a version is written. A tag `v<major>.<minor>.<patch>[-<prerelease>]` is that version (`v0.1.0-preview.2` is 0.1.0-preview.2, `v0.1.0` is stable; a suffix makes it a prerelease on nuget.org), and `eng/version.sh` works it out with MinVer (`eng/version/Nbpf.Version.csproj`, the only project that uses it): a commit after a tag is `<tag>.<commits since>` (0.1.0-preview.2.5), before any tag 0.1.0-preview.0.<commits>, and after a stable tag the next patch as `0.1.1-preview.0.<commits>`. `eng/pack.sh` passes that version to every pack and writes it to `artifacts/version.txt`; an ordinary build is 0.0.0-dev. To release: tag a commit of `main` and push the tag (`git tag v0.1.0-preview.2 && git push origin v0.1.0-preview.2`). **Publishing to nuget.org:** the tag runs `ci.yml`, whose `packages` job first runs `eng/check-release-tag.sh` (the tag is a version, its commit is on `main`, and the version worked out from the checkout is exactly the tag's, so nothing follows it), and its `publish` job, after build, packages, linux-tests, interop and the whole kernel matrix (`live-kernels.yml`, which `ci.yml` calls for a tag) pass, pushes every `.nupkg` and `.snupkg` with `dotnet nuget push --skip-duplicate`. There is no API key: the job runs in the `package` environment with `id-token: write`, and `NuGet/login` trades its OIDC token for a short-lived key under a trusted publishing policy on nuget.org (owner is the nuget.org user in the repository variable `NUGET_USER`, patterns `nBPF*` and `Nbpf.*`, repository `aarani/nBPF`, workflow `ci.yml`, environment `package`). Each package carries `PACKAGE.md` as its readme, its XML documentation (for what an editor shows; not the compiler's), a symbols package (none for the metas and the compiler, which have no assembly), and a deterministic build; `eng/pack.sh` turns on `ContinuousIntegrationBuild` in CI only (it rewrites the PDBs' source paths to `/_/`, which the tests, reading sources by those paths, cannot have).
+  it can be turned off and a program the compiler refuses stops the host's build), unit tests of the lookup, a Linux test that loads by type, and `eng/pack-smoke.sh` (an application that gets the targets through `Nbpf.Userspace.All`). The typed skeleton over it (names and types as C# members) is the skeleton generator above. **Packaging** (built; `0.1.0-preview.5` is on nuget.org): `eng/pack.sh` makes the packages and `eng/pack-smoke.sh` builds a program from them (see below). **Versions and releases:** the git tags are the only place a version is written. A tag `v<major>.<minor>.<patch>[-<prerelease>]` is that version (`v0.1.0-preview.2` is 0.1.0-preview.2, `v0.1.0` is stable; a suffix makes it a prerelease on nuget.org), and `eng/version.sh` works it out with MinVer (`eng/version/Nbpf.Version.csproj`, the only project that uses it): a commit after a tag is `<tag>.<commits since>` (0.1.0-preview.2.5), before any tag 0.1.0-preview.0.<commits>, and after a stable tag the next patch as `0.1.1-preview.0.<commits>`. `eng/pack.sh` passes that version to every pack and writes it to `artifacts/version.txt`; an ordinary build is 0.0.0-dev. To release: tag a commit of `main` and push the tag (`git tag v0.1.0-preview.2 && git push origin v0.1.0-preview.2`). **Publishing to nuget.org:** the tag runs `ci.yml`, whose `packages` job first runs `eng/check-release-tag.sh` (the tag is a version, its commit is on `main`, and the version worked out from the checkout is exactly the tag's, so nothing follows it), and its `publish` job, after build, packages, linux-tests, interop and the whole kernel matrix (`live-kernels.yml`, which `ci.yml` calls for a tag) pass, pushes every `.nupkg` and `.snupkg` with `dotnet nuget push --skip-duplicate`. There is no API key: the job runs in the `package` environment with `id-token: write`, and `NuGet/login` trades its OIDC token for a short-lived key under a trusted publishing policy on nuget.org (owner is the nuget.org user in the repository variable `NUGET_USER`, patterns `nBPF*` and `Nbpf.*`, repository `aarani/nBPF`, workflow `ci.yml`, environment `package`). Each package carries `PACKAGE.md` as its readme, its XML documentation (for what an editor shows; not the compiler's), a symbols package (none for the metas and the compiler, which have no assembly), and a deterministic build; `eng/pack.sh` turns on `ContinuousIntegrationBuild` in CI only (it rewrites the PDBs' source paths to `/_/`, which the tests, reading sources by those paths, cannot have).
 
   **Externs and kfuncs.** The loader resolves what an object declares with `__ksym` and `__kconfig` (libbpf's externs): kernel functions by name in the running
   kernel's BTF (without a `___flavour` suffix, as libbpf), typed variables likewise, untyped symbols from `/proc/kallsyms`, and configuration values into a read-only map (weak ones the kernel lacks are
@@ -1242,9 +1247,17 @@ dotnet build
 ### The website
 
 `website/` is a [Docusaurus](https://docusaurus.io) site (Node 20 or newer). Its API reference comes from the XML documentation of `Nbpf.Core`, `Nbpf.Kernel`, `Nbpf.Btf`, `Nbpf.Elf` and
-`Nbpf.Kernel.Types`, and its guide from `README.md`, `STATUS.md`, `DESIGN.md`, `COMPILER.md` and `examples/README.md`; the
+`Nbpf.Kernel.Types`, and its "Project" section from `README.md`, `STATUS.md`, `DESIGN.md`, `COMPILER.md` and `examples/README.md`; the
 [availability page](website/src/pages/availability.js) shows what the repository records for each kernel (`eng/helper-probes`, the helper table, the kernel versions CI runs). None
-of the generated pages is checked in, so generate them before the site is built or started:
+of the generated pages is checked in, so generate them before the site is built or started.
+
+The pages a newcomer reads are written by hand and checked in, in `website/docs/learn/`: `concepts/` (what eBPF is, in seven short pages, after the order of ideas of
+[docs.ebpf.io](https://docs.ebpf.io), which `credits.md` acknowledges), `tutorial/` (a setup page and eight chapters, each adding one thing to a program and the application that loads it)
+and `how-to/`. They are about nBPF and C#: nothing in them is built with clang. The code of the tutorial is `examples/Tutorial`, and a page shows it in a code block that follows a line
+`<!-- sample: examples/Tutorial/... -->`; `eng/gen-site-docs.cs` stops if such a block is not, line for line, the file or a part of it, and the `packages` job of CI builds the
+tutorial from the packed packages and runs every chapter on the runner's kernel (`eng/tutorial-smoke.sh --run`). So change a sample in `examples/Tutorial` and in its page together.
+
+To build the site:
 
 ```bash
 eng/gen-site-docs.sh

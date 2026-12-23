@@ -56,31 +56,31 @@ const features = [
     icon: '⚡',
     title: 'A loader with no libbpf',
     text: 'Loads a BPF object into the kernel from managed code: it speaks bpf(2) directly and parses ELF and BTF itself. Maps, ring buffers, CO-RE and global data, on Linux 5.4 and newer.',
-    to: '/api/Nbpf.Core',
+    to: '/learn/how-to/load-an-object',
   },
   {
     icon: '🧬',
     title: 'Write the program in C#',
     text: 'XDP, tc, tracepoint and kprobe programs as a restricted subset of C#. dotnet build turns them into a .bpf.o with no clang involved, and libbpf loads what comes out.',
-    to: '/api/Nbpf.Kernel',
+    to: '/learn/tutorial/hello',
   },
   {
     icon: '🧩',
     title: 'Typed all the way down',
     text: 'Typed maps, one generated enum for every helper flag and return value, programs typed by the kind of hook they attach to, and a skeleton class with your maps and globals as members.',
-    to: '/guide/overview',
+    to: '/learn/concepts/maps',
   },
   {
     icon: '🔬',
     title: 'The whole kernel, by CO-RE',
     text: 'Every structure of the kernel BTF has generated, typed accessors, read with a CO-RE relocation and followed through pointers, so a tracing program reads task_struct in C#.',
-    to: '/api/Nbpf.Kernel.Types',
+    to: '/learn/concepts/kernel-data',
   },
   {
     icon: '📦',
     title: 'Nothing native to ship',
     text: 'Two meta packages split the code by where it runs: Nbpf.Kernel.All in the kernel, Nbpf.Userspace.All in your program. AOT-compatible, and no native dependency to carry.',
-    to: '/guide/overview',
+    to: '/learn/how-to/packages',
   },
   {
     icon: '🧪',
@@ -104,8 +104,11 @@ function Hero() {
           <code>dotnet build</code> compile them. No libbpf, no clang, no native dependencies.
         </p>
         <div className={styles.buttons}>
-          <Link className="button button--primary button--lg" to="/guide/overview">
-            Get started
+          <Link className="button button--primary button--lg" to="/learn/tutorial/setup">
+            Start the tutorial
+          </Link>
+          <Link className={clsx('button button--lg', styles.ghost)} to="/learn/concepts/what-is-ebpf">
+            New to eBPF?
           </Link>
           <Link className={clsx('button button--lg', styles.ghost)} to="/api">
             API reference
@@ -186,7 +189,7 @@ function Cta() {
       <div className="container">
         <h2>It is early software</h2>
         <p>
-          Nothing here has a stable API yet, and the guide says exactly what works today and what does not.
+          Nothing here has a stable API yet, and the project pages say exactly what works today and what does not.
           Parts of the project are written with Claude, under the maintainer's supervision.
         </p>
         <Link className="button button--primary button--lg" to="/guide/status">

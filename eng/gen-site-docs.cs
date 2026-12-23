@@ -6,7 +6,10 @@
 //    would otherwise make every page "Nbpf.Kernel"), a sidebar label and the library's sidebar category.
 // 2. The repository's own Markdown files become the guide (website/docs/guide/): README.md is "Overview", STATUS.md, DESIGN.md, COMPILER.md and
 //    examples/README.md follow. A link to one of them stays a link between pages; a link to anything else in the repository (a source file, a script) becomes the
-//    file on GitHub.
+//    file on GitHub. They are the "Project" section of the site.
+// 3. The pages written by hand for people learning (website/docs/learn/) are checked, not written: a code block that follows a line `<!-- sample: path -->` has to
+//    be, line for line, the file at that path or a part of it. The tutorial's code is examples/Tutorial, which CI builds and runs (eng/tutorial-smoke.sh), so what a
+//    page shows is what was run. A block that has drifted from its file stops this script.
 #:property PublishAot=false
 #:property TreatWarningsAsErrors=false
 #:property NuGetAudit=false
@@ -84,7 +87,30 @@ foreach (var (file, page, title, position) in pages)
     var front = $"---\ntitle: {Quote(title)}\nsidebar_label: {Quote(title)}\nsidebar_position: {position}\nslug: /guide/{page}\ncustom_edit_url: {GitHub}{file}\n---\n\n";
     File.WriteAllText(Path.Combine(guide, page + ".md"), front + text);
 }
-File.WriteAllText(Path.Combine(guide, "_category_.json"), """{ "label": "Guide", "position": 1 }""" + "\n");
+File.WriteAllText(Path.Combine(guide, "_category_.json"), """{ "label": "Project", "position": 1 }""" + "\n");
+
+// ---- the learning pages: their samples are the files they name -------------------------------------------------------------------------------------------------
+var sampleBlock = new Regex(@"<!-- sample: (?<file>\S+) -->\n```[^\n]*\n(?<code>.*?)\n```", RegexOptions.Singleline);
+var sampleCount = 0;
+var drifted = new List<string>();
+foreach (var learnPage in Directory.EnumerateFiles(Path.Combine(docs, "learn"), "*.md", SearchOption.AllDirectories).Order())
+{
+    foreach (Match block in sampleBlock.Matches(File.ReadAllText(learnPage).Replace("\r\n", "\n")))
+    {
+        sampleCount++;
+        var sampleFile = Path.Combine(root, block.Groups["file"].Value);
+        var source = File.Exists(sampleFile) ? "\n" + File.ReadAllText(sampleFile).Replace("\r\n", "\n").TrimEnd('\n') + "\n" : null;
+        if (source is null || !source.Contains("\n" + block.Groups["code"].Value.TrimEnd('\n') + "\n"))
+            drifted.Add($"{Path.GetRelativePath(root, learnPage)}: the block after `sample: {block.Groups["file"].Value}` is not " + (source is null ? "a file" : "in that file"));
+    }
+}
+
+if (drifted.Count > 0)
+{
+    foreach (var line in drifted) Console.Error.WriteLine("error: " + line);
+    return 1;
+}
+
 // ---- the availability matrix ----------------------------------------------------------------------------------------------------------------------------------
 // website/src/data/availability.json, which the page website/src/pages/availability.js shows. What is known comes from the repository, and the page says which is which:
 //  - every helper's id, name and first release: the compiler's table, read from the kernel's headers (eng/gen-helpers.cs);
@@ -147,7 +173,8 @@ File.WriteAllText(Path.Combine(guide, "_category_.json"), """{ "label": "Guide",
     Console.WriteLine($"availability: {helperRows.Count} helpers, {allowed.Count} kernels measured, {kernels.Count} columns");
 }
 
-Console.WriteLine($"site docs: {libraries.Length} libraries, {pages.Length} guide pages");
+Console.WriteLine($"site docs: {libraries.Length} libraries, {pages.Length} project pages, {sampleCount} samples of the learning pages checked");
+return 0;
 
 // ---- the kernel's structures -------------------------------------------------------------------------------------------------------------------------------
 // Nbpf.Kernel.Types has a marker type for every structure of the kernel's BTF, about twelve thousand, and a page for each would be a site of 48 MiB with the sidebar of every page listing all of them.
