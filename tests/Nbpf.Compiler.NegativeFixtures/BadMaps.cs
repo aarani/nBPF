@@ -20,6 +20,8 @@ public static partial class BadMapDeclarations
     [MaxEntries(2048)] static UserRingBuffer smallRing;             // under a page
     [MaxEntries(4)] [StackDepth(655361)] static StackTraceMap deepFrames;
     [MaxEntries(1048577)] static Arena vast;                        // over 4 GB
+    [MaxEntries(4)] static ArrayMap<ulong, ulong> wideKey;          // an index is 4 bytes
+    [MaxEntries(4)] static PerCpuArrayMap<ushort, ulong> narrowKey; // an index is 4 bytes
 
     [Xdp]
     public static XdpAction Fine(XdpContext ctx) => XdpAction.Pass;

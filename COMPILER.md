@@ -787,7 +787,7 @@ gives each type its kernel number and its BTF definition, and the object model, 
   attribute: `[StackDepth]`, `[BloomHashes]` (`map_extra`), `[InnerMaxEntries]`, `[InnerMapFlags]` and `[ArenaAddress]` (an arena's `map_extra`, which a
   pinned arena needs to be mapped by another load).
 - **What the compiler refuses and what the kernel does.** A declaration that every kernel would refuse is a compile error where the compiler checks it: a size of
-  no entries, a ring buffer (either way round) whose size is not a power of two of at least 4096 bytes, `[StackDepth]` outside 1 to 655360, more than 15
+  no entries, an array or per-CPU array whose key is not 4 bytes, a ring buffer (either way round) whose size is not a power of two of at least 4096 bytes, `[StackDepth]` outside 1 to 655360, more than 15
   `[BloomHashes]`, an arena over 4 GB, an `[ArenaAddress]` that is not 4096-byte aligned or puts the arena across a 4 GB boundary, and the value and inner map
   types a map cannot have. A limit of the machine the object is loaded on is not guessed at, and the kernel refuses the map as the object loads: where pages are
   larger than 4096 bytes (some arm64 and others), a ring's size and an arena's address are multiples of that page and an arena's `max_entries` counts it; and
