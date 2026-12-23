@@ -38,7 +38,7 @@ It is early software. Nothing here has a stable API.
 ## Requirements
 
 - the .NET 10 SDK
-- Linux at runtime: 5.4 or newer for the loader, **5.15 or newer for programs compiled from C#**
+- Linux at runtime: 5.4 or newer for the loader, **5.15 or newer for programs compiled from C#** ([which kernels are supported](STATUS.md#supported-kernels))
 - root or `CAP_SYS_ADMIN`, to load and attach programs; on 5.8 and newer `CAP_BPF` with `CAP_NET_ADMIN` (networking) and `CAP_PERFMON` (tracing) is enough
 
 macOS and Windows can build the solution and run the parsing and compiler tests, but anything that loads a program needs
@@ -246,6 +246,9 @@ kprobe and kretprobe on `kernel_clone`.
 - [DESIGN.md](DESIGN.md): the plan, the architecture and why.
 - [COMPILER.md](COMPILER.md): the C# to BPF compiler's plan, decisions and what each milestone settled.
 - [AGENTS.md](AGENTS.md): rules for contributors and AI agents, including which docs to keep in sync.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to build, test and send a pull request.
+- [SECURITY.md](SECURITY.md): how to report a vulnerability, privately.
+- [Releases](https://github.com/aarani/nBPF/releases): the changelog, as the notes of each release.
 
 ## License
 
