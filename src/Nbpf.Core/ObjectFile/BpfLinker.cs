@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Nbpf.Core.Insns;
 using Nbpf.Core.Native;
 using Nbpf.Elf;
+using Nbpf.Shared;
 
 namespace Nbpf.Core.ObjectFile;
 
@@ -35,7 +36,7 @@ internal static class BpfLinker
     /// <summary>
     /// Relocates every program in the object. <paramref name="mapFds"/> is keyed by
     /// <see cref="BpfMapSpec.Name"/>: user maps by symbol name ("counts"), global
-    /// data by section name (".rodata"). CO-RE relocations are applied before this runs
+    /// data by section name (".rodata", ".data.foo"). CO-RE relocations are applied before this runs
     /// (<see cref="CoreRelocator"/>); <paramref name="externs"/> is what the object's externs resolved to.
     /// </summary>
     internal static IReadOnlyList<LinkedProgram> Link(
@@ -186,7 +187,7 @@ internal static class BpfLinker
             return;
         }
 
-        if (target.Name is ".rodata" or ".data" or ".bss")
+        if (GlobalDataSections.Classify(target.Name) is not null)
         {
             if (!mapFds.TryGetValue(target.Name, out int sectionFd))
                 throw new InvalidDataException(

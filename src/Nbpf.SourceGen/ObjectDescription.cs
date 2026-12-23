@@ -15,8 +15,8 @@ internal sealed record MapDescription(string Name, uint Type, uint KeySize, uint
 
 internal enum GlobalKind { ReadOnly, Data, Bss }
 
-/// <summary>A global variable of the object: in <c>.rodata</c> (a <c>static readonly</c> field in C#), <c>.data</c> or <c>.bss</c>, with the bytes it starts as.</summary>
-internal sealed record GlobalDescription(string Name, GlobalKind Kind, int Offset, int Size, IBtfType Type, byte[] Default);
+/// <summary>A global variable of the object: in <paramref name="Section"/>, a <c>.rodata</c> (a <c>static readonly</c> field in C#), <c>.data</c> or <c>.bss</c> one, with the bytes it starts as.</summary>
+internal sealed record GlobalDescription(string Name, GlobalKind Kind, string Section, int Offset, int Size, IBtfType Type, byte[] Default);
 
 /// <summary>
 /// What a host needs to know about a BPF object to give it a typed class: its programs, maps and globals, read from the object's ELF and BTF
@@ -80,12 +80,13 @@ internal sealed class ObjectDescription
             foreach (var def in BtfMapDefReader.Read(btf))
                 maps.Add(new MapDescription(def.Name, def.MapType, def.KeySize, def.ValueSize, def.MaxEntries, def.KeyType, def.ValueType, events.TryGetValue(def.Name, out var carried) ? carried : null));
 
-            foreach (var (sectionName, kind) in new[] { (".rodata", GlobalKind.ReadOnly), (".data", GlobalKind.Data), (".bss", GlobalKind.Bss) })
+            foreach (var (section, dataKind) in GlobalDataSections.Of(elf))
             {
-                if (btf.Find(sectionName, BtfKind.Datasec) is not IBtfDatasec datasec)
+                if (btf.Find(section.Name, BtfKind.Datasec) is not IBtfDatasec datasec)
                     continue;
 
-                var bytes = elf.FindSection(sectionName) is { Type: not ElfSectionType.NoBits } section ? section.Data : null;
+                var kind = dataKind switch { GlobalDataKind.ReadOnly => GlobalKind.ReadOnly, GlobalDataKind.Data => GlobalKind.Data, _ => GlobalKind.Bss };
+                var bytes = section.Type != ElfSectionType.NoBits ? section.Data : null;
                 foreach (var variable in datasec.Variables)
                 {
                     if (variable.Variable.Name.StartsWith("__str", StringComparison.Ordinal))
@@ -96,7 +97,7 @@ internal sealed class ObjectDescription
                     var initial = new byte[size];
                     if (bytes is not null && (ulong)variable.Offset + variable.Size <= (ulong)bytes.Length)
                         Array.Copy(bytes, start, initial, 0, size);
-                    globals.Add(new GlobalDescription(variable.Variable.Name, kind, start, size, variable.Variable.Type, initial));
+                    globals.Add(new GlobalDescription(variable.Variable.Name, kind, section.Name, start, size, variable.Variable.Type, initial));
                 }
             }
         }

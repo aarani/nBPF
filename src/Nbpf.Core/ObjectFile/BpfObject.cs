@@ -26,7 +26,7 @@ namespace Nbpf.Core.ObjectFile;
 public sealed class BpfObject : IDisposable
 {
     /// <summary>User maps by BTF name ("events", "counts") plus the global-data
-    /// array maps by section name (".rodata", ".data", ".bss").</summary>
+    /// array maps by section name (".rodata", ".data", ".bss", and any <c>.rodata.*</c>, <c>.data.*</c>, <c>.bss.*</c>).</summary>
     public IReadOnlyDictionary<string, BpfObjectMap> Maps { get; }
 
     /// <summary>Loaded programs keyed by C function name ("handle_exec").</summary>
@@ -47,7 +47,7 @@ public sealed class BpfObject : IDisposable
     private readonly Dictionary<string, GlobalVariable> _globals;
 
     /// <summary>Where a global variable is: the section it is in, and its place there.</summary>
-    private readonly record struct GlobalVariable(BpfObjectMap Section, int Offset, int Size);
+    internal readonly record struct GlobalVariable(BpfObjectMap Section, int Offset, int Size);
 
     private BpfObject(
         Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, Dictionary<string, GlobalVariable> globals,
@@ -119,7 +119,7 @@ public sealed class BpfObject : IDisposable
 
             var unplaced = new HashSet<string>(options?.Constants?.Keys ?? []);
             foreach (var spec in BpfMapPlanner.Plan(elf, btf))
-                maps.Add(spec.Name, CreateMap(spec.Name == ".rodata" ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true, btfHandle));
+                maps.Add(spec.Name, CreateMap(GlobalDataSections.Classify(spec.Name) == GlobalDataKind.ReadOnly ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true, btfHandle));
 
             // The configuration values, in a map the programs read and cannot write.
             if (externs.Config is { } config)
@@ -225,16 +225,16 @@ public sealed class BpfObject : IDisposable
         return BtfExtReader.Read(extSection.Data, btfSection.Data);
     }
 
-    /// <summary>The object's global variables, from the datasec of each global-data section: <c>.rodata</c>, <c>.data</c> and <c>.bss</c>.</summary>
-    private static Dictionary<string, GlobalVariable> GlobalsOf(IBtfTypeGraph? btf, Dictionary<string, BpfObjectMap> maps)
+    /// <summary>The object's global variables, from the datasec of each global-data section.</summary>
+    internal static Dictionary<string, GlobalVariable> GlobalsOf(IBtfTypeGraph? btf, Dictionary<string, BpfObjectMap> maps)
     {
         var globals = new Dictionary<string, GlobalVariable>();
         if (btf is null)
             return globals;
 
-        foreach (var sectionName in new[] { ".rodata", ".data", ".bss" })
+        foreach (var (sectionName, map) in maps)
         {
-            if (!maps.TryGetValue(sectionName, out var map) || map.Section is null || btf.Find(sectionName, BtfKind.Datasec) is not IBtfDatasec datasec)
+            if (map.Section is null || btf.Find(sectionName, BtfKind.Datasec) is not IBtfDatasec datasec)
                 continue;
             foreach (var variable in datasec.Variables)
                 globals[variable.Variable.Name] = new GlobalVariable(map, (int)variable.Offset, (int)variable.Size);
@@ -255,10 +255,10 @@ public sealed class BpfObject : IDisposable
         CoreRelocator.Apply(elf, btf!, extInfo, target, new CoreReloResolver()); // ReadBtfExt: there is .BTF
     }
 
-    /// <summary>The <c>.rodata</c> spec with the host's values written over what the object was compiled with.</summary>
+    /// <summary>A read-only section's spec with the host's values written over what the object was compiled with.</summary>
     private static BpfMapSpec WithConstants(BpfMapSpec spec, IBtfTypeGraph? btf, IReadOnlyDictionary<string, long>? constants, HashSet<string> unplaced)
     {
-        if (constants is not { Count: > 0 } || spec.InitialValue is null || btf?.Find(".rodata", BtfKind.Datasec) is not IBtfDatasec datasec)
+        if (constants is not { Count: > 0 } || spec.InitialValue is null || btf?.Find(spec.Name, BtfKind.Datasec) is not IBtfDatasec datasec)
             return spec;
 
         var bytes = (byte[])spec.InitialValue.Clone();
@@ -288,10 +288,15 @@ public sealed class BpfObject : IDisposable
         // A writable global-data section is created so that it can be mapped into this process where the kernel allows it (5.5); an older one refuses the flag, and the map is made without.
         BpfMapHandle? handle = null;
         var mmapable = false;
-        if (mmap && spec.Name is ".data" or ".bss")
+        var kind = GlobalDataSections.Classify(spec.Name);
+        // A section's name may have what an object name may not (".data.my-flags"): libbpf replaces it too.
+        var name = KernelName(kind is null
+            ? spec.Name
+            : new string(spec.Name.Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '.' ? c : '_').ToArray()));
+        if (mmap && kind is GlobalDataKind.Data or GlobalDataKind.Bss)
         {
             MemlockLimit.EnsureRaised();
-            var fd = BpfSyscall.TryCreateMap(spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries, (uint)spec.Flags | (uint)BpfMapCreateFlags.Mmapable, KernelName(spec.Name), types);
+            var fd = BpfSyscall.TryCreateMap(spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries, (uint)spec.Flags | (uint)BpfMapCreateFlags.Mmapable, name, types);
             if (fd >= 0)
             {
                 handle = new BpfMapHandle();
@@ -301,10 +306,10 @@ public sealed class BpfObject : IDisposable
         }
         handle ??= BpfSyscall.CreateMap(
             spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries,
-            (uint)spec.Flags, KernelName(spec.Name), types);
+            (uint)spec.Flags, name, types);
 
         // Populate before freezing, freeze before any program loads: the verifier
-        // reads frozen .rodata at load time and treats it as constant, which is
+        // reads frozen read-only data at load time and treats it as constant, which is
         // what lets it prune branches on config values (DESIGN §4.4).
         if (spec.InitialValue is { } initial)
         {
@@ -315,7 +320,7 @@ public sealed class BpfObject : IDisposable
             BpfSyscall.FreezeMap(handle);
 
         var map = new BpfObjectMap(spec, handle);
-        if (spec.Name is ".rodata" or ".data" or ".bss")
+        if (kind is not null)
             map.Section = new GlobalSection(handle, (int)spec.ValueSize, readOnly: spec.Freeze, map: mmapable);
         return map;
     }

@@ -54,7 +54,7 @@ internal sealed unsafe class GlobalSection : IDisposable
     {
         CheckRange<T>(offset);
         if (IsReadOnly)
-            throw new InvalidOperationException("This global is read-only: it is in .rodata, which is frozen once the object is loaded. Set it before, with BpfLoadOptions.Constants.");
+            throw new InvalidOperationException("This global is read-only: it is in a read-only section (.rodata), which is frozen once the object is loaded. Set it before, with BpfLoadOptions.Constants.");
         if (_mapped != null)
         {
             WriteMapped(_mapped + offset, value);

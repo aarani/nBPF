@@ -21,6 +21,8 @@
   <ItemGroup>
     <!-- Linked, not copied: eng/gen-fixtures.sh regenerates a single .o and the
          relocation tests here must see exactly what the ELF reader tests see. -->
+    <None Include="../Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o"
+          Link="Fixtures/global-sections.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/extern.bpf.o"
           Link="Fixtures/extern.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/sample.bpf.o"

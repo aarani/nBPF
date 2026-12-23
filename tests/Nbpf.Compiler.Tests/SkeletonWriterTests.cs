@@ -60,6 +60,19 @@ public class SkeletonWriterTests
     }
 
     [Fact]
+    public void Globals_in_sections_of_their_own_are_read_too()
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "global-sections.bpf.o"));
+
+        var globals = ObjectDescription.Read("GlobalSections", bytes).Globals;
+
+        Assert.Equal(
+            [("plain", GlobalKind.ReadOnly, ".rodata"), ("limit", GlobalKind.ReadOnly, ".rodata.custom"),
+             ("step", GlobalKind.Data, ".data.custom"), ("total", GlobalKind.Bss, ".bss.per-run_totals")],
+            globals.Select(g => (g.Name, g.Kind, g.Section)));
+    }
+
+    [Fact]
     public void A_clang_object_is_read_the_same_way()
     {
         var clang = ObjectDescription.Read("XdpDrop", File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Oracles", "XdpDrop.bpf.o")));
@@ -154,7 +167,7 @@ public class SkeletonWriterTests
     {
         // The compiler's objects have none, so the writer is given one: a 16-byte read-only global.
         var events = Describe("Events");
-        var wide = new GlobalDescription("wide", GlobalKind.Data, 0, 16, events.Globals[0].Type, new byte[16]);
+        var wide = new GlobalDescription("wide", GlobalKind.Data, ".data", 0, 16, events.Globals[0].Type, new byte[16]);
         var text = SkeletonWriter.Write(events.WithGlobals(events.Globals.Append(wide).ToList()), "Host", "Programs");
 
         Assert.Contains("wide (.data, 16 bytes, not an integer)", text);

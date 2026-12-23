@@ -25,6 +25,7 @@
     <Compile Include="../Shared/IsExternalInit.cs" Link="Shared/IsExternalInit.cs" />
     <Compile Include="../Shared/BtfRecords.cs" Link="Shared/BtfRecords.cs" />
     <Compile Include="../Shared/BtfDatasecFixup.cs" Link="Shared/BtfDatasecFixup.cs" />
+    <Compile Include="../Shared/GlobalDataSections.cs" Link="Shared/GlobalDataSections.cs" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>

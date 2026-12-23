@@ -210,7 +210,7 @@ Sections that matter:
 
 - program sections (named by `SEC()`)
 - `.maps` (BTF-defined maps)
-- `.rodata`, `.data`, `.bss`, `.rodata.str1.1`
+- `.rodata`, `.data`, `.bss`, and their `.rodata.*` (e.g. `.rodata.str1.1`), `.data.*`, `.bss.*` forms
 - `license`
 - `.BTF`, `.BTF.ext`
 - `.rel*` relocation sections
@@ -274,7 +274,8 @@ indexes of the linked program.
 `BPF_PSEUDO_MAP_VALUE (2)` is the global-variable case, where the second half of the
 `imm64` carries the offset into the `.data`/`.rodata` array map.
 
-**2. Global data.** `.rodata`, `.data`, and `.bss` each become a single-entry
+**2. Global data.** `.rodata`, `.data`, `.bss` and each `.rodata.*`, `.data.*` and `.bss.*`
+section (libbpf's rule; `.data.rel.ro` is read-only) become a single-entry
 `BPF_MAP_TYPE_ARRAY`. Note that clang emits `BTF_KIND_DATASEC` records with a **size of
 zero** in an unlinked `.o` — the real section size lives in the ELF section header, and
 the loader is expected to patch it in. Size these maps from the ELF, never from BTF.
