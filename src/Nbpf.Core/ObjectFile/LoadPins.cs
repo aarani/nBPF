@@ -9,7 +9,7 @@ namespace Nbpf.Core.ObjectFile;
 /// </summary>
 internal sealed class LoadPins
 {
-    private const int EINVAL = 22;
+    private const int ENOENT = 2, EEXIST = 17, EINVAL = 22;
 
     private readonly BpfLoadOptions? _options;
     private readonly List<string> _made = [];
@@ -48,9 +48,15 @@ internal sealed class LoadPins
     {
         if (_options?.MapPinPaths?.TryGetValue(map.Name, out var path) == true)
             return Path.GetFullPath(path);
-        return map.PinByName
-            ? Path.GetFullPath(Path.Combine(_options?.PinRootPath ?? BpfFs.DefaultPath, map.Name))
-            : null;
+        if (!map.PinByName)
+            return null;
+
+        // The name is the object's own (its BTF), and is to be a file in the root: not a path that leaves it.
+        if (map.Name is "" or "." or ".." || map.Name.Contains('/'))
+            throw new InvalidDataException(
+                $"The object's map '{map.Name}' is pinned by name, and that name is no file name: it would be pinned outside the pin root. " +
+                "Name where it goes with BpfLoadOptions.MapPinPaths.");
+        return Path.GetFullPath(Path.Combine(_options?.PinRootPath ?? BpfFs.DefaultPath, map.Name));
     }
 
     /// <summary>The map pinned at <paramref name="path"/> as <paramref name="spec"/>'s, or null when nothing is pinned there.</summary>
@@ -82,12 +88,32 @@ internal sealed class LoadPins
         }
     }
 
-    /// <summary>Pins a map this load made, which a failing load unpins again.</summary>
-    internal void Pin(BpfObjectMap map, string path)
+    /// <summary>
+    /// Pins a map this load made, which a failing load unpins again. False when something was pinned there since <see cref="TryReuse"/> looked: another
+    /// loader that started at the same moment pinned its map first, and <see cref="ReuseOfAnother"/> takes that one.
+    /// </summary>
+    internal bool TryPin(BpfObjectMap map, string path)
     {
-        map.Pin(path);
+        _options?.BeforeMapPin?.Invoke(path);
+        try
+        {
+            map.Pin(path);
+        }
+        catch (BpfException taken) when (taken.Errno == EEXIST)
+        {
+            return false;
+        }
+
         _made.Add(path);
+        return true;
     }
+
+    /// <summary>The map another loader pinned at <paramref name="path"/> while this one made its own: the reuse, tried once more, as libbpf does.</summary>
+    /// <exception cref="BpfException">What is pinned there is not such a map, or is gone again.</exception>
+    internal BpfObjectMap ReuseOfAnother(in BpfMapSpec spec, string path) =>
+        TryReuse(spec, path) ?? throw new BpfException(
+            $"Something was pinned at '{path}' while the object's map '{spec.Name}' was being made, and removed before it could be used. Load the object again.",
+            ENOENT);
 
     /// <summary>Pins the programs <see cref="BpfLoadOptions.ProgramPinPaths"/> names.</summary>
     internal void PinPrograms(IReadOnlyDictionary<string, BpfProgram> programs)

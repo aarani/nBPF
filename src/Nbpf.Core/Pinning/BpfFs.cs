@@ -54,12 +54,16 @@ public static partial class BpfFs
 
     /// <summary>
     /// Removes the pin at <paramref name="path"/>. The object goes once nothing else holds it: a link nothing holds detaches its program. Returns
-    /// false when there is nothing there. A file that is not on a BPF filesystem is left alone.
+    /// false when there is nothing there. A file that is not on a BPF filesystem is left alone, a symbolic link to a pin included.
     /// </summary>
     /// <exception cref="InvalidOperationException">The path is not on a BPF filesystem.</exception>
     public static bool Unpin(string path)
     {
-        if (!IsOnBpfFs(path))
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        // The file system of the directory the name is in. That of the name itself would be the one a symbolic link points into, and it is the
+        // link that would be deleted.
+        var full = Path.GetFullPath(path);
+        if (!IsOnBpfFs(Directory.Exists(full) ? full : Path.GetDirectoryName(full) ?? full))
             throw new InvalidOperationException($"'{path}' is not on a BPF filesystem, so it is no pin.");
         if (!File.Exists(path))
             return false;
@@ -125,19 +129,32 @@ public static partial class BpfFs
             throw GetError(full, -result);
 
         var name = FdName(result);
-        BpfObjectKind? kind = name switch
-        {
-            "bpf-map" => BpfObjectKind.Map,
-            "bpf-prog" => BpfObjectKind.Program,
-            "bpf_link" or "bpf-link" => BpfObjectKind.Link,
-            _ => null,
-        };
-        if (kind is { } known)
+        if (KindOf(name) is { } known)
             return (result, known);
 
         BpfFdHandle.CloseFd(result);
-        throw new BpfException($"'{full}' is pinned but is neither a map, a program nor a link (the kernel calls its fd '{name}').", 0);
+        throw UnknownKind(full, name);
     }
+
+    /// <summary>What the kernel's name of an fd says the object is, or null.</summary>
+    internal static BpfObjectKind? KindOf(string? fdName) => fdName switch
+    {
+        "bpf-map" => BpfObjectKind.Map,
+        "bpf-prog" => BpfObjectKind.Program,
+        "bpf_link" or "bpf-link" => BpfObjectKind.Link,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Why what is pinned at <paramref name="full"/> cannot be used: its fd has another name than a map's, a program's or a link's, or no name could
+    /// be read (null). The name is the only thing that tells the three apart: BPF_OBJ_GET takes no kind, and BPF_OBJ_GET_INFO_BY_FD answers for
+    /// whichever it is without saying which.
+    /// </summary>
+    internal static BpfException UnknownKind(string full, string? fdName) => fdName is null
+        ? new BpfException(
+            $"'{full}' is pinned, but whether it is a map, a program or a link is read from /proc/self/fd, which is not there. " +
+            "Mount /proc where this process runs (mount -t proc proc /proc): a container or chroot may lack it.", 0)
+        : new BpfException($"'{full}' is pinned but is neither a map, a program nor a link (the kernel calls its fd '{fdName}').", 0);
 
     /// <summary>Opens what is pinned at <paramref name="path"/>, which must be a <paramref name="expected"/>, into <paramref name="handle"/>.</summary>
     internal static THandle Get<THandle>(string path, BpfObjectKind expected, THandle handle, uint fileFlags = 0)
@@ -210,10 +227,24 @@ public static partial class BpfFs
         }
     }
 
-    /// <summary>The kernel's name of an anonymous inode fd, such as "bpf-map", from <c>/proc/self/fd</c>.</summary>
-    private static string FdName(int fd)
+    /// <summary>The kernel's name of an anonymous inode fd, such as "bpf-map", from <c>/proc/self/fd</c>; null where /proc is not mounted.</summary>
+    private static string? FdName(int fd)
     {
-        var target = new FileInfo(string.Create(CultureInfo.InvariantCulture, $"/proc/self/fd/{fd}")).LinkTarget ?? "";
+        try
+        {
+            return FdNameOf(new FileInfo(string.Create(CultureInfo.InvariantCulture, $"/proc/self/fd/{fd}")).LinkTarget);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The name in what <c>/proc/self/fd/N</c> links to ("anon_inode:bpf-map", "anon_inode:[bpf-map]"), or null when there is no such link.</summary>
+    internal static string? FdNameOf(string? target)
+    {
+        if (string.IsNullOrEmpty(target))
+            return null;
         const string Prefix = "anon_inode:";
         var name = target.StartsWith(Prefix, StringComparison.Ordinal) ? target[Prefix.Length..] : target;
         return name.Trim('[', ']');

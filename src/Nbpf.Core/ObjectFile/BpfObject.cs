@@ -128,16 +128,19 @@ public sealed class BpfObject : IDisposable
                 var pin = pins.PathOf(spec);
                 if (pin is not null && pins.TryReuse(spec, pin) is { } reused)
                 {
-                    if (GlobalDataSections.Classify(spec.Name) is GlobalDataKind.Data or GlobalDataKind.Bss)
-                        reused.Section = new GlobalSection(reused.Handle, (int)spec.ValueSize, readOnly: false,
-                            map: options?.DisableGlobalDataMmap != true && (reused.Flags & (uint)BpfMapCreateFlags.Mmapable) != 0);
-                    maps.Add(spec.Name, reused);
+                    maps.Add(spec.Name, WithSection(reused, spec, options));
                     continue;
                 }
 
                 maps.Add(spec.Name, CreateMap(GlobalDataSections.Classify(spec.Name) == GlobalDataKind.ReadOnly ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true, btfHandle));
-                if (pin is not null)
-                    pins.Pin(maps[spec.Name], pin);
+                if (pin is null || pins.TryPin(maps[spec.Name], pin))
+                    continue;
+
+                // Another loader pinned its map there since the look above: this one's goes, and theirs is taken.
+                maps.Remove(spec.Name, out var lost);
+                lost!.Section?.Dispose();
+                lost.Handle.Dispose();
+                maps.Add(spec.Name, WithSection(pins.ReuseOfAnother(spec, pin), spec, options));
             }
 
             // The configuration values, in a map the programs read and cannot write.
@@ -304,6 +307,15 @@ public sealed class BpfObject : IDisposable
         }
 
         return spec with { InitialValue = bytes };
+    }
+
+    /// <summary>A reused map with the memory of its section, when it is a writable global-data one.</summary>
+    private static BpfObjectMap WithSection(BpfObjectMap reused, in BpfMapSpec spec, BpfLoadOptions? options)
+    {
+        if (GlobalDataSections.Classify(spec.Name) is GlobalDataKind.Data or GlobalDataKind.Bss)
+            reused.Section = new GlobalSection(reused.Handle, (int)spec.ValueSize, readOnly: false,
+                map: options?.DisableGlobalDataMmap != true && (reused.Flags & (uint)BpfMapCreateFlags.Mmapable) != 0);
+        return reused;
     }
 
     private static BpfObjectMap CreateMap(in BpfMapSpec spec, bool mmap, BpfBtfHandle? btf)

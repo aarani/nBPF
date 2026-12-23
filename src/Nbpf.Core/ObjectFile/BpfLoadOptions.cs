@@ -33,7 +33,8 @@ public sealed class BpfLoadOptions
     /// <summary>
     /// Where the maps that say they are pinned by name (libbpf's <c>__uint(pinning, LIBBPF_PIN_BY_NAME)</c>, <c>[PinByName]</c> in C#) are pinned:
     /// the map <c>counts</c> at <c>&lt;root&gt;/counts</c>. Null means <see cref="BpfFs.DefaultPath"/>. A map already pinned there is used instead of a
-    /// new one, with what it holds, when its type, key and value sizes, max entries and flags are the object's, and refused otherwise.
+    /// new one, with what it holds, when its type, key and value sizes, max entries and flags are the object's, and refused otherwise; so is the
+    /// map another loader pins there while this one makes its own. A map whose name is no file name (it has a '/', or is "." or "..") is refused.
     /// </summary>
     public string? PinRootPath { get; init; }
 
@@ -46,7 +47,8 @@ public sealed class BpfLoadOptions
 
     /// <summary>
     /// Programs to pin once every one has loaded, by name, at these paths. Something already pinned at one of them fails the load, which unpins what
-    /// it had pinned.
+    /// it had pinned: a program is not reused as a map is (libbpf does not either), so a loader that starts again removes its program pins first
+    /// (<see cref="BpfFs.Unpin"/>) or pins at other paths. Its pinned maps and links are not touched by that.
     /// </summary>
     public IReadOnlyDictionary<string, string>? ProgramPinPaths { get; init; }
 
@@ -60,8 +62,12 @@ public sealed class BpfLoadOptions
         MapPinPaths = MapPinPaths,
         ProgramPinPaths = ProgramPinPaths,
         DisableGlobalDataMmap = DisableGlobalDataMmap,
+        BeforeMapPin = BeforeMapPin,
     };
 
     /// <summary>Makes the writable global-data sections without <c>BPF_F_MMAPABLE</c>, as a kernel before 5.5 gets them, so that tests can run that path on a newer one.</summary>
     internal bool DisableGlobalDataMmap { get; init; }
+
+    /// <summary>Called with the path just before a map this load made is pinned there, so that tests can pin one first, as a loader that started at the same moment would.</summary>
+    internal Action<string>? BeforeMapPin { get; init; }
 }

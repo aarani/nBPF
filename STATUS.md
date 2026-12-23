@@ -615,7 +615,11 @@ programs and links can be pinned and opened again, by this process or another.
   from a directory that isn't bpffs says so (nBPF checks the file system's magic,
   as libbpf does, since `BPF_OBJ_PIN` only says `EPERM`). bpffs refuses names with
   a `.`, and nBPF names the one that has it. `BpfFs.Unpin` removes a pin, and
-  refuses a path that isn't on bpffs.
+  refuses a path that isn't on bpffs, a symbolic link from another file system to
+  a pin included (it goes by the directory the name is in). Opening a pin needs
+  `/proc`: `BPF_OBJ_GET` doesn't say whether it opened a map, a program or a link,
+  and no other command does, so nBPF reads the fd's name from `/proc/self/fd`,
+  and says so where `/proc` isn't mounted.
 - **Maps:** `BpfObjectMap.Pin(path)`, `BpfMap<,>.Pin` and so on. They open with
   `BpfObjectMap.Open`, or as their typed views: `BpfMap<K,V>.Open`,
   `BpfPerCpuMap<K,V>.Open`, `BpfSequenceMap<V>.Open` and `BpfRingBuf<E>.Open`.
@@ -643,7 +647,14 @@ programs and links can be pinned and opened again, by this process or another.
   `ProgramPinPaths` pins programs. A map already pinned is used instead of a new
   one, with what it holds, when its type, key size, value size, max entries and
   flags match (libbpf's check), and refused otherwise. `BpfObjectMap.Reused`
-  says which happened. A load that fails removes what it had pinned.
+  says which happened. Two loaders that start together both find no pin and both
+  make the map; the one whose `BPF_OBJ_PIN` then finds the other's pin (`EEXIST`)
+  closes its own map and reuses the other's, as libbpf does. A map pinned by name
+  whose name is no file name (it has a `/`, or is `.` or `..`) is refused with
+  `InvalidDataException`, since it would be pinned outside the root. A program
+  pin is not reused, as in libbpf: something already pinned at a
+  `ProgramPinPaths` path fails the load, so a loader that starts again unpins its
+  programs first. A load that fails removes what it had pinned.
 - **Without privileges:** a pin is made with mode 0600, so give another user
   access with `File.SetUnixFileMode` or `chown`, and search permission on each
   directory above it (systemd mounts `/sys/fs/bpf` 0700, and nBPF makes
@@ -653,9 +664,12 @@ programs and links can be pinned and opened again, by this process or another.
   `bpf(2)` command to a process without `CAP_BPF` (`CAP_SYS_ADMIN` before 5.8),
   opening a pin and reading a map included. **From 5.19** it only refuses
   creating maps and loading programs, and the pin's file mode decides.
-- **Tests:** `PinningTests` (with the `pinning.bpf.o` fixture), the pinned-link
-  tests in each attach test class, and `UnprivilegedPinTests`, which starts a
-  child process as uid 65534 against its own bpffs mount.
+- **Tests:** `PinningTests` (with the `pinning.bpf.o` fixture), `LoadPinsTests`
+  (what needs no kernel: pin paths and fd names), the pinned-link tests in each
+  attach test class, and `UnprivilegedPinTests`, which starts a child process as
+  uid 65534 against its own bpffs mount. No CI kernel before 5.19 boots with
+  `kernel.unprivileged_bpf_disabled` set, so in the QEMU guest that test sets it
+  to 2 for a second child and clears it again.
 
 Deferred, by decision: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once their

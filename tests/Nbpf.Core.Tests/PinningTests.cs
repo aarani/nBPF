@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Text;
 using Nbpf.Core.Insns;
 using Nbpf.Core.Maps;
 using Nbpf.Core.Native;
@@ -127,6 +129,12 @@ public class PinningTests
         Assert.Equal(9UL, map[0]);
         var refused = Assert.Throws<BpfPermissionException>(() => map[0] = 1);
         Assert.Contains("read-only", refused.Message);
+
+        using var writing = BpfMap<uint, ulong>.Open(pins["config"], BpfMapAccess.WriteOnly);
+        writing[0] = 5;
+        Assert.Equal(5UL, map[0]);
+        var unreadable = Assert.Throws<BpfPermissionException>(() => writing[0]);
+        Assert.Contains("write-only", unreadable.Message);
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Xdp, Pinning = true)]
@@ -213,6 +221,58 @@ public class PinningTests
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Xdp, Pinning = true)]
+    public void A_load_that_another_beats_to_the_pin_takes_the_others_map()
+    {
+        using var pins = new PinDirectory();
+        BpfObject? first = null;
+        var options = new BpfLoadOptions
+        {
+            PinRootPath = pins.Path,
+            // A loader that started at the same moment: it pins its map after this one found none and before this one pins its own.
+            BeforeMapPin = _ => first ??= BpfObject.Load(PinningObject, new BpfLoadOptions { PinRootPath = pins.Path }),
+        };
+
+        try
+        {
+            using var second = BpfObject.Load(PinningObject, options);
+            Assert.NotNull(first);
+            Assert.False(first.Maps["pinned_counts"].Reused);
+            Assert.True(second.Maps["pinned_counts"].Reused);
+            Assert.Equal(pins["pinned_counts"], second.Maps["pinned_counts"].PinnedPath);
+            Run(first);
+            Run(second);
+            // One map between them; each has its own of the others.
+            Assert.Equal((2UL, 1UL, 1UL), Counts(second));
+        }
+        finally
+        {
+            first?.Dispose();
+        }
+
+        Assert.True(File.Exists(pins["pinned_counts"]));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp, Pinning = true)]
+    public void A_load_that_another_beats_to_the_pin_with_another_map_is_refused_and_leaves_the_pin()
+    {
+        using var pins = new PinDirectory();
+        var options = new BpfLoadOptions
+        {
+            PinRootPath = pins.Path,
+            BeforeMapPin = path =>
+            {
+                using var other = BpfMap<uint, uint>.Create(BpfMapType.Array, maxEntries: 2);
+                other.Pin(path);
+            },
+        };
+
+        var mismatch = Assert.Throws<BpfException>(() => BpfObject.Load(PinningObject, options));
+        Assert.Contains("pinned_counts", mismatch.Message);
+        Assert.Contains("value size 4 pinned, 8 in the object", mismatch.Message);
+        Assert.True(File.Exists(pins["pinned_counts"])); // the other loader's, which this load did not make
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp, Pinning = true)]
     public void Maps_and_global_data_can_be_pinned_by_the_load_options()
     {
         using var pins = new PinDirectory();
@@ -293,6 +353,51 @@ public class PinningTests
         Assert.False(File.Exists(pins["pinned_counts"]));
     }
 
+    [KernelFeatureFact(MapType = BpfMapType.Array, Pinning = true)]
+    public void Unpin_leaves_a_symbolic_link_from_another_file_system_and_the_pin_it_points_to()
+    {
+        using var pins = new PinDirectory();
+        using var map = BpfMap<uint, ulong>.Create(BpfMapType.Array, maxEntries: 1);
+        map.Pin(pins["counts"]);
+        var link = Path.Combine(Path.GetTempPath(), $"nbpf-{Guid.NewGuid():N}");
+        File.CreateSymbolicLink(link, pins["counts"]);
+        try
+        {
+            Assert.False(BpfFs.IsOnBpfFs(Path.GetTempPath()));
+            Assert.Throws<InvalidOperationException>(() => BpfFs.Unpin(link));
+            Assert.Equal(pins["counts"], new FileInfo(link).LinkTarget);
+            Assert.True(File.Exists(pins["counts"]));
+        }
+        finally
+        {
+            File.Delete(link);
+        }
+
+        Assert.True(BpfFs.Unpin(pins["counts"]));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.RawTracepoint, Pinning = true)]
+    public void A_raw_tracepoint_attachment_is_pinned_as_a_link_from_5_7_on()
+    {
+        using var pins = new PinDirectory();
+        using var program = BpfProgram.Load(BpfProgType.RawTracepoint, [Asm.MovImm(Reg.R0, 0), Asm.Exit()]);
+        using var attached = OpenRawTracepoint(program, "sched_switch");
+
+        // Before 5.7 the fd of BPF_RAW_TRACEPOINT_OPEN is no bpf_link, and BPF_OBJ_PIN refuses it with EINVAL.
+        if (Environment.OSVersion.Version < new Version(5, 7))
+        {
+            var missing = Assert.Throws<BpfFeatureUnsupportedException>(() => BpfFs.Pin(attached, pins["raw"]));
+            Assert.Equal("5.7", missing.MinimumKernel);
+            Assert.False(File.Exists(pins["raw"]));
+            return;
+        }
+
+        BpfFs.Pin(attached, pins["raw"]);
+        using var link = BpfLink.Open(pins["raw"]);
+        Assert.Equal(Environment.OSVersion.Version < new Version(5, 8) ? BpfLinkType.Unspecified : BpfLinkType.RawTracepoint, link.Type);
+        Assert.True(BpfFs.Unpin(pins["raw"]));
+    }
+
     [LinuxFact]
     public void Load_options_keep_their_pins_when_constants_are_added()
     {
@@ -309,6 +414,25 @@ public class PinningTests
 
     private static BpfMapHandle BpfSyscallMap(BpfMapType type, uint keySize, uint valueSize, uint maxEntries)
         => BpfSyscall.CreateMap(type, keySize, valueSize, maxEntries);
+
+    /// <summary>BPF_RAW_TRACEPOINT_OPEN on a named tracepoint: what holds the program, a bpf_link from 5.7 on.</summary>
+    private static BpfLinkHandle OpenRawTracepoint(BpfProgram program, string tracepoint)
+    {
+        var name = GCHandle.Alloc(Encoding.ASCII.GetBytes(tracepoint + '\0'), GCHandleType.Pinned);
+        try
+        {
+            var attr = new RawTracepointOpenAttr { Name = (ulong)name.AddrOfPinnedObject(), ProgFd = (uint)program.Handle.Fd };
+            int fd = BpfSyscall.Invoke(BpfCmd.RawTracepointOpen, ref attr);
+            Assert.True(fd >= 0, $"BPF_RAW_TRACEPOINT_OPEN on {tracepoint} failed with errno {-fd}");
+            var handle = new BpfLinkHandle();
+            handle.SetFd(fd);
+            return handle;
+        }
+        finally
+        {
+            name.Free();
+        }
+    }
 
     private static void Run(BpfObject obj) => Assert.Equal(2u, obj.Programs["count_packets"].TestRun(Packet));
 
