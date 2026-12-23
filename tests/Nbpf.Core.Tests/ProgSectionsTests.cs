@@ -106,6 +106,9 @@ public class ProgSectionsTests
     [InlineData("struct_ops.s/nbpf_init", BpfProgType.StructOps)]
     [InlineData("struct_ops", BpfProgType.StructOps)]
     [InlineData("struct_ops.s", BpfProgType.StructOps)]
+    [InlineData("kprobe.session/do_unlinkat", BpfProgType.Kprobe)]
+    [InlineData("kprobe.session", BpfProgType.Kprobe)]
+    [InlineData("uprobe.session/usr/lib/libc.so.6:malloc", BpfProgType.Kprobe)]
     public void Known_section_names_resolve_to_their_program_type(string section, BpfProgType expected)
     {
         Assert.True(ProgSections.TryResolve(section, out var type));
@@ -165,14 +168,14 @@ public class ProgSectionsTests
     [Fact]
     public void Supported_name_lists_name_every_entry_once()
     {
-        Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'uprobe/', 'uretprobe/', 'kprobe.multi/', 'kretprobe.multi/', 'uprobe.multi/', " +
+        Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'uprobe/', 'uretprobe/', 'kprobe.multi/', 'kprobe.session/', 'uprobe.session/', 'kretprobe.multi/', 'uprobe.multi/', " +
             "'uretprobe.multi/', 'usdt/', 'fentry/', 'fentry.s/', 'fexit/', 'fexit.s/', 'xdp/', 'xdp.frags/', " +
             "'raw_tp/', 'raw_tracepoint/', 'raw_tp.w/', 'raw_tracepoint.w/', 'tp_btf/', 'fmod_ret/', 'fmod_ret.s/', 'iter/', 'iter.s/', " +
             "'lsm/', 'lsm.s/', 'lsm_cgroup/', 'struct_ops/', 'struct_ops.s/', 'freplace/'",
             ProgSections.SupportedPrefixes);
         Assert.Equal(
             "'xdp', 'xdp.frags', 'tc/ingress', 'tc/egress', 'tcx/ingress', 'tcx/egress', 'tc', 'classifier', " +
-            "'kprobe', 'kretprobe', 'uprobe', 'uretprobe', 'kprobe.multi', 'kretprobe.multi', 'uprobe.multi', 'uretprobe.multi', 'usdt', " +
+            "'kprobe', 'kretprobe', 'uprobe', 'uretprobe', 'kprobe.multi', 'kprobe.session', 'uprobe.session', 'kretprobe.multi', 'uprobe.multi', 'uretprobe.multi', 'usdt', " +
             "'socket', 'sk_msg', 'sk_skb', 'sk_skb/stream_parser', 'sk_skb/stream_verdict', 'sk_skb/verdict', 'sk_reuseport', 'sk_reuseport/migrate', " +
             "'sk_lookup', 'flow_dissector', 'lwt_in', 'lwt_out', 'lwt_xmit', 'lwt_seg6local', 'lirc_mode2', 'netfilter', 'cgroup/skb', " +
             "'cgroup_skb/ingress', 'cgroup_skb/egress', 'cgroup/sock_create', " +

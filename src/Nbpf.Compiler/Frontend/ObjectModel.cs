@@ -180,9 +180,9 @@ public sealed class GlobalInfo
     /// <summary>True for an <c>[ArenaGlobal]</c> field, which lives in the object's arena.</summary>
     public bool InArena { get; init; }
 
-    public GlobalInfo(string name, string literal)
+    public GlobalInfo(string name, string literal, bool readOnly = true)
     {
-        (Name, ReadOnly, Literal) = (name, true, [.. System.Text.Encoding.UTF8.GetBytes(literal), 0]);
+        (Name, ReadOnly, Literal) = (name, readOnly, [.. System.Text.Encoding.UTF8.GetBytes(literal), 0]);
     }
 
     public string Name { get; }
@@ -221,14 +221,17 @@ public sealed class BpfObjectModel(ClrType type, string license)
 
     public GlobalInfo? FindGlobal(string fieldName) => Globals.FirstOrDefault(g => g.Name == fieldName);
 
-    private readonly Dictionary<string, GlobalInfo> _literals = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string, bool), GlobalInfo> _literals = [];
 
-    /// <summary>The global that holds a string literal: one for each different text.</summary>
-    internal GlobalInfo Literal(string text)
+    /// <summary>
+    /// The global that holds a string literal: one for each different text. A <paramref name="writable"/> one is in <c>.data</c>, for a kernel function that
+    /// takes a plain <c>char *</c>, which the verifier will not point at read-only data (C's <c>scx_bpf_error</c> keeps its format so).
+    /// </summary>
+    internal GlobalInfo Literal(string text, bool writable = false)
     {
-        if (!_literals.TryGetValue(text, out var literal))
+        if (!_literals.TryGetValue((text, writable), out var literal))
         {
-            _literals[text] = literal = new GlobalInfo($"__str{_literals.Count}", text);
+            _literals[(text, writable)] = literal = new GlobalInfo($"__str{_literals.Count}", text, readOnly: !writable);
             Globals.Add(literal);
         }
 
@@ -449,6 +452,10 @@ public static class ObjectModelReader
                     return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe.multi"));
                 case "Nbpf.Kernel.UretprobeMultiAttribute":
                     return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uretprobe.multi"));
+                case "Nbpf.Kernel.KprobeSessionAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kprobe.session"));
+                case "Nbpf.Kernel.UprobeSessionAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe.session"));
                 case "Nbpf.Kernel.UsdtAttribute":
                     return new ProgramInfo(method, ProgramKind.Kprobe, Probe("usdt"));
                 case "Nbpf.Kernel.FentryAttribute":

@@ -18,8 +18,8 @@ internal static class ProgramKinds
         if (Is("tracepoint") || Is("tp")) return "TracepointProgram";
         if (Is("kprobe") || Is("kretprobe")) return "KprobeProgram";
         if (Is("uprobe") || Is("uretprobe")) return "UprobeProgram";
-        if (Is("kprobe.multi") || Is("kretprobe.multi")) return "KprobeMultiProgram";
-        if (Is("uprobe.multi") || Is("uretprobe.multi")) return "UprobeMultiProgram";
+        if (Is("kprobe.multi") || Is("kretprobe.multi") || Is("kprobe.session")) return "KprobeMultiProgram";
+        if (Is("uprobe.multi") || Is("uretprobe.multi") || Is("uprobe.session")) return "UprobeMultiProgram";
         if (Is("usdt")) return "UsdtProgram";
         if (Is("fentry") || Is("fentry.s") || Is("fexit") || Is("fexit.s") || Is("fmod_ret") || Is("fmod_ret.s") || Is("tp_btf")) return "TracingProgram";
         if (Is("freplace")) return "FreplaceProgram";

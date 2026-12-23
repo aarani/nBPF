@@ -112,7 +112,8 @@ internal static unsafe partial class BpfSyscall
     }
 
     /// <summary>A kprobe_multi link on the named functions: the new fd, or the negated errno.</summary>
-    internal static int TryCreateKprobeMultiLink(BpfProgHandle program, IReadOnlyList<string> functions, ReadOnlySpan<ulong> cookies, bool returnProbe)
+    internal static int TryCreateKprobeMultiLink(
+        BpfProgHandle program, IReadOnlyList<string> functions, ReadOnlySpan<ulong> cookies, bool returnProbe, BpfAttachType attachType = BpfAttachType.TraceKprobeMulti)
     {
         // The names, NUL-terminated, in one buffer, and an array of pointers into it.
         var offsets = new int[functions.Count];
@@ -139,7 +140,7 @@ internal static unsafe partial class BpfSyscall
                 var attr = new KprobeMultiLinkAttr
                 {
                     ProgFd = (uint)program.Fd,
-                    AttachType = (uint)BpfAttachType.TraceKprobeMulti,
+                    AttachType = (uint)attachType,
                     MultiFlags = returnProbe ? ReturnProbeFlag : 0,
                     Count = (uint)functions.Count,
                     Symbols = (ulong)symbolsPtr,
@@ -151,14 +152,14 @@ internal static unsafe partial class BpfSyscall
     }
 
     /// <summary>A kprobe_multi link on the functions at <paramref name="addresses"/>, as a pattern's are given: the new fd, or the negated errno.</summary>
-    internal static int TryCreateKprobeMultiLinkAt(BpfProgHandle program, ReadOnlySpan<ulong> addresses, bool returnProbe)
+    internal static int TryCreateKprobeMultiLinkAt(BpfProgHandle program, ReadOnlySpan<ulong> addresses, bool returnProbe, BpfAttachType attachType = BpfAttachType.TraceKprobeMulti)
     {
         fixed (ulong* addressesPtr = addresses)
         {
             var attr = new KprobeMultiLinkAttr
             {
                 ProgFd = (uint)program.Fd,
-                AttachType = (uint)BpfAttachType.TraceKprobeMulti,
+                AttachType = (uint)attachType,
                 MultiFlags = returnProbe ? ReturnProbeFlag : 0,
                 Count = (uint)addresses.Length,
                 Addresses = (ulong)addressesPtr,
@@ -170,7 +171,7 @@ internal static unsafe partial class BpfSyscall
     /// <summary>A uprobe_multi link on file offsets of <paramref name="path"/>, in process <paramref name="pid"/> or (0) in every one: the new fd, or the negated errno.</summary>
     internal static int TryCreateUprobeMultiLink(
         BpfProgHandle program, string path, ReadOnlySpan<ulong> offsets, ReadOnlySpan<ulong> refCounterOffsets, ReadOnlySpan<ulong> cookies,
-        bool returnProbe, int pid)
+        bool returnProbe, int pid, BpfAttachType attachType = BpfAttachType.TraceUprobeMulti)
     {
         fixed (byte* pathPtr = NulTerminated(path))
         fixed (ulong* offsetsPtr = offsets)
@@ -180,7 +181,7 @@ internal static unsafe partial class BpfSyscall
             var attr = new UprobeMultiLinkAttr
             {
                 ProgFd = (uint)program.Fd,
-                AttachType = (uint)BpfAttachType.TraceUprobeMulti,
+                AttachType = (uint)attachType,
                 Path = (ulong)pathPtr,
                 Offsets = (ulong)offsetsPtr,
                 RefCtrOffsets = (ulong)refCounterPtr,

@@ -307,4 +307,7 @@ public sealed class IrModule(Frontend.BpfObjectModel obj)
 {
     public Frontend.BpfObjectModel Object { get; } = obj;
     public List<IrFunction> Functions { get; } = [];
+
+    /// <summary>The oldest kernel the object has to load on (<c>--target-kernel</c>), where what the object declares depends on it.</summary>
+    public Helpers.KernelVersion TargetKernel { get; init; }
 }

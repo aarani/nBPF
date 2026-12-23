@@ -94,8 +94,8 @@ internal static class ProgramParameters
         var kind = program.Section.Split('/')[0];
         return kind switch
         {
-            "kprobe.multi" or "kretprobe.multi" => ProbeStyle.KernelMulti,
-            "uprobe" or "uretprobe" or "uprobe.multi" or "uretprobe.multi" => ProbeStyle.User,
+            "kprobe.multi" or "kretprobe.multi" or "kprobe.session" => ProbeStyle.KernelMulti,
+            "uprobe" or "uretprobe" or "uprobe.multi" or "uretprobe.multi" or "uprobe.session" => ProbeStyle.User,
             "usdt" => ProbeStyle.Usdt,
             _ => ProbeStyle.Kernel,
         };
@@ -134,7 +134,8 @@ internal static class ProgramParameters
             };
         }
 
-        var multi = program.Section.Split('/')[0].EndsWith(".multi", StringComparison.Ordinal) ? "Multi" : "";
+        var multi = program.Section.Split('/')[0] is var kind && kind.EndsWith(".session", StringComparison.Ordinal) ? "Session"
+            : kind.EndsWith(".multi", StringComparison.Ordinal) ? "Multi" : "";
         return StyleOf(program) switch
         {
             ProbeStyle.Usdt => "[Usdt]",
@@ -494,6 +495,9 @@ internal static class ProgramParameters
                 {
                     var target = KernelNameOfTarget(type);
                     if (target is "void" || (structure is not null && target == structure))
+                        return (declared, expected);
+                    // The verifier gives the list a queueing discipline drops into (`struct sk_buff **`) as the structure its kfunc takes it as.
+                    if (program.Slot is { Structure: "Qdisc_ops" } && pointee is IBtfPtr && target == "bpf_sk_buff_ptr")
                         return (declared, expected);
                     // The verifier gives a congestion control's `struct sock *` as the tcp_sock it is.
                     if (program.Slot is { Structure: "tcp_congestion_ops" } && structure == "sock" && target == "tcp_sock")

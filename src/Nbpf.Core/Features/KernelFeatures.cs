@@ -57,6 +57,8 @@ public sealed class KernelFeatures : IKernelFeatures
         {
             BpfAttachFeature.KprobeMulti => BpfAttachType.TraceKprobeMulti,
             BpfAttachFeature.UprobeMulti => BpfAttachType.TraceUprobeMulti,
+            BpfAttachFeature.KprobeSession => BpfAttachType.TraceKprobeSession,
+            BpfAttachFeature.UprobeSession => BpfAttachType.TraceUprobeSession,
             BpfAttachFeature.PerfLinkCookie => default,
             _ => throw new ArgumentOutOfRangeException(nameof(feature), feature, null),
         };
@@ -71,6 +73,10 @@ public sealed class KernelFeatures : IKernelFeatures
         return feature switch
         {
             BpfAttachFeature.KprobeMulti => Refused(BpfSyscall.TryCreateKprobeMultiLink(program, ["nbpf_no_such_function"], default, returnProbe: false), ESRCH),
+            BpfAttachFeature.KprobeSession =>
+                Refused(BpfSyscall.TryCreateKprobeMultiLink(program, ["nbpf_no_such_function"], default, returnProbe: false, BpfAttachType.TraceKprobeSession), ESRCH),
+            BpfAttachFeature.UprobeSession =>
+                Refused(BpfSyscall.TryCreateUprobeMultiLink(program, "/", [0], default, default, returnProbe: false, pid: 0, BpfAttachType.TraceUprobeSession), EBADF),
             // "/" is no file to probe; and the first uprobe_multi filtered by thread, not process, which the second request tells apart.
             BpfAttachFeature.UprobeMulti =>
                 Refused(BpfSyscall.TryCreateUprobeMultiLink(program, "/", [0], default, default, returnProbe: false, pid: 0), EBADF) &&

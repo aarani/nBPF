@@ -35,7 +35,7 @@ internal static class HelperStubs
     {
         if (register is "z" or "sR")
             return (register[^1], 0);
-        var kind = register.Length > 0 && "#sbilNtnv".Contains(register[0]) ? register[0] : '\0';
+        var kind = register.Length > 0 && "#sbilNtwnvV".Contains(register[0]) ? register[0] : '\0';
         var style = kind == '#' ? NumberStyles.AllowLeadingSign : NumberStyles.None;
         return long.TryParse(register.AsSpan(kind == '\0' ? 0 : 1), style, CultureInfo.InvariantCulture, out var number) ? (kind, number) : null;
     }
@@ -47,7 +47,7 @@ internal sealed partial class FunctionBuilder
     private Entry? EmitHelperStub(MethodRef method, Entry[] args, HelperStub stub)
     {
         var values = args.Select(PopLike).ToArray();
-        // The bytes of the array of the arguments from "v" on, which "z" is the size of.
+        // The bytes of the array of the arguments from "v" or "V" on, which "z" is the size of.
         var listed = 0;
         var operands = stub.Registers
             .Select(register => HelperStubs.ParseRegister(register) switch
@@ -62,8 +62,11 @@ internal sealed partial class FunctionBuilder
                 // The node of the object that argument is: the list or tree takes it by its link.
                 ('N', var n) => Offset(values[(int)n], NodeOffset(method, method.GenericArguments[0], stub.Node!), BinOp.Add),
                 ('t', var n) => Text(method, values[(int)n]),
+                ('w', var n) => WritableText(method, values[(int)n]),
                 ('n', var n) => Const(IrShape.I32, Text(method, values[(int)n]).Aux is GlobalInfo { Literal: { } bytes } ? bytes.Length : 0),
-                ('v', var n) => Listed(values[(int)n..], out listed),
+                // "v": with no arguments, what a helper takes for none. "V": a kfunc's, which may not be null.
+                ('v', var n) => Listed(values[(int)n..], neverNull: false, out listed),
+                ('V', var n) => Listed(values[(int)n..], neverNull: true, out listed),
                 ('z', _) => Const(IrShape.I32, listed),
                 _ => throw Unsupported(DiagnosticCodes.DisallowedCall, $"'{method.Name}' has a stub register '{register}' the compiler does not know."),
             })
@@ -183,12 +186,24 @@ internal sealed partial class FunctionBuilder
             ? value
             : throw Unsupported(DiagnosticCodes.DisallowedCall, $"'{method.Name}' takes a string literal: the kernel reads the text from the program's read-only data.");
 
+    /// <summary>The address of a copy of a literal in the object's writable data.</summary>
+    private IrInst WritableText(MethodRef method, IrInst value)
+    {
+        var literal = (GlobalInfo)Text(method, value).Aux!;
+        var copy = Emit(Op.GlobalAddr, IrShape.Ptr);
+        copy.Aux = Object!.Literal(System.Text.Encoding.UTF8.GetString(literal.Literal!.AsSpan(0, literal.Literal!.Length - 1)), writable: true);
+        return copy;
+    }
+
     /// <summary>
     /// The arguments of a format string as an array of 8-byte values on the stack. With none it is null, given as the number 0: the same register, and not a pointer
-    /// the program would be asked to check for null.
+    /// the program would be asked to check for null. A kfunc takes no null pointer (its arguments are trusted ones), so where <paramref name="neverNull"/> says so it
+    /// is an array of one zero, as scx's <c>scx_bpf_bstr_preamble</c> passes.
     /// </summary>
-    private IrInst Listed(IrInst[] values, out int bytes)
+    private IrInst Listed(IrInst[] values, bool neverNull, out int bytes)
     {
+        if (values.Length == 0 && neverNull)
+            values = [Const(IrShape.I64, 0)];
         bytes = values.Length * 8;
         if (values.Length == 0)
             return Const(IrShape.I64, 0);

@@ -20,6 +20,8 @@ internal static class ProgSections
         ("uprobe/", BpfProgType.Kprobe),
         ("uretprobe/", BpfProgType.Kprobe),
         ("kprobe.multi/", BpfProgType.Kprobe),
+        ("kprobe.session/", BpfProgType.Kprobe),
+        ("uprobe.session/", BpfProgType.Kprobe),
         ("kretprobe.multi/", BpfProgType.Kprobe),
         ("uprobe.multi/", BpfProgType.Kprobe),
         ("uretprobe.multi/", BpfProgType.Kprobe),
@@ -48,6 +50,8 @@ internal static class ProgSections
         ("uprobe", BpfProgType.Kprobe),
         ("uretprobe", BpfProgType.Kprobe),
         ("kprobe.multi", BpfProgType.Kprobe),
+        ("kprobe.session", BpfProgType.Kprobe),
+        ("uprobe.session", BpfProgType.Kprobe),
         ("kretprobe.multi", BpfProgType.Kprobe),
         ("uprobe.multi", BpfProgType.Kprobe),
         ("uretprobe.multi", BpfProgType.Kprobe),
@@ -122,6 +126,12 @@ internal static class ProgSections
     /// places, so its programs are loaded so too (as libbpf does).
     /// </summary>
     internal static bool IsUprobeMulti(string sectionName) => Is(sectionName, "uprobe.multi") || Is(sectionName, "uretprobe.multi") || Is(sectionName, "usdt");
+
+    /// <summary>The attach type of a session program, which runs on entry to what it probes and again on return, or null for any other section.</summary>
+    internal static BpfAttachType? SessionAttachType(string sectionName) =>
+        Is(sectionName, "kprobe.session") ? BpfAttachType.TraceKprobeSession
+        : Is(sectionName, "uprobe.session") ? BpfAttachType.TraceUprobeSession
+        : null;
 
     /// <summary>The name itself, or the name followed by "/" and more.</summary>
     private static bool Is(string sectionName, string name) =>
