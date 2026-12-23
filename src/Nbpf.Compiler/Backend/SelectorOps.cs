@@ -31,7 +31,9 @@ internal sealed partial class Selector
                 SelectConvert(inst);
                 break;
             case Op.Compare:
-                if (!_fusedCompares.Contains(inst))
+                // A program that ignores whether a map update or delete worked pays nothing for the answer.
+                var ignored = inst.Operands[0].Op is Op.MapUpdate or Op.MapDelete && !_uses.ContainsKey(inst);
+                if (!ignored && !_fusedCompares.Contains(inst))
                     SelectCompareValue(inst);
                 break;
             case Op.Bswap:

@@ -1339,7 +1339,8 @@ Still to do, as work lands:
     is not a map it is a compile error rather than ignored.
   - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one. Done: `ArrayMap`, `HashMap`, `ProgramArray`, `RingBuffer`, and the maps that share
     the key operations (`Lookup`, `Update`, `Delete`; one table in `KernelSurface.KeyedMaps` gives each its kernel type): `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap` and
-    `LruPerCpuHashMap`. A per-CPU map's `Lookup` is the running CPU's copy; the host reads all of them with `BpfObjectMap.AsPerCpu<TKey, TValue>()` (a `BpfPerCpuMap`: each key's
+    `LruPerCpuHashMap`. Their `Update` and `Delete` (and the socket maps' `Delete`) say with a `bool` whether the helper returned 0; a program that ignores it
+    gets no instruction for it. A per-CPU map's `Lookup` is the running CPU's copy; the host reads all of them with `BpfObjectMap.AsPerCpu<TKey, TValue>()` (a `BpfPerCpuMap`: each key's
     value is an array, one copy per possible CPU), and `AsTyped` refuses a per-CPU map, because the kernel would write a copy for every CPU into a one-value buffer.
     Tested in a real kernel (a per-CPU counter adds up over the CPUs, the host sets every copy, an LRU hash makes room where a plain hash refuses a new key). The **LPM trie** (`LpmTrieMap<TKey, TValue>`,
     longest-prefix match: the key is the kernel's `bpf_lpm_trie_key`, a `uint` prefix length and the data at byte 4, like `Ipv4LpmKey` and `Ipv6LpmKey`; the object asks for the
