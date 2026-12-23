@@ -38,7 +38,8 @@ internal static class StructOpsObject
                 var variableName = variable.Variable.Name;
                 if (Strip(variable.Variable.Type) is not IBtfStruct type)
                     throw new InvalidDataException($"'{variableName}' in {name} is not a structure.");
-                if (variable.Offset + (ulong)type.SizeBytes > section.Size || type.SizeBytes > section.Data.Length)
+                // Against what the section holds, not the size it says: a NOBITS section has a size and no bytes.
+                if (type.SizeBytes < 0 || variable.Offset + (ulong)type.SizeBytes > (ulong)section.Data.Length)
                     throw new InvalidDataException($"'{variableName}' does not fit its section, {name}.");
 
                 var data = section.Data.AsSpan((int)variable.Offset, type.SizeBytes).ToArray();
@@ -96,7 +97,9 @@ internal static class StructOpsObject
             var offset = (int)member.BitOffset / 8;
             var local = Strip(member.Type) ?? throw new InvalidDataException($"'{name}': member '{member.Name}' has no type.");
             var size = member.BitfieldSize != 0 ? (member.BitfieldSize + 7) / 8 : SizeOf(local);
-            var content = definition.Data.AsSpan(offset, Math.Min(size, definition.Data.Length - offset));
+            if (offset < 0 || size < 0 || (long)offset + size > definition.Data.Length)
+                throw new InvalidDataException($"'{name}': member '{member.Name}' does not fit the variable, which is {definition.Data.Length} bytes.");
+            var content = definition.Data.AsSpan(offset, size);
             var zero = content.IndexOfAnyExcept((byte)0) < 0;
             var program = definition.Programs.GetValueOrDefault(offset);
             if (program is not null)
@@ -142,9 +145,18 @@ internal static class StructOpsObject
         return new StructOpsLayout(type.Id, value.Id, bytes, functions);
     }
 
+    /// <summary>
+    /// How far a member's type is followed, through modifiers and through arrays of arrays (libbpf's MAX_RESOLVE_DEPTH). The object's BTF is what it says it is: a
+    /// typedef may name itself, and an array be of itself.
+    /// </summary>
+    private const int MaxTypeDepth = 32;
+
+    private static InvalidDataException TooDeep(IBtfType? type) =>
+        new($"The object's BTF type {type?.Id} does not come to an end within {MaxTypeDepth} steps.");
+
     private static IBtfType? Strip(IBtfType? type)
     {
-        while (true)
+        for (var depth = 0; depth < MaxTypeDepth; depth++)
         {
             switch (type)
             {
@@ -154,6 +166,8 @@ internal static class StructOpsObject
                 default: return type;
             }
         }
+
+        throw TooDeep(type);
     }
 
     /// <summary>What two member types must agree on for bytes to mean the same, sizes aside.</summary>
@@ -163,7 +177,7 @@ internal static class StructOpsObject
         _ => (int)type.Kind,
     };
 
-    private static int SizeOf(IBtfType? type) => Strip(type) switch
+    private static int SizeOf(IBtfType? type, int depth = 0) => Strip(type) switch
     {
         IBtfInt i => i.SizeBytes,
         IBtfEnum e => e.SizeBytes,
@@ -171,8 +185,17 @@ internal static class StructOpsObject
         IBtfFloat f => f.SizeBytes,
         IBtfStruct s => s.SizeBytes,
         IBtfUnion u => u.SizeBytes,
-        IBtfArray a => checked((int)a.Length * SizeOf(a.ElementType)),
+        IBtfArray a => ArraySize(a, depth),
         IBtfPtr => 8,
         _ => 0,
     };
+
+    private static int ArraySize(IBtfArray array, int depth)
+    {
+        if (depth >= MaxTypeDepth)
+            throw TooDeep(array);
+        var element = SizeOf(array.ElementType, depth + 1);
+        var size = (long)array.Length * element;
+        return size is >= 0 and <= int.MaxValue ? (int)size : throw new InvalidDataException($"The object's BTF type {array.Id} is an array of {array.Length} elements of {element} bytes.");
+    }
 }
