@@ -21,7 +21,7 @@ public sealed class BpfObjectMap
     /// <summary>The flags the map was created with (<c>BPF_F_NO_PREALLOC</c> and the rest: the kernel's <c>map_flags</c>), as the object asked for them.</summary>
     public uint Flags { get; }
 
-    /// <summary>The memory of a global-data section (<c>.rodata</c>, <c>.data</c>, <c>.bss</c>); null for any other map.</summary>
+    /// <summary>The memory of a global-data section (<c>.rodata*</c>, <c>.data*</c>, <c>.bss*</c>); null for any other map.</summary>
     internal GlobalSection? Section { get; set; }
 
     internal BpfObjectMap(in BpfMapSpec spec, BpfMapHandle handle)

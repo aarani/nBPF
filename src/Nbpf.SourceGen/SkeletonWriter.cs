@@ -66,7 +66,7 @@ internal static class SkeletonWriter
             var type = Scalar(global.Type);
             if (type is null || global.Size is not (1 or 2 or 4 or 8))
             {
-                skipped.Add($"{global.Name} ({SectionName(global.Kind)}, {global.Size} bytes, not an integer)");
+                skipped.Add($"{global.Name} ({global.Section}, {global.Size} bytes, not an integer)");
                 continue;
             }
 
@@ -76,7 +76,7 @@ internal static class SkeletonWriter
                 var property = Names.Unique(Names.Pascal(global.Name), "Global", taken);
                 var field = "_global" + property;
                 fields.AppendLine($"        private readonly global::Nbpf.Core.Maps.BpfGlobal<{type}> {field};");
-                members.AppendLine($"        /// <summary>The program's global <c>{global.Name}</c> ({SectionName(global.Kind)}), as the program has it now: read it, or set it for the program's next run.</summary>");
+                members.AppendLine($"        /// <summary>The program's global <c>{global.Name}</c> ({global.Section}), as the program has it now: read it, or set it for the program's next run.</summary>");
                 members.AppendLine($"        public {type} {property}");
                 members.AppendLine("        {");
                 members.AppendLine($"            get => {field}.Value;");
@@ -255,8 +255,6 @@ internal static class SkeletonWriter
             _ => Signed((long)raw) + "L",
         };
     }
-
-    private static string SectionName(GlobalKind kind) => kind switch { GlobalKind.ReadOnly => ".rodata", GlobalKind.Data => ".data", _ => ".bss" };
 
     private static string Local(string name) => char.ToLowerInvariant(name[0]) + name.Substring(1) + "Value";
 }

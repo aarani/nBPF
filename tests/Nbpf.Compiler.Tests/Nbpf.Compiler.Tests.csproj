@@ -17,6 +17,7 @@
     <None Include="Machine/objdump-forms.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- A clang object with several globals in a section, whose offsets its BTF leaves to the symbol table. -->
     <None Include="../Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o" Link="Fixtures/subprog-calls.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" Link="Fixtures/global-sections.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <!-- What each recorded kernel lets each program type call (eng/gen-helper-probes.sh). -->
     <None Include="../../eng/helper-probes/*.txt" LinkBase="HelperProbes" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

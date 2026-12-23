@@ -153,8 +153,10 @@ Phase 1 is complete:
 
 - **Object loader** (`Nbpf.Core.ObjectFile.BpfObject`) — loads a clang-compiled
   `.bpf.o` end to end: creates the BTF-defined `.maps` maps, materializes
-  `.rodata`/`.data`/`.bss` as single-entry array maps sized from the ELF
-  (freezing `.rodata` so the verifier treats it as constant), applies map,
+  `.rodata`, `.data`, `.bss` and every `.rodata.*`, `.data.*` and `.bss.*` section
+  (string literals, `SEC(".data.foo")`) as single-entry array maps named after their
+  section, sized from the ELF (freezing the read-only ones, `.data.rel.ro` among
+  them, so the verifier treats them as constant), applies map,
   global-data, and subprogram-call relocations, and loads every program. The
   relocation engine itself is pure and tested instruction-by-instruction on any
   host; the end-to-end load — real clang output accepted by the verifier, the
@@ -770,7 +772,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   so it reaches an application the way the loader does (`eng/pack-smoke.sh` builds a Debug application from the packages and compiles code against a generated class). Checked: the object description and the writer on real
   objects, two host `dotnet build` tests (the class has the members; renaming the program's global is a compile error at the host's line that uses it), and, in a Linux container (6.18), a test that loads the generated class, runs the
   program, reads the typed map and sets the global before load (it needs the container's 4 GB: `CONTAINER_MEMORY=4G eng/test-linux.sh`; the default 1 GB hangs a build inside it). **Mutable globals**: `BpfObject.Global<T>(name)` is a `BpfGlobal<T>` (`Value` get and set) over a `static` field of the program that is not `readonly`
-  (`.data`, `.bss`; a `static readonly` one can be read, and writing it throws, since `.rodata` is frozen), and the skeleton has each integer one as a property. On a kernel with `BPF_F_MMAPABLE` (5.5) the section's map is mapped into the host
+  (`.data`, `.bss`, and in clang's objects `.data.*` and `.bss.*`; a `static readonly` one can be read, and writing it throws, since `.rodata` is frozen), and the skeleton has each integer one as a property. On a kernel with `BPF_F_MMAPABLE` (5.5) the section's map is mapped into the host
   (as libbpf does), so the host reads and writes the memory the program uses, as single volatile accesses for 1, 2, 4 and 8 bytes, and never touches the globals beside it; the loader asks for the flag and falls back to a map without it on a kernel that refuses it, where
   every access reads or writes the whole section through the map syscalls and a write can undo a write the program made to a neighbour in between (documented on the type; `BpfLoadOptions.DisableGlobalDataMmap`, internal, runs that path in tests). Checked in the Linux container (6.18):
   the program's increments are seen, the host's write is what the program adds to, a read-only global is readable and not writable, a wrong size or name is an error, and the value is not usable once the object is unloaded, each with and without the mapping; and through

@@ -1,20 +1,21 @@
 using Nbpf.Btf;
 using Nbpf.Core.Native;
 using Nbpf.Elf;
+using Nbpf.Shared;
 
 namespace Nbpf.Core.ObjectFile;
 
 /// <summary>Everything needed to create one map for an object: a decoded user map
 /// definition or a synthesized global-data section map. Pure data — no fds yet.</summary>
 internal readonly record struct BpfMapSpec(
-    string Name,            // "counts", or the section name ".rodata"/".data"/".bss"
+    string Name,            // "counts", or a global-data section's name (".rodata", ".data.foo")
     BpfMapType Type,
     uint KeySize,
     uint ValueSize,
     uint MaxEntries,
     BpfMapCreateFlags Flags,
     byte[]? InitialValue,   // written at key 0 before load; null = nothing to write
-    bool Freeze,            // BPF_MAP_FREEZE after populating (only .rodata)
+    bool Freeze,            // BPF_MAP_FREEZE after populating (only read-only global data, and .kconfig)
     uint BtfKeyTypeId = 0,  // the types of keys and values in the object's BTF, 0 = none
     uint BtfValueTypeId = 0);
 
@@ -41,15 +42,13 @@ internal static class BpfMapPlanner
 
         // DESIGN §4.4: clang emits DATASEC sizes of zero in an unlinked .o, so the
         // value size must come from the ELF section header, never from BTF.
-        foreach (var name in new[] { ".rodata", ".data", ".bss" })
+        foreach (var (section, kind) in GlobalDataSections.Of(elf))
         {
-            if (elf.FindSection(name) is { Size: > 0 } section)
-            {
-                var datasec = btf?.Find(name, BtfKind.Datasec);
-                CheckGlobals(section, datasec as IBtfDatasec);
-                // A global-data map has no key type; its one value is the whole section, which the DATASEC describes.
-                specs.Add(GlobalDataMap(section) with { BtfValueTypeId = (uint)(datasec?.Id ?? 0) });
-            }
+            // None for a section without variables, such as .rodata.str1.1 (string literals).
+            var datasec = btf?.Find(section.Name, BtfKind.Datasec);
+            CheckGlobals(section, datasec as IBtfDatasec);
+            // A global-data map has no key type; its one value is the whole section, which the DATASEC describes.
+            specs.Add(GlobalDataMap(section, kind == GlobalDataKind.ReadOnly) with { BtfValueTypeId = (uint)(datasec?.Id ?? 0) });
         }
 
         return specs;
@@ -83,9 +82,8 @@ internal static class BpfMapPlanner
             (uint)(def.KeyType?.Id ?? 0), (uint)(def.ValueType?.Id ?? 0));
     }
 
-    private static BpfMapSpec GlobalDataMap(IElfSection section)
+    private static BpfMapSpec GlobalDataMap(IElfSection section, bool isRodata)
     {
-        bool isRodata = section.Name == ".rodata";
         // .bss is SHT_NOBITS — no bytes in the file, and none needed: the kernel
         // zero-initializes array map values.
         byte[]? initial = section.Type == ElfSectionType.NoBits ? null : section.Data;
