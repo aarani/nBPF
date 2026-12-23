@@ -9,12 +9,12 @@ namespace Nbpf.Compiler.Tests;
 /// <summary>The programs on sockets, cgroups, tunnels and netfilter, and those that trace the kernel or implement its interfaces: the sections they are compiled into.</summary>
 public class ProgramTypeTests
 {
-    private static (List<Diagnostic> Diagnostics, byte[]? Object) Compile(string name, string path)
+    private static (List<Diagnostic> Diagnostics, byte[]? Object) Compile(string name, string path, Helpers.CompilerOptions? options = null)
     {
         var set = new IL.AssemblySet();
         var diagnostics = new DiagnosticBag();
         var model = Assert.Single(Frontend.ObjectModelReader.Read(set.Open(path), diagnostics, t => t.FullName.EndsWith("." + name, StringComparison.Ordinal)));
-        var module = new Frontend.IlToIr(model, diagnostics).BuildModule();
+        var module = new Frontend.IlToIr(model, diagnostics, options).BuildModule();
         if (diagnostics.HasErrors)
             return ([.. diagnostics], null);
         var compiled = Backend.BackendCompiler.Compile(module, diagnostics);
@@ -48,6 +48,23 @@ public class ProgramTypeTests
             Assert.Contains(name, symbols);
             Assert.Contains(name, externs);
         }
+    }
+
+    // libbpf holds an extern to the prototype of the running kernel, and these two took no argument before 7.0.
+    [Theory]
+    [InlineData(5, 15, 1)] // the default target: the pinned kernel's prototype
+    [InlineData(6, 12, 0)]
+    [InlineData(6, 19, 0)]
+    [InlineData(7, 0, 1)]
+    public void The_session_kfuncs_are_declared_as_the_target_kernel_has_them(int major, int minor, int parameters)
+    {
+        var (diagnostics, bytes) = Compile("KprobeSessions", IlCorpus.FixturesPath, new Helpers.CompilerOptions { TargetKernel = new(major, minor) });
+
+        Assert.Empty(diagnostics);
+        var btf = Nbpf.Btf.BtfReader.Read(Nbpf.Elf.ElfReader.Read(bytes!).FindSection(".BTF")!.Data);
+        var functions = ((Nbpf.Btf.IBtfDatasec)btf.Find(".ksyms", Nbpf.Btf.BtfKind.Datasec)!).Functions;
+        Assert.Equal(["bpf_session_cookie", "bpf_session_is_return"], functions.Select(f => f.Name).Order());
+        Assert.All(functions, f => Assert.Equal(parameters, f.Proto.Params.Count));
     }
 
     [Theory]

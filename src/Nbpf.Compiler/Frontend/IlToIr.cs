@@ -31,7 +31,7 @@ public sealed class IlToIr
     /// <summary>Compiles every program of the object, and every method they call.</summary>
     public IrModule BuildModule()
     {
-        var module = new IrModule(_object ?? throw new InvalidOperationException("BuildModule needs an object model."));
+        var module = new IrModule(_object ?? throw new InvalidOperationException("BuildModule needs an object model.")) { TargetKernel = Options.TargetKernel };
 
         // Every restriction is reported first, for every program, so a program with three problems
         // gets three diagnostics. A program with any is not compiled further.

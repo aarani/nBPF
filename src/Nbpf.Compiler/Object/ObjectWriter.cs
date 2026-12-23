@@ -231,7 +231,7 @@ public static partial class ObjectWriter
             DescribeStructOps(btf, structOps);
             var kernelStructs = DescribeKernelStructs(btf, codeSections);
             DescribeFunctions(btf, ext, types, codeSections, sources, kernelStructs);
-            DescribeExterns(btf, types, kfuncs.Keys, ksyms.Values.Select(k => k.Variable));
+            DescribeExterns(btf, types, kfuncs.Keys, ksyms.Values.Select(k => k.Variable), module.Source.TargetKernel);
         }
         catch (NotSupportedException e)
         {
@@ -398,8 +398,14 @@ public static partial class ObjectWriter
     /// The kernel functions the object calls, each an extern function with the pinned kernel's prototype, and the kernel variables it uses, each an extern
     /// variable of the declared type: all listed in <c>.ksyms</c> as libbpf expects.
     /// </summary>
-    private static void DescribeExterns(BtfBuilder btf, BtfTypes declared, IEnumerable<string> names, IEnumerable<KernelVariable> variables)
+    private static void DescribeExterns(
+        BtfBuilder btf, BtfTypes declared, IEnumerable<string> names, IEnumerable<KernelVariable> variables, Helpers.KernelVersion target)
     {
+        // The two session kfuncs take the context from Linux 7.0 and nothing before, and libbpf holds an extern to the running kernel's prototype, so
+        // no one declaration suits it on both: a target kernel that has sessions and is older than 7.0 gets the older one. The call passes the context
+        // either way, which the older function does not read.
+        var withoutContext = target >= new Helpers.KernelVersion(6, 12) && target < new Helpers.KernelVersion(7, 0);
+
         var types = new Dictionary<IBtfType, int>(ReferenceEqualityComparer.Instance);
         int Convert(IBtfType? type)
         {
@@ -426,7 +432,9 @@ public static partial class ObjectWriter
         var functions = names.Select(name =>
         {
             var proto = KernelPrototypes.Find(name)[0].Proto;
-            var parameters = proto.Params.Select(a => (a.Name, Convert(a.Type))).ToList();
+            var parameters = withoutContext && name is "bpf_session_is_return" or "bpf_session_cookie"
+                ? []
+                : proto.Params.Select(a => (a.Name, Convert(a.Type))).ToList();
             return new BtfSectionVar(btf.ExternFunc(ExternName(name), btf.FuncProto(Convert(proto.ReturnType), parameters)), 0, 0);
         }).ToList();
         functions.AddRange(variables.Select(v => new BtfSectionVar(

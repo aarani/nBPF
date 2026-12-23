@@ -47,7 +47,7 @@ public class ExternTests
 
         var resolved = Externs.KernelFunction(declared, kernel, weak: false);
 
-        Assert.Equal(found, kernel.Types[resolved.BtfId].Name);
+        Assert.Equal(found, kernel[resolved.BtfId].Name);
     }
 
     // bpf_task_from_pid and bpf_rcu_read_lock are kfuncs from 6.2.
