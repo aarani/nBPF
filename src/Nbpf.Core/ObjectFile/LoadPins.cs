@@ -141,7 +141,7 @@ internal sealed class LoadPins
         }
     }
 
-    /// <summary>libbpf's compatibility check: type, key size, value size, max entries and flags.</summary>
+    /// <summary>libbpf's compatibility check: type, key size, value size, max entries, flags and <c>map_extra</c>.</summary>
     internal static List<string> Differences(in BpfMapSpec spec, in BpfMapInfo pinned)
     {
         var differences = new List<string>();
