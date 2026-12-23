@@ -3,7 +3,7 @@ using Nbpf.Kernel;
 namespace Nbpf.Compiler.Fixtures;
 
 /// <summary>
-/// The probes that attach to many places, and uprobes, counting only the calls of the process the host names in <c>ExpectedPid</c>. Slots of
+/// The probes that attach to many places, and uprobes, counting only the calls of the thread the host names (<c>ExpectedLow</c>, <c>ExpectedHigh</c>). Slots of
 /// <c>counts</c>: 0 entries and 1 returns of the kprobe_multi programs, 2 the cookies they saw, added up; 3 entries and 4 returns of the
 /// uprobe_multi programs, 5 and 6 the sums of the arguments and return values they saw; 7 entries and 8 returns of the uprobe programs, 9 and
 /// 10 their sums; 11 the calls of <c>do_sys_openat2</c> whose first argument was <c>AT_FDCWD</c>.
@@ -11,7 +11,8 @@ namespace Nbpf.Compiler.Fixtures;
 [BpfObject(License = "GPL")]
 public static partial class MultiProbes
 {
-    static readonly uint ExpectedPid = 0;
+    static readonly ulong ExpectedLow = 0;
+    static readonly ulong ExpectedHigh = 0;
 
     [MaxEntries(12)] static ArrayMap<uint, ulong> counts;
 
@@ -22,12 +23,18 @@ public static partial class MultiProbes
             Atomic.Add(ref found.Value, value);
     }
 
-    private static bool IsTheTestProcess() => (uint)(Bpf.GetCurrentPidTgid() >> 32) == ExpectedPid;
+    // The thread's name, not its process id: the helper that gives the id answers in the root PID namespace, which a test in a container is not in.
+    private static bool IsTheTestThread()
+    {
+        CommBytes comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        return comm.Low == ExpectedLow && comm.High == ExpectedHigh;
+    }
 
     [KprobeMulti]
     public static int KernelEntry(KprobeContext ctx)
     {
-        if (!IsTheTestProcess())
+        if (!IsTheTestThread())
             return 0;
         Add(0, 1);
         Add(2, Bpf.GetAttachCookie(ctx));
@@ -37,7 +44,7 @@ public static partial class MultiProbes
     [KretprobeMulti]
     public static int KernelReturn(KprobeContext ctx)
     {
-        if (IsTheTestProcess())
+        if (IsTheTestThread())
             Add(1, 1);
         return 0;
     }
@@ -45,7 +52,7 @@ public static partial class MultiProbes
     [KprobeMulti("do_sys_openat2")]
     public static int Open(int dfd)
     {
-        if (IsTheTestProcess() && dfd == -100)
+        if (IsTheTestThread() && dfd == -100)
             Add(11, 1);
         return 0;
     }
@@ -53,7 +60,7 @@ public static partial class MultiProbes
     [UprobeMulti]
     public static int UserEntry(int x)
     {
-        if (!IsTheTestProcess())
+        if (!IsTheTestThread())
             return 0;
         Add(3, 1);
         Add(5, (ulong)x);
@@ -63,7 +70,7 @@ public static partial class MultiProbes
     [UretprobeMulti]
     public static int UserReturn(int result)
     {
-        if (!IsTheTestProcess())
+        if (!IsTheTestThread())
             return 0;
         Add(4, 1);
         Add(6, (ulong)result);
@@ -73,7 +80,7 @@ public static partial class MultiProbes
     [Uprobe]
     public static int Enter(KprobeContext ctx, int x)
     {
-        if (!IsTheTestProcess())
+        if (!IsTheTestThread())
             return 0;
         Add(7, 1);
         Add(9, (ulong)x);
@@ -83,7 +90,7 @@ public static partial class MultiProbes
     [Uretprobe]
     public static int Leave(int result)
     {
-        if (!IsTheTestProcess())
+        if (!IsTheTestThread())
             return 0;
         Add(8, 1);
         Add(10, (ulong)result);

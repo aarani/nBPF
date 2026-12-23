@@ -7,9 +7,9 @@ using Xunit;
 namespace Nbpf.Core.Tests;
 
 /// <summary>
-/// kprobe_multi and uprobe_multi: the multi-probe fixtures count this process's getpgid system calls and its calls of usdt-target.so's
-/// nbpf_multi_* functions. Where the kernel has the multi links they are attached with one; the forced per-probe runs, and older kernels,
-/// use a kprobe or uprobe for each function.
+/// kprobe_multi and uprobe_multi: the multi-probe fixtures count the getpgid system calls and the calls of usdt-target.so's
+/// nbpf_multi_* functions that a thread the test names makes (ProbeThread). Where the kernel has the multi links they are attached with one;
+/// the forced per-probe runs, and older kernels, use a kprobe or uprobe for each function.
 /// </summary>
 public class MultiProbeAttachTests
 {
@@ -190,13 +190,14 @@ public class MultiProbeAttachTests
         var cookies = obj.Global<ulong>("kernel_cookies");
 
         using var attachment = obj.Programs["kernel_cookie"].AttachKprobeMulti([Getpgid, Getsid], [1000, 7]);
-        getpgid(0);
-        getsid(0);
-        getsid(0);
+        ProbeThread.Run(() =>
+        {
+            getpgid(0);
+            getsid(0);
+            getsid(0);
+        });
 
-        // Other tests of this process call getpgid, so only getsid's share is exact.
-        Assert.True(cookies.Value >= 1014, $"Cookies added up to {cookies.Value}.");
-        Assert.Equal(14u, cookies.Value % 1000);
+        Assert.Equal(1014u, cookies.Value);
     }
 
     // ---- uprobe_multi ------------------------------------------------------------------
@@ -275,15 +276,19 @@ public class MultiProbeAttachTests
         DetachSettle.Settle(CallTargets, () => entries.Value);
     }
 
-    private static void Target(BpfObject obj) => obj.Global<uint>("target_pid").Value = (uint)Environment.ProcessId;
+    private static void Target(BpfObject obj)
+    {
+        obj.Global<ulong>("target_comm_low").Value = ProbeThread.CommLow;
+        obj.Global<ulong>("target_comm_high").Value = ProbeThread.CommHigh;
+    }
 
-    private static void CallGetpgid()
+    private static void CallGetpgid() => ProbeThread.Run(() =>
     {
         for (var i = 0; i < Calls; i++)
             getpgid(0);
-    }
+    });
 
-    private static void CallTargets()
+    private static void CallTargets() => ProbeThread.Run(() =>
     {
         for (var i = 0; i < Calls; i++)
         {
@@ -291,5 +296,5 @@ public class MultiProbeAttachTests
             Assert.Equal(i + 2, UsdtTarget.Function<UsdtTarget.Unary>("nbpf_multi_two")(i));
             Assert.Equal(i + 3, UsdtTarget.Function<UsdtTarget.Unary>("nbpf_multi_three")(i));
         }
-    }
+    });
 }

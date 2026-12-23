@@ -249,7 +249,7 @@ public class UsdtAttachTests
         }
 
         DetachSettle.Settle(() => guarded(), () => hits.Value);
-        Assert.Equal(0, guarded());
+        DetachSettle.Until(() => guarded() == 0, "the probe's semaphore was still counted up");
     }
 
     [AttachFeatureFact(Cookies = true, UsdtTarget = true)]
@@ -293,6 +293,8 @@ public class UsdtAttachTests
 
         Assert.True(BpfFs.Unpin(pins["usdt"]));
         DetachSettle.Settle(() => guarded(), () => hits.Value);
+        // The semaphore is the process's: the next test to read it starts from zero.
+        DetachSettle.Until(() => guarded() == 0, "the probe's semaphore was still counted up");
     }
 
     [AttachFeatureFact(UsdtTarget = true)]

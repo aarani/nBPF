@@ -9,10 +9,10 @@ using Xunit;
 namespace Nbpf.Compiler.Tests;
 
 /// <summary>
-/// The compiled multi probes, uprobes and USDT programs in the kernel: <c>MultiProbes</c> counts this process's getpgid and getsid system calls
-/// and its calls of usdt-target.so's functions, and <c>UsdtProbes</c> reads the arguments of that library's probes, which are compared with what
-/// libbpf's <c>usdt.bpf.h</c> reads of the same ones. The programs ask for their attach cookie, so Linux 5.15, the floor of compiled programs.
-/// The library is x86_64 only.
+/// The compiled multi probes, uprobes and USDT programs in the kernel: <c>MultiProbes</c> counts the getpgid and getsid system calls and the
+/// calls of usdt-target.so's functions that a named thread makes (ProbeThread), and <c>UsdtProbes</c> reads the arguments of that library's
+/// probes, which are compared with what libbpf's <c>usdt.bpf.h</c> reads of the same ones. The programs ask for their attach cookie, so Linux
+/// 5.15, the floor of compiled programs. The library is x86_64 only.
 /// </summary>
 public class KernelProbeTests
 {
@@ -43,14 +43,20 @@ public class KernelProbeTests
     [DllImport("libc")]
     private static extern int getsid(int pid);
 
-    private static BpfObject Load(string name, bool forThisProcess = false) => BpfObject.Load(
+    /// <summary>The object loaded, told where <paramref name="filtered"/> to count the calls of <see cref="ProbeThread"/>'s thread only.</summary>
+    private static BpfObject Load(string name, bool filtered = false) => BpfObject.Load(
         ObjectWriterTests.WriteObject(name),
-        forThisProcess ? new BpfLoadOptions { Constants = new Dictionary<string, long> { ["ExpectedPid"] = Environment.ProcessId } } : null);
+        filtered
+            ? new BpfLoadOptions
+            {
+                Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)ProbeThread.CommLow, ["ExpectedHigh"] = (long)ProbeThread.CommHigh },
+            }
+            : null);
 
     [KernelFact(ProgType = BpfProgType.Kprobe, MinKernel = "5.15")]
     public void Kprobe_multi_programs_run_at_every_function_given_with_its_cookie()
     {
-        using var obj = Load("MultiProbes", forThisProcess: true);
+        using var obj = Load("MultiProbes", filtered: true);
         var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
         var entry = new KprobeMultiProgram(obj.Programs["KernelEntry"]);
         var leave = new KprobeMultiProgram(obj.Programs["KernelReturn"]);
@@ -58,11 +64,14 @@ public class KernelProbeTests
         string[] functions = [Syscall("getpgid"), Syscall("getsid")];
         using var entries = entry.Attach(functions, [100, 1000]);
         using var returns = leave.AttachReturn(functions, [1, 1]);
-        for (var i = 0; i < Calls; i++)
+        ProbeThread.Run(() =>
         {
-            getpgid(0);
-            getsid(0);
-        }
+            for (var i = 0; i < Calls; i++)
+            {
+                getpgid(0);
+                getsid(0);
+            }
+        });
 
         Assert.Equal((ulong)(2 * Calls), counts[0u]);
         Assert.Equal((ulong)(2 * Calls), counts[1u]);
@@ -72,11 +81,14 @@ public class KernelProbeTests
     [KernelFact(ProgType = BpfProgType.Kprobe, MinKernel = "5.15")]
     public void A_kprobe_multi_section_that_names_one_function_has_its_typed_arguments()
     {
-        using var obj = Load("MultiProbes", forThisProcess: true);
+        using var obj = Load("MultiProbes", filtered: true);
         using var attachment = new KprobeMultiProgram(obj.Programs["Open"]).Attach();
 
-        for (var i = 0; i < Calls; i++)
-            File.OpenHandle("/proc/self/status").Dispose();
+        ProbeThread.Run(() =>
+        {
+            for (var i = 0; i < Calls; i++)
+                File.OpenHandle("/proc/self/status").Dispose();
+        });
 
         // .NET opens an absolute path with AT_FDCWD, which the program reads as the int it is.
         var opened = obj.Maps["counts"].AsTyped<uint, ulong>()[11u];
@@ -90,14 +102,17 @@ public class KernelProbeTests
         if (!OnX64)
             return;
 
-        using var obj = Load("MultiProbes", forThisProcess: true);
+        using var obj = Load("MultiProbes", filtered: true);
         var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
         var one = UsdtTarget.Function<UsdtTarget.Unary>("nbpf_multi_one");
 
         using var enter = new UprobeProgram(obj.Programs["Enter"]).Attach(UsdtTarget.Path, "nbpf_multi_one", processId: Environment.ProcessId);
         using var leave = new UprobeProgram(obj.Programs["Leave"]).AttachReturn(UsdtTarget.Path, "nbpf_multi_one", processId: Environment.ProcessId);
-        for (var i = 0; i < Calls; i++)
-            one(10);
+        ProbeThread.Run(() =>
+        {
+            for (var i = 0; i < Calls; i++)
+                one(10);
+        });
 
         Assert.Equal((ulong)Calls, counts[7u]);
         Assert.Equal((ulong)Calls, counts[8u]);
@@ -111,7 +126,7 @@ public class KernelProbeTests
         if (!OnX64)
             return;
 
-        using var obj = Load("MultiProbes", forThisProcess: true);
+        using var obj = Load("MultiProbes", filtered: true);
         var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
         UsdtTarget.Unary[] functions =
         [
@@ -122,11 +137,14 @@ public class KernelProbeTests
 
         using var entries = new UprobeMultiProgram(obj.Programs["UserEntry"]).Attach(UsdtTarget.Path, "nbpf_multi_*", Environment.ProcessId);
         using var returns = new UprobeMultiProgram(obj.Programs["UserReturn"]).AttachReturn(UsdtTarget.Path, "nbpf_multi_*", Environment.ProcessId);
-        for (var i = 0; i < Calls; i++)
+        ProbeThread.Run(() =>
         {
-            foreach (var function in functions)
-                function(10);
-        }
+            for (var i = 0; i < Calls; i++)
+            {
+                foreach (var function in functions)
+                    function(10);
+            }
+        });
 
         Assert.Equal((ulong)(3 * Calls), counts[3u]);
         Assert.Equal((ulong)(3 * Calls), counts[4u]);

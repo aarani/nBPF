@@ -482,7 +482,9 @@ Many functions at once (kprobe_multi and uprobe_multi):
   hand-assembled ones.
 - **Tests** (`MultiProbeAttachTests`): entries, returns and cookies counted
   exactly, by section, by pattern and by list, through the link and a probe for
-  each function.
+  each function. The programs count the calls of a thread the test names:
+  `bpf_get_current_pid_tgid` gives the root PID namespace's ids, which a test
+  in a container does not see.
 
 USDT probes:
 

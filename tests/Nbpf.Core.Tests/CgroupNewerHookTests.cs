@@ -205,7 +205,8 @@ public class CgroupNewerHookTests
             Assert.Contains("Inet4Bind", refused.Message);
         }
 
-        Assert.Equal(0, Connect(socket, Peer)); // detached, the program it last had
+        // Detached, the program it last had.
+        DetachSettle.Until(() => Connect(socket, Peer) == 0, "the cgroup still refused to connect");
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.CgroupSockAddr, Cgroup2 = true, Pinning = true)]
