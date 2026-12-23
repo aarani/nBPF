@@ -26,6 +26,9 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>The test moves a process into a cgroup of its own, which needs cgroup v2.</summary>
     public bool Cgroup2 { get; set; }
 
+    /// <summary>The test sends over <c>::1</c>, which containers often run without.</summary>
+    public bool Ipv6Loopback { get; set; }
+
     /// <summary>When set, the fact also needs this environment variable (it is a tool, not a check).</summary>
     public string? EnvironmentVariable { get; set; }
 
@@ -46,7 +49,8 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
             ?? KernelRequirement.SkipReason(ProgType)
             ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null)
             ?? (Pinning && !BpfFs.IsOnBpfFs(BpfFs.DefaultPath) ? $"bpffs is not mounted (mount -t bpf bpf {BpfFs.DefaultPath})." : null)
-            ?? (Cgroup2 && TestCgroup.Root is null ? "cgroup v2 is not mounted" : null);
+            ?? (Cgroup2 && TestCgroup.Root is null ? "cgroup v2 is not mounted" : null)
+            ?? (Ipv6Loopback ? KernelRequirement.Ipv6LoopbackSkipReason() : null);
         set => base.Skip = value;
     }
 }
@@ -79,6 +83,21 @@ internal static class KernelRequirement
         Directory.Exists("/sys/kernel/tracing/events") || Directory.Exists("/sys/kernel/debug/tracing/events")
             ? null
             : "tracefs is not mounted, so tracepoint ids cannot be read";
+
+    internal static string? Ipv6LoopbackSkipReason()
+    {
+        try
+        {
+            using var socket = new System.Net.Sockets.Socket(
+                System.Net.Sockets.AddressFamily.InterNetworkV6, System.Net.Sockets.SocketType.Dgram, System.Net.Sockets.ProtocolType.Udp);
+            socket.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.IPv6Loopback, 0));
+            return null;
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            return "IPv6 loopback (::1) is unavailable.";
+        }
+    }
 
     internal static string? SkipReason(BpfProgType progType)
     {

@@ -139,6 +139,23 @@ public static partial class SocketPrograms
     }
 }
 
+/// <summary>A reuseport program that also says where the connections of a closing listener go: an object of its own, as kernels before 5.14 refuse it.</summary>
+[BpfObject]
+public static partial class MigratePrograms
+{
+    [MaxEntries(1)] static ArrayMap<uint, ulong> seen;
+
+    /// <summary>Leaves the choice to the kernel, and counts the times it was asked.</summary>
+    [SkReuseport(Migrate = true)]
+    public static SkAction Move(SkReuseportContext ctx)
+    {
+        var count = seen.Lookup(0);
+        if (!count.IsNull)
+            count.Value += 1;
+        return SkAction.Pass;
+    }
+}
+
 /// <summary>The programs on packets outside XDP and tc.</summary>
 [BpfObject]
 public static partial class PacketProgramTypes
@@ -204,6 +221,16 @@ public static partial class NetfilterPrograms
         var count = seen.Lookup(0);
         if (!count.IsNull)
             count.Value += skb.Len;
-        return state.Hook == 1 ? NfVerdict.Accept : NfVerdict.Drop;
+
+        // The datagram the defragmentation test sends in pieces, whole: 20 bytes of IPv4 header, 8 of UDP and 4000 of data.
+        if (skb.Len == 4028)
+        {
+            var whole = seen.Lookup(1);
+            if (!whole.IsNull)
+                whole.Value += 1;
+        }
+
+        // Drops what is sent (the local output hook), and accepts at the others.
+        return state.Hook == 3 ? NfVerdict.Drop : NfVerdict.Accept;
     }
 }

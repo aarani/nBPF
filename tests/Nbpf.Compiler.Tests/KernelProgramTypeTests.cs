@@ -335,7 +335,7 @@ public class KernelProgramTypeTests
         receiver.Bind(new IPEndPoint(IPAddress.Loopback, 0));
         using var sender = Udp();
 
-        // The program accepts at the local input hook and drops anywhere else.
+        // The program drops at the local output hook and accepts at the others.
         using (obj.Programs["Filter"].AttachNetfilter(NetfilterFamily.IPv4, NetfilterHook.LocalIn))
         {
             Assert.True(Arrives(sender, receiver));
@@ -346,5 +346,148 @@ public class KernelProgramTypeTests
             Assert.False(Arrives(sender, receiver));
 
         Assert.True(Arrives(sender, receiver));
+    }
+
+    [KernelFact(ProgType = BpfProgType.Netfilter, Ipv6Loopback = true)]
+    public void A_netfilter_program_hooks_IPv6_as_well()
+    {
+        using var obj = Load("NetfilterPrograms");
+        using var receiver = new Socket(AddressFamily.InterNetworkV6, SocketType.Dgram, ProtocolType.Udp) { ReceiveTimeout = 500 };
+        receiver.Bind(new IPEndPoint(IPAddress.IPv6Loopback, 0));
+        using var sender = new Socket(AddressFamily.InterNetworkV6, SocketType.Dgram, ProtocolType.Udp);
+
+        using (obj.Programs["Filter"].AttachNetfilter(NetfilterFamily.IPv6, NetfilterHook.LocalIn))
+        {
+            Assert.True(Arrives(sender, receiver));
+            Assert.True(Seen(obj, 0) > 0);
+        }
+
+        using (obj.Programs["Filter"].AttachNetfilter(NetfilterFamily.IPv6, NetfilterHook.LocalOut))
+            Assert.False(Arrives(sender, receiver));
+
+        Assert.True(Arrives(sender, receiver));
+    }
+
+    /// <summary>A UDP datagram to <paramref name="port"/> of loopback with <paramref name="length"/> bytes of data, in IPv4 fragments of an Ethernet's size.</summary>
+    private static IEnumerable<byte[]> Fragments(int port, int length)
+    {
+        const int header = 20, piece = 1480, moreFragments = 0x2000;
+        var datagram = new byte[8 + length];
+        BinaryPrimitives.WriteUInt16BigEndian(datagram, 4000);
+        BinaryPrimitives.WriteUInt16BigEndian(datagram.AsSpan(2), (ushort)port);
+        BinaryPrimitives.WriteUInt16BigEndian(datagram.AsSpan(4), (ushort)datagram.Length); // and no checksum, which IPv4 allows
+
+        for (var offset = 0; offset < datagram.Length; offset += piece)
+        {
+            var size = Math.Min(piece, datagram.Length - offset);
+            var packet = new byte[header + size];
+            packet[0] = 0x45;
+            BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(2), (ushort)packet.Length);
+            BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(4), 0x4E42); // the pieces of one datagram share their id
+            BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(6), (ushort)((offset + size < datagram.Length ? moreFragments : 0) | offset / 8));
+            packet[8] = 64;
+            packet[9] = (byte)ProtocolType.Udp;
+            IPAddress.Loopback.GetAddressBytes().CopyTo(packet, 12);
+            IPAddress.Loopback.GetAddressBytes().CopyTo(packet, 16);
+            datagram.AsSpan(offset, size).CopyTo(packet.AsSpan(header));
+            yield return packet;
+        }
+    }
+
+    [KernelFact(ProgType = BpfProgType.Netfilter, MinKernel = "6.6")]
+    public void A_netfilter_program_attached_with_defragmentation_sees_a_datagram_whole()
+    {
+        using var obj = Load("NetfilterPrograms");
+        using var receiver = Udp();
+        receiver.ReceiveTimeout = 5000;
+        receiver.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        using var raw = new Socket(AddressFamily.InterNetwork, SocketType.Raw, ProtocolType.Raw); // the IP header is what is sent
+
+        // Before routing, where without defragmentation each fragment is still a packet of its own.
+        using var attachment = obj.Programs["Filter"].AttachNetfilter(NetfilterFamily.IPv4, NetfilterHook.PreRouting, defragment: true);
+        foreach (var fragment in Fragments(Port(receiver), 4000))
+            raw.SendTo(fragment, new IPEndPoint(IPAddress.Loopback, 0));
+
+        Assert.Equal(4000, receiver.Receive(new byte[8192]));
+        Assert.True(Seen(obj, 1) >= 1, "no packet of the whole datagram's length was seen");
+    }
+
+    [KernelFact(ProgType = BpfProgType.FlowDissector, MinKernel = "5.15")]
+    public void A_flow_dissector_is_attached_the_way_it_is_asked_to_be()
+    {
+        using var obj = Load("PacketProgramTypes");
+        var program = obj.Programs["Dissect"];
+        const string own = "/proc/self/ns/net";
+
+        using (var attachment = program.AttachFlowDissector(mechanism: TargetAttachMechanism.ProgAttach))
+        {
+            Assert.Equal(TargetAttachMechanism.ProgAttach, attachment.Mechanism);
+            var refused = Assert.Throws<BpfException>(() => program.AttachFlowDissector().Dispose());
+            Assert.Contains("attached the other way", refused.Message);
+        }
+
+        using (var attachment = program.AttachFlowDissector(mechanism: TargetAttachMechanism.Link))
+            Assert.Equal(TargetAttachMechanism.Link, attachment.Mechanism);
+
+        using (var attachment = program.AttachFlowDissector(own))
+        {
+            Assert.Equal(TargetAttachMechanism.Link, attachment.Mechanism);
+            var refused = Assert.Throws<BpfException>(() => program.AttachFlowDissector(own, TargetAttachMechanism.Link).Dispose());
+            Assert.Contains("and it takes one", refused.Message);
+        }
+
+        Assert.Throws<ArgumentException>(() => program.AttachFlowDissector(own, TargetAttachMechanism.ProgAttach));
+    }
+
+    [KernelFact(ProgType = BpfProgType.SkLookup, MinKernel = "5.15")]
+    public void A_refused_sk_lookup_attach_says_why()
+    {
+        using var obj = Load("SocketPrograms");
+        var program = obj.Programs["Lookup"];
+        var wrong = Assert.Throws<BpfException>(() => program.AttachSkLookup("/proc/self/status").Dispose());
+        Assert.Contains("is not a network namespace", wrong.Message);
+
+        var links = new List<TargetAttachment>();
+        try
+        {
+            for (var i = 0; i < 64; i++)
+                links.Add(program.AttachSkLookup("/proc/self/ns/net"));
+            var full = Assert.Throws<BpfException>(() => program.AttachSkLookup().Dispose());
+            Assert.Contains("64 sk_lookup links", full.Message);
+        }
+        finally
+        {
+            links.ForEach(link => link.Dispose());
+        }
+    }
+
+    [KernelFact(ProgType = BpfProgType.SkReuseport, MinKernel = "5.15")]
+    public void A_migrating_reuseport_program_moves_the_connections_of_a_closing_listener()
+    {
+        using var obj = Load("MigratePrograms");
+
+        static Socket Member(int port)
+        {
+            var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            socket.SetRawSocketOption(SolSocket, 15, [1, 0, 0, 0]); // SO_REUSEPORT
+            socket.Bind(new IPEndPoint(IPAddress.Loopback, port));
+            socket.Listen();
+            return socket;
+        }
+
+        using var closing = Member(0);
+        var port = Port(closing);
+        using var client = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        client.Connect(IPAddress.Loopback, port); // waits to be accepted by the only listener there is
+        using var staying = Member(port);
+        using var attachment = obj.Programs["Move"].AttachSocket(staying);
+
+        closing.Close();
+
+        // Without the attach type that says the program migrates, the connection is reset with its listener.
+        Assert.True(staying.Poll(5_000_000, SelectMode.SelectRead), "the connection did not move");
+        using var moved = staying.Accept();
+        Assert.Equal(((IPEndPoint)client.LocalEndPoint!).Port, ((IPEndPoint)moved.RemoteEndPoint!).Port);
+        Assert.True(Seen(obj, 0) >= 1);
     }
 }
