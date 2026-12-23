@@ -147,7 +147,7 @@ internal static class StructOpsObject
 
     /// <summary>
     /// How far a member's type is followed, through modifiers and through arrays of arrays (libbpf's MAX_RESOLVE_DEPTH). The object's BTF is what it says it is: a
-    /// typedef may name itself, and an array be of itself.
+    /// chain may be longer than any compiler writes. (One that comes back to itself is refused when the BTF is read.)
     /// </summary>
     private const int MaxTypeDepth = 32;
 
