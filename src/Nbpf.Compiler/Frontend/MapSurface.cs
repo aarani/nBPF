@@ -91,9 +91,10 @@ internal static class MapSurface
 
     /// <summary>
     /// The map of type <paramref name="type"/> called <paramref name="name"/>, or null when it cannot be declared, with the reason reported.
-    /// <paramref name="template"/> is an inner map of a map of maps: its size is the outer field's business.
+    /// <paramref name="template"/> is an inner map of a map of maps: its size is the outer field's business. <paramref name="where"/> is what the message calls
+    /// the map, and <paramref name="member"/> the field a diagnostic names (<see cref="Diagnostic.Member"/>), or null for a map no field declares.
     /// </summary>
-    internal static MapInfo? Declare(string name, TypeSig type, Options options, DiagnosticBag diagnostics, string where, bool template = false)
+    internal static MapInfo? Declare(string name, TypeSig type, Options options, DiagnosticBag diagnostics, string where, string? member, bool template = false)
     {
         var (kind, bpfType) = Find(NameOf(type)!)!.Value;
         var arguments = type is GenericInstSig generic ? generic.Arguments : [];
@@ -102,7 +103,7 @@ internal static class MapSurface
 
         MapInfo? Fail(string code, string message)
         {
-            diagnostics.Error(code, $"map '{where}' {message}", null, where);
+            diagnostics.Error(code, $"map '{where}' {message}", null, member);
             return null;
         }
 
@@ -223,7 +224,7 @@ internal static class MapSurface
                     return Fail(DiagnosticCodes.UnsupportedType, $"holds maps of type '{inner}': an inner map is a map type of Nbpf.Kernel other than a program array, an arena or a storage map.");
                 if (Find(NameOf(inner)!)!.Value.Kind is not MapKind.PerfEventArray && options.InnerMaxEntries is null)
                     return Fail(DiagnosticCodes.MapNeedsMaxEntries, "needs [InnerMaxEntries(n)]: the maps it holds have a fixed size too.");
-                map.Inner = Declare("inner map", inner, new Options(options.InnerMaxEntries, options.InnerFlags, null, options.BloomHashes, null, 0), diagnostics, where);
+                map.Inner = Declare("inner map", inner, new Options(options.InnerMaxEntries, options.InnerFlags, null, options.BloomHashes, null, 0), diagnostics, where, member);
                 if (map.Inner is null)
                     return null;
                 if (kind == MapKind.HashOfMaps)
@@ -237,7 +238,20 @@ internal static class MapSurface
         return map;
     }
 
-    /// <summary>The shape of a map of type <paramref name="type"/> that a lookup in a map of maps gives: what its operations need to know about it.</summary>
-    internal static MapInfo? Template(TypeSig type, DiagnosticBag diagnostics) =>
-        IsMapType(type) ? Declare("inner map", type, new Options(null, 0, null, null, null, 0), diagnostics, "inner map", template: true) : null;
+    /// <summary>
+    /// The shape of a map of type <paramref name="type"/> that a lookup in a map of maps gives: what its operations need to know about it. Null for a type that is
+    /// no map, and for a map that cannot be declared, with the reason in <paramref name="refusal"/>: no field declares this map, so the reason belongs to the
+    /// statement that uses it, which the caller knows.
+    /// </summary>
+    internal static MapInfo? Template(TypeSig type, out Diagnostic? refusal)
+    {
+        refusal = null;
+        if (!IsMapType(type))
+            return null;
+
+        var found = new DiagnosticBag();
+        var map = Declare("inner map", type, new Options(null, 0, null, null, null, 0), found, "inner map", null, template: true);
+        refusal = found.FirstOrDefault();
+        return map;
+    }
 }

@@ -85,19 +85,20 @@ internal static class StructOpsReader
         var info = new StructOpsInfo(name, structure, link, kernel.SizeBytes);
         var taken = new HashSet<string>(StringComparer.Ordinal);
 
-        bool Find(string declared, bool exact, SourceLocation? location, out BtfMember member)
+        // A method is reported where it starts. A constant has no position in a PDB, so its error names it.
+        bool Find(string declared, bool exact, SourceLocation? location, string? about, out BtfMember member)
         {
             var found = members.Where(m => exact ? m.Name == declared : Normalize(m.Name) == Normalize(declared)).ToList();
             member = found.Count > 0 ? found[0] : default!;
             if (found.Count == 0)
             {
-                diagnostics.Error(DiagnosticCodes.Signature, $"'{name}' declares '{declared}', and 'struct {structure}' has no member of that name.", location);
+                diagnostics.Error(DiagnosticCodes.Signature, $"'{name}' declares '{declared}', and 'struct {structure}' has no member of that name.", location, about);
                 return false;
             }
 
             if (taken.Add(member.Name))
                 return true;
-            diagnostics.Error(DiagnosticCodes.Signature, $"'{name}' declares the member '{member.Name}' of 'struct {structure}' twice.", location);
+            diagnostics.Error(DiagnosticCodes.Signature, $"'{name}' declares the member '{member.Name}' of 'struct {structure}' twice.", location, about);
             return false;
         }
 
@@ -107,7 +108,7 @@ internal static class StructOpsReader
                 continue;
 
             var named = marker.FixedArguments.Length > 0 ? marker.FixedArguments[0].Value as string : null;
-            if (!Find(named ?? method.Name, named is not null, At(method), out var member))
+            if (!Find(named ?? method.Name, named is not null, At(method), null, out var member))
                 continue;
 
             if (KernelPrototypes.Strip(member.Type) is not IBtfPtr pointer || KernelPrototypes.Strip(pointer.Pointee) is not IBtfFuncProto prototype)
@@ -141,7 +142,7 @@ internal static class StructOpsReader
                 continue;
             }
 
-            if (!Find(field.Name, false, null, out var member))
+            if (!Find(field.Name, false, null, $"{type.FullName}.{field.Name}", out var member))
                 continue;
 
             var memberType = KernelPrototypes.Strip(member.Type)!;

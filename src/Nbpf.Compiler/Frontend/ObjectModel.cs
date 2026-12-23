@@ -391,7 +391,8 @@ public static class ObjectModelReader
 
         var options = new MapSurface.Options(Number("MaxEntries"), Flags("MapFlags"), Number("StackDepth"), Number("BloomHashes"), Number("InnerMaxEntries"), Flags("InnerMapFlags"),
             Attribute("ArenaAddress") is { FixedArguments.Length: 1 } at && at.FixedArguments[0].Value is ulong address ? address : null);
-        var declared = MapSurface.Declare(field.Name, field.FieldType, options, diagnostics, $"{type.FullName}.{field.Name}");
+        var member = $"{type.FullName}.{field.Name}";
+        var declared = MapSurface.Declare(field.Name, field.FieldType, options, diagnostics, member, member);
         return declared?.Of(field);
     }
 

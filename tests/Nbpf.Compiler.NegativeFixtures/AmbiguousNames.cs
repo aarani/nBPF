@@ -60,3 +60,16 @@ public static partial class SharedNames
         }
     }
 }
+/// <summary>A program of a [StructOps] class is named after the class and the method, and that name is a kernel function's too.</summary>
+[BpfObject(License = "GPL")]
+public static partial class StructOpsProgramNamedAsKfunc
+{
+    [StructOps("tcp_congestion_ops")]
+    public static class tcp_reno
+    {
+        public const string Name = "nbpf_clash";
+
+        [StructOpsMember]
+        public static uint ssthresh(KPtr<Vmlinux.Sock> sk) => Kfuncs.TcpRenoSsthresh(sk);
+    }
+}

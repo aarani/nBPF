@@ -27,7 +27,7 @@ public partial class DiagnosticsTests
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "ContextIndexes", "ContextSockets", "TracingMisuse");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "InnerMapMisuse", "ContextIndexes", "ContextSockets", "TracingMisuse");
 
     /// <summary>The kernel an object is compiled for, where it is not the default (5.15): the helper rules depend on it.</summary>
     private static CompilerOptions OptionsFor(string name) =>
@@ -275,7 +275,8 @@ public partial class DiagnosticsTests
     [Theory]
     [InlineData("OverloadedPrograms", "[Xdp] Run(XdpContext) and [Tc] Run(SkBuffContext)")]
     [InlineData("TwoAttributes", "is marked as 2 programs")]
-    [InlineData("ProgramNamedAsKfunc", "has the name of a kernel function")]
+    [InlineData("ProgramNamedAsKfunc", "ProgramNamedAsKfunc.bpf_rcu_read_lock' has the name of a kernel function")]
+    [InlineData("StructOpsProgramNamedAsKfunc", "tcp_reno.ssthresh' is the program 'tcp_reno_ssthresh', which has the name of a kernel function")]
     public void A_name_that_would_mean_two_things_is_refused(string type, string expected)
     {
         using var set = new AssemblySet();

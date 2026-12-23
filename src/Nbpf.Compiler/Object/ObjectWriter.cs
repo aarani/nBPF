@@ -95,8 +95,12 @@ public static partial class ObjectWriter
             if (relocation.Kind == RelocKind.Kfunc && relocation.Target is string kfunc && !taken.Add(kfunc)
                 && (obj.Programs.Any(p => p.Name == kfunc) || obj.FindMap(kfunc) is not null || obj.FindGlobal(kfunc) is not null))
             {
+                // A map and a global have their field's name. A program of a [StructOps] class is named after the class and the method, which is in the class.
+                var program = obj.Programs.FirstOrDefault(p => p.Name == kfunc);
+                var member = program is null ? $"{obj.Name}.{kfunc}" : $"{program.Method.DeclaringType.FullName}.{program.Method.Name}";
+                var named = program is null || program.Method.Name == kfunc ? "has the name" : $"is the program '{kfunc}', which has the name";
                 diagnostics.Error(DiagnosticCodes.AmbiguousName,
-                    $"'{obj.Name}.{kfunc}' has the name of a kernel function the object calls, and one object cannot have both: rename it.", null, $"{obj.Name}.{kfunc}");
+                    $"'{member}' {named} of a kernel function the object calls, and one object cannot have both: rename it.", null, member);
                 return null;
             }
 

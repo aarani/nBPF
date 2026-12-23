@@ -184,15 +184,11 @@ internal static class Cli
             {
                 if (assembly)
                 {
-                    // Only objects the front end accepted are lowered: its errors are reported as they are.
-                    var code = BpfCompiler.Compile(model, diagnostics, options, CompileStage.Code).Code;
+                    // Only objects the front end accepted are lowered: its errors are reported as they are. After an error of the backend's the listing is
+                    // of the functions it could lower, which is what there is to read beside the error.
                     output.WriteLine($"object {model.Name}");
-                    if (code is not null)
-                    {
-                        Disassembler.Write(code, output, withLines,
-                            f => methodFilter is null || f.Source.Method.Name.Contains(methodFilter, StringComparison.OrdinalIgnoreCase));
-                    }
-
+                    BpfCompiler.Compile(model, diagnostics, options, CompileStage.Code, onCode: code => Disassembler.Write(code, output, withLines,
+                        f => methodFilter is null || f.Source.Method.Name.Contains(methodFilter, StringComparison.OrdinalIgnoreCase)));
                     continue;
                 }
 

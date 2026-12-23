@@ -324,8 +324,9 @@ internal sealed partial class FunctionBuilder
                 // The pointer the lookup gave, which operations on the map take, with what they need to know of the inner maps.
                 var type = ((GenericInstSig)method.DeclaringType).Arguments[0];
                 var inner = Emit(Op.InnerMap, IrShape.Ptr, ValueOf(args[0]));
-                inner.Aux = MapSurface.Template(type, _owner.Diagnostics)
-                    ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{type}' is not a map type of Nbpf.Kernel, which the inner maps of a map of maps are.");
+                inner.Aux = MapSurface.Template(type, out var refusal) ?? throw (refusal is null
+                    ? Unsupported(DiagnosticCodes.UnsupportedType, $"'{type}' is not a map type of Nbpf.Kernel, which the inner maps of a map of maps are.")
+                    : Unsupported(refusal.Code, refusal.Message));
                 result = Entry.Of(inner);
                 return true;
             }
