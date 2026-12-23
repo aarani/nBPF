@@ -59,6 +59,7 @@ src/Nbpf.Core/        Core library: syscalls, program/map wrappers, ring buffer
   Pinning/               Pins on bpffs: BpfFs, pinned maps, programs and links
   PerfEvents/            Tracepoint, kprobe and uprobe attachments, one at a time or many at once
   Usdt/                  USDT probes: their notes, argument descriptions and attachments
+  Network/               Attaching to sockets, sockmaps, network namespaces, routes, netfilter hooks and lirc devices
 src/Nbpf.Btf/         BTF parser and type graph (netstandard2.0)
 src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
 src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
@@ -596,6 +597,7 @@ cgroups:
   | cgroup_device | `cgroup/dev` |
   | cgroup_sysctl | `cgroup/sysctl` |
   | cgroup_sockopt | `cgroup/getsockopt`, `cgroup/setsockopt` |
+  | sock_ops | `sockops` (4.13) |
 
   A program is loaded with its hook as `expected_attach_type`, which
   cgroup_sock_addr programs can't load without. `BpfProgram.LoadCgroup(hook,
@@ -806,12 +808,28 @@ programs and links can be pinned and opened again, by this process or another.
   `kernel.unprivileged_bpf_disabled` set, so in the QEMU guest that test sets it
   to 2 for a second child and clears it again.
 
+Programs on sockets, tunnels and netfilter. Each section loads, each program type has a feature probe, and each attaches the way its kind does, as
+a `BpfAttachment` (a bpf_link can be pinned and replaced as above):
+
+| Program type | Sections | Attach | Notes |
+|---|---|---|---|
+| sk_msg (4.17), sk_skb (4.14) | `sk_msg`, `sk_skb/stream_parser`, `sk_skb/stream_verdict`, `sk_skb/verdict` (5.13) | `AttachSockMap(map)` | a bpf_link from 6.10, else `BPF_PROG_ATTACH` |
+| socket filter | `socket` | `AttachSocket(socket)` | `SO_ATTACH_BPF` |
+| sk_reuseport (4.19) | `sk_reuseport`, `sk_reuseport/migrate` (5.14) | `AttachSocket(socket)` | `SO_ATTACH_REUSEPORT_EBPF`; the socket has `SO_REUSEPORT`; detaching needs 5.3 |
+| sk_lookup (5.9) | `sk_lookup` | `AttachSkLookup()` | a bpf_link on a network namespace |
+| flow_dissector (4.20) | `flow_dissector` | `AttachFlowDissector()` | a bpf_link from 5.8, else `BPF_PROG_ATTACH` (this namespace only) |
+| netfilter (6.4) | `netfilter` | `AttachNetfilter(family, hook, priority)` | a bpf_link; IP defragmentation from 6.6 |
+| LWT (4.10), SRv6 `End.BPF` (4.18) | `lwt_in`, `lwt_out`, `lwt_xmit`, `lwt_seg6local` | `AttachLwtRoute(destination, interface)` | adds a route that runs the program and removes it on dispose; it never replaces a route |
+| lirc_mode2 (4.18) | `lirc_mode2` | `AttachLirc("/dev/lirc0")` | `BPF_PROG_ATTACH` |
+
+The C# programs of each are loaded and attached in the kernel by `KernelProgramTypeTests`.
+
 Deferred, by decision: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once their
 consumer exists (`bpf_link`, TCX, batch map ops). The attach code's `EINVAL` fallbacks already do their job
 without them. Also deferred: XDP on a physical NIC, since neither CI nor the
 dev container has one.
-Not yet started: the sock_ops program types, fmod_ret/LSM/iter tracing programs,
+Not yet started: fmod_ret/LSM/iter tracing programs,
 and the design-time tooling described in DESIGN.md (the attach surface, the
 kernel-types generator for host code, the verifier analyzer); of its source
 generators only the skeleton generator has a first slice (below). Programs are
@@ -1064,6 +1082,13 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   the object. An `xdp.frags` program's helpers are checked against Linux 5.18 at least. The skeleton has them as
   `KprobeMultiProgram`, `UprobeMultiProgram` and `UsdtProgram`. Tested in real kernels (`KernelProbeTests`, against
   libbpf's `usdt.bpf.h` reading the same probe, and `KernelXdpFragsTests`); the USDT and uprobe runs are x86_64 only.
+  **Cgroup, socket, tunnel and netfilter programs.** `[CgroupSkb]`, `[CgroupSock]`, `[CgroupSockAddr]`, `[CgroupDevice]`, `[CgroupSysctl]`,
+  `[CgroupSockopt]`, `[SockOps]`, `[SkMsg]`, `[SkSkb]`, `[SkReuseport]`, `[SkLookup]`, `[FlowDissector]`, `[SocketFilter]`, `[Lwt]`, `[LircMode2]` and
+  `[Netfilter]`, each with the hook it needs (`[CgroupSockAddr(CgroupSockAddrHook.Connect4)]`). Every field of their contexts is generated from the
+  UAPI header (`ctx.UserPort`, `ctx.Sk`, `ctx.SetCb(0, x)`, `ctx.FlowKeys`), with packet cursors over `data`, `optval` and `skb_data`; the values
+  they return are generated enums, and where the verifier checks them a return the compiler cannot see is in range is NBPF2007 (COMPILER.md,
+  "Program contexts and program types"). A netfilter program takes `(KPtr<Vmlinux.NfHookState> state, KPtr<Vmlinux.SkBuff> skb)`. The skeleton has
+  a typed wrapper for each kind. Tested in real kernels (`KernelProgramTypeTests`).
   **Tracepoint fields.** `Nbpf.Kernel.Types.Tracepoints` has a context type for each tracepoint of `eng/tracefs` (generated by `eng/gen-tracepoints.cs` from the
   tracefs formats and the pinned BTF): `[Tracepoint("sched", "sched_process_exec")] static int OnExec(Tracepoints.Sched.SchedProcessExec ctx)` reads `ctx.Pid`,
   copies `ctx.ReadFilename(ref name)`, and so on; the parameter must be the type of the tracepoint the attribute names. Numbers and pointers are loads from the

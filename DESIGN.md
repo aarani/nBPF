@@ -29,7 +29,7 @@ extern steps of §4.4 are done (#46). Phase 3 is done, and these attach targets 
 - **cgroup.** Every cgroup hook Linux 5.4 has: cgroup_skb (ingress, egress),
   cgroup_sock (sock_create, post_bind4/6), cgroup_sock_addr (bind, connect,
   sendmsg and recvmsg, v4 and v6), cgroup_device and cgroup_sysctl, and since then
-  the newer hooks (sock_release, the name and unix ones) and cgroup_sockopt. They attach
+  the newer hooks (sock_release, the name and unix ones), cgroup_sockopt and sock_ops. They attach
   through a cgroup bpf_link (5.7+), or else `BPF_PROG_ATTACH` with
   `BPF_F_ALLOW_MULTI`.
 - **tc.** It attaches through a TCX link (6.6+), or else a netlink `clsact` qdisc
@@ -512,8 +512,15 @@ cgroup attach details, as built:
 - **Newer hooks and sockopt.** sock_release (5.9), getpeername and getsockname (5.8),
   the unix sock_addr hooks (6.7) and cgroup_sockopt's two attach through the same code.
   A kernel without one refuses the load, and the loader then loads a trivial program at
-  the hook to say which release it needs. sock_ops is not a cgroup hook the loader
-  has yet.
+  the hook to say which release it needs. sock_ops attaches the same way.
+
+Sockets, tunnels and netfilter, as built:
+
+- **One method per kind of target** (`AttachSockMap`, `AttachSocket`, `AttachSkLookup`, `AttachFlowDissector`, `AttachNetfilter`, `AttachLwtRoute`,
+  `AttachLirc`), each giving a `BpfAttachment`. Where the kernel has a bpf_link for the target it is used, with `BPF_PROG_ATTACH` as the fallback
+  where there is one (sockmap, flow dissector); socket programs are socket options.
+- **A lightweight tunnel program is part of a route**, so attaching it adds one (netlink `RTM_NEWROUTE` with `NLM_F_EXCL`, so no route of anyone
+  else's is replaced) and disposing removes it.
 
 kprobe_multi and uprobe_multi, as built:
 
