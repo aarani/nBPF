@@ -28,7 +28,7 @@ public sealed partial class BpfProgram
                     $"The program pinned at '{path}' is a {type} program, and section '{sectionName}' is a {expected} one.", nameof(sectionName));
             return new BpfProgram(
                 handle, type, sectionName,
-                type == BpfProgType.Tracing ? TracingAttachment.ParseSection(sectionName) : null,
+                type is BpfProgType.Tracing or BpfProgType.Lsm ? TracingAttachment.ParseSection(sectionName) : null,
                 CgroupAttachment.ParseSection(sectionName)) { LoadedForMulti = null };
         }
         catch

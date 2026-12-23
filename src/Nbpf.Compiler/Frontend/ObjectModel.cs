@@ -30,6 +30,15 @@ public enum ProgramKind
     LwtSeg6Local,
     LircMode2,
     Netfilter,
+    RawTracepoint,
+    BtfTracepoint,
+    FmodRet,
+    Lsm,
+    LsmCgroup,
+    Iterator,
+    Syscall,
+    PerfEvent,
+    StructOps,
 }
 
 /// <summary>A method marked as a BPF program entry point.</summary>
@@ -40,6 +49,12 @@ public sealed class ProgramInfo(ClrMethod method, ProgramKind kind, string secti
 
     /// <summary>The ELF section name a loader finds the program by: <c>xdp</c>, <c>tracepoint/sched/sched_switch</c>.</summary>
     public string Section { get; } = section;
+
+    /// <summary>The program's name in the object, its ELF symbol: the method's, and for a member of an interface the class's and the method's.</summary>
+    public string Name { get; init; } = method.Name;
+
+    /// <summary>For a member of a <c>[StructOps]</c> class: the interface's structure and member it implements.</summary>
+    internal StructOpsSlot? Slot { get; init; }
 
     public string Describe() => $"{Kind.ToString().ToLowerInvariant()}, section {Section}";
 }
@@ -190,6 +205,7 @@ public sealed class BpfObjectModel(ClrType type, string license)
     public List<GlobalInfo> Globals { get; } = [];
     public List<ProgramInfo> Programs { get; } = [];
     public List<KernelVariable> KernelVariables { get; } = [];
+    public List<StructOpsInfo> StructOps { get; } = [];
 
     public KernelVariable? FindKernelVariable(string fieldName) => KernelVariables.FirstOrDefault(v => v.Name == fieldName);
 
@@ -228,6 +244,9 @@ public static class ObjectModelReader
             if (filter is not null && !filter(type))
                 continue;
 
+            if (type.CustomAttributes.Any(a => a.TypeName == StructOpsReader.ClassAttribute) && !IsNestedInObject(assembly, type))
+                diagnostics.Error(DiagnosticCodes.Signature, $"'{type.FullName}' is marked [StructOps] and is not nested in a [BpfObject] class, so nothing compiles it.", null);
+
             var marker = type.CustomAttributes.FirstOrDefault(a => a.TypeName == BpfObjectAttribute);
             if (marker is null)
                 continue;
@@ -250,6 +269,9 @@ public static class ObjectModelReader
 
         return result;
     }
+
+    private static bool IsNestedInObject(LoadedAssembly assembly, ClrType type) =>
+        type.Definition.GetDeclaringType() is { IsNil: false } outer && assembly.GetType(outer).CustomAttributes.Any(a => a.TypeName == BpfObjectAttribute);
 
     public static BpfObjectModel ReadObject(ClrType type, string license, DiagnosticBag diagnostics)
     {
@@ -310,6 +332,8 @@ public static class ObjectModelReader
 
         if (model.Globals.Any(g => g.InArena) && model.Maps.Count(m => m.Kind == MapKind.Arena) != 1)
             diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}' has [ArenaGlobal] fields, which live in the object's arena: declare exactly one 'static Arena' with [MaxEntries].", null);
+
+        StructOpsReader.Read(model, type, diagnostics);
 
         foreach (var method in type.Methods)
         {
@@ -387,7 +411,7 @@ public static class ObjectModelReader
                 1 => Text(0).Length == 0 ? section : $"{section}/{Text(0)}",
                 _ => $"{section}/{string.Join(':', Enumerable.Range(0, attribute.FixedArguments.Length).Select(Text))}",
             };
-            if (ProgramTypes.Of(attribute) is var (kind, section))
+            if ((ProgramTypes.Of(attribute) ?? TracingProgramTypes.Of(attribute)) is var (kind, section))
                 return new ProgramInfo(method, kind, section);
             switch (attribute.TypeName)
             {

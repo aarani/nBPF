@@ -62,7 +62,11 @@ public class CgroupHookTests
     {
         foreach (var hook in Enum.GetValues<CgroupAttachType>())
         {
-            Assert.Contains(CgroupAttachment.Sections, s => s.AttachType == hook);
+            // An lsm_cgroup section names a security hook, so it is a form and not one name in the list.
+            if (hook == CgroupAttachType.LsmCgroup)
+                Assert.Equal(hook, CgroupAttachment.ParseSection("lsm_cgroup/socket_bind"));
+            else
+                Assert.Contains(CgroupAttachment.Sections, s => s.AttachType == hook);
             Assert.NotEqual(BpfProgType.Unspec, CgroupAttachment.ProgramTypeFor(hook));
         }
     }
@@ -77,6 +81,7 @@ public class CgroupHookTests
         Assert.Equal(13u, (uint)CgroupAttachType.Inet6PostBind);
         Assert.Equal(18u, (uint)CgroupAttachType.Sysctl);
         Assert.Equal(20u, (uint)CgroupAttachType.Udp6Recvmsg);
+        Assert.Equal(43u, (uint)CgroupAttachType.LsmCgroup);
     }
 
     [Theory]

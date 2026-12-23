@@ -156,7 +156,7 @@ internal sealed partial class FunctionBuilder
     private IrInst TypedPointer(MethodRef method, IrInst value, int parameter)
     {
         var slot = NewSlot("btf_ptr", 16, 8, false, null);
-        var id = TypeId(method, parameter);
+        var id = TypeId(method, method.Signature.Parameters[parameter] is GenericInstSig { Arguments: [GenericParamSig { IsMethod: true } generic] } ? generic.Index : parameter);
         Store(StackAddr(slot, 0), value, MemType.U64, 0);
         Store(StackAddr(slot, 8), id, MemType.U32, 0);
         Store(StackAddr(slot, 12), Const(IrShape.I32, 0), MemType.U32, 0);

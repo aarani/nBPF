@@ -109,8 +109,49 @@ public sealed class KernelFeatures : IKernelFeatures
     }
 
     /// <summary>Program types a bare helper call can be loaded as, so a helper probe can
-    /// work. Tracing programs need a real attach target to load at all.</summary>
-    internal static bool CanProbeHelpers(BpfProgType type) => type != BpfProgType.Tracing;
+    /// work. Tracing, LSM and struct_ops programs need a real attach target to load at all.</summary>
+    internal static bool CanProbeHelpers(BpfProgType type) => type is not (BpfProgType.Tracing or BpfProgType.Lsm or BpfProgType.StructOps);
+
+    private const int ENOTSUPP = 524;
+
+    private readonly ConcurrentDictionary<(BpfProgType, BpfAttachType), bool> _attachTargets = new();
+
+    /// <summary>
+    /// Whether tracing or LSM programs can be loaded with <paramref name="attachType"/>. Like <see cref="ProbeTracing"/>, it aims one at BTF type id 1, which is never
+    /// what an attach type wants: a kernel that knows the attach type says what is wrong with the target, and one that does not refuses without a word.
+    /// </summary>
+    internal bool HasAttachTarget(BpfProgType type, BpfAttachType attachType) =>
+        _attachTargets.GetOrAdd((type, attachType), key => ProbeAttachTarget(key.Item1, key.Item2));
+
+    private static bool ProbeAttachTarget(BpfProgType type, BpfAttachType attachType)
+    {
+        RequireLinux();
+        ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
+        int result = BpfSyscall.TryLoadProgram(type, insns, "GPL", name: null, out string log, withLog: true, (uint)attachType, attachBtfId: 1);
+        if (result >= 0)
+        {
+            BpfFdHandle.CloseFd(result);
+            return true;
+        }
+        if (-result == EPERM)
+            throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(type)}", EPERM);
+        return log.Contains("attach_btf_id 1 ", StringComparison.Ordinal);
+    }
+
+    /// <summary>A struct_ops map names a kernel type as its value. Like libbpf, this names type id 1, which is no struct_ops: a kernel with the map type says so with
+    /// ENOTSUPP, one without it refuses the type with EINVAL.</summary>
+    private static bool ProbeStructOpsMap()
+    {
+        int result = BpfSyscall.TryCreateStructOpsMap(valueSize: 4, btfValueTypeId: 1, flags: 0, name: null, btf: null);
+        if (result >= 0)
+        {
+            BpfFdHandle.CloseFd(result);
+            return true;
+        }
+        if (-result == EPERM)
+            throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(BpfMapType.StructOps)}", EPERM);
+        return -result == ENOTSUPP;
+    }
 
     /// <summary>
     /// Whether a device map, a CPU map or a socket map takes values of <paramref name="valueSize"/> bytes. 4 is what they all started with; 8 lets a device
@@ -133,6 +174,8 @@ public sealed class KernelFeatures : IKernelFeatures
         RequireLinux();
         MemlockLimit.EnsureRaised();
         var page = (uint)Environment.SystemPageSize;
+        if (type == BpfMapType.StructOps)
+            return ProbeStructOpsMap();
         // Smallest valid shape per type; a wrong shape would read as "unsupported".
         var (key, value, entries, flags) = type switch
         {
@@ -189,6 +232,21 @@ public sealed class KernelFeatures : IKernelFeatures
         ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
         if (type == BpfProgType.Tracing)
             return ProbeTracing(insns);
+        if (type == BpfProgType.Lsm)
+            return ProbeAttachTarget(BpfProgType.Lsm, BpfAttachType.LsmMac);
+        if (type == BpfProgType.StructOps)
+        {
+            // A struct_ops program names the structure and member it implements; a kernel with the type says it has no such one (ENOTSUPP), one without refuses the type.
+            int result = BpfSyscall.TryLoadProgram(type, insns, "GPL", name: null, out _, withLog: false);
+            if (result >= 0)
+            {
+                BpfFdHandle.CloseFd(result);
+                return true;
+            }
+            if (-result == EPERM)
+                throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(type)}", EPERM);
+            return -result == ENOTSUPP;
+        }
         return Succeeded(BpfSyscall.TryLoadProgram(type, insns, "GPL", name: null, out _, withLog: false,
                                                    ProbeExpectedAttachType(type)),
                          $"probing {KernelFeatureCatalog.Describe(type)}");

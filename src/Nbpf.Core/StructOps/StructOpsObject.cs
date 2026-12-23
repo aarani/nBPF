@@ -1,0 +1,178 @@
+using Nbpf.Btf;
+using Nbpf.Core.Native;
+using Nbpf.Elf;
+
+namespace Nbpf.Core.ObjectFile;
+
+/// <summary>
+/// One struct_ops variable of an object: an implementation of a structure of function pointers, declared in <c>.struct_ops</c> or
+/// <c>.struct_ops.link</c>. <see cref="Data"/> is the variable's bytes in the object's own layout, and <see cref="Programs"/> the program each function
+/// member names, by the member's byte offset there.
+/// </summary>
+internal sealed record StructOpsDefinition(
+    string Name, string Structure, bool Link, IBtfStruct Type, byte[] Data, IReadOnlyDictionary<int, string> Programs);
+
+/// <summary>A definition in the running kernel's layout: the types it names, the map value with its data members set, and where the programs' fds go in it.</summary>
+internal sealed record StructOpsLayout(
+    int KernelTypeId, int ValueTypeId, byte[] Value, IReadOnlyList<(int Offset, string Program, int MemberIndex)> Functions);
+
+/// <summary>
+/// Reads an object's struct_ops variables (as libbpf does) and lays them out for the running kernel, matching members by name. Pure: no syscalls.
+/// </summary>
+internal static class StructOpsObject
+{
+    private static readonly (string Section, bool Link)[] Sections = [(".struct_ops", false), (".struct_ops.link", true)];
+
+    internal static IReadOnlyList<StructOpsDefinition> Read(IElfObject elf, IBtfTypeGraph? btf)
+    {
+        var definitions = new List<StructOpsDefinition>();
+        foreach (var (name, link) in Sections)
+        {
+            if (elf.FindSection(name) is not { } section)
+                continue;
+            if (btf?.Find(name, BtfKind.Datasec) is not IBtfDatasec datasec)
+                throw new InvalidDataException($"The object has a {name} section but no BTF that describes it.");
+
+            foreach (var variable in datasec.Variables)
+            {
+                var variableName = variable.Variable.Name;
+                if (Strip(variable.Variable.Type) is not IBtfStruct type)
+                    throw new InvalidDataException($"'{variableName}' in {name} is not a structure.");
+                if (variable.Offset + (ulong)type.SizeBytes > section.Size || type.SizeBytes > section.Data.Length)
+                    throw new InvalidDataException($"'{variableName}' does not fit its section, {name}.");
+
+                var data = section.Data.AsSpan((int)variable.Offset, type.SizeBytes).ToArray();
+                var programs = new Dictionary<int, string>();
+                foreach (var relocation in section.Relocations)
+                {
+                    if (relocation.Offset < variable.Offset || relocation.Offset >= variable.Offset + (ulong)type.SizeBytes)
+                        continue;
+                    programs[(int)(relocation.Offset - variable.Offset)] = ProgramAt(elf, relocation, variableName);
+                }
+
+                // As libbpf: "tcp_congestion_ops___local" is a program's own declaration of tcp_congestion_ops.
+                var flavor = type.Name.IndexOf("___", StringComparison.Ordinal);
+                var structure = flavor > 0 ? type.Name[..flavor] : type.Name;
+                definitions.Add(new StructOpsDefinition(variableName, structure, link, type, data, programs));
+            }
+        }
+
+        return definitions;
+    }
+
+    private static string ProgramAt(IElfObject elf, in ElfRelocation relocation, string variable)
+    {
+        if (relocation.SymbolIndex >= elf.Symbols.Count)
+            throw new InvalidDataException($"A relocation of '{variable}' names a symbol outside the symbol table.");
+        var symbol = elf.Symbols[(int)relocation.SymbolIndex];
+        if (symbol.Type == ElfSymbolType.Func)
+            return symbol.Name;
+        // A static function is referred to by its section and place.
+        foreach (var candidate in elf.Symbols)
+        {
+            if (candidate.Type == ElfSymbolType.Func && candidate.SectionIndex == symbol.SectionIndex && candidate.Value == symbol.Value)
+                return candidate.Name;
+        }
+
+        throw new InvalidDataException($"A member of '{variable}' points at '{symbol.Name}', which is not a program.");
+    }
+
+    internal static StructOpsLayout Layout(StructOpsDefinition definition, IBtfTypeGraph kernel)
+    {
+        var (name, structure) = (definition.Name, definition.Structure);
+        if (kernel.Find(structure, BtfKind.Struct) is not IBtfStruct type)
+            throw new InvalidOperationException($"'{name}': the running kernel's BTF has no 'struct {structure}'.");
+        // The map's value is the structure inside the kernel's own bookkeeping, which it declares for each structure BPF may implement.
+        if (kernel.Find("bpf_struct_ops_" + structure, BtfKind.Struct) is not IBtfStruct value ||
+            value.Members.Where(m => Strip(m.Type)?.Id == type.Id).ToList() is not [var data])
+            throw new BpfFeatureUnsupportedException($"implementing 'struct {structure}' with BPF (struct_ops)", errno: 95);
+
+        var bytes = new byte[value.SizeBytes];
+        var dataOffset = (int)data.BitOffset / 8;
+        var functions = new List<(int, string, int)>();
+        var placed = 0;
+        foreach (var member in definition.Type.Members)
+        {
+            var offset = (int)member.BitOffset / 8;
+            var local = Strip(member.Type) ?? throw new InvalidDataException($"'{name}': member '{member.Name}' has no type.");
+            var size = member.BitfieldSize != 0 ? (member.BitfieldSize + 7) / 8 : SizeOf(local);
+            var content = definition.Data.AsSpan(offset, Math.Min(size, definition.Data.Length - offset));
+            var zero = content.IndexOfAnyExcept((byte)0) < 0;
+            var program = definition.Programs.GetValueOrDefault(offset);
+            if (program is not null)
+                placed++;
+
+            var index = -1;
+            for (var i = 0; i < type.Members.Count && member.Name.Length > 0; i++)
+            {
+                if (type.Members[i].Name == member.Name)
+                {
+                    index = i;
+                    break;
+                }
+            }
+
+            // What the object declares and leaves unset need not be in this kernel.
+            if (program is null && zero)
+                continue;
+            if (index < 0)
+                throw new InvalidOperationException($"'{name}' sets '{member.Name}', which 'struct {structure}' of the running kernel does not have.");
+
+            var theirs = type.Members[index];
+            var kernelType = Strip(theirs.Type)!;
+            var kernelOffset = dataOffset + (int)theirs.BitOffset / 8;
+            if (local is IBtfPtr)
+            {
+                if (program is null)
+                    throw new InvalidOperationException($"'{name}' sets the pointer '{member.Name}'; only a function can be given to a pointer.");
+                if (kernelType is not IBtfPtr pointer || Strip(pointer.Pointee) is not IBtfFuncProto)
+                    throw new InvalidOperationException($"'{name}': '{member.Name}' of 'struct {structure}' is not a function in the running kernel.");
+                functions.Add((kernelOffset, program, index));
+                continue;
+            }
+
+            if (member.BitfieldSize != 0 || theirs.BitfieldSize != 0 || Shape(local) != Shape(kernelType) || SizeOf(kernelType) != size)
+                throw new InvalidOperationException($"'{name}': '{member.Name}' of 'struct {structure}' is not of the same type in the running kernel.");
+            content.CopyTo(bytes.AsSpan(kernelOffset, size));
+        }
+
+        if (placed != definition.Programs.Count)
+            throw new InvalidDataException($"'{name}' has a relocation that is at no member of 'struct {structure}'.");
+
+        return new StructOpsLayout(type.Id, value.Id, bytes, functions);
+    }
+
+    private static IBtfType? Strip(IBtfType? type)
+    {
+        while (true)
+        {
+            switch (type)
+            {
+                case IBtfTypedef typedef: type = typedef.Target; break;
+                case IBtfQualifier qualifier: type = qualifier.Target; break;
+                case IBtfTypeTag tag: type = tag.Target; break;
+                default: return type;
+            }
+        }
+    }
+
+    /// <summary>What two member types must agree on for bytes to mean the same, sizes aside.</summary>
+    private static int Shape(IBtfType type) => type.Kind switch
+    {
+        BtfKind.Int or BtfKind.Enum or BtfKind.Enum64 => 0,
+        _ => (int)type.Kind,
+    };
+
+    private static int SizeOf(IBtfType? type) => Strip(type) switch
+    {
+        IBtfInt i => i.SizeBytes,
+        IBtfEnum e => e.SizeBytes,
+        IBtfEnum64 e => e.SizeBytes,
+        IBtfFloat f => f.SizeBytes,
+        IBtfStruct s => s.SizeBytes,
+        IBtfUnion u => u.SizeBytes,
+        IBtfArray a => checked((int)a.Length * SizeOf(a.ElementType)),
+        IBtfPtr => 8,
+        _ => 0,
+    };
+}

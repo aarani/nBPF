@@ -26,6 +26,7 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/cgroup-sockopt.bpf.o    cgroup_sockopt programs
 #   tests/Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o       cgroup programs of the unix socket hooks
 #   tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o           a map pinned by name, for the pinning tests
+#   tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o        a TCP congestion control, for the struct_ops tests
 #   tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o            __kconfig, __ksym and kfunc externs
 #   tests/Nbpf.Elf.Tests/Fixtures/net-attach.bpf.o, lwt*.bpf.o  programs attached to sockmaps, sockets, the flow dissector and routes
 #   tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o     subprograms and globals, for the BTF tests
@@ -121,6 +122,10 @@ compile "$tc_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o" -mcpu=v2
 fentry_src="$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.c"
 compile "$fentry_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o" -mcpu=v2
 
+# The struct_ops fixture, likewise.
+struct_ops_src="$root/tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.c"
+compile "$struct_ops_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o" -mcpu=v2
+
 # The uprobe fixture, likewise.
 uprobe_src="$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.c"
 compile "$uprobe_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" -mcpu=v2
@@ -207,6 +212,7 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-hooks.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/multi-probe.bpf.o" \

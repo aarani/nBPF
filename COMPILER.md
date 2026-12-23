@@ -734,10 +734,6 @@ the real shape of the verifier problems is known.
   `HelperCalls` fixture runs in the kernel. Mutations that make a test fail: the wrong id in the call, the
   release comparison flipped, a helper dated after the kernel that has it, a probe table that differs from its file.
 - **Not done, and why.**
-  - **Return-range checks.** What the table records is each helper's C result type, and the result is typed
-    from it. A check of a program's return value against what the verifier accepts for its type has no case
-    yet: none of the program types the surface has (XDP, TC, tracepoints, kprobes) is constrained (any scalar is accepted, an unknown
-    action aborts). It arrives with the first program type that has a range, such as the cgroup ones.
   - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object. They have their C# forms now ("Helpers that take more than integers", below),
     except those waiting for program types (kfuncs have their own section, below).
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
@@ -803,8 +799,9 @@ gives each type its kernel number and its BTF definition, and the object model, 
   and the JIT turn into the kernel's view. A program must reference the arena to cast, so the backend loads the map once in such a function.
 - **Arena pages** are kfuncs, generated with the rest: `Kfuncs.BpfArenaAllocPages`, `BpfArenaFreePages` and `BpfArenaReservePages` take the arena (an `Arena`, no
   other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
-- **Where a program's type is not there yet.** Inode storage's helper is for LSM programs, which the compiler has none of (#43). The helpers that fill socket maps
-  and pick from them, which take the contexts of `sock_ops`, `sk_msg` and `sk_reuseport` programs, have no C# form yet (#43).
+- **What has no form yet.** The helpers that fill socket maps and pick from them (`bpf_sock_map_update`, `bpf_sock_hash_update`, `bpf_msg_redirect_map`,
+  `bpf_msg_redirect_hash` and `bpf_sk_select_reuseport`) have no stubs (issue #73). The legacy cgroup storage's and inode storage's programs are compiled by the
+  tests, not run.
 - **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
   are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)
@@ -1145,6 +1142,23 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
 - **Netfilter** programs take the hook's two pointers as parameters (`KPtr<Vmlinux.NfHookState>`, `KPtr<Vmlinux.SkBuff>`), read from the two slots of `bpf_nf_ctx` as
   kernel pointers, so their fields are read directly.
 
+### Tracing, hook and interface programs
+
+- **Parameters are the kernel's prototype.** As for fentry, the arguments of a raw or BTF tracepoint (`btf_trace_<name>`), an fmod_ret function, a hook
+  (`bpf_lsm_<hook>`), an iterator (`bpf_iter_<target>`, past its `meta`) or a struct_ops member are parameters, checked against the pinned BTF (NBPF2007), after an
+  optional context for what has no parameter (`ctx.Arg(n)`, an iterator's `Seq` and `SessionId`). Each is the slot of the same number in the `u64` context; a raw
+  tracepoint's pointers are probe read, the others' are loads.
+- **Values the verifier takes** are checked as for fentry: an iterator 0 or 1, an LSM hook an errno (a bool for the few that answer one), lsm_cgroup 0 or 1, and
+  what the modules before an LSM program decided may be passed on.
+- **LSM sleepable and lsm_cgroup** are separate attributes and sections; which cgroup an lsm_cgroup program sees is the kernel's choice per hook.
+- **Syscall programs** take `ref` the host's struct: the context is that struct, and the host passes it with `RunSyscall`. `Bpf.SysBpf` gives the program
+  BPF system calls, its attribute a struct the program declares.
+- **perf_event** programs read `struct bpf_perf_event_data`, whose registers differ by architecture: a CO-RE "field exists" relocation chooses, as for kprobes.
+- **struct_ops** is a static class nested in the object, `[StructOps("<structure>")]`: methods marked `[StructOpsMember]` are the members of the same name
+  (underscores and case aside), constants set data members, and the object writes the variable and its relocations as clang does, so libbpf reads them too. A
+  member's program is checked against the member's function type. A class, not an interface implementation: a structure's members are all optional, and there are
+  hundreds of structures to stay generic over.
+
 ## 8. Design rules to hold throughout
 
 1. **Verifier-friendly by construction.** Null check immediately after a
@@ -1247,7 +1261,7 @@ Still to do, as work lands:
   grows with the paths and kernels prune differently. Needs a conservative rule so it does not fire on every loop.
 - **Surface completeness (decision 10).** The compiler reaches only part of what the kernel defines today.
   In the order I would close the gaps:
-  - **Helpers:** every one is generated, covered by a member of the surface, or listed against the issue it waits for (#43 program types, #46
+  - **Helpers:** every one is generated, covered by a member of the surface, or listed against the issue it waits for (#47 map types, #46
     externs and kfuncs); see "Helpers that take more than integers". **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`,
     `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the checksum and VLAN ones...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again
     after the call, as the kernel's verifier requires. The compiler reports a cursor or raw pointer used after one (`NBPF1006`; see "Packet headers, raw pointers and
@@ -1336,16 +1350,17 @@ Loops refused although the verifier would take
 them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
 
-**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. No attribute or context yet for: perf_event, raw
-tracepoints, LSM, struct_ops and syscall programs (#43). Each needs its allowed return values too, and the check of a program's return against them (M7).
+**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. The kfuncs that are
+for struct_ops programs (sched_ext's, the congestion controls', HID-BPF's and the qdisc's) have no stubs (issue #76), so a scheduler cannot dispatch from C# yet.
+struct_ops structures of kernel modules are not supported (module BTF is not read).
 
 **Context fields.** Reading a field newer than the target kernel is not a compile error (the verifier refuses it).
 
-**Helpers.** Those that need a program type, an extern or a kfunc that does not exist yet have no stub. After a helper that changes the packet, a stale
+**Helpers.** Those that need an extern or a kfunc that does not exist yet, and the socket maps' redirect and update helpers, have no stub. After a helper that changes the packet, a stale
 `Packet` cursor or packet pointer is a compile error (`NBPF1006`). Packet memory given to a helper (a `ref T` or `in T` argument, a map's key or value) has to be checked as a read does (`NBPF1004`). Helper availability is measured only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and
 helpers that need a GPL license are not checked at compile time.
 
-**Maps.** Every map type has a declaration except the struct_ops maps, which come with their program type (#43). `Ipv6LpmKey` has no test.
+**Maps.** Every map type has a declaration; a struct_ops map is written from a `[StructOps]` class. `Ipv6LpmKey` has no test.
 
 **Constants and enums.** The enums of program types that do not exist yet (`bpf_sock_ops` flags, socket options) are not generated. Everything a helper or a program type takes today is.
 

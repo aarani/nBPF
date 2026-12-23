@@ -44,10 +44,19 @@ internal static class SkeletonWriter
             {
                 "xdp/devmap" => "which is not attached: it goes in a device map's entry, with <c>Set</c>",
                 "xdp/cpumap" => "which is not attached: it goes in a CPU map's entry, with <c>Set</c>",
+                _ when program.Section.StartsWith("struct_ops", StringComparison.Ordinal) => "which is registered as part of the implementation that names it",
                 _ => "which has no typed kind here: attach it with the <c>Attach…</c> method of <c>BpfProgram</c> for its type",
             };
             members.AppendLine($"        /// <summary>The program <c>{program.Name}</c> (section <c>{program.Section}</c>), {use}.</summary>");
             members.AppendLine($"        public global::Nbpf.Core.BpfProgram {name} => Loaded.Programs[\"{program.Name}\"];");
+            members.AppendLine();
+        }
+
+        foreach (var implementation in description.StructOps)
+        {
+            var name = Names.Unique(Names.Pascal(implementation), "StructOps", taken);
+            members.AppendLine($"        /// <summary>The implementation <c>{implementation}</c> of a kernel interface (struct_ops): <c>Attach</c> registers it.</summary>");
+            members.AppendLine($"        public global::Nbpf.Core.BpfStructOps {name} => Loaded.StructOps[\"{implementation}\"];");
             members.AppendLine();
         }
 

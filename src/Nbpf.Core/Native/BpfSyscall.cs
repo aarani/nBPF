@@ -11,6 +11,9 @@ namespace Nbpf.Core.Native;
 /// </summary>
 internal static unsafe partial class BpfSyscall
 {
+    /// <summary>BPF_F_SLEEPABLE: the program may sleep, so that it may read user memory that is not resident.</summary>
+    internal const uint SleepableFlag = 1u << 4;
+
     private const int EPERM = 1, E2BIG = 7, EACCES = 13, EFAULT = 14, ENOENT = 2, EEXIST = 17,
                       EINVAL = 22, ENOSPC = 28, EOPNOTSUPP = 95, ENOTSUPP = 524;
 
@@ -306,6 +309,10 @@ internal static unsafe partial class BpfSyscall
         out string log, bool withLog, uint expectedAttachType = 0, uint attachBtfId = 0, int logBytes = 256 * 1024,
         ProgramBtfInfo btf = default, uint progFlags = 0)
     {
+        // The kernel only takes a syscall program as one that may sleep.
+        if (type == BpfProgType.Syscall)
+            progFlags |= SleepableFlag;
+
         Span<byte> licenseBytes = stackalloc byte[license.Length + 1];
         Encoding.ASCII.GetBytes(license, licenseBytes);
         licenseBytes[license.Length] = 0;

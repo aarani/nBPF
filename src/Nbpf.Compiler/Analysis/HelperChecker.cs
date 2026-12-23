@@ -1,3 +1,4 @@
+using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.Ir;
 
@@ -20,8 +21,11 @@ internal static class HelperChecker
         foreach (var program in module.Functions.Where(f => f.Program is not null))
         {
             var kind = program.Program!.Kind;
-            // The kernel takes an xdp.frags program only from the release that has them, so what that release added is there.
+            // The kernel takes an xdp.frags program only from the release that has them, and a program type a newer kernel added loads on nothing older, so
+            // what those releases added is there.
             var floor = program.Program.Section == "xdp.frags" && target < XdpFragsSince ? XdpFragsSince : target;
+            if (TracingProgramTypes.Since(program.Program) is { } since && since > floor)
+                floor = since;
             foreach (var call in CallsReachableFrom(program))
             {
                 var info = HelperTable.FindByKernelName(call.Op == Op.RingbufReserve ? "bpf_ringbuf_reserve" : (string)call.Aux!);

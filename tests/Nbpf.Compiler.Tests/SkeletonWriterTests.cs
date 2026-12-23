@@ -92,6 +92,25 @@ public class SkeletonWriterTests
 
     // ------------------------------------------------------------ what is written
 
+    [Theory]
+    [InlineData("NewTaskTracepoints", "Raw", "RawTracepointProgram")]
+    [InlineData("NewTaskTracepoints", "Typed", "TracingProgram")]
+    [InlineData("RefuseOpenByReturn", "Open", "TracingProgram")]
+    [InlineData("RefuseOpenByHook", "Open", "LsmProgram")]
+    [InlineData("RefuseBind", "Bind", "CgroupProgram")]
+    [InlineData("TaskIterator", "Tasks", "IteratorProgram")]
+    [InlineData("Syscalls", "Add", "SyscallProgram")]
+    [InlineData("ClockSamples", "Sample", "PerfEventProgram")]
+    public void A_tracing_program_gets_the_wrapper_of_its_kind(string fixture, string program, string wrapper) =>
+        Assert.Contains($"public global::Nbpf.Core.{wrapper} {program} {{ get; }}", Write(fixture));
+
+    [Fact]
+    public void A_struct_ops_implementation_is_a_member_the_host_registers()
+    {
+        Assert.Equal(["Nbpf"], Describe("CongestionControl").StructOps);
+        Assert.Contains("public global::Nbpf.Core.BpfStructOps Nbpf => Loaded.StructOps[\"Nbpf\"];", Write("CongestionControl"));
+    }
+
     [Fact]
     public void A_USDT_object_has_its_programs_and_not_the_loaders_map()
     {

@@ -33,6 +33,9 @@ public sealed class BpfObject : IDisposable
     /// <summary>Loaded programs keyed by C function name ("handle_exec").</summary>
     public IReadOnlyDictionary<string, BpfProgram> Programs { get; }
 
+    /// <summary>The object's struct_ops implementations by variable name (the class's, for a C# program), each registered with <see cref="BpfStructOps.Attach"/>.</summary>
+    public IReadOnlyDictionary<string, BpfStructOps> StructOps { get; }
+
     /// <summary>
     /// The object's BTF as the kernel has it: what its maps, programs and line numbers name their types in. Null when the object has none, or the kernel
     /// refused it, which <see cref="BtfError"/> then says.
@@ -51,11 +54,12 @@ public sealed class BpfObject : IDisposable
     internal readonly record struct GlobalVariable(BpfObjectMap Section, int Offset, int Size);
 
     private BpfObject(
-        Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, Dictionary<string, GlobalVariable> globals,
-        BpfBtfHandle? btf, string? btfError)
+        Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, Dictionary<string, BpfStructOps> structOps,
+        Dictionary<string, GlobalVariable> globals, BpfBtfHandle? btf, string? btfError)
     {
         Maps = maps;
         Programs = programs;
+        StructOps = structOps;
         _globals = globals;
         BtfHandle = btf;
         BtfError = btfError;
@@ -87,9 +91,6 @@ public sealed class BpfObject : IDisposable
     public static BpfObject Load(Type program, BpfLoadOptions? options = null) =>
         Load(EmbeddedObjects.Read(program, Assembly.GetCallingAssembly()), options);
 
-    /// <summary>BPF_F_SLEEPABLE: the program may sleep, so that it may read user memory that is not resident.</summary>
-    private const uint SleepableFlag = 1u << 4;
-
     public static BpfObject Load(byte[] objectFile, BpfLoadOptions? options = null)
     {
         var elf = ElfReader.Read(objectFile);
@@ -100,7 +101,7 @@ public sealed class BpfObject : IDisposable
         var btf = rawBtf is null ? null : BtfReader.Read(rawBtf);
         var extInfo = ReadBtfExt(elf);
 
-        // Parsed at most once, and only if CO-RE or an fentry/fexit program needs it.
+        // Parsed at most once, and only if CO-RE or a BTF-typed program needs it.
         var kernelBtf = new Lazy<IBtfTypeGraph>(TracingAttachment.LoadKernelBtf);
 
         ApplyCoreRelocations(elf, btf, extInfo, options, kernelBtf);
@@ -170,14 +171,24 @@ public sealed class BpfObject : IDisposable
             var linkedPrograms = BpfLinker.Link(elf, mapFds, externs, arena);
             pins.CheckPrograms(linkedPrograms);
             var usdt = UsdtMaps.Of(maps);
+            // A struct_ops program is loaded for the structure and member that name it, which the object's struct_ops variables say.
+            var (structOps, slots) = LayOutStructOps(elf, btf, linkedPrograms, kernelBtf, features);
+            // A struct_ops map is made with the object's BTF, unlike other maps, which only describe themselves with it.
+            if (structOps.Count > 0 && btfHandle is null)
+                throw new BpfException($"A struct_ops map needs the object's BTF, which the kernel refused: {btfError ?? "the object has none"}", 22);
             foreach (var linked in linkedPrograms)
             {
+                var slot = default((uint Member, uint BtfId));
+                // As libbpf: a struct_ops program no variable names has nothing to implement, and is not loaded.
+                if (linked.Type == BpfProgType.StructOps && !slots.TryGetValue(linked.Name, out slot))
+                    continue;
+
                 // Last step before the kernel sees it: swap helpers this kernel lacks
                 // for older equivalents (DESIGN §4.5).
                 HelperFallbacks.Apply(linked.Type, linked.Insns, features);
-                // fentry/fexit programs name their kernel function at load time, by its
-                // id in the running kernel's BTF.
-                var tracing = linked.Type == BpfProgType.Tracing
+                // BTF-typed programs name what they attach to at load time, by its id in the
+                // running kernel's BTF.
+                var tracing = linked.Type is BpfProgType.Tracing or BpfProgType.Lsm
                     ? TracingAttachment.ParseSection(linked.SectionName)
                     : null;
                 // cgroup programs are verified for the hook their section names, and
@@ -185,6 +196,7 @@ public sealed class BpfObject : IDisposable
                 var cgroupHook = CgroupAttachment.ParseSection(linked.SectionName);
                 var (expectedAttachType, attachBtfId) = tracing is not null
                     ? TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features)
+                    : linked.Type == BpfProgType.StructOps ? (slot.Member, slot.BtfId)
                     : (cgroupHook is { } hook ? (uint)hook : ProgSections.ExpectedAttachType(linked.SectionName), 0u);
                 // A program of a multi-probe section is loaded for the multi link where the kernel has it, and as a plain kprobe where not.
                 BpfAttachType? multi = linked.Type != BpfProgType.Kprobe ? null
@@ -193,7 +205,7 @@ public sealed class BpfObject : IDisposable
                     : null;
                 if (multi is { } multiType)
                     expectedAttachType = (uint)multiType;
-                var flags = (tracing is { Sleepable: true } ? SleepableFlag : 0)
+                var flags = (tracing is { Sleepable: true } || linked.SectionName.StartsWith("struct_ops.s", StringComparison.Ordinal) ? BpfSyscall.SleepableFlag : 0)
                     | (ProgSections.IsXdpFrags(linked.SectionName) ? KernelFeatures.XdpHasFragsFlag : 0);
 
                 var programBtf = btfStrings is null
@@ -236,7 +248,8 @@ public sealed class BpfObject : IDisposable
             FillSlots(specs, maps, programs, ofPrograms: true);
             pins.PinPrograms(programs);
 
-            return new BpfObject(maps, programs, GlobalsOf(btf, maps), btfHandle, btfError);
+            var implementations = structOps.ToDictionary(o => o.Definition.Name, o => new BpfStructOps(o.Definition, o.Layout, programs, btfHandle!));
+            return new BpfObject(maps, programs, implementations, GlobalsOf(btf, maps), btfHandle, btfError);
         }
         catch
         {
@@ -246,6 +259,38 @@ public sealed class BpfObject : IDisposable
             btfHandle?.Dispose();
             throw;
         }
+    }
+
+    /// <summary>The object's struct_ops variables laid out for the running kernel, and for each program they name, the structure and member it is loaded for.</summary>
+    private static (List<(StructOpsDefinition Definition, StructOpsLayout Layout)>, Dictionary<string, (uint Member, uint BtfId)>) LayOutStructOps(
+        IElfObject elf, IBtfTypeGraph? btf, IReadOnlyList<LinkedProgram> programs, Lazy<IBtfTypeGraph> kernelBtf, IKernelFeatures features)
+    {
+        var definitions = new List<(StructOpsDefinition, StructOpsLayout)>();
+        var slots = new Dictionary<string, (uint Member, uint BtfId)>();
+        var read = StructOpsObject.Read(elf, btf);
+        if (read.Count == 0)
+            return (definitions, slots);
+
+        const int EINVAL = 22; // what a kernel without the program type answers BPF_PROG_LOAD
+        if (!features.HasProgramType(BpfProgType.StructOps))
+            throw KernelFeatureCatalog.Unsupported(BpfProgType.StructOps, EINVAL);
+
+        foreach (var definition in read)
+        {
+            var layout = StructOpsObject.Layout(definition, kernelBtf.Value);
+            definitions.Add((definition, layout));
+            foreach (var (_, program, member) in layout.Functions)
+            {
+                if (!programs.Any(p => p.Name == program && p.Type == BpfProgType.StructOps))
+                    throw new InvalidDataException($"'{definition.Name}' names '{program}', which is not a struct_ops program of the object.");
+                var slot = ((uint)member, (uint)layout.KernelTypeId);
+                if (slots.TryGetValue(program, out var taken) && taken != slot)
+                    throw new InvalidDataException($"The struct_ops program '{program}' is named for two members; a program implements one.");
+                slots[program] = slot;
+            }
+        }
+
+        return (definitions, slots);
     }
 
     /// <summary>The object's BTF in the kernel, rewritten for what this kernel lacks; or why it would not have it, in which case the object is loaded without.</summary>

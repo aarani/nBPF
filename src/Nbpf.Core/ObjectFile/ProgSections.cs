@@ -30,6 +30,7 @@ internal static class ProgSections
         ("fexit.s/", BpfProgType.Tracing),
         ("xdp/", BpfProgType.Xdp),
         ("xdp.frags/", BpfProgType.Xdp),
+        .. TracingSections.Prefixes,
     ];
 
     private static readonly (string Name, BpfProgType Type)[] Fixed =
@@ -71,6 +72,7 @@ internal static class ProgSections
         ("cgroup/skb", BpfProgType.CgroupSkb),
         // cgroup_skb/ingress, cgroup/connect4 and the rest (sockops among them): one per hook.
         .. CgroupAttachment.Sections.Select(c => (c.Section, CgroupAttachment.ProgramTypeFor(c.AttachType))),
+        .. TracingSections.Fixed,
     ];
 
     internal static bool TryResolve(string sectionName, out BpfProgType type)

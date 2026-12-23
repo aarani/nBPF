@@ -120,7 +120,9 @@ internal sealed class LoadPins
     {
         foreach (var (name, path) in _options?.ProgramPinPaths ?? new Dictionary<string, string>())
         {
-            programs[name].Pin(path);
+            if (!programs.TryGetValue(name, out var program))
+                throw new ArgumentException($"The program '{name}' is a struct_ops program no variable names, so it was not loaded (BpfLoadOptions.ProgramPinPaths).");
+            program.Pin(path);
             _made.Add(Path.GetFullPath(path));
         }
     }

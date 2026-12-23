@@ -22,6 +22,7 @@ internal enum BpfCmd
     LinkCreate = 28,
     LinkDetach = 34,
     LinkUpdate = 29,
+    IterCreate = 33,
     MapLookupBatch = 24,
     MapUpdateBatch = 26,
 }
@@ -67,6 +68,7 @@ public enum BpfMapType : uint
     Stack = 23,
     SkStorage = 24,
     DevMapHash = 25,
+    StructOps = 26,
     RingBuf = 27,
     InodeStorage = 28,
     TaskStorage = 29,
@@ -102,9 +104,13 @@ public enum BpfProgType : uint
     SkReuseport = 21,
     FlowDissector = 22,
     CgroupSysctl = 23,
+    RawTracepointWritable = 24,
     CgroupSockopt = 25,
     Tracing = 26,
+    StructOps = 27,
+    Lsm = 29,
     SkLookup = 30,
+    Syscall = 31,
     Netfilter = 32,
 }
 
@@ -152,6 +158,9 @@ internal enum BpfAttachType : uint
     /// The other cgroup attach types are the values of <see cref="CgroupAttachType"/>.</summary>
     CgroupInet4Connect = 10,
 
+    /// <summary>BPF_TRACE_RAW_TP — a tracing program on a BTF tracepoint (5.5+).</summary>
+    TraceRawTp = 23,
+
     /// <summary>BPF_TRACE_FENTRY — a tracing program on a kernel function's entry (5.5+).</summary>
     TraceFentry = 24,
 
@@ -160,6 +169,15 @@ internal enum BpfAttachType : uint
 
     /// <summary>BPF_XDP_CPUMAP — an XDP program in a CPU map's value (5.9+).</summary>
     XdpCpuMap = 35,
+
+    /// <summary>BPF_MODIFY_RETURN — a tracing program that may replace a function's return value (5.7+).</summary>
+    ModifyReturn = 26,
+
+    /// <summary>BPF_LSM_MAC — an LSM program on a security hook, system-wide (5.7+).</summary>
+    LsmMac = 27,
+
+    /// <summary>BPF_TRACE_ITER — an iterator program (5.8+).</summary>
+    TraceIter = 28,
 
     /// <summary>BPF_XDP — an XDP program on a network interface, via a bpf_link (5.9+).</summary>
     Xdp = 37,
@@ -173,6 +191,12 @@ internal enum BpfAttachType : uint
 
     /// <summary>BPF_TRACE_UPROBE_MULTI — a kprobe program on many places in a binary, via one link (6.6+).</summary>
     TraceUprobeMulti = 48,
+
+    /// <summary>BPF_LSM_CGROUP — an LSM program on a security hook, for one cgroup (6.0+).</summary>
+    LsmCgroup = 43,
+
+    /// <summary>BPF_STRUCT_OPS — a struct_ops map, via a bpf_link (6.4+).</summary>
+    StructOps = 44,
 
     /// <summary>BPF_TCX_INGRESS — a tc program on an interface's ingress, via a TCX link (6.6+).</summary>
     TcxIngress = 46,

@@ -204,13 +204,19 @@ public sealed class UsdtProgram
     public static implicit operator BpfProgram(UsdtProgram program) => program.Program;
 }
 
-/// <summary>A cgroup program (sections <c>cgroup_skb/ingress</c>, <c>cgroup/connect4</c>, …): attached to a cgroup v2 directory, at the hook it was loaded for.</summary>
+/// <summary>A cgroup program (sections <c>cgroup_skb/ingress</c>, <c>cgroup/connect4</c>, <c>lsm_cgroup/socket_bind</c>, …): attached to a cgroup v2 directory, at the hook it was loaded for.</summary>
 public sealed class CgroupProgram
 {
     public BpfProgram Program { get; }
 
-    public CgroupProgram(BpfProgram program) =>
-        Program = TypedProgram.Expect(program, "a cgroup", BpfProgType.CgroupSkb, BpfProgType.CgroupSock, BpfProgType.CgroupSockAddr, BpfProgType.CgroupDevice, BpfProgType.CgroupSysctl, BpfProgType.SockOps, BpfProgType.CgroupSockopt);
+    public CgroupProgram(BpfProgram program)
+    {
+        Program = TypedProgram.Expect(
+            program, "a cgroup", BpfProgType.CgroupSkb, BpfProgType.CgroupSock, BpfProgType.CgroupSockAddr, BpfProgType.CgroupDevice, BpfProgType.CgroupSysctl,
+            BpfProgType.SockOps, BpfProgType.CgroupSockopt, BpfProgType.Lsm);
+        if (program.Type == BpfProgType.Lsm && program.CgroupAttachType != CgroupAttachType.LsmCgroup)
+            throw new ArgumentException("This LSM program is for the whole system, so it is an LsmProgram.", nameof(program));
+    }
 
     /// <summary>Attaches to the cgroup directory at the hook the section names; it then runs for every process in that cgroup and below. Dispose the result to detach.</summary>
     public CgroupAttachment Attach(string cgroupPath, CgroupAttachMechanism mechanism = CgroupAttachMechanism.Auto) => Program.AttachCgroup(cgroupPath, mechanism);
@@ -222,14 +228,19 @@ public sealed class CgroupProgram
     public static implicit operator BpfProgram(CgroupProgram program) => program.Program;
 }
 
-/// <summary>An fentry or fexit program (section <c>fentry/function</c>, <c>fexit/function</c>): attached to the kernel function it was loaded for.</summary>
+/// <summary>An fentry, fexit, fmod_ret or tp_btf program (section <c>fentry/function</c>, <c>tp_btf/tracepoint</c>, …): attached to what it was loaded for.</summary>
 public sealed class TracingProgram
 {
     public BpfProgram Program { get; }
 
-    public TracingProgram(BpfProgram program) => Program = TypedProgram.Expect(program, "an fentry or fexit", BpfProgType.Tracing);
+    public TracingProgram(BpfProgram program)
+    {
+        Program = TypedProgram.Expect(program, "an fentry or fexit", BpfProgType.Tracing);
+        if (program.TracingTarget?.AttachType == TracingAttachType.Iterator)
+            throw new ArgumentException("This tracing program is an iterator, so it is an IteratorProgram.", nameof(program));
+    }
 
-    /// <summary>Attaches to the function the program was loaded for. The attachment is a file descriptor, so it ends when this process does; dispose it to end it sooner.</summary>
+    /// <summary>Attaches to what the program was loaded for. The attachment is a file descriptor, so it ends when this process does; dispose it to end it sooner.</summary>
     public TracingAttachment Attach() => Program.AttachTracing();
 
     public static implicit operator BpfProgram(TracingProgram program) => program.Program;

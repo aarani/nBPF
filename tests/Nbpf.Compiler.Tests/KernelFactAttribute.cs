@@ -38,6 +38,12 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>The oldest kernel the test can run on, such as "5.17".</summary>
     public string? MinKernel { get; set; }
 
+    /// <summary>The test attaches LSM programs, which only run where "bpf" is among the active LSMs (securityfs, mounted by eng/qemu-init.sh, says).</summary>
+    public bool BpfLsm { get; set; }
+
+    /// <summary>The test attaches a sched_ext scheduler, so the kernel needs <c>CONFIG_SCHED_CLASS_EXT</c>.</summary>
+    public bool SchedExt { get; set; }
+
     public override string? Skip
     {
         get => base.Skip
@@ -50,7 +56,9 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
             ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null)
             ?? (Pinning && !BpfFs.IsOnBpfFs(BpfFs.DefaultPath) ? $"bpffs is not mounted (mount -t bpf bpf {BpfFs.DefaultPath})." : null)
             ?? (Cgroup2 && TestCgroup.Root is null ? "cgroup v2 is not mounted" : null)
-            ?? (Ipv6Loopback ? KernelRequirement.Ipv6LoopbackSkipReason() : null);
+            ?? (Ipv6Loopback ? KernelRequirement.Ipv6LoopbackSkipReason() : null)
+            ?? (BpfLsm ? KernelRequirement.BpfLsmSkipReason() : null)
+            ?? (SchedExt && !Directory.Exists("/sys/kernel/sched_ext") ? "The running kernel has no sched_ext (CONFIG_SCHED_CLASS_EXT)." : null);
         set => base.Skip = value;
     }
 }
@@ -78,6 +86,14 @@ public sealed class KernelTraitDiscoverer : ITraitDiscoverer
 
 internal static class KernelRequirement
 {
+    internal static string? BpfLsmSkipReason()
+    {
+        const string active = "/sys/kernel/security/lsm";
+        return File.Exists(active) && File.ReadAllText(active).Trim().Split(',').Contains("bpf")
+            ? null
+            : "The bpf LSM is not active (or securityfs is not mounted), so LSM programs would not run.";
+    }
+
     /// <summary>Tracepoint ids are read from tracefs; containers start without it mounted (eng/test-linux.sh mounts it when it can).</summary>
     internal static string? TracefsSkipReason() =>
         Directory.Exists("/sys/kernel/tracing/events") || Directory.Exists("/sys/kernel/debug/tracing/events")

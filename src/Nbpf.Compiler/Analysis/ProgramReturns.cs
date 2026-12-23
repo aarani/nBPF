@@ -33,6 +33,9 @@ internal static class ProgramReturns
     {
         Op.Const => value.Imm >= range.Low && value.Imm <= range.High,
         Op.Phi => !seen.Add(value) || value.Operands.All(o => Within(o, range, seen)),
+        // What the modules before an LSM or fmod_ret program decided is already in range, at any width.
+        Op.Load when value.Aux is PreviousReturn => true,
+        Op.Convert when value.Operands[0] is { Op: Op.Load, Aux: PreviousReturn } => true,
         // A comparison is 0 or 1.
         Op.Compare => range.Low <= 0 && range.High >= 1,
         // `x & 1` is at most the mask.

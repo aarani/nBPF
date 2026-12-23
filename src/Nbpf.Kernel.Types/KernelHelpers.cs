@@ -14,6 +14,13 @@ public static partial class Vmlinux
     public static long SnprintfBtf<TBuffer, T>(ref TBuffer buffer, KPtr<T> value, ulong flags) where TBuffer : unmanaged where T : struct => throw KernelOnly.Exception();
 
     /// <summary>
+    /// <c>bpf_seq_printf_btf</c> (helper 150), added in Linux 5.10: writes what <paramref name="value"/> points to, as C would declare it, to what the host reads
+    /// from an iterator. <paramref name="flags"/> are those of <see cref="SnprintfBtfFlags"/>. 0, or a negative error.
+    /// </summary>
+    [HelperStub("seq_printf_btf", "0,b1,#16,2")]
+    public static long SeqPrintfBtf<T>(SeqOutput seq, KPtr<T> value, ulong flags) where T : struct => throw KernelOnly.Exception();
+
+    /// <summary>
     /// <c>bpf_find_vma</c> (helper 180), added in Linux 5.17: calls <paramref name="callback"/> with the mapping of <paramref name="task"/> that has
     /// <paramref name="addr"/>. 0 when there was one, a negative error otherwise.
     /// </summary>

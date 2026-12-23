@@ -21,6 +21,9 @@ mount -t tmpfs tmpfs /run
 # /sys/kernel/tracing mount point; nothing mounts it for us.
 mount -t tracefs nodev /sys/kernel/tracing
 
+# securityfs, which says which LSMs are active: LSM programs run only where "bpf" is one.
+mount -t securityfs securityfs /sys/kernel/security
+
 # cgroup v2, for the cgroup attach tests: they make a child cgroup to attach to.
 mount -t cgroup2 none /sys/fs/cgroup
 

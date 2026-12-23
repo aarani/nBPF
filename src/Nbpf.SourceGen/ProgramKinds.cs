@@ -21,7 +21,13 @@ internal static class ProgramKinds
         if (Is("kprobe.multi") || Is("kretprobe.multi")) return "KprobeMultiProgram";
         if (Is("uprobe.multi") || Is("uretprobe.multi")) return "UprobeMultiProgram";
         if (Is("usdt")) return "UsdtProgram";
-        if (Is("fentry") || Is("fentry.s") || Is("fexit") || Is("fexit.s")) return "TracingProgram";
+        if (Is("fentry") || Is("fentry.s") || Is("fexit") || Is("fexit.s") || Is("fmod_ret") || Is("fmod_ret.s") || Is("tp_btf")) return "TracingProgram";
+        if (Is("raw_tp") || Is("raw_tracepoint") || Is("raw_tp.w") || Is("raw_tracepoint.w")) return "RawTracepointProgram";
+        if (Is("lsm") || Is("lsm.s")) return "LsmProgram";
+        if (Is("lsm_cgroup")) return "CgroupProgram";
+        if (Is("iter") || Is("iter.s")) return "IteratorProgram";
+        if (section == "syscall") return "SyscallProgram";
+        if (section == "perf_event") return "PerfEventProgram";
         // cgroup_skb/ingress, cgroup/connect4 and the rest: every cgroup hook starts with cgroup.
         if (section.StartsWith("cgroup", StringComparison.Ordinal) || Is("sockops")) return "CgroupProgram";
         if (Is("socket")) return "SocketFilterProgram";

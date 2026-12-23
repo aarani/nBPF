@@ -1,0 +1,111 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using Nbpf.Btf;
+using Nbpf.Core.Native;
+using Nbpf.Core.ObjectFile;
+using Nbpf.Elf;
+using Nbpf.Shared;
+using Xunit;
+
+namespace Nbpf.Core.Tests;
+
+/// <summary>
+/// struct_ops as clang writes it (Fixtures/struct-ops.bpf.c, one congestion control in <c>.struct_ops</c> and one in
+/// <c>.struct_ops.link</c>): what is read from the object, and the implementations registered in the kernel and used by a socket.
+/// </summary>
+public class StructOpsTests
+{
+    private const int Tcp = 6, TcpCongestion = 13;
+
+    private static readonly byte[] Object = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "struct-ops.bpf.o"));
+
+    private static IReadOnlyList<StructOpsDefinition> Definitions()
+    {
+        var elf = ElfReader.Read(Object);
+        var btf = BtfReader.Read(BtfDatasecFixup.Apply(elf.FindSection(".BTF")!.Data, elf));
+        return StructOpsObject.Read(elf, btf);
+    }
+
+    [Fact]
+    public void Each_variable_is_read_with_the_programs_its_members_name()
+    {
+        var definitions = Definitions();
+        Assert.Equal(
+            [("by_map", "tcp_congestion_ops", false), ("by_link", "tcp_congestion_ops", true)],
+            definitions.Select(d => (d.Name, d.Structure, d.Link)));
+
+        var byMap = definitions[0];
+        Assert.Equal("nbpf_clang", Encoding.ASCII.GetString(byMap.Data, 0, 16).TrimEnd('\0'));
+        Assert.Equal(
+            [(16, "clang_init"), (24, "clang_ssthresh"), (32, "clang_cong_avoid"), (40, "clang_undo")],
+            byMap.Programs.OrderBy(p => p.Key).Select(p => (p.Key, p.Value)));
+        Assert.Equal("nbpf_clang_link", Encoding.ASCII.GetString(definitions[1].Data, 0, 16).TrimEnd('\0'));
+    }
+
+    private static void SendWith(string name)
+    {
+        using var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        listener.Listen(1);
+        using var client = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        client.SetRawSocketOption(Tcp, TcpCongestion, Encoding.ASCII.GetBytes(name));
+        client.Connect(listener.LocalEndPoint!);
+        using var server = listener.Accept();
+        client.Send(new byte[1024]);
+        Assert.True(server.Receive(new byte[1024]) > 0);
+    }
+
+    /// <summary>
+    /// A kernel bug: Linux 5.10.276 with the SRSO mitigation of AMD CPUs on panics the first time TCP calls into a struct_ops implementation,
+    /// which no verified program can make a kernel do. With spec_rstack_overflow=off it does not; 5.15.227 and 7.0.14 do not either way.
+    /// </summary>
+    private static bool KernelPanicsOnStructOpsCalls()
+    {
+        const string Srso = "/sys/devices/system/cpu/vulnerabilities/spec_rstack_overflow";
+        var version = Environment.OSVersion.Version;
+        return version is { Major: 5, Minor: 10 } && File.Exists(Srso) && File.ReadAllText(Srso).StartsWith("Mitigation", StringComparison.Ordinal);
+    }
+
+    [LinuxFact]
+    public void A_clang_object_registers_its_implementations()
+    {
+        if (!KernelFeatures.Running.HasProgramType(BpfProgType.StructOps))
+        {
+            Assert.Equal("5.6", Assert.Throws<BpfFeatureUnsupportedException>(() => BpfObject.Load(Object)).MinimumKernel);
+            return;
+        }
+
+        using var obj = BpfObject.Load(Object);
+        Assert.Equal(["by_link", "by_map"], obj.StructOps.Keys.Order());
+        // The program no structure names is not loaded.
+        Assert.Equal(["clang_cong_avoid", "clang_init", "clang_ssthresh", "clang_undo"], obj.Programs.Keys.Order());
+        if (KernelPanicsOnStructOpsCalls())
+            return;
+
+        var calls = obj.Maps["calls"].AsTyped<uint, ulong>();
+        var links = Environment.OSVersion.Version >= new Version(6, 4);
+
+        using (var registered = obj.StructOps["by_map"].Attach())
+        {
+            Assert.Equal(links ? StructOpsAttachMechanism.Link : StructOpsAttachMechanism.Map, registered.Mechanism);
+            SendWith("nbpf_clang");
+            Assert.True(calls[0u] >= 1, "init did not run");
+        }
+
+        var linked = obj.StructOps["by_link"];
+        Assert.True(linked.RequiresLink);
+        Assert.Throws<ArgumentException>(() => linked.Attach(StructOpsAttachMechanism.Map));
+        if (!links)
+        {
+            Assert.Equal("6.4", Assert.Throws<BpfFeatureUnsupportedException>(() => linked.Attach()).MinimumKernel);
+            return;
+        }
+
+        using var byLink = linked.Attach();
+        Assert.Equal((StructOpsAttachMechanism.Link, true), (byLink.Mechanism, byLink.DetachesOnProcessExit));
+        var before = calls[0u];
+        SendWith("nbpf_clang_link");
+        Assert.True(calls[0u] > before, "init did not run");
+    }
+}

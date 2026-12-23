@@ -27,6 +27,37 @@ public class TypedProgramTests
         Assert.NotNull(new TracingProgram(Of(BpfProgType.Tracing)));
         foreach (var cgroup in new[] { BpfProgType.CgroupSkb, BpfProgType.CgroupSock, BpfProgType.CgroupSockAddr, BpfProgType.CgroupDevice, BpfProgType.CgroupSysctl })
             Assert.NotNull(new CgroupProgram(Of(cgroup)));
+        foreach (var raw in new[] { BpfProgType.RawTracepoint, BpfProgType.RawTracepointWritable })
+            Assert.NotNull(new RawTracepointProgram(Of(raw)));
+        Assert.NotNull(new SyscallProgram(Of(BpfProgType.Syscall)));
+        Assert.NotNull(new PerfEventProgram(Of(BpfProgType.PerfEvent)));
+        Assert.NotNull(new LsmProgram(Of(BpfProgType.Lsm)));
+        Assert.NotNull(new IteratorProgram(Typed(BpfProgType.Tracing, TracingAttachType.Iterator)));
+        Assert.NotNull(new CgroupProgram(Typed(BpfProgType.Lsm, TracingAttachType.LsmCgroup)));
+    }
+
+    private static BpfProgram Typed(BpfProgType type, TracingAttachType attach) =>
+        new(new BpfProgHandle(), type, tracingTarget: new TracingTarget(attach, "x"),
+            cgroupAttachType: attach == TracingAttachType.LsmCgroup ? CgroupAttachType.LsmCgroup : null);
+
+    [Fact]
+    public void Programs_of_one_type_that_attach_differently_are_told_apart()
+    {
+        // An iterator is a tracing program, and an lsm_cgroup one an LSM program, with their own ways of attaching.
+        Assert.Throws<ArgumentException>(() => new TracingProgram(Typed(BpfProgType.Tracing, TracingAttachType.Iterator)));
+        Assert.Throws<ArgumentException>(() => new IteratorProgram(Typed(BpfProgType.Tracing, TracingAttachType.Fentry)));
+        Assert.Throws<ArgumentException>(() => new LsmProgram(Typed(BpfProgType.Lsm, TracingAttachType.LsmCgroup)));
+        Assert.Throws<ArgumentException>(() => new CgroupProgram(Typed(BpfProgType.Lsm, TracingAttachType.Lsm)));
+
+        Assert.Contains("AttachIterator", Assert.Throws<ArgumentException>(() => Typed(BpfProgType.Tracing, TracingAttachType.Iterator).AttachTracing()).Message);
+        Assert.Contains("AttachCgroup", Assert.Throws<ArgumentException>(() => Typed(BpfProgType.Lsm, TracingAttachType.LsmCgroup).AttachTracing()).Message);
+        Assert.Throws<ArgumentException>(() => Typed(BpfProgType.Lsm, TracingAttachType.Lsm).AttachCgroup("/sys/fs/cgroup", CgroupAttachType.LsmCgroup));
+        Assert.Throws<ArgumentException>(() => Typed(BpfProgType.Tracing, TracingAttachType.Fentry).AttachIterator());
+        Assert.Throws<ArgumentException>(() => Of(BpfProgType.Kprobe).AttachRawTracepoint("sys_enter"));
+        Assert.Throws<InvalidOperationException>(() => Of(BpfProgType.RawTracepoint, "raw_tp").AttachRawTracepoint());
+        Assert.Throws<ArgumentException>(() => Of(BpfProgType.Kprobe).AttachPerfEvent(PerfEventOptions.CpuClock()));
+        Assert.Throws<ArgumentException>(() => Of(BpfProgType.PerfEvent).AttachPerfEvent(new PerfEventOptions()));
+        Assert.Throws<InvalidOperationException>(() => Of(BpfProgType.Kprobe).RunSyscall());
     }
 
     [Fact]

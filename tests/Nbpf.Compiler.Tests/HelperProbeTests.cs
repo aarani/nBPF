@@ -106,6 +106,11 @@ public class HelperProbeTests
         if (!File.Exists(path))
             return; // a kernel nobody has recorded (the CI runner's own, for one): nothing to compare
 
-        Assert.Equal(File.ReadAllText(path), Format(Measure()));
+        // A program type the loader learnt after the file was written has nothing recorded to compare with.
+        var recorded = File.ReadAllText(path);
+        var measured = Measure();
+        foreach (var type in measured.Keys.Where(t => !recorded.Contains(t + ":", StringComparison.Ordinal)).ToList())
+            measured.Remove(type);
+        Assert.Equal(recorded, Format(measured));
     }
 }

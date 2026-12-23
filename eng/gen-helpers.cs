@@ -317,7 +317,7 @@ var byHand = new Dictionary<string, string>
     ["tail_call"] = "ProgramArray.TailCall",
     ["kptr_xchg"] = "Bpf.KptrXchg", ["per_cpu_ptr"] = "Bpf.PerCpuPtr", ["this_cpu_ptr"] = "Bpf.ThisCpuPtr",
     ["timer_init"] = "the maps' InitTimer", ["timer_set_callback"] = "the maps' SetTimerCallback",
-    ["snprintf_btf"] = "Vmlinux.SnprintfBtf",
+    ["snprintf_btf"] = "Vmlinux.SnprintfBtf", ["seq_printf"] = "Bpf.SeqPrintf", ["seq_printf_btf"] = "Vmlinux.SeqPrintfBtf",
     ["loop"] = "Bpf.Loop", ["for_each_map_elem"] = "the maps' ForEach", ["find_vma"] = "Vmlinux.FindVma",
     ["trace_printk"] = "Bpf.TracePrintk", ["trace_vprintk"] = "Bpf.TracePrintk", ["snprintf"] = "Bpf.Snprintf", ["strncmp"] = "Bpf.Strncmp",
     ["map_lookup_percpu_elem"] = "the per-CPU maps' LookupOnCpu", ["ringbuf_query"] = "RingBuffer.Query",
@@ -336,17 +336,16 @@ var waiting = new Dictionary<int, string[]>
     [43] =
     [
         "msg_apply_bytes", "msg_cork_bytes", "msg_pull_data", "msg_push_data", "msg_pop_data", "load_hdr_opt", "store_hdr_opt", "reserve_hdr_opt", "sock_ops_cb_flags_set", "bind",
-        "setsockopt", "getsockopt", "sysctl_get_name", "sysctl_get_current_value", "sysctl_get_new_value", "sysctl_set_new_value", "perf_prog_read_value", "read_branch_records",
-        "rc_repeat", "rc_keydown", "rc_pointer_rel", "lwt_push_encap", "lwt_seg6_store_bytes", "lwt_seg6_action", "seq_printf", "seq_write", "seq_printf_btf", "sys_bpf",
-        "btf_find_by_name_kind", "kallsyms_lookup_name", "bprm_opts_set", "ima_inode_hash", "ima_file_hash", "tcp_send_ack",
-
+        "setsockopt", "getsockopt", "sysctl_get_name", "sysctl_get_current_value", "sysctl_get_new_value", "sysctl_set_new_value",
+        "rc_repeat", "rc_keydown", "rc_pointer_rel", "lwt_push_encap", "lwt_seg6_store_bytes", "lwt_seg6_action",
         // These put sockets in socket maps and pick them from them, with the contexts of sock_ops, sk_msg and sk_reuseport programs.
         "sock_map_update", "sock_hash_update", "msg_redirect_map", "msg_redirect_hash", "sk_select_reuseport",
     ],
 };
 
 // Where the prototype does not say enough, the role of each parameter ("" is what the prototype says): ctx any context; skb; in/buf a buffer read/written whose size is the
-// next parameter (size); ref a structure of a fixed size; addr an address in user or kernel memory; sock a pointer to a socket of the kernel.
+// next parameter (size); ref a structure of a fixed size; addr an address in user or kernel memory; sock a pointer to a socket of the kernel; perf a perf event program's
+// context; seq where an iterator writes.
 var roles = new Dictionary<string, string[]>
 {
     ["skb_load_bytes_relative"] = ["skb", "", "buf", "size", ""],
@@ -368,6 +367,13 @@ var roles = new Dictionary<string, string[]>
     ["sk_lookup_tcp"] = ["", "in", "size", "", ""], ["sk_lookup_udp"] = ["", "in", "size", "", ""], ["skc_lookup_tcp"] = ["", "in", "size", "", ""],
     ["sk_release"] = ["socket"], ["sk_fullsock"] = ["socket"], ["tcp_sock"] = ["socket"], ["get_listener_sock"] = ["socket"], ["sk_assign"] = ["", "socket", ""],
     ["tcp_check_syncookie"] = ["socket", "in", "size", "in", "size"], ["tcp_gen_syncookie"] = ["socket", "in", "size", "in", "size"],
+    ["perf_prog_read_value"] = ["perf", "buf", "size"],
+    ["read_branch_records"] = ["perf", "buf", "size", ""],
+    ["seq_write"] = ["seq", "in", "size"],
+    ["bprm_opts_set"] = ["kptr", ""],
+    ["ima_inode_hash"] = ["kptr", "buf", "size"],
+    ["ima_file_hash"] = ["kptr", "buf", "size"],
+    ["tcp_send_ack"] = ["sock", ""],
 };
 var returns = new Dictionary<string, string> { ["task_pt_regs"] = "struct pt_regs *" };
 
@@ -431,7 +437,7 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
                 : sized ? (parsed.Groups["const"].Success ? "in" : "buf")
                 : cName is "unsafe_ptr" or "user_ptr" ? "addr"
                 : type == "void" && cName is "sk" or "sock" ? "sock"
-                : structure is "task_struct" or "path" or "file" ? "kptr"
+                : structure is "task_struct" or "path" or "file" or "linux_binprm" or "inode" ? "kptr"
                 : scalars.ContainsKey(type) ? "outref"
                 : structure is not null ? "ref"
                 : "";
@@ -462,6 +468,10 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
                 break;
             case "skb" or "xdp" or "kprobe":
                 declarations.Add($"{(role == "skb" ? "SkBuffContext" : role == "xdp" ? "XdpContext" : "KprobeContext")} {name}");
+                registers.Add(index.ToString());
+                break;
+            case "perf" or "seq":
+                declarations.Add($"{(role == "perf" ? "PerfEventContext" : "SeqOutput")} {name}");
                 registers.Add(index.ToString());
                 break;
             case "in" or "buf" or "ref":

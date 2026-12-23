@@ -15,7 +15,7 @@ namespace Nbpf.Compiler.Object;
 /// <c>license</c>, <c>.BTF</c> and <c>.BTF.ext</c>, symbols, and the relocations that name maps, globals
 /// and call targets. The shape follows clang's, which is the shape the loader (and libbpf) expects.
 /// </summary>
-public static class ObjectWriter
+public static partial class ObjectWriter
 {
     /// <summary>The section of arena globals (<c>__arena</c>): the name of the arena's address space.</summary>
     private const string ArenaSection = ".addr_space.1";
@@ -167,6 +167,8 @@ public static class ObjectWriter
             }
         }
 
+        var structOps = PlaceStructOps(elf, obj, functionSymbols);
+
         // ---- license
         var license = Encoding.ASCII.GetBytes(obj.License + "\0");
         var licenseIndex = elf.Add(new ElfSection("license", ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfWrite, 1, license));
@@ -226,6 +228,7 @@ public static class ObjectWriter
         {
             DescribeMaps(btf, types, obj);
             DescribeGlobals(btf, types, placedGlobals);
+            DescribeStructOps(btf, structOps);
             var kernelStructs = DescribeKernelStructs(btf, codeSections);
             DescribeFunctions(btf, ext, types, codeSections, sources, kernelStructs);
             DescribeExterns(btf, types, kfuncs.Keys, ksyms.Values.Select(k => k.Variable));
@@ -243,9 +246,9 @@ public static class ObjectWriter
         return elf.Build();
     }
 
-    /// <summary>The ELF symbol for a function: a program is its method's name, anything it calls is qualified by its type.</summary>
+    /// <summary>The ELF symbol for a function: a program is its own name, anything it calls is qualified by its type.</summary>
     internal static string SymbolName(IrFunction function) =>
-        function.Program is not null ? function.Method.Name : function.Name.Replace('.', '_');
+        function.Program?.Name ?? function.Name.Replace('.', '_');
 
     private static byte[] Encode(BpfInsn[] instructions)
     {
@@ -461,8 +464,8 @@ public static class ObjectWriter
                 }
 
                 var method = function.Source.Method;
-                // A program on a kernel function takes one parameter, its context, whatever its C# method declares (the rest are read from it).
-                var parameters = function.Source.Program is { Kind: var kind } && ProgramParameters.IsOnKernelFunction(kind)
+                // A program on a prototype of the kernel takes one parameter, its context, whatever its C# method declares (the rest are read from it).
+                var parameters = function.Source.Program is { Kind: var kind } && ProgramParameters.HasPrototype(kind)
                     ? [("ctx", kind == ProgramKind.Kprobe ? btf.Pointer(0) : btf.Pointer(btf.Int("unsigned long long", 8, false)))]
                     : function.Source.Program is { Kind: ProgramKind.Netfilter }
                     ? [("ctx", btf.Pointer(types.KernelContext("bpf_nf_ctx")))]
@@ -498,6 +501,10 @@ public static class ObjectWriter
     private static int ParameterType(BtfBuilder btf, BtfTypes types, TypeSig parameter) =>
         ContextFields.StructureOf(parameter) is { } structure
             ? btf.Pointer(types.Context(structure))
+            : parameter is NamedSig { FullName: "Nbpf.Kernel.PerfEventContext" }
+                ? btf.Pointer(types.KernelContext("bpf_perf_event_data"))
+            : parameter is ByRefSig { Element: var referenced } // a syscall program's context
+                ? btf.Pointer(Try(types, referenced) ?? 0)
             : parameter is NamedSig { FullName: "Nbpf.Kernel.LircContext" }
                 ? btf.Pointer(btf.Int("unsigned int", 4, false))
             : TracepointFields.EventOf(parameter) is not null
