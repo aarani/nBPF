@@ -184,7 +184,8 @@ public static class ObjectModelReader
 
         var initializers = ReadInitializers(type, diagnostics);
 
-        foreach (var field in type.Fields.Where(f => f.IsStatic))
+        // A const is a static field in IL with no storage, and the C# compiler has already put its value wherever it is used.
+        foreach (var field in type.Fields.Where(f => f.IsStatic && !f.IsLiteral))
         {
             if (field.CustomAttributes.Any(a => a.TypeName == "Nbpf.Kernel.KsymAttribute"))
             {

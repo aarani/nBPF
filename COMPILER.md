@@ -846,7 +846,7 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
 
 ### What M11 settled
 
-- **What was already there.** `.rodata`, `.data` and `.bss` (static fields of the object, `static readonly` going to
+- **What was already there.** `.rodata`, `.data` and `.bss` (static fields of the object, not `const`s, `static readonly` going to
   `.rodata`) were written by the object writer in M5 and checked in the kernel in M6 (`Globals`). What M11 adds is the
   ring buffer, and a way for the host to set the constants.
 - **Typed ring buffer and shared types** (after M13). `RingBuffer<TEvent>` is the same map with the event type in the field's type: its members take no type argument (`Output(in e)`, `Reserve()`, `Submit`, `Discard`), the
