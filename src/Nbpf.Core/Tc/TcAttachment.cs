@@ -183,7 +183,9 @@ public sealed class TcAttachment : BpfAttachment
 
     /// <summary>Detaches the program: closes the TCX link, or deletes nBPF's filter.
     /// A filter that is already gone (the interface disappeared, or someone deleted it)
-    /// is not an error.</summary>
+    /// is not an error. The filter is found by the handle and priority the kernel gave it
+    /// when it was attached, as libbpf's <c>bpf_tc_detach</c> finds one: a filter someone
+    /// else has put in that place since is the one deleted. A TCX link has no such place to lose.</summary>
     /// <exception cref="BpfException">The netlink delete failed. The attachment is unchanged;
     /// calling <see cref="Dispose"/> again retries.</exception>
     public override void Dispose()
