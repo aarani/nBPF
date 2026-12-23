@@ -65,6 +65,42 @@ public class IteratorOptionsTests
         }
     }
 
+    [IteratorFact(Cgroup2 = true)]
+    public void A_cgroup_iterator_walks_the_immediate_children_from_7_0()
+    {
+        using var obj = BpfObject.Load(Object);
+        var program = obj.Programs["walk_cgroups"];
+        using var cgroup = TestCgroup.Create();
+        var child = Path.Combine(cgroup.Path, "child");
+        var grandchild = Path.Combine(child, "grandchild");
+        Directory.CreateDirectory(grandchild);
+        try
+        {
+            ulong[] Walk(string path, CgroupIteratorOrder order)
+            {
+                using var iterator = program.AttachIterator(new IteratorOptions { CgroupPath = path, CgroupOrder = order });
+                return iterator.ReadAll<ulong>();
+            }
+
+            var childId = Assert.Single(Walk(child, CgroupIteratorOrder.SelfOnly));
+            if (Environment.OSVersion.Version >= new Version(7, 0))
+            {
+                // Neither the cgroup it starts at nor what is below a child.
+                Assert.Equal([childId], Walk(cgroup.Path, CgroupIteratorOrder.Children));
+            }
+            else
+            {
+                var refused = Assert.Throws<BpfFeatureUnsupportedException>(() => Walk(cgroup.Path, CgroupIteratorOrder.Children));
+                Assert.Equal("7.0", refused.MinimumKernel);
+            }
+        }
+        finally
+        {
+            Directory.Delete(grandchild);
+            Directory.Delete(child);
+        }
+    }
+
     [IteratorFact]
     public void A_task_iterator_walks_the_threads_of_the_process_a_pidfd_refers_to()
     {

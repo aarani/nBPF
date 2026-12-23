@@ -3,22 +3,6 @@ using Nbpf.Core.Native;
 
 namespace Nbpf.Core;
 
-/// <summary>Which way a cgroup iterator walks from its start (enum bpf_cgroup_iter_order).</summary>
-public enum CgroupIteratorOrder : uint
-{
-    /// <summary>The one cgroup.</summary>
-    SelfOnly = 1,
-
-    /// <summary>The cgroup and its descendants, parents first.</summary>
-    DescendantsPre = 2,
-
-    /// <summary>The cgroup and its descendants, children first.</summary>
-    DescendantsPost = 3,
-
-    /// <summary>The cgroup and its ancestors, up to the root.</summary>
-    AncestorsUp = 4,
-}
-
 /// <summary>
 /// What an iterator walks, for the iterators that take a say in it. Leave everything unset to walk all there is.
 /// </summary>
@@ -81,6 +65,9 @@ public sealed class IteratorAttachment : BpfAttachment
         try
         {
             int result = BpfSyscall.TryCreateIterLink(program.Handle, info);
+            // A kernel without that way of walking refuses its number.
+            if (result == -EINVAL && options.CgroupOrder == CgroupIteratorOrder.Children)
+                throw new BpfFeatureUnsupportedException("walking a cgroup's immediate children", "7.0", EINVAL);
             if (result < 0)
                 throw BpfSyscall.TranslateError(-result, $"BPF_LINK_CREATE (iter/{target.Function})");
 
