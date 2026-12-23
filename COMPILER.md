@@ -113,8 +113,8 @@ loader suite unchanged. STATUS and DESIGN must state that the two floors differ.
 - **Helpers are `Bpf.*`** (`Bpf.KtimeGetNs()`, `Bpf.GetCurrentPidTgid()`),
   PascalCase versions of the kernel names, generated (M7) from the kernel's own headers, with the release
   that added each one. Every helper is accounted for by the generator: a `Bpf.*` stub, a `Vmlinux.*` one in
-  `Nbpf.Kernel.Types`, a member of a map, or an entry in the list of helpers that wait for a program type or a map
-  type that does not exist yet (issue #73; "Helpers that take more than integers" below).
+  `Nbpf.Kernel.Types`, or a member of a map
+  ("Helpers that take more than integers" below).
 - **Atomics are `Atomic.*`,** not `Interlocked`. `Atomic.Add` returns nothing, so
   it emits a plain atomic add; `Atomic.FetchAdd` returns the old value.
 
@@ -734,15 +734,15 @@ the real shape of the verifier problems is known.
   `HelperCalls` fixture runs in the kernel. Mutations that make a test fail: the wrong id in the call, the
   release comparison flipped, a helper dated after the kernel that has it, a probe table that differs from its file.
 - **Not done, and why.**
-  - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object. They have their C# forms now ("Helpers that take more than integers", below),
-    except those waiting for program types (kfuncs have their own section, below).
+  - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object. They have their C# forms now ("Helpers that take more than integers", below;
+    kfuncs have their own section after it).
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
     reports it.
   - **5.4 program-type data.** Only 5.15, 6.8 and 6.18 are measured; the loader's 5.4 floor is below the compiler's.
 
 ### Helpers that take more than integers
 
-`eng/gen-helpers.cs` accounts for all 211 helpers: a stub, a member of the surface (the maps' methods, `RingBuffer`, ...), or the issue one waits for. It also
+`eng/gen-helpers.cs` accounts for all 211 helpers: a stub, or a member of the surface (the maps' methods, `RingBuffer`, ...). It also
 writes the UAPI structures the maps' members take and give (`MapStructs.g.cs`). It fails on a
 helper it cannot account for.
 
@@ -799,9 +799,8 @@ gives each type its kernel number and its BTF definition, and the object model, 
   and the JIT turn into the kernel's view. A program must reference the arena to cast, so the backend loads the map once in such a function.
 - **Arena pages** are kfuncs, generated with the rest: `Kfuncs.BpfArenaAllocPages`, `BpfArenaFreePages` and `BpfArenaReservePages` take the arena (an `Arena`, no
   other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
-- **What has no form yet.** The helpers that fill socket maps and pick from them (`bpf_sock_map_update`, `bpf_sock_hash_update`, `bpf_msg_redirect_map`,
-  `bpf_msg_redirect_hash` and `bpf_sk_select_reuseport`) have no stubs (issue #73). The legacy cgroup storage's and inode storage's programs are compiled by the
-  tests, not run.
+- **Socket maps.** The helpers that redirect to their sockets, fill them and pick from them are members: `SockMap.Redirect` and `SockHash.Redirect` (for `sk_skb`
+  and `sk_msg` programs), their `Update` (`sockops`) and `ReusePortSockArray.Select` (`sk_reuseport`).
 - **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
   are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)
@@ -1273,8 +1272,7 @@ Still to do, as work lands:
   grows with the paths and kernels prune differently. Needs a conservative rule so it does not fire on every loop.
 - **Surface completeness (decision 10).** The compiler reaches only part of what the kernel defines today.
   In the order I would close the gaps:
-  - **Helpers:** every one is generated, covered by a member of the surface, or listed against the issue it waits for (#47 map types, #46
-    externs and kfuncs); see "Helpers that take more than integers". **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`,
+  - **Helpers:** every one is generated or covered by a member of the surface; see "Helpers that take more than integers". **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`,
     `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the checksum and VLAN ones...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again
     after the call, as the kernel's verifier requires. The compiler reports a cursor or raw pointer used after one (`NBPF1006`; see "Packet headers, raw pointers and
     packet bounds").

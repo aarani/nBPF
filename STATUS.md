@@ -1137,12 +1137,14 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   kprobe sessions (issue #76). Run on real kernels (`ExternTests`, `KernelKfuncTests`).
 
   **Helpers.** Every BPF helper is accounted for by `eng/gen-helpers.cs`: a `Bpf.*` stub (a buffer and its size are one `ref T` or `in T`), a `Vmlinux.*` one in
-  `Nbpf.Kernel.Types` for those that take or give kernel structures, a member of the maps (`ForEach`, `LookupOnCpu`, `InitTimer`, `SetTimerCallback`,
-  `RingBuffer.Query`), or listed as waiting for program types, externs or kfuncs (issue #73). Among them: probe reads and user memory, packet bytes and
+  `Nbpf.Kernel.Types` for those that take or give kernel structures, or a member of the maps (`ForEach`, `LookupOnCpu`, `InitTimer`, `SetTimerCallback`,
+  `RingBuffer.Query`, the socket maps' `Redirect` and `Update`, `ReusePortSockArray.Select`, ...). Among them: probe reads and user memory, packet bytes and
   tunnel keys, stacks, `TracePrintk`, `Snprintf`, `Strncmp` (literal format strings), `SnprintfBtf`, `Bpf.Loop` and the other callbacks (static methods named as
   delegates), socket lookups (`BpfSocket`), dynptrs, spin locks and timers in map values (`BpfSpinLock`, `BpfTimer`), and sleepable fentry/fexit programs for
   `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`); the structures some helpers take (`bpf_fib_lookup`, a socket tuple) are
-  unmanaged structs the program declares.
+  unmanaged structs the program declares. One kernel bug to know of: `Bpf.SysctlSetNewValue` returns success and the value written is applied instead on
+  Linux 5.18 to 7.1 unless the kernel has commit `2566c3b24219` ("bpf: Restore sysctl new-value from 1 to 0"); it is in 7.2 and in the 6.1.178, 6.6.145,
+  6.12.96, 6.18.39 and 7.1.4 stable releases, and distribution kernels may or may not carry it.
 
   **Tracing programs.** `[Fentry]` and `[Fexit]` (Linux 5.5) and `[Kprobe]` and `[Kretprobe]` programs take the probed function's arguments as parameters, after an
   optional `FentryContext`, `FexitContext` (`ctx.Arg(n)`, and `ctx.ReturnValue` for fexit) or `KprobeContext`: `static int Name(KPtr<Vmlinux.Sock> sk, ulong uaddr,

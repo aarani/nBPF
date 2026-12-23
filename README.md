@@ -9,7 +9,7 @@ eBPF for C#, with no libbpf and no native dependencies.
   into a `.bpf.o` with no clang involved. Today it handles XDP, tc, cgroup, socket, tunnel, netfilter, tracepoint, kprobe, uprobe, USDT, fentry/fexit, LSM, iterator, syscall, perf_event, struct_ops and freplace programs, with typed maps (array, hash,
   per-CPU, LRU, LPM trie, queue and stack, ring buffer), every helper flag and return value as a generated enum, and the kernel's
   own structures as generated types that programs read with CO-RE. libbpf loads what it writes, which CI checks. A good deal of
-  the kernel's surface (some helpers and kernel functions) has no C# form yet: [COMPILER.md](COMPILER.md) lists what remains.
+  the kernel's surface (some kernel functions) has no C# form yet: [COMPILER.md](COMPILER.md) lists what remains.
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code), Anthropic's AI model, working
 > through Claude Code. Across the whole project (library code, tests, fixtures, build scripts and these docs), the

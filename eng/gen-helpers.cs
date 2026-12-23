@@ -298,7 +298,7 @@ foreach (var (key, e) in flagByParameter.OrderBy(k => k.Value.Order).ThenBy(k =>
 
 // Bpf.* stubs. A helper of integers (and the program's context) is one C# method with the same arguments. One that takes memory, a map or a kernel object has a method
 // whose [HelperStub] says which C# argument, or the size of which, fills each register: a buffer and its size are one `ref T` or `in T`. Every helper is generated here, or
-// listed as written by hand, covered by a member of the surface, or waiting for an issue; the generator fails on a helper that is none of these.
+// listed as written by hand or covered by a member of the surface; the generator fails on a helper that is none of these.
 var scalars = new Dictionary<string, string>
 {
     ["u8"] = "byte", ["u16"] = "ushort", ["u32"] = "uint", ["u64"] = "ulong",
@@ -327,21 +327,10 @@ var byHand = new Dictionary<string, string>
     ["sk_storage_get"] = "SkStorage", ["sk_storage_delete"] = "SkStorage.Delete", ["inode_storage_get"] = "InodeStorage", ["inode_storage_delete"] = "InodeStorage.Delete",
     ["task_storage_get"] = "TaskStorage", ["task_storage_delete"] = "TaskStorage.Delete", ["cgrp_storage_get"] = "CgrpStorage", ["cgrp_storage_delete"] = "CgrpStorage.Delete",
     ["get_local_storage"] = "CgroupStorage.Get and PerCpuCgroupStorage.Get", ["user_ringbuf_drain"] = "UserRingBuffer.Drain",
-    ["sk_redirect_map"] = "SockMap.Redirect", ["sk_redirect_hash"] = "SockHash.Redirect",
+    ["sk_redirect_map"] = "SockMap.Redirect", ["sk_redirect_hash"] = "SockHash.Redirect", ["msg_redirect_map"] = "SockMap.Redirect", ["msg_redirect_hash"] = "SockHash.Redirect",
+    ["sock_map_update"] = "SockMap.Update", ["sock_hash_update"] = "SockHash.Update", ["sk_select_reuseport"] = "ReusePortSockArray.Select",
 };
 
-// The issue each of these waits for: #43 program types.
-var waiting = new Dictionary<int, string[]>
-{
-    [43] =
-    [
-        "msg_apply_bytes", "msg_cork_bytes", "msg_pull_data", "msg_push_data", "msg_pop_data", "load_hdr_opt", "store_hdr_opt", "reserve_hdr_opt", "sock_ops_cb_flags_set", "bind",
-        "setsockopt", "getsockopt", "sysctl_get_name", "sysctl_get_current_value", "sysctl_get_new_value", "sysctl_set_new_value",
-        "rc_repeat", "rc_keydown", "rc_pointer_rel", "lwt_push_encap", "lwt_seg6_store_bytes", "lwt_seg6_action",
-        // These put sockets in socket maps and pick them from them, with the contexts of sock_ops, sk_msg and sk_reuseport programs.
-        "sock_map_update", "sock_hash_update", "msg_redirect_map", "msg_redirect_hash", "sk_select_reuseport",
-    ],
-};
 
 // Where the prototype does not say enough, the role of each parameter ("" is what the prototype says): ctx any context; skb; in/buf a buffer read/written whose size is the
 // next parameter (size); ref a structure of a fixed size; addr an address in user or kernel memory; sock a pointer to a socket of the kernel; perf a perf event program's
@@ -351,6 +340,12 @@ var roles = new Dictionary<string, string[]>
     ["skb_load_bytes_relative"] = ["skb", "", "buf", "size", ""],
     ["skb_set_tunnel_key"] = ["", "in", "size", ""],
     ["skb_set_tunnel_opt"] = ["", "in", "size"],
+    ["bind"] = ["", "in", "size"],
+    ["setsockopt"] = ["ctx", "", "", "in", "size"],
+    ["getsockopt"] = ["ctx", "", "", "buf", "size"],
+    ["lwt_push_encap"] = ["", "", "in", "size"],
+    ["lwt_seg6_action"] = ["", "", "in", "size"],
+    ["tcp_send_ack"] = ["sock", ""],
     ["xdp_store_bytes"] = ["", "", "in", "size"],
     ["probe_write_user"] = ["addr", "in", "size"],
     ["redirect_neigh"] = ["", "in", "size", ""],
@@ -375,6 +370,11 @@ var roles = new Dictionary<string, string[]>
     ["ima_file_hash"] = ["kptr", "buf", "size"],
     ["tcp_send_ack"] = ["sock", ""],
 };
+// The structures the kernel's prototypes name a program's context by, and the context's C# type.
+var contextParameters = new Dictionary<string, string>
+{
+    ["sk_msg_buff"] = "SkMsgContext", ["bpf_sock_ops"] = "SockOpsContext", ["bpf_sock_addr"] = "SockAddrContext", ["bpf_sysctl"] = "SysctlContext",
+};
 var returns = new Dictionary<string, string> { ["task_pt_regs"] = "struct pt_regs *" };
 
 // The C# names of the kernel's structures, from the marker types of Nbpf.Kernel.Types.
@@ -398,8 +398,11 @@ stubs.AppendLine("{");
 typed.AppendLine("public static partial class Vmlinux");
 typed.AppendLine("{");
 
+// The flags of this one have no comment in the header that ties them to it.
+flagTypeOf[("sock_ops_cb_flags_set", "argval")] = "SockOpsCbFlags";
+
 var stubCount = 0;
-var accounted = new HashSet<string>(byHand.Keys.Concat(waiting.Values.SelectMany(w => w)));
+var accounted = new HashSet<string>(byHand.Keys);
 foreach (var unknown in accounted.Concat(roles.Keys).Concat(returns.Keys).Where(n => !helpers.Values.Any(h => h.Name == n)))
     return Fail($"'{unknown}' is listed in the generator and is no helper");
 
@@ -431,6 +434,7 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
         {
             role = !pointer ? (i > 0 && registers[^1] == "buffer" ? "size" : "scalar")
                 : type == "void" && cName == "ctx" ? "ctx"
+                : structure is not null && contextParameters.ContainsKey(structure) ? "context"
                 : structure is "__sk_buff" or "sk_buff" ? "skb"
                 : structure is "xdp_md" or "xdp_buff" ? "xdp"
                 : structure == "pt_regs" ? "kprobe"
@@ -464,6 +468,10 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
             case "ctx":
                 generics.Add(("TContext", "allows ref struct"));
                 declarations.Add($"TContext {name}");
+                registers.Add(index.ToString());
+                break;
+            case "context":
+                declarations.Add($"{contextParameters[structure!]} {name}");
                 registers.Add(index.ToString());
                 break;
             case "skb" or "xdp" or "kprobe":
