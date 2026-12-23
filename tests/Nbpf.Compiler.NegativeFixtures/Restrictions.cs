@@ -181,6 +181,35 @@ public static unsafe partial class Restrictions
         return XdpAction.Pass;
     }
 
+    // ------------------------------------------------------------ NBPF2005 calls to a program
+
+    // The programs called are declared later: unrefused, they would be compiled as callees and lose their sections.
+    static XdpAction AsksAProgram(XdpContext ctx) => CleanProgram(ctx); // error NBPF2005
+
+    [Xdp]
+    public static XdpAction CallsThroughAHelper(XdpContext ctx) => AsksAProgram(ctx);
+
+    [Xdp]
+    public static XdpAction CallsAProgram(XdpContext ctx)
+    {
+        return CleanProgram(ctx); // error NBPF2005
+    }
+
+    [Xdp]
+    public static XdpAction LoopsOverAProgram(XdpContext ctx)
+    {
+        int state = 0;
+        Bpf.Loop(4, LoopBody, ref state); // error NBPF2005
+        return XdpAction.Pass;
+    }
+
+    // Only a method with the wrong signature for a program can be a callback at all, so it has its own error too.
+    [Xdp]
+    public static long LoopBody(uint index, ref int state)
+    {
+        return 0; // error NBPF2007
+    }
+
     // ------------------------------------------------------------ NBPF2010 static state
 
     [Xdp]

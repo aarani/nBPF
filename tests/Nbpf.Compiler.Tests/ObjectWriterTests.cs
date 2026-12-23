@@ -51,6 +51,16 @@ public class ObjectWriterTests
     }
 
     [Fact]
+    public void Programs_that_share_a_static_method_each_keep_their_place_in_the_program_section()
+    {
+        var elf = ElfReader.Read(WriteObject("TailCalls"));
+        var sections = elf.Symbols.Where(s => s.Type == ElfSymbolType.Func).ToDictionary(s => s.Name, s => (int)s.SectionIndex);
+
+        int xdp = elf.FindSection("xdp")!.Index, text = elf.FindSection(".text")!.Index;
+        Assert.Equal((xdp, xdp, xdp, text), (sections["Entry"], sections["Second"], sections["Third"], sections["TailCalls_Count"]));
+    }
+
+    [Fact]
     public void The_sections_have_the_types_flags_and_alignments_clang_gives_theirs()
     {
         var ours = ElfReader.Read(XdpDropObject.Value);
