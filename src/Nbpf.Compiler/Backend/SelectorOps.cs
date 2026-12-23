@@ -385,17 +385,34 @@ internal sealed partial class Selector
         }
     }
 
-    /// <summary>An address a load or store can use: the offset must fit 16 bits, or the base absorbs it.</summary>
-    private (int Base, int Off) Address(IrInst pointer, long extra)
+    /// <summary>
+    /// An address a load or store of <paramref name="size"/> bytes can use: the offset must fit 16 bits (of every piece, when it is split),
+    /// or the base absorbs it, all but the low three bits, which keep the alignment.
+    /// </summary>
+    private (int Base, int Off) Address(IrInst pointer, long extra, int size = 1)
     {
         var (baseReg, offset) = Fold(pointer, extra);
-        if (offset is >= short.MinValue and <= short.MaxValue)
+        var last = offset % size != 0 && StrictAlignment(pointer, baseReg) ? offset + size - 1 : offset;
+        if (offset >= short.MinValue && last <= short.MaxValue)
             return (baseReg, (int)offset);
 
+        var rest = (int)(offset & 7);
         var wide = _m.NewVirtual();
         Mov(wide, baseReg, false);
-        MovImmAdd(wide, offset);
-        return (wide, 0);
+        MovImmAdd(wide, offset - rest);
+        return (wide, rest);
+    }
+
+    /// <summary>In a chunked copy, moves the base up to the chunk at <c>off + at</c> once its offset no longer fits 16 bits.</summary>
+    private void Reach(ref int baseReg, ref int off, int at)
+    {
+        if (off + at <= short.MaxValue)
+            return;
+
+        var next = _m.NewVirtual();
+        Mov(next, baseReg, false);
+        AluImm(Isa.ADD, next, off + at, false);
+        (baseReg, off) = (next, -at);
     }
 
     private void MovImmAdd(int reg, long value)
@@ -464,7 +481,7 @@ internal sealed partial class Selector
         }
         else
         {
-            var (baseReg, off) = Address(pointer, inst.Imm);
+            var (baseReg, off) = Address(pointer, inst.Imm, size);
             LoadSized(dst, baseReg, off, size, StrictAlignment(pointer, baseReg));
         }
 
@@ -481,7 +498,7 @@ internal sealed partial class Selector
         var pointer = inst.Operands[0];
         var value = inst.Operands[1];
         var size = SizeOf(inst.MemType);
-        var (baseReg, off) = Address(pointer, inst.Imm);
+        var (baseReg, off) = Address(pointer, inst.Imm, size);
         var strict = StrictAlignment(pointer, baseReg);
         if (TryImm(value, out var imm) && (!strict || off % size == 0))
             Emit(Isa.StoreImm(size), baseReg, off: off, imm: imm);
@@ -496,6 +513,7 @@ internal sealed partial class Selector
         for (var at = 0; remaining > 0;)
         {
             var chunk = remaining >= 8 ? 8 : remaining >= 4 ? 4 : remaining >= 2 ? 2 : 1;
+            Reach(ref baseReg, ref off, at);
             Emit(Isa.StoreImm(chunk), baseReg, off: off + at, imm: 0);
             at += chunk;
             remaining -= chunk;
@@ -607,12 +625,15 @@ internal sealed partial class Selector
     private void CopyFromPacket(int source, IrInst destination, int size)
     {
         var (baseReg, off) = Address(destination, 0);
+        var sourceOff = 0;
         for (var at = 0; at < size;)
         {
             var left = size - at;
             var chunk = left >= 8 ? 8 : left >= 4 ? 4 : left >= 2 ? 2 : 1;
             var temp = _m.NewVirtual();
-            Emit(Isa.Load(chunk), temp, source, at);
+            Reach(ref source, ref sourceOff, at);
+            Reach(ref baseReg, ref off, at);
+            Emit(Isa.Load(chunk), temp, source, sourceOff + at);
             Emit(Isa.Store(chunk), baseReg, temp, off + at);
             at += chunk;
         }

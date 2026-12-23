@@ -47,6 +47,12 @@ internal static class Emitter
                         return null;
                     }
                 }
+                else if (offset < short.MinValue)
+                {
+                    // Selection rebases every other address, so only a spill slot is this far below its base.
+                    diagnostics.Error(DiagnosticCodes.StackLimit, $"'{m.Source.Name}' needs more than 32 KiB of stack for register spills, over BPF's {BackendCompiler.StackLimit}-byte limit.", inst.Loc);
+                    return null;
+                }
 
                 if (inst.Opcode == Isa.LdImm64)
                 {
