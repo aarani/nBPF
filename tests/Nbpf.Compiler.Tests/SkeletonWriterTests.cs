@@ -392,7 +392,6 @@ public class SkeletonWriterTests
 
     [Fact]
     public void Names_are_made_valid_and_do_not_collide()
-
     {
         Assert.Equal("XdpBadUdp", Names.Pascal("xdp_bad_udp"));
         Assert.Equal("Drops", Names.Pascal("drops"));
