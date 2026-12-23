@@ -189,7 +189,8 @@ public readonly ref struct PerfEventContext
 /// <c>[BpfObject]</c> class; the host registers it by the class's name. Its members:
 /// <list type="bullet">
 /// <item>a static method with <see cref="StructOpsMemberAttribute"/> implements the function of that name, with the kernel's arguments and return type;</item>
-/// <item>a constant sets a data member of that name: <c>public const string Name = "my_cc";</c>.</item>
+/// <item>a constant sets a data member of that name: <c>public const string Name = "my_cc";</c>. It is an integer, a bool, an enum or a string for a character
+/// array; a member that is a struct or a union cannot be set, and stays zero.</item>
 /// </list>
 /// Names match the kernel's without their underscores and whatever their case: <c>CongAvoid</c> is <c>cong_avoid</c>.
 /// </summary>

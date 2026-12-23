@@ -1160,7 +1160,9 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
 - **perf_event** programs read `struct bpf_perf_event_data`, whose registers differ by architecture: a CO-RE "field exists" relocation chooses, as for kprobes.
 - **struct_ops** is a static class nested in the object, `[StructOps("<structure>")]`: methods marked `[StructOpsMember]` are the members of the same name
   (underscores and case aside), constants set data members, and the object writes the variable and its relocations as clang does, so libbpf reads them too. A
-  member's program is checked against the member's function type. A class, not an interface implementation: a structure's members are all optional, and there are
+  member's program is checked against the member's function type. **A data member is an integer, bool, enum or character array**, what a C# constant can say: a member
+  that is a struct or union, or any other array or a pointer, cannot be set (NBPF2006) and is left zero. In the pinned kernel the only structures nested in one a
+  program can implement are the `list` links of `tcp_congestion_ops` and `hid_bpf_ops`, which are the kernel's own. A class, not an interface implementation: a structure's members are all optional, and there are
   hundreds of structures to stay generic over.
 
 ## 8. Design rules to hold throughout
