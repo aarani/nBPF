@@ -1148,6 +1148,9 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   (`bpf_lsm_<hook>`), an iterator (`bpf_iter_<target>`, past its `meta`) or a struct_ops member are parameters, checked against the pinned BTF (NBPF2007), after an
   optional context for what has no parameter (`ctx.Arg(n)`, an iterator's `Seq` and `SessionId`). Each is the slot of the same number in the `u64` context; a raw
   tracepoint's pointers are probe read, the others' are loads.
+- **Writable raw tracepoints** are `[RawTracepoint("...", Writable = true)]` (section `raw_tp.w/`). The first argument, which the verifier types as
+  `PTR_TO_TP_BUFFER`, may be taken by `ref` (no larger than what it points to in the pinned kernel) and is then read and written in place, at constant offsets; it
+  is not given to helpers. The kernel attaches such a program only to a tracepoint declared writable.
 - **Values the verifier takes** are checked as for fentry: an iterator 0 or 1, an LSM hook an errno (a bool for the hooks in the kernel's `bool_lsm_hooks` set, which no header
   or BTF says, so `eng/gen-lsm-hooks.cs` reads it from the source of the pinned release), lsm_cgroup 0 or 1, and
   what the modules before an LSM program decided may be passed on.

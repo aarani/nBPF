@@ -44,6 +44,12 @@ public static partial class TracingMisuse
     [RawTracepoint("task_newtask")]
     public static void NoResult() { } // error NBPF2007
 
+    [RawTracepoint("bpf_test_finish", Writable = true)]
+    public static int WiderThanTheBuffer(ref long err) => 0; // error NBPF2007
+
+    [RawTracepoint("bpf_test_finish")]
+    public static int NotWritable(ref int err) => 0; // error NBPF2007
+
     [FmodRet("security_file_open")]
     public static int WrongReturnValue(KPtr<Vmlinux.File> file, long ret) => 0; // error NBPF2007
 

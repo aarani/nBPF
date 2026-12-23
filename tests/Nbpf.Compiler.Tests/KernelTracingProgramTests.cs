@@ -126,6 +126,26 @@ public class KernelTracingProgramTests
         Assert.Equal((seen[0u], seen[1u], seen[2u]), (seen[3u], seen[4u], seen[5u]));
     }
 
+    // ------------------------------------------------------------ raw_tp.w
+
+    [KernelFact(ProgType = BpfProgType.RawTracepointWritable)]
+    public void A_writable_raw_tracepoint_program_changes_the_buffer_the_tracepoint_hands_it()
+    {
+        using var obj = BpfObject.Load(ObjectOf("FailTestRuns"), ForWatchedThread());
+        var pass = new XdpProgram(obj.Programs["Pass"]);
+        var packet = new byte[64];
+        Exception? RunOnWatched() => OnWatchedThread(() => Record.Exception(() => pass.TestRun(packet)));
+
+        using (var attachment = new RawTracepointProgram(obj.Programs["Fail"]).Attach())
+        {
+            Assert.Equal("bpf_test_finish", attachment.Name);
+            Assert.Equal(28, Assert.IsType<BpfException>(RunOnWatched()).Errno); // ENOSPC, which the program wrote
+            Assert.Equal((uint)Nbpf.Kernel.XdpAction.Pass, pass.TestRun(packet)); // any other thread's run
+        }
+
+        Eventually(() => RunOnWatched() is null, "the program still changes the errno after detaching");
+    }
+
     // ------------------------------------------------------------ fmod_ret
 
     [KernelFact(ProgType = BpfProgType.Tracing)]

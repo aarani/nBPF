@@ -35,6 +35,7 @@ public class ProgramTypeTests
     [InlineData("RefuseOpenByReturn", "fmod_ret/security_file_open")]
     [InlineData("RefuseOpenByHook", "lsm.s/file_open,lsm/file_open,lsm/task_free")]
     [InlineData("RefuseBind", "lsm_cgroup/socket_bind")]
+    [InlineData("FailTestRuns", "raw_tp.w/bpf_test_finish,xdp")]
     [InlineData("TaskIterator", "iter/task")]
     [InlineData("MapIterators", "iter/bpf_map_elem,iter/bpf_map")]
     [InlineData("Syscalls", "syscall")]

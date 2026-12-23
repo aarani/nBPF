@@ -73,6 +73,8 @@ public static class KindAnalysis
                 return PtrKind.MapValueOrNull;
             case Op.Load when inst.Aux is IteratorBuffer: // there is no key or value in the last call
                 return PtrKind.MapValueOrNull;
+            case Op.Load when inst.Aux is TracepointBuffer: // never null, and written as what a program owns is
+                return PtrKind.MapValue;
             case Op.Load when inst.Aux is BtfPointerArgument:
                 return PtrKind.KernelBtf;
             case Op.KernelLoad:

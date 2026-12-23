@@ -19,6 +19,15 @@ internal sealed class IteratorBuffer
     internal static readonly IteratorBuffer Instance = new();
 }
 
+/// <summary>
+/// What a load of a writable raw tracepoint's first argument gives: the buffer the verifier types as <c>PTR_TO_TP_BUFFER</c>, which is read and written in place, at
+/// constant offsets.
+/// </summary>
+internal sealed class TracepointBuffer
+{
+    internal static readonly TracepointBuffer Instance = new();
+}
+
 /// <summary>A load of what the modules or programs before an LSM or fmod_ret program decided, which the program may return as it is.</summary>
 internal sealed class PreviousReturn
 {
@@ -60,6 +69,7 @@ internal sealed partial class FunctionBuilder
                     load.Aux = binding switch
                     {
                         { Buffer: true } => IteratorBuffer.Instance,
+                        { Writable: true } => TracepointBuffer.Instance,
                         { Pointer: true, Trusted: true } => BtfPointerArgument.Instance,
                         { Previous: true } => PreviousReturn.Instance,
                         _ => null,

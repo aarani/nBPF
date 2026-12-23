@@ -31,6 +31,9 @@ internal sealed record ParameterBinding(ParameterSource Source, int Index, int S
 
     /// <summary>What the programs or modules before this one decided: the last parameter of an fmod_ret or LSM program.</summary>
     public bool Previous { get; init; }
+
+    /// <summary>A writable raw tracepoint's buffer, taken by <c>ref</c>: what the tracepoint's first argument points to, read and written in place.</summary>
+    public bool Writable { get; init; }
 }
 
 /// <summary>
@@ -81,7 +84,7 @@ internal static class ProgramParameters
 
     /// <summary>True for a program whose parameters are those of a prototype of the kernel, read from its context at the start.</summary>
     internal static bool HasPrototype(ProgramKind kind) => kind is ProgramKind.Fentry or ProgramKind.Fexit or ProgramKind.Kprobe or ProgramKind.RawTracepoint
-        or ProgramKind.BtfTracepoint or ProgramKind.FmodRet or ProgramKind.Lsm or ProgramKind.LsmCgroup or ProgramKind.Iterator or ProgramKind.StructOps;
+        or ProgramKind.RawTracepointWritable or ProgramKind.BtfTracepoint or ProgramKind.FmodRet or ProgramKind.Lsm or ProgramKind.LsmCgroup or ProgramKind.Iterator or ProgramKind.StructOps;
 
     /// <summary>The most arguments of a USDT probe a program takes.</summary>
     internal const int UsdtArguments = 12;
@@ -111,7 +114,7 @@ internal static class ProgramParameters
         ProgramKind.Fentry => "FentryContext",
         ProgramKind.Fexit => "FexitContext",
         ProgramKind.Kprobe => StyleOf(program) == ProbeStyle.Usdt ? "UsdtContext" : "KprobeContext",
-        ProgramKind.RawTracepoint or ProgramKind.BtfTracepoint => "RawTracepointContext",
+        ProgramKind.RawTracepoint or ProgramKind.RawTracepointWritable or ProgramKind.BtfTracepoint => "RawTracepointContext",
         ProgramKind.FmodRet => "FmodRetContext",
         ProgramKind.Lsm or ProgramKind.LsmCgroup => "LsmContext",
         ProgramKind.Iterator => "IteratorContext",
@@ -122,7 +125,14 @@ internal static class ProgramParameters
     internal static string Attribute(ProgramInfo program)
     {
         if (program.Kind != ProgramKind.Kprobe)
-            return program.Kind == ProgramKind.StructOps ? "[StructOpsMember]" : $"[{program.Kind}]";
+        {
+            return program.Kind switch
+            {
+                ProgramKind.StructOps => "[StructOpsMember]",
+                ProgramKind.RawTracepointWritable => "[RawTracepoint]",
+                _ => $"[{program.Kind}]",
+            };
+        }
 
         var multi = program.Section.Split('/')[0].EndsWith(".multi", StringComparison.Ordinal) ? "Multi" : "";
         return StyleOf(program) switch
@@ -152,7 +162,7 @@ internal static class ProgramParameters
                     $"'{slot.Member}' of 'struct {slot.Structure}', {KernelPrototypes.Describe(slot.Prototype.ReturnType)} (*)({string.Join(", ", arguments.Select(a => KernelPrototypes.Describe(a.Type)))})")];
             }
 
-            case ProgramKind.RawTracepoint or ProgramKind.BtfTracepoint:
+            case ProgramKind.RawTracepoint or ProgramKind.RawTracepointWritable or ProgramKind.BtfTracepoint:
             {
                 if (KernelPrototypes.Tracepoint(name) is not { } proto)
                     return [];
@@ -196,7 +206,7 @@ internal static class ProgramParameters
             {
                 var what = program.Kind switch
                 {
-                    ProgramKind.RawTracepoint or ProgramKind.BtfTracepoint => $"the tracepoint '{function}'",
+                    ProgramKind.RawTracepoint or ProgramKind.RawTracepointWritable or ProgramKind.BtfTracepoint => $"the tracepoint '{function}'",
                     ProgramKind.Lsm or ProgramKind.LsmCgroup => $"the security hook '{function}'",
                     ProgramKind.Iterator => $"the iterator target '{function}'",
                     _ => $"'{function}'",
@@ -266,6 +276,23 @@ internal static class ProgramParameters
             var kernelType = isReturn ? prototype.Return : arguments[i].Type;
             var name = method.ParameterNames[first + i];
             var what = isReturn ? "the return value" : arguments[i].Name is { Length: > 0 } argumentName ? $"argument {i + 1} ('{argumentName}')" : $"argument {i + 1}";
+            if (program.Kind == ProgramKind.RawTracepointWritable && i == 0 && Referenced(method.Signature.Parameters[first]) is { } buffer
+                && KernelPrototypes.Strip(kernelType) is IBtfPtr writable)
+            {
+                // What may be written is what the tracepoint says it gives: no more than the pointer's target.
+                var room = KernelPrototypes.SizeOf(writable.Pointee);
+                if (TypeLayouts.Of(buffer, out var why)?.Size is not { } size || (room > 0 && size > room))
+                {
+                    problems.Add(new BindingProblem(
+                        $"parameter '{name}' of '{method.Name}' is 'ref {buffer}'{(why is null ? "" : $" ({why})")}, but {what} of {prototype.Text} is " +
+                        $"'{KernelPrototypes.Describe(kernelType)}': declare it as a ref to a number or a struct of at most {room} bytes."));
+                    return null;
+                }
+
+                result.Add(Buffer(slots[i]));
+                continue;
+            }
+
             var (binding, expected) = Match(method.Signature.Parameters[first + i], KernelPrototypes.Strip(kernelType), program,
                 method.ParameterAttributes(first + i).Any(a => a.TypeName == "Nbpf.Kernel.UncheckedAttribute"));
             if (binding is null)
@@ -279,7 +306,7 @@ internal static class ProgramParameters
                 return null;
             }
 
-            if (program.Kind == ProgramKind.RawTracepoint)
+            if (program.Kind is ProgramKind.RawTracepoint or ProgramKind.RawTracepointWritable)
                 binding = binding with { Trusted = false };
 
             if (program.Kind == ProgramKind.Kprobe)
@@ -329,6 +356,12 @@ internal static class ProgramParameters
         for (var i = 0; i < declared; i++)
         {
             var type = method.Signature.Parameters[first + i];
+            if (program.Kind == ProgramKind.RawTracepointWritable && i == 0 && Referenced(type) is { } buffer && TypeLayouts.Of(buffer, out _) is not null)
+            {
+                result.Add(Buffer(0));
+                continue;
+            }
+
             if (Declared(type) is not { } binding || (binding.Buffer && program.Kind != ProgramKind.Iterator))
             {
                 problems.Add(new BindingProblem(
@@ -343,7 +376,7 @@ internal static class ProgramParameters
                 return null;
             }
 
-            if (program.Kind == ProgramKind.RawTracepoint)
+            if (program.Kind is ProgramKind.RawTracepoint or ProgramKind.RawTracepointWritable)
                 binding = binding with { Trusted = false };
             result.Add(binding with { Source = returnProbe ? ParameterSource.ReturnRegister : ParameterSource.Argument, Index = i + HiddenSlots(program.Kind) });
         }
@@ -381,6 +414,11 @@ internal static class ProgramParameters
     }
 
     private static string Article(string attribute) => attribute is "[Fentry]" or "[Fexit]" ? $"an {attribute}" : $"a {attribute}";
+
+    /// <summary>What a <c>ref</c> parameter refers to, or null for a parameter passed by value or as <c>in</c> or <c>out</c>.</summary>
+    private static TypeSig? Referenced(TypeSig type) => type is ByRefSig reference ? reference.Element : null;
+
+    private static ParameterBinding Buffer(int slot) => new(ParameterSource.Argument, slot, 8, false, true) { Writable = true };
 
     /// <summary>What a C# parameter type reads, on its own: null for a type a kernel argument cannot be.</summary>
     private static ParameterBinding? Declared(TypeSig type)

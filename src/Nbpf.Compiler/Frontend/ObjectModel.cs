@@ -31,6 +31,7 @@ public enum ProgramKind
     LircMode2,
     Netfilter,
     RawTracepoint,
+    RawTracepointWritable,
     BtfTracepoint,
     FmodRet,
     Lsm,

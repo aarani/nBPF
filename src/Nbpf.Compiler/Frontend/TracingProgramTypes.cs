@@ -14,8 +14,10 @@ internal static class TracingProgramTypes
     {
         string Text() => attribute.FixedArguments[0].Value as string ?? "";
         string Sleeps() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "Sleepable").Value is true ? ".s" : "";
+        bool Writable() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "Writable").Value is true;
         return attribute.TypeName switch
         {
+            "Nbpf.Kernel.RawTracepointAttribute" when Writable() => (ProgramKind.RawTracepointWritable, $"raw_tp.w/{Text()}"),
             "Nbpf.Kernel.RawTracepointAttribute" => (ProgramKind.RawTracepoint, $"raw_tp/{Text()}"),
             "Nbpf.Kernel.BtfTracepointAttribute" => (ProgramKind.BtfTracepoint, $"tp_btf/{Text()}"),
             "Nbpf.Kernel.FmodRetAttribute" => (ProgramKind.FmodRet, $"fmod_ret{Sleeps()}/{Text()}"),

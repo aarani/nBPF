@@ -8,12 +8,22 @@ namespace Nbpf.Kernel;
 /// is made of them. Signature: <c>int Name(...)</c>, whose parameters are an optional <see cref="RawTracepointContext"/> and then the tracepoint's arguments in
 /// order, or the first of them: <c>static int OnSwitch(bool preempt, KPtr&lt;Vmlinux.TaskStruct&gt; prev, KPtr&lt;Vmlinux.TaskStruct&gt; next)</c>. A pointer's
 /// fields are read with probe reads: the verifier does not know what a raw tracepoint's arguments are.
+/// <para>
+/// With <see cref="Writable"/> (section <c>raw_tp.w/name</c>, Linux 5.2) it may also change the buffer a tracepoint declared writable hands it, its first
+/// argument, which the parameter takes by <c>ref</c>: <c>static int OnFinish(ref int err)</c>. The buffer is read and written in place, at constant offsets.
+/// </para>
 /// </summary>
 /// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_RAW_TRACEPOINT/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class RawTracepointAttribute(string name) : Attribute
 {
     public string Name { get; } = name;
+
+    /// <summary>
+    /// The program may write to the tracepoint's buffer (<c>BPF_PROG_TYPE_RAW_TRACEPOINT_WRITABLE</c>). The kernel attaches it only to a tracepoint declared
+    /// writable, <c>bpf_test_finish</c> and <c>nbd_send_request</c> among them, and only if it stays within the size that tracepoint declares.
+    /// </summary>
+    public bool Writable { get; init; }
 }
 
 /// <summary>

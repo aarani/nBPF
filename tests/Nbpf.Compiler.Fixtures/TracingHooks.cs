@@ -129,6 +129,30 @@ public static partial class RefuseOpenByHook
     public static int Freed(KPtr<Vmlinux.TaskStruct> task) => 0;
 }
 
+/// <summary>
+/// Makes a test run of a program fail with <c>ENOSPC</c>, for the test's thread: a writable raw tracepoint on <c>bpf_test_finish</c>, whose buffer is the errno the
+/// run returns.
+/// </summary>
+[BpfObject(License = "GPL")]
+public static partial class FailTestRuns
+{
+    static readonly ulong ExpectedLow = 0;
+    static readonly ulong ExpectedHigh = 0;
+
+    [RawTracepoint("bpf_test_finish", Writable = true)]
+    public static int Fail(ref int err)
+    {
+        CommBytes comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        if (comm.Low == ExpectedLow && comm.High == ExpectedHigh && err == 0)
+            err = -28;
+        return 0;
+    }
+
+    [Xdp]
+    public static XdpAction Pass(XdpContext ctx) => XdpAction.Pass;
+}
+
 /// <summary>Refuses every <c>bind</c> of the cgroup it is attached to, with <c>EACCES</c>.</summary>
 [BpfObject(License = "GPL")]
 public static partial class RefuseBind
