@@ -15,6 +15,9 @@ internal enum ParameterSource
 
     /// <summary>The register a kretprobe finds the return value in.</summary>
     ReturnRegister,
+
+    /// <summary>An argument of a USDT probe, which is where the probe's note says.</summary>
+    UsdtArgument,
 }
 
 /// <summary>
@@ -34,6 +37,22 @@ internal sealed record ProgramBindings(IReadOnlyList<ParameterBinding> Parameter
 /// <summary>A problem with a parameter list; a warning is what the compiler could not check.</summary>
 internal sealed record BindingProblem(string Message, bool Warning = false);
 
+/// <summary>What a program of <see cref="ProgramKind.Kprobe"/> is on, which its section says.</summary>
+internal enum ProbeStyle
+{
+    /// <summary>One kernel function (<c>kprobe/f</c>), whose prototype the parameters are checked against.</summary>
+    Kernel,
+
+    /// <summary>Kernel functions, given by name, pattern or at attach (<c>kprobe.multi</c>).</summary>
+    KernelMulti,
+
+    /// <summary>Functions of a user-space binary (<c>uprobe</c>, <c>uprobe.multi</c>): nothing to check the parameters against.</summary>
+    User,
+
+    /// <summary>A USDT probe (<c>usdt</c>).</summary>
+    Usdt,
+}
+
 internal static class ProgramParameters
 {
     /// <summary>The registers x86_64 passes arguments in, which is what a kprobe's arguments can be read from on every architecture.</summary>
@@ -43,23 +62,49 @@ internal static class ProgramParameters
 
     internal static bool IsOnKernelFunction(ProgramKind kind) => kind is ProgramKind.Fentry or ProgramKind.Fexit or ProgramKind.Kprobe;
 
-    internal static string Function(ProgramInfo program) => program.Section[(program.Section.IndexOf('/', StringComparison.Ordinal) + 1)..];
+    /// <summary>The most arguments of a USDT probe a program takes.</summary>
+    internal const int UsdtArguments = 12;
 
-    internal static bool IsReturnProbe(ProgramInfo program) => program.Section.StartsWith("kretprobe/", StringComparison.Ordinal);
+    internal static ProbeStyle StyleOf(ProgramInfo program)
+    {
+        var kind = program.Section.Split('/')[0];
+        return kind switch
+        {
+            "kprobe.multi" or "kretprobe.multi" => ProbeStyle.KernelMulti,
+            "uprobe" or "uretprobe" or "uprobe.multi" or "uretprobe.multi" => ProbeStyle.User,
+            "usdt" => ProbeStyle.Usdt,
+            _ => ProbeStyle.Kernel,
+        };
+    }
 
-    internal static string ContextName(ProgramKind kind) => kind switch
+    /// <summary>What the section names after its kind: the kernel function, or nothing.</summary>
+    internal static string Function(ProgramInfo program) =>
+        program.Section.IndexOf('/', StringComparison.Ordinal) is var at and >= 0 ? program.Section[(at + 1)..] : "";
+
+    internal static bool IsReturnProbe(ProgramInfo program) =>
+        program.Section.StartsWith("kretprobe", StringComparison.Ordinal) || program.Section.StartsWith("uretprobe", StringComparison.Ordinal);
+
+    internal static string ContextName(ProgramInfo program) => program.Kind switch
     {
         ProgramKind.Fentry => "FentryContext",
         ProgramKind.Fexit => "FexitContext",
-        _ => "KprobeContext",
+        _ => StyleOf(program) == ProbeStyle.Usdt ? "UsdtContext" : "KprobeContext",
     };
 
-    private static string Attribute(ProgramInfo program) => program.Kind switch
+    /// <summary>The C# attribute that declares the program, as a message names it.</summary>
+    internal static string Attribute(ProgramInfo program)
     {
-        ProgramKind.Fentry => "[Fentry]",
-        ProgramKind.Fexit => "[Fexit]",
-        _ => IsReturnProbe(program) ? "[Kretprobe]" : "[Kprobe]",
-    };
+        if (program.Kind != ProgramKind.Kprobe)
+            return program.Kind == ProgramKind.Fentry ? "[Fentry]" : "[Fexit]";
+
+        var multi = program.Section.Split('/')[0].EndsWith(".multi", StringComparison.Ordinal) ? "Multi" : "";
+        return StyleOf(program) switch
+        {
+            ProbeStyle.Usdt => "[Usdt]",
+            ProbeStyle.User => IsReturnProbe(program) ? $"[Uretprobe{multi}]" : $"[Uprobe{multi}]",
+            _ => IsReturnProbe(program) ? $"[Kretprobe{multi}]" : $"[Kprobe{multi}]",
+        };
+    }
 
     /// <summary>Binds the parameters of <paramref name="method"/>. Null when they cannot be bound; <paramref name="problems"/> says why.</summary>
     internal static ProgramBindings? Bind(ClrMethod method, ProgramInfo program, out List<BindingProblem> problems)
@@ -67,8 +112,15 @@ internal static class ProgramParameters
         problems = [];
         var function = Function(program);
         var parameters = method.Signature.Parameters;
-        var first = parameters.Length > 0 && parameters[0] is NamedSig { FullName: var context } && context == $"Nbpf.Kernel.{ContextName(program.Kind)}" ? 1 : 0;
+        var first = parameters.Length > 0 && parameters[0] is NamedSig { FullName: var context } && context == $"Nbpf.Kernel.{ContextName(program)}" ? 1 : 0;
         var declared = parameters.Length - first;
+
+        // Nothing says what a user-space function or a probe takes, nor which function a pattern will match: the parameters are read as declared.
+        var style = StyleOf(program);
+        if (style == ProbeStyle.Usdt)
+            return Probe(method, program, first, problems);
+        if (style == ProbeStyle.User || (style == ProbeStyle.KernelMulti && (function.Length == 0 || function.AsSpan().ContainsAny('*', '?'))))
+            return Unchecked(method, program, first, problems);
 
         var candidates = function.Contains('+', StringComparison.Ordinal) ? [] : KernelPrototypes.Find(function);
         if (candidates.Count == 0)
@@ -182,13 +234,13 @@ internal static class ProgramParameters
         var declared = method.Signature.Parameters.Length - first;
         if (returnProbe && declared > 1)
         {
-            problems.Add(new BindingProblem($"'{method.Name}' declares {declared} parameters: a kretprobe has only the return value, the arguments are gone."));
+            problems.Add(new BindingProblem($"'{method.Name}' declares {declared} parameters: {Article(Attribute(program))} program has only the return value, the arguments are gone."));
             return null;
         }
 
         if (program.Kind == ProgramKind.Kprobe && !returnProbe && declared > ProbeRegisters)
         {
-            problems.Add(new BindingProblem($"'{method.Name}' declares {declared} arguments: a [Kprobe] reads them from registers, at most {ProbeRegisters}."));
+            problems.Add(new BindingProblem($"'{method.Name}' declares {declared} arguments: {Article(Attribute(program))} program reads them from registers, at most {ProbeRegisters}."));
             return null;
         }
 
@@ -201,7 +253,14 @@ internal static class ProgramParameters
             if (Declared(type) is not { } binding)
             {
                 problems.Add(new BindingProblem(
-                    $"parameter '{method.ParameterNames[first + i]}' of '{method.Name}' is '{type}': {Attribute(program)} parameters are integers, bools, enums or KPtr<T>, after an optional {ContextName(program.Kind)}."));
+                    $"parameter '{method.ParameterNames[first + i]}' of '{method.Name}' is '{type}': {Attribute(program)} parameters are integers, bools, enums or KPtr<T>, after an optional {ContextName(program)}."));
+                return null;
+            }
+
+            if (binding.Pointer && StyleOf(program) == ProbeStyle.User)
+            {
+                problems.Add(new BindingProblem(
+                    $"parameter '{method.ParameterNames[first + i]}' of '{method.Name}' is '{type}': a pointer of a user-space function is not a kernel pointer. Declare it as a ulong and read it with Bpf.ProbeReadUser."));
                 return null;
             }
 
@@ -210,6 +269,37 @@ internal static class ProgramParameters
 
         return new ProgramBindings(result, null);
     }
+
+    /// <summary>The bindings of a USDT program: each parameter is the probe's argument at its position.</summary>
+    private static ProgramBindings? Probe(ClrMethod method, ProgramInfo program, int first, List<BindingProblem> problems)
+    {
+        var declared = method.Signature.Parameters.Length - first;
+        if (declared > UsdtArguments)
+        {
+            problems.Add(new BindingProblem($"'{method.Name}' declares {declared} arguments: a USDT probe has at most {UsdtArguments}."));
+            return null;
+        }
+
+        var result = new List<ParameterBinding>();
+        if (first == 1)
+            result.Add(new ParameterBinding(ParameterSource.Context, 0, 8, false, false));
+        for (var i = 0; i < declared; i++)
+        {
+            var type = method.Signature.Parameters[first + i];
+            if (Declared(type) is not { Pointer: false } binding)
+            {
+                problems.Add(new BindingProblem(
+                    $"parameter '{method.ParameterNames[first + i]}' of '{method.Name}' is '{type}': {Attribute(program)} parameters are integers, bools or enums, after an optional {ContextName(program)}; an argument that is an address is a ulong."));
+                return null;
+            }
+
+            result.Add(binding with { Source = ParameterSource.UsdtArgument, Index = i });
+        }
+
+        return new ProgramBindings(result, null);
+    }
+
+    private static string Article(string attribute) => attribute is "[Fentry]" or "[Fexit]" ? $"an {attribute}" : $"a {attribute}";
 
     /// <summary>What a C# parameter type reads, on its own: null for a type a kernel argument cannot be.</summary>
     private static ParameterBinding? Declared(TypeSig type)

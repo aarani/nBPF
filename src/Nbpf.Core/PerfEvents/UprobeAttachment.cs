@@ -66,7 +66,7 @@ public sealed class UprobeAttachment : BpfAttachment
     /// </summary>
     internal static UprobeAttachment Attach(
         BpfProgram program, string binaryPath, string? function, ulong offset, bool isReturnProbe,
-        int? processId, PerfEventAttachMechanism mechanism)
+        int? processId, PerfEventAttachMechanism mechanism, ulong? cookie = null, ulong refCounterOffset = 0)
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentException.ThrowIfNullOrEmpty(binaryPath);
@@ -87,6 +87,13 @@ public sealed class UprobeAttachment : BpfAttachment
 
         var (pmuType, retprobeBit) = PerfEvent.ProbePmu("uprobe");
         ulong config = isReturnProbe ? 1UL << retprobeBit : 0;
+        if (refCounterOffset != 0)
+        {
+            // A USDT semaphore: the kernel counts the probes on in it, at this offset of the file (4.20+).
+            if (!File.Exists("/sys/bus/event_source/devices/uprobe/format/ref_ctr_offset"))
+                throw new BpfFeatureUnsupportedException("uprobes with a reference counter (a USDT semaphore)", "4.20", ENOENT);
+            config |= refCounterOffset << 32; // PERF_UPROBE_REF_CTR_OFFSET_SHIFT
+        }
         string target = (isReturnProbe ? "uretprobe " : "uprobe ") +
             (function is null ? $"{path}:0x{fileOffset:x}" : offset == 0 ? $"{path}:{function}" : $"{path}:{function}+0x{offset:x}");
 
@@ -103,7 +110,7 @@ public sealed class UprobeAttachment : BpfAttachment
 
         try
         {
-            var (used, link) = PerfEventAttach.Attach(program, perfEvent, mechanism, target);
+            var (used, link) = PerfEventAttach.Attach(program, perfEvent, mechanism, target, cookie);
             return new UprobeAttachment(path, function, fileOffset, isReturnProbe, processId, used, perfEvent, link);
         }
         catch

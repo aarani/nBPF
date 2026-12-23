@@ -50,6 +50,8 @@ public class CgroupHookTests
     [InlineData("cgroup/sendmsg6", CgroupAttachType.Udp6Sendmsg)]
     [InlineData("cgroup/recvmsg4", CgroupAttachType.Udp4Recvmsg)]
     [InlineData("cgroup/recvmsg6", CgroupAttachType.Udp6Recvmsg)]
+    [InlineData("cgroup/getsockopt", CgroupAttachType.Getsockopt)]
+    [InlineData("cgroup/setsockopt", CgroupAttachType.Setsockopt)]
     public void Section_name_gives_the_hook(string section, CgroupAttachType expected)
     {
         Assert.Equal(expected, CgroupAttachment.ParseSection(section));

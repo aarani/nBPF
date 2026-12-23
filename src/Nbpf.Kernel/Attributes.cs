@@ -39,7 +39,15 @@ public sealed class MaxEntriesAttribute(int maxEntries) : Attribute
 /// <summary>An XDP program (section <c>xdp</c>). Signature: <c>XdpAction Name(XdpContext ctx)</c>.</summary>
 /// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_XDP/"/>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
-public sealed class XdpAttribute : Attribute;
+public sealed class XdpAttribute : Attribute
+{
+    /// <summary>
+    /// The program handles packets that are not in one piece (section <c>xdp.frags</c>, Linux 5.18), so it may be attached to an interface with jumbo
+    /// frames or large receive offload. The packet the program reads directly is then only the first part: <c>Bpf.XdpGetBuffLen</c> is the whole length,
+    /// and <c>Bpf.XdpLoadBytes</c> and <c>Bpf.XdpStoreBytes</c> reach the rest.
+    /// </summary>
+    public bool Frags { get; init; }
+}
 
 /// <summary>
 /// A traffic control classifier program (section <c>tc</c>, <c>BPF_PROG_TYPE_SCHED_CLS</c>), attached to the ingress or egress of an interface.
@@ -101,6 +109,121 @@ public sealed class KprobeAttribute(string function) : Attribute
 public sealed class KretprobeAttribute(string function) : Attribute
 {
     public string Function { get; } = function;
+}
+
+/// <summary>
+/// A kprobe program for many functions, attached with one <c>kprobe_multi</c> link (section <c>kprobe.multi/pattern</c>, Linux 5.18; on older kernels
+/// the loader attaches one kprobe for each function). <paramref name="pattern"/> is a function's name or a pattern with <c>*</c> and <c>?</c>; without
+/// one, the functions are given when the program is attached. Signature: as for <see cref="KprobeAttribute"/>; with a pattern or no name, the
+/// parameters are read as declared, without a prototype to check them against.
+/// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class KprobeMultiAttribute(string pattern = "") : Attribute
+{
+    public string Pattern { get; } = pattern;
+}
+
+/// <summary>
+/// The <see cref="KprobeMultiAttribute"/> of function returns (section <c>kretprobe.multi/pattern</c>): the parameters are an optional
+/// <see cref="KprobeContext"/> and then, optionally, the return value.
+/// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class KretprobeMultiAttribute(string pattern = "") : Attribute
+{
+    public string Pattern { get; } = pattern;
+}
+
+/// <summary>
+/// A uprobe program (section <c>uprobe/path:function</c>): it runs when a function of an executable or a library is entered. The path and the function
+/// may be left to the attach; the function may carry an offset (<c>function+4</c>). Signature: <c>int Name(...)</c>, whose parameters are an optional
+/// <see cref="KprobeContext"/> and then at most six arguments, read from the registers they are passed in: integers, bools and enums. A pointer is a
+/// <c>ulong</c>, read with <c>Bpf.ProbeReadUser</c>.
+/// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class UprobeAttribute : Attribute
+{
+    public UprobeAttribute()
+    {
+    }
+
+    public UprobeAttribute(string path, string function) => (Path, Function) = (path, function);
+
+    public string? Path { get; }
+    public string? Function { get; }
+}
+
+/// <summary>
+/// The <see cref="UprobeAttribute"/> of function returns (section <c>uretprobe/path:function</c>): the parameters are an optional
+/// <see cref="KprobeContext"/> and then, optionally, the return value.
+/// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class UretprobeAttribute : Attribute
+{
+    public UretprobeAttribute()
+    {
+    }
+
+    public UretprobeAttribute(string path, string function) => (Path, Function) = (path, function);
+
+    public string? Path { get; }
+    public string? Function { get; }
+}
+
+/// <summary>
+/// A uprobe program for many functions of one binary, attached with one <c>uprobe_multi</c> link (section <c>uprobe.multi/path:pattern</c>, Linux 6.6;
+/// on older kernels the loader attaches one uprobe for each function). Signature: as for <see cref="UprobeAttribute"/>.
+/// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class UprobeMultiAttribute : Attribute
+{
+    public UprobeMultiAttribute()
+    {
+    }
+
+    public UprobeMultiAttribute(string path, string pattern) => (Path, Pattern) = (path, pattern);
+
+    public string? Path { get; }
+    public string? Pattern { get; }
+}
+
+/// <summary>The <see cref="UprobeMultiAttribute"/> of function returns (section <c>uretprobe.multi/path:pattern</c>).</summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class UretprobeMultiAttribute : Attribute
+{
+    public UretprobeMultiAttribute()
+    {
+    }
+
+    public UretprobeMultiAttribute(string path, string pattern) => (Path, Pattern) = (path, pattern);
+
+    public string? Path { get; }
+    public string? Pattern { get; }
+}
+
+/// <summary>
+/// A program on a USDT probe, a marker compiled into an executable or a library (section <c>usdt/path:provider:name</c>); the three may be left to
+/// the attach. Signature: <c>int Name(...)</c>, whose parameters are an optional <see cref="UsdtContext"/> and then the probe's first arguments, at
+/// most twelve, as integers, bools and enums; an argument the probe lacks, or that cannot be read, is 0.
+/// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/concepts/usdt/"/>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class UsdtAttribute : Attribute
+{
+    public UsdtAttribute()
+    {
+    }
+
+    public UsdtAttribute(string path, string provider, string name) => (Path, Provider, Name) = (path, provider, name);
+
+    public string? Path { get; }
+    public string? Provider { get; }
+    public string? Name { get; }
 }
 
 /// <summary>

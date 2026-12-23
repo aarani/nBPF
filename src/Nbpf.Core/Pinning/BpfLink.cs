@@ -83,5 +83,11 @@ public sealed class BpfLink : IDisposable
         };
     }
 
+    /// <summary>
+    /// Makes the link run <paramref name="program"/> instead (BPF_LINK_UPDATE, Linux 5.7), in one step, for every holder of the link. With
+    /// <paramref name="expected"/>, only if that is what it runs now (BPF_F_REPLACE).
+    /// </summary>
+    public void Update(BpfProgram program, BpfProgram? expected = null) => LinkUpdate.Apply(Handle, program, expected);
+
     public void Dispose() => Handle.Dispose();
 }

@@ -16,6 +16,14 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o           tc programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o      fentry/fexit programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o      uprobe programs for the attach tests
+#   tests/Nbpf.Elf.Tests/Fixtures/multi-probe.bpf.o       kprobe.multi and uprobe.multi programs
+#   tests/Nbpf.Elf.Tests/Fixtures/multi-cookie.bpf.o      the same with attach cookies
+#   tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.o              USDT programs, against libbpf's usdt.bpf.h
+#   tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so          the user-space library with USDT probes they attach to
+#   tests/Nbpf.Elf.Tests/Fixtures/xdp-frags.bpf.o         a multi-buffer XDP program
+#   tests/Nbpf.Elf.Tests/Fixtures/cgroup-newer.bpf.o      cgroup programs of the hooks newer than 5.4
+#   tests/Nbpf.Elf.Tests/Fixtures/cgroup-sockopt.bpf.o    cgroup_sockopt programs
+#   tests/Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o       cgroup programs of the unix socket hooks
 #   tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o           a map pinned by name, for the pinning tests
 #   tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o            __kconfig, __ksym and kfunc externs
 #   tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o     subprograms and globals, for the BTF tests
@@ -118,6 +126,26 @@ compile "$uprobe_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" -
 pin_src="$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.c"
 compile "$pin_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
 
+# The multi-probe and multi-buffer XDP fixtures, likewise.
+for name in multi-probe multi-cookie xdp-frags; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2
+done
+
+# The cgroup hooks newer than 5.4 and sockopt, and the unix socket ones (6.7) apart: a kernel without a hook does not load its program.
+for name in cgroup-newer cgroup-sockopt cgroup-unix; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2
+done
+
+# The USDT fixtures: a BPF object built against libbpf's usdt.bpf.h (needs libbpf-dev), and the user-space library it probes (x86_64 only, so
+# it is rebuilt only on such a machine).
+compile "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.o" -mcpu=v2 -D__TARGET_ARCH_x86 \
+    -I/usr/include/x86_64-linux-gnu -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+if [ "$(uname -m)" = x86_64 ]; then
+    "$clang" -O2 -fPIC -shared -nostdlib -fvisibility=hidden -Wl,--build-id=none \
+        -o "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so" "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.c"
+    "$objcopy" --strip-debug "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so"
+fi
+
 # The BTF fixture: nested static calls, a global function, several globals, -mcpu=v2 so that it loads on 5.4.
 calls_src="$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.c"
 # Its line info names the source relative to the checkout, so the object is the same wherever it is built.
@@ -150,6 +178,14 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/multi-probe.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/multi-cookie.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/xdp-frags.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-newer.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-sockopt.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o" \

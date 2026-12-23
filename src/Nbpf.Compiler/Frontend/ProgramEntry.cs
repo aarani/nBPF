@@ -38,6 +38,9 @@ internal sealed partial class FunctionBuilder
                 case ParameterSource.Context:
                     result.Add(context);
                     break;
+                case ParameterSource.UsdtArgument:
+                    result.Add(Narrow(ValueOf(InlineUsdt(frame, "ArgValue", context, Const(IrShape.I32, binding.Index))), binding));
+                    break;
                 case ParameterSource.Argument when program.Kind is ProgramKind.Fentry or ProgramKind.Fexit:
                 {
                     // Each slot is 8 bytes and is read as 8: what is above a narrower argument is whatever the register held.

@@ -157,6 +157,30 @@ public sealed class TcAttachment : BpfAttachment
             "'tcx/ingress' or 'tcx/egress'. Pass the attach type to AttachTc instead."),
     };
 
+    /// <summary>Replaces the program with <paramref name="program"/> in one step: in the TCX link, or in the cls_bpf filter.</summary>
+    public override void Update(BpfProgram program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        if (program.Type != BpfProgType.SchedCls)
+            throw new ArgumentException(
+                $"Only tc (SchedCls) programs can be attached to an interface's tc hook; this one is {program.Type}.", nameof(program));
+        ObjectDisposedException.ThrowIf(_detached, this);
+        if (_link is not null)
+        {
+            base.Update(program);
+            return;
+        }
+
+        uint sequence = RtNetlink.NextSequence();
+        var (ack, _) = RtNetlink.Request(
+            TcNetlink.EncodeReplaceBpfFilter(sequence, InterfaceIndex, Parent(AttachType), _filter, program.Handle.Fd),
+            sequence, "RTM_NEWTFILTER");
+        if (ack.Errno == ENOENT)
+            throw new BpfException($"Replacing the tc program on {InterfaceName} failed: nBPF's filter is gone.", ack.Errno);
+        if (ack.Errno != 0)
+            throw AttachError("RTM_NEWTFILTER (cls_bpf)", ack.Errno, ack.Message, $"{InterfaceName} {AttachType.ToString().ToLowerInvariant()}");
+    }
+
     /// <summary>Detaches the program: closes the TCX link, or deletes nBPF's filter.
     /// A filter that is already gone (the interface disappeared, or someone deleted it)
     /// is not an error.</summary>

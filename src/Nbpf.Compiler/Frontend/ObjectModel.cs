@@ -189,7 +189,7 @@ public static class ObjectModelReader
         var initializers = ReadInitializers(type, diagnostics);
 
         // A const is a static field in IL with no storage, and the C# compiler has already put its value wherever it is used.
-        foreach (var field in type.Fields.Where(f => f.IsStatic && !f.IsLiteral))
+        foreach (var field in type.Fields.Where(f => f.IsStatic && !f.IsLiteral).Concat(RuntimeMaps(type)))
         {
             if (field.CustomAttributes.Any(a => a.TypeName == "Nbpf.Kernel.KsymAttribute"))
             {
@@ -304,16 +304,35 @@ public static class ObjectModelReader
     private static uint MapFlagsOf(ClrField field) =>
         field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MapFlagsAttribute") is { FixedArguments.Length: 1 } attribute ? Convert.ToUInt32(attribute.FixedArguments[0].Value) : 0u;
 
+    /// <summary>The maps of Nbpf.Kernel that the object's programs read: <c>__bpf_usdt_specs</c>, where one of them is on a USDT probe.</summary>
+    private static IEnumerable<ClrField> RuntimeMaps(ClrType type)
+    {
+        if (!type.Methods.Any(m => ProgramOf(m) is { } program && ProgramParameters.StyleOf(program) == ProbeStyle.Usdt))
+            return [];
+
+        var kernel = type.Assembly.Set.Find(KernelSurface.Assembly)
+            ?? throw new InvalidOperationException($"{KernelSurface.Assembly}, which '{type.FullName}' is written against, was not found.");
+        // Its map only: its constants are not globals of the object.
+        return kernel.GetType(kernel.FindType(KernelSurface.UsdtRuntime)!.Value).Fields.Where(f => f.FieldType is GenericInstSig);
+    }
+
     internal static ProgramInfo? ProgramOf(ClrMethod method)
     {
         foreach (var attribute in method.CustomAttributes)
         {
             string Text(int i) => attribute.FixedArguments[i].Value as string ?? "";
             string Sleeps() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "Sleepable").Value is true ? ".s" : "";
+            // The probes that may leave where they attach to the loader: [KprobeMulti] is "kprobe.multi", [Uprobe("/bin/x", "f")] "uprobe//bin/x:f".
+            string Probe(string section) => attribute.FixedArguments.Length switch
+            {
+                0 => section,
+                1 => Text(0).Length == 0 ? section : $"{section}/{Text(0)}",
+                _ => $"{section}/{string.Join(':', Enumerable.Range(0, attribute.FixedArguments.Length).Select(Text))}",
+            };
             switch (attribute.TypeName)
             {
                 case "Nbpf.Kernel.XdpAttribute":
-                    return new ProgramInfo(method, ProgramKind.Xdp, "xdp");
+                    return new ProgramInfo(method, ProgramKind.Xdp, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Frags").Value is true ? "xdp.frags" : "xdp");
                 case "Nbpf.Kernel.TcAttribute":
                     return new ProgramInfo(method, ProgramKind.Tc, "tc");
                 case "Nbpf.Kernel.TracepointAttribute":
@@ -322,6 +341,20 @@ public static class ObjectModelReader
                     return new ProgramInfo(method, ProgramKind.Kprobe, $"kprobe/{Text(0)}");
                 case "Nbpf.Kernel.KretprobeAttribute":
                     return new ProgramInfo(method, ProgramKind.Kprobe, $"kretprobe/{Text(0)}");
+                case "Nbpf.Kernel.KprobeMultiAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kprobe.multi"));
+                case "Nbpf.Kernel.KretprobeMultiAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kretprobe.multi"));
+                case "Nbpf.Kernel.UprobeAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe"));
+                case "Nbpf.Kernel.UretprobeAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uretprobe"));
+                case "Nbpf.Kernel.UprobeMultiAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe.multi"));
+                case "Nbpf.Kernel.UretprobeMultiAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uretprobe.multi"));
+                case "Nbpf.Kernel.UsdtAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("usdt"));
                 case "Nbpf.Kernel.FentryAttribute":
                     return new ProgramInfo(method, ProgramKind.Fentry, $"fentry{Sleeps()}/{Text(0)}");
                 case "Nbpf.Kernel.FexitAttribute":

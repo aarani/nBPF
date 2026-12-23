@@ -21,7 +21,7 @@ public sealed partial class BpfProgram
         {
             var type = BpfProgInfo.Read(handle).Type;
             if (sectionName is null)
-                return new BpfProgram(handle, type);
+                return new BpfProgram(handle, type) { LoadedForMulti = null };
 
             if (ProgSections.TryResolve(sectionName, out var expected) && expected != type)
                 throw new ArgumentException(
@@ -29,7 +29,7 @@ public sealed partial class BpfProgram
             return new BpfProgram(
                 handle, type, sectionName,
                 type == BpfProgType.Tracing ? TracingAttachment.ParseSection(sectionName) : null,
-                CgroupAttachment.ParseSection(sectionName));
+                CgroupAttachment.ParseSection(sectionName)) { LoadedForMulti = null };
         }
         catch
         {

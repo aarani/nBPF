@@ -5,9 +5,9 @@ namespace Nbpf.Core.ObjectFile;
 /// <summary>
 /// Maps ELF section names (the SEC() annotation) to program types, following libbpf's
 /// conventions. Most families are matched by prefix ("tracepoint/...", "xdp/..."); a
-/// bare name with no suffix ("xdp") must match exactly, so look-alikes such as
-/// "xdp.frags" — which needs a different load flag — are rejected rather than
-/// silently loaded as plain XDP. Each new attach family adds an entry here plus tests.
+/// bare name with no suffix ("xdp") must match exactly, so look-alikes are rejected rather
+/// than silently loaded as something else. What a name asks of the load beyond its type
+/// (a flag, an expected_attach_type) is here too. Each new attach family adds an entry here plus tests.
 /// </summary>
 internal static class ProgSections
 {
@@ -19,24 +19,38 @@ internal static class ProgSections
         ("kretprobe/", BpfProgType.Kprobe),
         ("uprobe/", BpfProgType.Kprobe),
         ("uretprobe/", BpfProgType.Kprobe),
+        ("kprobe.multi/", BpfProgType.Kprobe),
+        ("kretprobe.multi/", BpfProgType.Kprobe),
+        ("uprobe.multi/", BpfProgType.Kprobe),
+        ("uretprobe.multi/", BpfProgType.Kprobe),
+        ("usdt/", BpfProgType.Kprobe),
         ("fentry/", BpfProgType.Tracing),
         ("fentry.s/", BpfProgType.Tracing),
         ("fexit/", BpfProgType.Tracing),
         ("fexit.s/", BpfProgType.Tracing),
         ("xdp/", BpfProgType.Xdp),
+        ("xdp.frags/", BpfProgType.Xdp),
     ];
 
     private static readonly (string Name, BpfProgType Type)[] Fixed =
     [
         ("xdp", BpfProgType.Xdp),
+        ("xdp.frags", BpfProgType.Xdp),
         ("tc/ingress", BpfProgType.SchedCls),
         ("tc/egress", BpfProgType.SchedCls),
         ("tcx/ingress", BpfProgType.SchedCls),
         ("tcx/egress", BpfProgType.SchedCls),
         ("tc", BpfProgType.SchedCls),
         ("classifier", BpfProgType.SchedCls),
+        ("kprobe", BpfProgType.Kprobe),
+        ("kretprobe", BpfProgType.Kprobe),
         ("uprobe", BpfProgType.Kprobe),
         ("uretprobe", BpfProgType.Kprobe),
+        ("kprobe.multi", BpfProgType.Kprobe),
+        ("kretprobe.multi", BpfProgType.Kprobe),
+        ("uprobe.multi", BpfProgType.Kprobe),
+        ("uretprobe.multi", BpfProgType.Kprobe),
+        ("usdt", BpfProgType.Kprobe),
         // cgroup_skb/ingress, cgroup/connect4 and the rest: one per hook.
         .. CgroupAttachment.Sections.Select(c => (c.Section, CgroupAttachment.ProgramTypeFor(c.AttachType))),
     ];
@@ -64,6 +78,22 @@ internal static class ProgSections
         type = default;
         return false;
     }
+
+    /// <summary>A program that takes packets in several buffers: it is loaded with BPF_F_XDP_HAS_FRAGS.</summary>
+    internal static bool IsXdpFrags(string sectionName) => Is(sectionName, "xdp.frags");
+
+    /// <summary>A program for many kernel functions at once, loaded for a kprobe_multi link where the kernel has them.</summary>
+    internal static bool IsKprobeMulti(string sectionName) => Is(sectionName, "kprobe.multi") || Is(sectionName, "kretprobe.multi");
+
+    /// <summary>
+    /// A program for many places in a binary at once, loaded for a uprobe_multi link where the kernel has them. A USDT probe is often in several
+    /// places, so its programs are loaded so too (as libbpf does).
+    /// </summary>
+    internal static bool IsUprobeMulti(string sectionName) => Is(sectionName, "uprobe.multi") || Is(sectionName, "uretprobe.multi") || Is(sectionName, "usdt");
+
+    /// <summary>The name itself, or the name followed by "/" and more.</summary>
+    private static bool Is(string sectionName, string name) =>
+        sectionName.StartsWith(name, StringComparison.Ordinal) && (sectionName.Length == name.Length || sectionName[name.Length] == '/');
 
     internal static string SupportedPrefixes { get; } =
         string.Join(", ", Prefixes.Select(p => $"'{p.Prefix}'").Distinct());

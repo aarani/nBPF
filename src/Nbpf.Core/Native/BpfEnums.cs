@@ -21,6 +21,7 @@ internal enum BpfCmd
     MapFreeze = 22,
     LinkCreate = 28,
     LinkDetach = 34,
+    LinkUpdate = 29,
     MapLookupBatch = 24,
     MapUpdateBatch = 26,
 }
@@ -71,6 +72,7 @@ public enum BpfProgType : uint
     RawTracepoint = 17,
     CgroupSockAddr = 18,
     CgroupSysctl = 23,
+    CgroupSockopt = 25,
     Tracing = 26,
 }
 
@@ -100,6 +102,12 @@ internal enum BpfAttachType : uint
     /// <summary>BPF_PERF_EVENT — a program on a perf event (a tracepoint, kprobe,
     /// uprobe…), via a bpf_link (5.15+).</summary>
     PerfEvent = 41,
+
+    /// <summary>BPF_TRACE_KPROBE_MULTI — a kprobe program on many kernel functions, via one link (5.18+).</summary>
+    TraceKprobeMulti = 42,
+
+    /// <summary>BPF_TRACE_UPROBE_MULTI — a kprobe program on many places in a binary, via one link (6.6+).</summary>
+    TraceUprobeMulti = 48,
 
     /// <summary>BPF_TCX_INGRESS — a tc program on an interface's ingress, via a TCX link (6.6+).</summary>
     TcxIngress = 46,

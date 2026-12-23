@@ -263,6 +263,53 @@ public class XdpAttachTests
         Assert.True(BpfFs.Unpin(pins["xdp"]));
     }
 
+    [KernelFeatureTheory(ProgType = BpfProgType.Xdp)]
+    [InlineData(XdpAttachMechanism.Auto)]
+    [InlineData(XdpAttachMechanism.Netlink)]
+    public void The_program_on_the_interface_is_replaced_while_it_stays_attached(XdpAttachMechanism mechanism)
+    {
+        using var obj = BpfObject.Load(XdpTestRunTests.XdpObject);
+        using var pass = BpfProgram.Load(BpfProgType.Xdp, [Insns.Asm.MovImm(Insns.Reg.R0, 2), Insns.Asm.Exit()]);
+        using var blocked = Receiver(XdpTestRunTests.BlockedPort);
+        using var sender = new UdpClient(AddressFamily.InterNetwork);
+        byte[] payload = [0x6E, 0x42, 0x50, 0x46];
+
+        using var attachment = pass.AttachXdp(Loopback, XdpAttachMode.Generic, mechanism);
+        Send(sender, payload, XdpTestRunTests.BlockedPort);
+        Assert.Equal(payload, Receive(blocked));
+
+        attachment.Update(obj.Programs["xdp_bad_udp"]);
+        Send(sender, payload, XdpTestRunTests.BlockedPort);
+        Assert.True(WaitFor(() => XdpTestRunTests.Drops(obj) == 1));
+
+        // Twice, so that a netlink attachment names the program it put there last.
+        attachment.Update(pass);
+        Send(sender, payload, XdpTestRunTests.BlockedPort);
+        Assert.Equal(payload, Receive(blocked));
+        Assert.Equal(1ul, XdpTestRunTests.Drops(obj));
+        Assert.Throws<ArgumentException>(() => attachment.Update(new BpfProgram(new BpfProgHandle(), BpfProgType.Tracepoint)));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
+    public void A_netlink_attachment_does_not_replace_a_program_it_did_not_put_there()
+    {
+        using var mine = BpfProgram.Load(BpfProgType.Xdp, [Insns.Asm.MovImm(Insns.Reg.R0, 2), Insns.Asm.Exit()]);
+        using var theirs = BpfProgram.Load(BpfProgType.Xdp, [Insns.Asm.MovImm(Insns.Reg.R0, 2), Insns.Asm.Exit()]);
+        var attachment = mine.AttachXdp(Loopback, XdpAttachMode.Generic, XdpAttachMechanism.Netlink);
+        attachment.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => attachment.Update(theirs));
+
+        using var first = mine.AttachXdp(Loopback, XdpAttachMode.Generic, XdpAttachMechanism.Netlink);
+        // Someone else takes it off and puts another on.
+        Assert.Equal(0, RtNetlink.SetXdp(first.InterfaceIndex, RtNetlink.DetachFd, (uint)XdpAttachMode.Generic).Errno);
+        using var other = theirs.AttachXdp(Loopback, XdpAttachMode.Generic, XdpAttachMechanism.Netlink);
+
+        var replaced = Record.Exception(() => first.Update(mine));
+        // Linux 5.7 can check what it replaces; before, the request replaces whatever is there.
+        if (replaced is not null)
+            Assert.Contains("no longer has the program", Assert.IsType<BpfException>(replaced).Message);
+    }
+
     private static UdpClient Receiver(ushort port)
     {
         var client = FixedPort.UdpReceiver(new IPEndPoint(IPAddress.Loopback, port));

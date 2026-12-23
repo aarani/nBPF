@@ -53,6 +53,22 @@
           Link="Fixtures/pinning.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o"
           Link="Fixtures/uprobe-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/multi-probe.bpf.o"
+          Link="Fixtures/multi-probe.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/multi-cookie.bpf.o"
+          Link="Fixtures/multi-cookie.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/usdt.bpf.o"
+          Link="Fixtures/usdt.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/xdp-frags.bpf.o"
+          Link="Fixtures/xdp-frags.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/cgroup-newer.bpf.o"
+          Link="Fixtures/cgroup-newer.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/cgroup-sockopt.bpf.o"
+          Link="Fixtures/cgroup-sockopt.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o"
+          Link="Fixtures/cgroup-unix.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/usdt-target.so"
+          Link="Fixtures/usdt-target.so" CopyToOutputDirectory="PreserveNewest" />
     <!-- What the build would embed for a program class named EmbeddedProgram (EmbeddedObjectsTests): Nbpf/<assembly>/<Type>.bpf.o. -->
     <EmbeddedResource Include="../Nbpf.Elf.Tests/Fixtures/xdp-drop.bpf.o" Type="Non-Resx" WithCulture="false"
                       LogicalName="Nbpf/Nbpf.Core.Tests/EmbeddedProgram.bpf.o" />

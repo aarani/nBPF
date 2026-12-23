@@ -54,7 +54,7 @@ public sealed class KprobeAttachment : BpfAttachment
     }
 
     internal static KprobeAttachment Attach(
-        BpfProgram program, string function, ulong offset, bool isReturnProbe, PerfEventAttachMechanism mechanism)
+        BpfProgram program, string function, ulong offset, bool isReturnProbe, PerfEventAttachMechanism mechanism, ulong? cookie = null)
     {
         ArgumentNullException.ThrowIfNull(program);
         if (program.Type != BpfProgType.Kprobe)
@@ -85,7 +85,7 @@ public sealed class KprobeAttachment : BpfAttachment
 
         try
         {
-            var (used, link) = PerfEventAttach.Attach(program, perfEvent, mechanism, target);
+            var (used, link) = PerfEventAttach.Attach(program, perfEvent, mechanism, target, cookie);
             return new KprobeAttachment(function, offset, isReturnProbe, used, perfEvent, link);
         }
         catch

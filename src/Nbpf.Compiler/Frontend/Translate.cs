@@ -695,10 +695,9 @@ internal sealed partial class FunctionBuilder
 
     private void StaticFieldAccess(string stem, FieldRef field, List<Entry> st)
     {
-        if (!IsObjectField(field))
+        if (Object is not { } obj || (!IsObjectField(field) && field.DeclaringType is not NamedSig { FullName: KernelSurface.UsdtRuntime }))
             throw Unsupported(DiagnosticCodes.StaticState, $"static field '{field.DeclaringType}.{field.Name}' is not part of this BPF object; only the object's own maps and globals can be used.");
 
-        var obj = Object!;
         if (obj.FindMap(field.Name) is { } map)
         {
             if (stem != "ldsfld")

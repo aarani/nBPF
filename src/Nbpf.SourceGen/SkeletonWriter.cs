@@ -47,6 +47,10 @@ internal static class SkeletonWriter
 
         foreach (var map in description.Maps)
         {
+            // The USDT argument specs are the loader's, which fills them as it attaches.
+            if (map.Name.StartsWith("__bpf_usdt", StringComparison.Ordinal))
+                continue;
+
             var name = Names.Unique(Names.Pascal(map.Name), "Map", taken);
             var (type, create) = MapMember(map, types);
             members.AppendLine($"        /// <summary>The map <c>{map.Name}</c>{Describe(map)}.</summary>");

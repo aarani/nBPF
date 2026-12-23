@@ -11,7 +11,7 @@ namespace Nbpf.Kernel;
 /// a struct_ops program (#43): 63.
 /// a struct_ops program: TCP congestion control (#43): 11.
 /// arena maps and address spaces (#47): 3.
-/// kprobe session programs (#44): 2.
+/// kprobe session programs (#76): 2.
 /// </summary>
 public static partial class Kfuncs
 {

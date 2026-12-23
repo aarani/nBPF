@@ -19,7 +19,11 @@ public readonly record struct ElfSymbol(
     ulong Size,
     ElfSymbolType Type,
     ElfSymbolBinding Binding,
-    ushort SectionIndex);
+    ushort SectionIndex)
+{
+    /// <summary>The visibility (<c>st_other</c>), which says of a global function whether other objects see it.</summary>
+    public ElfSymbolVisibility Visibility { get; init; }
+}
 
 /// <summary>One section header plus its contents.</summary>
 public interface IElfSection

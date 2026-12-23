@@ -128,7 +128,7 @@ internal sealed class Externs
                     text = KernelVersionCode().ToString(CultureInfo.InvariantCulture);
                     break;
                 case "LINUX_HAS_BPF_COOKIE":
-                    text = KernelVersionCode() >= (5 << 16 | 15 << 8) ? "y" : "n";
+                    text = HasBpfCookie ? "y" : "n";
                     break;
                 case "LINUX_HAS_SYSCALL_WRAPPER":
                     text = File.ReadLines("/proc/kallsyms").Any(l => l.EndsWith(" __x64_sys_bpf", StringComparison.Ordinal) || l.EndsWith(" __arm64_sys_bpf", StringComparison.Ordinal)) ? "y" : "n";
@@ -231,6 +231,9 @@ internal sealed class Externs
         IBtfArray a => (int)a.Length * SizeOf(Strip(a.ElementType)!),
         _ => throw new InvalidOperationException($"a .kconfig value of BTF kind {type.Kind} is not supported: use bool, a tristate, a number or a char array."),
     };
+
+    /// <summary>What <c>LINUX_HAS_BPF_COOKIE</c> says: a program may ask for its attach cookie (Linux 5.15). The USDT attachments must agree with it.</summary>
+    internal static bool HasBpfCookie => KernelVersionCode() >= (5 << 16 | 15 << 8);
 
     /// <summary>KERNEL_VERSION(major, minor, patch) of the running kernel; Ubuntu's signature file has the upstream version where uname does not.</summary>
     private static int KernelVersionCode()

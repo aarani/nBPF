@@ -5,8 +5,8 @@ namespace Nbpf.Core;
 
 /// <summary>
 /// The cgroup hook a program runs at (enum bpf_attach_type). Each one takes one program
-/// type: <see cref="CgroupAttachment.ProgramTypeFor"/> says which. Only hooks that Linux
-/// 5.4 already has are listed.
+/// type: <see cref="CgroupAttachment.ProgramTypeFor"/> says which. A hook newer than Linux 5.4 says the release that added it,
+/// and loading a program for it on an older kernel says so too.
 /// </summary>
 public enum CgroupAttachType : uint
 {
@@ -62,6 +62,42 @@ public enum CgroupAttachType : uint
 
     /// <summary>BPF_CGROUP_UDP6_RECVMSG (cgroup_sock_addr): recvmsg(2) on an IPv6 UDP socket.</summary>
     Udp6Recvmsg = 20,
+
+    /// <summary>BPF_CGROUP_GETSOCKOPT (cgroup_sockopt, 5.3): getsockopt(2). The program may change what the caller gets, or deny with EPERM.</summary>
+    Getsockopt = 21,
+
+    /// <summary>BPF_CGROUP_SETSOCKOPT (cgroup_sockopt, 5.3): setsockopt(2). The program may change what the kernel is given, or deny with EPERM.</summary>
+    Setsockopt = 22,
+
+    /// <summary>BPF_CGROUP_INET4_GETPEERNAME (cgroup_sock_addr, 5.8): getpeername(2) on an IPv4 socket, whose answer the program may rewrite.</summary>
+    Inet4Getpeername = 29,
+
+    /// <summary>BPF_CGROUP_INET6_GETPEERNAME (cgroup_sock_addr, 5.8).</summary>
+    Inet6Getpeername = 30,
+
+    /// <summary>BPF_CGROUP_INET4_GETSOCKNAME (cgroup_sock_addr, 5.8): getsockname(2) on an IPv4 socket, whose answer the program may rewrite.</summary>
+    Inet4Getsockname = 31,
+
+    /// <summary>BPF_CGROUP_INET6_GETSOCKNAME (cgroup_sock_addr, 5.8).</summary>
+    Inet6Getsockname = 32,
+
+    /// <summary>BPF_CGROUP_INET_SOCK_RELEASE (cgroup_sock, 5.9): an IPv4 or IPv6 socket being released.</summary>
+    InetSockRelease = 34,
+
+    /// <summary>BPF_CGROUP_UNIX_CONNECT (cgroup_sock_addr, 6.7): connect(2) of a unix socket.</summary>
+    UnixConnect = 49,
+
+    /// <summary>BPF_CGROUP_UNIX_SENDMSG (cgroup_sock_addr, 6.7): sendmsg(2) on an unconnected unix datagram socket.</summary>
+    UnixSendmsg = 50,
+
+    /// <summary>BPF_CGROUP_UNIX_RECVMSG (cgroup_sock_addr, 6.7).</summary>
+    UnixRecvmsg = 51,
+
+    /// <summary>BPF_CGROUP_UNIX_GETPEERNAME (cgroup_sock_addr, 6.7).</summary>
+    UnixGetpeername = 52,
+
+    /// <summary>BPF_CGROUP_UNIX_GETSOCKNAME (cgroup_sock_addr, 6.7).</summary>
+    UnixGetsockname = 53,
 }
 
 /// <summary>How a program is attached to a cgroup (DESIGN §4.6).</summary>
@@ -105,7 +141,7 @@ public sealed class CgroupAttachment : BpfAttachment
     // attached with BPF_F_ALLOW_MULTI, the program itself. Its handle is kept open by a
     // reference, so disposing the BpfProgram first doesn't strand the attachment.
     private readonly CgroupDirHandle? _cgroup;
-    private readonly BpfProgHandle? _program;
+    private BpfProgHandle? _program;
     private bool _detached;
 
     /// <summary>The cgroup directory, as given, e.g. "/sys/fs/cgroup/my.slice".</summary>
@@ -146,19 +182,7 @@ public sealed class CgroupAttachment : BpfAttachment
         ArgumentException.ThrowIfNullOrEmpty(cgroupPath);
         if (!Enum.IsDefined(attachType))
             throw new ArgumentOutOfRangeException(nameof(attachType), attachType, "Not a cgroup attach type.");
-        var required = ProgramTypeFor(attachType);
-        if (program.Type != required)
-            throw new ArgumentException(
-                $"The {attachType} cgroup hook takes {required} programs; this one is {program.Type}.",
-                nameof(program));
-        // cgroup_sock and cgroup_sock_addr programs are verified for the one hook they
-        // were loaded for, and the kernel attaches them nowhere else (EINVAL).
-        if (program.CgroupAttachType is { } loadedFor && loadedFor != attachType &&
-            required is BpfProgType.CgroupSock or BpfProgType.CgroupSockAddr)
-            throw new ArgumentException(
-                $"This program was loaded for the {loadedFor} hook; the kernel attaches " +
-                $"{required} programs only at the hook they were loaded for, not {attachType}.",
-                nameof(program));
+        Check(program, attachType);
         if (!Enum.IsDefined(mechanism))
             throw new ArgumentOutOfRangeException(nameof(mechanism), mechanism, "Not a cgroup attach mechanism.");
         if (!File.Exists(Path.Combine(cgroupPath, "cgroup.procs")))
@@ -207,19 +231,73 @@ public sealed class CgroupAttachment : BpfAttachment
         }
     }
 
+    private static void Check(BpfProgram program, CgroupAttachType attachType)
+    {
+        var required = ProgramTypeFor(attachType);
+        if (program.Type != required)
+            throw new ArgumentException(
+                $"The {attachType} cgroup hook takes {required} programs; this one is {program.Type}.",
+                nameof(program));
+        // cgroup_sock, cgroup_sock_addr and cgroup_sockopt programs are verified for the one hook they
+        // were loaded for, and the kernel attaches them nowhere else (EINVAL).
+        if (program.CgroupAttachType is { } loadedFor && loadedFor != attachType &&
+            BoundToItsHook(required))
+            throw new ArgumentException(
+                $"This program was loaded for the {loadedFor} hook; the kernel attaches " +
+                $"{required} programs only at the hook they were loaded for, not {attachType}.",
+                nameof(program));
+    }
+
     /// <summary>The program type each hook takes.</summary>
     public static BpfProgType ProgramTypeFor(CgroupAttachType attachType) => attachType switch
     {
         CgroupAttachType.InetIngress or CgroupAttachType.InetEgress => BpfProgType.CgroupSkb,
-        CgroupAttachType.InetSockCreate or CgroupAttachType.Inet4PostBind or CgroupAttachType.Inet6PostBind
-            => BpfProgType.CgroupSock,
+        CgroupAttachType.InetSockCreate or CgroupAttachType.InetSockRelease or
+        CgroupAttachType.Inet4PostBind or CgroupAttachType.Inet6PostBind => BpfProgType.CgroupSock,
         CgroupAttachType.Device => BpfProgType.CgroupDevice,
         CgroupAttachType.Sysctl => BpfProgType.CgroupSysctl,
+        CgroupAttachType.Getsockopt or CgroupAttachType.Setsockopt => BpfProgType.CgroupSockopt,
         CgroupAttachType.Inet4Bind or CgroupAttachType.Inet6Bind or
-        CgroupAttachType.Inet4Connect or CgroupAttachType.Inet6Connect or
-        CgroupAttachType.Udp4Sendmsg or CgroupAttachType.Udp6Sendmsg or
-        CgroupAttachType.Udp4Recvmsg or CgroupAttachType.Udp6Recvmsg => BpfProgType.CgroupSockAddr,
+        CgroupAttachType.Inet4Connect or CgroupAttachType.Inet6Connect or CgroupAttachType.UnixConnect or
+        CgroupAttachType.Udp4Sendmsg or CgroupAttachType.Udp6Sendmsg or CgroupAttachType.UnixSendmsg or
+        CgroupAttachType.Udp4Recvmsg or CgroupAttachType.Udp6Recvmsg or CgroupAttachType.UnixRecvmsg or
+        CgroupAttachType.Inet4Getpeername or CgroupAttachType.Inet6Getpeername or CgroupAttachType.UnixGetpeername or
+        CgroupAttachType.Inet4Getsockname or CgroupAttachType.Inet6Getsockname or CgroupAttachType.UnixGetsockname => BpfProgType.CgroupSockAddr,
         _ => throw new ArgumentOutOfRangeException(nameof(attachType), attachType, "Not a cgroup attach type."),
+    };
+
+    /// <summary>True for a program type whose programs are verified for, and attach only at, the one hook they were loaded for.</summary>
+    private static bool BoundToItsHook(BpfProgType type) => type is BpfProgType.CgroupSock or BpfProgType.CgroupSockAddr or BpfProgType.CgroupSockopt;
+
+    /// <summary>
+    /// Why a program for <paramref name="attachType"/> did not load, when it is that this kernel lacks the hook: a program that only allows is
+    /// refused for it too. Null otherwise.
+    /// </summary>
+    internal static BpfFeatureUnsupportedException? MissingHook(BpfProgType type, uint attachType, int errno)
+    {
+        if (type is not (BpfProgType.CgroupSock or BpfProgType.CgroupSockAddr) || HookSince((CgroupAttachType)attachType) is not { } since)
+            return null;
+
+        ReadOnlySpan<Insns.BpfInsn> allow = [Insns.Asm.MovImm(Insns.Reg.R0, 1), Insns.Asm.Exit()];
+        int result = BpfSyscall.TryLoadProgram(type, allow, "GPL", name: null, out _, withLog: false, attachType);
+        if (result >= 0)
+        {
+            BpfFdHandle.CloseFd(result);
+            return null;
+        }
+
+        return new BpfFeatureUnsupportedException($"the {(CgroupAttachType)attachType} cgroup hook", since, errno);
+    }
+
+    /// <summary>The release that added a hook Linux 5.4 does not have (cgroup_sockopt's two are older), or null.</summary>
+    internal static string? HookSince(CgroupAttachType attachType) => attachType switch
+    {
+        CgroupAttachType.Inet4Getpeername or CgroupAttachType.Inet6Getpeername or
+        CgroupAttachType.Inet4Getsockname or CgroupAttachType.Inet6Getsockname => "5.8",
+        CgroupAttachType.InetSockRelease => "5.9",
+        CgroupAttachType.UnixConnect or CgroupAttachType.UnixSendmsg or CgroupAttachType.UnixRecvmsg or
+        CgroupAttachType.UnixGetpeername or CgroupAttachType.UnixGetsockname => "6.7",
+        _ => null,
     };
 
     /// <summary>The cgroup section names, as libbpf spells them, and the hook each names.
@@ -242,6 +320,18 @@ public sealed class CgroupAttachment : BpfAttachment
         ("cgroup/sendmsg6", CgroupAttachType.Udp6Sendmsg),
         ("cgroup/recvmsg4", CgroupAttachType.Udp4Recvmsg),
         ("cgroup/recvmsg6", CgroupAttachType.Udp6Recvmsg),
+        ("cgroup/sock_release", CgroupAttachType.InetSockRelease),
+        ("cgroup/getpeername4", CgroupAttachType.Inet4Getpeername),
+        ("cgroup/getpeername6", CgroupAttachType.Inet6Getpeername),
+        ("cgroup/getsockname4", CgroupAttachType.Inet4Getsockname),
+        ("cgroup/getsockname6", CgroupAttachType.Inet6Getsockname),
+        ("cgroup/connect_unix", CgroupAttachType.UnixConnect),
+        ("cgroup/sendmsg_unix", CgroupAttachType.UnixSendmsg),
+        ("cgroup/recvmsg_unix", CgroupAttachType.UnixRecvmsg),
+        ("cgroup/getpeername_unix", CgroupAttachType.UnixGetpeername),
+        ("cgroup/getsockname_unix", CgroupAttachType.UnixGetsockname),
+        ("cgroup/getsockopt", CgroupAttachType.Getsockopt),
+        ("cgroup/setsockopt", CgroupAttachType.Setsockopt),
     ];
 
     /// <summary>The hook a cgroup section names, or null if it names none.</summary>
@@ -251,6 +341,41 @@ public sealed class CgroupAttachment : BpfAttachment
             if (section == sectionName)
                 return attachType;
         return null;
+    }
+
+    /// <summary>
+    /// Replaces the program at the hook with <paramref name="program"/>: in the link, or with BPF_F_REPLACE (Linux 5.6), in one step. Before 5.6
+    /// an attachment that is no link has the new program attached before the old one is detached, so both run for a moment.
+    /// </summary>
+    public override void Update(BpfProgram program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        Check(program, AttachType);
+        ObjectDisposedException.ThrowIf(_detached, this);
+        if (_link is not null)
+        {
+            base.Update(program);
+            return;
+        }
+
+        if (program.Handle == _program)
+            return;
+        var kernelType = (BpfAttachType)(uint)AttachType;
+        string target = $"cgroup {CgroupPath} ({AttachType})";
+        int result = BpfSyscall.TryProgReplace(_cgroup!.Fd, program.Handle, _program!, kernelType, BPF_F_ALLOW_MULTI);
+        if (result == -EINVAL) // no BPF_F_REPLACE
+        {
+            result = BpfSyscall.TryProgAttach(_cgroup.Fd, program.Handle, kernelType, BPF_F_ALLOW_MULTI);
+            if (result >= 0)
+                BpfSyscall.TryProgDetach(_cgroup.Fd, _program!, kernelType);
+        }
+
+        if (result < 0)
+            throw AttachError("BPF_PROG_ATTACH", -result, target, CgroupPath);
+        var added = false;
+        program.Handle.DangerousAddRef(ref added);
+        _program!.DangerousRelease();
+        _program = program.Handle;
     }
 
     /// <summary>Detaches the program: closes the link, or issues BPF_PROG_DETACH. A

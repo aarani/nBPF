@@ -33,7 +33,7 @@ var unsupported = new (string Pattern, string Needs)[]
     (@"^(tcp_|bbr_|cubictcp_|dctcp_)", "a struct_ops program: TCP congestion control (#43)"),
     (@"^bpf_arena_", "arena maps and address spaces (#47)"),
 
-    (@"^bpf_session_", "kprobe session programs (#44)"),
+    (@"^bpf_session_", "kprobe session programs (#76)"),
 };
 
 // Written by hand (KfuncsByHand.cs): their signatures say less than what they take.
