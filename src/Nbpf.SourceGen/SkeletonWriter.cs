@@ -40,15 +40,20 @@ internal static class SkeletonWriter
                 continue;
             }
 
+            var structOps = program.Section.StartsWith("struct_ops", StringComparison.Ordinal);
             var use = program.Section switch
             {
                 "xdp/devmap" => "which is not attached: it goes in a device map's entry, with <c>Set</c>",
                 "xdp/cpumap" => "which is not attached: it goes in a CPU map's entry, with <c>Set</c>",
-                _ when program.Section.StartsWith("struct_ops", StringComparison.Ordinal) => "which is registered as part of the implementation that names it",
+                _ when structOps => "which is registered as part of the implementation that names it, and is not loaded when none does",
                 _ => "which has no typed kind here: attach it with the <c>Attach…</c> method of <c>BpfProgram</c> for its type",
             };
             members.AppendLine($"        /// <summary>The program <c>{program.Name}</c> (section <c>{program.Section}</c>), {use}.</summary>");
-            members.AppendLine($"        public global::Nbpf.Core.BpfProgram {name} => Loaded.Programs[\"{program.Name}\"];");
+            // The loader leaves out a struct_ops program no variable of the object names, as libbpf does: its member says so rather than not being found.
+            var found = structOps
+                ? $"Loaded.Programs.TryGetValue(\"{program.Name}\", out var program) ? program : throw new global::System.InvalidOperationException(\"The struct_ops program '{program.Name}' is not loaded: no struct_ops variable of the object names it, so there is no member for it to implement.\")"
+                : $"Loaded.Programs[\"{program.Name}\"]";
+            members.AppendLine($"        public global::Nbpf.Core.BpfProgram {name} => {found};");
             members.AppendLine();
         }
 
