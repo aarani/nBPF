@@ -19,7 +19,7 @@ internal sealed class BtfBuilder
 {
     private const ushort Magic = 0xEB9F;
 
-    private const int KindInt = 1, KindPtr = 2, KindArray = 3, KindStruct = 4, KindUnion = 5, KindEnum = 6, KindFwd = 7, KindConst = 10,
+    private const int KindInt = 1, KindPtr = 2, KindArray = 3, KindStruct = 4, KindUnion = 5, KindEnum = 6, KindConst = 10,
         KindFunc = 12, KindFuncProto = 13, KindVar = 14, KindDatasec = 15, KindDeclTag = 17, KindTypeTag = 18, KindEnum64 = 19;
 
     private readonly List<uint> _types = [];
@@ -31,7 +31,6 @@ internal sealed class BtfBuilder
     private readonly Dictionary<(int, int, int), int> _arrays = [];
     private readonly Dictionary<(string, int), int> _enums = [];
     private readonly Dictionary<int, int> _structAt = []; // where in _types each struct's record starts
-    private readonly Dictionary<string, int> _forwards = [];
     private int _count;
 
     /// <summary>The offset of <paramref name="text"/> in the string table, adding it if it is new.</summary>
@@ -87,14 +86,6 @@ internal sealed class BtfBuilder
         if (_pointers.TryGetValue((target, 0), out var known))
             return known;
         return _pointers[(target, 0)] = Add(0, KindPtr, 0, (uint)target);
-    }
-
-    /// <summary>A forward declaration of a struct: its name and nothing of its layout.</summary>
-    internal int Forward(string name)
-    {
-        if (_forwards.TryGetValue(name, out var known))
-            return known;
-        return _forwards[name] = Add(String(Identifier(name)), KindFwd, 0, 0);
     }
 
     internal int Const(int target)

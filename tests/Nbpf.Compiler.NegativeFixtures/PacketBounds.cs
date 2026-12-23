@@ -206,7 +206,63 @@ public static partial class PacketBounds
         return Bpf.CsumDiff(in *(Iphdr*)(data + 14), 0) == 0 ? XdpAction.Drop : XdpAction.Pass;
     }
 
+    /// <summary>The metadata before the packet is bytes of its own, which a cursor checks as it does the packet's.</summary>
+    [Xdp]
+    public static XdpAction MetadataHasThenRefAt(XdpContext ctx)
+    {
+        var meta = ctx.Metadata;
+        if (!meta.Has<ulong>(0)) return XdpAction.Pass;
+        return meta.RefAt<uint>(4) == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
+    /// <summary>A raw pointer into the metadata is compared with <c>Data</c>, where the metadata ends.</summary>
+    [Xdp]
+    public static unsafe XdpAction MetadataRaw(XdpContext ctx)
+    {
+        var meta = ctx.DataMeta;
+        if (meta + 4 > ctx.Data) return XdpAction.Pass;
+        return *(uint*)meta == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static unsafe uint Tag(Packet meta, byte* at) => meta.RefAt<uint>(0) + *(uint*)at;
+
+    /// <summary>What a caller has checked of the metadata, a callee may use.</summary>
+    [Xdp]
+    public static unsafe XdpAction MetadataThroughACall(XdpContext ctx)
+    {
+        var at = ctx.DataMeta;
+        var meta = ctx.Metadata;
+        if (!meta.Has<uint>(0)) return XdpAction.Pass;
+        return Tag(meta, at) == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
     // ------------------------------------------------------------ refused
+
+    [Xdp]
+    public static unsafe XdpAction MetadataUnchecked(XdpContext ctx) => *(uint*)ctx.DataMeta == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1004
+
+    [Xdp]
+    public static unsafe XdpAction MetadataCheckedAgainstDataEnd(XdpContext ctx)
+    {
+        var meta = ctx.DataMeta;
+        if (meta + 4 > ctx.DataEnd) return XdpAction.Pass;
+        return *(uint*)meta == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1004
+    }
+
+    [Xdp]
+    public static XdpAction PacketCheckIsNotOfTheMetadata(XdpContext ctx)
+    {
+        if (!ctx.Packet.Has<ulong>(0)) return XdpAction.Pass;
+        return ctx.Metadata.RefAt<uint>(0) == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1003
+    }
+
+    [Xdp]
+    public static XdpAction MetadataCheckIsNotOfThePacket(XdpContext ctx)
+    {
+        if (!ctx.Metadata.Has<ulong>(0)) return XdpAction.Pass;
+        return ctx.Packet.RefAt<uint>(0) == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1003
+    }
 
     [Xdp]
     public static unsafe XdpAction HelperGivenUncheckedMemory(XdpContext ctx)

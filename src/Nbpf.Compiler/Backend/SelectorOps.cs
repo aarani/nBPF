@@ -91,7 +91,8 @@ internal sealed partial class Selector
             case Op.PacketOf:
                 var data = RegsOf(inst);
                 Emit(Isa.Load(inst.Sub), data[0], Reg(inst.Operands[0]), (int)inst.Imm); // the first of the context's two pointers
-                Emit(Isa.Load(inst.Sub), data[1], Reg(inst.Operands[0]), (int)inst.Imm + inst.Sub); // the next field: one past the end
+                // One past the end: the next field, or for the metadata before a packet the packet's start.
+                Emit(Isa.Load(inst.Sub), data[1], Reg(inst.Operands[0]), inst.Aux is Frontend.PacketMetadata metadata ? metadata.End : (int)inst.Imm + inst.Sub);
                 break;
             case Op.PacketHas or Op.PacketTryRead:
                 SelectPacketCheck(inst, block);

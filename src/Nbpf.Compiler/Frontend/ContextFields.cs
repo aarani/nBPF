@@ -18,8 +18,18 @@ internal enum PacketPart
     End,
 }
 
-/// <summary>Where the pair of pointers is in the context: the offset of the first, and the width of each load.</summary>
-internal sealed record ContextPacketInfo(PacketPart Part, int Offset, int Width);
+/// <summary>Where the pair of pointers is in the context: the offset of the first, the width of each load, and for the metadata before a packet the offset of its end.</summary>
+internal sealed record ContextPacketInfo(PacketPart Part, int Offset, int Width, int? EndOffset)
+{
+    /// <summary>The offset of the pointer one past the bytes: the one that follows the first, unless the context says where it is.</summary>
+    internal int End => EndOffset ?? Offset + Width;
+}
+
+/// <summary>
+/// Marks a cursor or a pointer (<c>Aux</c>) as of the metadata before the packet, a region of its own for the bounds check: it ends where the packet starts, at
+/// <see cref="End"/> in the context.
+/// </summary>
+internal sealed record PacketMetadata(int End);
 
 /// <summary>Marks a load of a pointer the context holds (<c>ctx-&gt;sk</c>, <c>ctx-&gt;flow_keys</c>); the kernel may give a null socket, and the program checks it.</summary>
 internal sealed record ContextPointer(bool Nullable);
@@ -63,7 +73,11 @@ internal static class ContextFields
     internal static ContextPacketInfo? FindPacket(ClrMethod callee) =>
         AttributeOf(callee, PacketAttribute) is not { } attribute
             ? null
-            : new ContextPacketInfo((PacketPart)(int)attribute.FixedArguments[0].Value!, (int)attribute.FixedArguments[1].Value!, (int)attribute.FixedArguments[2].Value!);
+            : new ContextPacketInfo(
+                (PacketPart)(int)attribute.FixedArguments[0].Value!,
+                (int)attribute.FixedArguments[1].Value!,
+                (int)attribute.FixedArguments[2].Value!,
+                attribute.NamedArguments.FirstOrDefault(n => n.Name == "EndOffset").Value as int?);
 
     private static ClrMethod? Callee(MethodRef method) =>
         KernelSurface.OwnerOf(method) is { } owner && KernelSurface.IsKernelAssembly(owner.Assembly)
@@ -138,8 +152,10 @@ internal sealed partial class FunctionBuilder
             PacketPart.Start => Emit(Op.PacketData, IrShape.Ptr, context),
             _ => Emit(Op.PacketDataEnd, IrShape.Ptr, context),
         };
-        value.Imm = packet.Offset + (packet.Part == PacketPart.End ? packet.Width : 0);
+        value.Imm = packet.Part == PacketPart.End ? packet.End : packet.Offset;
         value.Sub = packet.Width;
+        if (packet.EndOffset is { } end)
+            value.Aux = new PacketMetadata(end);
         return value;
     }
 }

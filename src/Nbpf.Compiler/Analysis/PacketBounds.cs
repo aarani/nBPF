@@ -20,6 +20,8 @@ internal sealed record PacketCover(IrInst Check, long Delta);
 /// (<see cref="DiagnosticCodes.UncheckedPacketAccess"/>), pointer arithmetic the verifier refuses (<see cref="DiagnosticCodes.BadPacketArithmetic"/>), and a
 /// pointer or cursor used after a helper moved the packet (<see cref="DiagnosticCodes.StalePacketPointer"/>). What it cannot follow (a pointer read back from
 /// memory, one that may be of the stack or the packet) it says nothing about: the verifier is still the last word.</para>
+/// <para>The metadata before the packet (<c>ctx.DataMeta</c>, <c>ctx.Metadata</c>) is bytes of its own, which end where the packet starts: a pointer into it is
+/// compared with <c>Data</c>, and what one of the two has checked says nothing of the other.</para>
 /// </summary>
 internal static class PacketBounds
 {
@@ -30,6 +32,9 @@ internal static class PacketBounds
     private const long MaxVariableOffset = 1L << 29;
 
     private const long Unbounded = long.MaxValue / 4;
+
+    /// <summary>The start of the metadata before the packet, as the base of the pointers into it (a null base is the start of the packet).</summary>
+    private static readonly IrInst MetadataStart = new(Op.Undef, IrShape.Ptr);
 
     /// <summary>Analyses functions in call order, callers before what they call. With <paramref name="report"/> false nothing is reported, but each <c>RefAt</c> is still given what covers it.</summary>
     internal static void Run(IReadOnlyList<IrFunction> callersFirst, DiagnosticBag diagnostics, bool report)
@@ -63,7 +68,14 @@ internal static class PacketBounds
     private sealed class Entry
     {
         internal long Start { get; set; }
+        internal long MetadataStart { get; set; }
         internal Dictionary<int, long> Parameters { get; } = [];
+
+        /// <summary>The parameters that every call gives a pointer or a cursor into the metadata.</summary>
+        internal HashSet<int> Metadata { get; } = [];
+
+        /// <summary>The parameters that every call gives the start of the packet (<c>ctx.Data</c>), which pointers into the metadata are compared with.</summary>
+        internal HashSet<int> PacketStarts { get; } = [];
     }
 
     private sealed class State
@@ -162,6 +174,8 @@ internal static class PacketBounds
             if (block == _function.Entry)
             {
                 var first = new State { Start = _entry?.Start ?? 0 };
+                if (_entry is { MetadataStart: > 0 })
+                    first.Bytes[MetadataStart] = _entry.MetadataStart;
                 foreach (var parameter in _function.Instructions.Where(i => i.Op == Op.Param && i.Kind == PtrKind.Packet))
                     if (_entry is not null && _entry.Parameters.TryGetValue((int)parameter.Imm, out var passed))
                         first.Bytes[parameter] = passed;
@@ -254,17 +268,51 @@ internal static class PacketBounds
             if (variable is not null)
                 state.Bytes[check] = Math.Max(state.Bytes.GetValueOrDefault(check), check.Imm);
             else if (constant >= 0 && constant + check.Imm <= MaxPacketOffset)
-                state.Start = Math.Max(state.Start, constant + check.Imm);
+                FromStart(state, Metadata(check.Operands[0]) ? MetadataStart : null, constant + check.Imm);
         }
 
-        /// <summary>A comparison of a packet pointer with <c>data_end</c>: the pointer is at most the end where it is true, so the bytes before it are there.</summary>
+        /// <summary>How many bytes are known to be there after a base: the start of the packet (null), of the metadata, or a checked pointer.</summary>
+        private static long Known(State state, IrInst? from) => from is null ? state.Start : state.Bytes.GetValueOrDefault(from);
+
+        private static void FromStart(State state, IrInst? from, long bytes)
+        {
+            if (from is null)
+                state.Start = Math.Max(state.Start, bytes);
+            else
+                state.Bytes[from] = Math.Max(state.Bytes.GetValueOrDefault(from), bytes);
+        }
+
+        /// <summary>Whether a pointer or a cursor is into the metadata before the packet: all of what it is made from is.</summary>
+        private bool Metadata(IrInst value)
+        {
+            var roots = Roots(value).ToList();
+            return roots.Count > 0 && roots.All(root => root.Op switch
+            {
+                Op.PacketRefAt => Metadata(root.Operands[0]),
+                Op.Param => _entry?.Metadata.Contains((int)root.Imm) == true,
+                _ => root.Aux is PacketMetadata,
+            });
+        }
+
+        /// <summary>Whether a pointer is <c>ctx.Data</c> itself, the only one the verifier learns about the metadata from.</summary>
+        private bool IsPacketStart(IrInst pointer) =>
+            Is(pointer, PtrKind.Packet) && !Metadata(pointer)
+            && (pointer.Op == Op.Param ? _entry?.PacketStarts.Contains((int)pointer.Imm) == true : Raw(pointer) is (null, 0));
+
+        /// <summary>Whether comparing <paramref name="pointer"/> with <paramref name="end"/> says where the pointer is: <c>DataEnd</c> ends the packet, its start the metadata.</summary>
+        private bool Ends(IrInst end, IrInst pointer) => Is(pointer, PtrKind.Packet) && (Metadata(pointer) ? IsPacketStart(end) : Is(end, PtrKind.PacketEnd));
+
+        /// <summary>
+        /// A comparison of a packet pointer with <c>data_end</c>, or of a metadata pointer with <c>data</c>: the pointer is at most the end where it is true, so the
+        /// bytes before it are there.
+        /// </summary>
         private void Compared(State state, IrInst compare, bool truth)
         {
             var (left, right) = (compare.Operands[0], compare.Operands[1]);
             var op = compare.CmpOp;
-            if (Is(left, PtrKind.PacketEnd) && Is(right, PtrKind.Packet))
+            if (Ends(left, right))
                 (left, right, op) = (right, left, op switch { CmpOp.Ult => CmpOp.Ugt, CmpOp.Ugt => CmpOp.Ult, CmpOp.Ule => CmpOp.Uge, CmpOp.Uge => CmpOp.Ule, _ => op });
-            if (!Is(left, PtrKind.Packet) || !Is(right, PtrKind.PacketEnd) || Stale(state, left) || Stale(state, right) || Decompose(state, left) is not { } pointer)
+            if (!Ends(right, left) || Stale(state, left) || Stale(state, right) || Decompose(state, left) is not { } pointer)
                 return;
             if (!truth)
                 op = op switch { CmpOp.Ult => CmpOp.Uge, CmpOp.Uge => CmpOp.Ult, CmpOp.Ule => CmpOp.Ugt, CmpOp.Ugt => CmpOp.Ule, _ => op };
@@ -273,10 +321,7 @@ internal static class PacketBounds
             var upTo = op switch { CmpOp.Ult => pointer.Offset + 1, CmpOp.Ule => pointer.Offset, _ => -1 };
             if (upTo < 0 || Highest(pointer.Base) + upTo > MaxPacketOffset)
                 return;
-            if (pointer.Base is null)
-                state.Start = Math.Max(state.Start, upTo);
-            else
-                state.Bytes[pointer.Base] = Math.Max(state.Bytes.GetValueOrDefault(pointer.Base), upTo);
+            FromStart(state, pointer.Base, upTo);
         }
 
         private static bool Is(IrInst value, PtrKind kind) => value.Shape == IrShape.Ptr && value.Kind == kind;
@@ -316,13 +361,16 @@ internal static class PacketBounds
             return (offset, 0);
         }
 
-        /// <summary>A packet pointer as a base (null for the start of the packet, else a pointer the verifier gives an identity of its own) and a constant offset from it.</summary>
+        /// <summary>
+        /// A packet pointer as a base (null for the start of the packet, <see cref="PacketBounds.MetadataStart"/> for that of the metadata, else a pointer the verifier
+        /// gives an identity of its own) and a constant offset from it.
+        /// </summary>
         private (IrInst? Base, long Offset)? Decompose(State state, IrInst pointer)
         {
             switch (pointer.Op)
             {
                 case Op.PacketData:
-                    return (null, 0);
+                    return (Metadata(pointer) ? MetadataStart : null, 0);
                 case Op.Refine:
                     return Decompose(state, pointer.Operands[0]);
                 case Op.Binary when pointer.Shape == IrShape.Ptr && pointer.BinOp is BinOp.Add or BinOp.Sub:
@@ -337,7 +385,7 @@ internal static class PacketBounds
                 {
                     var (variable, constant) = Offset(pointer.Operands[1]);
                     if (variable is null)
-                        return (null, constant);
+                        return (Metadata(pointer) ? MetadataStart : null, constant);
                     return pointer.Aux is PacketCover cover ? (cover.Check, cover.Delta) : null;
                 }
 
@@ -478,13 +526,15 @@ internal static class PacketBounds
         {
             var (variable, constant) = Offset(refAt.Operands[1]);
             var size = refAt.Imm;
+            var metadata = Metadata(refAt.Operands[0]);
             if (variable is null)
             {
-                if (constant >= 0 && constant + size <= state.Start)
+                var known = Known(state, metadata ? MetadataStart : null);
+                if (constant >= 0 && constant + size <= known)
                     return;
                 Error(DiagnosticCodes.UncheckedRefAt,
-                    $"RefAt reads {size} bytes at offset {constant} of the packet, and no Has on every path to it covers them (they would need the first {constant + size} bytes; " +
-                    $"{(state.Start == 0 ? "none have" : $"{state.Start} have")} been checked). Call p.Has<T>({constant}) first and return when it is false, or use TryRead.", refAt.Loc);
+                    $"RefAt reads {size} bytes at offset {constant} of the {(metadata ? "metadata" : "packet")}, and no Has on every path to it covers them (they would need the first " +
+                    $"{constant + size} bytes; {(known == 0 ? "none have" : $"{known} have")} been checked). Call p.Has<T>({constant}) first and return when it is false, or use TryRead.", refAt.Loc);
                 return;
             }
 
@@ -493,7 +543,7 @@ internal static class PacketBounds
                 if (check.Op is not (Op.PacketHas or Op.PacketTryRead))
                     continue;
                 var (of, at) = Offset(check.Operands[1]);
-                if (of != variable || constant < at || constant - at + size > check.Imm)
+                if (of != variable || constant < at || constant - at + size > check.Imm || Metadata(check.Operands[0]) != metadata)
                     continue;
                 refAt.Aux = new PacketCover(check, constant - at);
                 return;
@@ -519,12 +569,16 @@ internal static class PacketBounds
             if (InRefAt(pointer, offset, size) || Proved(pointer, offset, size, state, []) || Decompose(state, pointer) is not { } at)
                 return;
             var total = at.Offset + offset;
-            var where = at.Base is null ? $"at byte {total} of the packet" : $"at {(total < 0 ? "" : "+")}{total} from a pointer into the packet";
+            var metadata = Metadata(pointer);
+            var where = at.Base is null ? $"at byte {total} of the packet"
+                : at.Base == MetadataStart ? $"at byte {total} of the metadata"
+                : $"at {(total < 0 ? "" : "+")}{total} from a pointer into the {(metadata ? "metadata" : "packet")}";
+            var (end, what) = metadata ? ("Data, where the metadata ends,", "data") : ("DataEnd", "end");
             var why = at.Base is not null && Highest(at.Base) > MaxPacketOffset
-                ? $"The offset added to that pointer is not bounded by {MaxPacketOffset}, so no comparison with DataEnd can prove it: mask it (`n & 0xfff`) or check its range first."
-                : at.Base is null
-                    ? $"Compare with DataEnd first: `if (data + {Math.Max(total + size, 0)} > end) return ...;` (or `p.Has<T>(offset)`)."
-                    : "Compare this very pointer with DataEnd first: `if (p + 1 > end) return ...;`. A check of another pointer, or of the same sum computed again, does not count.";
+                ? $"The offset added to that pointer is not bounded by {MaxPacketOffset}, so no comparison with {end} can prove it: mask it (`n & 0xfff`) or check its range first."
+                : at.Base is null || at.Base == MetadataStart
+                    ? $"Compare with {end} first: `if ({(metadata ? "meta" : "data")} + {Math.Max(total + size, 0)} > {what}) return ...;` (or `p.Has<T>(offset)`)."
+                    : $"Compare this very pointer with {end} first: `if (p + 1 > {what}) return ...;`. A check of another pointer, or of the same sum computed again, does not count.";
             Error(DiagnosticCodes.UncheckedPacketAccess, $"this {does} {size} byte{(size == 1 ? "" : "s")} {where}, and nothing on every path to it has checked that they are there. {why}", use.Loc);
         }
 
@@ -540,13 +594,13 @@ internal static class PacketBounds
             if (Decompose(state, pointer) is not { } at)
                 return true; // nothing is known of this pointer, and nothing is claimed
             var from = at.Offset + offset;
-            if (from >= 0 && from + size <= (at.Base is null ? state.Start : state.Bytes.GetValueOrDefault(at.Base)))
+            if (from >= 0 && from + size <= Known(state, at.Base))
                 return true;
 
             // A pointer chosen between others, as after `p = x ? data + 14 : data + 18`: proved if each of them is. Only for constant offsets into the packet:
             // a pointer with a variable part may be the one a loop made in its last round, whose check this round's says nothing about.
             return at.Base is { Op: Op.Phi } phi && seen.Add(phi)
-                && phi.Operands.All(o => Decompose(state, o) is { Base: null or { Op: Op.Phi } } && Proved(o, from, size, state, seen));
+                && phi.Operands.All(o => Decompose(state, o) is (var start, _) && (start is null or { Op: Op.Phi } || start == MetadataStart) && Proved(o, from, size, state, seen));
         }
 
         /// <summary>What the verifier refuses when the pointer is computed, whether or not it is used.</summary>
@@ -574,14 +628,37 @@ internal static class PacketBounds
             if (first)
                 entries[callee] = entry = new Entry();
             entry!.Start = first ? state.Start : Math.Min(entry.Start, state.Start);
+            var metadataStart = Known(state, MetadataStart);
+            entry.MetadataStart = first ? metadataStart : Math.Min(entry.MetadataStart, metadataStart);
+            var (metadata, starts) = (new HashSet<int>(), new HashSet<int>());
             for (var i = 0; i < call.Operands.Count; i++)
             {
-                if (call.Operands[i] is not { Shape: IrShape.Ptr, Kind: PtrKind.Packet } pointer)
+                var argument = call.Operands[i];
+                if (argument.Shape == IrShape.Packet || argument is { Shape: IrShape.Ptr, Kind: PtrKind.Packet })
+                {
+                    if (Metadata(argument))
+                        metadata.Add(i);
+                    else if (IsPacketStart(argument))
+                        starts.Add(i);
+                }
+
+                if (argument is not { Shape: IrShape.Ptr, Kind: PtrKind.Packet } pointer)
                     continue;
                 var available = Decompose(state, pointer) is { } at && at.Offset >= 0 && !Stale(state, pointer)
-                    ? Math.Max(0, (at.Base is null ? state.Start : state.Bytes.GetValueOrDefault(at.Base)) - at.Offset)
+                    ? Math.Max(0, Known(state, at.Base) - at.Offset)
                     : 0;
                 entry.Parameters[i] = entry.Parameters.TryGetValue(i, out var other) ? Math.Min(other, available) : available;
+            }
+
+            if (first)
+            {
+                entry.Metadata.UnionWith(metadata);
+                entry.PacketStarts.UnionWith(starts);
+            }
+            else
+            {
+                entry.Metadata.IntersectWith(metadata);
+                entry.PacketStarts.IntersectWith(starts);
             }
         }
 
