@@ -247,15 +247,12 @@ public sealed class IrBlock
 }
 
 /// <summary>A piece of stack memory: an address-taken local, or a struct local.</summary>
-public sealed class IrSlot(int index, string name, int size, int align, bool zeroInit, TypeSig? type)
+public sealed class IrSlot(int index, string name, int size, int align, TypeSig? type)
 {
     public int Index { get; } = index;
     public string Name { get; } = name;
     public int Size { get; } = size;
     public int Align { get; } = align;
-
-    /// <summary>The C# local was declared <c>.locals init</c>: its bytes are zero until written.</summary>
-    public bool ZeroInit { get; } = zeroInit;
 
     public TypeSig? Type { get; } = type;
 }

@@ -75,10 +75,10 @@ internal static class SlotInitialization
                 case Op.PacketTryRead:
                     Write(inst.Operands[2], 0, inst.Imm);
                     break;
-                case Op.Binary or Op.Refine or Op.MapValueRef or Op.InnerMap or Op.StackAddr or Op.KernelFieldAddr:
-                    break; // address arithmetic: judged where the address is used
+                case Op.Binary or Op.Refine or Op.MapValueRef or Op.InnerMap when SlotOf(inst) is not null:
+                    break; // an address SlotOf can follow: judged where it is used
                 default:
-                    // Passed to a call, a map, an atomic, a phi, a return: the callee may read it.
+                    // Passed to a call, a map, an atomic, a phi, a return, or made into an address SlotOf cannot follow: any of it may be read.
                     foreach (var operand in inst.Operands)
                         Read(operand);
                     break;

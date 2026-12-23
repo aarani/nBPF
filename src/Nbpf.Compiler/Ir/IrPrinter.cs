@@ -41,10 +41,11 @@ public static class IrPrinter
         var section = function.Program is { } p ? $"  [{p.Describe()}]" : "";
         output.WriteLine($"func {function.Name}({parameters}) -> {ShapeName(function.ReturnShape)}{section}");
 
+        var zeroed = Backend.SlotInitialization.SlotsNeedingZero(function);
         foreach (var slot in function.Slots)
         {
             output.WriteLine($"  slot s{slot.Index} {slot.Name}: {slot.Size} bytes, align {slot.Align}" +
-                             (slot.ZeroInit ? ", zeroed" : "") + (slot.Type is { } t ? $"  ; {t}" : ""));
+                             (zeroed.Contains(slot) ? ", zeroed" : "") + (slot.Type is { } t ? $"  ; {t}" : ""));
         }
 
         if (function.FrameBytes >= 0)

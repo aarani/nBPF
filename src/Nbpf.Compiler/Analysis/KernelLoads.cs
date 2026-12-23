@@ -32,7 +32,7 @@ internal static class KernelLoads
                     continue;
                 }
 
-                var slot = new IrSlot(function.Slots.Count, $"{info.Field.Struct}.{info.Field.Member}", 8, 8, false, null);
+                var slot = new IrSlot(function.Slots.Count, $"{info.Field.Struct}.{info.Field.Member}", 8, 8, null);
                 function.Slots.Add(slot);
                 var buffer = New(Op.StackAddr, IrShape.Ptr, read);
                 buffer.Aux = slot;

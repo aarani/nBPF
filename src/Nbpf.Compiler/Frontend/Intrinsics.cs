@@ -643,7 +643,7 @@ internal sealed partial class FunctionBuilder
             return inst;
         }
 
-        var slot = NewSlot($"{field.Struct}.{field.Member}", 8, 8, zeroInit: true, null);
+        var slot = NewSlot($"{field.Struct}.{field.Member}", 8, 8, null);
         var address = Emit(Op.KernelFieldAddr, IrShape.Ptr, pointer);
         address.Imm = unitOffset;
         address.Aux = info;

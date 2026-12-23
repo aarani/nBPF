@@ -252,7 +252,7 @@ internal sealed partial class FunctionBuilder
 
             if (cls.Kind == ClassKind.Scalar && f.AddressTakenArgs.Contains(i))
             {
-                var slot = NewSlot($"{f.Method.Name}.{f.Method.ParameterNames[Math.Max(0, i - (f.Method.Signature.HasThis ? 1 : 0))]}", 8, 8, false, null);
+                var slot = NewSlot($"{f.Method.Name}.{f.Method.ParameterNames[Math.Max(0, i - (f.Method.Signature.HasThis ? 1 : 0))]}", 8, 8, null);
                 f.ArgSlots[i] = slot;
                 var address = StackAddr(slot, 0);
                 Store(address, args[i], MemType.U64, 0);
@@ -271,12 +271,12 @@ internal sealed partial class FunctionBuilder
             var name = $"{f.Method.Name}.V_{i}";
             if (cls.Kind == ClassKind.Aggregate)
             {
-                f.LocalSlots[i] = NewSlot(name, cls.Layout!.Size, cls.Layout.Align, f.Body.InitLocals, f.Body.Locals[i]);
+                f.LocalSlots[i] = NewSlot(name, cls.Layout!.Size, cls.Layout.Align, f.Body.Locals[i]);
             }
             else if (cls.Kind == ClassKind.Scalar && f.AddressTakenLocals.Contains(i))
             {
                 var layout = TypeLayouts.Of(f.Body.Locals[i], out _);
-                f.LocalSlots[i] = NewSlot(name, layout?.Size ?? 8, layout?.Align ?? 8, f.Body.InitLocals, f.Body.Locals[i]);
+                f.LocalSlots[i] = NewSlot(name, layout?.Size ?? 8, layout?.Align ?? 8, f.Body.Locals[i]);
             }
         }
 
@@ -287,9 +287,9 @@ internal sealed partial class FunctionBuilder
             TranslateBlock(f, block);
     }
 
-    private IrSlot NewSlot(string name, int size, int align, bool zeroInit, TypeSig? type)
+    private IrSlot NewSlot(string name, int size, int align, TypeSig? type)
     {
-        var slot = new IrSlot(_fn.Slots.Count, name, size, align, zeroInit, type);
+        var slot = new IrSlot(_fn.Slots.Count, name, size, align, type);
         _fn.Slots.Add(slot);
         return slot;
     }
