@@ -31,6 +31,8 @@ internal enum BpfCmd
 internal enum BpfMapCreateFlags : uint
 {
     None = 0,
+    /// <summary>BPF_F_NO_PREALLOC — elements are allocated as they are added; the storage maps and tries take no other.</summary>
+    NoPrealloc = 1u << 0,
     /// <summary>BPF_F_RDONLY_PROG — the program side may only read the map.</summary>
     RdonlyProg = 1u << 7,
     /// <summary>BPF_F_MMAPABLE (5.5) — the map's values can be mapped into the host's memory; what a writable global of a program is read and written through.</summary>
@@ -51,9 +53,27 @@ public enum BpfMapType : uint
     LruHash = 9,
     LruPerCpuHash = 10,
     LpmTrie = 11,
+    ArrayOfMaps = 12,
+    HashOfMaps = 13,
+    DevMap = 14,
+    SockMap = 15,
+    CpuMap = 16,
+    XskMap = 17,
+    SockHash = 18,
+    CgroupStorage = 19,
+    ReusePortSockArray = 20,
+    PerCpuCgroupStorage = 21,
     Queue = 22,
     Stack = 23,
+    SkStorage = 24,
+    DevMapHash = 25,
     RingBuf = 27,
+    InodeStorage = 28,
+    TaskStorage = 29,
+    BloomFilter = 30,
+    UserRingBuf = 31,
+    CgrpStorage = 32,
+    Arena = 33,
 }
 
 public enum BpfProgType : uint
@@ -86,6 +106,9 @@ internal enum BpfAttachType : uint
     /// <summary>BPF_CGROUP_INET_EGRESS — a cgroup_skb program on packets a cgroup's sockets send.</summary>
     CgroupInetEgress = 1,
 
+    /// <summary>BPF_XDP_DEVMAP — an XDP program in a device map's value (5.8+).</summary>
+    XdpDevMap = 33,
+
     /// <summary>BPF_CGROUP_INET4_CONNECT — a cgroup sock_addr program on IPv4 connect(2).
     /// The other cgroup attach types are the values of <see cref="CgroupAttachType"/>.</summary>
     CgroupInet4Connect = 10,
@@ -95,6 +118,9 @@ internal enum BpfAttachType : uint
 
     /// <summary>BPF_TRACE_FEXIT — a tracing program on a kernel function's return (5.5+).</summary>
     TraceFexit = 25,
+
+    /// <summary>BPF_XDP_CPUMAP — an XDP program in a CPU map's value (5.9+).</summary>
+    XdpCpuMap = 35,
 
     /// <summary>BPF_XDP — an XDP program on a network interface, via a bpf_link (5.9+).</summary>
     Xdp = 37,

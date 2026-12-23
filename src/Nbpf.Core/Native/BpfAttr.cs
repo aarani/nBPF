@@ -23,6 +23,8 @@ internal unsafe struct MapCreateAttr
     public uint BtfFd;           // the BTF the two type ids are in; 0 with no ids
     public uint BtfKeyTypeId;    // 0 = no type given (a global-data section has none)
     public uint BtfValueTypeId;
+    public uint BtfVmlinuxValueTypeId; // struct_ops maps only; left 0
+    public ulong MapExtra;       // bloom filter: hashes; arena: user address (5.16)
 }
 
 /// <summary>Attr for BPF_BTF_LOAD.</summary>

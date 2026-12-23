@@ -1,5 +1,6 @@
 using Nbpf.Core;
 using Nbpf.Core.Native;
+using Nbpf.Core.Tests;
 using Xunit;
 using Xunit.Abstractions;
 using Xunit.Sdk;
@@ -22,6 +23,9 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>The test pins under <c>/sys/fs/bpf</c>, so bpffs has to be mounted there (eng/test-linux.sh and the QEMU guest mount it).</summary>
     public bool Pinning { get; set; }
 
+    /// <summary>The test moves a process into a cgroup of its own, which needs cgroup v2.</summary>
+    public bool Cgroup2 { get; set; }
+
     /// <summary>When set, the fact also needs this environment variable (it is a tool, not a check).</summary>
     public string? EnvironmentVariable { get; set; }
 
@@ -37,7 +41,8 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
             ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
             ?? KernelRequirement.SkipReason(ProgType)
             ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null)
-            ?? (Pinning && !BpfFs.IsOnBpfFs(BpfFs.DefaultPath) ? $"bpffs is not mounted (mount -t bpf bpf {BpfFs.DefaultPath})." : null);
+            ?? (Pinning && !BpfFs.IsOnBpfFs(BpfFs.DefaultPath) ? $"bpffs is not mounted (mount -t bpf bpf {BpfFs.DefaultPath})." : null)
+            ?? (Cgroup2 && TestCgroup.Root is null ? "cgroup v2 is not mounted" : null);
         set => base.Skip = value;
     }
 }

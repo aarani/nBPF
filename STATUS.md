@@ -51,8 +51,9 @@ src/Nbpf.Core/        Core library: syscalls, program/map wrappers, ring buffer
   build/                 Nbpf.Core.targets: embeds the objects of referenced projects in the host's assembly (BpfObject.Load(Type))
   Native/                bpf(2) syscall layer, bpf_attr structs, errno mapping
   Insns/                 BPF instruction/assembler types
-  Maps/                  Map CRUD wrappers
-  RingBuf/               Ring buffer consumer (mmap + epoll)
+  Maps/                  Map CRUD wrappers and the typed views of the other map types
+  RingBuf/               Ring buffer consumer (mmap + epoll) and user ring buffer producer
+  PerfBuf/               Perf buffer consumer (bpf_perf_event_output)
   ObjectFile/            .bpf.o loader: map planning, relocations, BpfObject
   Features/              Kernel feature probes and the fallbacks built on them
   Pinning/               Pins on bpffs: BpfFs, pinned maps, programs and links
@@ -185,6 +186,18 @@ Phase 1 is complete:
   - Maps are created with the BTF types of their keys and values (a global-data
     map's value is its `DATASEC`). Map types that take none (queue, stack, ring
     buffer and others) are created without.
+  - Every other map type of the libbpf idiom loads too: `values` (the inner maps
+    of a map of maps and a program array's programs, put in place at load),
+    `map_extra`, an arena and its `__arena` variables, and `xdp/devmap` and
+    `xdp/cpumap` programs (and their `xdp.frags/…` forms). Sizes the kernel fixes (CPU count, stack depth) are
+    filled in as libbpf does. A map or map feature the kernel is too old for says
+    which release it needs.
+  - **Typed views** (`BpfObjectMap.As…`): perf event array (`AsPerfEventArray`
+    for counters, `AsPerfBuffer<T>` to consume events), stack traces, cgroup
+    array, device, CPU and XSK maps, sockmap, sockhash and reuseport array,
+    storage maps (by a descriptor of the socket, file, task or cgroup), maps of
+    maps (with `CreateInner`), bloom filter, user ring buffer (a producer) and
+    arena.
   - If the kernel refuses the BTF, the object loads without it, and
     `BpfObject.BtfError` says why.
   Tested on 6.18.64 and 6.8.12 under Apple `container`; 5.4.302 runs in CI's
@@ -747,8 +760,9 @@ programs and links can be pinned and opened again, by this process or another.
   `<BpfLoadOptions.PinRootPath>/<name>`, `/sys/fs/bpf` by default.
   `MapPinPaths` pins maps at other paths, `.data` and `.bss` included, and
   `ProgramPinPaths` pins programs. A map already pinned is used instead of a new
-  one, with what it holds, when its type, key size, value size, max entries and
-  flags match (libbpf's check), and refused otherwise. `BpfObjectMap.Reused`
+  one, with what it holds, when its type, key size, value size, max entries,
+  flags and `map_extra` match (libbpf's check, with what the kernel and the
+  loader add to a map allowed for), and refused otherwise. `BpfObjectMap.Reused`
   says which happened. Two loaders that start together both find no pin and both
   make the map; the one whose `BPF_OBJ_PIN` then finds the other's pin (`EEXIST`)
   closes its own map and reuses the other's, as libbpf does. A map pinned by name
@@ -757,6 +771,11 @@ programs and links can be pinned and opened again, by this process or another.
   pin is not reused, as in libbpf: something already pinned at a
   `ProgramPinPaths` path fails the load, so a loader that starts again unpins its
   programs first. A load that fails removes what it had pinned.
+- **The other map types** are pinned and taken again in the same way, and
+  `BpfObjectMap.Open(path)` gives the typed view of each (`AsDevMap()` and the
+  rest). An arena is mapped at the same address by every process, so one taken
+  from a pin is mapped only when it was made with an address (`map_extra`;
+  `[ArenaAddress]` in C#).
 - **Without privileges:** a pin is made with mode 0600, so give another user
   access with `File.SetUnixFileMode` or `chown`, and search permission on each
   directory above it (systemd mounts `/sys/fs/bpf` 0700, and nBPF makes
@@ -929,7 +948,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   take (a counter that doubles, a bound that is a callee's parameter); `--no-loop-check` turns the check off.
 
   **Skeleton generator** (built, first slice; experimental): `src/Nbpf.SourceGen` reads each object a host embeds (the targets also hand the objects to the C# compiler as additional files) with the loader's own
-  parsers and writes `<Type>Skeleton` into the host's root namespace (or `NbpfSkeletonNamespace`; a name that is not C# is mapped part by part, `my-app` to `my_app`, `3d` to `_3d`, `class` to `@class`, and empty parts are dropped): the programs as `BpfProgram` members, the maps typed (`BpfMap<K,V>`, per-CPU and sequence maps, the map itself for a ring buffer or a
+  parsers and writes `<Type>Skeleton` into the host's root namespace (or `NbpfSkeletonNamespace`; a name that is not C# is mapped part by part, `my-app` to `my_app`, `3d` to `_3d`, `class` to `@class`, and empty parts are dropped): the programs as `BpfProgram` members, the maps typed (`BpfMap<K,V>`, per-CPU and sequence maps and the typed views of the other map types; the map itself for an untyped ring buffer, a perf event array or a
   program array), a struct that is a key or a value as the host's own type when it has a public one of that name and members laid out as the object's (same size, each member at its offset with its size; one with the name and members but another layout is the error NBPFGEN002, unless a type that does match exists), otherwise written into the class at the object's offsets, the read-only integer globals as nullable `Options`
   properties (set before the verifier sees them) with their compiled-in values in `Defaults`, the writable integer globals (`.data`, `.bss`) as get/set properties (below), and `Load(options)`, which reads the object back from the resource the build embedded. An editor's background (design-time) build compiles nothing, but `NbpfGetObjects` still answers it with the objects the last real build wrote
   (listed in the program project's `obj/.../nbpf-objects.txt`), so the editor sees the skeleton classes too; before the first real build there are none, and the editor shows errors at their uses until `dotnet build` has run once.
@@ -961,8 +980,15 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   `Submit` or `Discard`; one left open on any path is `NBPF1002` at the `Reserve`, where the verifier would only say
   "Unreleased reference". On the host, `obj.Maps["events"].AsRingBuf<T>()` reads them, and
   `new BpfLoadOptions { Constants = ... }` sets the object's `static readonly` fields before the verifier sees the
-  program. A fixture checks both on 5.15.227, 6.8.12 and 6.18.64. `Output` does not say when the buffer was
+  program. A fixture checks both on 5.15.227, 6.8.12 and 6.18.64. `Output` returns false when the buffer was
   full.
+
+  **Map types** (COMPILER.md, "Map types beyond tables"): perf event array, stack trace, cgroup array, device, CPU and XSK maps (with
+  `[XdpDevMap]` and `[XdpCpuMap]` programs), sockmap, sockhash, reuseport socket array, socket, inode, task and cgroup storage (and the
+  legacy cgroup storage), maps of maps, bloom filter, user ring buffer and arena are declared as static fields like the others, with
+  their helpers as members; the skeleton types each map that has one view. The legacy cgroup storage's and inode storage's helpers are
+  for cgroup and LSM programs, which the compiler does not have yet (#43): those objects are compiled, not run. The rest are run in
+  QEMU on the CI kernels that have them.
 
   Verifier refusals (M12): when the kernel refuses a program, the compiler says why at the C# line.
 
@@ -997,12 +1023,12 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   kernel's BTF, typed variables likewise, untyped symbols from `/proc/kallsyms`, and configuration values into a read-only map (weak ones the kernel lacks are
   zero). In C#, `Kfuncs.*` in `Nbpf.Kernel.Types` has a stub for 193 of the 272 kernel functions the pinned kernel tags (`eng/gen-kfuncs.cs`): task, cgroup and
   cpumask references, RCU locks, dynptrs, packet slices, open-coded iterators, crypto, work queues, casts, allocated objects in linked lists and red-black trees
-  (`Kptr<T>` and `PercpuKptr<T>` in map values) and more. A per-CPU kernel variable is declared `[Ksym]` and read through `Bpf.ThisCpuPtr` and its siblings. The others need struct_ops, arena maps or
+  (`Kptr<T>` and `PercpuKptr<T>` in map values) and more. A per-CPU kernel variable is declared `[Ksym]` and read through `Bpf.ThisCpuPtr` and its siblings. The others need struct_ops, arena pointers as arguments or
   kprobe sessions (issue #76). Run on real kernels (`ExternTests`, `KernelKfuncTests`).
 
   **Helpers.** Every BPF helper is accounted for by `eng/gen-helpers.cs`: a `Bpf.*` stub (a buffer and its size are one `ref T` or `in T`), a `Vmlinux.*` one in
   `Nbpf.Kernel.Types` for those that take or give kernel structures, a member of the maps (`ForEach`, `LookupOnCpu`, `InitTimer`, `SetTimerCallback`,
-  `RingBuffer.Query`), or listed as waiting for program types, map types, externs or kfuncs (issue #73). Among them: probe reads and user memory, packet bytes and
+  `RingBuffer.Query`), or listed as waiting for program types, externs or kfuncs (issue #73). Among them: probe reads and user memory, packet bytes and
   tunnel keys, stacks, `TracePrintk`, `Snprintf`, `Strncmp` (literal format strings), `SnprintfBtf`, `Bpf.Loop` and the other callbacks (static methods named as
   delegates), socket lookups (`BpfSocket`), dynptrs, spin locks and timers in map values (`BpfSpinLock`, `BpfTimer`), and sleepable fentry/fexit programs for
   `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`); the structures some helpers take (`bpf_fib_lookup`, a socket tuple) are

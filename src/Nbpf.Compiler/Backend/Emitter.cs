@@ -90,7 +90,7 @@ internal static class Emitter
     private static void Tidy(MFunction m)
     {
         foreach (var block in m.Blocks)
-            block.Insts.RemoveAll(i => i.Kind == MKind.Insn && i.Opcode == Isa.Alu64(Isa.MOV, Isa.X) && i.Dst == i.Src);
+            block.Insts.RemoveAll(i => i.Kind == MKind.Insn && i.Opcode == Isa.Alu64(Isa.MOV, Isa.X) && i.Off == 0 && i.Dst == i.Src); // a mov with an offset is a cast
 
         for (var b = 0; b < m.Blocks.Count; b++)
         {

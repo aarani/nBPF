@@ -196,7 +196,7 @@ internal sealed partial class FunctionBuilder
         }
 
         // The maps indexed by a key all do these three the same way, and the queue and the stack theirs.
-        switch (KernelSurface.KeyedMaps.ContainsKey(owner.FullName) ? $"KeyedMap::{method.Name}"
+        switch (KernelSurface.KeyedMaps.ContainsKey(owner.FullName) || MapSurface.IsKeyedMember(owner.FullName, method.Name) ? $"KeyedMap::{method.Name}"
             : KernelSurface.SequenceMaps.ContainsKey(owner.FullName) ? $"SequenceMap::{method.Name}"
             : owner.FullName == KernelSurface.TypedRingBuffer ? $"Nbpf.Kernel.RingBuffer::{method.Name}"
             : $"{owner.FullName}::{method.Name}")
@@ -312,9 +312,43 @@ internal sealed partial class FunctionBuilder
                 result = Entry.Of(EmitCompare(CmpOp.Eq, Load(address, MemType.U64, IrShape.Ptr, 0), Const(IrShape.Ptr, 0)));
                 return true;
 
-            case "Nbpf.Kernel.MapValue`1::get_IsNull" or "Nbpf.Kernel.KPtr`1::get_IsNull" or "Nbpf.Kernel.BpfSocket::get_IsNull" or "Nbpf.Kernel.BpfTcpSocket::get_IsNull" or "Nbpf.Kernel.PercpuPtr`1::get_IsNull":
+            case "Nbpf.Kernel.MapValue`1::get_IsNull" or "Nbpf.Kernel.KPtr`1::get_IsNull" or "Nbpf.Kernel.BpfSocket::get_IsNull" or "Nbpf.Kernel.BpfTcpSocket::get_IsNull" or "Nbpf.Kernel.PercpuPtr`1::get_IsNull"
+                or "Nbpf.Kernel.InnerMap`1::get_IsNull":
                 result = Entry.Of(EmitCompare(CmpOp.Eq, ValueOf(args[0]), Const(IrShape.Ptr, 0)));
                 return true;
+
+            case "Nbpf.Kernel.InnerMap`1::get_Map":
+            {
+                // The pointer the lookup gave, which operations on the map take, with what they need to know of the inner maps.
+                var type = ((GenericInstSig)method.DeclaringType).Arguments[0];
+                var inner = Emit(Op.InnerMap, IrShape.Ptr, ValueOf(args[0]));
+                inner.Aux = MapSurface.Template(type, _owner.Diagnostics)
+                    ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{type}' is not a map type of Nbpf.Kernel, which the inner maps of a map of maps are.");
+                result = Entry.Of(inner);
+                return true;
+            }
+
+            case "Nbpf.Kernel.Arena::Ref":
+            {
+                var arena = PopLike(args[0]);
+                var cast = Emit(Op.ArenaCast, IrShape.Ptr, arena, PopLike(args[1]));
+                result = Entry.Of(cast);
+                return true;
+            }
+
+            case "Nbpf.Kernel.BloomFilter`1::Add" or "Nbpf.Kernel.BloomFilter`1::MayContain":
+            {
+                // bpf_map_push_elem(map, value, flags) adds, and bpf_map_peek_elem(map, value) asks: both answer 0 for yes.
+                var map = PopLike(args[0]);
+                var add = method.Name == "Add";
+                var call = add
+                    ? Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]), Const(IrShape.I64, 0))
+                    : Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]));
+                call.Aux = add ? "bpf_map_push_elem" : "bpf_map_peek_elem";
+                call.Buffers = ValueBuffer(map, 1);
+                result = Entry.Of(EmitCompare(CmpOp.Eq, call, Const(IrShape.I64, 0)));
+                return true;
+            }
 
             case "Nbpf.Kernel.MapValue`1::get_Value":
                 result = Entry.Of(Emit(Op.MapValueRef, IrShape.Ptr, ValueOf(args[0])));
@@ -347,11 +381,12 @@ internal sealed partial class FunctionBuilder
 
             case "Nbpf.Kernel.RingBuffer::Output":
             {
-                // bpf_ringbuf_output(ringbuf, data, size, flags): the value is copied from the stack.
+                // bpf_ringbuf_output(ringbuf, data, size, flags): the value is copied from the stack; 0, or an error when there is no room.
                 var map = PopLike(args[0]);
-                var call = Emit(Op.CallHelper, IrShape.Void, map, PopLike(args[1]), Const(IrShape.I32, SizeOfEvent(method)), PopLike(args[2]));
+                var call = Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]), Const(IrShape.I32, SizeOfEvent(method)), PopLike(args[2]));
                 call.Aux = "bpf_ringbuf_output";
                 call.Buffers = [(1, SizeOfEvent(method))];
+                result = Entry.Of(EmitCompare(CmpOp.Eq, call, Const(IrShape.I64, 0)));
                 return true;
             }
 

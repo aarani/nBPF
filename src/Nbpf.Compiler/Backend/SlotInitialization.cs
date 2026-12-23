@@ -75,7 +75,7 @@ internal static class SlotInitialization
                 case Op.PacketTryRead:
                     Write(inst.Operands[2], 0, inst.Imm);
                     break;
-                case Op.Binary or Op.Refine or Op.MapValueRef or Op.StackAddr or Op.KernelFieldAddr:
+                case Op.Binary or Op.Refine or Op.MapValueRef or Op.InnerMap or Op.StackAddr or Op.KernelFieldAddr:
                     break; // address arithmetic: judged where the address is used
                 default:
                     // Passed to a call, a map, an atomic, a phi, a return: the callee may read it.
@@ -101,7 +101,7 @@ internal static class SlotInitialization
         {
             case Op.StackAddr:
                 return ((IrSlot)pointer.Aux!, pointer.Imm);
-            case Op.Refine or Op.MapValueRef:
+            case Op.Refine or Op.MapValueRef or Op.InnerMap:
                 return SlotOf(pointer.Operands[0]);
             case Op.Binary when pointer.Shape == IrShape.Ptr && pointer.BinOp is BinOp.Add && pointer.Operands[1].Op == Op.Const:
                 return SlotOf(pointer.Operands[0]) is { } inner ? (inner.Slot, inner.Offset + pointer.Operands[1].Imm) : null;

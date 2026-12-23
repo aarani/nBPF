@@ -29,17 +29,17 @@ internal sealed unsafe class Epoll : IDisposable
         if (_fd < 0) ThrowErrno("epoll_create1");
     }
 
-    public void Add(int fd, ulong token)
+    public void Add(int fd, ulong token, uint events = EPOLLIN)
     {
         int rc;
         if (IsPacked)
         {
-            var ev = new PackedEvent { Events = EPOLLIN, Data = token };
+            var ev = new PackedEvent { Events = events, Data = token };
             rc = Libc.epoll_ctl(_fd, EPOLL_CTL_ADD, fd, &ev);
         }
         else
         {
-            var ev = new AlignedEvent { Events = EPOLLIN, Data = token };
+            var ev = new AlignedEvent { Events = events, Data = token };
             rc = Libc.epoll_ctl(_fd, EPOLL_CTL_ADD, fd, &ev);
         }
         if (rc < 0) ThrowErrno("epoll_ctl(ADD)");

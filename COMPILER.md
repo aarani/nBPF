@@ -301,8 +301,8 @@ generation as the fallback) was decided from a measured package size, per DESIGN
   `Kprobe`, `Fentry`, `Fexit`; cgroup and TC attributes wait for the fixture that needs
   them. Maps: `ArrayMap<K,V>` and `HashMap<K,V>`, sealed classes whose lookups return
   `MapValue<V>` (`IsNull`, `ref Value`); `ProgramArray` (M8), a program array whose
-  `TailCall(ctx, index)` jumps to the program in a slot; and `RingBuffer` (M11), whose `Output`, `Reserve`, `Submit` and
-  `Discard` send events to the host. Fixtures disable CS0649 and CS8618, since a
+  `TailCall(ctx, index)` jumps to the program in a slot; `RingBuffer` (M11), whose `Output`, `Reserve`, `Submit` and
+  `Discard` send events to the host; and the map types of "Map types beyond tables", below. Fixtures disable CS0649 and CS8618, since a
   map field has no initializer by design.
 - **Packet.** `XdpContext` and `Packet` are `ref struct`s. `Packet` has `TryRead<T>(out)`,
   `TryRead<T>(offset, out)`, `Has<T>(offset)` and `RefAt<T>(offset)`; on the host
@@ -739,14 +739,15 @@ the real shape of the verifier problems is known.
     yet: none of the program types the surface has (XDP, TC, tracepoints, kprobes) is constrained (any scalar is accepted, an unknown
     action aborts). It arrives with the first program type that has a range, such as the cgroup ones.
   - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object. They have their C# forms now ("Helpers that take more than integers", below),
-    except those waiting for program types or map types (kfuncs have their own section, below).
+    except those waiting for program types (kfuncs have their own section, below).
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
     reports it.
   - **5.4 program-type data.** Only 5.15, 6.8 and 6.18 are measured; the loader's 5.4 floor is below the compiler's.
 
 ### Helpers that take more than integers
 
-`eng/gen-helpers.cs` accounts for all 211 helpers: a stub, a member of the surface (the maps' methods, `RingBuffer`, ...), or the issue one waits for. It fails on a
+`eng/gen-helpers.cs` accounts for all 211 helpers: a stub, a member of the surface (the maps' methods, `RingBuffer`, ...), or the issue one waits for. It also
+writes the UAPI structures the maps' members take and give (`MapStructs.g.cs`). It fails on a
 helper it cannot account for.
 
 - **What fills each register** is on the stub: `[HelperStub("probe_read", "0,s0,1")]` is the first C# argument, the size of what it refers to, then the second.
@@ -762,6 +763,41 @@ helper it cannot account for.
 - **Sleepable programs** (`[Fentry(..., Sleepable = true)]`, `fentry.s`) may call `CopyFromUser`. The kernel lets an fentry program sleep on a function that
   error injection allows (system calls, on a kernel built with it).
 
+### Map types beyond tables
+
+The maps that are not a table of keys and values, or a sequence, are declared as the others are: a static field of the object. One table (`Frontend/MapSurface.cs`)
+gives each type its kernel number and its BTF definition, and the object model, the restriction checker and the IR builder read it.
+
+| Declaration | Kernel map | What a program does with it |
+|---|---|---|
+| `PerfEventArray` | `PERF_EVENT_ARRAY` | `Output`, `SkbOutput`, `XdpOutput`, `Read`, `ReadValue` |
+| `StackTraceMap` | `STACK_TRACE` | `GetStackId` |
+| `CgroupArray` | `CGROUP_ARRAY` | `CurrentTaskUnderCgroup`, `SkbUnderCgroup` |
+| `DevMap<T>`, `DevMapHash<T>`, `CpuMap<T>`, `XskMap` | the redirect maps | `Redirect` (`bpf_redirect_map`, which gives the program's `XdpAction`), `Lookup` |
+| `SockMap`, `SockHash<TKey>` | socket maps | `Lookup` (a `BpfSocket` to release), `Delete` |
+| `ReusePortSockArray` | `REUSEPORT_SOCKARRAY` | what a reuseport program chooses a socket from |
+| `SkStorage<T>`, `InodeStorage<T>`, `TaskStorage<T>`, `CgrpStorage<T>` | storage maps | `Get`, `GetOrCreate`, `Delete` |
+| `CgroupStorage<T>`, `PerCpuCgroupStorage<T>` | the legacy cgroup storage | `Get` |
+| `ArrayOfMaps<TMap>`, `HashOfMaps<TKey, TMap>` | maps of maps | `Lookup`, then `Map` of the checked result |
+| `BloomFilter<T>` | `BLOOM_FILTER` | `Add`, `MayContain` |
+| `UserRingBuffer` | `USER_RINGBUF` | `Drain` (a `[BpfCallback]` over each record) |
+| `Arena` | `ARENA` | `[ArenaGlobal]` fields and `Ref<T>(address)` |
+
+- **The definition is what the kernel accepts for the type.** A map whose key or value the kernel takes no BTF for has `key_size` and `value_size`; a storage map
+  has the BTF types (which the kernel requires), no `max_entries` and `BPF_F_NO_PREALLOC`; an arena has `BPF_F_MMAPABLE`. What a type needs beyond `[MaxEntries]` is an
+  attribute: `[StackDepth]`, `[BloomHashes]` (`map_extra`), `[InnerMaxEntries]`, `[InnerMapFlags]` and `[ArenaAddress]` (an arena's `map_extra`, which a
+  pinned arena needs to be mapped by another load). A declaration the kernel would refuse is a compile error.
+- **Maps of maps.** The definition has a `values` member that points at the inner map's definition, as libbpf's idiom does. `Lookup` gives an `InnerMap<TMap>`,
+  checked for null like a value; its `Map` is a map of the type argument's shape, so it has the operations a map field of that type has. The host puts maps in.
+- **Programs of device and CPU maps** are `[XdpDevMap]` and `[XdpCpuMap]` methods (sections `xdp/devmap` and `xdp/cpumap`, or with `Frags = true` their `xdp.frags/…` forms, whose expected attach type the loader
+  sets). They are not attached: the host puts them in a map's entry.
+- **Arena pointers.** The arena is in BPF address space 1. `[ArenaGlobal]` fields go in the `.addr_space.1` section, and the loader places them in the arena. An
+  access to one, and `Ref<T>` of an address (an arena pointer as the host or the arena holds it), are `addr_space_cast`s to address space 0, which the verifier
+  and the JIT turn into the kernel's view. A program must reference the arena to cast, so the backend loads the map once in such a function.
+- **Where a program's type is not there yet.** The legacy cgroup storage's helper is for cgroup programs and inode storage's for LSM programs, and the socket maps'
+  redirect and update helpers take the contexts of `sock_ops`, `sk_skb`, `sk_msg` and `sk_reuseport` programs: the compiler has none of these program types (#43).
+- **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
+  are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)
 
 `eng/gen-kfuncs.cs` writes a `[KfuncStub]` for each function of the pinned BTF tagged `bpf_kfunc`, from its prototype: a struct pointer is a `KPtr<T>`, a
@@ -897,8 +933,8 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
   null edge counted as open, `Submit` not releasing, returns not checked, and a reservation smaller than the record
   (the verifier refuses the write). The loader's own suite passes on 6.18 except two sysctl tests that need a writable
   `/proc/sys`, which the container does not give; they fail the same way before this change.
-- **Not done.** `Output` returns nothing, so a full buffer drops the event without the program knowing (the
-  helper's result is ignored); no `ringbuf_query` and no dynptr variants (the wakeup flags, `RingbufFlags`, were added with the typed flags). The size
+- **A full buffer.** `Output` returns whether the event fit, so a program can count what it drops.
+- **Not done.** `Reserve` takes no flags. The size
   of a record is a compile-time constant. Constants are integers; a `.data` initial value cannot be set from the host,
   and nothing can change `.rodata` after load. The fixtures that use a ring buffer are XDP programs (ring buffers need 5.8, so the 5.15 floor has them and ran them).
 
@@ -1172,7 +1208,7 @@ Still to do, as work lands:
   grows with the paths and kernels prune differently. Needs a conservative rule so it does not fire on every loop.
 - **Surface completeness (decision 10).** The compiler reaches only part of what the kernel defines today.
   In the order I would close the gaps:
-  - **Helpers:** every one is generated, covered by a member of the surface, or listed against the issue it waits for (#43 program types, #47 map types, #46
+  - **Helpers:** every one is generated, covered by a member of the surface, or listed against the issue it waits for (#43 program types, #46
     externs and kfuncs); see "Helpers that take more than integers". **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`,
     `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the checksum and VLAN ones...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again
     after the call, as the kernel's verifier requires. The compiler reports a cursor or raw pointer used after one (`NBPF1006`; see "Packet headers, raw pointers and
@@ -1219,8 +1255,7 @@ Still to do, as work lands:
     `Peek(out value)` are the helpers `bpf_map_push_elem`, `bpf_map_pop_elem` and `bpf_map_peek_elem` and each says with a `bool` whether it worked; the object's map definition has a value and no
     key; `MapUpdateFlags.Exist` makes a push to a full map drop the oldest). The host gets a `BpfSequenceMap<T>` from `AsSequence<T>()` (`Push`, `TryPeek`, `TryPop` with the new
     `BPF_MAP_LOOKUP_AND_DELETE_ELEM`), and `AsTyped` refuses these maps. Tested in a real kernel (oldest first or newest first, a full queue, the program and the host taking from the same
-    one). Not done: bloom filter, the map-in-map types, the device, CPU and XSK maps
-    that `redirect_map` needs, the socket maps, perf event array and stack trace, and the storage maps.
+    one). The other map types are in "Map types beyond tables".
   - **Kernel-internal types and kfuncs:** the generator exists (`eng/gen-vmlinux.cs`, input `eng/vmlinux/*.btf.gz`, roots in
     `eng/vmlinux/roots.txt`, output `src/Nbpf.Kernel.Types/Vmlinux.g.cs`, its own assembly) and generates `task_struct` and the structures it
     embeds today: integers, enums (the integer type, with the enum named in the attribute so the object's BTF describes the member as an enum),
@@ -1271,13 +1306,11 @@ allowed return values too, and the check of a program's return against them (M7)
 **Context fields.** TC's array fields (`cb`, `remote_ip6`, `local_ip6`) and pointer fields (`flow_keys`, `sk`) are not generated, and reading a field newer than the target kernel is
 not a compile error (the verifier refuses it).
 
-**Helpers.** Those that need a program type, a map type, an extern or a kfunc that does not exist yet have no stub. After a helper that changes the packet, a stale
+**Helpers.** Those that need a program type, an extern or a kfunc that does not exist yet have no stub. After a helper that changes the packet, a stale
 `Packet` cursor or packet pointer is a compile error (`NBPF1006`). Packet memory given to a helper (a `ref T` or `in T` argument, a map's key or value) has to be checked as a read does (`NBPF1004`). Helper availability is measured only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and
 helpers that need a GPL license are not checked at compile time.
 
-**Maps.** Done: array, hash, program array, ring buffer, per-CPU array and hash, LRU hash and per-CPU LRU hash, LPM trie, queue and stack. Not done: bloom filter, maps of maps, device, CPU and
-XSK maps, socket maps, perf event array, stack trace, the storage maps (task, inode, socket, cgroup), cgroup array, arena, user ring buffer. `RingBuffer.Output` returns nothing, so a program
-cannot tell that a full buffer dropped its event.
+**Maps.** Every map type has a declaration except the struct_ops maps, which come with their program type (#43). `Ipv6LpmKey` has no test.
 
 **Constants and enums.** The enums of program types that do not exist yet (`bpf_sock_ops` flags, socket options) are not generated. Everything a helper or a program type takes today is.
 

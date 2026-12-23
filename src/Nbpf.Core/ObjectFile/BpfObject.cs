@@ -123,16 +123,18 @@ public sealed class BpfObject : IDisposable
             var config = externs.Config;
             pins.CheckMaps(specs, config is not null);
 
-            foreach (var spec in specs)
+            foreach (var planned in specs)
             {
+                var spec = WithDefaultSize(planned); // what a pinned map is compared with is what would be made
                 var pin = pins.PathOf(spec);
                 if (pin is not null && pins.TryReuse(spec, pin) is { } reused)
                 {
-                    maps.Add(spec.Name, WithSection(reused, spec, options));
+                    maps.Add(spec.Name, reused); // first, so that a failure below closes it
+                    AsReused(reused, spec, options, btfHandle);
                     continue;
                 }
 
-                maps.Add(spec.Name, CreateMap(GlobalDataSections.Classify(spec.Name) == GlobalDataKind.ReadOnly ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true, btfHandle));
+                maps.Add(spec.Name, CreateMap(GlobalDataSections.Classify(spec.Name) == GlobalDataKind.ReadOnly ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true, btfHandle, btfError));
                 if (pin is null || pins.TryPin(maps[spec.Name], pin))
                     continue;
 
@@ -140,8 +142,14 @@ public sealed class BpfObject : IDisposable
                 maps.Remove(spec.Name, out var lost);
                 lost!.Section?.Dispose();
                 lost.Handle.Dispose();
-                maps.Add(spec.Name, WithSection(pins.ReuseOfAnother(spec, pin), spec, options));
+                var theirs = pins.ReuseOfAnother(spec, pin);
+                maps.Add(spec.Name, theirs);
+                AsReused(theirs, spec, options, btfHandle);
             }
+
+            var arena = PlaceArena(specs, maps);
+            // Maps that are in maps from the start; programs follow once they are loaded.
+            FillSlots(specs, maps, programs, ofPrograms: false);
 
             // The configuration values, in a map the programs read and cannot write.
             if (config is not null)
@@ -149,7 +157,7 @@ public sealed class BpfObject : IDisposable
                 var datasec = btf!.Find(".kconfig", BtfKind.Datasec)!;
                 maps.Add(".kconfig", CreateMap(
                     new BpfMapSpec(".kconfig", BpfMapType.Array, 4, (uint)config.Length, 1, BpfMapCreateFlags.RdonlyProg, config, true, 0, (uint)datasec.Id),
-                    mmap: false, btfHandle));
+                    mmap: false, btfHandle, btfError));
             }
 
             if (unplaced.Count > 0)
@@ -158,7 +166,7 @@ public sealed class BpfObject : IDisposable
 
             var mapFds = maps.ToDictionary(m => m.Key, m => m.Value.Handle.Fd);
             string license = License(elf);
-            var linkedPrograms = BpfLinker.Link(elf, mapFds, externs);
+            var linkedPrograms = BpfLinker.Link(elf, mapFds, externs, arena);
             pins.CheckPrograms(linkedPrograms);
             var usdt = UsdtMaps.Of(maps);
             foreach (var linked in linkedPrograms)
@@ -176,7 +184,7 @@ public sealed class BpfObject : IDisposable
                 var cgroupHook = CgroupAttachment.ParseSection(linked.SectionName);
                 var (expectedAttachType, attachBtfId) = tracing is not null
                     ? TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features)
-                    : ((uint)(cgroupHook ?? 0), 0u);
+                    : (cgroupHook is { } hook ? (uint)hook : ProgSections.XdpAttachType(linked.SectionName), 0u);
                 // A program of a multi-probe section is loaded for the multi link where the kernel has it, and as a plain kprobe where not.
                 BpfAttachType? multi = linked.Type != BpfProgType.Kprobe ? null
                     : ProgSections.IsKprobeMulti(linked.SectionName) && features.HasAttachFeature(BpfAttachFeature.KprobeMulti) ? BpfAttachType.TraceKprobeMulti
@@ -224,6 +232,7 @@ public sealed class BpfObject : IDisposable
                 });
             }
 
+            FillSlots(specs, maps, programs, ofPrograms: true);
             pins.PinPrograms(programs);
 
             return new BpfObject(maps, programs, GlobalsOf(btf, maps), btfHandle, btfError);
@@ -232,11 +241,7 @@ public sealed class BpfObject : IDisposable
         {
             pins.Undo();
             foreach (var program in programs.Values) program.Dispose();
-            foreach (var map in maps.Values)
-            {
-                map.Section?.Dispose();
-                map.Handle.Dispose();
-            }
+            foreach (var map in maps.Values) map.Release();
             btfHandle?.Dispose();
             throw;
         }
@@ -273,8 +278,10 @@ public sealed class BpfObject : IDisposable
         if (btf is null)
             return globals;
 
-        foreach (var (sectionName, map) in maps)
+        foreach (var (name, map) in maps)
         {
+            // A global-data section is a map of its own name; __arena variables are in the arena, whatever it is called.
+            var sectionName = map.Type == BpfMapType.Arena ? BpfMapPlanner.ArenaSection : name;
             if (map.Section is null || btf.Find(sectionName, BtfKind.Datasec) is not IBtfDatasec datasec)
                 continue;
             foreach (var variable in datasec.Variables)
@@ -323,17 +330,28 @@ public sealed class BpfObject : IDisposable
         return spec with { InitialValue = bytes };
     }
 
-    /// <summary>A reused map with the memory of its section, when it is a writable global-data one.</summary>
-    private static BpfObjectMap WithSection(BpfObjectMap reused, in BpfMapSpec spec, BpfLoadOptions? options)
+    /// <summary>Gives a reused map what a created one has: the object's BTF, the memory of a writable global-data section, the mapping of an arena.</summary>
+    private static void AsReused(BpfObjectMap reused, in BpfMapSpec spec, BpfLoadOptions? options, BpfBtfHandle? btf)
     {
+        reused.Btf = btf;
         if (GlobalDataSections.Classify(spec.Name) is GlobalDataKind.Data or GlobalDataKind.Bss)
             reused.Section = new GlobalSection(reused.Handle, (int)spec.ValueSize, readOnly: false,
                 map: options?.DisableGlobalDataMmap != true && (reused.Flags & (uint)BpfMapCreateFlags.Mmapable) != 0);
-        return reused;
+        if (spec.Type == BpfMapType.Arena)
+            reused.MapArena();
     }
 
-    private static BpfObjectMap CreateMap(in BpfMapSpec spec, bool mmap, BpfBtfHandle? btf)
+    /// <summary>A perf event array with no size has an entry for every CPU.</summary>
+    private static BpfMapSpec WithDefaultSize(in BpfMapSpec spec) =>
+        spec.Type == BpfMapType.PerfEventArray && spec.MaxEntries == 0 ? spec with { MaxEntries = (uint)BpfPerCpuMap<int, int>.PossibleCpus() } : spec;
+
+    internal static BpfObjectMap CreateMap(in BpfMapSpec planned, bool mmap, BpfBtfHandle? btf, string? btfError)
     {
+        var spec = WithDefaultSize(planned);
+        if (btf is null && BpfSyscall.RequiresBtf(spec.Type))
+            throw new NotSupportedException(
+                $"Map '{spec.Name}' ({spec.Type}) is created with the BTF types of its keys and values, and there is no BTF in the kernel to name them in. {btfError}");
+
         var types = btf is null ? default : new MapBtf(btf.Fd, spec.BtfKeyTypeId, spec.BtfValueTypeId);
         // A writable global-data section is created so that it can be mapped into this process where the kernel allows it (5.5); an older one refuses the flag, and the map is made without.
         BpfMapHandle? handle = null;
@@ -354,25 +372,105 @@ public sealed class BpfObject : IDisposable
                 mmapable = true;
             }
         }
-        handle ??= BpfSyscall.CreateMap(
-            spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries,
-            (uint)spec.Flags, name, types);
 
-        // Populate before freezing, freeze before any program loads: the verifier
-        // reads frozen read-only data at load time and treats it as constant, which is
-        // what lets it prune branches on config values (DESIGN §4.4).
-        if (spec.InitialValue is { } initial)
+        // The kernel learns what a map of maps may hold from one such map, which is not needed afterwards.
+        using (var template = spec.Inner is { } inner ? CreateMap(inner.Spec with { Name = spec.Name + ".inner" }, mmap: false, btf, btfError) : null)
         {
-            ReadOnlySpan<byte> key = stackalloc byte[4]; // index 0 of the array map
-            BpfSyscall.UpdateElem(handle, key, initial, MapUpdateFlags.Any);
+            try
+            {
+                handle ??= BpfSyscall.CreateMap(
+                    spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries,
+                    (uint)spec.Flags, name, types, (uint)(template?.Handle.Fd ?? 0), spec.MapExtra);
+            }
+            catch (BpfException refused) when (HasWideValues(spec) && !KernelFeatures.Running.HasMapValueSize(spec.Type, 8))
+            {
+                throw KernelFeatureCatalog.UnsupportedWideValues(spec.Type, refused.Errno);
+            }
+            finally
+            {
+                template?.Release();
+            }
         }
-        if (spec.Freeze)
-            BpfSyscall.FreezeMap(handle);
 
-        var map = new BpfObjectMap(spec, handle);
-        if (kind is not null)
-            map.Section = new GlobalSection(handle, (int)spec.ValueSize, readOnly: spec.Freeze, map: mmapable);
-        return map;
+        var map = new BpfObjectMap(spec, handle) { Btf = btf };
+        try
+        {
+            // Populate before freezing, freeze before any program loads: the verifier
+            // reads frozen read-only data at load time and treats it as constant, which is
+            // what lets it prune branches on config values (DESIGN §4.4).
+            if (spec.InitialValue is { } initial)
+            {
+                ReadOnlySpan<byte> key = stackalloc byte[4]; // index 0 of the array map
+                BpfSyscall.UpdateElem(handle, key, initial, MapUpdateFlags.Any);
+            }
+            if (spec.Freeze)
+                BpfSyscall.FreezeMap(handle);
+
+            if (kind is not null)
+                map.Section = new GlobalSection(handle, (int)spec.ValueSize, readOnly: spec.Freeze, map: mmapable);
+            if (spec.Type == BpfMapType.Arena)
+                map.MapArena();
+            return map;
+        }
+        catch
+        {
+            map.Release();
+            throw;
+        }
+    }
+
+    /// <summary>A map with 8-byte values that older kernels only make with 4: room for a program (struct bpf_devmap_val, bpf_cpumap_val) or for a socket's cookie.</summary>
+    private static bool HasWideValues(in BpfMapSpec spec) =>
+        spec.Type is BpfMapType.DevMap or BpfMapType.DevMapHash or BpfMapType.CpuMap or BpfMapType.SockMap or BpfMapType.SockHash && spec.ValueSize == 8;
+
+    /// <summary>Copies the object's <c>__arena</c> variables into its arena, at the end of it as libbpf does, and says where they are.</summary>
+    private static unsafe ArenaPlace? PlaceArena(IReadOnlyList<BpfMapSpec> specs, Dictionary<string, BpfObjectMap> maps)
+    {
+        foreach (var spec in specs)
+        {
+            if (spec.ArenaData is not { } data)
+                continue;
+
+            var map = maps[spec.Name];
+            var arena = map.Arena!;
+            var page = (ulong)Environment.SystemPageSize;
+            var room = ((ulong)data.Length + page - 1) / page * page;
+            if (room > arena.Length)
+                throw new InvalidDataException($"The object's __arena variables are {data.Length} bytes, and its arena '{spec.Name}' is {arena.Length}.");
+
+            var offset = arena.Length - room;
+            if (!map.Reused) // an arena taken from a pin holds what its programs made of the variables
+                data.CopyTo(arena.Span<byte>(arena.Address + offset, data.Length));
+            map.Section = new GlobalSection((byte*)(arena.Address + offset), data.Length);
+            return new ArenaPlace(map.Handle.Fd, checked((long)offset));
+        }
+
+        return null;
+    }
+
+    /// <summary>Puts into <c>values</c> what the object says is there from the start: maps into a map of maps, or programs into a program array.</summary>
+    private static unsafe void FillSlots(
+        IReadOnlyList<BpfMapSpec> specs, Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, bool ofPrograms)
+    {
+        foreach (var spec in specs)
+        {
+            if (spec.Slots is not { } slots || (spec.Type == BpfMapType.ProgArray) != ofPrograms)
+                continue;
+            if (spec.KeySize != 4)
+                throw new NotSupportedException($"Map '{spec.Name}' has initial values, which go in by index: its keys have to be 4 bytes.");
+
+            foreach (var slot in slots)
+            {
+                var fd = slot.IsProgram
+                    ? programs.TryGetValue(slot.Symbol, out var program) ? program.Handle.Fd : throw Missing(spec, slot)
+                    : maps.TryGetValue(slot.Symbol, out var map) ? map.Handle.Fd : throw Missing(spec, slot);
+                var index = slot.Index;
+                BpfSyscall.UpdateElem(maps[spec.Name].Handle, &index, &fd, MapUpdateFlags.Any);
+            }
+        }
+
+        static InvalidDataException Missing(in BpfMapSpec spec, in BpfMapSlot slot) =>
+            new($"Map '{spec.Name}' holds '{slot.Symbol}' at index {slot.Index}, which the object does not have.");
     }
 
     /// <summary>Contents of the object's license section; the kernel gates some
@@ -396,11 +494,7 @@ public sealed class BpfObject : IDisposable
     public void Dispose()
     {
         foreach (var program in Programs.Values) program.Dispose();
-        foreach (var map in Maps.Values)
-        {
-            map.Section?.Dispose(); // unmaps first: the mapping outlives nothing
-            map.Handle.Dispose();
-        }
+        foreach (var map in Maps.Values) map.Release();
         BtfHandle?.Dispose();
     }
 }

@@ -49,7 +49,7 @@ public class RestrictionTests
         {
             var owner = stub.DeclaringType.FullName;
             Assert.True(
-                owner == "Nbpf.Kernel.Bpf" || KernelSurface.Intrinsics.Contains($"{owner}::{stub.Name}") || KernelSurface.IsKeyedMapMember(owner, stub.Name) || KernelSurface.IsSequenceMapMember(owner, stub.Name) || KernelFields.Find(stub) is not null || ContextFields.Find(stub) is not null || KernelFields.FindExists(stub) is not null || stub.CustomAttributes.Any(a => a.TypeName is "Nbpf.Kernel.HelperStubAttribute" or "Nbpf.Kernel.KfuncStubAttribute"),
+                owner == "Nbpf.Kernel.Bpf" || KernelSurface.Intrinsics.Contains($"{owner}::{stub.Name}") || KernelSurface.IsKeyedMapMember(owner, stub.Name) || KernelSurface.IsSequenceMapMember(owner, stub.Name) || MapSurface.IsIntrinsic(owner, stub.Name) || KernelFields.Find(stub) is not null || ContextFields.Find(stub) is not null || KernelFields.FindExists(stub) is not null || stub.CustomAttributes.Any(a => a.TypeName is "Nbpf.Kernel.HelperStubAttribute" or "Nbpf.Kernel.KfuncStubAttribute"),
                 $"{owner}::{stub.Name} is a stub that the compiler does not lower");
         }
     }

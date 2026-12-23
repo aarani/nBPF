@@ -7,7 +7,8 @@ namespace Nbpf.Core.ObjectFile;
 /// One map created while loading a <see cref="BpfObject"/>. Untyped, because the
 /// key/value shapes only exist in the object's BTF at this point; the generated
 /// skeleton (or <see cref="AsTyped{TKey,TValue}"/>) supplies the C# view.
-/// The owning <see cref="BpfObject"/> controls the fd's lifetime.
+/// The owning <see cref="BpfObject"/> controls the fd's lifetime; an inner map made
+/// by <see cref="Maps.BpfMapOfMaps{TKey}.CreateInner"/> is the caller's to dispose.
 /// </summary>
 public sealed partial class BpfObjectMap
 {
@@ -27,6 +28,8 @@ public sealed partial class BpfObjectMap
     internal BpfObjectMap(in BpfMapSpec spec, BpfMapHandle handle)
     {
         Flags = (uint)spec.Flags;
+        Inner = spec.Inner;
+        MapExtra = spec.MapExtra;
         Name = spec.Name;
         Type = spec.Type;
         KeySize = spec.KeySize;
@@ -45,6 +48,8 @@ public sealed partial class BpfObjectMap
     public unsafe BpfMap<TKey, TValue> AsTyped<TKey, TValue>()
         where TKey : unmanaged where TValue : unmanaged
     {
+        if (Type is BpfMapType.BloomFilter)
+            throw new InvalidOperationException($"Map '{Name}' is a bloom filter, which has no keys: use AsBloomFilter<TValue>().");
         // The kernel gives a per-CPU map's value for every CPU in one lookup, which a buffer of one value would not hold.
         if (BpfMapTypes.IsSequence(Type))
             throw new InvalidOperationException($"Map '{Name}' is a {Type} map, which has no keys: use AsSequence<TValue>().");

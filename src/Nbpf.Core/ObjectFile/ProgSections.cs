@@ -95,6 +95,17 @@ internal static class ProgSections
     private static bool Is(string sectionName, string name) =>
         sectionName.StartsWith(name, StringComparison.Ordinal) && (sectionName.Length == name.Length || sectionName[name.Length] == '/');
 
+    /// <summary>
+    /// The expected_attach_type of an XDP program that runs where a device or CPU map sends a frame, rather than on an interface: <c>xdp/devmap</c> and
+    /// <c>xdp/cpumap</c>, and their multi-buffer <c>xdp.frags/…</c> forms, as libbpf names them. 0 for any other section.
+    /// </summary>
+    internal static uint XdpAttachType(string sectionName) => sectionName switch
+    {
+        "xdp/devmap" or "xdp.frags/devmap" => (uint)BpfAttachType.XdpDevMap,
+        "xdp/cpumap" or "xdp.frags/cpumap" => (uint)BpfAttachType.XdpCpuMap,
+        _ => 0,
+    };
+
     internal static string SupportedPrefixes { get; } =
         string.Join(", ", Prefixes.Select(p => $"'{p.Prefix}'").Distinct());
 

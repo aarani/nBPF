@@ -52,6 +52,12 @@ public static class KindAnalysis
             case Op.CallHelper when inst.Aux is "bpf_map_lookup_percpu_elem" or "bpf_dynptr_data" or "bpf_sk_lookup_tcp" or "bpf_sk_lookup_udp" or "bpf_skc_lookup_tcp"
                 or "bpf_sk_fullsock" or "bpf_tcp_sock" or "bpf_get_listener_sock":
                 return PtrKind.MapValueOrNull;
+            // A map's storage: null when there is none for the thing and none was asked for, or it could not be made.
+            case Op.CallHelper when inst.Aux is "bpf_sk_storage_get" or "bpf_inode_storage_get" or "bpf_task_storage_get" or "bpf_cgrp_storage_get":
+                return PtrKind.MapValueOrNull;
+            // The running task, of a type the verifier knows.
+            case Op.CallHelper when inst.Aux is "bpf_get_current_task_btf":
+                return PtrKind.KernelBtf;
             // These two give a value of the program's (checked for null here) or a kernel structure (checked by the verifier).
             case Op.CallHelper when inst.Aux is "bpf_per_cpu_ptr" or "bpf_kptr_xchg" && inst.Sub != HelperResults.KernelPointer:
                 return PtrKind.MapValueOrNull;
@@ -85,8 +91,10 @@ public static class KindAnalysis
                 return PtrKind.PacketEnd;
             case Op.MapLookup or Op.RingbufReserve:
                 return PtrKind.MapValueOrNull;
-            case Op.MapValueRef:
+            case Op.MapValueRef or Op.InnerMap:
                 return PtrKind.MapValue;
+            case Op.ArenaCast:
+                return PtrKind.Arena;
             case Op.Refine:
                 // A checked pointer is a map value, whether or not the checked one was known to be.
                 return Of(inst.Operands[0]) is PtrKind.None ? PtrKind.None : PtrKind.MapValue;
@@ -128,6 +136,9 @@ public static class KindAnalysis
         {
             case Op.MapValueRef:
                 RequireChecked(inst.Operands[0], inst, diagnostics, "reading Value");
+                break;
+            case Op.InnerMap:
+                RequireChecked(inst.Operands[0], inst, diagnostics, "reading Map");
                 break;
             case Op.Load or Op.AtomicAdd or Op.MemZero:
                 RequireChecked(inst.Operands[0], inst, diagnostics, "dereferencing it");

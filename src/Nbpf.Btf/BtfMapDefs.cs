@@ -17,7 +17,20 @@ public readonly record struct BtfMapDef(
     IBtfType? KeyType,
     IBtfType? ValueType,
     uint MapFlags,
-    uint Pinning = 0);
+    uint Pinning = 0)
+{
+    /// <summary><c>map_extra</c>: what a few map types take beyond the rest, such as a bloom filter's number of hashes or an arena's user address. 0 when not given.</summary>
+    public ulong MapExtra { get; init; }
+
+    /// <summary>
+    /// What each element of the <c>values</c> member points at: the definition of the inner maps of a map-of-maps, or the prototype of the programs of a
+    /// program array. Null without <c>values</c>.
+    /// </summary>
+    public IBtfType? ValuesType { get; init; }
+
+    /// <summary>Where <c>values</c> is in the definition struct, in bytes: the place its static initializers are relocated against. 0 without <c>values</c>.</summary>
+    public uint ValuesOffset { get; init; }
+}
 
 /// <summary>
 /// Decodes the libbpf map-definition idiom from a ".maps" datasec: each map is a
@@ -45,38 +58,76 @@ public static class BtfMapDefReader
         return defs;
     }
 
+    /// <summary>
+    /// The definition of the inner maps of a map-of-maps: the struct its <c>values</c> member points at, decoded like any other definition and named
+    /// <c>&lt;outer&gt;.inner</c>. Null when <paramref name="outer"/> has no <c>values</c>, or its <c>values</c> are programs.
+    /// </summary>
+    public static BtfMapDef? ReadInner(in BtfMapDef outer)
+    {
+        if (Peel(outer.ValuesType) is not IBtfStruct inner)
+            return null;
+
+        var definition = ReadDefinition(outer.Name + ".inner", inner);
+        return definition.Pinning == 0
+            ? definition
+            : throw new BtfFormatException($"Map '{outer.Name}': the inner maps of a map of maps cannot be pinned, and their definition asks for it.");
+    }
+
     private static BtfMapDef ReadOne(IBtfVar variable)
     {
         if (Peel(variable.Type) is not IBtfStruct definition)
             throw new BtfFormatException(
                 $"Map '{variable.Name}' in .maps is a {variable.Type.Kind}, not a struct definition.");
 
-        uint mapType = 0, maxEntries = 0, keySize = 0, valueSize = 0, mapFlags = 0, pinning = 0;
-        IBtfType? keyType = null, valueType = null;
+        return ReadDefinition(variable.Name, definition);
+    }
+
+    private static BtfMapDef ReadDefinition(string name, IBtfStruct definition)
+    {
+        uint mapType = 0, maxEntries = 0, keySize = 0, valueSize = 0, mapFlags = 0, pinning = 0, valuesOffset = 0;
+        ulong mapExtra = 0;
+        IBtfType? keyType = null, valueType = null, valuesType = null;
 
         foreach (var member in definition.Members)
         {
             switch (member.Name)
             {
-                case "type": mapType = ScalarAttribute(variable.Name, member); break;
-                case "max_entries": maxEntries = ScalarAttribute(variable.Name, member); break;
-                case "map_flags": mapFlags = ScalarAttribute(variable.Name, member); break;
-                case "pinning": pinning = Pinning(variable.Name, member); break;
-                case "key_size": keySize = ScalarAttribute(variable.Name, member); break;
-                case "value_size": valueSize = ScalarAttribute(variable.Name, member); break;
-                case "key": keyType = TypeAttribute(variable.Name, member, ref keySize); break;
-                case "value": valueType = TypeAttribute(variable.Name, member, ref valueSize); break;
+                case "type": mapType = ScalarAttribute(name, member); break;
+                case "max_entries": maxEntries = ScalarAttribute(name, member); break;
+                case "map_flags": mapFlags = ScalarAttribute(name, member); break;
+                case "map_extra": mapExtra = LongAttribute(name, member); break;
+                case "pinning": pinning = Pinning(name, member); break;
+                case "key_size": keySize = ScalarAttribute(name, member); break;
+                case "value_size": valueSize = ScalarAttribute(name, member); break;
+                case "key": keyType = TypeAttribute(name, member, ref keySize); break;
+                case "value": valueType = TypeAttribute(name, member, ref valueSize); break;
+                case "values":
+                    valuesType = ValuesAttribute(name, member);
+                    valuesOffset = member.BitOffset / 8;
+                    break;
                 default:
                     // Silently ignoring a member would turn a typo (or an idiom we
-                    // don't handle yet, e.g. "values" for map-in-map) into a map
-                    // with quietly wrong attributes. Refuse instead, like libbpf.
+                    // don't handle yet) into a map with quietly wrong attributes.
+                    // Refuse instead, like libbpf.
                     throw new BtfFormatException(
-                        $"Map '{variable.Name}' in .maps has unsupported member '{member.Name}'.");
+                        $"Map '{name}' in .maps has unsupported member '{member.Name}'.");
             }
         }
 
-        return new BtfMapDef(
-            variable.Name, mapType, maxEntries, keySize, valueSize, keyType, valueType, mapFlags, pinning);
+        if (valuesType != null)
+        {
+            // An element of values is a map or a program, which the host names by a four-byte descriptor.
+            if (valueSize != 0 && valueSize != 4)
+                throw new BtfFormatException($"Map '{name}' has values and a value_size of {valueSize}; it has to be 4 or left out.");
+            valueSize = 4;
+        }
+
+        return new BtfMapDef(name, mapType, maxEntries, keySize, valueSize, keyType, valueType, mapFlags, pinning)
+        {
+            MapExtra = mapExtra,
+            ValuesType = valuesType,
+            ValuesOffset = valuesOffset,
+        };
     }
 
     /// <summary>__uint(pinning, N): LIBBPF_PIN_NONE (0) or LIBBPF_PIN_BY_NAME (1), the two libbpf knows.</summary>
@@ -87,6 +138,25 @@ public static class BtfMapDefReader
             ? value
             : throw new BtfFormatException($"Map '{mapName}' has pinning {value}; only LIBBPF_PIN_NONE (0) and LIBBPF_PIN_BY_NAME (1) exist.");
     }
+
+    /// <summary>The __array(values, T) idiom: <c>T *values[]</c>, the last member. Returns T.</summary>
+    private static IBtfType ValuesAttribute(string mapName, in BtfMember member)
+    {
+        if (Peel(member.Type) is IBtfArray array && Peel(array.ElementType) is IBtfPtr ptr && Peel(ptr.Pointee) is { } element
+            && element is IBtfStruct or IBtfFuncProto)
+            return element;
+
+        throw new BtfFormatException(
+            $"Map '{mapName}' member '{member.Name}' is not an array of pointers to a map definition or a function (the __array idiom).");
+    }
+
+    /// <summary>A 64-bit attribute: the __ulong idiom (an enum with one value, the value) or the __uint one.</summary>
+    private static ulong LongAttribute(string mapName, in BtfMember member) => Peel(member.Type) switch
+    {
+        IBtfEnum64 { Values.Count: 1 } e => e.Values[0].Value,
+        IBtfEnum { Values.Count: 1 } e => (uint)e.Values[0].Value,
+        _ => ScalarAttribute(mapName, member),
+    };
 
     /// <summary>The __uint idiom: <c>int (*name)[N]</c>, where N is the value.</summary>
     private static uint ScalarAttribute(string mapName, in BtfMember member)

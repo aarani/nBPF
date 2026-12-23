@@ -626,7 +626,9 @@ caller's thread while there are any and uses such a thread only to wait. Add an 
 set for prompt cancellation. `Dispose` never blocks: whoever is inside the ring releases it on leaving.
 
 Ship a **perf-buffer implementation** too (per-CPU mmap'd rings) for pre-5.8 kernels,
-behind the same interface.
+behind the same interface. **Built** as `BpfPerfBuffer<TEvent>` (`Poll`, `Consume`, `ReadAllAsync`, and a count of
+what was lost); its records say which CPU wrote them and may be longer than `TEvent`, so its handler has those two
+extra arguments.
 
 ### 5.3 Maps
 
@@ -657,6 +659,10 @@ public sealed class PerCpuMap<TKey, TValue> // returns ReadOnlySpan<TValue>
     public TAcc Aggregate<TAcc>(in TKey key, TAcc seed, Func<TAcc, TValue, TAcc> f);
 }
 ```
+
+**The other map types** each have their own view (`BpfObjectMap.As…`), with the operations the kernel gives that
+type from user space and nothing else: a device map takes an interface and a program, a storage map a descriptor of
+what the value belongs to, a map of maps another map. **Built.**
 
 **Batch ops matter more than they look.** Iterating a 100k-entry map one `GET_NEXT_KEY`
 at a time is two syscalls per entry.
@@ -1080,7 +1086,7 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
 
 | Package | Contents | TFM |
 |---|---|---|
-| `Nbpf.Core` | syscalls, maps, links, ringbuf, relocation engine. Zero native deps. **Built.** | net10.0+ |
+| `Nbpf.Core` | syscalls, maps, links, ring and perf buffers, relocation engine. Zero native deps. **Built.** | net10.0+ |
 | `Nbpf.Btf` | BTF parser, shared with generator. **Built.** | netstandard2.0 |
 | `Nbpf.Elf` | ELF64 reader, shared with generator. **Built.** | netstandard2.0 |
 | `Nbpf.Build` | MSBuild targets, clang orchestration, `vmlinux.h`. Not built: the targets that exist ship inside `Nbpf.Compiler` (compile on build) and `Nbpf.Core` (embed the objects in the host). | — |

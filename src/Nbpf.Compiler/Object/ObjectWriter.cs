@@ -17,13 +17,61 @@ namespace Nbpf.Compiler.Object;
 /// </summary>
 public static class ObjectWriter
 {
-    private const int MapDefinitionSize = 32; // four pointers, as in a libbpf map struct
+    /// <summary>The section of arena globals (<c>__arena</c>): the name of the arena's address space.</summary>
+    private const string ArenaSection = ".addr_space.1";
 
-    /// <summary>A map's definition: four pointers (type, key, value, max_entries), and one more each for the maps with creation flags (map_flags) and the pinned ones (pinning).</summary>
-    private static int DefinitionSize(MapInfo map) => MapDefinitionSize + (map.Flags != 0 ? 8 : 0) + (map.PinByName ? 8 : 0);
+    /// <summary>A map's definition: a pointer for each thing it says, as in a libbpf map struct. <c>values</c>, which comes last, is a flexible array and takes no room.</summary>
+    private static int DefinitionSize(MapInfo map) => 8 * MapMembers(map).Count(m => m != "values");
 
     private static int DefinitionOffset(IReadOnlyList<MapInfo> maps, int index) => maps.Take(index).Sum(DefinitionSize);
-    private const int MapTypeHash = 1, MapTypeArray = 2, MapTypeProgArray = 3, MapTypeRingBuf = 27;
+
+    /// <summary>The members of a map's definition, in the order they are written.</summary>
+    private static List<string> MapMembers(MapInfo map)
+    {
+        var members = new List<string> { "type" };
+        if (map.KeyBytes > 0)
+            members.Add("key_size");
+        else if (map.HasKey)
+            members.Add("key");
+        if (map.ValueBytes > 0)
+            members.Add("value_size");
+        else if (map.HasValue)
+            members.Add("value");
+        if (map.MaxEntries > 0)
+            members.Add("max_entries");
+        // The creation flags, the program's and the type's (a trie's BPF_F_NO_PREALLOC).
+        if (map.Flags != 0)
+            members.Add("map_flags");
+        if (map.Extra != 0)
+            members.Add("map_extra");
+        if (map.PinByName)
+            members.Add("pinning");
+        if (map.Inner is not null)
+            members.Add("values");
+        return members;
+    }
+
+    /// <summary>The struct of pointers that says what a map is: a number is a pointer to an array of that many ints (libbpf's <c>__uint</c>), a type a pointer to it.</summary>
+    private static int DescribeMap(BtfBuilder btf, BtfTypes types, MapInfo map)
+    {
+        int Number(int value) => btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, value));
+        var members = MapMembers(map).Select((name, i) => new BtfMemberSpec(name, name switch
+        {
+            "type" => Number(map.BpfType),
+            "key_size" => Number(map.KeyBytes),
+            "key" => btf.Pointer(types.For(map.Key)),
+            "value_size" => Number(map.ValueBytes),
+            "value" => btf.Pointer(types.For(map.Value)),
+            "max_entries" => Number(map.MaxEntries),
+            "map_flags" => Number(checked((int)map.Flags)),
+            // __ulong for an address, which does not fit __uint: an enum of one value.
+            "map_extra" => map.Kind == MapKind.Arena ? btf.Enum64("map_extra_value", map.Extra) : Number(checked((int)map.Extra)),
+            "pinning" => Number(1), // LIBBPF_PIN_BY_NAME
+            // __array(values, struct inner): the template of the inner maps.
+            _ => btf.Array(btf.Pointer(DescribeMap(btf, types, map.Inner!)), types.ArrayIndex, 0),
+        }, i * 64)).ToArray();
+        return btf.Struct("", DefinitionSize(map), members);
+    }
 
     /// <summary>Writes the object, or returns null with the reason in <paramref name="diagnostics"/>.</summary>
     public static byte[]? Write(CompiledModule module, BpfObjectModel obj, DiagnosticBag diagnostics)
@@ -74,7 +122,7 @@ public static class ObjectWriter
         {
             var size = global.Literal?.Length ?? TypeLayouts.Of(global.Type!, out _)?.Size ?? 8;
             var alignment = global.Literal is null ? (ulong)size : 1;
-            var name = global.ReadOnly ? ".rodata" : global.Initial is not (null or 0) ? ".data" : ".bss";
+            var name = global.InArena ? ArenaSection : global.ReadOnly ? ".rodata" : global.Initial is not (null or 0) ? ".data" : ".bss";
             var (bytes, align, current) = sections.GetValueOrDefault(name, ([], 1, 0));
             var offset = (int)((current + alignment - 1) / alignment * alignment);
             if (name != ".bss")
@@ -90,7 +138,7 @@ public static class ObjectWriter
         }
 
         var dataIndex = new Dictionary<string, int>();
-        foreach (var name in new[] { ".rodata", ".data", ".bss" })
+        foreach (var name in new[] { ".rodata", ".data", ".bss", ArenaSection })
         {
             if (!sections.TryGetValue(name, out var s))
                 continue;
@@ -226,36 +274,7 @@ public static class ObjectWriter
         for (var i = 0; i < obj.Maps.Count; i++)
         {
             var map = obj.Maps[i];
-            var mapType = map.Kind switch { MapKind.ProgramArray => MapTypeProgArray, MapKind.RingBuffer => MapTypeRingBuf, MapKind.Queue or MapKind.Stack => KernelSurface.SequenceMaps.Values.First(m => m.Kind == map.Kind).BpfType, var keyed => KernelSurface.KeyedMaps.Values.First(m => m.Kind == keyed).BpfType };
-            // A ring buffer has no keys or values: its size is all there is.
-            BtfMemberSpec[] members = map.Kind == MapKind.RingBuffer
-                ?
-                [
-                    new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
-                    new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 64),
-                ]
-                : map.Kind is MapKind.Queue or MapKind.Stack
-                ?
-                [
-                    // Values and no keys: a key_size of 0, which is what leaving "key" out says.
-                    new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
-                    new BtfMemberSpec("value", btf.Pointer(types.For(map.Value)), 64),
-                    new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 128),
-                ]
-                :
-                [
-                    new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
-                    new BtfMemberSpec("key", btf.Pointer(types.For(map.Key)), 64),
-                    new BtfMemberSpec("value", btf.Pointer(types.For(map.Value)), 128),
-                    new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 192),
-                ];
-            if (map.Flags != 0)
-                // The creation flags, as libbpf's __uint(map_flags, N) writes them: a pointer to an array of N ints. A trie's BPF_F_NO_PREALLOC (1) is here whether the program asked or not.
-                members = [.. members, new BtfMemberSpec("map_flags", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, checked((int)map.Flags))), members[^1].BitOffset + 64)];
-            if (map.PinByName)
-                // libbpf's __uint(pinning, LIBBPF_PIN_BY_NAME), whose value is 1.
-                members = [.. members, new BtfMemberSpec("pinning", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, 1)), members[^1].BitOffset + 64)];
-            var definition = btf.Struct("", DefinitionSize(map), members);
+            var definition = DescribeMap(btf, types, map);
             variables.Add(new BtfSectionVar(btf.Var(map.Name, definition, global: true), DefinitionOffset(obj.Maps, i), DefinitionSize(map)));
         }
 

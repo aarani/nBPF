@@ -70,6 +70,7 @@ public static class Disassembler
                 var rhs = (op & Isa.X) != 0 ? R(src, is32) : Hex(insn.Imm);
                 return alu switch
                 {
+                    Isa.MOV when insn.Offset == Isa.AddrSpaceCast => $"{R(dst, false)} = addr_space_cast({R(src, false)}, {insn.Imm >> 16}, {insn.Imm & 0xFFFF})",
                     Isa.MOV => $"{R(dst, is32)} = {rhs}",
                     Isa.NEG => $"{R(dst, is32)} = -{R(dst, is32)}",
                     Isa.END => $"{R(dst, false)} = {((op & Isa.X) != 0 ? "be" : "le")}{insn.Imm} {R(dst, false)}",

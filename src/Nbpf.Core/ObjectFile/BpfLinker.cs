@@ -26,6 +26,9 @@ internal sealed record LinkedProgram(
 /// <param name="Count">Instructions in the run.</param>
 public readonly record struct BpfInsnSegment(int FirstInsn, string Section, int SectionInsn, int Count);
 
+/// <summary>Where an object's <c>__arena</c> globals are: its arena map, and the offset in it that their section starts at.</summary>
+internal readonly record struct ArenaPlace(int MapFd, long Offset);
+
 /// <summary>
 /// The relocation engine (DESIGN §4.4, steps 1–3): patches map fds and global-data
 /// references into ld_imm64 instructions and statically links subprogram calls.
@@ -40,7 +43,7 @@ internal static class BpfLinker
     /// (<see cref="CoreRelocator"/>); <paramref name="externs"/> is what the object's externs resolved to.
     /// </summary>
     internal static IReadOnlyList<LinkedProgram> Link(
-        IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs = null)
+        IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs = null, ArenaPlace? arena = null)
     {
         if (elf.Class != ElfClass.Elf64 || elf.Endianness != ElfEndianness.Little)
             throw new NotSupportedException(
@@ -66,7 +69,7 @@ internal static class BpfLinker
             foreach (var symbol in elf.Symbols)
             {
                 if (symbol.Type == ElfSymbolType.Func && symbol.SectionIndex == section.Index)
-                    programs.Add(LinkProgram(elf, mapFds, externs, section, symbol, progType));
+                    programs.Add(LinkProgram(elf, mapFds, externs, arena, section, symbol, progType));
             }
         }
 
@@ -74,7 +77,7 @@ internal static class BpfLinker
     }
 
     private static LinkedProgram LinkProgram(
-        IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs,
+        IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs, ArenaPlace? arena,
         IElfSection section, in ElfSymbol program, BpfProgType progType)
     {
         var insns = new List<BpfInsn>();
@@ -118,7 +121,7 @@ internal static class BpfLinker
                     break;
 
                 case BpfRelocationType.Bpf64_64:
-                    PatchLdImm64(program.Name, insns, index, symbol, target, mapFds);
+                    PatchLdImm64(program.Name, insns, index, symbol, target, mapFds, arena);
                     break;
 
                 case BpfRelocationType.Bpf64_32:
@@ -170,7 +173,7 @@ internal static class BpfLinker
     /// the map fd — and, for data, whose high slot gets the offset into the value.</summary>
     private static void PatchLdImm64(
         string programName, List<BpfInsn> insns, int index, in ElfSymbol symbol,
-        IElfSection target, IReadOnlyDictionary<string, int> mapFds)
+        IElfSection target, IReadOnlyDictionary<string, int> mapFds, ArenaPlace? arena)
     {
         if (index + 1 >= insns.Count || insns[index].OpCode != Asm.LdImm64OpCode)
             throw new InvalidDataException(
@@ -199,6 +202,15 @@ internal static class BpfLinker
             // instruction (SHT_REL puts the addend in the patched field itself).
             long offset = (long)symbol.Value + insns[index].Imm;
             insns[index] = insns[index].WithSrcImm(Asm.PseudoMapValue, sectionFd);
+            insns[index + 1] = insns[index + 1].WithImm(checked((int)offset));
+            return;
+        }
+
+        if (target.Name == BpfMapPlanner.ArenaSection && arena is { } place)
+        {
+            // An __arena variable: like a global, at its place in the arena map's memory.
+            long offset = place.Offset + (long)symbol.Value + insns[index].Imm;
+            insns[index] = insns[index].WithSrcImm(Asm.PseudoMapValue, place.MapFd);
             insns[index + 1] = insns[index + 1].WithImm(checked((int)offset));
             return;
         }

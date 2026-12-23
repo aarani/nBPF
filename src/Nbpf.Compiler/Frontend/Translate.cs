@@ -725,6 +725,14 @@ internal sealed partial class FunctionBuilder
         var value = stem == "stsfld" ? PopValue(st) : null;
         var address = Emit(Op.GlobalAddr, IrShape.Ptr);
         address.Aux = global;
+        if (global.InArena)
+        {
+            // An arena's variable is at an address in the arena's space, which a program casts to use.
+            var arena = Emit(Op.MapRef, IrShape.Map);
+            arena.Aux = obj.Maps.First(m => m.Kind == MapKind.Arena);
+            address = Emit(Op.ArenaCast, IrShape.Ptr, arena, address);
+        }
+
         switch (stem)
         {
             case "ldsflda":
