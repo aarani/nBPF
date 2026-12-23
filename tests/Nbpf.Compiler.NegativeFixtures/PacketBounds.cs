@@ -478,7 +478,7 @@ public static partial class PacketBounds
     [SockOps]
     public static int StaleAfterAHeaderOption(SockOpsContext ctx)
     {
-        var p = ctx.Packet;
+        var p = ctx.Headers;
         if (!p.Has<uint>(0)) return 1;
         uint option = 0;
         Bpf.StoreHdrOpt(ctx, in option, 0);

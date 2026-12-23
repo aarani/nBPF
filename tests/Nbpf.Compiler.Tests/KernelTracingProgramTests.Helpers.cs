@@ -45,7 +45,7 @@ public partial class KernelTracingProgramTests
         {
             var lookup = new TypeLookup { Kind = Struct };
             (lookup.Name.Part0, lookup.Name.Part1, lookup.Name.Part2, lookup.Name.Part3) = NameFields(name);
-            Assert.Equal(0u, find.Run(ref lookup));
+            Assert.Equal(0, find.Run(ref lookup));
             return lookup.Id;
         }
 
@@ -63,7 +63,7 @@ public partial class KernelTracingProgramTests
         {
             var lookup = new SymbolLookup();
             (lookup.Name.Part0, lookup.Name.Part1, lookup.Name.Part2, lookup.Name.Part3) = NameFields(name);
-            Assert.Equal(0u, symbol.Run(ref lookup));
+            Assert.Equal(0, symbol.Run(ref lookup));
             return lookup;
         }
 
