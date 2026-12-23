@@ -93,7 +93,7 @@ public class WideKeyTests
         Assert.Equal(0xFFFFu, Lookup("2001:db9::1"));
 
         Assert.Equal(Drop, obj.Programs["Remove"].TestRun(Frame("2001:db8:0:0:1::", first: 80)));
-        Assert.False(routes.TryGetValue(Prefix("2001:db8:0:0:1::", 80), out _));
+        Assert.Equal(1u, routes[Prefix("2001:db8:0:0:1::", 80)]); // a trie's lookup falls back to the /32
         Assert.Equal(1u, Lookup("2001:db8::1:0:0:9"));
     }
 }
