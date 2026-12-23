@@ -191,6 +191,23 @@ public class XdpAttachTests
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
+    public void A_netlink_detach_the_kernel_refuses_can_be_retried()
+    {
+        int loopback = NetworkInterfaces.IndexOf(Loopback);
+        var obj = BpfObject.Load(XdpTestRunTests.XdpObject);
+        using var attachment = obj.Programs["xdp_bad_udp"]
+            .AttachXdp(Loopback, XdpAttachMode.Generic, XdpAttachMechanism.Netlink);
+        obj.Dispose(); // the attachment's own reference is what the retry detaches with
+
+        var ex = Assert.Throws<BpfException>(() => NetAdmin.Without(attachment.Dispose));
+        Assert.Equal(1, ex.Errno); // EPERM
+        Assert.NotEqual(0u, RtNetlink.GetXdpProgramIds(loopback)!.Value.Generic);
+
+        attachment.Dispose();
+        Assert.Equal(default(RtNetlink.XdpProgramIds), RtNetlink.GetXdpProgramIds(loopback));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
     public void Disposing_a_netlink_attachment_that_was_already_detached_is_not_an_error()
     {
         using var obj = BpfObject.Load(XdpTestRunTests.XdpObject);

@@ -143,6 +143,25 @@ public class TcAttachTests
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.SchedCls)]
+    public void A_netlink_delete_the_kernel_refuses_can_be_retried()
+    {
+        using var obj = BpfObject.Load(DropObject);
+        using var blocked = Receiver(BlockedPort);
+        using var sender = new UdpClient(AddressFamily.InterNetwork);
+        using var attachment = obj.Programs["drop_egress"].AttachTc(Loopback, TcAttachMechanism.Netlink);
+
+        var ex = Assert.Throws<BpfException>(() => NetAdmin.Without(attachment.Dispose));
+        Assert.Equal(1, ex.Errno); // EPERM
+        TrySend(sender, BlockedPort);
+        Assert.Equal(1UL, Hits(obj, 0));
+
+        attachment.Dispose();
+        Send(sender, BlockedPort);
+        Assert.Equal(Payload, Receive(blocked));
+        Assert.Equal(1UL, Hits(obj, 0));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.SchedCls)]
     public void Auto_uses_tcx_exactly_when_the_kernel_has_it()
     {
         using var obj = BpfObject.Load(DropObject);
