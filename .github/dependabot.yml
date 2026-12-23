@@ -1,0 +1,11 @@
+# Proposes updates of the GitHub Actions the workflows use: one pull request a month for all of them. It matters most for the actions pinned by commit
+# (the packages and publish jobs of ci.yml), which would otherwise stay at the commit they were pinned to.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
