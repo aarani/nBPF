@@ -1336,10 +1336,8 @@ Loops refused although the verifier would take
 them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
 
-**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. No attribute or context yet for: cgroup (skb, sock,
-sock_addr, sysctl, device), sock_ops, sk_msg and sk_skb, flow dissector, LWT, perf_event, raw tracepoints, socket filter, sk_lookup, LSM, struct_ops, syscall, netfilter. Each needs its
-allowed return values too, and the check of a program's return against them (M7) is built only for fentry and fexit (they return 0). The contexts that are structures
-of the UAPI header are generated already (see "Program contexts").
+**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. No attribute or context yet for: perf_event, raw
+tracepoints, LSM, struct_ops and syscall programs (#43). Each needs its allowed return values too, and the check of a program's return against them (M7).
 
 **Context fields.** Reading a field newer than the target kernel is not a compile error (the verifier refuses it).
 
