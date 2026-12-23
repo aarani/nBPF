@@ -183,6 +183,8 @@ public partial class DiagnosticsTests
             DiagnosticCodes.UnknownKernelFunction,
             // The obj command's own rule, which has no line to mark: ObjectBuilderTests provokes it.
             DiagnosticCodes.DuplicateObjectName,
+            // A rule about a class, which has no line to mark: A_class_that_is_not_static_is_refused_as_a_whole provokes it.
+            DiagnosticCodes.NonStaticObject,
         };
 
         // The NBPF7xxx codes are the kernel's refusals translated (M12): VerifierDiagnosticsTests provokes them.
@@ -245,6 +247,22 @@ public partial class DiagnosticsTests
         // The static constructor is code, so it has a line; a missing size and a bad type are declarations, so they have none.
         Assert.Equal(1, diagnostics.Count(d => d.Location is not null));
         Assert.Contains("needs [MaxEntries(n)]", diagnostics.Single(d => d.Code == DiagnosticCodes.MapNeedsMaxEntries).Message);
+    }
+
+    [Fact]
+    public void A_class_that_is_not_static_is_refused_as_a_whole()
+    {
+        // An instance method's context would be in R2, where the kernel puts nothing.
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, "NonStaticObject");
+        var module = new IlToIr(model, diagnostics).BuildModule();
+
+        var error = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.NonStaticObject), (error.Severity, error.Code));
+        Assert.Contains("has to be a static method", error.Message);
+        Assert.Empty(module.Functions);
     }
 
     [Fact]

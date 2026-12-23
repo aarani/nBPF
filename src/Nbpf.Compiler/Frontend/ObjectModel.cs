@@ -171,6 +171,17 @@ public static class ObjectModelReader
     public static BpfObjectModel ReadObject(ClrType type, string license, DiagnosticBag diagnostics)
     {
         var model = new BpfObjectModel(type, license);
+
+        // A static class is abstract and sealed in IL, and C# then allows only static members. In any other class a method can take 'this' as its first
+        // argument, which would move a program's context from R1 to R2, and a field can be one that is neither a map nor a global.
+        const System.Reflection.TypeAttributes Static = System.Reflection.TypeAttributes.Abstract | System.Reflection.TypeAttributes.Sealed;
+        if ((type.Attributes & Static) != Static)
+        {
+            diagnostics.Error(DiagnosticCodes.NonStaticObject,
+                $"[BpfObject] class '{type.FullName}' must be declared 'static class': a program or callback has to be a static method (the first argument of an instance method is 'this', not the context), and a map or global a static field.", null);
+            return model;
+        }
+
         var initializers = ReadInitializers(type, diagnostics);
 
         foreach (var field in type.Fields.Where(f => f.IsStatic))

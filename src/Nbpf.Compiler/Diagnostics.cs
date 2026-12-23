@@ -109,6 +109,9 @@ public static class DiagnosticCodes
     /// <summary>Two BPF objects whose classes have one name, so both would be written to one object file.</summary>
     public const string DuplicateObjectName = "NBPF3007";
 
+    /// <summary>A <c>[BpfObject]</c> class that is not static, so its programs, maps and globals need not be.</summary>
+    public const string NonStaticObject = "NBPF3008";
+
     /// <summary>Signed division or remainder, which needs ISA v4 (kernel 6.6): v3 has only unsigned.</summary>
     public const string SignedDivision = "NBPF4001";
 
