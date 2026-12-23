@@ -67,7 +67,7 @@ public static class DiagnosticCodes
     /// <summary>Virtual and interface calls, delegates and function pointers: the callee must be known at compile time.</summary>
     public const string IndirectCall = "NBPF2004";
 
-    /// <summary>A call to a method that is not on the allowlist (the framework, or generic or instance methods of user types).</summary>
+    /// <summary>A call to a method that is not on the allowlist (the framework, programs, or generic or instance methods of user types).</summary>
     public const string DisallowedCall = "NBPF2005";
 
     /// <summary>A type with no BPF representation: strings, objects, arrays, classes.</summary>

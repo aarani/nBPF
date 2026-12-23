@@ -677,7 +677,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   and reports every construct BPF cannot express as one named rule with the fix:
   allocation (NBPF2001), floating point (2002), exceptions and checked arithmetic
   (2003), virtual calls, delegates and function pointers (2004), calls that are not
-  allowed, which is anything outside `Nbpf.Kernel` and your own static methods (2005),
+  allowed, which is anything outside `Nbpf.Kernel` and your own static methods, or a program method (2005),
   strings, objects, arrays (2006), a bad signature or more than five register
   arguments (2007), recursion (2008), a stack over 512 bytes (2009), static state that
   is not the object's own (2010), copying a struct by value (2011), and `stackalloc`,

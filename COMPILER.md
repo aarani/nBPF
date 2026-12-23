@@ -481,7 +481,7 @@ the real shape of the verifier problems is known.
   | NBPF2002 | floating point | `double`, `float`, `conv.r8` |
   | NBPF2003 | exceptions | `throw`, `try`/`finally`/`using`/`lock`, `checked` arithmetic |
   | NBPF2004 | indirect calls | function pointers and delegates (but a static method given to a helper that calls it back), virtual and interface methods |
-  | NBPF2005 | disallowed call | the framework, generic methods, instance methods of classes |
+  | NBPF2005 | disallowed call | the framework, generic methods, instance methods of classes, a program called or given as a callback |
   | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a map or `MapValue` passed or returned |
   | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0 |
   | NBPF2008 | recursion | a function that reaches itself, with the cycle named |
@@ -497,7 +497,8 @@ the real shape of the verifier problems is known.
 - **What may be called.** Intrinsics (`KernelSurface.Intrinsics`, plus `Bpf.*`); members of
   `Nbpf.Kernel` that have a body (inlined); static methods of the user's own code, which are
   then checked themselves; and methods of the user's structs (inlined with `this` as a
-  pointer). The framework is never compiled, even when its assemblies are on the search path.
+  pointer). A program method is never called, directly or as a callback: it is an entry point with
+  its own section, and shared code goes in an ordinary static method. The framework is never compiled, even when its assemblies are on the search path.
   Two tests keep the table honest: every entry must be a real member of the surface, and
   every stub in the surface must be an entry, so a new stub that the compiler cannot lower
   fails a test instead of confusing a user.

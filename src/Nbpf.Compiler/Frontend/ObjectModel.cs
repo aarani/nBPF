@@ -277,7 +277,7 @@ public static class ObjectModelReader
                 $"the data of the key of LPM trie '{type.FullName}.{field.Name}' is at byte {ordered[1].Value.Offset}, and the kernel looks for it at byte 4: pack the key, [StructLayout(LayoutKind.Sequential, Pack = 1)].", null);
     }
 
-    private static ProgramInfo? ProgramOf(ClrMethod method)
+    internal static ProgramInfo? ProgramOf(ClrMethod method)
     {
         foreach (var attribute in method.CustomAttributes)
         {

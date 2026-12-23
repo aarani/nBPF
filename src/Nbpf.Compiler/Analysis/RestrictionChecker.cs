@@ -469,6 +469,13 @@ public static class RestrictionChecker
                 return;
             }
 
+            if (ObjectModelReader.ProgramOf(target) is not null)
+            {
+                Report(caller, ins.Offset, DiagnosticCodes.DisallowedCall,
+                    $"'{display}' is a program, which only the kernel runs; it cannot be called. Move the shared code into a static method without a program attribute, and call that from both.");
+                return;
+            }
+
             // Compiled code: check it as well, and watch for a way back to something already on the call stack.
             if (_active.Contains(target))
             {
@@ -494,6 +501,13 @@ public static class RestrictionChecker
             if (callback?.Body is null || named.Signature.HasThis || !named.GenericArguments.IsDefaultOrEmpty || KernelSurface.IsKernelAssembly(callback.DeclaringType.Assembly.Name))
             {
                 Report(caller, ins.Offset, DiagnosticCodes.IndirectCall, $"'{named.Name}' cannot be a callback: give a static method of your own, by name (a lambda is not one).");
+                return;
+            }
+
+            if (ObjectModelReader.ProgramOf(callback) is not null)
+            {
+                Report(caller, ins.Offset, DiagnosticCodes.DisallowedCall,
+                    $"'{named.Name}' is a program, which only the kernel runs; it cannot be a callback. Give a static method without a program attribute.");
                 return;
             }
 
