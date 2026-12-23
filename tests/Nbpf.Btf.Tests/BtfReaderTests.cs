@@ -392,4 +392,57 @@ public class BtfReaderTests
         var ex = Assert.Throws<BtfFormatException>(() => BtfReader.Read(builder.Build()));
         Assert.Contains("unsupported kind 30", ex.Message);
     }
+
+    // Ids are 1-based in the order of the calls, so a record can name itself or one that comes later.
+    [Theory]
+    [InlineData("self typedef", "[1] Typedef 't'")]
+    [InlineData("modifiers", "[1] Const")]
+    [InlineData("self array", "[2] Array")]
+    [InlineData("struct", "[2] Struct 's'")]
+    public void Rejects_a_type_that_contains_itself(string shape, string named)
+    {
+        var builder = new BtfBlobBuilder();
+        switch (shape)
+        {
+            case "self typedef":
+                builder.AddTypedef("t", 1);
+                break;
+            case "modifiers":
+                builder.AddConst(2);
+                builder.AddVolatile(1);
+                break;
+            case "self array":
+                var index = builder.AddInt("int", 4);
+                builder.AddArray(elementId: 2, index, 1);
+                break;
+            default:
+                var i32 = builder.AddInt("int", 4);
+                builder.AddStruct("s", 4, new BtfBlobBuilder.Member("a", 3, 0));
+                builder.AddArray(elementId: 4, i32, 1);
+                builder.AddTypedef("s_t", 2);
+                break;
+        }
+
+        var ex = Assert.Throws<BtfFormatException>(() => BtfReader.Read(builder.Build()));
+        Assert.Contains(named, ex.Message);
+        Assert.Contains("contains itself", ex.Message);
+    }
+
+    [Fact]
+    public void Accepts_cycles_through_a_pointer()
+    {
+        var builder = new BtfBlobBuilder();
+        builder.AddStruct("list", 8, new BtfBlobBuilder.Member("next", 2, 0));
+        builder.AddPtr(1);
+        builder.AddStruct("a", 8, new BtfBlobBuilder.Member("b", 4, 0));
+        builder.AddPtr(5);
+        builder.AddStruct("b", 8, new BtfBlobBuilder.Member("a", 6, 0));
+        builder.AddPtr(3);
+        builder.AddTypedef("callback", 8); // typedef void (*callback)(callback *);
+        builder.AddPtr(9);
+        builder.AddFuncProto(0, ("self", 10));
+        builder.AddPtr(7);
+
+        Assert.Equal(10, BtfReader.Read(builder.Build()).Types.Count);
+    }
 }
