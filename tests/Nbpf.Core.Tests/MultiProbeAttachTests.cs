@@ -48,6 +48,8 @@ public class MultiProbeAttachTests
     [InlineData("kprobe.multi")]
     [InlineData("uprobe.multi")]
     [InlineData("uprobe.multi/bin/true")]
+    [InlineData("kprobe.session")]
+    [InlineData("uprobe.session")]
     public void Section_names_without_a_target_are_refused(string section)
     {
         var program = new BpfProgram(new BpfProgHandle(), BpfProgType.Kprobe, section);
@@ -56,6 +58,21 @@ public class MultiProbeAttachTests
             ? Assert.Throws<InvalidOperationException>(() => program.AttachKprobeMulti())
             : Assert.Throws<InvalidOperationException>(() => program.AttachUprobeMulti());
         Assert.Contains(section, refused.Message);
+        // A session program is told of its own section, which the message must not turn into a kprobe.multi one.
+        Assert.Contains(section.StartsWith('k') ? "'kprobe.session/<pattern>'" : "'uprobe.session/<path>:<pattern>'", refused.Message);
+    }
+
+    [Theory]
+    [InlineData(3)] // ESRCH
+    [InlineData(1)] // EPERM
+    [InlineData(95)] // EOPNOTSUPP
+    [InlineData(22)] // EINVAL
+    public void Errors_name_the_link_that_was_asked_for(int errno)
+    {
+        Assert.Contains("kprobe session", KprobeMultiAttachment.LinkError(errno, 2, session: true).Message);
+        Assert.Contains("uprobe session", UprobeMultiAttachment.LinkError(errno, "/bin/true", 1, session: true).Message);
+        Assert.DoesNotContain("session", KprobeMultiAttachment.LinkError(errno, 2, session: false).Message);
+        Assert.DoesNotContain("session", UprobeMultiAttachment.LinkError(errno, "/bin/true", 1).Message);
     }
 
     [Theory]

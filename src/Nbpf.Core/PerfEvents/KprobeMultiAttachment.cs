@@ -114,7 +114,7 @@ public sealed class KprobeMultiAttachment : BpfAttachment
             // For a program from a pin, EINVAL is also "not loaded for this link": a probe each then does.
             int errno = -result;
             if (!(errno == EINVAL && program.LoadedForMulti is null && mechanism == MultiProbeMechanism.Auto))
-                throw LinkError(errno, names.Length, byAddress: addresses is not null && program.LoadedForMulti == true);
+                throw LinkError(errno, names.Length, session, byAddress: addresses is not null && program.LoadedForMulti == true);
         }
         else if (program.LoadedForMulti == true)
         {
@@ -137,21 +137,25 @@ public sealed class KprobeMultiAttachment : BpfAttachment
         return new KprobeMultiAttachment(names, returnProbe, MultiProbeMechanism.PerProbe, link: null, probes);
     }
 
-    private static BpfException LinkError(int errno, int count, bool byAddress) => errno switch
+    internal static BpfException LinkError(int errno, int count, bool session, bool byAddress = false)
     {
-        // A pattern's functions are given by address, and without tracefs's available_filter_functions_addrs (Linux 6.5) the addresses are
-        // those of every symbol with a name ftrace lists: one of them may be a second function of that name, which ftrace does not trace.
-        EINVAL or ENOENT or ESRCH when byAddress => new BpfException(
-            $"BPF_LINK_CREATE (kprobe_multi on the {count} functions the pattern matched) failed with errno {errno}: the kernel refused one of " +
-            "their addresses. Before Linux 6.5 nothing says which of two functions of one name ftrace can trace; a narrower pattern, or the " +
-            "functions by name, leaves that one out.", errno),
-        ENOENT or ESRCH => new BpfException(
-            $"BPF_LINK_CREATE (kprobe_multi on {count} functions) failed: one of them is no function ftrace can trace. " +
-            "tracefs's available_filter_functions lists those that are.", errno),
-        EOPNOTSUPP => new BpfFeatureUnsupportedException("kprobe_multi links (CONFIG_FPROBE)", "5.18", errno),
-        EPERM => new BpfPermissionException("BPF_LINK_CREATE (kprobe_multi)", errno, "Attaching needs CAP_PERFMON and CAP_BPF (5.8+) or CAP_SYS_ADMIN."),
-        _ => BpfSyscall.TranslateError(errno, $"BPF_LINK_CREATE (kprobe_multi on {count} functions)"),
-    };
+        var link = session ? "kprobe session" : "kprobe_multi";
+        return errno switch
+        {
+            // A pattern's functions are given by address, and without tracefs's available_filter_functions_addrs (Linux 6.5) the addresses are
+            // those of every symbol with a name ftrace lists: one of them may be a second function of that name, which ftrace does not trace.
+            EINVAL or ENOENT or ESRCH when byAddress => new BpfException(
+                $"BPF_LINK_CREATE ({link} on the {count} functions the pattern matched) failed with errno {errno}: the kernel refused one of " +
+                "their addresses. Before Linux 6.5 nothing says which of two functions of one name ftrace can trace; a narrower pattern, or the " +
+                "functions by name, leaves that one out.", errno),
+            ENOENT or ESRCH => new BpfException(
+                $"BPF_LINK_CREATE ({link} on {count} functions) failed: one of them is no function ftrace can trace. " +
+                "tracefs's available_filter_functions lists those that are.", errno),
+            EOPNOTSUPP => new BpfFeatureUnsupportedException($"{link} links (CONFIG_FPROBE)", session ? "6.12" : "5.18", errno),
+            EPERM => new BpfPermissionException($"BPF_LINK_CREATE ({link})", errno, "Attaching needs CAP_PERFMON and CAP_BPF (5.8+) or CAP_SYS_ADMIN."),
+            _ => BpfSyscall.TranslateError(errno, $"BPF_LINK_CREATE ({link} on {count} functions)"),
+        };
+    }
 
     /// <summary>Detaches the program from every function.</summary>
     public override void Dispose()
@@ -161,7 +165,7 @@ public sealed class KprobeMultiAttachment : BpfAttachment
             probe.Dispose();
     }
 
-    /// <summary>The functions and direction a <c>kprobe.multi/&lt;pattern&gt;</c> or <c>kretprobe.multi/&lt;pattern&gt;</c> section names.</summary>
+    /// <summary>The functions and direction a <c>kprobe.multi/</c>, <c>kretprobe.multi/</c> or <c>kprobe.session/&lt;pattern&gt;</c> section names.</summary>
     internal static (string Pattern, bool IsReturnProbe) ParseSection(string sectionName)
     {
         if (sectionName.StartsWith("kprobe.session/", StringComparison.Ordinal) && sectionName.Length > "kprobe.session/".Length)
@@ -171,7 +175,7 @@ public sealed class KprobeMultiAttachment : BpfAttachment
         if (sectionName.StartsWith("kretprobe.multi/", StringComparison.Ordinal) && sectionName.Length > "kretprobe.multi/".Length)
             return (sectionName["kretprobe.multi/".Length..], true);
         throw new InvalidOperationException(
-            $"Section '{sectionName}' doesn't name functions; expected 'kprobe.multi/<pattern>' or 'kretprobe.multi/<pattern>'. " +
-            "Pass the functions to AttachKprobeMulti or AttachKretprobeMulti instead.");
+            $"Section '{sectionName}' doesn't name functions; expected 'kprobe.multi/<pattern>', 'kretprobe.multi/<pattern>' or, for a session " +
+            "program, 'kprobe.session/<pattern>'. Pass the functions to AttachKprobeMulti or (not a session program) AttachKretprobeMulti instead.");
     }
 }

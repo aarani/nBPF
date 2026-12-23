@@ -137,7 +137,7 @@ public sealed class UprobeMultiAttachment : BpfAttachment
             // For a program from a pin, EINVAL is also "not loaded for this link": a probe each then does.
             int errno = -result;
             if (!(errno == 22 && program.LoadedForMulti is null && mechanism == MultiProbeMechanism.Auto))
-                throw LinkError(errno, path, processId);
+                throw LinkError(errno, path, processId, session);
         }
         else if (program.LoadedForMulti == true)
         {
@@ -161,13 +161,17 @@ public sealed class UprobeMultiAttachment : BpfAttachment
         return new UprobeMultiAttachment(path, functions, offsets, returnProbe, processId, MultiProbeMechanism.PerProbe, link: null, probes);
     }
 
-    internal static BpfException LinkError(int errno, string path, int? processId) => errno switch
+    internal static BpfException LinkError(int errno, string path, int? processId, bool session = false)
     {
-        ENOENT => new BpfException($"BPF_LINK_CREATE (uprobe_multi): there is no file '{path}' to probe.", errno),
-        ESRCH => new BpfException($"BPF_LINK_CREATE (uprobe_multi): there is no process {processId}.", errno),
-        EPERM => new BpfPermissionException("BPF_LINK_CREATE (uprobe_multi)", errno, "Attaching needs CAP_PERFMON and CAP_BPF (5.8+) or CAP_SYS_ADMIN."),
-        _ => BpfSyscall.TranslateError(errno, $"BPF_LINK_CREATE (uprobe_multi on {path})"),
-    };
+        var link = session ? "uprobe session" : "uprobe_multi";
+        return errno switch
+        {
+            ENOENT => new BpfException($"BPF_LINK_CREATE ({link}): there is no file '{path}' to probe.", errno),
+            ESRCH => new BpfException($"BPF_LINK_CREATE ({link}): there is no process {processId}.", errno),
+            EPERM => new BpfPermissionException($"BPF_LINK_CREATE ({link})", errno, "Attaching needs CAP_PERFMON and CAP_BPF (5.8+) or CAP_SYS_ADMIN."),
+            _ => BpfSyscall.TranslateError(errno, $"BPF_LINK_CREATE ({link} on {path})"),
+        };
+    }
 
     /// <summary>Detaches the program from every function.</summary>
     public override void Dispose()
@@ -177,7 +181,7 @@ public sealed class UprobeMultiAttachment : BpfAttachment
             probe.Dispose();
     }
 
-    /// <summary>The binary, pattern and direction a <c>uprobe.multi/&lt;path&gt;:&lt;pattern&gt;</c> or <c>uretprobe.multi/…</c> section names.</summary>
+    /// <summary>The binary, pattern and direction a <c>uprobe.multi/&lt;path&gt;:&lt;pattern&gt;</c>, <c>uretprobe.multi/…</c> or <c>uprobe.session/…</c> section names.</summary>
     internal static (string Path, string Pattern, bool IsReturnProbe) ParseSection(string sectionName)
     {
         bool returnProbe = sectionName.StartsWith("uretprobe.multi/", StringComparison.Ordinal);
@@ -191,7 +195,8 @@ public sealed class UprobeMultiAttachment : BpfAttachment
         }
 
         throw new InvalidOperationException(
-            $"Section '{sectionName}' doesn't name a binary and functions; expected 'uprobe.multi/<path>:<pattern>' or " +
-            "'uretprobe.multi/<path>:<pattern>'. Pass them to AttachUprobeMulti or AttachUretprobeMulti instead.");
+            $"Section '{sectionName}' doesn't name a binary and functions; expected 'uprobe.multi/<path>:<pattern>', " +
+            "'uretprobe.multi/<path>:<pattern>' or, for a session program, 'uprobe.session/<path>:<pattern>'. Pass them to AttachUprobeMulti or " +
+            "(not a session program) AttachUretprobeMulti instead.");
     }
 }
