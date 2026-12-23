@@ -14,6 +14,14 @@ internal sealed partial class FunctionBuilder
         for (var i = count - 1; i >= 0; i--)
             args[i] = Pop(st);
 
+        // The maps among them, the receiver included; which map each is can only be told once the function is built.
+        for (var i = 0; i < count; i++)
+        {
+            var type = method.Signature.HasThis && i == 0 ? method.DeclaringType : method.Signature.Parameters[i - (method.Signature.HasThis ? 1 : 0)];
+            if (args[i].Value is { } map && TypeClass.Classify(type).Kind == ClassKind.Map)
+                _mapUses.Add((map, _loc));
+        }
+
         if (TryIntrinsic(method, args, out var result))
         {
             if (result is { } value)
