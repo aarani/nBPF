@@ -113,8 +113,8 @@ loader suite unchanged. STATUS and DESIGN must state that the two floors differ.
 - **Helpers are `Bpf.*`** (`Bpf.KtimeGetNs()`, `Bpf.GetCurrentPidTgid()`),
   PascalCase versions of the kernel names, generated (M7) from the kernel's own headers, with the release
   that added each one. Every helper is accounted for by the generator: a `Bpf.*` stub, a `Vmlinux.*` one in
-  `Nbpf.Kernel.Types`, a member of a map, or an entry in the list of helpers that wait for a program type or a map
-  type that does not exist yet (issue #73; "Helpers that take more than integers" below).
+  `Nbpf.Kernel.Types`, or a member of a map
+  ("Helpers that take more than integers" below).
 - **Atomics are `Atomic.*`,** not `Interlocked`. `Atomic.Add` returns nothing, so
   it emits a plain atomic add; `Atomic.FetchAdd` returns the old value.
 
@@ -244,6 +244,23 @@ public static int OnConnected(FexitContext ctx, KPtr<Vmlinux.Sock> sk, ulong uad
   which can therefore take the first six arguments at most.
 - An fentry or fexit program returns 0, which the verifier requires (NBPF2007 for a return that may be another value).
 
+**Uprobes, multi probes and USDT.** `[KprobeMulti]`, `[Uprobe]`, `[UprobeMulti]`, their return forms and `[Usdt]` are all
+kprobe programs; the section is what tells them apart, and it is libbpf's.
+
+- A kprobe_multi program that names one function is checked against its prototype like a kprobe; with a pattern or no name
+  there is no one prototype, and the parameters are read as declared. A user-space function has no prototype to read at all,
+  so a uprobe's parameters are integers, and a pointer is refused as a `KPtr<T>`: it is an address in another address space,
+  read with `Bpf.ProbeReadUser`.
+- **USDT arguments are read by C# in `Nbpf.Kernel`** (`UsdtRuntime`, the counterpart of libbpf's `usdt.bpf.h`), inlined into
+  the program, with libbpf's map name and the layout of libbpf 1.7 (a 304-byte `struct __bpf_usdt_spec`, which has the index
+  register and scale of an indexed argument) so one loader serves C and C# objects. The object gets the map only if it has a
+  `[Usdt]` program. The spec id is the attach cookie, which the compiled programs' floor of 5.15 has, so there is no address map.
+  An argument index is a constant: the offset into the map value is then fixed, and the verifier needs no bound proved.
+- A parameter of a `[Usdt]` program is the argument at its position; one the probe lacks or that cannot be read is 0, as
+  libbpf's `BPF_USDT` leaves it unchecked. `TryArg` is for telling them apart.
+- **`[Xdp(Frags = true)]`** is `xdp.frags`. The kernel loads it only from 5.18, so its helpers are checked against 5.18
+  when the target is older.
+
 **Tracepoint context types.** A `[Tracepoint]` program takes `TracepointContext`, which has no fields, or the event's own type,
 `Tracepoints.<Group>.<Event>` from `Nbpf.Kernel.Types.Tracepoints`, which must be the event the attribute names.
 `eng/gen-tracepoints.cs` generates one for each event of a pinned list of tracefs formats (`eng/tracefs`, written by
@@ -284,8 +301,8 @@ generation as the fallback) was decided from a measured package size, per DESIGN
   `Kprobe`, `Fentry`, `Fexit`; cgroup and TC attributes wait for the fixture that needs
   them. Maps: `ArrayMap<K,V>` and `HashMap<K,V>`, sealed classes whose lookups return
   `MapValue<V>` (`IsNull`, `ref Value`); `ProgramArray` (M8), a program array whose
-  `TailCall(ctx, index)` jumps to the program in a slot; and `RingBuffer` (M11), whose `Output`, `Reserve`, `Submit` and
-  `Discard` send events to the host. Fixtures disable CS0649 and CS8618, since a
+  `TailCall(ctx, index)` jumps to the program in a slot; `RingBuffer` (M11), whose `Output`, `Reserve`, `Submit` and
+  `Discard` send events to the host; and the map types of "Map types beyond tables", below. Fixtures disable CS0649 and CS8618, since a
   map field has no initializer by design.
 - **Packet.** `XdpContext` and `Packet` are `ref struct`s. `Packet` has `TryRead<T>(out)`,
   `TryRead<T>(offset, out)`, `Has<T>(offset)` and `RefAt<T>(offset)`; on the host
@@ -484,8 +501,8 @@ the real shape of the verifier problems is known.
   | NBPF2003 | exceptions | `throw`, `try`/`finally`/`using`/`lock`, `checked` arithmetic |
   | NBPF2004 | indirect calls | function pointers and delegates (but a static method given to a helper that calls it back), virtual and interface methods |
   | NBPF2005 | disallowed call | the framework, generic methods, instance methods of classes, a program called or given as a callback |
-  | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a map or `MapValue` passed or returned |
-  | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0 |
+  | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a map or `MapValue` passed or returned, a map chosen at run time (but the one a map of maps holds) |
+  | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0; an attribute given a hook its enum does not have |
   | NBPF2008 | recursion | a function that reaches itself, with the cycle named |
   | NBPF2009 | stack | a call chain needing more than 512 bytes, with where they go |
   | NBPF2010 | static state | a static field outside the object, a map assigned, a readonly global written |
@@ -605,7 +622,7 @@ the real shape of the verifier problems is known.
   `.maps` `DATASEC`. Globals are `VAR`s in a `DATASEC` per section, readonly ones `const`. C# integers map to
   the matching C integers, enums to their underlying integer (an enum's constants are not in the model),
   structs to `STRUCT`s by layout. Every function gets a `FUNC_PROTO` and a `FUNC`; an XDP program's `ctx` is
-  a pointer to a real 20-byte `struct xdp_md`. Offsets and sizes are written final, not left for a linker, so
+  a pointer to a real `struct xdp_md`. Offsets and sizes are written final, not left for a linker, so
   there is no `.rel.BTF`.
 - **BTF.ext.** `func_info` has one record per function at its offset in its section. `line_info` has a
   record wherever the C# line changes, with the file, the line's text read from the source file (or
@@ -686,7 +703,10 @@ the real shape of the verifier problems is known.
 - **Which program types may call a helper is not in any header.** It is kernel code (`*_func_proto`), so it is
   measured: `eng/gen-helper-probes.sh` loads a program that only calls each helper as each program type, through
   the loader's own `KernelFeatures.HasHelper`, and records the ids that load into `eng/helper-probes/<release>.txt`.
-  The generator folds those into `HelperPrograms.g.cs`. Recorded: **5.15.227, 6.8.12 and 6.18.64**, as a process with
+  The generator folds those into `HelperPrograms.g.cs`. Where the hooks of a type may call different helpers (`cgroup_sockopt`: only
+  setsockopt may set options; `cgroup_sock_addr`: only connect may bind), the type's line is one hook (getsockopt, connect4) and every
+  other hook has a line of its own (`CgroupSockopt/setsockopt`). A hook a recording has no line for (the one of 6.8.12 is from before the hooks were measured apart) is not measured there, and the compiler
+  refuses nothing on it: what another hook may call says nothing of it. Recorded: **5.15.227, 6.8.12 and 6.18.64**, as a process with
   every capability (an unprivileged one is refused more). They differ in ways that matter: XDP may call
   `bpf_get_current_pid_tgid` on 6.18 but not on 6.8, `bpf_ktime_get_coarse_ns` is refused to tracepoint and kprobe
   programs on both, `bpf_redirect_peer` to XDP on both. Tracing programs (fentry, fexit) cannot be probed, since
@@ -718,19 +738,16 @@ the real shape of the verifier problems is known.
   `HelperCalls` fixture runs in the kernel. Mutations that make a test fail: the wrong id in the call, the
   release comparison flipped, a helper dated after the kernel that has it, a probe table that differs from its file.
 - **Not done, and why.**
-  - **Return-range checks.** What the table records is each helper's C result type, and the result is typed
-    from it. A check of a program's return value against what the verifier accepts for its type has no case
-    yet: none of the program types the surface has (XDP, TC, tracepoints, kprobes) is constrained (any scalar is accepted, an unknown
-    action aborts). It arrives with the first program type that has a range, such as the cgroup ones.
-  - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object. They have their C# forms now ("Helpers that take more than integers", below),
-    except those waiting for program types or map types (kfuncs have their own section, below).
+  - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object. They have their C# forms now ("Helpers that take more than integers", below;
+    kfuncs have their own section after it).
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
     reports it.
   - **5.4 program-type data.** Only 5.15, 6.8 and 6.18 are measured; the loader's 5.4 floor is below the compiler's.
 
 ### Helpers that take more than integers
 
-`eng/gen-helpers.cs` accounts for all 211 helpers: a stub, a member of the surface (the maps' methods, `RingBuffer`, ...), or the issue one waits for. It fails on a
+`eng/gen-helpers.cs` accounts for all 211 helpers: a stub, or a member of the surface (the maps' methods, `RingBuffer`, ...). It also
+writes the UAPI structures the maps' members take and give (`MapStructs.g.cs`). It fails on a
 helper it cannot account for.
 
 - **What fills each register** is on the stub: `[HelperStub("probe_read", "0,s0,1")]` is the first C# argument, the size of what it refers to, then the second.
@@ -746,16 +763,83 @@ helper it cannot account for.
 - **Sleepable programs** (`[Fentry(..., Sleepable = true)]`, `fentry.s`) may call `CopyFromUser`. The kernel lets an fentry program sleep on a function that
   error injection allows (system calls, on a kernel built with it).
 
+### Map types beyond tables
+
+The maps that are not a table of keys and values, or a sequence, are declared as the others are: a static field of the object. One table (`Frontend/MapSurface.cs`)
+gives each type its kernel number and its BTF definition, and the object model, the restriction checker and the IR builder read it.
+
+| Declaration | Kernel map | What a program does with it |
+|---|---|---|
+| `PerfEventArray` | `PERF_EVENT_ARRAY` | `Output`, `SkbOutput`, `XdpOutput`, `Read`, `ReadValue` |
+| `StackTraceMap` | `STACK_TRACE` | `GetStackId` |
+| `CgroupArray` | `CGROUP_ARRAY` | `CurrentTaskUnderCgroup`, `SkbUnderCgroup` |
+| `DevMap<T>`, `DevMapHash<T>`, `CpuMap<T>`, `XskMap` | the redirect maps | `Redirect` (`bpf_redirect_map`, which gives the program's `XdpAction`), `Lookup` |
+| `SockMap`, `SockHash<TKey>` | socket maps | `Lookup` (a `BpfSocket` to release), `Delete`, `Redirect` (an `sk_skb` program's verdict) |
+| `ReusePortSockArray` | `REUSEPORT_SOCKARRAY` | what a reuseport program chooses a socket from |
+| `SkStorage<T>`, `InodeStorage<T>`, `TaskStorage<T>`, `CgrpStorage<T>` | storage maps | `Get`, `GetOrCreate`, `Delete` |
+| `CgroupStorage<T>`, `PerCpuCgroupStorage<T>` | the legacy cgroup storage | `Get` |
+| `ArrayOfMaps<TMap>`, `HashOfMaps<TKey, TMap>` | maps of maps | `Lookup`, then `Map` of the checked result |
+| `BloomFilter<T>` | `BLOOM_FILTER` | `Add`, `MayContain` |
+| `UserRingBuffer` | `USER_RINGBUF` | `Drain` (a `[BpfCallback]` over each record) |
+| `Arena` | `ARENA` | `[ArenaGlobal]` fields and `Ref<T>(address)` |
+
+- **The definition is what the kernel accepts for the type.** A map whose key or value the kernel takes no BTF for has `key_size` and `value_size`; a storage map
+  has the BTF types (which the kernel requires), no `max_entries` and `BPF_F_NO_PREALLOC`; an arena has `BPF_F_MMAPABLE`. What a type needs beyond `[MaxEntries]` is an
+  attribute: `[StackDepth]`, `[BloomHashes]` (`map_extra`), `[InnerMaxEntries]`, `[InnerMapFlags]` and `[ArenaAddress]` (an arena's `map_extra`, which a
+  pinned arena needs to be mapped by another load).
+- **What the compiler refuses and what the kernel does.** A declaration that every kernel would refuse is a compile error where the compiler checks it: a size of
+  no entries, a ring buffer (either way round) whose size is not a power of two of at least 4096 bytes, `[StackDepth]` outside 1 to 655360, more than 15
+  `[BloomHashes]`, an arena over 4 GB, an `[ArenaAddress]` that is not 4096-byte aligned or puts the arena across a 4 GB boundary, and the value and inner map
+  types a map cannot have. A limit of the machine the object is loaded on is not guessed at, and the kernel refuses the map as the object loads: where pages are
+  larger than 4096 bytes (some arm64 and others), a ring's size and an arena's address are multiples of that page and an arena's `max_entries` counts it; and
+  `[StackDepth]` is at most `kernel.perf_event_max_stack`, 127 unless it was raised.
+- **Maps of maps.** The definition has a `values` member that points at the inner map's definition, as libbpf's idiom does. `Lookup` gives an `InnerMap<TMap>`,
+  checked for null like a value; its `Map` is a map of the type argument's shape, so it has the operations a map field of that type has. The host puts maps in.
+- **Programs of device and CPU maps** are `[XdpDevMap]` and `[XdpCpuMap]` methods (sections `xdp/devmap` and `xdp/cpumap`, or with `Frags = true` their `xdp.frags/…` forms, whose expected attach type the loader
+  sets). They are not attached: the host puts them in a map's entry.
+- **Arena pointers.** The arena is in BPF address space 1. `[ArenaGlobal]` fields go in the `.addr_space.1` section, and the loader places them in the arena, where
+  libbpf does: at its end from Linux 7.0, and at its start before, when the verifier takes no offset of 512 MiB or more into a map's memory. An
+  access to one, and `Ref<T>` of an address (an arena pointer as the host or the arena holds it), are `addr_space_cast`s to address space 0, which the verifier
+  and the JIT turn into the kernel's view. A program must reference the arena to cast, so the backend loads the map once in such a function.
+- **Arena pages** are kfuncs, generated with the rest: `Kfuncs.BpfArenaAllocPages`, `BpfArenaFreePages` and `BpfArenaReservePages` take the arena (an `Arena`, no
+  other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
+- **Socket maps.** The helpers that redirect to their sockets, fill them and pick from them are members: `SockMap.Redirect` and `SockHash.Redirect` (for `sk_skb`
+  and `sk_msg` programs), their `Update` (`sockops`) and `ReusePortSockArray.Select` (`sk_reuseport`).
+- **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
+  are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)
 
 `eng/gen-kfuncs.cs` writes a `[KfuncStub]` for each function of the pinned BTF tagged `bpf_kfunc`, from its prototype: a struct pointer is a `KPtr<T>`, a
 pointer before an `__sz`/`__szk` argument and it are one `ref T`, `__str` is a literal, `__map` a map, `__ign` an address, and the iterator and work structures are
-opaque value types. It fails on a function it can neither generate nor list with what it needs. Casts, callbacks and `vprintk` are written by hand
-(`KfuncsByHand.cs`).
+opaque value types, and a `rdwr_buf_size` or `rdonly_buf_size` argument is the size of the type the caller asks for (`HidBpfGetData<T>`). It fails on a function
+it cannot generate. Casts, callbacks, `vprintk`, sched_ext's message functions (`ScxBpfError`, `ScxBpfDump`, `ScxBpfExit`) and the two session functions are
+written by hand (`KfuncsByHand.cs`), so every kfunc of the pinned kernel has a form. The message functions and `vprintk` take their arguments as an array on the
+stack, which a kfunc takes no null pointer for: without arguments they are given an array of one zero, as scx's `scx_bpf_bstr_preamble` gives it (a helper such
+as `bpf_snprintf` takes null).
+
+The kfuncs of struct_ops interfaces (sched_ext, the congestion controls, HID-BPF, qdiscs) are called from the members of a `[StructOps]` class; which of them a
+kernel has depends on its release and configuration. A qdisc's `enqueue` takes its drop list as `KPtr<Vmlinux.BpfSkBuffPtr>`, which is how the verifier types the
+`struct sk_buff **` of the kernel's prototype.
 
 A call is a `call` with `BPF_PSEUDO_KFUNC_CALL` relocated against an undefined symbol; the object's BTF declares the function `extern` with the pinned
 prototype, in `.ksyms`, which is what libbpf and nBPF's loader resolve by name against the running kernel. The verifier enforces the rest: trusted arguments,
 references released, the program types and the release that have the function.
+
+**Names with a suffix.** libbpf takes an extern's last `___flavour` suffix off before it looks the name up, and nBPF's loader does the same. Two sched_ext kfuncs
+have such a suffix in their own names (`scx_bpf_dsq_insert___v2`, `scx_bpf_reenqueue_local___v2`), so the object declares each with one more
+(`scx_bpf_dsq_insert___v2___compat`), as scx's `compat.bpf.h` does. That is the form for libbpf's releases up to 1.8, which compare the name that is left. libbpf's
+development branch after 1.8 chooses among a name's flavours in the kernel by prototype instead: it would find these two declared with their one suffix, and does
+not find them with two. No one name suits both, so the released libbpf is what the object is written for.
+
+**The session kfuncs' prototype.** `bpf_session_is_return` and `bpf_session_cookie` take no argument in Linux 6.12 to 6.19 and the context from 7.0, and libbpf
+refuses an extern whose parameters are not the kernel's in number. The object declares the pinned kernel's prototype, the one with the context, unless the target
+kernel (`--target-kernel`, `NbpfTargetKernel`) is 6.12 or newer and older than 7.0. The call passes the context either way, and nBPF's loader resolves by name
+alone:
+
+| Built for | nBPF's loader | libbpf (bpftool) |
+|---|---|---|
+| the default target, or 7.0 and newer | 6.12 and newer (uprobe sessions 6.13) | 7.0 and newer |
+| a target from 6.12 to 6.19 | 6.12 and newer (uprobe sessions 6.13) | 6.12 to 6.19 |
 
 **Allocated objects** (6.2 and later). The C# types carry what C says with annotations, and the compiler writes it in BTF:
 
@@ -847,7 +931,7 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
 
 ### What M11 settled
 
-- **What was already there.** `.rodata`, `.data` and `.bss` (static fields of the object, `static readonly` going to
+- **What was already there.** `.rodata`, `.data` and `.bss` (static fields of the object, not `const`s, `static readonly` going to
   `.rodata`) were written by the object writer in M5 and checked in the kernel in M6 (`Globals`). What M11 adds is the
   ring buffer, and a way for the host to set the constants.
 - **Typed ring buffer and shared types** (after M13). `RingBuffer<TEvent>` is the same map with the event type in the field's type: its members take no type argument (`Output(in e)`, `Reserve()`, `Submit`, `Discard`), the
@@ -881,8 +965,8 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
   null edge counted as open, `Submit` not releasing, returns not checked, and a reservation smaller than the record
   (the verifier refuses the write). The loader's own suite passes on 6.18 except two sysctl tests that need a writable
   `/proc/sys`, which the container does not give; they fail the same way before this change.
-- **Not done.** `Output` returns nothing, so a full buffer drops the event without the program knowing (the
-  helper's result is ignored); no `ringbuf_query` and no dynptr variants (the wakeup flags, `RingbufFlags`, were added with the typed flags). The size
+- **A full buffer.** `Output` returns whether the event fit, so a program can count what it drops.
+- **Not done.** `Reserve` takes no flags. The size
   of a record is a compile-time constant. Constants are integers; a `.data` initial value cannot be set from the host,
   and nothing can change `.rodata` after load. The fixtures that use a ring buffer are XDP programs (ring buffers need 5.8, so the 5.15 floor has them and ran them).
 
@@ -1034,14 +1118,16 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   refused), `KPtr` fields, `Unsafe.SizeOf<T>()` (the one framework call a program may make) and a 64-bit byte swap.
 - **Raw pointers.** `ctx.Data` and `ctx.DataEnd` are one 32-bit load of the context each (`xdp_md` at 0 and 4, `__sk_buff` at 76 and 80), typed in the IR as
   a packet pointer and the packet's end, and pointer arithmetic, comparison and loads and stores are the ordinary ones. A packet pointer keeps its kind through a
-  call when every caller passes one.
+  call when every caller passes one. `ctx.DataMeta` is the same kind of pointer, into the metadata before the packet (`xdp_md` at 8, `__sk_buff` at 140).
 - **The bounds analysis** (`Analysis/PacketBounds`) keeps, at each point, what the verifier would know: how many bytes from the start of the packet have been
   checked (every pointer made from it with constant offsets may use them), how many after each other checked pointer (a pointer moved by a value has its own
-  identity, and so does a `Has` at a variable offset), and which pointers were taken before a helper that moves the packet (the helpers whose header comment says
-  so, generated into the helper table, and the kfunc `bpf_xdp_pull_data`). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
+  identity, and so does a `Has` at a variable offset), and which pointers were taken before a helper that moves the packet (the kernel's
+  `bpf_helper_changes_pkt_data`, generated into the helper table from the header comments that say so plus the four the generator lists whose comments do
+  not, and the kfunc `bpf_xdp_pull_data`; a tail call is one of them, since the program it jumps to may move the packet). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
   `bool` made of several (`a && b`) adds what all the ways to it checked; callers give callees the least they checked. Reported: `NBPF1003` (a `RefAt` that
   no `Has` covers), `NBPF1004` (a raw read or write not proved inside the packet), `NBPF1005` (arithmetic on `DataEnd`, or by a value with no bound) and
-  `NBPF1006` (a pointer or cursor used after a helper that moved the packet). `--no-packet-check` (`NbpfCheckPacketBounds`) turns them off.
+  `NBPF1006` (a pointer or cursor used after a helper that moved the packet). `--no-packet-check` (`NbpfCheckPacketBounds`) turns them off. The metadata before the
+  packet is kept apart: it ends at `Data`, which a raw pointer into it is compared with, and what is checked of the one region says nothing of the other.
 - **A `RefAt` at a variable offset** must be given the same value its `Has` was (`var at = ...; p.Has<T>(at); p.RefAt<T>(at)`): the backend computes the
   pointer the `Has` compared and uses it again, because the verifier knows the range of that pointer only. A `TryRead` or `Has` at a variable offset is guarded to
   `0xFFFF - size`, not `0xFFFF`: past the verifier's `MAX_PACKET_OFF` a comparison teaches it nothing.
@@ -1053,6 +1139,64 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
 - **Not covered.** The analysis follows pointers it can trace: one read back from memory, or returned by a function, it says nothing about (the verifier still
   checks). A check of the packet's length by subtracting (`data_end - data >= 14`) teaches neither the verifier nor the analysis anything. A structure's array is
   indexed by constants only. The BTF's floats and a few unnamed or zero-length members have no field.
+
+### Program contexts and program types
+
+- **Contexts are generated.** `eng/gen-helpers.cs` reads each context structure of `linux/bpf.h` at every release (`xdp_md`, `__sk_buff`, `bpf_sock`, `bpf_sock_addr`,
+  `bpf_sock_ops`, `sk_msg_md`, `sk_reuseport_md`, `bpf_sk_lookup`, `bpf_sockopt`, `bpf_sysctl`, `bpf_cgroup_dev_ctx`, and `bpf_flow_keys` which a context points to) and
+  writes `Contexts.g.cs`: a member per field with its offset, size and the release that added it (`[ContextField]`), anonymous unions and structures flattened. The
+  sockets a context holds and the lookup helpers give (`bpf_sock` and `bpf_tcp_sock`, `Sockets.g.cs`) come from the same writer, so each has every field, and a test
+  checks that every member the pinned kernel's BTF has is there. A field is one load at its offset; an array is a method that takes a constant index (`ctx.Cb(2)`,
+  `ctx.SetCb(2, value)`, `ctx.Sk.SrcIp6(3)`), since the verifier reads a context at fixed offsets only.
+- **Pointers to bytes.** A pair of pointers is a packet cursor and raw pointers, named from the kernel's fields (`[ContextPacket]`, with the width of the load: 4
+  bytes where `xdp_md` and `__sk_buff` hold 32-bit fields the kernel rewrites, 8 where the structure holds pointers): `data` and `data_end` (`ctx.Packet`, `Data`,
+  `DataEnd`), `optval` and `optval_end` (`ctx.OptionValue`, `Optval`, `OptvalEnd`), `skb_data` and `skb_data_end` (`ctx.Headers`, `SkbData`, `SkbDataEnd`), and the
+  metadata before the packet, `data_meta` up to `data` (`ctx.Metadata`, `DataMeta`; XDP and tc). `Bpf.XdpAdjustMeta` makes room for metadata, and the tc program
+  behind the XDP one reads what was written there. The verifier types a pointer into it on its own and bounds it by `data`: a read needs `meta + n <= ctx.Data`.
+- **Sockets.** A socket in a context is a `BpfSocket` that may be null and is checked like a map value's address; the flow dissector's keys are a pointer that is not
+  null. The verifier knows the socket of `__sk_buff.sk` and `sk_reuseport_md.migrating_sk` as only the part every socket has, and refuses its type, protocol, mark and
+  priority; `Bpf.SkFullsock` gives the whole socket.
+- **Writes.** A field has a setter when some program type may write it. The headers do not say which in a form to generate from, so the generator lists them from the
+  kernel's `*_is_valid_access` functions, and fails when a listed field does not exist or the headers' "no write" comments disagree. Which program and attach types
+  may read or write each is still the verifier's to say, as for C (a tc program, for one, may not read the addresses and ports of `__sk_buff`, and reads them from
+  `ctx.Sk`). A store to a context is always from a register.
+- **BTF.** The object describes each program's context structure in full, from the same headers (`ContextLayouts.g.cs`). The kernel takes a context type only as a
+  structure: with a forward declaration it would hold the program's prototype unreliable, and nothing could replace the program (`freplace`). A netfilter
+  program's `bpf_nf_ctx` is no part of the UAPI header and is described from the pinned kernel BTF; an infrared decoder's context is a plain `unsigned int`.
+- **A program type is an attribute** (`ProgramTypes` in `Nbpf.Kernel`), which names the libbpf section the loader reads, and a row in `Frontend/ProgramTypes.cs`: its
+  context, what it may return besides an int (`SkAction`, `BpfRetCode`, `NfVerdict`, all generated from the headers) and the values the verifier takes. Where the
+  verifier checks the return value (cgroup programs, sockops, sk_lookup, netfilter, fentry and fexit), a return the compiler cannot see is in the range is NBPF2007.
+- **Netfilter** programs take the hook's two pointers as parameters (`KPtr<Vmlinux.NfHookState>`, `KPtr<Vmlinux.SkBuff>`), read from the two slots of `bpf_nf_ctx` as
+  kernel pointers, so their fields are read directly.
+
+### Tracing, hook and interface programs
+
+- **Parameters are the kernel's prototype.** As for fentry, the arguments of a raw or BTF tracepoint (`btf_trace_<name>`), an fmod_ret function, a hook
+  (`bpf_lsm_<hook>`), an iterator (`bpf_iter_<target>`, past its `meta`) or a struct_ops member are parameters, checked against the pinned BTF (NBPF2007), after an
+  optional context for what has no parameter (`ctx.Arg(n)`, an iterator's `Seq` and `SessionId`). Each is the slot of the same number in the `u64` context; a raw
+  tracepoint's pointers are probe read, the others' are loads.
+- **Writable raw tracepoints** are `[RawTracepoint("...", Writable = true)]` (section `raw_tp.w/`). The first argument, which the verifier types as
+  `PTR_TO_TP_BUFFER`, may be taken by `ref` (no larger than what it points to in the pinned kernel) and is then read and written in place, at constant offsets; it
+  is not given to helpers. The kernel attaches such a program only to a tracepoint declared writable.
+- **Values the verifier takes** are checked as for fentry: an iterator 0 or 1, an LSM hook an errno (a bool for the hooks in the kernel's `bool_lsm_hooks` set, which no header
+  or BTF says, so `eng/gen-lsm-hooks.cs` reads it from the source of the pinned release), lsm_cgroup 0 or 1, and
+  what the modules before an LSM program decided may be passed on.
+- **Programs on programs.** `[Freplace("function")]` is a function with the target's own parameters, in registers: the context type (`XdpContext`, `SkBuffContext`,
+  another program context) or numbers, at most five, and a number returned. Its BTF prototype is that, which the kernel compares with the target's, a context by the
+  name of its structure; it is checked for helpers as an XDP program where it takes an `XdpContext`, and by the verifier alone otherwise. A target written in C# can
+  be replaced as a whole program (its methods that are called are static functions, which the kernel does not replace). `[Fentry]` and `[Fexit]` take
+  `BpfProgram = true` for a function of a program: the parameters are read as declared (an fexit's return value after all of them; `ctx.ReturnValue` needs a kernel
+  function), the program's BTF carries them in a decl tag, `nbpf:target:`, and the loader checks count, sizes and signs against the target's BTF.
+- **LSM sleepable and lsm_cgroup** are separate attributes and sections; which cgroup an lsm_cgroup program sees is the kernel's choice per hook.
+- **Syscall programs** take `ref` the host's struct: the context is that struct, and the host passes it with `RunSyscall`, which gives back the `int` the program returns. `Bpf.SysBpf` gives the program
+  BPF system calls, its attribute a struct the program declares.
+- **perf_event** programs read `struct bpf_perf_event_data`, whose registers differ by architecture: a CO-RE "field exists" relocation chooses, as for kprobes.
+- **struct_ops** is a static class nested in the object, `[StructOps("<structure>")]`: methods marked `[StructOpsMember]` are the members of the same name
+  (underscores and case aside), constants set data members, and the object writes the variable and its relocations as clang does, so libbpf reads them too. A
+  member's program is checked against the member's function type. **A data member is an integer, bool, enum or character array**, what a C# constant can say: a member
+  that is a struct or union, or any other array or a pointer, cannot be set (NBPF2006) and is left zero. In the pinned kernel the only structures nested in one a
+  program can implement are the `list` links of `tcp_congestion_ops` and `hid_bpf_ops`, which are the kernel's own. A class, not an interface implementation: a structure's members are all optional, and there are
+  hundreds of structures to stay generic over.
 
 ## 8. Design rules to hold throughout
 
@@ -1156,9 +1300,8 @@ Still to do, as work lands:
   grows with the paths and kernels prune differently. Needs a conservative rule so it does not fire on every loop.
 - **Surface completeness (decision 10).** The compiler reaches only part of what the kernel defines today.
   In the order I would close the gaps:
-  - **Helpers:** every one is generated, covered by a member of the surface, or listed against the issue it waits for (#43 program types, #47 map types, #46
-    externs and kfuncs); see "Helpers that take more than integers". **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`,
-    `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the checksum and VLAN ones...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again
+  - **Helpers:** every one is generated or covered by a member of the surface; see "Helpers that take more than integers". **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`,
+    `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the checksum, VLAN, `sk_msg` and header option ones, a tail call...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again
     after the call, as the kernel's verifier requires. The compiler reports a cursor or raw pointer used after one (`NBPF1006`; see "Packet headers, raw pointers and
     packet bounds").
   - **Program types:** **kprobes** (`[Kprobe("fn")]` and `[Kretprobe("fn")]`, `KprobeContext`: the context is a `struct pt_regs *`. `ctx.Arg0` to `Arg5`, `ctx.ReturnValue`,
@@ -1169,12 +1312,10 @@ Still to do, as work lands:
     tested against a kernel BTF of each shape built in the test (`KprobeRegistersTests`), and both halves in real kernels (x86_64 in CI, arm64
     in the container kernels `eng/build-kernel.sh` builds). Tested on a real kernel only where kprobes run. **fentry and fexit** (`[Fentry]`, `[Fexit]`, `FentryContext`, `FexitContext`),
     typed arguments of kprobes, fentry and fexit from the function's prototype, and the **tracepoint context types** are described with decision 9 above; they are tested in real kernels
-    (`KernelTracingTests`). Uprobes are not done. XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
+    (`KernelTracingTests`). **Uprobes, multi probes and USDT** are described there too. XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
     are at offsets 76 and 80, so `ctx.Packet` is the cursor an XDP program has; the object describes `__sk_buff` in its BTF; tested in the kernel through
-    `BPF_PROG_TEST_RUN`) have an attribute and context. TC's scalar context fields (`ctx.Len`, `Mark`, `Protocol`, `Ifindex`, ... 26 of them) are generated from the UAPI header with
-    their offsets and the release that added each (`[ContextField]`), and read as one load at the field's offset, of its size; the offsets are tested against the pinned kernel's BTF and
-    the loads against a real kernel. Not generated yet: the arrays (`cb`, `remote_ip6`, `local_ip6`), the pointers (`flow_keys`, `sk`) and a compile error for a field newer than the target
-    kernel (the verifier's refusal stands in for it). The other program types' contexts (cgroup, sockops, ...) are next. Each of the other program types gets an attribute and a context too, generated from the UAPI headers, along with its allowed return values.
+    `BPF_PROG_TEST_RUN`) have an attribute and context, and so do the programs on cgroups, sockets, tunnels and netfilter (see "Program contexts and program types" above). Reading a
+    context field newer than the target kernel is refused by the verifier, not yet by the compiler.
   - **Constants, flags and enums:** the flags, modes and levels of the helpers are typed enums (19 enums, 58 members), generated by `eng/gen-helpers.cs` from the
     enums of `bpf.h`: the header puts each under a comment that names its helpers (`BPF_FUNC_skb_store_bytes flags.`), which ties it to the `flags`, `mode` or `level`
     parameter of those helpers (`Bpf.Redirect(ifindex, RedirectFlags.Ingress)`, `Bpf.SkbAdjustRoom(ctx, 0, AdjRoomMode.Net, SkbAdjustRoomFlags.FixedGso)`), whichever
@@ -1187,7 +1328,10 @@ Still to do, as work lands:
     command`): a map says what it is created with by `[MapFlags(MapCreateFlags.NoPrealloc)]`, which the compiler writes as the `map_flags` of the object's map definition (a trie always
     has `NoPrealloc`, which the kernel requires), `BpfObjectMap.Flags` says what the host's map has, and a combination the kernel does not allow for the map's type refuses the object
     when it is loaded (tested). `TcAction` is generated too, from the `TC_ACT_*` macros of `linux/pkt_cls.h` (`eng/fetch-uapi.sh` fetches that header at every release as it does `bpf.h`; its values are macros, so
-    the BTF test cannot check them, and the generator's reading of the header is what they come from). Not done: the enums of the program types that have no attribute yet (`bpf_sock_ops` flags, socket options) come with them; and an enum a helper has no stub for is generated only once there is one.
+    the BTF test cannot check them, and the generator's reading of the header is what they come from). Parameters whose values no comment ties to the helper are listed in the generator (`SockOpsCbFlags`, `LwtEncapMode`, `LoadHdrOptFlags`, `Seg6LocalAction` of `linux/seg6_local.h`, `RcProtocol` of `linux/lirc.h`). The **levels and options of the socket option helpers** are constants rather than enums (`SockOptLevel`, `SocketOption`, `TcpSocketOption`, `IpSocketOption`, `Ipv6SocketOption`), like `IpProto`: the helpers take any number, and `SockoptContext.Level` and `Optname` compare with them without a cast. An enum a helper has no stub for is generated only once there is one.
+    **Pinned maps:** `[PinByName]` on a map field is libbpf's `__uint(pinning, LIBBPF_PIN_BY_NAME)`: the compiler writes the `pinning` member into the map's BTF definition,
+    as clang does, and nothing into the program's code. Where the pin goes is the host's choice (`BpfLoadOptions.PinRootPath`), not the program's (DESIGN.md §9). On a field that
+    is not a map it is a compile error rather than ignored.
   - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one. Done: `ArrayMap`, `HashMap`, `ProgramArray`, `RingBuffer`, and the maps that share
     the key operations (`Lookup`, `Update`, `Delete`; one table in `KernelSurface.KeyedMaps` gives each its kernel type): `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap` and
     `LruPerCpuHashMap`. A per-CPU map's `Lookup` is the running CPU's copy; the host reads all of them with `BpfObjectMap.AsPerCpu<TKey, TValue>()` (a `BpfPerCpuMap`: each key's
@@ -1200,8 +1344,7 @@ Still to do, as work lands:
     `Peek(out value)` are the helpers `bpf_map_push_elem`, `bpf_map_pop_elem` and `bpf_map_peek_elem` and each says with a `bool` whether it worked; the object's map definition has a value and no
     key; `MapUpdateFlags.Exist` makes a push to a full map drop the oldest). The host gets a `BpfSequenceMap<T>` from `AsSequence<T>()` (`Push`, `TryPeek`, `TryPop` with the new
     `BPF_MAP_LOOKUP_AND_DELETE_ELEM`), and `AsTyped` refuses these maps. Tested in a real kernel (oldest first or newest first, a full queue, the program and the host taking from the same
-    one). Not done: bloom filter, the map-in-map types, the device, CPU and XSK maps
-    that `redirect_map` needs, the socket maps, perf event array and stack trace, and the storage maps.
+    one). The other map types are in "Map types beyond tables".
   - **Kernel-internal types and kfuncs:** the generator exists (`eng/gen-vmlinux.cs`, input `eng/vmlinux/*.btf.gz`, roots in
     `eng/vmlinux/roots.txt`, output `src/Nbpf.Kernel.Types/Vmlinux.g.cs`, its own assembly) and generates `task_struct` and the structures it
     embeds today: integers, enums (the integer type, with the enum named in the attribute so the object's BTF describes the member as an enum),
@@ -1240,27 +1383,23 @@ Still to do, as work lands:
 
 One list, from the notes above and from the milestone sections. What a gap is and why is in the text that names it; this is only the inventory, so that nothing is lost between them.
 
-**Language.** On purpose: no floats, strings (but a literal given to a helper), exceptions, arrays, allocation or recursion; a struct is not copied by value (`NBPF2011`); a map is a static field and is not passed to a method.
+**Language.** On purpose: no floats, strings (but a literal given to a helper), exceptions, arrays, allocation or recursion; a struct is not copied by value (`NBPF2011`); a map is a static field, named at the call, and is not passed to a method or chosen at run time (a map of maps gives the map it holds, `InnerMap<T>.Map`).
 Loops refused although the verifier would take
 them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
 
-**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. No attribute or context yet for: uprobes, cgroup (skb, sock,
-sock_addr, sysctl, device), sock_ops, sk_msg and sk_skb, flow dissector, LWT, perf_event, raw tracepoints, socket filter, sk_lookup, LSM, struct_ops, syscall, netfilter. Each needs its
-allowed return values too, and the check of a program's return against them (M7) is built only for fentry and fexit (they return 0). `xdp_md`'s fields beyond the packet are not exposed.
+**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`.
+struct_ops structures of kernel modules are not supported (module BTF is not read).
 
-**Context fields.** TC's array fields (`cb`, `remote_ip6`, `local_ip6`) and pointer fields (`flow_keys`, `sk`) are not generated, and reading a field newer than the target kernel is
-not a compile error (the verifier refuses it).
+**Context fields.** Reading a field newer than the target kernel is not a compile error (the verifier refuses it).
 
-**Helpers.** Those that need a program type, a map type, an extern or a kfunc that does not exist yet have no stub. After a helper that changes the packet, a stale
+**Helpers.** Those that need an extern or a kfunc that does not exist yet have no stub. After a helper that changes the packet, a stale
 `Packet` cursor or packet pointer is a compile error (`NBPF1006`). Packet memory given to a helper (a `ref T` or `in T` argument, a map's key or value) has to be checked as a read does (`NBPF1004`). Helper availability is measured only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and
 helpers that need a GPL license are not checked at compile time.
 
-**Maps.** Done: array, hash, program array, ring buffer, per-CPU array and hash, LRU hash and per-CPU LRU hash, LPM trie, queue and stack. Not done: bloom filter, maps of maps, device, CPU and
-XSK maps, socket maps, perf event array, stack trace, the storage maps (task, inode, socket, cgroup), cgroup array, arena, user ring buffer. `RingBuffer.Output` returns nothing, so a program
-cannot tell that a full buffer dropped its event.
+**Maps.** Every map type has a declaration; a struct_ops map is written from a `[StructOps]` class. `Ipv6LpmKey` has no test.
 
-**Constants and enums.** The enums of program types that do not exist yet (`bpf_sock_ops` flags, socket options) are not generated. Everything a helper or a program type takes today is.
+**Constants and enums.** Everything a helper or a program type takes by name today is generated.
 
 **Kernel types and docs.** Not generated: floats, arrays of arrays, bit-fields of enum type, zero-length arrays, named members of an unnamed struct type. The pinned BTF is x86_64's, so arm64-only fields
 are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). The generated helper, map and program type docs link to docs.ebpf.io, and `eng/check-doc-links.sh` (the weekly `doc-links.yml` workflow) checks that the pages exist.

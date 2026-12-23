@@ -41,7 +41,7 @@ public enum TcAttachMechanism
 /// Disposing deletes only nBPF's filter; the clsact qdisc stays, since other filters may
 /// hang off it.
 /// </remarks>
-public sealed class TcAttachment : IDisposable
+public sealed class TcAttachment : BpfAttachment
 {
     private const int EPERM = 1, ENOENT = 2, ENODEV = 19, EEXIST = 17, EINVAL = 22, EOPNOTSUPP = 95;
 
@@ -63,7 +63,13 @@ public sealed class TcAttachment : IDisposable
 
     /// <summary>True for a TCX link, which the kernel detaches when this process exits;
     /// false for a netlink filter, which outlives it.</summary>
-    public bool DetachesOnProcessExit => Mechanism == TcAttachMechanism.Tcx;
+    public override bool DetachesOnProcessExit => Mechanism == TcAttachMechanism.Tcx && PinnedPath is null;
+
+    internal override BpfLinkHandle? LinkHandle => _link;
+
+    private protected override string WhyNotPinnable =>
+        $"This tc program is a cls_bpf filter added over netlink, which is no bpf_link and has nothing to pin: the filter belongs to {InterfaceName} and " +
+        "already outlives this process (Dispose, or `tc filter del`, removes it). TcAttachMechanism.Tcx (Linux 6.6) gives a link to pin.";
 
     private TcAttachment(
         int interfaceIndex, string interfaceName, TcAttachType attachType, TcAttachMechanism mechanism,
@@ -151,18 +157,44 @@ public sealed class TcAttachment : IDisposable
             "'tcx/ingress' or 'tcx/egress'. Pass the attach type to AttachTc instead."),
     };
 
+    /// <summary>Replaces the program with <paramref name="program"/> in one step: in the TCX link, or in the cls_bpf filter.</summary>
+    public override void Update(BpfProgram program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        if (program.Type != BpfProgType.SchedCls)
+            throw new ArgumentException(
+                $"Only tc (SchedCls) programs can be attached to an interface's tc hook; this one is {program.Type}.", nameof(program));
+        ObjectDisposedException.ThrowIf(_detached, this);
+        if (_link is not null)
+        {
+            base.Update(program);
+            return;
+        }
+
+        uint sequence = RtNetlink.NextSequence();
+        var (ack, _) = RtNetlink.Request(
+            TcNetlink.EncodeReplaceBpfFilter(sequence, InterfaceIndex, Parent(AttachType), _filter, program.Handle.Fd),
+            sequence, "RTM_NEWTFILTER");
+        if (ack.Errno == ENOENT)
+            throw new BpfException($"Replacing the tc program on {InterfaceName} failed: nBPF's filter is gone.", ack.Errno);
+        if (ack.Errno != 0)
+            throw AttachError("RTM_NEWTFILTER (cls_bpf)", ack.Errno, ack.Message, $"{InterfaceName} {AttachType.ToString().ToLowerInvariant()}");
+    }
+
     /// <summary>Detaches the program: closes the TCX link, or deletes nBPF's filter.
     /// A filter that is already gone (the interface disappeared, or someone deleted it)
     /// is not an error.</summary>
-    public void Dispose()
+    /// <exception cref="BpfException">The netlink delete failed. The attachment is unchanged;
+    /// calling <see cref="Dispose"/> again retries.</exception>
+    public override void Dispose()
     {
         if (_detached)
             return;
-        _detached = true;
 
         if (_link is not null)
         {
             _link.Dispose();
+            _detached = true;
             return;
         }
 
@@ -176,6 +208,7 @@ public sealed class TcAttachment : IDisposable
                 (ack.Message is null ? "." : $": {ack.Message}.") +
                 " It is still attached; netlink tc filters outlive the process.",
                 ack.Errno);
+        _detached = true;
     }
 
     private static uint Parent(TcAttachType attachType)

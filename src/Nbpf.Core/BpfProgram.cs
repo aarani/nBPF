@@ -11,10 +11,14 @@ namespace Nbpf.Core;
 /// code, <see cref="AttachUprobe(PerfEventAttachMechanism)"/>,
 /// cgroup programs with <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>,
 /// tc programs with <see cref="AttachTc(string, TcAttachMechanism)"/>,
-/// fentry/fexit programs with <see cref="AttachTracing"/>,
+/// fentry, fexit, fmod_ret, tp_btf and LSM programs with <see cref="AttachTracing"/>,
+/// freplace programs with <see cref="AttachFreplace()"/>,
+/// raw tracepoint programs with <see cref="AttachRawTracepoint()"/>, iterators with <see cref="AttachIterator"/>,
+/// perf_event programs with <see cref="AttachPerfEvent(PerfEventOptions, PerfEventAttachMechanism)"/> (syscall programs are not attached but run,
+/// with <see cref="RunSyscall()"/>, and struct_ops programs are registered through <see cref="ObjectFile.BpfObject.StructOps"/>),
 /// XDP programs with <see cref="AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
-public sealed class BpfProgram : IDisposable
+public sealed partial class BpfProgram : IDisposable
 {
     public BpfProgHandle Handle { get; }
     public BpfProgType Type { get; }
@@ -23,12 +27,24 @@ public sealed class BpfProgram : IDisposable
     /// "tracepoint/syscalls/sys_enter_execve"), or null for a hand-assembled program.</summary>
     public string? SectionName { get; }
 
-    /// <summary>For an fentry/fexit program, the kernel function it was loaded for; null
-    /// for every other program.</summary>
+    /// <summary>For a BTF-typed program (fentry, fexit, fmod_ret, tp_btf, LSM, iterator), what it
+    /// was loaded for; null for every other program.</summary>
     public TracingTarget? TracingTarget { get; }
 
     /// <summary>Set once the program has been attached, so a refused second attach can say why.</summary>
     internal bool TracingAttachedBefore { get; set; }
+
+    /// <summary>For an freplace, fentry or fexit program loaded for a function of another program, that function; null for every other program.</summary>
+    internal ResolvedProgramTarget? ProgramTarget { get; init; }
+
+    /// <summary>
+    /// Whether the program was loaded for a multi-probe link, which the kernel then refuses anything else; false when it was not, and null for a
+    /// program opened from a pin, which the kernel does not say it of.
+    /// </summary>
+    internal bool? LoadedForMulti { get; init; } = false;
+
+    /// <summary>For a kprobe or uprobe session program, the attach type it was loaded for; null for every other program.</summary>
+    internal BpfAttachType? SessionAttach { get; init; }
 
     /// <summary>For a cgroup program, the hook it was loaded for: from its section name
     /// (e.g. <c>SEC("cgroup/connect4")</c>) or <see cref="LoadCgroup"/>. A cgroup_sock
@@ -44,22 +60,29 @@ public sealed class BpfProgram : IDisposable
         Handle = handle;
         Type = type;
         SectionName = sectionName;
+        SessionAttach = sectionName is null ? null : ObjectFile.ProgSections.SessionAttachType(sectionName);
         TracingTarget = tracingTarget;
         CgroupAttachType = cgroupAttachType;
     }
 
-    /// <summary>Loads a hand-assembled program. For fentry/fexit programs, which need
+    /// <summary>Loads a hand-assembled program. For BTF-typed programs (tracing and LSM), which need
     /// their target at load time, use <see cref="LoadTracing"/>; for cgroup_sock_addr
-    /// programs, which need their hook, <see cref="LoadCgroup"/>.</summary>
+    /// and cgroup_sockopt programs, which need their hook, <see cref="LoadCgroup"/>. struct_ops programs come from objects.</summary>
     public static BpfProgram Load(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
     {
-        if (type == BpfProgType.Tracing)
+        if (type is BpfProgType.Tracing or BpfProgType.Lsm)
             throw new ArgumentException(
-                "Tracing programs are loaded for a specific kernel function; use LoadTracing.", nameof(type));
-        if (type == BpfProgType.CgroupSockAddr)
+                "Tracing and LSM programs are loaded for a specific kernel function; use LoadTracing.", nameof(type));
+        if (type == BpfProgType.Ext)
             throw new ArgumentException(
-                "cgroup_sock_addr programs are loaded for a specific cgroup hook; use LoadCgroup.", nameof(type));
+                "freplace programs are loaded for a function of a loaded program; load an object that has one, with BpfLoadOptions.AttachTargets.", nameof(type));
+        if (type == BpfProgType.StructOps)
+            throw new ArgumentException(
+                "struct_ops programs are loaded for a member of a kernel structure; load an object that declares it.", nameof(type));
+        if (type is BpfProgType.CgroupSockAddr or BpfProgType.CgroupSockopt)
+            throw new ArgumentException(
+                "cgroup_sock_addr and cgroup_sockopt programs are loaded for a specific cgroup hook; use LoadCgroup.", nameof(type));
         var handle = BpfSyscall.LoadProgram(type, insns, license, name);
         // With no expected_attach_type, the kernel takes a cgroup_sock program as sock_create.
         return new BpfProgram(handle, type,
@@ -75,15 +98,17 @@ public sealed class BpfProgram : IDisposable
     public static BpfProgram LoadCgroup(
         CgroupAttachType attachType, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
     {
+        if (attachType == Nbpf.Core.CgroupAttachType.LsmCgroup)
+            throw new ArgumentException("lsm_cgroup programs are loaded for a security hook; use LoadTracing.", nameof(attachType));
         var type = CgroupAttachment.ProgramTypeFor(attachType);
         var handle = BpfSyscall.LoadProgram(type, insns, license, name, expectedAttachType: (uint)attachType);
         return new BpfProgram(handle, type, cgroupAttachType: attachType);
     }
 
     /// <summary>
-    /// Loads a hand-assembled fentry/fexit program for kernel function
-    /// <paramref name="function"/>, which is looked up in the running kernel's BTF.
-    /// Attach it with <see cref="AttachTracing"/>.
+    /// Loads a hand-assembled BTF-typed program for <paramref name="function"/> (a kernel function, tracepoint, security hook or iterator, as
+    /// <paramref name="attachType"/> says), which is looked up in the running kernel's BTF. Attach it with <see cref="AttachTracing"/>,
+    /// <see cref="AttachIterator"/> or, for lsm_cgroup, <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>.
     /// </summary>
     public static BpfProgram LoadTracing(
         TracingAttachType attachType, string function, ReadOnlySpan<BpfInsn> insns,
@@ -93,8 +118,10 @@ public sealed class BpfProgram : IDisposable
         var target = new TracingTarget(attachType, function);
         var (expectedAttachType, attachBtfId) = TracingAttachment.ResolveForLoad(
             target, TracingAttachment.LoadKernelBtf, KernelFeatures.Running);
-        var handle = BpfSyscall.LoadProgram(BpfProgType.Tracing, insns, license, name, expectedAttachType, attachBtfId);
-        return new BpfProgram(handle, BpfProgType.Tracing, tracingTarget: target);
+        var type = TracingAttachment.ProgramTypeFor(attachType);
+        var handle = BpfSyscall.LoadProgram(type, insns, license, name, expectedAttachType, attachBtfId);
+        return new BpfProgram(handle, type, tracingTarget: target,
+            cgroupAttachType: attachType == TracingAttachType.LsmCgroup ? Nbpf.Core.CgroupAttachType.LsmCgroup : null);
     }
 
     /// <summary>
@@ -324,12 +351,24 @@ public sealed class BpfProgram : IDisposable
         => TcAttachment.Attach(this, interfaceIndex, attachType, mechanism);
 
     /// <summary>
-    /// Attaches this fentry/fexit program to the kernel function it was loaded for:
+    /// Attaches this fentry, fexit, fmod_ret, tp_btf or LSM program to what it was loaded for:
     /// <c>SEC("fentry/do_unlinkat")</c> runs on that function's entry, <c>SEC("fexit/…")</c>
-    /// on its return. The attachment is a file descriptor, so the program detaches when
+    /// on its return, <c>SEC("lsm/file_open")</c> on that security hook. The attachment is a file descriptor, so the program detaches when
     /// this process exits. Dispose the result to detach sooner.
     /// </summary>
     public TracingAttachment AttachTracing() => TracingAttachment.Attach(this);
+
+    /// <summary>
+    /// Puts this freplace program in the place of the function it was loaded for (<see cref="ObjectFile.BpfLoadOptions.AttachTargets"/>): from now on the
+    /// target program runs this instead. Dispose the result to put the function back.
+    /// </summary>
+    public FreplaceAttachment AttachFreplace() => FreplaceAttachment.Attach(this);
+
+    /// <summary>
+    /// Puts this freplace program in the place of <paramref name="function"/> of <paramref name="target"/>, another program or function than it was loaded
+    /// for, with the same signature and of the same program type (Linux 5.10).
+    /// </summary>
+    public FreplaceAttachment AttachFreplace(BpfProgram target, string function) => FreplaceAttachment.Attach(this, target, function);
 
     public void Dispose() => Handle.Dispose();
 }

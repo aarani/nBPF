@@ -3,6 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- TestChildProcess.Main is the entry point, for tests that run a child process of their own. -->
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
@@ -23,6 +25,10 @@
          relocation tests here must see exactly what the ELF reader tests see. -->
     <None Include="../Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o"
           Link="Fixtures/global-sections.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o" Link="Fixtures/iter-walk.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/replace-target.bpf.o" Link="Fixtures/replace-target.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/on-program.bpf.o" Link="Fixtures/on-program.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+
     <None Include="../Nbpf.Elf.Tests/Fixtures/extern.bpf.o"
           Link="Fixtures/extern.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/sample.bpf.o"
@@ -47,8 +53,52 @@
           Link="Fixtures/tc-drop.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o"
           Link="Fixtures/fentry-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/pinning.bpf.o"
+          Link="Fixtures/pinning.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o"
+          Link="Fixtures/struct-ops.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o"
           Link="Fixtures/uprobe-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/multi-probe.bpf.o"
+          Link="Fixtures/multi-probe.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/multi-cookie.bpf.o"
+          Link="Fixtures/multi-cookie.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/usdt-1.7.bpf.o"
+          Link="Fixtures/usdt-1.7.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/usdt.bpf.o"
+          Link="Fixtures/usdt.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/net-attach.bpf.o"
+          Link="Fixtures/net-attach.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/lwt.bpf.o"
+          Link="Fixtures/lwt.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/lwt-seg6local.bpf.o"
+          Link="Fixtures/lwt-seg6local.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/xdp-frags.bpf.o"
+          Link="Fixtures/xdp-frags.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/cgroup-newer.bpf.o"
+          Link="Fixtures/cgroup-newer.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/cgroup-sockopt.bpf.o"
+          Link="Fixtures/cgroup-sockopt.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o"
+          Link="Fixtures/cgroup-unix.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/usdt-target.so"
+          Link="Fixtures/usdt-target.so" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps.bpf.o"
+          Link="Fixtures/maps.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps-progs.bpf.o"
+          Link="Fixtures/maps-progs.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps-storage.bpf.o"
+          Link="Fixtures/maps-storage.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps-new.bpf.o"
+          Link="Fixtures/maps-new.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps-task-storage.bpf.o"
+          Link="Fixtures/maps-task-storage.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps-bloom.bpf.o"
+          Link="Fixtures/maps-bloom.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/arena.bpf.o"
+          Link="Fixtures/arena.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/arena-big.bpf.o"
+          Link="Fixtures/arena-big.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <!-- What the build would embed for a program class named EmbeddedProgram (EmbeddedObjectsTests): Nbpf/<assembly>/<Type>.bpf.o. -->
     <EmbeddedResource Include="../Nbpf.Elf.Tests/Fixtures/xdp-drop.bpf.o" Type="Non-Resx" WithCulture="false"
                       LogicalName="Nbpf/Nbpf.Core.Tests/EmbeddedProgram.bpf.o" />

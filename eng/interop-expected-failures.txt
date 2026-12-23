@@ -1,5 +1,8 @@
 # Objects nBPF's compiler writes on purpose that libbpf or the kernel refuses to load: one per line, the object's name (a type of the test fixtures), then why.
 # eng/interop-bpftool.sh expects exactly these to fail and nothing else.
+LircHelpers the helpers of an infrared decoder, as LircPrograms
+LircPrograms an infrared decoder needs a kernel with CONFIG_BPF_LIRC_MODE2, which the CI runner's has not (KernelProgramTypeTests runs it in QEMU)
 BadMapFlags the array map asks for BPF_F_NO_PREALLOC, which the kernel refuses for arrays (also the point of a test in Nbpf.Compiler.Tests)
 SleepableArm64 names the system call of arm64, which an x86_64 kernel has not (KernelHelperTests loads the one of its architecture)
 SleepableX64 names the system call of x86_64, which an arm64 kernel has not
+FilterReplacement its programs are loaded for a function of a loaded program, which bpftool is given none of (KernelTracingProgramTests loads it)

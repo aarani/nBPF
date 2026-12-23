@@ -41,6 +41,8 @@ public class MapFlagsTests
         Assert.Equal(1u, defs["sparse"].MapFlags);
         Assert.Equal(1u | 0x80u, defs["locked"].MapFlags);
         Assert.Equal(0u, defs["plain"].MapFlags);
+        Assert.Equal(0x100u, defs["queue"].MapFlags);
+        Assert.Equal(8u, defs["stack"].MapFlags);
 
         var lpm = Nbpf.Btf.BtfMapDefReader.Read(Nbpf.Btf.BtfReader.Read(Nbpf.Elf.ElfReader.Read(ObjectWriterTests.WriteObject("LpmRoutes")).FindSection(".BTF")!.Data)).Single(d => d.Name == "routes");
         Assert.Equal(1u, lpm.MapFlags);
@@ -54,6 +56,8 @@ public class MapFlagsTests
         Assert.Equal(1u, obj.Maps["sparse"].Flags);
         Assert.Equal(1u | 0x80u, obj.Maps["locked"].Flags);
         Assert.Equal(0u, obj.Maps["plain"].Flags);
+        Assert.Equal(0x100u, obj.Maps["queue"].Flags);
+        Assert.Equal(8u, obj.Maps["stack"].Flags);
     }
 
     [KernelFact]

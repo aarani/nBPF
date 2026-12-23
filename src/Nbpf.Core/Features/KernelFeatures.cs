@@ -20,9 +20,11 @@ public sealed class KernelFeatures : IKernelFeatures
 
     private readonly ConcurrentDictionary<BpfMapType, bool> _maps = new();
     private readonly ConcurrentDictionary<BpfProgType, bool> _programs = new();
-    private readonly ConcurrentDictionary<(BpfProgType, int), bool> _helpers = new();
+    private readonly ConcurrentDictionary<(BpfProgType, uint, int), bool> _helpers = new();
+    private readonly ConcurrentDictionary<(BpfProgType, CgroupAttachType), bool> _hooks = new();
 
     private readonly ConcurrentDictionary<BpfBtfFeature, bool> _btf = new();
+    private readonly ConcurrentDictionary<(BpfMapType, int), bool> _valueSizes = new();
 
     private KernelFeatures() { }
 
@@ -34,6 +36,65 @@ public sealed class KernelFeatures : IKernelFeatures
         return Succeeded(BpfSyscall.TryLoadBtf(BtfProbes.Blob(feature), out _, withLog: false), $"probing BTF {feature}");
     }
 
+    private readonly ConcurrentDictionary<BpfAttachFeature, bool> _attach = new();
+
+    public bool HasAttachFeature(BpfAttachFeature feature) => _attach.GetOrAdd(feature, ProbeAttachFeature);
+
+    /// <summary>
+    /// Like libbpf, each is found by asking for it in a way that can only fail: a kernel that has the thing gets far enough to refuse the
+    /// argument, and one without it refuses the request.
+    /// </summary>
+    private static bool ProbeAttachFeature(BpfAttachFeature feature)
+    {
+        const int EBADF = 9, ESRCH = 3, EINVAL = 22;
+        RequireLinux();
+        ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
+        if (feature == BpfAttachFeature.XdpFrags)
+            return Succeeded(BpfSyscall.TryLoadProgram(BpfProgType.Xdp, insns, "GPL", name: null, out _, withLog: false, progFlags: XdpHasFragsFlag),
+                             "probing xdp.frags");
+
+        var expected = feature switch
+        {
+            BpfAttachFeature.KprobeMulti => BpfAttachType.TraceKprobeMulti,
+            BpfAttachFeature.UprobeMulti => BpfAttachType.TraceUprobeMulti,
+            BpfAttachFeature.KprobeSession => BpfAttachType.TraceKprobeSession,
+            BpfAttachFeature.UprobeSession => BpfAttachType.TraceUprobeSession,
+            BpfAttachFeature.PerfLinkCookie => default,
+            _ => throw new ArgumentOutOfRangeException(nameof(feature), feature, null),
+        };
+        int loaded = BpfSyscall.TryLoadProgram(BpfProgType.Kprobe, insns, "GPL", name: null, out _, withLog: false, (uint)expected);
+        if (loaded == -EPERM)
+            throw new BpfPermissionException($"probing {feature}", EPERM);
+        if (loaded < 0)
+            return false;
+
+        using var program = new BpfProgHandle();
+        program.SetFd(loaded);
+        return feature switch
+        {
+            BpfAttachFeature.KprobeMulti => Refused(BpfSyscall.TryCreateKprobeMultiLink(program, ["nbpf_no_such_function"], default, returnProbe: false), ESRCH),
+            BpfAttachFeature.KprobeSession =>
+                Refused(BpfSyscall.TryCreateKprobeMultiLink(program, ["nbpf_no_such_function"], default, returnProbe: false, BpfAttachType.TraceKprobeSession), ESRCH),
+            BpfAttachFeature.UprobeSession =>
+                Refused(BpfSyscall.TryCreateUprobeMultiLink(program, "/", [0], default, default, returnProbe: false, pid: 0, BpfAttachType.TraceUprobeSession), EBADF),
+            // "/" is no file to probe; and the first uprobe_multi filtered by thread, not process, which the second request tells apart.
+            BpfAttachFeature.UprobeMulti =>
+                Refused(BpfSyscall.TryCreateUprobeMultiLink(program, "/", [0], default, default, returnProbe: false, pid: 0), EBADF) &&
+                Refused(BpfSyscall.TryCreateUprobeMultiLink(program, "/", [0], default, default, returnProbe: false, pid: -1), EINVAL),
+            _ => Refused(BpfSyscall.TryCreatePerfLink(program, -1, cookie: 0), EBADF),
+        };
+
+        bool Refused(int result, int errno)
+        {
+            if (result >= 0)
+                BpfFdHandle.CloseFd(result);
+            return result == -errno;
+        }
+    }
+
+    /// <summary>BPF_F_XDP_HAS_FRAGS.</summary>
+    internal const uint XdpHasFragsFlag = 1u << 5;
+
     public bool HasMapType(BpfMapType type) => _maps.GetOrAdd(type, ProbeMapType);
 
     public bool HasProgramType(BpfProgType type) => _programs.GetOrAdd(type, ProbeProgramType);
@@ -43,8 +104,44 @@ public sealed class KernelFeatures : IKernelFeatures
         // The helper probe is a load of that program type, and a tracing program can't be
         // loaded without a real attach target: the load fails before the helper is looked at.
         RequireHelperProbeable(programType);
-        return _helpers.GetOrAdd((programType, helperId), key => ProbeHelper(key.Item1, key.Item2));
+        var hooks = HelperHooks(programType);
+        // Where the hooks of a type may not call the same helpers, the type has a helper that one of its hooks may call.
+        return hooks.Count == 0
+            ? HasHelper(programType, ProbeExpectedAttachType(programType), helperId)
+            : hooks.Any(hook => HasHook(programType, hook) && HasHelper(programType, (uint)hook, helperId));
     }
+
+    /// <summary>Whether a program of <paramref name="programType"/> loaded for <paramref name="expectedAttachType"/> may call the helper.</summary>
+    internal bool HasHelper(BpfProgType programType, uint expectedAttachType, int helperId) =>
+        _helpers.GetOrAdd((programType, expectedAttachType, helperId), key => ProbeHelper(key.Item1, key.Item2, key.Item3));
+
+    /// <summary>
+    /// The hooks of a program type whose helpers differ from hook to hook (only the setsockopt hook may call <c>bpf_setsockopt</c> of cgroup_sockopt,
+    /// only connect <c>bpf_bind</c> of cgroup_sock_addr): every hook of the type, the one a probe of the type alone loads with first. Empty for the
+    /// other types.
+    /// </summary>
+    internal static IReadOnlyList<CgroupAttachType> HelperHooks(BpfProgType type) => type is BpfProgType.CgroupSockAddr or BpfProgType.CgroupSockopt
+        ? [.. CgroupAttachment.Sections.Select(s => s.AttachType).Where(a => CgroupAttachment.ProgramTypeFor(a) == type)
+                                       .OrderBy(a => (uint)a != ProbeExpectedAttachType(type))]
+        : [];
+
+    /// <summary>
+    /// The name a helper probe file gives what was measured: the program type, and for a hook other than the one the type is probed with, the hook's
+    /// section after it (<c>CgroupSockopt/setsockopt</c>). The compiler looks a program's helpers up by the same name.
+    /// </summary>
+    internal static string HelperProbeName(BpfProgType type, CgroupAttachType hook) =>
+        (uint)hook == ProbeExpectedAttachType(type)
+            ? type.ToString()
+            : $"{type}/{CgroupAttachment.Sections.First(s => s.AttachType == hook).Section["cgroup/".Length..]}";
+
+    /// <summary>Whether the kernel has a hook: a program that only allows loads for it.</summary>
+    internal bool HasHook(BpfProgType type, CgroupAttachType hook) => _hooks.GetOrAdd((type, hook), static key =>
+    {
+        RequireLinux();
+        ReadOnlySpan<BpfInsn> allow = [Asm.MovImm(Reg.R0, 1), Asm.Exit()];
+        return Succeeded(BpfSyscall.TryLoadProgram(key.Item1, allow, "GPL", name: null, out _, withLog: false, (uint)key.Item2),
+                         $"probing the {key.Item2} hook");
+    });
 
     private static void RequireHelperProbeable(BpfProgType type)
     {
@@ -55,22 +152,122 @@ public sealed class KernelFeatures : IKernelFeatures
     }
 
     /// <summary>Program types a bare helper call can be loaded as, so a helper probe can
-    /// work. Tracing programs need a real attach target to load at all.</summary>
-    internal static bool CanProbeHelpers(BpfProgType type) => type != BpfProgType.Tracing;
+    /// work. Tracing, LSM, struct_ops and freplace programs need a real attach target to load at all.</summary>
+    internal static bool CanProbeHelpers(BpfProgType type) =>
+        type is not (BpfProgType.Tracing or BpfProgType.Lsm or BpfProgType.StructOps or BpfProgType.Ext);
+
+    private const int ENOTSUPP = 524;
+
+    private readonly ConcurrentDictionary<(BpfProgType, BpfAttachType), bool> _attachTargets = new();
+
+    /// <summary>
+    /// Whether tracing or LSM programs can be loaded with <paramref name="attachType"/>. Like <see cref="ProbeTracing"/>, it aims one at BTF type id 1, which is never
+    /// what an attach type wants: a kernel that knows the attach type says what is wrong with the target, and one that does not refuses without a word.
+    /// </summary>
+    internal bool HasAttachTarget(BpfProgType type, BpfAttachType attachType) =>
+        _attachTargets.GetOrAdd((type, attachType), key => ProbeAttachTarget(key.Item1, key.Item2));
+
+    private static bool ProbeAttachTarget(BpfProgType type, BpfAttachType attachType)
+    {
+        RequireLinux();
+        ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
+        int result = BpfSyscall.TryLoadProgram(type, insns, "GPL", name: null, out string log, withLog: true, (uint)attachType, attachBtfId: 1);
+        if (result >= 0)
+        {
+            BpfFdHandle.CloseFd(result);
+            return true;
+        }
+        if (-result == EPERM)
+            throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(type)}", EPERM);
+        return log.Contains("attach_btf_id 1 ", StringComparison.Ordinal);
+    }
+
+    /// <summary>A struct_ops map names a kernel type as its value. Like libbpf, this names type id 1, which is no struct_ops: a kernel with the map type says so with
+    /// ENOTSUPP, one without it refuses the type with EINVAL.</summary>
+    private static bool ProbeStructOpsMap()
+    {
+        int result = BpfSyscall.TryCreateStructOpsMap(valueSize: 4, btfValueTypeId: 1, flags: 0, name: null, btf: null);
+        if (result >= 0)
+        {
+            BpfFdHandle.CloseFd(result);
+            return true;
+        }
+        if (-result == EPERM)
+            throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(BpfMapType.StructOps)}", EPERM);
+        return -result == ENOTSUPP;
+    }
+
+    /// <summary>
+    /// Whether a device map, a CPU map or a socket map takes values of <paramref name="valueSize"/> bytes. 4 is what they all started with; 8 lets a device
+    /// map (5.8) or a CPU map (5.9) hold a program to run on what is redirected through it, and a socket map (5.8) answer a lookup with a socket's cookie.
+    /// </summary>
+    public bool HasMapValueSize(BpfMapType type, int valueSize)
+    {
+        if (type is not (BpfMapType.DevMap or BpfMapType.DevMapHash or BpfMapType.CpuMap or BpfMapType.SockMap or BpfMapType.SockHash))
+            throw new ArgumentException($"{KernelFeatureCatalog.Describe(type)} is not one of the maps whose value size says what they can do.", nameof(type));
+        return _valueSizes.GetOrAdd((type, valueSize), static key =>
+        {
+            RequireLinux();
+            MemlockLimit.EnsureRaised();
+            return Succeeded(BpfSyscall.TryCreateMap(key.Item1, 4, (uint)key.Item2, 1, 0, name: null), $"probing {KernelFeatureCatalog.Describe(key.Item1)}");
+        });
+    }
 
     private static bool ProbeMapType(BpfMapType type)
     {
         RequireLinux();
+        MemlockLimit.EnsureRaised();
+        var page = (uint)Environment.SystemPageSize;
+        if (type == BpfMapType.StructOps)
+            return ProbeStructOpsMap();
         // Smallest valid shape per type; a wrong shape would read as "unsupported".
         var (key, value, entries, flags) = type switch
         {
-            BpfMapType.RingBuf => (0u, 0u, (uint)Environment.SystemPageSize, 0u),
+            BpfMapType.RingBuf or BpfMapType.UserRingBuf => (0u, 0u, page, 0u),
             BpfMapType.LpmTrie => (8u, 4u, 1u, 1u),   // u32 prefixlen + data; BPF_F_NO_PREALLOC required
             BpfMapType.StackTrace => (4u, 8u, 1u, 0u), // values are u64 instruction pointers
+            // struct bpf_cgroup_storage_key (a kernel before 5.9 takes no other key), and no size of its own.
+            BpfMapType.CgroupStorage or BpfMapType.PerCpuCgroupStorage => (16u, 4u, 0u, 0u),
+            BpfMapType.SkStorage or BpfMapType.InodeStorage or BpfMapType.TaskStorage or BpfMapType.CgrpStorage => (4u, 4u, 0u, (uint)BpfMapCreateFlags.NoPrealloc),
+            BpfMapType.BloomFilter or BpfMapType.Queue or BpfMapType.Stack => (0u, 4u, 1u, 0u),
+            BpfMapType.Arena => (0u, 0u, 1u, (uint)BpfMapCreateFlags.Mmapable),
             _ => (4u, 4u, 1u, 0u),
         };
-        return Succeeded(BpfSyscall.TryCreateMap(type, key, value, entries, flags, name: null),
-                         $"probing {KernelFeatureCatalog.Describe(type)}");
+        var operation = $"probing {KernelFeatureCatalog.Describe(type)}";
+
+        // A map of maps needs a map to take the shape of its values from.
+        if (type is BpfMapType.ArrayOfMaps or BpfMapType.HashOfMaps)
+        {
+            int template = BpfSyscall.TryCreateMap(BpfMapType.Array, 4, 4, 1, 0, name: null);
+            if (template < 0)
+                return Succeeded(template, operation);
+            try
+            {
+                return Succeeded(BpfSyscall.TryCreateMap(type, 4, 4, 1, 0, name: null, innerMapFd: (uint)template), operation);
+            }
+            finally
+            {
+                BpfFdHandle.CloseFd(template);
+            }
+        }
+
+        // A storage map needs the BTF type of its keys and values: an int does for both.
+        if (BpfSyscall.RequiresBtf(type))
+        {
+            int btf = BpfSyscall.TryLoadBtf(BtfProbes.Int(), out _, withLog: false);
+            if (btf < 0)
+                return Succeeded(btf, operation);
+            try
+            {
+                return Succeeded(BpfSyscall.TryCreateMap(type, key, value, entries, flags, name: null, new MapBtf(btf, 1, 1)), operation);
+            }
+            finally
+            {
+                BpfFdHandle.CloseFd(btf);
+            }
+        }
+
+        return Succeeded(BpfSyscall.TryCreateMap(type, key, value, entries, flags, name: null), operation);
     }
 
     private static bool ProbeProgramType(BpfProgType type)
@@ -79,16 +276,40 @@ public sealed class KernelFeatures : IKernelFeatures
         ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
         if (type == BpfProgType.Tracing)
             return ProbeTracing(insns);
+        if (type == BpfProgType.Lsm)
+            return ProbeAttachTarget(BpfProgType.Lsm, BpfAttachType.LsmMac);
+        if (type == BpfProgType.Ext)
+            return ProbeExtension(insns);
+        if (type == BpfProgType.StructOps)
+        {
+            // A struct_ops program names the structure and member it implements; a kernel with the type says it has no such one (ENOTSUPP), one without refuses the type.
+            int result = BpfSyscall.TryLoadProgram(type, insns, "GPL", name: null, out _, withLog: false);
+            if (result >= 0)
+            {
+                BpfFdHandle.CloseFd(result);
+                return true;
+            }
+            if (-result == EPERM)
+                throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(type)}", EPERM);
+            return -result == ENOTSUPP;
+        }
         return Succeeded(BpfSyscall.TryLoadProgram(type, insns, "GPL", name: null, out _, withLog: false,
                                                    ProbeExpectedAttachType(type)),
                          $"probing {KernelFeatureCatalog.Describe(type)}");
     }
 
     /// <summary>The expected_attach_type a probe of <paramref name="type"/> loads with.
-    /// cgroup sock_addr programs don't load without one (any of their hooks will do);
-    /// every other probeable type takes 0.</summary>
-    private static uint ProbeExpectedAttachType(BpfProgType type)
-        => type == BpfProgType.CgroupSockAddr ? (uint)BpfAttachType.CgroupInet4Connect : 0;
+    /// cgroup sock_addr and sockopt programs don't load without one (any of their hooks will
+    /// do to tell whether the type is there; for helpers, see <see cref="HelperHooks"/>); every
+    /// other probeable type takes 0.</summary>
+    internal static uint ProbeExpectedAttachType(BpfProgType type) => type switch
+    {
+        BpfProgType.CgroupSockAddr => (uint)BpfAttachType.CgroupInet4Connect,
+        BpfProgType.CgroupSockopt => (uint)CgroupAttachType.Getsockopt,
+        BpfProgType.SkLookup => (uint)BpfAttachType.SkLookup,
+        BpfProgType.Netfilter => (uint)BpfAttachType.Netfilter,
+        _ => 0,
+    };
 
     /// <summary>
     /// Tracing programs can't load without an attach target, so, like libbpf, this loads
@@ -113,12 +334,29 @@ public sealed class KernelFeatures : IKernelFeatures
     }
 
     /// <summary>
+    /// As libbpf: an freplace program aimed at type 1 of the kernel's BTF, with no target program. A kernel with these programs says it replaces no kernel
+    /// function; one without them (before 5.6) rejects the program type itself.
+    /// </summary>
+    private static bool ProbeExtension(ReadOnlySpan<BpfInsn> insns)
+    {
+        int result = BpfSyscall.TryLoadProgram(BpfProgType.Ext, insns, "GPL", name: null, out string log, withLog: true, attachBtfId: 1);
+        if (result >= 0)
+        {
+            BpfFdHandle.CloseFd(result);
+            return true;
+        }
+        if (-result == EPERM)
+            throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(BpfProgType.Ext)}", EPERM);
+        return log.Contains("Cannot replace kernel functions", StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Loads a program that only calls the helper. Its arguments are garbage, so the
     /// load usually fails anyway; what matters is <em>why</em>. The verifier checks the
     /// helper id before the arguments, and a missing helper is "invalid func" /
     /// "unknown func" — any other rejection means the helper is there.
     /// </summary>
-    private bool ProbeHelper(BpfProgType programType, int helperId)
+    private bool ProbeHelper(BpfProgType programType, uint expectedAttachType, int helperId)
     {
         RequireLinux();
         if (!HasProgramType(programType))
@@ -126,7 +364,7 @@ public sealed class KernelFeatures : IKernelFeatures
 
         ReadOnlySpan<BpfInsn> insns = [Asm.CallHelper(helperId), Asm.Exit()];
         int result = BpfSyscall.TryLoadProgram(programType, insns, "GPL", name: null, out string log, withLog: true,
-                                               ProbeExpectedAttachType(programType));
+                                               expectedAttachType);
         if (result >= 0)
         {
             BpfFdHandle.CloseFd(result);

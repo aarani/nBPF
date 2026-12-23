@@ -53,6 +53,9 @@ internal static class DeadCode
     {
         if (inst.Kind != MKind.Insn || !MFunction.IsVirtual(inst.Dst))
             return false;
+        // An arena's address loaded for nothing else is what makes the program refer to the arena.
+        if (inst.RelocTarget is Frontend.MapInfo { Kind: Frontend.MapKind.Arena })
+            return false;
 
         return Isa.Class(inst.Opcode) is Isa.ALU or Isa.ALU64 or Isa.LDX || inst.Opcode == Isa.LdImm64;
     }

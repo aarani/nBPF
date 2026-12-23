@@ -1,4 +1,5 @@
 using Nbpf.Btf;
+using Nbpf.Btf.Tests;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 using Nbpf.Elf;
@@ -27,6 +28,26 @@ public class ExternTests
 
         Assert.Contains(ksyms.Functions, f => f.Name == "bpf_task_from_pid");
         Assert.Contains(ksyms.Variables, v => v.Variable.Name == "bpf_prog_active");
+    }
+
+    // libbpf's rule: the name up to its last "___", and never the whole name of an extern that has one.
+    [Theory]
+    [InlineData("insert", "insert")]
+    [InlineData("insert___compat", "insert")]
+    [InlineData("insert___v2___compat", "insert___v2")]
+    [InlineData("insert___v2", "insert")]
+    [InlineData("set_callback___old", "set_callback_impl")]
+    public void A_kfunc_is_found_by_its_name_without_the_flavour_suffix(string declared, string found)
+    {
+        var b = new BtfBlobBuilder();
+        var proto = b.AddFuncProto(b.AddInt("int", 4, BtfBlobBuilder.IntEncoding.Signed));
+        foreach (var name in new[] { "insert", "insert___v2", "set_callback_impl" })
+            b.AddFunc(name, proto, BtfLinkage.Global);
+        var kernel = BtfReader.Read(b.Build());
+
+        var resolved = Externs.KernelFunction(declared, kernel, weak: false);
+
+        Assert.Equal(found, kernel[resolved.BtfId].Name);
     }
 
     // bpf_task_from_pid and bpf_rcu_read_lock are kfuncs from 6.2.

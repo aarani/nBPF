@@ -137,7 +137,8 @@ public static class RestrictionChecker
                     Report(method, -1, DiagnosticCodes.StructCopy,
                         $"'{method.Name}' returns the struct '{signature.ReturnType}' by value; return a scalar, or write through a 'ref' parameter.");
                     break;
-                case ClassKind.Wrapper or ClassKind.Map:
+                // An interface member may give back a pointer: what it is checked against is its prototype.
+                case ClassKind.Wrapper or ClassKind.Map when program is not { Kind: ProgramKind.StructOps }:
                     Report(method, -1, DiagnosticCodes.UnsupportedType,
                         $"'{method.Name}' returns '{signature.ReturnType}', which cannot leave the function that made it.");
                     break;
@@ -155,9 +156,31 @@ public static class RestrictionChecker
 
         private void CheckProgramSignature(ClrMethod method, ProgramInfo program)
         {
-            if (ProgramParameters.IsOnKernelFunction(program.Kind))
+            if (ProgramParameters.HasPrototype(program.Kind))
             {
                 CheckKernelFunctionSignature(method, program);
+                return;
+            }
+
+            foreach (var given in method.CustomAttributes)
+                if (ProgramTypes.UnknownHook(given) is { } problem)
+                    Report(method, -1, DiagnosticCodes.Signature, $"'{method.Name}': {problem}");
+
+            if (program.Kind == ProgramKind.Freplace)
+            {
+                CheckReplacementSignature(method, program);
+                return;
+            }
+
+            if (program.Kind is ProgramKind.Syscall or ProgramKind.PerfEvent)
+            {
+                CheckCalledSignature(method, program);
+                return;
+            }
+
+            if (ProgramTypes.Of(program.Kind) is { } type)
+            {
+                CheckTypedSignature(method, type);
                 return;
             }
 
@@ -201,7 +224,57 @@ public static class RestrictionChecker
             }
         }
 
-        /// <summary>A program on a kernel function: what its parameters are is checked against the function's prototype (NBPF2007, or a warning where it cannot be).</summary>
+        /// <summary>A program on a socket, a cgroup, a tunnel or netfilter: its context, and an int or its own verdict.</summary>
+        private void CheckTypedSignature(ClrMethod method, ProgramType type)
+        {
+            var parameters = method.Signature.Parameters;
+            if (type.Context is { } context)
+            {
+                if (parameters is not [NamedSig named] || named.FullName != $"Nbpf.Kernel.{context}")
+                    Report(method, -1, DiagnosticCodes.Signature, $"a {type.Attribute} program takes exactly one parameter, a {context}; '{method.Name}' takes ({string.Join(", ", parameters)}).");
+            }
+            else if (!ProgramParameters.IsNetfilterArguments(parameters))
+            {
+                Report(method, -1, DiagnosticCodes.Signature,
+                    $"a {type.Attribute} program takes the hook's state and packet, (KPtr<Vmlinux.NfHookState> state, KPtr<Vmlinux.SkBuff> skb), or the first of them; '{method.Name}' takes ({string.Join(", ", parameters)}).");
+            }
+
+            var returns = method.Signature.ReturnType;
+            if (returns is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 }
+                && !(type.Verdict is { } verdict && returns is NamedSig named2 && named2.FullName == $"Nbpf.Kernel.{verdict}"))
+                Report(method, -1, DiagnosticCodes.Signature, $"a {type.Attribute} program returns {(type.Verdict is { } expected ? $"a {expected} or an int" : "an int")}; '{method.Name}' returns '{returns}'.");
+        }
+
+        /// <summary>
+        /// A syscall program takes its context by reference, a struct the host passes (or an integer), and a perf event program a PerfEventContext; either takes nothing.
+        /// </summary>
+        private void CheckCalledSignature(ClrMethod method, ProgramInfo program)
+        {
+            var parameters = method.Signature.Parameters;
+            if (program.Kind == ProgramKind.PerfEvent)
+            {
+                if (parameters.Length > 0 && parameters is not [NamedSig { FullName: "Nbpf.Kernel.PerfEventContext" }])
+                    Report(method, -1, DiagnosticCodes.Signature, $"a [PerfEvent] program takes a PerfEventContext, or nothing; '{method.Name}' takes ({string.Join(", ", parameters)}).");
+            }
+            else if (parameters.Length > 0 && !(parameters.Length == 1 && IsContextReference(parameters[0])))
+            {
+                Report(method, -1, DiagnosticCodes.Signature,
+                    $"a [Syscall] program takes its context by reference ('ref' a struct of the host's), or nothing; '{method.Name}' takes ({string.Join(", ", parameters)}).");
+            }
+
+            var returns = method.Signature.ReturnType;
+            if (returns is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 })
+                Report(method, -1, DiagnosticCodes.Signature, $"a {ProgramParameters.Attribute(program)} program returns an int; '{method.Name}' returns '{returns}'.");
+        }
+
+        private static bool IsContextReference(TypeSig type) => type switch
+        {
+            ModifiedSig m => IsContextReference(m.Unmodified),
+            ByRefSig reference => TypeClass.Classify(reference.Element) is { Kind: ClassKind.Aggregate } or { Kind: ClassKind.Scalar, Shape: not IrShape.Ptr },
+            _ => false,
+        };
+
+        /// <summary>A program on a prototype of the kernel: what its parameters are is checked against the prototype (NBPF2007, or a warning where it cannot be).</summary>
         private void CheckKernelFunctionSignature(ClrMethod method, ProgramInfo program)
         {
             ProgramParameters.Bind(method, program, out var problems);
@@ -214,10 +287,70 @@ public static class RestrictionChecker
             }
 
             var returns = method.Signature.ReturnType;
+            if (program.Slot is { } slot)
+            {
+                CheckMemberReturn(method, program, slot);
+                return;
+            }
+
             if (returns is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 or System.Reflection.Metadata.PrimitiveTypeCode.UInt32 })
-                Report(method, -1, DiagnosticCodes.Signature, program.Kind == ProgramKind.Kprobe
-                    ? $"a [Kprobe] or [Kretprobe] program returns an int (0 lets the probed code run on); '{method.Name}' returns '{returns}'."
-                    : $"an [Fentry] or [Fexit] program returns an int, which must be 0; '{method.Name}' returns '{returns}'.");
+                Report(method, -1, DiagnosticCodes.Signature, program.Kind switch
+                {
+                    ProgramKind.Kprobe => $"{(ProgramParameters.StyleOf(program) == ProbeStyle.Kernel ? "a [Kprobe] or [Kretprobe]" : $"a {ProgramParameters.Attribute(program)}")} program returns an int (0 lets the probed code run on); '{method.Name}' returns '{returns}'.",
+                    ProgramKind.Fentry or ProgramKind.Fexit => $"an [Fentry] or [Fexit] program returns an int, which must be 0; '{method.Name}' returns '{returns}'.",
+                    _ => $"a {ProgramParameters.Attribute(program)} program returns an int; '{method.Name}' returns '{returns}'.",
+                });
+        }
+
+        /// <summary>A member of an interface returns what its prototype says: nothing, a number or a pointer.</summary>
+        private void CheckMemberReturn(ClrMethod method, ProgramInfo program, StructOpsSlot slot)
+        {
+            var returns = method.Signature.ReturnType;
+            var kernel = KernelPrototypes.Strip(slot.Prototype.ReturnType);
+            string expected;
+            if (kernel is null)
+            {
+                if (returns.IsVoid())
+                    return;
+                expected = "void";
+            }
+            else
+            {
+                var (binding, wanted) = ProgramParameters.Match(returns, kernel, program, anyStructure: false);
+                if (binding is not null && !binding.Buffer && binding.Pointer == kernel is Nbpf.Btf.IBtfPtr)
+                    return;
+                expected = wanted;
+            }
+
+            Report(method, -1, DiagnosticCodes.Signature,
+                $"'{method.Name}' returns '{returns}', but '{slot.Member}' of 'struct {slot.Structure}' returns '{KernelPrototypes.Describe(slot.Prototype.ReturnType)}': declare it as {expected}.");
+        }
+
+        /// <summary>
+        /// An freplace program has the parameters of the function it replaces, in its registers: contexts and numbers, which is all the kernel matches (the target's
+        /// BTF against the program's, when it is loaded).
+        /// </summary>
+        private void CheckReplacementSignature(ClrMethod method, ProgramInfo program)
+        {
+            var parameters = method.Signature.Parameters;
+            for (var i = 0; i < parameters.Length; i++)
+            {
+                var type = parameters[i];
+                if (type is NamedSig { FullName: "Nbpf.Kernel.XdpContext" or "Nbpf.Kernel.SkBuffContext" or "Nbpf.Kernel.PerfEventContext" }
+                    || ContextFields.StructureOf(type) is not null || IsNumber(type))
+                    continue;
+                Report(method, -1, DiagnosticCodes.Signature,
+                    $"parameter '{method.ParameterNames[i]}' of '{method.Name}' is '{type}': an [Freplace] program takes the program's context or numbers, as the function it replaces does.");
+            }
+
+            if (parameters.Length > MaxRegisterArguments)
+                Report(method, -1, DiagnosticCodes.Signature, $"'{method.Name}' takes {parameters.Length} parameters; a BPF function takes at most {MaxRegisterArguments}.");
+
+            var returns = method.Signature.ReturnType;
+            if (!IsNumber(returns))
+                Report(method, -1, DiagnosticCodes.Signature, $"an [Freplace] program returns a number, as the function it replaces does; '{method.Name}' returns '{returns}'.");
+
+            static bool IsNumber(TypeSig type) => !type.IsVoid() && TypeClass.Classify(type) is { Kind: ClassKind.Scalar, Shape: not IrShape.Ptr };
         }
 
         private void CheckRegisterArguments(ClrMethod method)

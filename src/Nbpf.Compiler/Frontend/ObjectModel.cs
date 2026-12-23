@@ -11,6 +11,38 @@ public enum ProgramKind
     Kprobe,
     Fentry,
     Fexit,
+
+    /// <summary>An freplace program: it takes the place of a function of another program, with that function's parameters.</summary>
+    Freplace,
+    CgroupSkb,
+    CgroupSock,
+    CgroupSockAddr,
+    CgroupDevice,
+    CgroupSysctl,
+    CgroupSockopt,
+    SockOps,
+    SkMsg,
+    SkSkb,
+    SkReuseport,
+    SkLookup,
+    FlowDissector,
+    SocketFilter,
+    LwtIn,
+    LwtOut,
+    LwtXmit,
+    LwtSeg6Local,
+    LircMode2,
+    Netfilter,
+    RawTracepoint,
+    RawTracepointWritable,
+    BtfTracepoint,
+    FmodRet,
+    Lsm,
+    LsmCgroup,
+    Iterator,
+    Syscall,
+    PerfEvent,
+    StructOps,
 }
 
 /// <summary>A method marked as a BPF program entry point.</summary>
@@ -21,6 +53,15 @@ public sealed class ProgramInfo(ClrMethod method, ProgramKind kind, string secti
 
     /// <summary>The ELF section name a loader finds the program by: <c>xdp</c>, <c>tracepoint/sched/sched_switch</c>.</summary>
     public string Section { get; } = section;
+
+    /// <summary>The program's name in the object, its ELF symbol: the method's, and for a member of an interface the class's and the method's.</summary>
+    public string Name { get; init; } = method.Name;
+
+    /// <summary>For a member of a <c>[StructOps]</c> class: the interface's structure and member it implements.</summary>
+    internal StructOpsSlot? Slot { get; init; }
+
+    /// <summary>An fentry or fexit program on a function of a BPF program, not of the kernel: the pinned kernel says nothing of it, and the loader is told the program.</summary>
+    internal bool OnBpfProgram { get; init; }
 
     public string Describe() => $"{Kind.ToString().ToLowerInvariant()}, section {Section}";
 }
@@ -46,23 +87,83 @@ public enum MapKind
 
     /// <summary>A ring buffer: no keys or values, its max entries the size in bytes.</summary>
     RingBuffer,
+
+    // The maps that are not tables of keys and values (MapSurface says what each one's definition has).
+    PerfEventArray,
+    StackTrace,
+    CgroupArray,
+    DevMap,
+    DevMapHash,
+    CpuMap,
+    XskMap,
+    SockMap,
+    SockHash, ReusePortSockArray,
+    SkStorage,
+    InodeStorage,
+    TaskStorage,
+    CgrpStorage,
+    CgroupStorage,
+    PerCpuCgroupStorage,
+    ArrayOfMaps,
+    HashOfMaps,
+    BloomFilter,
+    UserRingBuffer,
+    Arena,
 }
 
-/// <summary>A static field that is a map: <c>ArrayMap</c>, <c>HashMap</c> and the other maps indexed by a key, a <c>ProgramArray</c> or a <c>RingBuffer</c>.</summary>
-public sealed class MapInfo(ClrField field, MapKind kind, TypeSig key, TypeSig value, int maxEntries)
+/// <summary>A static field that is a map (<c>ArrayMap</c>, <c>RingBuffer</c> and the rest of the map types), or the template of the inner maps of a map of maps.</summary>
+public sealed class MapInfo
 {
-    public ClrField Field { get; } = field;
-    public string Name => Field.Name;
-    public MapKind Kind { get; } = kind;
-    public TypeSig Key { get; } = key;
-    public TypeSig Value { get; } = value;
-    public int MaxEntries { get; } = maxEntries;
+    public MapInfo(ClrField field, MapKind kind, TypeSig key, TypeSig value, int maxEntries)
+        : this(field.Name, kind, key, value, maxEntries) => Field = field;
+
+    public MapInfo(string name, MapKind kind, TypeSig key, TypeSig value, int maxEntries)
+    {
+        (Name, Kind, Key, Value, MaxEntries) = (name, kind, key, value, maxEntries);
+    }
+
+    /// <summary>The field that declares the map; an inner map's template has none.</summary>
+    public ClrField Field { get; private set; } = null!;
+
+    internal MapInfo Of(ClrField field)
+    {
+        Field = field;
+        return this;
+    }
+
+    public string Name { get; }
+    public MapKind Kind { get; }
+    public TypeSig Key { get; internal set; }
+    public TypeSig Value { get; internal set; }
+
+    /// <summary>0 for a map with no size of its own (the storage maps), or whose size the loader picks (a perf event array).</summary>
+    public int MaxEntries { get; }
+
+    /// <summary>The kernel's <c>BPF_MAP_TYPE_*</c>.</summary>
+    public int BpfType { get; internal set; }
+
+    /// <summary>False for a map with no key, or no value.</summary>
+    internal bool HasKey { get; set; } = true;
+    internal bool HasValue { get; set; } = true;
+
+    /// <summary>The key's and value's size, for a map the kernel takes no BTF for: the definition says <c>key_size</c> and <c>value_size</c> in place of the types.</summary>
+    internal int KeyBytes { get; set; }
+    internal int ValueBytes { get; set; }
+
+    /// <summary><c>map_extra</c>: a bloom filter's number of hash functions.</summary>
+    internal ulong Extra { get; set; }
+
+    /// <summary>A map of maps' inner maps (<c>values</c>).</summary>
+    internal MapInfo? Inner { get; set; }
 
     /// <summary>True for a <c>RingBuffer&lt;TEvent&gt;</c>, whose <see cref="Value"/> is the event it carries (the untyped <c>RingBuffer</c> has a placeholder there).</summary>
     public bool CarriesOneEvent { get; internal set; }
 
     /// <summary>The flags the map is created with (<c>map_flags</c>): what <c>[MapFlags]</c> says, and what its type needs (a trie's <c>BPF_F_NO_PREALLOC</c>).</summary>
     public uint Flags { get; internal set; }
+
+    /// <summary>True for a <c>[PinByName]</c> map (<c>__uint(pinning, LIBBPF_PIN_BY_NAME)</c>).</summary>
+    public bool PinByName { get; internal set; }
 }
 
 /// <summary>
@@ -76,9 +177,12 @@ public sealed class GlobalInfo
         (Name, Type, ReadOnly, Initial) = (field.Name, type, field.IsInitOnly, initial);
     }
 
-    public GlobalInfo(string name, string literal)
+    /// <summary>True for an <c>[ArenaGlobal]</c> field, which lives in the object's arena.</summary>
+    public bool InArena { get; init; }
+
+    public GlobalInfo(string name, string literal, bool readOnly = true)
     {
-        (Name, ReadOnly, Literal) = (name, true, [.. System.Text.Encoding.UTF8.GetBytes(literal), 0]);
+        (Name, ReadOnly, Literal) = (name, readOnly, [.. System.Text.Encoding.UTF8.GetBytes(literal), 0]);
     }
 
     public string Name { get; }
@@ -108,6 +212,7 @@ public sealed class BpfObjectModel(ClrType type, string license)
     public List<GlobalInfo> Globals { get; } = [];
     public List<ProgramInfo> Programs { get; } = [];
     public List<KernelVariable> KernelVariables { get; } = [];
+    public List<StructOpsInfo> StructOps { get; } = [];
 
     public KernelVariable? FindKernelVariable(string fieldName) => KernelVariables.FirstOrDefault(v => v.Name == fieldName);
 
@@ -116,14 +221,17 @@ public sealed class BpfObjectModel(ClrType type, string license)
 
     public GlobalInfo? FindGlobal(string fieldName) => Globals.FirstOrDefault(g => g.Name == fieldName);
 
-    private readonly Dictionary<string, GlobalInfo> _literals = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string, bool), GlobalInfo> _literals = [];
 
-    /// <summary>The global that holds a string literal: one for each different text.</summary>
-    internal GlobalInfo Literal(string text)
+    /// <summary>
+    /// The global that holds a string literal: one for each different text. A <paramref name="writable"/> one is in <c>.data</c>, for a kernel function that
+    /// takes a plain <c>char *</c>, which the verifier will not point at read-only data (C's <c>scx_bpf_error</c> keeps its format so).
+    /// </summary>
+    internal GlobalInfo Literal(string text, bool writable = false)
     {
-        if (!_literals.TryGetValue(text, out var literal))
+        if (!_literals.TryGetValue((text, writable), out var literal))
         {
-            _literals[text] = literal = new GlobalInfo($"__str{_literals.Count}", text);
+            _literals[(text, writable)] = literal = new GlobalInfo($"__str{_literals.Count}", text, readOnly: !writable);
             Globals.Add(literal);
         }
 
@@ -135,6 +243,7 @@ public sealed class BpfObjectModel(ClrType type, string license)
 public static class ObjectModelReader
 {
     private const string BpfObjectAttribute = "Nbpf.Kernel.BpfObjectAttribute";
+    private const string PinByNameAttribute = "Nbpf.Kernel.PinByNameAttribute";
 
     /// <summary>Reads the BPF objects of an assembly, or only those whose type satisfies <paramref name="filter"/>.</summary>
     public static List<BpfObjectModel> Read(LoadedAssembly assembly, DiagnosticBag diagnostics, Func<ClrType, bool>? filter = null)
@@ -144,6 +253,9 @@ public static class ObjectModelReader
         {
             if (filter is not null && !filter(type))
                 continue;
+
+            if (type.CustomAttributes.Any(a => a.TypeName == StructOpsReader.ClassAttribute) && !IsNestedInObject(assembly, type))
+                diagnostics.Error(DiagnosticCodes.Signature, $"'{type.FullName}' is marked [StructOps] and is not nested in a [BpfObject] class, so nothing compiles it.", null);
 
             var marker = type.CustomAttributes.FirstOrDefault(a => a.TypeName == BpfObjectAttribute);
             if (marker is null)
@@ -168,6 +280,9 @@ public static class ObjectModelReader
         return result;
     }
 
+    private static bool IsNestedInObject(LoadedAssembly assembly, ClrType type) =>
+        type.Definition.GetDeclaringType() is { IsNil: false } outer && assembly.GetType(outer).CustomAttributes.Any(a => a.TypeName == BpfObjectAttribute);
+
     public static BpfObjectModel ReadObject(ClrType type, string license, DiagnosticBag diagnostics)
     {
         var model = new BpfObjectModel(type, license);
@@ -184,7 +299,8 @@ public static class ObjectModelReader
 
         var initializers = ReadInitializers(type, diagnostics);
 
-        foreach (var field in type.Fields.Where(f => f.IsStatic))
+        // A const is a static field in IL with no storage, and the C# compiler has already put its value wherever it is used.
+        foreach (var field in type.Fields.Where(f => f.IsStatic && !f.IsLiteral).Concat(RuntimeMaps(type)))
         {
             if (field.CustomAttributes.Any(a => a.TypeName == "Nbpf.Kernel.KsymAttribute"))
             {
@@ -195,49 +311,16 @@ public static class ObjectModelReader
                 continue;
             }
 
-            if (field.FieldType is GenericInstSig sequence && KernelSurface.SequenceMaps.ContainsKey(sequence.Generic.FullName))
+            if (MapSurface.IsMapType(field.FieldType))
             {
-                var capacity = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MaxEntriesAttribute");
-                if (capacity is null || capacity.FixedArguments.Length != 1 || capacity.FixedArguments[0].Value is not int count)
-                    diagnostics.Error(DiagnosticCodes.MapNeedsMaxEntries, $"map '{type.FullName}.{field.Name}' needs [MaxEntries(n)]: a BPF map has a fixed size.", null);
-                else
-                    // No keys: the placeholder is never written out.
-                    model.Maps.Add(new MapInfo(field, KernelSurface.SequenceMaps[sequence.Generic.FullName].Kind, new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32), sequence.Arguments[0], count));
+                if (ReadMap(type, field, diagnostics) is { } map)
+                    model.Maps.Add(map);
                 continue;
             }
 
-            if (field.FieldType is GenericInstSig keyed && (KernelSurface.KeyedMaps.ContainsKey(keyed.Generic.FullName) || keyed.Generic.FullName == KernelSurface.TypedRingBuffer) || field.FieldType is NamedSig { FullName: "Nbpf.Kernel.ProgramArray" or "Nbpf.Kernel.RingBuffer" })
+            if (field.CustomAttributes.Any(a => a.TypeName == PinByNameAttribute))
             {
-                var max = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MaxEntriesAttribute");
-                if (max is null || max.FixedArguments.Length != 1 || max.FixedArguments[0].Value is not int entries)
-                {
-                    diagnostics.Error(DiagnosticCodes.MapNeedsMaxEntries,
-                        $"map '{type.FullName}.{field.Name}' needs [MaxEntries(n)]: a BPF map has a fixed size.", null);
-                    continue;
-                }
-
-                if (field.FieldType is GenericInstSig lpm && KernelSurface.KeyedMaps.TryGetValue(lpm.Generic.FullName, out var lpmKind) && lpmKind.Kind == MapKind.LpmTrie)
-                    CheckLpmKey(type, field, lpm.Arguments[0], diagnostics);
-
-                if (field.FieldType is GenericInstSig { Generic.FullName: KernelSurface.TypedRingBuffer } typedRing)
-                    // No keys: the placeholder is never written out. The event type is the one thing a ring buffer has to say about its records.
-                    model.Maps.Add(new MapInfo(field, MapKind.RingBuffer, new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32), typedRing.Arguments[0], entries) { CarriesOneEvent = true });
-                else if (field.FieldType is GenericInstSig map)
-                    model.Maps.Add(new MapInfo(field, KernelSurface.KeyedMaps[map.Generic.FullName].Kind, map.Arguments[0], map.Arguments[1], entries));
-                else
-                {
-                    // The kernel fixes a program array's key and value at 4 bytes each; a ring buffer has neither (the
-                    // placeholder is never written out).
-                    TypeSig u32 = new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32);
-                    model.Maps.Add(new MapInfo(field, field.FieldType is NamedSig { FullName: "Nbpf.Kernel.RingBuffer" } ? MapKind.RingBuffer : MapKind.ProgramArray, u32, u32, entries));
-                }
-
-                // The creation flags the program asked for; a trie is refused by the kernel without BPF_F_NO_PREALLOC, so it has it whether the program said so or not.
-                var flagsAttribute = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MapFlagsAttribute");
-                var flags = flagsAttribute is { FixedArguments.Length: 1 } ? Convert.ToUInt32(flagsAttribute.FixedArguments[0].Value) : 0u;
-                var added = model.Maps[^1];
-                added.Flags = added.Kind == MapKind.LpmTrie ? flags | 1u : flags;
-
+                diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}.{field.Name}' is [PinByName], which pins a map, and has type '{field.FieldType}', which is not one.", null);
                 continue;
             }
 
@@ -250,8 +333,17 @@ public static class ObjectModelReader
             }
 
             initializers.TryGetValue(field.Name, out var initial);
-            model.Globals.Add(new GlobalInfo(field, field.FieldType, initial));
+            var inArena = field.CustomAttributes.Any(a => a.TypeName == "Nbpf.Kernel.ArenaGlobalAttribute");
+            model.Globals.Add(new GlobalInfo(field, field.FieldType, initial) { InArena = inArena });
         }
+
+        foreach (var map in model.Maps)
+            map.PinByName = map.Field.CustomAttributes.Any(a => a.TypeName == PinByNameAttribute);
+
+        if (model.Globals.Any(g => g.InArena) && model.Maps.Count(m => m.Kind == MapKind.Arena) != 1)
+            diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}' has [ArenaGlobal] fields, which live in the object's arena: declare exactly one 'static Arena' with [MaxEntries].", null);
+
+        StructOpsReader.Read(model, type, diagnostics);
 
         foreach (var method in type.Methods)
         {
@@ -260,6 +352,22 @@ public static class ObjectModelReader
         }
 
         return model;
+    }
+
+    /// <summary>The map a field declares, from its type and attributes.</summary>
+    private static MapInfo? ReadMap(ClrType type, ClrField field, DiagnosticBag diagnostics)
+    {
+        ClrAttribute? Attribute(string name) => field.CustomAttributes.FirstOrDefault(a => a.TypeName == $"Nbpf.Kernel.{name}Attribute");
+        int? Number(string name) => Attribute(name) is { FixedArguments.Length: 1 } a && a.FixedArguments[0].Value is int value ? value : null;
+        uint Flags(string name) => Attribute(name) is { FixedArguments.Length: 1 } a ? Convert.ToUInt32(a.FixedArguments[0].Value) : 0u;
+
+        if (field.FieldType is GenericInstSig { Generic.FullName: "Nbpf.Kernel.LpmTrieMap`2" } trie)
+            CheckLpmKey(type, field, trie.Arguments[0], diagnostics);
+
+        var options = new MapSurface.Options(Number("MaxEntries"), Flags("MapFlags"), Number("StackDepth"), Number("BloomHashes"), Number("InnerMaxEntries"), Flags("InnerMapFlags"),
+            Attribute("ArenaAddress") is { FixedArguments.Length: 1 } at && at.FixedArguments[0].Value is ulong address ? address : null);
+        var declared = MapSurface.Declare(field.Name, field.FieldType, options, diagnostics, $"{type.FullName}.{field.Name}");
+        return declared?.Of(field);
     }
 
     /// <summary>
@@ -288,16 +396,42 @@ public static class ObjectModelReader
                 $"the data of the key of LPM trie '{type.FullName}.{field.Name}' is at byte {ordered[1].Value.Offset}, and the kernel looks for it at byte 4: pack the key, [StructLayout(LayoutKind.Sequential, Pack = 1)].", null);
     }
 
+    /// <summary>The maps of Nbpf.Kernel that the object's programs read: <c>__bpf_usdt_specs</c>, where one of them is on a USDT probe.</summary>
+    private static IEnumerable<ClrField> RuntimeMaps(ClrType type)
+    {
+        if (!type.Methods.Any(m => ProgramOf(m) is { } program && ProgramParameters.StyleOf(program) == ProbeStyle.Usdt))
+            return [];
+
+        var kernel = type.Assembly.Set.Find(KernelSurface.Assembly)
+            ?? throw new InvalidOperationException($"{KernelSurface.Assembly}, which '{type.FullName}' is written against, was not found.");
+        // Its map only: its constants are not globals of the object.
+        return kernel.GetType(kernel.FindType(KernelSurface.UsdtRuntime)!.Value).Fields.Where(f => f.FieldType is GenericInstSig);
+    }
+
     internal static ProgramInfo? ProgramOf(ClrMethod method)
     {
         foreach (var attribute in method.CustomAttributes)
         {
             string Text(int i) => attribute.FixedArguments[i].Value as string ?? "";
             string Sleeps() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "Sleepable").Value is true ? ".s" : "";
+            bool OnBpfProgram() => attribute.NamedArguments.FirstOrDefault(n => n.Name == "BpfProgram").Value is true;
+            // The probes that may leave where they attach to the loader: [KprobeMulti] is "kprobe.multi", [Uprobe("/bin/x", "f")] "uprobe//bin/x:f".
+            string Probe(string section) => attribute.FixedArguments.Length switch
+            {
+                0 => section,
+                1 => Text(0).Length == 0 ? section : $"{section}/{Text(0)}",
+                _ => $"{section}/{string.Join(':', Enumerable.Range(0, attribute.FixedArguments.Length).Select(Text))}",
+            };
+            if ((ProgramTypes.Of(attribute) ?? TracingProgramTypes.Of(attribute)) is var (kind, section))
+                return new ProgramInfo(method, kind, section);
             switch (attribute.TypeName)
             {
                 case "Nbpf.Kernel.XdpAttribute":
-                    return new ProgramInfo(method, ProgramKind.Xdp, "xdp");
+                    return new ProgramInfo(method, ProgramKind.Xdp, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Frags").Value is true ? "xdp.frags" : "xdp");
+                case "Nbpf.Kernel.XdpDevMapAttribute":
+                    return new ProgramInfo(method, ProgramKind.Xdp, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Frags").Value is true ? "xdp.frags/devmap" : "xdp/devmap");
+                case "Nbpf.Kernel.XdpCpuMapAttribute":
+                    return new ProgramInfo(method, ProgramKind.Xdp, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Frags").Value is true ? "xdp.frags/cpumap" : "xdp/cpumap");
                 case "Nbpf.Kernel.TcAttribute":
                     return new ProgramInfo(method, ProgramKind.Tc, "tc");
                 case "Nbpf.Kernel.TracepointAttribute":
@@ -306,10 +440,30 @@ public static class ObjectModelReader
                     return new ProgramInfo(method, ProgramKind.Kprobe, $"kprobe/{Text(0)}");
                 case "Nbpf.Kernel.KretprobeAttribute":
                     return new ProgramInfo(method, ProgramKind.Kprobe, $"kretprobe/{Text(0)}");
+                case "Nbpf.Kernel.KprobeMultiAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kprobe.multi"));
+                case "Nbpf.Kernel.KretprobeMultiAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kretprobe.multi"));
+                case "Nbpf.Kernel.UprobeAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe"));
+                case "Nbpf.Kernel.UretprobeAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uretprobe"));
+                case "Nbpf.Kernel.UprobeMultiAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe.multi"));
+                case "Nbpf.Kernel.UretprobeMultiAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uretprobe.multi"));
+                case "Nbpf.Kernel.KprobeSessionAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kprobe.session"));
+                case "Nbpf.Kernel.UprobeSessionAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe.session"));
+                case "Nbpf.Kernel.UsdtAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("usdt"));
                 case "Nbpf.Kernel.FentryAttribute":
-                    return new ProgramInfo(method, ProgramKind.Fentry, $"fentry{Sleeps()}/{Text(0)}");
+                    return new ProgramInfo(method, ProgramKind.Fentry, $"fentry{Sleeps()}/{Text(0)}") { OnBpfProgram = OnBpfProgram() };
                 case "Nbpf.Kernel.FexitAttribute":
-                    return new ProgramInfo(method, ProgramKind.Fexit, $"fexit{Sleeps()}/{Text(0)}");
+                    return new ProgramInfo(method, ProgramKind.Fexit, $"fexit{Sleeps()}/{Text(0)}") { OnBpfProgram = OnBpfProgram() };
+                case "Nbpf.Kernel.FreplaceAttribute":
+                    return new ProgramInfo(method, ProgramKind.Freplace, $"freplace/{Text(0)}");
             }
         }
 

@@ -47,6 +47,12 @@ internal static class Emitter
                         return null;
                     }
                 }
+                else if (offset < short.MinValue)
+                {
+                    // Selection rebases every other address, so only a spill slot is this far below its base.
+                    diagnostics.Error(DiagnosticCodes.StackLimit, $"'{m.Source.Name}' needs more than 32 KiB of stack for register spills, over BPF's {BackendCompiler.StackLimit}-byte limit.", inst.Loc);
+                    return null;
+                }
 
                 if (inst.Opcode == Isa.LdImm64)
                 {
@@ -84,7 +90,7 @@ internal static class Emitter
     private static void Tidy(MFunction m)
     {
         foreach (var block in m.Blocks)
-            block.Insts.RemoveAll(i => i.Kind == MKind.Insn && i.Opcode == Isa.Alu64(Isa.MOV, Isa.X) && i.Dst == i.Src);
+            block.Insts.RemoveAll(i => i.Kind == MKind.Insn && i.Opcode == Isa.Alu64(Isa.MOV, Isa.X) && i.Off == 0 && i.Dst == i.Src); // a mov with an offset is a cast
 
         for (var b = 0; b < m.Blocks.Count; b++)
         {

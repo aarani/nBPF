@@ -13,9 +13,12 @@ internal sealed record ProgramDescription(string Name, string Section);
 /// </summary>
 internal sealed record MapDescription(string Name, uint Type, uint KeySize, uint ValueSize, uint MaxEntries, IBtfType? Key, IBtfType? Value, IBtfType? Event = null);
 
-internal enum GlobalKind { ReadOnly, Data, Bss }
+internal enum GlobalKind { ReadOnly, Data, Bss, Arena }
 
-/// <summary>A global variable of the object: in <paramref name="Section"/>, a <c>.rodata</c> (a <c>static readonly</c> field in C#), <c>.data</c> or <c>.bss</c> one, with the bytes it starts as.</summary>
+/// <summary>
+/// A global variable of the object: in <paramref name="Section"/>, a <c>.rodata</c> (a <c>static readonly</c> field in C#), <c>.data</c> or <c>.bss</c> one, or
+/// the object's arena (<c>.addr_space.1</c>), with the bytes it starts as.
+/// </summary>
 internal sealed record GlobalDescription(string Name, GlobalKind Kind, string Section, int Offset, int Size, IBtfType Type, byte[] Default);
 
 /// <summary>
@@ -29,11 +32,17 @@ internal sealed class ObjectDescription
 
     // linux/bpf.h's BPF_MAP_TYPE_*, the numbers a map definition carries.
     internal const uint MapHash = 1, MapArray = 2, MapProgArray = 3, MapPerCpuHash = 5, MapPerCpuArray = 6, MapLruHash = 9, MapLruPerCpuHash = 10, MapLpmTrie = 11, MapQueue = 22, MapStack = 23, MapRingBuf = 27;
+    internal const uint MapPerfEventArray = 4, MapStackTrace = 7, MapCgroupArray = 8, MapArrayOfMaps = 12, MapHashOfMaps = 13, MapDevMap = 14, MapSockMap = 15, MapCpuMap = 16, MapXskMap = 17;
+    internal const uint MapSockHash = 18, MapCgroupStorage = 19, MapReusePortSockArray = 20, MapPerCpuCgroupStorage = 21, MapSkStorage = 24, MapDevMapHash = 25, MapInodeStorage = 28, MapTaskStorage = 29;
+    internal const uint MapBloomFilter = 30, MapUserRingBuf = 31, MapCgrpStorage = 32, MapArena = 33;
 
     public string Name { get; }
     public IReadOnlyList<ProgramDescription> Programs { get; }
     public IReadOnlyList<MapDescription> Maps { get; }
     public IReadOnlyList<GlobalDescription> Globals { get; }
+
+    /// <summary>The names of the struct_ops variables (<c>.struct_ops</c> and <c>.struct_ops.link</c>), which the loader registers.</summary>
+    public IReadOnlyList<string> StructOps { get; private init; } = Array.Empty<string>();
 
     private ObjectDescription(string name, IReadOnlyList<ProgramDescription> programs, IReadOnlyList<MapDescription> maps, IReadOnlyList<GlobalDescription> globals)
     {
@@ -44,10 +53,10 @@ internal sealed class ObjectDescription
     }
 
     /// <summary>The same object with other programs, so that a test can give the writer one in a section it would not otherwise meet.</summary>
-    internal ObjectDescription WithPrograms(IReadOnlyList<ProgramDescription> programs) => new(Name, programs, Maps, Globals);
+    internal ObjectDescription WithPrograms(IReadOnlyList<ProgramDescription> programs) => new(Name, programs, Maps, Globals) { StructOps = StructOps };
 
     /// <summary>The same object with other globals, so that a test can give the writer one that the compiler would not write.</summary>
-    internal ObjectDescription WithGlobals(IReadOnlyList<GlobalDescription> globals) => new(Name, Programs, Maps, globals);
+    internal ObjectDescription WithGlobals(IReadOnlyList<GlobalDescription> globals) => new(Name, Programs, Maps, globals) { StructOps = StructOps };
 
     /// <summary>Reads an object. Throws <see cref="ElfFormatException"/> or <see cref="BtfFormatException"/> for one that is not valid.</summary>
     public static ObjectDescription Read(string name, byte[] objectFile)
@@ -80,12 +89,19 @@ internal sealed class ObjectDescription
             foreach (var def in BtfMapDefReader.Read(btf))
                 maps.Add(new MapDescription(def.Name, def.MapType, def.KeySize, def.ValueSize, def.MaxEntries, def.KeyType, def.ValueType, events.TryGetValue(def.Name, out var carried) ? carried : null));
 
-            foreach (var (section, dataKind) in GlobalDataSections.Of(elf))
+            var sections = GlobalDataSections.Of(elf).Select(s => (
+                s.Section,
+                Kind: s.Kind switch { GlobalDataKind.ReadOnly => GlobalKind.ReadOnly, GlobalDataKind.Data => GlobalKind.Data, _ => GlobalKind.Bss },
+                Label: s.Section.Name));
+            // The variables of the object's arena are in a section of their own, which is no map by itself.
+            if (elf.FindSection(".addr_space.1") is { } inArena)
+                sections = sections.Append((inArena, GlobalKind.Arena, ".addr_space.1, in the arena"));
+
+            foreach (var (section, kind, label) in sections)
             {
                 if (btf.Find(section.Name, BtfKind.Datasec) is not IBtfDatasec datasec)
                     continue;
 
-                var kind = dataKind switch { GlobalDataKind.ReadOnly => GlobalKind.ReadOnly, GlobalDataKind.Data => GlobalKind.Data, _ => GlobalKind.Bss };
                 var bytes = section.Type != ElfSectionType.NoBits ? section.Data : null;
                 foreach (var variable in datasec.Variables)
                 {
@@ -97,11 +113,19 @@ internal sealed class ObjectDescription
                     var initial = new byte[size];
                     if (bytes is not null && (ulong)variable.Offset + variable.Size <= (ulong)bytes.Length)
                         Array.Copy(bytes, start, initial, 0, size);
-                    globals.Add(new GlobalDescription(variable.Variable.Name, kind, section.Name, start, size, variable.Variable.Type, initial));
+                    globals.Add(new GlobalDescription(variable.Variable.Name, kind, label, start, size, variable.Variable.Type, initial));
                 }
             }
         }
 
-        return new ObjectDescription(name, programs, maps, globals);
+        var structOps = new List<string>();
+        foreach (var sectionName in new[] { ".struct_ops", ".struct_ops.link" })
+        {
+            if (btf?.Find(sectionName, BtfKind.Datasec) is IBtfDatasec datasec)
+                foreach (var variable in datasec.Variables)
+                    structOps.Add(variable.Variable.Name);
+        }
+
+        return new ObjectDescription(name, programs, maps, globals) { StructOps = structOps };
     }
 }

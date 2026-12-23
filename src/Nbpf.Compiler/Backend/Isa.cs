@@ -27,6 +27,9 @@ internal static class Isa
 
     internal const byte LdImm64 = LD | IMM | DW;
 
+    /// <summary>The offset of a 64-bit register mov that casts between address spaces (<c>BPF_ADDR_SPACE_CAST</c>), and the immediate of the cast from an arena's (1) to the kernel's (0).</summary>
+    internal const int AddrSpaceCast = 1, ArenaToKernel = 1;
+
     /// <summary>The atomic operation field (in imm) of an atomic add, and the flag that makes it return the old value.</summary>
     internal const int AtomicAdd = 0x00, AtomicFetch = 0x01;
 

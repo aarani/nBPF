@@ -32,7 +32,11 @@ public abstract partial class BpfFdHandle : SafeHandle
     private static partial int close(int fd);
 }
 
-public sealed class BpfMapHandle : BpfFdHandle { }
+public sealed class BpfMapHandle : BpfFdHandle
+{
+    /// <summary>What the fd may do with the map: less than reading and writing only for one opened so from a pin.</summary>
+    internal BpfMapAccess Access { get; set; }
+}
 public sealed class BpfProgHandle : BpfFdHandle { }
 public sealed class BpfLinkHandle : BpfFdHandle { }
 

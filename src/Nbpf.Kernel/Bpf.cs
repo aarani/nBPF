@@ -98,6 +98,34 @@ public static partial class Bpf
     [HelperStub("snprintf", "0,s0,t1,v2,z")]
     public static long Snprintf<T>(ref T buffer, string format, long a, long b, long c, long d, long e, long f) where T : unmanaged => throw KernelOnly.Exception();
 
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments to what the host reads from an iterator (<c>bpf_seq_printf</c>, Linux 5.8): 0, or a negative error where the buffer is full.</summary>
+    [HelperStub("seq_printf", "0,t1,n1,v2,z")]
+    public static long SeqPrintf(SeqOutput seq, string format) => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments to what the host reads from an iterator (<c>bpf_seq_printf</c>, Linux 5.8): 0, or a negative error where the buffer is full.</summary>
+    [HelperStub("seq_printf", "0,t1,n1,v2,z")]
+    public static long SeqPrintf(SeqOutput seq, string format, long a) => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments to what the host reads from an iterator (<c>bpf_seq_printf</c>, Linux 5.8): 0, or a negative error where the buffer is full.</summary>
+    [HelperStub("seq_printf", "0,t1,n1,v2,z")]
+    public static long SeqPrintf(SeqOutput seq, string format, long a, long b) => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments to what the host reads from an iterator (<c>bpf_seq_printf</c>, Linux 5.8): 0, or a negative error where the buffer is full.</summary>
+    [HelperStub("seq_printf", "0,t1,n1,v2,z")]
+    public static long SeqPrintf(SeqOutput seq, string format, long a, long b, long c) => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments to what the host reads from an iterator (<c>bpf_seq_printf</c>, Linux 5.8): 0, or a negative error where the buffer is full.</summary>
+    [HelperStub("seq_printf", "0,t1,n1,v2,z")]
+    public static long SeqPrintf(SeqOutput seq, string format, long a, long b, long c, long d) => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments to what the host reads from an iterator (<c>bpf_seq_printf</c>, Linux 5.8): 0, or a negative error where the buffer is full.</summary>
+    [HelperStub("seq_printf", "0,t1,n1,v2,z")]
+    public static long SeqPrintf(SeqOutput seq, string format, long a, long b, long c, long d, long e) => throw KernelOnly.Exception();
+
+    /// <summary>Writes <paramref name="format"/>, a literal, with its arguments to what the host reads from an iterator (<c>bpf_seq_printf</c>, Linux 5.8): 0, or a negative error where the buffer is full.</summary>
+    [HelperStub("seq_printf", "0,t1,n1,v2,z")]
+    public static long SeqPrintf(SeqOutput seq, string format, long a, long b, long c, long d, long e, long f) => throw KernelOnly.Exception();
+
     /// <summary>Compares <paramref name="s1"/>, a NUL-terminated string in a buffer, with a literal as C's <c>strncmp</c> does, looking no further than the buffer's size (<c>bpf_strncmp</c>, Linux 5.17).</summary>
     [HelperStub("strncmp", "0,s0,t1")]
     public static long Strncmp<T>(in T s1, string s2) where T : unmanaged => throw KernelOnly.Exception();

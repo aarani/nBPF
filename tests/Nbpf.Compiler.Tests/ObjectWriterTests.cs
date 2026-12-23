@@ -172,7 +172,7 @@ public class ObjectWriterTests
         var parameter = Assert.Single(function.Proto.Params);
         Assert.Equal("ctx", parameter.Name);
         var xdpMd = Assert.IsAssignableFrom<IBtfStruct>(((IBtfPtr)parameter.Type!).Pointee);
-        Assert.Equal(("xdp_md", 20, "data_end"), (xdpMd.Name, xdpMd.SizeBytes, xdpMd.Members[1].Name));
+        Assert.Equal(("xdp_md", 24, "data_end"), (xdpMd.Name, xdpMd.SizeBytes, xdpMd.Members[1].Name));
         Assert.Equal(4, ((IBtfInt)function.Proto.ReturnType!).SizeBytes);
     }
 

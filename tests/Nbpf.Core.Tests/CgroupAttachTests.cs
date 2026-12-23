@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 using Xunit;
@@ -170,6 +171,53 @@ public class CgroupAttachTests
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.CgroupSkb, Cgroup2 = true)]
+    public void A_prog_detach_the_kernel_refuses_can_be_retried()
+    {
+        using var cgroup = TestCgroup.Create();
+        using var obj = BpfObject.Load(DropObject);
+        var program = obj.Programs["drop_egress"];
+        using var attachment = program.AttachCgroup(cgroup.Path, CgroupAttachMechanism.ProgAttach);
+
+        // Point the attachment's cgroup fd at something that is no cgroup, then put it back.
+        int fd = Directory.EnumerateFileSystemEntries("/proc/self/fd")
+            .Where(entry => new FileInfo(entry).LinkTarget == cgroup.Path)
+            .Select(entry => int.Parse(Path.GetFileName(entry)))
+            .Single();
+        using (var devNull = File.OpenHandle("/dev/null"))
+        {
+            int saved = dup(fd);
+            Assert.True(saved >= 0);
+            try
+            {
+                Assert.Equal(fd, dup2((int)devNull.DangerousGetHandle(), fd));
+                var ex = Assert.Throws<BpfException>(attachment.Dispose);
+                Assert.Equal(9, ex.Errno); // EBADF
+            }
+            finally
+            {
+                Assert.Equal(fd, dup2(saved, fd));
+                close(saved);
+            }
+        }
+
+        // Still attached: the kernel refuses the same program twice.
+        Assert.Throws<BpfException>(
+            () => program.AttachCgroup(cgroup.Path, CgroupAttachMechanism.ProgAttach));
+
+        attachment.Dispose();
+        using var again = program.AttachCgroup(cgroup.Path, CgroupAttachMechanism.ProgAttach);
+    }
+
+    [DllImport("libc")]
+    private static extern int dup(int fd);
+
+    [DllImport("libc")]
+    private static extern int dup2(int oldFd, int newFd);
+
+    [DllImport("libc")]
+    private static extern int close(int fd);
+
+    [KernelFeatureFact(ProgType = BpfProgType.CgroupSkb, Cgroup2 = true)]
     public void Auto_uses_a_link_exactly_when_the_kernel_has_cgroup_links()
     {
         using var cgroup = TestCgroup.Create();
@@ -192,6 +240,49 @@ public class CgroupAttachTests
 
         using var auto = program.AttachCgroup(cgroup.Path);
         Assert.Equal(hasLinks ? CgroupAttachMechanism.Link : CgroupAttachMechanism.ProgAttach, auto.Mechanism);
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.CgroupSkb, Cgroup2 = true, Pinning = true)]
+    public void A_pinned_cgroup_link_stays_attached_until_it_is_unpinned()
+    {
+        using var pins = new PinDirectory();
+        using var cgroup = TestCgroup.Create();
+        using var obj = BpfObject.Load(DropObject);
+        using var receiver = Receiver();
+        using var inside = cgroup.Inside(() => new UdpClient(AddressFamily.InterNetwork));
+
+        using (var attachment = obj.Programs["drop_egress"].AttachCgroup(cgroup.Path))
+        {
+            if (attachment.Mechanism == CgroupAttachMechanism.ProgAttach)
+            {
+                var refused = Assert.Throws<InvalidOperationException>(() => attachment.Pin(pins["egress"]));
+                Assert.Contains("BPF_PROG_ATTACH", refused.Message);
+                return;
+            }
+
+            attachment.Pin(pins["egress"]);
+            Assert.False(attachment.DetachesOnProcessExit);
+
+            // Unpin gives the pin up again, and the attachment is this process's alone until it is pinned once more.
+            attachment.Unpin();
+            Assert.Null(attachment.PinnedPath);
+            Assert.True(attachment.DetachesOnProcessExit);
+            Assert.False(File.Exists(pins["egress"]));
+            Assert.Throws<InvalidOperationException>(attachment.Unpin);
+            attachment.Pin(pins["egress"]);
+            Assert.Equal(pins["egress"], attachment.PinnedPath);
+        }
+
+        // Disposed, and still attached.
+        for (int i = 0; i < Datagrams; i++)
+            TrySend(inside);
+        Assert.Equal((ulong)Datagrams, Hits(obj, 0));
+
+        using (var link = BpfLink.Open(pins["egress"]))
+            Assert.Equal(Environment.OSVersion.Version < new Version(5, 8) ? BpfLinkType.Unspecified : BpfLinkType.Cgroup, link.Type);
+
+        BpfFs.Unpin(pins["egress"]);
+        DetachSettle.Settle(() => TrySend(inside), () => Hits(obj, 0));
     }
 
     private static UdpClient Receiver()

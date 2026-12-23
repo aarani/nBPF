@@ -100,6 +100,7 @@ const config = {
             title: 'Project',
             items: [
               { label: 'GitHub', href: 'https://github.com/aarani/nBPF' },
+              { label: 'Releases and changelog', href: 'https://github.com/aarani/nBPF/releases' },
               { label: 'NuGet', href: 'https://www.nuget.org/packages/Nbpf.Core' },
               { label: 'docs.ebpf.io', href: 'https://docs.ebpf.io' },
             ],

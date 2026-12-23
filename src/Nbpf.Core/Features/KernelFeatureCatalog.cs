@@ -23,7 +23,28 @@ internal static partial class KernelFeatureCatalog
         [BpfMapType.LruHash] = ("BPF_MAP_TYPE_LRU_HASH", "4.10"),
         [BpfMapType.LruPerCpuHash] = ("BPF_MAP_TYPE_LRU_PERCPU_HASH", "4.10"),
         [BpfMapType.LpmTrie] = ("BPF_MAP_TYPE_LPM_TRIE", "4.11"),
+        [BpfMapType.ArrayOfMaps] = ("BPF_MAP_TYPE_ARRAY_OF_MAPS", "4.12"),
+        [BpfMapType.HashOfMaps] = ("BPF_MAP_TYPE_HASH_OF_MAPS", "4.12"),
+        [BpfMapType.DevMap] = ("BPF_MAP_TYPE_DEVMAP", "4.14"),
+        [BpfMapType.SockMap] = ("BPF_MAP_TYPE_SOCKMAP", "4.14"),
+        [BpfMapType.CpuMap] = ("BPF_MAP_TYPE_CPUMAP", "4.15"),
+        [BpfMapType.XskMap] = ("BPF_MAP_TYPE_XSKMAP", "4.18"),
+        [BpfMapType.SockHash] = ("BPF_MAP_TYPE_SOCKHASH", "4.18"),
+        [BpfMapType.CgroupStorage] = ("BPF_MAP_TYPE_CGROUP_STORAGE", "4.19"),
+        [BpfMapType.ReusePortSockArray] = ("BPF_MAP_TYPE_REUSEPORT_SOCKARRAY", "4.19"),
+        [BpfMapType.PerCpuCgroupStorage] = ("BPF_MAP_TYPE_PERCPU_CGROUP_STORAGE", "4.20"),
+        [BpfMapType.Queue] = ("BPF_MAP_TYPE_QUEUE", "4.20"),
+        [BpfMapType.Stack] = ("BPF_MAP_TYPE_STACK", "4.20"),
+        [BpfMapType.SkStorage] = ("BPF_MAP_TYPE_SK_STORAGE", "5.2"),
+        [BpfMapType.DevMapHash] = ("BPF_MAP_TYPE_DEVMAP_HASH", "5.4"),
+        [BpfMapType.StructOps] = ("BPF_MAP_TYPE_STRUCT_OPS", "5.6"),
         [BpfMapType.RingBuf] = ("BPF_MAP_TYPE_RINGBUF", "5.8"),
+        [BpfMapType.InodeStorage] = ("BPF_MAP_TYPE_INODE_STORAGE (which needs CONFIG_BPF_LSM)", "5.10"),
+        [BpfMapType.TaskStorage] = ("BPF_MAP_TYPE_TASK_STORAGE", "5.11"),
+        [BpfMapType.BloomFilter] = ("BPF_MAP_TYPE_BLOOM_FILTER", "5.16"),
+        [BpfMapType.UserRingBuf] = ("BPF_MAP_TYPE_USER_RINGBUF", "6.1"),
+        [BpfMapType.CgrpStorage] = ("BPF_MAP_TYPE_CGRP_STORAGE", "6.2"),
+        [BpfMapType.Arena] = ("BPF_MAP_TYPE_ARENA", "6.9"),
     };
 
     private static readonly Dictionary<BpfProgType, (string Name, string Since)> Programs = new()
@@ -40,8 +61,26 @@ internal static partial class KernelFeatureCatalog
         [BpfProgType.CgroupDevice] = ("BPF_PROG_TYPE_CGROUP_DEVICE", "4.15"),
         [BpfProgType.RawTracepoint] = ("BPF_PROG_TYPE_RAW_TRACEPOINT", "4.17"),
         [BpfProgType.CgroupSockAddr] = ("BPF_PROG_TYPE_CGROUP_SOCK_ADDR", "4.17"),
+        [BpfProgType.CgroupSockopt] = ("BPF_PROG_TYPE_CGROUP_SOCKOPT", "5.3"),
         [BpfProgType.CgroupSysctl] = ("BPF_PROG_TYPE_CGROUP_SYSCTL", "5.2"),
         [BpfProgType.Tracing] = ("BPF_PROG_TYPE_TRACING", "5.5"),
+        [BpfProgType.SockOps] = ("BPF_PROG_TYPE_SOCK_OPS", "4.13"),
+        [BpfProgType.SkSkb] = ("BPF_PROG_TYPE_SK_SKB", "4.14"),
+        [BpfProgType.SkMsg] = ("BPF_PROG_TYPE_SK_MSG", "4.17"),
+        [BpfProgType.SkReuseport] = ("BPF_PROG_TYPE_SK_REUSEPORT", "4.19"),
+        [BpfProgType.SkLookup] = ("BPF_PROG_TYPE_SK_LOOKUP", "5.9"),
+        [BpfProgType.FlowDissector] = ("BPF_PROG_TYPE_FLOW_DISSECTOR", "4.20"),
+        [BpfProgType.LwtIn] = ("BPF_PROG_TYPE_LWT_IN", "4.10"),
+        [BpfProgType.LwtOut] = ("BPF_PROG_TYPE_LWT_OUT", "4.10"),
+        [BpfProgType.LwtXmit] = ("BPF_PROG_TYPE_LWT_XMIT", "4.10"),
+        [BpfProgType.LwtSeg6Local] = ("BPF_PROG_TYPE_LWT_SEG6LOCAL", "4.18"),
+        [BpfProgType.LircMode2] = ("BPF_PROG_TYPE_LIRC_MODE2", "4.18"),
+        [BpfProgType.Netfilter] = ("BPF_PROG_TYPE_NETFILTER", "6.4"),
+        [BpfProgType.RawTracepointWritable] = ("BPF_PROG_TYPE_RAW_TRACEPOINT_WRITABLE", "5.2"),
+        [BpfProgType.StructOps] = ("BPF_PROG_TYPE_STRUCT_OPS", "5.6"),
+        [BpfProgType.Ext] = ("BPF_PROG_TYPE_EXT", "5.6"),
+        [BpfProgType.Lsm] = ("BPF_PROG_TYPE_LSM", "5.7"),
+        [BpfProgType.Syscall] = ("BPF_PROG_TYPE_SYSCALL", "5.14"),
     };
 
     // Helper ids from the kernel's uapi helper list (include/uapi/linux/bpf.h).
@@ -84,6 +123,10 @@ internal static partial class KernelFeatureCatalog
 
     internal static BpfFeatureUnsupportedException Unsupported(BpfMapType type, int errno) =>
         new(Describe(type), Since(type), errno);
+
+    /// <summary>A device, CPU or socket map with 8-byte values on a kernel that only makes it with 4.</summary>
+    internal static BpfFeatureUnsupportedException UnsupportedWideValues(BpfMapType type, int errno) =>
+        new($"8-byte values in a {Describe(type)} map", type == BpfMapType.CpuMap ? "5.9" : "5.8", errno);
 
     internal static BpfFeatureUnsupportedException Unsupported(BpfProgType type, int errno) =>
         new(Describe(type), Since(type), errno);

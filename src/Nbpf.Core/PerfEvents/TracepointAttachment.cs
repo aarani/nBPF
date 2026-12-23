@@ -11,7 +11,7 @@ namespace Nbpf.Core;
 /// Keep a reference for as long as the program should stay attached: an attachment that
 /// becomes unreachable is detached when the garbage collector finalizes its handles.
 /// </remarks>
-public sealed class TracepointAttachment : IDisposable
+public sealed class TracepointAttachment : BpfAttachment
 {
     private readonly PerfEventHandle _perfEvent;
     private readonly BpfLinkHandle? _link;
@@ -24,6 +24,10 @@ public sealed class TracepointAttachment : IDisposable
 
     /// <summary>How the program was attached: never <see cref="PerfEventAttachMechanism.Auto"/>.</summary>
     public PerfEventAttachMechanism Mechanism { get; }
+
+    internal override BpfLinkHandle? LinkHandle => _link;
+
+    private protected override string WhyNotPinnable => PerfEventAttach.NotPinnable;
 
     private TracepointAttachment(
         string category, string name, PerfEventAttachMechanism mechanism,
@@ -90,7 +94,7 @@ public sealed class TracepointAttachment : IDisposable
     }
 
     /// <summary>Detaches the program: closes the link (if any), then the perf event.</summary>
-    public void Dispose()
+    public override void Dispose()
     {
         _link?.Dispose();
         _perfEvent.Dispose();
