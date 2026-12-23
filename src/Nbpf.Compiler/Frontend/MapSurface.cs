@@ -102,7 +102,7 @@ internal static class MapSurface
 
         MapInfo? Fail(string code, string message)
         {
-            diagnostics.Error(code, $"map '{where}' {message}", null);
+            diagnostics.Error(code, $"map '{where}' {message}", null, where);
             return null;
         }
 

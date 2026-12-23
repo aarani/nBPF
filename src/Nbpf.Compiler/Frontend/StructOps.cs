@@ -76,7 +76,7 @@ internal static class StructOpsReader
         if (!KernelPrototypes.HasStructure(structure))
         {
             diagnostics.Error(DiagnosticCodes.UnsupportedType,
-                $"[StructOps(\"{structure}\")] on '{name}': the kernel BTF the compiler knows has no 'struct {structure}'.", null);
+                $"[StructOps(\"{structure}\")] on '{name}': the kernel BTF the compiler knows has no 'struct {structure}'.", null, type.FullName);
             return;
         }
 
@@ -137,7 +137,7 @@ internal static class StructOpsReader
             if (!field.IsLiteral)
             {
                 diagnostics.Error(DiagnosticCodes.StaticState,
-                    $"'{name}.{field.Name}' is a field: a [StructOps] class sets data members with constants. Maps and globals go in the [BpfObject] class.", null);
+                    $"'{name}.{field.Name}' is a field: a [StructOps] class sets data members with constants. Maps and globals go in the [BpfObject] class.", null, $"{type.FullName}.{field.Name}");
                 continue;
             }
 
@@ -147,7 +147,7 @@ internal static class StructOpsReader
             var memberType = KernelPrototypes.Strip(member.Type)!;
             if (Encode(memberType, field.ConstantValue, out var problem) is not { } bytes)
             {
-                diagnostics.Error(DiagnosticCodes.UnsupportedType, $"'{name}.{field.Name}' cannot set the member '{member.Name}' of 'struct {structure}': {problem}.", null);
+                diagnostics.Error(DiagnosticCodes.UnsupportedType, $"'{name}.{field.Name}' cannot set the member '{member.Name}' of 'struct {structure}': {problem}.", null, $"{type.FullName}.{field.Name}");
                 continue;
             }
 

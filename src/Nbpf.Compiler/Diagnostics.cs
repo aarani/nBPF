@@ -5,6 +5,12 @@ namespace Nbpf.Compiler;
 /// <summary>A position in C# source, from the PDB's sequence points (statement granularity).</summary>
 public readonly record struct SourceLocation(string File, int Line, int Column)
 {
+    /// <summary>The line the statement ends on, or 0 when only its start is known.</summary>
+    public int EndLine { get; init; }
+
+    /// <summary>The column just past the statement's end, or 0 when only its start is known.</summary>
+    public int EndColumn { get; init; }
+
     /// <summary>MSBuild's error-format position, so editors and CI annotate the right line.</summary>
     public override string ToString() => $"{File}({Line},{Column})";
 }
@@ -18,6 +24,12 @@ public enum DiagnosticSeverity
 /// <summary>One problem found while compiling, reported at the C# line that caused it.</summary>
 public sealed record Diagnostic(DiagnosticSeverity Severity, string Code, string Message, SourceLocation? Location)
 {
+    /// <summary>
+    /// The type, or <c>Type.Member</c>, a diagnostic with no <see cref="Location"/> is about, by its metadata name (nested types joined with <c>+</c>):
+    /// declarations have no position in a PDB, so an editor finds them by name. Null when there is a location, or nothing to name.
+    /// </summary>
+    public string? Member { get; init; }
+
     /// <summary><c>file(line,col): error NBPF1001: message</c>, the format MSBuild parses.</summary>
     public override string ToString()
     {
@@ -189,8 +201,8 @@ public sealed class DiagnosticBag : IEnumerable<Diagnostic>
 
     public int Count => _items.Count;
 
-    public void Error(string code, string message, SourceLocation? location) =>
-        Add(new Diagnostic(DiagnosticSeverity.Error, code, message, location));
+    public void Error(string code, string message, SourceLocation? location, string? member = null) =>
+        Add(new Diagnostic(DiagnosticSeverity.Error, code, message, location) { Member = member });
 
     public void Warning(string code, string message, SourceLocation? location) =>
         Add(new Diagnostic(DiagnosticSeverity.Warning, code, message, location));
@@ -212,5 +224,8 @@ internal static class SourceLocations
 {
     /// <summary>The statement containing the IL at <paramref name="offset"/>, or null with no PDB.</summary>
     internal static SourceLocation? At(IL.MethodBodyIL body, int offset) =>
-        body.SourceAt(offset) is { } point ? new SourceLocation(point.Document, point.StartLine, point.StartColumn) : null;
+        body.SourceAt(offset) is { } point ? Of(point) : null;
+
+    internal static SourceLocation Of(IL.SequencePointInfo point) =>
+        new(point.Document, point.StartLine, point.StartColumn) { EndLine = point.EndLine, EndColumn = point.EndColumn };
 }

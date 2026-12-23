@@ -182,29 +182,26 @@ internal static class Cli
             var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
             foreach (var model in ObjectModelReader.Read(loaded, diagnostics, wanted))
             {
-                var module = new IlToIr(model, diagnostics, options).BuildModule();
                 if (assembly)
                 {
                     // Only objects the front end accepted are lowered: its errors are reported as they are.
-                    var compiled = diagnostics.HasErrors ? null : BackendCompiler.Compile(module, diagnostics);
+                    var code = BpfCompiler.Compile(model, diagnostics, options, CompileStage.Code).Code;
                     output.WriteLine($"object {model.Name}");
-                    foreach (var function in compiled?.Functions ?? [])
+                    if (code is not null)
                     {
-                        if (methodFilter is null || function.Source.Method.Name.Contains(methodFilter, StringComparison.OrdinalIgnoreCase))
-                        {
-                            output.WriteLine();
-                            output.Write(Disassembler.Format(function, withLines));
-                            foreach (var reloc in function.Relocations)
-                                output.WriteLine($"        ; {reloc}");
-                        }
+                        Disassembler.Write(code, output, withLines,
+                            f => methodFilter is null || f.Source.Method.Name.Contains(methodFilter, StringComparison.OrdinalIgnoreCase));
                     }
 
                     continue;
                 }
 
-                if (methodFilter is not null)
-                    module.Functions.RemoveAll(fn => !fn.Method.Name.Contains(methodFilter, StringComparison.OrdinalIgnoreCase));
-                IrPrinter.Print(module, output);
+                BpfCompiler.Compile(model, diagnostics, options, CompileStage.Ir, module =>
+                {
+                    if (methodFilter is not null)
+                        module.Functions.RemoveAll(fn => !fn.Method.Name.Contains(methodFilter, StringComparison.OrdinalIgnoreCase));
+                    IrPrinter.Print(module, output);
+                });
             }
 
             foreach (var diagnostic in diagnostics)
@@ -308,15 +305,8 @@ internal static class Cli
             var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
             foreach (var model in ObjectModelReader.Read(loaded, diagnostics, wanted))
             {
-                var module = new IlToIr(model, diagnostics, options).BuildModule();
-                if (diagnostics.HasErrors)
-                    continue;
-
-                var compiled = BackendCompiler.Compile(module, diagnostics);
-                if (diagnostics.HasErrors || ObjectWriter.Write(compiled, model, diagnostics) is not { } bytes)
-                    continue;
-
-                Load(model.Type.FullName.Split('.', '+')[^1], bytes);
+                if (BpfCompiler.Compile(model, diagnostics, options).ObjectFile is { } bytes)
+                    Load(model.Type.FullName.Split('.', '+')[^1], bytes);
             }
 
             foreach (var diagnostic in diagnostics)
@@ -391,27 +381,19 @@ internal static class Cli
             var produced = new List<string>();
             var models = ObjectModelReader.Read(loaded, diagnostics, wanted);
 
-            // A file is named after its class alone, and Windows and macOS ignore the case of the name. This error, like any other, stops every write below.
-            static string FileName(BpfObjectModel model) => model.Type.FullName.Split('.', '+')[^1] + ".bpf.o";
-            foreach (var same in models.GroupBy(FileName, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
-                diagnostics.Error(DiagnosticCodes.DuplicateObjectName,
-                    $"[BpfObject] classes {string.Join(" and ", same.Select(m => $"'{m.Name}'"))} would be written to the same file, {same.Key}; give them different names.", null);
+            BpfCompiler.CheckObjectNames(models, diagnostics);
 
             foreach (var model in models)
             {
-                var module = new IlToIr(model, diagnostics, options).BuildModule();
-                if (diagnostics.HasErrors)
-                    continue;
-
-                var compiled = BackendCompiler.Compile(module, diagnostics);
-                if (diagnostics.HasErrors || ObjectWriter.Write(compiled, model, diagnostics) is not { } bytes)
+                var compiled = BpfCompiler.Compile(model, diagnostics, options);
+                if (compiled.ObjectFile is not { } bytes)
                     continue;
 
                 Directory.CreateDirectory(outDirectory);
-                var path = Path.Combine(outDirectory, FileName(model));
+                var path = Path.Combine(outDirectory, BpfCompiler.FileName(model));
                 File.WriteAllBytes(path, bytes);
                 produced.Add(Path.GetFullPath(path));
-                output.WriteLine($"wrote {path} ({bytes.Length} bytes, {compiled.Functions.Count} functions)");
+                output.WriteLine($"wrote {path} ({bytes.Length} bytes, {compiled.Code!.Functions.Count} functions)");
             }
 
             foreach (var diagnostic in diagnostics)
