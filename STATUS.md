@@ -95,7 +95,7 @@ eng/test-linux.sh      Runs the Linux-only tests in a privileged container
 eng/container-runtime.sh  Picks Apple `container` (macOS) or docker for the above
 eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
-eng/fetch-uapi.sh      Downloads the kernel's bpf.h and a few other UAPI headers at every release (the helper table's input), and the networking ones of the
+eng/fetch-uapi.sh      Downloads the kernel's UAPI headers at every release (bpf.h for the helper table, others for constants), and the networking ones of the
                        newest release (--newest: only those of the newest)
 eng/gen-net-constants.cs  Generates the loader's networking constants and the netfilter enums from those headers, and CgroupIteratorOrder from the pinned
                        kernel BTF (dotnet run; CI runs it with --check)

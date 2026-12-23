@@ -78,9 +78,9 @@ public static partial class CgroupHelpers
         source.Address = NetworkOrder.ToNetwork(0x7F000002u);
         Set(0, Bpf.Bind(ctx, in source));
         int priority = 5;
-        Set(1, Bpf.Setsockopt(ctx, 1, 12, in priority)); // SOL_SOCKET, SO_PRIORITY
+        Set(1, Bpf.Setsockopt(ctx, SockOptLevel.Socket, SocketOption.Priority, in priority));
         int read = 0;
-        Set(2, Bpf.Getsockopt(ctx, 1, 12, ref read));
+        Set(2, Bpf.Getsockopt(ctx, SockOptLevel.Socket, SocketOption.Priority, ref read));
         Set(3, read);
         return 1;
     }
@@ -186,18 +186,85 @@ public static partial class TunnelHelpers
         outer.Protocol = 17; // UDP, whose checksum IPv4 lets be 0
         outer.Source = NetworkOrder.ToNetwork(0x7F000001u);
         outer.Destination = NetworkOrder.ToNetwork(0x7F000001u);
-        var pushed = Bpf.LwtPushEncap(ctx, 2, in outer); // BPF_LWT_ENCAP_IP
+        var pushed = Bpf.LwtPushEncap(ctx, LwtEncapMode.Ip, in outer);
         Set(0, pushed);
         return pushed == 0 ? BpfRetCode.LwtReroute : BpfRetCode.Drop;
     }
+}
 
-    [Lwt(LwtHook.Seg6Local)]
-    public static BpfRetCode SegmentRouting(SkBuffContext ctx)
+/// <summary>A TLV of a segment routing header that only pads (PadN, type 4): six bytes of zeros after its type and length.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct PaddingTlv
+{
+    public byte Type;
+    public byte Length;
+    public ushort First;
+    public uint Rest;
+}
+
+/// <summary>An IPv6 address, as <c>struct in6_addr</c> holds it.</summary>
+[InlineArray(16)]
+public struct Address6
+{
+    private byte _first;
+}
+
+/// <summary>
+/// The helpers of the SRv6 End.BPF behaviour. Offsets are from the IPv6 header: the segment routing header starts at 40, and with two segments its TLVs
+/// would start at 80. What the helper answered is kept, plus one.
+/// </summary>
+[BpfObject]
+public static partial class SegmentRoutingHelpers
+{
+    [MaxEntries(1)] static ArrayMap<uint, long> seen;
+
+    private static void Note(long answer)
     {
-        uint word = 0;
-        Bpf.LwtSeg6StoreBytes(ctx, 40, in word);
-        Bpf.LwtSeg6Action(ctx, 1, in word);
+        var entry = seen.Lookup(0);
+        if (!entry.IsNull)
+            entry.Value = answer + 1;
+    }
+
+    /// <summary>Writes the header's tag.</summary>
+    [Lwt(LwtHook.Seg6Local)]
+    public static BpfRetCode Tag(SkBuffContext ctx)
+    {
+        ushort tag = 0x1234;
+        Note(Bpf.LwtSeg6StoreBytes(ctx, 46, in tag));
         return BpfRetCode.Ok;
+    }
+
+    /// <summary>Makes room for a TLV of eight bytes after the segments and fills it.</summary>
+    [Lwt(LwtHook.Seg6Local)]
+    public static BpfRetCode Pad(SkBuffContext ctx)
+    {
+        var grown = Bpf.LwtSeg6AdjustSrh(ctx, 80, 8);
+        if (grown != 0)
+        {
+            Note(grown);
+            return BpfRetCode.Drop;
+        }
+
+        PaddingTlv padding = default;
+        padding.Type = 4;
+        padding.Length = 6;
+        Note(Bpf.LwtSeg6StoreBytes(ctx, 80, in padding));
+        return BpfRetCode.Ok;
+    }
+
+    /// <summary>Sends the packet to the next hop of fd00:214:3::3, whatever its destination (the End.X behaviour).</summary>
+    [Lwt(LwtHook.Seg6Local)]
+    public static BpfRetCode CrossConnect(SkBuffContext ctx)
+    {
+        Address6 next = default;
+        next[0] = 0xfd;
+        next[2] = 0x02;
+        next[3] = 0x14;
+        next[5] = 0x03;
+        next[15] = 0x03;
+        var answer = Bpf.LwtSeg6Action(ctx, Seg6LocalAction.EndX, in next);
+        Note(answer);
+        return answer == 0 ? BpfRetCode.Redirect : BpfRetCode.Drop;
     }
 }
 
@@ -219,7 +286,7 @@ public static partial class LircHelpers
     {
         if ((LircMode2)(ctx.Sample & (uint)LircMode2.Mask) != LircMode2.Pulse)
             return 0;
-        Set(1, Bpf.RcKeydown(ctx, 1, 0x42, 0) + 1);
+        Set(1, Bpf.RcKeydown(ctx, RcProtocol.Other, 0x42, 0) + 1);
         Set(2, Bpf.RcRepeat(ctx) + 1);
         Set(3, Bpf.RcPointerRel(ctx, 1, 1) + 1);
         return 0;

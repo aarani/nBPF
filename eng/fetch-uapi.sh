@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Downloads include/uapi/linux/bpf.h, pkt_cls.h, if_ether.h, in.h, in6.h, netfilter.h and lirc.h at every kernel release
-# from 3.19 to the newest one the repository pins, into artifacts/kernel-uapi/ (git-ignored).
+# Downloads include/uapi/linux/bpf.h, pkt_cls.h, if_ether.h, in.h, in6.h, netfilter.h, lirc.h, seg6_local.h and tcp.h, and
+# include/uapi/asm-generic/socket.h, at every kernel release from 3.19 to the newest one the repository pins, into
+# artifacts/kernel-uapi/ (git-ignored).
 # eng/gen-helpers.cs reads them to find the first release that had each BPF helper (COMPILER.md,
 # M7) and each constant (the TC_ACT_* values are macros of pkt_cls.h; EtherType and IpProto come from the
-# three after it, and netfilter verdicts and infrared sample kinds from the last two). Releases are immutable,
-# so a header that is already there is not fetched again.
-# Of the newest release alone it also downloads lwtunnel.h, seg6_local.h, rtnetlink.h, netlink.h and asm-generic/socket.h,
-# whose numbers the loader speaks to the kernel with (eng/gen-net-constants.cs).
+# three after it, netfilter verdicts and infrared sample kinds and protocols from the two after those, the SRv6
+# actions from seg6_local.h, and the socket options and their levels from tcp.h, socket.h, in.h and in6.h).
+# Releases are immutable, so a header that is already there is not fetched again.
+# Of the newest release alone it also downloads lwtunnel.h, rtnetlink.h and netlink.h, whose numbers (with those of
+# seg6_local.h and asm-generic/socket.h) the loader speaks to the kernel with (eng/gen-net-constants.cs).
 #
 #   eng/fetch-uapi.sh                 fetch what is missing
 #   eng/fetch-uapi.sh --newest        of the newest release only: enough for eng/gen-net-constants.cs
@@ -55,9 +57,9 @@ fetch() {
     sleep 0.3
 }
 
-for header in bpf pkt_cls if_ether in in6 netfilter lirc; do
+for header in linux/bpf linux/pkt_cls linux/if_ether linux/in linux/in6 linux/netfilter linux/lirc linux/seg6_local linux/tcp asm-generic/socket; do
     for tag in "${tags[@]}"; do
-        fetch "linux/$header.h" "$tag"
+        fetch "$header.h" "$tag"
     done
 done
 for path in linux/lwtunnel.h linux/seg6_local.h linux/rtnetlink.h linux/netlink.h asm-generic/socket.h; do
