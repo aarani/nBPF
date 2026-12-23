@@ -124,3 +124,12 @@ value net_device_stats.__tx_heartbeat_errors RawTxHeartbeatErrors
 value net_device_stats.__tx_window_errors RawTxWindowErrors
 value net_device_stats.__rx_compressed RawRxCompressed
 value net_device_stats.__tx_compressed RawTxCompressed
+
+# Kernel structures with the name of something in Nbpf.Kernel: the map's class (xsk_map is the map object itself), and the UAPI structures the maps' members take
+# and give, which Nbpf.Kernel declares for programs to use.
+value xsk_map XskMapObject
+value bpf_cgroup_storage_key BpfCgroupStorageKeyLayout
+value bpf_cpumap_val BpfCpumapValLayout
+value bpf_devmap_val BpfDevmapValLayout
+value bpf_perf_event_value BpfPerfEventValueLayout
+value bpf_xdp_sock BpfXdpSockLayout

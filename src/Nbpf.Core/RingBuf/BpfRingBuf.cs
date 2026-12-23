@@ -64,7 +64,8 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
     }
 
     /// <summary>A consumer over a ring buffer map somebody else owns (an object's map).</summary>
-    internal static BpfRingBuf<TEvent> Wrap(BpfMapHandle handle, uint size, bool ownsHandle = false) => new(handle, size, ownsHandle);
+    internal static BpfRingBuf<TEvent> Wrap(BpfMapHandle handle, uint size, bool ownsHandle = false, Action? onReleased = null) =>
+        new(handle, size, ownsHandle) { _onReleased = onReleased };
 
     /// <summary>Pins the map at <paramref name="path"/> on a BPF filesystem (see <see cref="BpfFs"/>), which keeps it and what it holds.</summary>
     public void Pin(string path) => BpfFs.Pin(Handle, path);
@@ -76,6 +77,7 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
     public static BpfRingBuf<TEvent> Open(string path) => ObjectFile.BpfObjectMap.Open(path, BpfMapAccess.ReadWrite, map => map.AsRingBuf<TEvent>(ownsHandle: true));
 
     private readonly bool _ownsHandle;
+    private Action? _onReleased; // tells the map it may be consumed again
 
     private unsafe BpfRingBuf(BpfMapHandle handle, uint size, bool ownsHandle = true)
     {
@@ -471,5 +473,6 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
         if (_ownsHandle)
             Handle.Dispose();
         _released = true;
+        _onReleased?.Invoke();
     }
 }

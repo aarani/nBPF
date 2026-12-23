@@ -7,6 +7,8 @@
     <NoWarn>$(NoWarn);CS0649;CS0169</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <!-- To compile what the skeleton generator writes (the version the generator is built against). -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
@@ -25,6 +27,13 @@
     <Compile Include="../Nbpf.Core.Tests/ProbeThread.cs" Link="ProbeThread.cs" />
     <!-- What each recorded kernel lets each program type call (eng/gen-helper-probes.sh). -->
     <None Include="../../eng/helper-probes/*.txt" LinkBase="HelperProbes" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The loader tests' interfaces, sockets and cgroups, for programs that redirect frames and use what belongs to sockets and cgroups. -->
+    <Compile Include="../Nbpf.Core.Tests/TestVethPair.cs" Link="Linux/TestVethPair.cs" />
+    <Compile Include="../Nbpf.Core.Tests/TestPacketSocket.cs" Link="Linux/TestPacketSocket.cs" />
+    <Compile Include="../Nbpf.Core.Tests/TestXskSocket.cs" Link="Linux/TestXskSocket.cs" />
+    <Compile Include="../Nbpf.Core.Tests/TestCgroup.cs" Link="Linux/TestCgroup.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />

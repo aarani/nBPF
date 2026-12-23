@@ -29,6 +29,7 @@ internal sealed partial class Selector
     private MBlock _cur = null!;
     private SourceLocation? _loc;
     private bool _failed;
+    private bool _arenaReferenced;
 
     internal Selector(IrFunction fn, DiagnosticBag diagnostics)
     {
@@ -125,7 +126,7 @@ internal sealed partial class Selector
         if (!_regs.TryGetValue(value, out var regs))
         {
             // A refined pointer and a MapValue reference are the same register as what they came from.
-            if (value.Op is Op.Refine or Op.MapValueRef)
+            if (value.Op is Op.Refine or Op.MapValueRef or Op.InnerMap)
                 return _regs[value] = RegsOf(value.Operands[0]);
 
             regs = value.Shape == IrShape.Packet ? [_m.NewVirtual(), _m.NewVirtual()] : [_m.NewVirtual()];

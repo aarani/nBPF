@@ -7,14 +7,20 @@ namespace Nbpf.Core;
 /// <summary>What BPF_OBJ_GET_INFO_BY_FD says of a map (the start of <c>struct bpf_map_info</c>).</summary>
 internal readonly record struct BpfMapInfo(BpfMapType Type, uint Id, uint KeySize, uint ValueSize, uint MaxEntries, uint Flags, string Name)
 {
-    private const int Size = 40;
+    private const int Size = 88;
+
+    /// <summary><c>map_extra</c> (5.16); 0 on a kernel that has none to report.</summary>
+    internal ulong MapExtra { get; init; }
 
     internal static BpfMapInfo Read(BpfMapHandle handle)
     {
         Span<byte> info = stackalloc byte[Size];
         BpfSyscall.GetInfo(handle, info);
         return new BpfMapInfo(
-            (BpfMapType)U32(info, 0), U32(info, 4), U32(info, 8), U32(info, 12), U32(info, 16), U32(info, 20), ObjectInfo.Name(info.Slice(24, 16)));
+            (BpfMapType)U32(info, 0), U32(info, 4), U32(info, 8), U32(info, 12), U32(info, 16), U32(info, 20), ObjectInfo.Name(info.Slice(24, 16)))
+        {
+            MapExtra = BinaryPrimitives.ReadUInt64LittleEndian(info[80..]),
+        };
     }
 
     private static uint U32(ReadOnlySpan<byte> info, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(info[offset..]);

@@ -9,6 +9,10 @@ internal static class BtfProbes
 {
     private const uint Int32Encoding = (1u << 24) | 32; // signed, 32 bits
 
+    /// <summary>[1] int: what the storage maps of a feature probe take as their keys and values.</summary>
+    internal static byte[] Int() =>
+        Build([1, Info(BtfKind.Int), 4, Int32Encoding], "\0int\0"u8.ToArray());
+
     internal static byte[] Blob(BpfBtfFeature feature)
     {
         // Strings by offset: "" at 0, "int" at 1, "x" at 5, "a" at 7.

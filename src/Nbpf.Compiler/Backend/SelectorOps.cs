@@ -14,7 +14,7 @@ internal sealed partial class Selector
         {
             case Op.Param or Op.Phi or Op.MapRef:
                 break;
-            case Op.Undef or Op.Refine or Op.MapValueRef:
+            case Op.Undef or Op.Refine or Op.MapValueRef or Op.InnerMap:
                 RegsOf(inst);
                 break;
             case Op.Const:
@@ -135,6 +135,9 @@ internal sealed partial class Selector
                 break;
             case Op.MapDelete:
                 SelectMapCall(inst, helper: 3, withValue: false);
+                break;
+            case Op.ArenaCast:
+                SelectArenaCast(inst);
                 break;
             case Op.AtomicAdd:
                 SelectAtomic(inst);
@@ -374,7 +377,7 @@ internal sealed partial class Selector
         {
             case Op.StackAddr:
                 return (Reg10, _m.SlotOffsets[(IrSlot)pointer.Aux!] + pointer.Imm + extra);
-            case Op.Refine or Op.MapValueRef:
+            case Op.Refine or Op.MapValueRef or Op.InnerMap:
                 return Fold(pointer.Operands[0], extra);
             case Op.Binary when pointer.Shape == IrShape.Ptr && pointer.BinOp is BinOp.Add or BinOp.Sub
                                 && pointer.Operands[1].Op == Op.Const:
@@ -685,7 +688,7 @@ internal sealed partial class Selector
         }
 
         var call = new MInst { Kind = MKind.Call, HelperId = helper };
-        call.Args.Add(ArgSource.Map(map));
+        call.Args.Add(ArgFor(inst.Operands[0])); // the map: a map of the object, or one a map of maps gave
         call.Args.Add(keyIsAddress ? ArgFor(key) : ArgSource.Frame(keyAt));
         if (withValue)
         {
@@ -702,13 +705,27 @@ internal sealed partial class Selector
     private void SelectRingbufReserve(IrInst inst)
     {
         // bpf_ringbuf_reserve(ringbuf, size, flags): the pointer, or null when the buffer is full, comes back in R0.
-        var map = (MapInfo)(inst.Operands[0].Aux ?? inst.Aux)!;
         var call = new MInst { Kind = MKind.Call, HelperId = HelperTable.FindByKernelName("bpf_ringbuf_reserve")!.Id };
-        call.Args.Add(ArgSource.Map(map));
+        call.Args.Add(ArgFor(inst.Operands[0]));
         call.Args.Add(ArgSource.Constant(inst.Imm));
         call.Args.Add(ArgSource.Constant(0));
         Add(call);
         Mov(Reg(inst), 0, false);
+    }
+
+    /// <summary>
+    /// <c>r = addr_space_cast(address, 0, 1)</c>, which makes the verifier see an arena pointer. A program may cast only if it refers to the arena, so the first
+    /// cast of a function also loads the map's address.
+    /// </summary>
+    private void SelectArenaCast(IrInst inst)
+    {
+        if (!_arenaReferenced)
+        {
+            Add(new MInst { Kind = MKind.Insn, Opcode = Isa.LdImm64, Dst = _m.NewVirtual(), RelocKind = RelocKind.MapFd, RelocTarget = inst.Operands[0].Aux });
+            _arenaReferenced = true;
+        }
+
+        Emit(Isa.Alu64(Isa.MOV, Isa.X), Reg(inst), Reg(inst.Operands[1]), Isa.AddrSpaceCast, imm: Isa.ArenaToKernel);
     }
 
     private void SelectHelperCall(IrInst inst)

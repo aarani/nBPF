@@ -29,6 +29,7 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o            __kconfig, __ksym and kfunc externs
 #   tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o     subprograms and globals, for the BTF tests
 #   tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o   globals in sections of their own, and string literals
+#   tests/Nbpf.Elf.Tests/Fixtures/maps*.bpf.o, arena.bpf.o   the map types, by the kernel each object needs
 #   tests/Nbpf.Elf.Tests/Fixtures/core-sample.bpf.o   object carrying CO-RE relocations
 #   tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf     .BTF of the CO-RE sample
 #   tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf.ext .BTF.ext of the CO-RE sample
@@ -176,7 +177,17 @@ compile "$kernels_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o"
            --dump-section .BTF.ext="$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf.ext" \
            "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o"
 
+# The map type fixtures, one object for each kernel an object needs: maps (5.4), maps-progs (5.9), maps-storage (5.10), maps-task-storage (5.11),
+# maps-bloom (5.16), maps-new (6.1), arena and arena-big (6.9).
+for name in maps maps-progs maps-storage maps-task-storage maps-bloom; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2
+done
+for name in maps-new arena arena-big; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v3
+done
+
 for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
+         "$root"/tests/Nbpf.Elf.Tests/Fixtures/{maps,maps-progs,maps-storage,maps-task-storage,maps-bloom,maps-new,arena,arena-big}.bpf.o \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/elf-sample.btf" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/elf-sample.btf.ext" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/sample.bpf.o" \

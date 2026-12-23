@@ -13,6 +13,12 @@ namespace Nbpf.Compiler.Tests;
 /// </summary>
 public class KernelObjectBtfTests
 {
+    /// <summary>The fixtures that use what a kernel newer than the compiled programs' floor brought: a map type, for one.</summary>
+    private static readonly Dictionary<string, Version> Since = new()
+    {
+        ["BloomMaps"] = new(5, 16), ["ArenaMaps"] = new(6, 9), ["PinnedArena"] = new(6, 9),
+    };
+
     public static TheoryData<string> Fixtures()
     {
         var names = new TheoryData<string>();
@@ -23,7 +29,8 @@ public class KernelObjectBtfTests
                 && !(type.Name.StartsWith("Latest", StringComparison.Ordinal) && Environment.OSVersion.Version < new Version(6, 16))
                 // xdp.frags and bpf_xdp_get_buff_len (KernelXdpFragsTests), and attach cookies, which USDT programs and MultiProbes read.
                 && !(type.Name.StartsWith("XdpFrags", StringComparison.Ordinal) && Environment.OSVersion.Version < new Version(5, 18))
-                && !((type.Name is "MultiProbes" or "UsdtProbes") && Environment.OSVersion.Version < new Version(5, 15)))
+                && !((type.Name is "MultiProbes" or "UsdtProbes") && Environment.OSVersion.Version < new Version(5, 15))
+                && !(Since.TryGetValue(type.Name, out var since) && Environment.OSVersion.Version < since))
                 names.Add(type.Name);
         return names;
     }

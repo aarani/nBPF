@@ -28,7 +28,7 @@ public sealed partial class BpfObjectMap : IDisposable
         try
         {
             var info = BpfMapInfo.Read(handle);
-            var spec = new BpfMapSpec(info.Name, info.Type, info.KeySize, info.ValueSize, info.MaxEntries, (BpfMapCreateFlags)info.Flags, InitialValue: null, Freeze: false);
+            var spec = new BpfMapSpec(info.Name, info.Type, info.KeySize, info.ValueSize, info.MaxEntries, (BpfMapCreateFlags)info.Flags, InitialValue: null, Freeze: false) { MapExtra = info.MapExtra };
             return new BpfObjectMap(spec, handle) { _ownsHandle = true, PinnedPath = Path.GetFullPath(path) };
         }
         catch
@@ -57,10 +57,13 @@ public sealed partial class BpfObjectMap : IDisposable
         }
     }
 
-    /// <summary>Closes the map's fd, for a map opened with <see cref="Open"/>; a map of a <see cref="BpfObject"/> is the object's to close, and this does nothing.</summary>
+    /// <summary>
+    /// Closes a map the caller has to close: one opened with <see cref="Open"/>, or made with <see cref="Maps.BpfMapOfMaps{TKey}.CreateInner"/> (which the kernel
+    /// keeps for as long as a map of maps holds it). A map of a <see cref="BpfObject"/> is the object's to close, and this does nothing.
+    /// </summary>
     public void Dispose()
     {
         if (_ownsHandle)
-            Handle.Dispose();
+            Release();
     }
 }

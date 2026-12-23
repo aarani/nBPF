@@ -23,7 +23,7 @@ public partial class DiagnosticsTests
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse");
 
     /// <summary>The kernel an object is compiled for, where it is not the default (5.15): the helper rules depend on it.</summary>
     private static CompilerOptions OptionsFor(string name) =>
@@ -276,6 +276,36 @@ public partial class DiagnosticsTests
         var error = Assert.Single(diagnostics);
         Assert.Equal(DiagnosticCodes.UnsupportedGlobal, error.Code);
         Assert.Contains("is [PinByName], which pins a map", error.Message);
+    }
+
+    [Fact]
+    public void Each_map_the_kernel_would_refuse_is_reported_with_the_reason()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, "BadMapDeclarations");
+
+        Assert.Empty(model.Maps);
+        string[] reasons =
+        [
+            "unsized' needs [MaxEntries(n)]",
+            "narrowDevices' has values of type",
+            "sizedStorage' is a storage map",
+            "noFrames' keeps 0 frames",
+            "manyHashes' uses 20 hash functions",
+            "ofPrograms' holds maps of type",
+            "unsizedInner' needs [InnerMaxEntries(n)]",
+            "unaligned' is mapped at 0x64",
+            "has [ArenaGlobal] fields",
+            "empty' has a size of 0",
+            "unevenRing' holds 5000 bytes",
+            "smallRing' holds 2048 bytes",
+            "deepFrames' keeps 655361 frames",
+            "vast' has 1048577 pages",
+        ];
+        Assert.Equal(reasons.Length, diagnostics.Count());
+        Assert.All(reasons, reason => Assert.Single(diagnostics, d => d.Message.Contains(reason, StringComparison.Ordinal)));
     }
 
     [Fact]

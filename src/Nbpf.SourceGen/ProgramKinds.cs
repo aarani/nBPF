@@ -11,6 +11,8 @@ internal static class ProgramKinds
     {
         bool Is(string name) => section == name || section.StartsWith(name + "/", StringComparison.Ordinal);
 
+        // A program of a device or CPU map is not attached: it is named where the map's entry is set.
+        if (section is "xdp/devmap" or "xdp/cpumap" or "xdp.frags/devmap" or "xdp.frags/cpumap") return null;
         if (Is("xdp") || Is("xdp.frags")) return "XdpProgram";
         if (Is("tc") || Is("tcx") || section == "classifier") return "TcProgram";
         if (Is("tracepoint") || Is("tp")) return "TracepointProgram";

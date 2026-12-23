@@ -40,7 +40,13 @@ internal static class SkeletonWriter
                 continue;
             }
 
-            members.AppendLine($"        /// <summary>The program <c>{program.Name}</c> (section <c>{program.Section}</c>), which has no typed kind here: attach it with the <c>Attach…</c> method of <c>BpfProgram</c> for its type.</summary>");
+            var use = program.Section switch
+            {
+                "xdp/devmap" => "which is not attached: it goes in a device map's entry, with <c>Set</c>",
+                "xdp/cpumap" => "which is not attached: it goes in a CPU map's entry, with <c>Set</c>",
+                _ => "which has no typed kind here: attach it with the <c>Attach…</c> method of <c>BpfProgram</c> for its type",
+            };
+            members.AppendLine($"        /// <summary>The program <c>{program.Name}</c> (section <c>{program.Section}</c>), {use}.</summary>");
             members.AppendLine($"        public global::Nbpf.Core.BpfProgram {name} => Loaded.Programs[\"{program.Name}\"];");
             members.AppendLine();
         }
@@ -57,8 +63,8 @@ internal static class SkeletonWriter
             members.AppendLine($"        public {type} {name} {{ get; }}");
             members.AppendLine();
             assignments.AppendLine($"            {name} = {create.Replace("MAP", $"loaded.Maps[\"{map.Name}\"]")};");
-            if (type.StartsWith("global::Nbpf.Core.BpfRingBuf<", StringComparison.Ordinal))
-                disposables.Add(name); // a consumer holds the buffer's pages mapped: it goes before the object does
+            if (type.StartsWith("global::Nbpf.Core.BpfRingBuf<", StringComparison.Ordinal) || map.Type == ObjectDescription.MapUserRingBuf)
+                disposables.Add(name); // a consumer or producer holds the buffer's pages mapped: it goes before the object does
         }
 
         // Read-only globals: what the host can set before the program is verified, with the value the program was compiled with.
@@ -200,28 +206,70 @@ internal static class SkeletonWriter
     private static (string Type, string Create) MapMember(MapDescription map, TypeMap types)
     {
         const string Untyped = "global::Nbpf.Core.ObjectFile.BpfObjectMap";
-        var key = types.Describe(map.Key);
-        var value = types.Describe(map.Value);
+        const string Maps = "global::Nbpf.Core.Maps.";
+
+        // Asked for only by the maps that have a member typed by them: describing a struct writes it into the class.
+        string? Key() => types.Describe(map.Key);
+        string? Value() => types.Describe(map.Value);
 
         switch (map.Type)
         {
             case ObjectDescription.MapHash or ObjectDescription.MapArray or ObjectDescription.MapLruHash or ObjectDescription.MapLpmTrie:
-                return key is not null && value is not null
-                    ? ($"global::Nbpf.Core.Maps.BpfMap<{key}, {value}>", $"MAP.AsTyped<{key}, {value}>()")
+            {
+                return Key() is { } key && Value() is { } value
+                    ? ($"{Maps}BpfMap<{key}, {value}>", $"MAP.AsTyped<{key}, {value}>()")
                     : (Untyped, "MAP");
+            }
             case ObjectDescription.MapPerCpuHash or ObjectDescription.MapPerCpuArray or ObjectDescription.MapLruPerCpuHash:
-                return key is not null && value is not null
-                    ? ($"global::Nbpf.Core.Maps.BpfPerCpuMap<{key}, {value}>", $"MAP.AsPerCpu<{key}, {value}>()")
+            {
+                return Key() is { } key && Value() is { } value
+                    ? ($"{Maps}BpfPerCpuMap<{key}, {value}>", $"MAP.AsPerCpu<{key}, {value}>()")
                     : (Untyped, "MAP");
+            }
             case ObjectDescription.MapQueue or ObjectDescription.MapStack:
-                return value is not null
-                    ? ($"global::Nbpf.Core.Maps.BpfSequenceMap<{value}>", $"MAP.AsSequence<{value}>()")
-                    : (Untyped, "MAP");
+            {
+                return Value() is { } value ? ($"{Maps}BpfSequenceMap<{value}>", $"MAP.AsSequence<{value}>()") : (Untyped, "MAP");
+            }
             case ObjectDescription.MapRingBuf when types.Describe(map.Event) is { } carried:
                 // A ring buffer of one kind of event, as its program declared it: the host's consumer of that type.
                 return ($"global::Nbpf.Core.BpfRingBuf<{carried}>", $"MAP.AsRingBuf<{carried}>()");
+            case ObjectDescription.MapUserRingBuf:
+                return ("global::Nbpf.Core.BpfUserRingBuf", "MAP.AsUserRingBuf()");
+            case ObjectDescription.MapStackTrace:
+                return ($"{Maps}BpfStackTraceMap", "MAP.AsStackTrace()");
+            case ObjectDescription.MapCgroupArray:
+                return ($"{Maps}BpfCgroupArray", "MAP.AsCgroupArray()");
+            case ObjectDescription.MapDevMap or ObjectDescription.MapDevMapHash:
+                return ($"{Maps}BpfDevMap", "MAP.AsDevMap()");
+            case ObjectDescription.MapCpuMap:
+                return ($"{Maps}BpfCpuMap", "MAP.AsCpuMap()");
+            case ObjectDescription.MapXskMap:
+                return ($"{Maps}BpfXskMap", "MAP.AsXskMap()");
+            case ObjectDescription.MapSockMap or ObjectDescription.MapReusePortSockArray:
+                return ($"{Maps}BpfSockMap<uint>", "MAP.AsSockMap<uint>()");
+            case ObjectDescription.MapSockHash:
+            {
+                return Key() is { } key ? ($"{Maps}BpfSockMap<{key}>", $"MAP.AsSockMap<{key}>()") : (Untyped, "MAP");
+            }
+            case ObjectDescription.MapSkStorage or ObjectDescription.MapInodeStorage or ObjectDescription.MapTaskStorage or ObjectDescription.MapCgrpStorage:
+            {
+                return Value() is { } value ? ($"{Maps}BpfStorageMap<{value}>", $"MAP.AsStorage<{value}>()") : (Untyped, "MAP");
+            }
+            case ObjectDescription.MapArrayOfMaps:
+                return ($"{Maps}BpfMapOfMaps<uint>", "MAP.AsMapOfMaps<uint>()"); // an array's key is its index
+            case ObjectDescription.MapHashOfMaps:
+            {
+                return Key() is { } key ? ($"{Maps}BpfMapOfMaps<{key}>", $"MAP.AsMapOfMaps<{key}>()") : (Untyped, "MAP");
+            }
+            case ObjectDescription.MapBloomFilter:
+            {
+                return Value() is { } value ? ($"{Maps}BpfBloomFilter<{value}>", $"MAP.AsBloomFilter<{value}>()") : (Untyped, "MAP");
+            }
+            case ObjectDescription.MapArena:
+                return ($"{Maps}BpfArena", "MAP.AsArena()");
             default:
-                // A ring buffer that does not say what it carries, and a program array and the rest have no typed view: the map itself.
+                // A ring buffer that does not say what it carries, a perf event array (which holds counters or carries events), a program array and the rest
+                // have no one typed view: the map itself.
                 return (Untyped, "MAP");
         }
     }
@@ -230,6 +278,13 @@ internal static class SkeletonWriter
     {
         ObjectDescription.MapRingBuf when map.Event is not null => $" (a ring buffer of {map.MaxEntries} bytes, of the one kind of event it carries)",
         ObjectDescription.MapRingBuf => $" (a ring buffer of {map.MaxEntries} bytes: read it with <c>AsRingBuf&lt;TEvent&gt;()</c>)",
+        ObjectDescription.MapUserRingBuf => $" (a user ring buffer of {map.MaxEntries} bytes, which the programs drain)",
+        ObjectDescription.MapPerfEventArray => " (a perf event array: consume its events with <c>AsPerfBuffer&lt;TEvent&gt;()</c>, or give it counters with <c>AsPerfEventArray()</c>)",
+        ObjectDescription.MapSkStorage => " (a value for each socket that has one)",
+        ObjectDescription.MapInodeStorage => " (a value for each inode that has one)",
+        ObjectDescription.MapTaskStorage => " (a value for each task that has one)",
+        ObjectDescription.MapCgrpStorage or ObjectDescription.MapCgroupStorage or ObjectDescription.MapPerCpuCgroupStorage => " (a value for each cgroup that has one)",
+        ObjectDescription.MapArena => $" (an arena of {map.MaxEntries} pages)",
         _ => $" ({map.MaxEntries} entries)",
     };
 

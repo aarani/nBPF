@@ -140,7 +140,6 @@ internal static class BpfMapTypes
 {
     internal static bool IsSequence(BpfMapType type) => type is BpfMapType.Queue or BpfMapType.Stack;
 
-    // 21 is BPF_MAP_TYPE_PERCPU_CGROUP_STORAGE, which BpfMapType does not name but a cast can pass.
     internal static bool IsPerCpu(BpfMapType type) =>
-        type is BpfMapType.PerCpuHash or BpfMapType.PerCpuArray or BpfMapType.LruPerCpuHash or (BpfMapType)21;
+        type is BpfMapType.PerCpuHash or BpfMapType.PerCpuArray or BpfMapType.LruPerCpuHash or BpfMapType.PerCpuCgroupStorage;
 }

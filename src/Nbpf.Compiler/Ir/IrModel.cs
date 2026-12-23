@@ -42,6 +42,9 @@ public enum PtrKind
     /// <summary>The result of a lookup: may be null until checked.</summary>
     MapValueOrNull,
 
+    /// <summary>A pointer into an arena: loads and stores through it, and arithmetic on it, need no check.</summary>
+    Arena,
+
     /// <summary>Paths disagree, or the source is not understood.</summary>
     Mixed,
 }
@@ -107,6 +110,15 @@ public enum Op
 
     /// <summary>The address <c>MapValue.Value</c> refers to; legal only on a non-null pointer.</summary>
     MapValueRef,
+
+    /// <summary>The map a lookup in a map of maps found (<c>InnerMap.Map</c>): the operand's pointer, with the inner maps' template in <c>Aux</c>; legal only on a non-null pointer.</summary>
+    InnerMap,
+
+    /// <summary>
+    /// An address in an arena as a pointer a program can use (<c>addr_space_cast</c> from the arena's address space): operands the arena (a <see cref="MapRef"/>)
+    /// and the address.
+    /// </summary>
+    ArenaCast,
 
     /// <summary>
     /// The address of a field of a kernel structure: the operand plus <see cref="IrInst.Imm"/>, which a CO-RE

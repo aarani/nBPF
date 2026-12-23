@@ -45,10 +45,10 @@ internal static unsafe partial class BpfSyscall
 
     internal static BpfMapHandle CreateMap(
         BpfMapType type, uint keySize, uint valueSize, uint maxEntries,
-        uint flags = 0, string? name = null, MapBtf btf = default)
+        uint flags = 0, string? name = null, MapBtf btf = default, uint innerMapFd = 0, ulong mapExtra = 0)
     {
         MemlockLimit.EnsureRaised();
-        int result = TryCreateMap(type, keySize, valueSize, maxEntries, flags, name, btf);
+        int result = TryCreateMap(type, keySize, valueSize, maxEntries, flags, name, btf, innerMapFd, mapExtra);
         if (result < 0)
         {
             int errno = -result;
@@ -70,7 +70,8 @@ internal static unsafe partial class BpfSyscall
     /// without them: ring buffers, queues, stacks and others take none, and which do
     /// varies by kernel (libbpf does the same).</summary>
     internal static int TryCreateMap(
-        BpfMapType type, uint keySize, uint valueSize, uint maxEntries, uint flags, string? name, MapBtf btf = default)
+        BpfMapType type, uint keySize, uint valueSize, uint maxEntries, uint flags, string? name, MapBtf btf = default,
+        uint innerMapFd = 0, ulong mapExtra = 0)
     {
         var attr = new MapCreateAttr
         {
@@ -79,6 +80,8 @@ internal static unsafe partial class BpfSyscall
             ValueSize = valueSize,
             MaxEntries = maxEntries,
             MapFlags = flags,
+            InnerMapFd = innerMapFd,
+            MapExtra = mapExtra,
         };
         CopyName(name, attr.MapName);
         if (btf.HasTypes)
@@ -87,12 +90,17 @@ internal static unsafe partial class BpfSyscall
             attr.BtfKeyTypeId = btf.KeyTypeId;
             attr.BtfValueTypeId = btf.ValueTypeId;
             int typed = Invoke(BpfCmd.MapCreate, ref attr);
-            if (typed >= 0)
+            // A storage map takes nothing without its types: the first answer is the one that says why.
+            if (typed >= 0 || RequiresBtf(type))
                 return typed;
             attr.BtfFd = attr.BtfKeyTypeId = attr.BtfValueTypeId = 0;
         }
         return Invoke(BpfCmd.MapCreate, ref attr);
     }
+
+    /// <summary>The map types the kernel only creates with the BTF types of their keys and values.</summary>
+    internal static bool RequiresBtf(BpfMapType type) =>
+        type is BpfMapType.SkStorage or BpfMapType.InodeStorage or BpfMapType.TaskStorage or BpfMapType.CgrpStorage;
 
     /// <summary>BPF_BTF_LOAD: the kernel's copy of an object's types, which maps and programs name theirs in.</summary>
     /// <exception cref="BpfException">The kernel refused it; the message ends with what its log said.</exception>

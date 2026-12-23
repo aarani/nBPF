@@ -626,7 +626,9 @@ caller's thread while there are any and uses such a thread only to wait. Add an 
 set for prompt cancellation. `Dispose` never blocks: whoever is inside the ring releases it on leaving.
 
 Ship a **perf-buffer implementation** too (per-CPU mmap'd rings) for pre-5.8 kernels,
-behind the same interface.
+behind the same interface. **Built** as `BpfPerfBuffer<TEvent>` (`Poll`, `Consume`, `ReadAllAsync`, and a count of
+what was lost); its records say which CPU wrote them and may be longer than `TEvent`, so its handler has those two
+extra arguments.
 
 ### 5.3 Maps
 
@@ -657,6 +659,10 @@ public sealed class PerCpuMap<TKey, TValue> // returns ReadOnlySpan<TValue>
     public TAcc Aggregate<TAcc>(in TKey key, TAcc seed, Func<TAcc, TValue, TAcc> f);
 }
 ```
+
+**The other map types** each have their own view (`BpfObjectMap.As…`), with the operations the kernel gives that
+type from user space and nothing else: a device map takes an interface and a program, a storage map a descriptor of
+what the value belongs to, a map of maps another map. **Built.**
 
 **Batch ops matter more than they look.** Iterating a 100k-entry map one `GET_NEXT_KEY`
 at a time is two syscalls per entry.
@@ -1065,11 +1071,12 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
     nothing before that unless the sysctl is 0.
 
   Reuse of a pinned map follows libbpf (type, key size, value size, max entries,
-  flags), and so does a loader that finds another's pin where it was about to
-  make its own: it takes the other's map. A mismatch is an error and leaves the
-  pin: replacing a map other processes hold is the operator's decision. Program
-  pins are not reused, as in libbpf, so a loader that starts again removes them
-  first. Only links are pinned as
+  flags, `map_extra`), and so does a loader that finds another's pin where it
+  was about to make its own: it takes the other's map. A mismatch is an error and
+  leaves the pin: replacing a map other processes hold is the operator's
+  decision. A reused map of maps keeps what it holds; a reused program array is
+  filled with the new load's programs. Program pins are not reused, as in libbpf,
+  so a loader that starts again removes them first. Only links are pinned as
   attachments. The netlink and `BPF_PROG_ATTACH` mechanisms already outlive their
   process, and have no kernel object to pin.
 - **NativeAOT-clean throughout:** no reflection, no dynamic codegen, trim-safe.
@@ -1080,7 +1087,7 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
 
 | Package | Contents | TFM |
 |---|---|---|
-| `Nbpf.Core` | syscalls, maps, links, ringbuf, relocation engine. Zero native deps. **Built.** | net10.0+ |
+| `Nbpf.Core` | syscalls, maps, links, ring and perf buffers, relocation engine. Zero native deps. **Built.** | net10.0+ |
 | `Nbpf.Btf` | BTF parser, shared with generator. **Built.** | netstandard2.0 |
 | `Nbpf.Elf` | ELF64 reader, shared with generator. **Built.** | netstandard2.0 |
 | `Nbpf.Build` | MSBuild targets, clang orchestration, `vmlinux.h`. Not built: the targets that exist ship inside `Nbpf.Compiler` (compile on build) and `Nbpf.Core` (embed the objects in the host). | — |

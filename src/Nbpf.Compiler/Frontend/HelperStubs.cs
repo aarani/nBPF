@@ -208,12 +208,16 @@ internal sealed partial class FunctionBuilder
     /// <summary>The size of what a <c>ref</c> or <c>in</c> parameter refers to, its type being one of the method's generic parameters.</summary>
     private int SizeOfReferent(MethodRef method, int parameter)
     {
-        var type = method.Signature.Parameters[parameter];
+        // The registers number an instance method's arguments with "this" as 0.
+        var type = method.Signature.Parameters[parameter - (method.Signature.HasThis ? 1 : 0)];
         while (type is ModifiedSig modified)
             type = modified.Unmodified;
-        return type is ByRefSig { Element: GenericParamSig { IsMethod: true } generic }
-            ? SizeOfGeneric(method, generic.Index)
-            : throw Unsupported(DiagnosticCodes.UnsupportedType, $"the size of parameter {parameter} of '{method.Name}' cannot be told.");
+        return type switch
+        {
+            ByRefSig { Element: GenericParamSig { IsMethod: true } generic } => SizeOfGeneric(method, generic.Index),
+            ByRefSig { Element: var element } when TypeLayouts.Of(element, out _) is { } layout => layout.Size,
+            _ => throw Unsupported(DiagnosticCodes.UnsupportedType, $"the size of parameter {parameter} of '{method.Name}' cannot be told."),
+        };
     }
 }
 

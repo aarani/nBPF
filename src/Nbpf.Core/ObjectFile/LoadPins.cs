@@ -141,7 +141,7 @@ internal sealed class LoadPins
         }
     }
 
-    /// <summary>libbpf's compatibility check: type, key size, value size, max entries and flags.</summary>
+    /// <summary>libbpf's compatibility check: type, key size, value size, max entries, flags and <c>map_extra</c>.</summary>
     internal static List<string> Differences(in BpfMapSpec spec, in BpfMapInfo pinned)
     {
         var differences = new List<string>();
@@ -153,12 +153,16 @@ internal sealed class LoadPins
 
         // A writable global-data section is mapped into the host where the kernel can, a flag the object itself does not ask for.
         var ignored = GlobalDataSections.Classify(spec.Name) is GlobalDataKind.Data or GlobalDataKind.Bss ? (uint)BpfMapCreateFlags.Mmapable : 0u;
+        // The kernel makes a device map read-only to programs whether it was asked to or not (libbpf allows for that too).
+        var added = spec.Type is BpfMapType.DevMap or BpfMapType.DevMapHash ? (uint)BpfMapCreateFlags.RdonlyProg : 0u;
+        if (pinned.MapExtra != spec.MapExtra)
+            differences.Add($"map_extra {pinned.MapExtra} pinned, {spec.MapExtra} in the object");
         if (pinned.Type != spec.Type)
             differences.Add($"type {pinned.Type} pinned, {spec.Type} in the object");
         Compare("key size", pinned.KeySize, spec.KeySize);
         Compare("value size", pinned.ValueSize, spec.ValueSize);
         Compare("max entries", pinned.MaxEntries, spec.MaxEntries);
-        Compare("flags", pinned.Flags & ~ignored, (uint)spec.Flags & ~ignored);
+        Compare("flags", pinned.Flags & ~ignored, ((uint)spec.Flags | added) & ~ignored);
         return differences;
     }
 }

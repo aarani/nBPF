@@ -23,6 +23,7 @@ public sealed class KernelFeatures : IKernelFeatures
     private readonly ConcurrentDictionary<(BpfProgType, int), bool> _helpers = new();
 
     private readonly ConcurrentDictionary<BpfBtfFeature, bool> _btf = new();
+    private readonly ConcurrentDictionary<(BpfMapType, int), bool> _valueSizes = new();
 
     private KernelFeatures() { }
 
@@ -111,20 +112,75 @@ public sealed class KernelFeatures : IKernelFeatures
     /// work. Tracing programs need a real attach target to load at all.</summary>
     internal static bool CanProbeHelpers(BpfProgType type) => type != BpfProgType.Tracing;
 
+    /// <summary>
+    /// Whether a device map, a CPU map or a socket map takes values of <paramref name="valueSize"/> bytes. 4 is what they all started with; 8 lets a device
+    /// map (5.8) or a CPU map (5.9) hold a program to run on what is redirected through it, and a socket map (5.8) answer a lookup with a socket's cookie.
+    /// </summary>
+    public bool HasMapValueSize(BpfMapType type, int valueSize)
+    {
+        if (type is not (BpfMapType.DevMap or BpfMapType.DevMapHash or BpfMapType.CpuMap or BpfMapType.SockMap or BpfMapType.SockHash))
+            throw new ArgumentException($"{KernelFeatureCatalog.Describe(type)} is not one of the maps whose value size says what they can do.", nameof(type));
+        return _valueSizes.GetOrAdd((type, valueSize), static key =>
+        {
+            RequireLinux();
+            MemlockLimit.EnsureRaised();
+            return Succeeded(BpfSyscall.TryCreateMap(key.Item1, 4, (uint)key.Item2, 1, 0, name: null), $"probing {KernelFeatureCatalog.Describe(key.Item1)}");
+        });
+    }
+
     private static bool ProbeMapType(BpfMapType type)
     {
         RequireLinux();
+        MemlockLimit.EnsureRaised();
+        var page = (uint)Environment.SystemPageSize;
         // Smallest valid shape per type; a wrong shape would read as "unsupported".
         var (key, value, entries, flags) = type switch
         {
-            BpfMapType.RingBuf => (0u, 0u, (uint)Environment.SystemPageSize, 0u),
+            BpfMapType.RingBuf or BpfMapType.UserRingBuf => (0u, 0u, page, 0u),
             BpfMapType.LpmTrie => (8u, 4u, 1u, 1u),   // u32 prefixlen + data; BPF_F_NO_PREALLOC required
             BpfMapType.StackTrace => (4u, 8u, 1u, 0u), // values are u64 instruction pointers
-            BpfMapType.Queue or BpfMapType.Stack => (0u, 4u, 1u, 0u), // values and no keys
+            // struct bpf_cgroup_storage_key (a kernel before 5.9 takes no other key), and no size of its own.
+            BpfMapType.CgroupStorage or BpfMapType.PerCpuCgroupStorage => (16u, 4u, 0u, 0u),
+            BpfMapType.SkStorage or BpfMapType.InodeStorage or BpfMapType.TaskStorage or BpfMapType.CgrpStorage => (4u, 4u, 0u, (uint)BpfMapCreateFlags.NoPrealloc),
+            BpfMapType.BloomFilter or BpfMapType.Queue or BpfMapType.Stack => (0u, 4u, 1u, 0u),
+            BpfMapType.Arena => (0u, 0u, 1u, (uint)BpfMapCreateFlags.Mmapable),
             _ => (4u, 4u, 1u, 0u),
         };
-        return Succeeded(BpfSyscall.TryCreateMap(type, key, value, entries, flags, name: null),
-                         $"probing {KernelFeatureCatalog.Describe(type)}");
+        var operation = $"probing {KernelFeatureCatalog.Describe(type)}";
+
+        // A map of maps needs a map to take the shape of its values from.
+        if (type is BpfMapType.ArrayOfMaps or BpfMapType.HashOfMaps)
+        {
+            int template = BpfSyscall.TryCreateMap(BpfMapType.Array, 4, 4, 1, 0, name: null);
+            if (template < 0)
+                return Succeeded(template, operation);
+            try
+            {
+                return Succeeded(BpfSyscall.TryCreateMap(type, 4, 4, 1, 0, name: null, innerMapFd: (uint)template), operation);
+            }
+            finally
+            {
+                BpfFdHandle.CloseFd(template);
+            }
+        }
+
+        // A storage map needs the BTF type of its keys and values: an int does for both.
+        if (BpfSyscall.RequiresBtf(type))
+        {
+            int btf = BpfSyscall.TryLoadBtf(BtfProbes.Int(), out _, withLog: false);
+            if (btf < 0)
+                return Succeeded(btf, operation);
+            try
+            {
+                return Succeeded(BpfSyscall.TryCreateMap(type, key, value, entries, flags, name: null, new MapBtf(btf, 1, 1)), operation);
+            }
+            finally
+            {
+                BpfFdHandle.CloseFd(btf);
+            }
+        }
+
+        return Succeeded(BpfSyscall.TryCreateMap(type, key, value, entries, flags, name: null), operation);
     }
 
     private static bool ProbeProgramType(BpfProgType type)

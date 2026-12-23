@@ -71,6 +71,22 @@
           Link="Fixtures/cgroup-unix.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/usdt-target.so"
           Link="Fixtures/usdt-target.so" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps.bpf.o"
+          Link="Fixtures/maps.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps-progs.bpf.o"
+          Link="Fixtures/maps-progs.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps-storage.bpf.o"
+          Link="Fixtures/maps-storage.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps-new.bpf.o"
+          Link="Fixtures/maps-new.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps-task-storage.bpf.o"
+          Link="Fixtures/maps-task-storage.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/maps-bloom.bpf.o"
+          Link="Fixtures/maps-bloom.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/arena.bpf.o"
+          Link="Fixtures/arena.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/arena-big.bpf.o"
+          Link="Fixtures/arena-big.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <!-- What the build would embed for a program class named EmbeddedProgram (EmbeddedObjectsTests): Nbpf/<assembly>/<Type>.bpf.o. -->
     <EmbeddedResource Include="../Nbpf.Elf.Tests/Fixtures/xdp-drop.bpf.o" Type="Non-Resx" WithCulture="false"
                       LogicalName="Nbpf/Nbpf.Core.Tests/EmbeddedProgram.bpf.o" />
