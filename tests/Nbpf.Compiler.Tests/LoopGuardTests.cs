@@ -44,6 +44,18 @@ public class LoopGuardTests
     }
 
     [Theory]
+    [InlineData("LoopDoWhile", new[] { "Ult 16", "Ult 10", "Sgt 0" })]        // the counter's start is in its range
+    [InlineData("LoopSignedLower", new[] { "Sgt 0", "Sgt 0", "Sge 0" })]     // `n > m` says nothing of n when m is negative
+    public void The_constant_is_no_tighter_than_any_limit_the_program_can_reach(string type, string[] guards)
+    {
+        var found = Compile(type).Instructions
+            .Where(i => i.Op == Op.Compare && i.Operands[0].Op == Op.Phi && i.Operands[1].Op == Op.Const)
+            .Select(i => $"{(CmpOp)i.Sub} {i.Operands[1].Imm}");
+
+        Assert.Equal(guards.Order(), found.Order());
+    }
+
+    [Theory]
     [InlineData("LoopCounted")]     // the limit is a constant already
     [InlineData("LoopDownCount")]   // `i > 0`
     [InlineData("LoopStrided")]
@@ -71,7 +83,7 @@ public class LoopGuardTests
     private static readonly Lazy<Dictionary<string, BpfCode>> Programs_ = new(() =>
     {
         var result = new Dictionary<string, BpfCode>();
-        foreach (var type in new[] { "LoopClamped", "LoopChecked" })
+        foreach (var type in new[] { "LoopClamped", "LoopChecked", "LoopDoWhile", "LoopSignedLower" })
         {
             var diagnostics = new DiagnosticBag();
             var model = Assert.Single(ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics, t => t.FullName.EndsWith("." + type, StringComparison.Ordinal)));
@@ -86,6 +98,8 @@ public class LoopGuardTests
     [Theory]
     [InlineData("LoopClamped")]
     [InlineData("LoopChecked")]
+    [InlineData("LoopDoWhile")]
+    [InlineData("LoopSignedLower")]
     public void The_exit_never_changes_what_the_program_does_for_any_first_byte(string type)
     {
         var shape = type["Loop".Length..];

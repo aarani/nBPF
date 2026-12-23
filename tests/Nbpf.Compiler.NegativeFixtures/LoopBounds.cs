@@ -97,6 +97,40 @@ public static partial class LoopBounds
     }
 
     [Xdp]
+    public static XdpAction DoWhileThatWrapsFirst(XdpContext ctx)
+    {
+        ulong sum = 0;
+        byte i = 255;
+        // The first step wraps to 0, so the counter is not where the arithmetic of the bound puts it.
+        do sum += i; // error NBPF6001
+        while (++i < 8);
+        sink = sum;
+        return XdpAction.Pass;
+    }
+
+    [Xdp]
+    public static XdpAction BelowANegativeAsUnsigned(XdpContext ctx)
+    {
+        ulong n = First(ctx) & 15UL;
+        ulong sum = 0;
+        if (n < 0xFFFF_FFF0_0000_0000UL)
+            for (ulong i = 0; i < n; i++) sum += i;
+        sink = sum;
+        return XdpAction.Pass;
+    }
+
+    [Xdp]
+    public static XdpAction AboveAsUnsignedButMaybeNegative(XdpContext ctx)
+    {
+        var v = First(ctx) > 100 ? -10_000_000_000L : 5L;
+        ulong sum = 0;
+        if ((ulong)v > 2)
+            for (long j = 10; j > v; j--) sum += (ulong)j; // error NBPF6001
+        sink = sum;
+        return XdpAction.Pass;
+    }
+
+    [Xdp]
     public static XdpAction TwoCounters(XdpContext ctx)
     {
         ulong sum = 0;

@@ -243,6 +243,7 @@ internal sealed class FunctionLoops
             best = t;
             // A limit that is a constant needs no help. One that is a range in a register is what some kernels cannot decide a
             // branch against, so the loop gets an exit on the end of that range, which they can.
+            // That exit must never be taken by a state the program can reach: `limit` must hold every value the limit can have.
             plan = limit.Lo == limit.Hi || keepGoing is CmpOp.Eq or CmpOp.Ne
                 ? null
                 : new GuardPlan(block, branch, staysOnTrue, counter, keepGoing, keepGoing is CmpOp.Ugt or CmpOp.Sgt or CmpOp.Uge or CmpOp.Sge ? limit.Lo : limit.Hi);
@@ -370,6 +371,10 @@ internal sealed class FunctionLoops
         var signedMax = wide ? long.MaxValue / 2 : int.MaxValue;
         var signed = op is CmpOp.Slt or CmpOp.Sle or CmpOp.Sgt or CmpOp.Sge;
         var (start, step) = (iv.Start, iv.Step);
+        // A do/while's compare sees the counter a step on, but the body starts from where the phi does.
+        var first = iv.Advanced ? (Lo: start.Lo - step, Hi: start.Hi - step) : start;
+        if (iv.Advanced && iv.Wrap != 0 && start.Hi > iv.Wrap)
+            return null; // the first step wraps
         long Div(long a, long b) => a <= 0 ? 0 : (a + b - 1) / b;
 
         // A limit that is only as large as its type allows is no bound: the loop is as long as the counter can count.
@@ -423,9 +428,9 @@ internal sealed class FunctionLoops
             _ranges.Clear(); // what was found before this counter had a range may be found closer now
             // What the counter can hold, for a loop nested inside this one to use. A signed counter that counts down ends below zero.
             if (step > 0)
-                _inductionRanges[phi] = (Math.Min(start.Lo, start.Hi), Math.Max(start.Hi, limit.Hi + step));
+                _inductionRanges[phi] = (Math.Min(first.Lo, first.Hi), Math.Max(first.Hi, limit.Hi + step));
             else if (!signed)
-                _inductionRanges[phi] = (0, Math.Max(start.Hi, limit.Hi));
+                _inductionRanges[phi] = (0, Math.Max(first.Hi, limit.Hi));
             return iv.Advanced ? t + 1 : t; // a do/while runs its body once before the first test
         }
 
@@ -475,6 +480,12 @@ internal sealed class FunctionLoops
         var signed = op is CmpOp.Slt or CmpOp.Sle or CmpOp.Sgt or CmpOp.Sge;
         // An upper bound from a signed compare only holds for a value known not to be negative.
         if (signed && (range.Lo < 0 || range.Hi > int.MaxValue))
+            return range;
+        // The other side bounds only if its range orders as the comparison does: unsigned, a negative is huge; signed, so may
+        // be a 32-bit value above int.MaxValue. A negative `range` likewise gets no lower bound from an unsigned compare.
+        if (op is CmpOp.Ult or CmpOp.Ule && other.Lo < 0
+            || op is CmpOp.Ugt or CmpOp.Uge && range.Lo < 0
+            || op is CmpOp.Sgt or CmpOp.Sge && other.Hi > int.MaxValue)
             return range;
         return op switch
         {
