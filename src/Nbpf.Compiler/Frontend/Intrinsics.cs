@@ -249,6 +249,11 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
+            case "Nbpf.Kernel.KPtr`1::get_IsNull" when args[0].Value is { } address:
+                // The receiver is where the pointer is kept (a field, a global, a ref): the pointer there is tested. A local's receiver is its variable, below.
+                result = Entry.Of(EmitCompare(CmpOp.Eq, Load(address, MemType.U64, IrShape.Ptr, 0), Const(IrShape.Ptr, 0)));
+                return true;
+
             case "Nbpf.Kernel.MapValue`1::get_IsNull" or "Nbpf.Kernel.KPtr`1::get_IsNull" or "Nbpf.Kernel.BpfSocket::get_IsNull" or "Nbpf.Kernel.BpfTcpSocket::get_IsNull" or "Nbpf.Kernel.PercpuPtr`1::get_IsNull":
                 result = Entry.Of(EmitCompare(CmpOp.Eq, ValueOf(args[0]), Const(IrShape.Ptr, 0)));
                 return true;
