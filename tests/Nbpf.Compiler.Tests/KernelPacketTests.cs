@@ -167,7 +167,8 @@ public class KernelPacketTests
     {
         using var obj = BpfObject.Load(Bounds(check: true,
             "HasThenRefAt", "OneCheckForSeveral", "BothChecksInABool", "TryReadCovers", "VariableOffset", "RawPointers", "RawVariable", "WalkingPointer",
-            "EitherWayOfChecking", "ThroughACall", "TakenAgain", "OffsetFromALongHash", "HelperGivenCheckedMemory"));
+            "EitherWayOfChecking", "ThroughACall", "TakenAgain", "OffsetFromALongHash", "HelperGivenCheckedMemory", "MetadataHasThenRefAt", "MetadataRaw",
+            "MetadataThroughACall"));
 
         foreach (var program in obj.Programs.Values)
             program.TestRun(Frames.All().First(f => f.Name == "IPv4 TCP").Frame);
@@ -192,6 +193,10 @@ public class KernelPacketTests
     [InlineData("UnboundedOffset")]
     [InlineData("StalePointer")]
     [InlineData("StaleAfterACall")]
+    [InlineData("MetadataUnchecked")]
+    [InlineData("MetadataCheckedAgainstDataEnd")]
+    [InlineData("PacketCheckIsNotOfTheMetadata")]
+    [InlineData("MetadataCheckIsNotOfThePacket")]
     public void The_verifier_refuses_what_the_analysis_reports(string program)
     {
         // Compiled with the check off, so the error is not spurious: the kernel refuses it too.

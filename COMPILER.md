@@ -621,7 +621,7 @@ the real shape of the verifier problems is known.
   `.maps` `DATASEC`. Globals are `VAR`s in a `DATASEC` per section, readonly ones `const`. C# integers map to
   the matching C integers, enums to their underlying integer (an enum's constants are not in the model),
   structs to `STRUCT`s by layout. Every function gets a `FUNC_PROTO` and a `FUNC`; an XDP program's `ctx` is
-  a pointer to a real 20-byte `struct xdp_md`. Offsets and sizes are written final, not left for a linker, so
+  a pointer to a real `struct xdp_md`. Offsets and sizes are written final, not left for a linker, so
   there is no `.rel.BTF`.
 - **BTF.ext.** `func_info` has one record per function at its offset in its section. `line_info` has a
   record wherever the C# line changes, with the file, the line's text read from the source file (or
@@ -1096,14 +1096,15 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   refused), `KPtr` fields, `Unsafe.SizeOf<T>()` (the one framework call a program may make) and a 64-bit byte swap.
 - **Raw pointers.** `ctx.Data` and `ctx.DataEnd` are one 32-bit load of the context each (`xdp_md` at 0 and 4, `__sk_buff` at 76 and 80), typed in the IR as
   a packet pointer and the packet's end, and pointer arithmetic, comparison and loads and stores are the ordinary ones. A packet pointer keeps its kind through a
-  call when every caller passes one.
+  call when every caller passes one. `ctx.DataMeta` is the same kind of pointer, into the metadata before the packet (`xdp_md` at 8, `__sk_buff` at 140).
 - **The bounds analysis** (`Analysis/PacketBounds`) keeps, at each point, what the verifier would know: how many bytes from the start of the packet have been
   checked (every pointer made from it with constant offsets may use them), how many after each other checked pointer (a pointer moved by a value has its own
   identity, and so does a `Has` at a variable offset), and which pointers were taken before a helper that moves the packet (the helpers whose header comment says
   so, generated into the helper table, and the kfunc `bpf_xdp_pull_data`). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
   `bool` made of several (`a && b`) adds what all the ways to it checked; callers give callees the least they checked. Reported: `NBPF1003` (a `RefAt` that
   no `Has` covers), `NBPF1004` (a raw read or write not proved inside the packet), `NBPF1005` (arithmetic on `DataEnd`, or by a value with no bound) and
-  `NBPF1006` (a pointer or cursor used after a helper that moved the packet). `--no-packet-check` (`NbpfCheckPacketBounds`) turns them off.
+  `NBPF1006` (a pointer or cursor used after a helper that moved the packet). `--no-packet-check` (`NbpfCheckPacketBounds`) turns them off. The metadata before the
+  packet is kept apart: it ends at `Data`, which a raw pointer into it is compared with, and what is checked of the one region says nothing of the other.
 - **A `RefAt` at a variable offset** must be given the same value its `Has` was (`var at = ...; p.Has<T>(at); p.RefAt<T>(at)`): the backend computes the
   pointer the `Has` compared and uses it again, because the verifier knows the range of that pointer only. A `TryRead` or `Has` at a variable offset is guarded to
   `0xFFFF - size`, not `0xFFFF`: past the verifier's `MAX_PACKET_OFF` a comparison teaches it nothing.
@@ -1115,6 +1116,29 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
 - **Not covered.** The analysis follows pointers it can trace: one read back from memory, or returned by a function, it says nothing about (the verifier still
   checks). A check of the packet's length by subtracting (`data_end - data >= 14`) teaches neither the verifier nor the analysis anything. A structure's array is
   indexed by constants only. The BTF's floats and a few unnamed or zero-length members have no field.
+
+### Program contexts
+
+- **Contexts are generated.** `eng/gen-helpers.cs` reads each context structure of `linux/bpf.h` at every release (`xdp_md`, `__sk_buff`, `bpf_sock`, `bpf_sock_addr`,
+  `bpf_sock_ops`, `sk_msg_md`, `sk_reuseport_md`, `bpf_sk_lookup`, `bpf_sockopt`, `bpf_sysctl`, `bpf_cgroup_dev_ctx`, and `bpf_flow_keys` which a context points to) and
+  writes `Contexts.g.cs`: a member per field with its offset, size and the release that added it (`[ContextField]`), anonymous unions and structures flattened. The
+  sockets a context holds and the lookup helpers give (`bpf_sock` and `bpf_tcp_sock`, `Sockets.g.cs`) come from the same writer, so each has every field, and a test
+  checks that every member the pinned kernel's BTF has is there. A field is one load at its offset; an array is a method that takes a constant index (`ctx.Cb(2)`,
+  `ctx.SetCb(2, value)`, `ctx.Sk.SrcIp6(3)`), since the verifier reads a context at fixed offsets only.
+- **Pointers to bytes.** A pair of pointers is a packet cursor and raw pointers, named from the kernel's fields (`[ContextPacket]`, with the width of the load: 4
+  bytes where `xdp_md` and `__sk_buff` hold 32-bit fields the kernel rewrites, 8 where the structure holds pointers): `data` and `data_end` (`ctx.Packet`, `Data`,
+  `DataEnd`), `optval` and `optval_end` (`ctx.OptionValue`, `Optval`, `OptvalEnd`), `skb_data` and `skb_data_end` (`ctx.Headers`, `SkbData`, `SkbDataEnd`), and the
+  metadata before the packet, `data_meta` up to `data` (`ctx.Metadata`, `DataMeta`; XDP and tc). `Bpf.XdpAdjustMeta` makes room for metadata, and the tc program
+  behind the XDP one reads what was written there. The verifier types a pointer into it on its own and bounds it by `data`: a read needs `meta + n <= ctx.Data`.
+- **Sockets.** A socket in a context is a `BpfSocket` that may be null and is checked like a map value's address; the flow dissector's keys are a pointer that is not
+  null. The verifier knows the socket of `__sk_buff.sk` and `sk_reuseport_md.migrating_sk` as only the part every socket has, and refuses its type, protocol, mark and
+  priority; `Bpf.SkFullsock` gives the whole socket.
+- **Writes.** A field has a setter when some program type may write it. The headers do not say which in a form to generate from, so the generator lists them from the
+  kernel's `*_is_valid_access` functions, and fails when a listed field does not exist or the headers' "no write" comments disagree. Which program and attach types
+  may read or write each is still the verifier's to say, as for C (a tc program, for one, may not read the addresses and ports of `__sk_buff`, and reads them from
+  `ctx.Sk`). A store to a context is always from a register.
+- **BTF.** The object describes each program's context structure in full, from the same headers (`ContextLayouts.g.cs`). The kernel takes a context type only as a
+  structure: with a forward declaration it would hold the program's prototype unreliable, and nothing could replace the program (`freplace`).
 
 ## 8. Design rules to hold throughout
 
@@ -1233,10 +1257,8 @@ Still to do, as work lands:
     typed arguments of kprobes, fentry and fexit from the function's prototype, and the **tracepoint context types** are described with decision 9 above; they are tested in real kernels
     (`KernelTracingTests`). **Uprobes, multi probes and USDT** are described there too. XDP, tracepoints and **TC** (`[Tc]`, `SkBuffContext`, `TcAction`: the context is a `struct __sk_buff *` whose `data` and `data_end`
     are at offsets 76 and 80, so `ctx.Packet` is the cursor an XDP program has; the object describes `__sk_buff` in its BTF; tested in the kernel through
-    `BPF_PROG_TEST_RUN`) have an attribute and context. TC's scalar context fields (`ctx.Len`, `Mark`, `Protocol`, `Ifindex`, ... 26 of them) are generated from the UAPI header with
-    their offsets and the release that added each (`[ContextField]`), and read as one load at the field's offset, of its size; the offsets are tested against the pinned kernel's BTF and
-    the loads against a real kernel. Not generated yet: the arrays (`cb`, `remote_ip6`, `local_ip6`), the pointers (`flow_keys`, `sk`) and a compile error for a field newer than the target
-    kernel (the verifier's refusal stands in for it). The other program types' contexts (cgroup, sockops, ...) are next. Each of the other program types gets an attribute and a context too, generated from the UAPI headers, along with its allowed return values.
+    `BPF_PROG_TEST_RUN`) have an attribute and context. The fields of the contexts are generated (see "Program contexts" above); reading a field newer than the target kernel is refused by the
+    verifier, not yet by the compiler. Each of the other program types gets an attribute too, with its allowed return values.
   - **Constants, flags and enums:** the flags, modes and levels of the helpers are typed enums (19 enums, 58 members), generated by `eng/gen-helpers.cs` from the
     enums of `bpf.h`: the header puts each under a comment that names its helpers (`BPF_FUNC_skb_store_bytes flags.`), which ties it to the `flags`, `mode` or `level`
     parameter of those helpers (`Bpf.Redirect(ifindex, RedirectFlags.Ingress)`, `Bpf.SkbAdjustRoom(ctx, 0, AdjRoomMode.Net, SkbAdjustRoomFlags.FixedGso)`), whichever
@@ -1311,10 +1333,10 @@ Tail calls: no check of the stack budget or of the JIT when they mix with subpro
 
 **Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. No attribute or context yet for: cgroup (skb, sock,
 sock_addr, sysctl, device), sock_ops, sk_msg and sk_skb, flow dissector, LWT, perf_event, raw tracepoints, socket filter, sk_lookup, LSM, struct_ops, syscall, netfilter. Each needs its
-allowed return values too, and the check of a program's return against them (M7) is built only for fentry and fexit (they return 0). `xdp_md`'s fields beyond the packet are not exposed.
+allowed return values too, and the check of a program's return against them (M7) is built only for fentry and fexit (they return 0). The contexts that are structures
+of the UAPI header are generated already (see "Program contexts").
 
-**Context fields.** TC's array fields (`cb`, `remote_ip6`, `local_ip6`) and pointer fields (`flow_keys`, `sk`) are not generated, and reading a field newer than the target kernel is
-not a compile error (the verifier refuses it).
+**Context fields.** Reading a field newer than the target kernel is not a compile error (the verifier refuses it).
 
 **Helpers.** Those that need a program type, an extern or a kfunc that does not exist yet have no stub. After a helper that changes the packet, a stale
 `Packet` cursor or packet pointer is a compile error (`NBPF1006`). Packet memory given to a helper (a `ref T` or `in T` argument, a map's key or value) has to be checked as a read does (`NBPF1004`). Helper availability is measured only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and

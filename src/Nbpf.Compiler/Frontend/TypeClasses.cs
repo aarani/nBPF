@@ -70,11 +70,11 @@ internal sealed record TypeClass(
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr, IsMapValue: true);
             case GenericInstSig { Generic.FullName: "Nbpf.Kernel.KPtr`1" }:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr);
-            case NamedSig { FullName: "Nbpf.Kernel.XdpContext" or "Nbpf.Kernel.SkBuffContext" or "Nbpf.Kernel.TracepointContext" or "Nbpf.Kernel.KprobeContext" or KernelSurface.UsdtContext or "Nbpf.Kernel.FentryContext" or "Nbpf.Kernel.FexitContext" }:
+            case NamedSig { FullName: "Nbpf.Kernel.BpfFlowKeys" or "Nbpf.Kernel.TracepointContext" or "Nbpf.Kernel.KprobeContext" or KernelSurface.UsdtContext or "Nbpf.Kernel.FentryContext" or "Nbpf.Kernel.FexitContext" }:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr);
             case NamedSig { FullName: "Nbpf.Kernel.Packet" }:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Packet);
-            case NamedSig context when TracepointFields.EventOf(context) is not null:
+            case NamedSig context when ContextFields.StructureOf(context) is not null || TracepointFields.EventOf(context) is not null:
                 return new TypeClass(ClassKind.Wrapper, IrShape.Ptr);
             case NamedSig named when TypeLayouts.EnumUnderlying(named) is { } underlying:
                 return Classify(underlying);

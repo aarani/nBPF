@@ -23,7 +23,7 @@ public partial class DiagnosticsTests
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "ContextIndexes", "ContextSockets");
 
     /// <summary>The kernel an object is compiled for, where it is not the default (5.15): the helper rules depend on it.</summary>
     private static CompilerOptions OptionsFor(string name) =>

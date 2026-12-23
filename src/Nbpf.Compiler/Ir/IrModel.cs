@@ -90,6 +90,11 @@ public enum Op
     Refine,
 
     // Surface intrinsics
+
+    /// <summary>
+    /// A cursor over the bytes between two pointers of the context (<c>ctx.Packet</c>): operand the context, <see cref="IrInst.Imm"/> the first one's offset in it,
+    /// <see cref="IrInst.Sub"/> the width of each; for the metadata before a packet, a <c>PacketMetadata</c> in <see cref="IrInst.Aux"/> says where the end is.
+    /// </summary>
     PacketOf,
 
     /// <summary><c>ctx-&gt;data</c> as a pointer (<c>ctx.Data</c>): operand the context, <see cref="IrInst.Imm"/> the field's offset in it.</summary>

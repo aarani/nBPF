@@ -67,6 +67,8 @@ public static class KindAnalysis
                 if (parameters is not null && parameters.TryGetValue((int)inst.Imm, out var passed))
                     return passed;
                 return function.Program is not null ? PtrKind.Ctx : PtrKind.Mixed;
+            case Op.Load when inst.Aux is ContextPointer { Nullable: true }: // ctx->sk may be null
+                return PtrKind.MapValueOrNull;
             case Op.Load when inst.Aux is KptrLoad: // a kptr field may be empty
                 return PtrKind.MapValueOrNull;
             case Op.Load when inst.Aux is BtfPointerArgument:

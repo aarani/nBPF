@@ -61,13 +61,50 @@ public sealed class TcAttribute : Attribute;
 /// Where a field of a program context lives, and the kernel release that added it (written by <c>eng/gen-helpers.cs</c> from the kernel's UAPI headers, which is where
 /// a context's layout is defined: the kernel rewrites accesses at these offsets for each kernel).
 /// </summary>
-[AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = false)]
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class ContextFieldAttribute(int offset, int size, int sinceMajor, int sinceMinor) : Attribute
 {
+    /// <summary>The number of elements, of <see cref="Size"/> bytes each, of a field that is an array: its accessor takes an index.</summary>
+    public int Count { get; init; } = 1;
+
     public int Offset { get; } = offset;
     public int Size { get; } = size;
     public int SinceMajor { get; } = sinceMajor;
     public int SinceMinor { get; } = sinceMinor;
+}
+
+/// <summary>Marks a type as the context of a kind of program, a kernel structure the program is handed a pointer to: the structure's name (<c>bpf_sock_addr</c>).</summary>
+[AttributeUsage(AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+public sealed class ProgramContextAttribute(string structure) : Attribute
+{
+    public string Structure { get; } = structure;
+}
+
+/// <summary>What a member of a context makes of a pair of pointers in it: a cursor over the bytes between them, the first pointer, or the one past the end.</summary>
+public enum ContextPacketPart
+{
+    Cursor,
+    Start,
+    End,
+}
+
+/// <summary>
+/// A member of a context that reads a pair of pointers to the start and the end of some bytes (a packet, a socket option's value): the offset of the first in the context,
+/// and the width of the load, 4 where the context holds 32-bit fields the kernel rewrites into pointers and 8 where it holds pointers. The second follows the first,
+/// unless <see cref="EndOffset"/> says where it is.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = false)]
+public sealed class ContextPacketAttribute(ContextPacketPart part, int offset, int width) : Attribute
+{
+    public ContextPacketPart Part { get; } = part;
+    public int Offset { get; } = offset;
+    public int Width { get; } = width;
+
+    /// <summary>
+    /// Set for the metadata before a packet, which ends where the packet starts: the offset of the packet's first pointer (<c>data</c>). Such bytes are a region of
+    /// their own: a check of a pointer into them says nothing of the packet, nor the other way round.
+    /// </summary>
+    public int EndOffset { get; init; } = -1;
 }
 
 /// <summary>The kernel's own name for a constant (<c>BPF_F_INGRESS</c>), on the enum member that has its value (written by <c>eng/gen-helpers.cs</c>; tests check it against the kernel's BTF).</summary>

@@ -90,14 +90,15 @@ internal sealed partial class Selector
                 break;
             case Op.PacketOf:
                 var data = RegsOf(inst);
-                Emit(Isa.Load(4), data[0], Reg(inst.Operands[0]), (int)inst.Imm); // xdp_md.data (0) or __sk_buff.data (76)
-                Emit(Isa.Load(4), data[1], Reg(inst.Operands[0]), (int)inst.Imm + 4); // the next field: data_end
+                Emit(Isa.Load(inst.Sub), data[0], Reg(inst.Operands[0]), (int)inst.Imm); // the first of the context's two pointers
+                // One past the end: the next field, or for the metadata before a packet the packet's start.
+                Emit(Isa.Load(inst.Sub), data[1], Reg(inst.Operands[0]), inst.Aux is Frontend.PacketMetadata metadata ? metadata.End : (int)inst.Imm + inst.Sub);
                 break;
             case Op.PacketHas or Op.PacketTryRead:
                 SelectPacketCheck(inst, block);
                 break;
             case Op.PacketData or Op.PacketDataEnd:
-                Emit(Isa.Load(4), Reg(inst), Reg(inst.Operands[0]), (int)inst.Imm); // xdp_md.data (0) and data_end (4), or __sk_buff's at 76 and 80
+                Emit(Isa.Load(inst.Sub), Reg(inst), Reg(inst.Operands[0]), (int)inst.Imm);
                 break;
             case Op.PacketRefAt:
                 var cursor = RegsOf(inst.Operands[0]);
@@ -503,7 +504,8 @@ internal sealed partial class Selector
         var size = SizeOf(inst.MemType);
         var (baseReg, off) = Address(pointer, inst.Imm, size);
         var strict = StrictAlignment(pointer, baseReg);
-        if (TryImm(value, out var imm) && (!strict || off % size == 0))
+        // The verifier takes a store to the context from a register only.
+        if (inst.Aux is not Frontend.ContextStore && TryImm(value, out var imm) && (!strict || off % size == 0))
             Emit(Isa.StoreImm(size), baseReg, off: off, imm: imm);
         else
             StoreSized(baseReg, off, Reg(value), size, strict);
