@@ -17,7 +17,7 @@ public class KernelObjectBtfTests
     private static readonly Dictionary<string, Version> Since = new()
     {
         ["BloomMaps"] = new(5, 16), ["ArenaMaps"] = new(6, 9), ["PinnedArena"] = new(6, 9), ["ArenaPages"] = new(6, 9), ["ArenaReserve"] = new(6, 16),
-        ["NetfilterPrograms"] = new(6, 4), ["HidKfuncs"] = new(6, 11), ["RefuseBind"] = new(6, 0),
+        ["NetfilterPrograms"] = new(6, 4), ["HidKfuncs"] = new(6, 11), ["RefuseBind"] = new(6, 0), ["StreamWithoutArguments"] = new(6, 18),
     };
 
     private static readonly Dictionary<string, string> KfuncNeeded = new()

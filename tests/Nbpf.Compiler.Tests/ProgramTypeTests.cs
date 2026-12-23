@@ -67,6 +67,35 @@ public class ProgramTypeTests
         Assert.All(functions, f => Assert.Equal(parameters, f.Proto.Params.Count));
     }
 
+    // The verifier refuses a null pointer to these (their arguments are trusted ones), so with no arguments there is still one zero on the stack.
+    [Theory]
+    [InlineData("SchedulerKfuncs", "scx_bpf_error_bstr", 2)]
+    [InlineData("SchedulerKfuncs", "scx_bpf_dump_bstr", 2)]
+    [InlineData("SchedulerKfuncs", "scx_bpf_exit_bstr", 3)]
+    [InlineData("StreamWithoutArguments", "bpf_stream_vprintk", 3)]
+    public void A_message_without_arguments_passes_a_kfunc_an_array_of_one_zero(string type, string kfunc, int data)
+    {
+        var set = new IL.AssemblySet();
+        var diagnostics = new DiagnosticBag();
+        var model = Assert.Single(Frontend.ObjectModelReader.Read(
+            set.Open(IlCorpus.FixturesPath), diagnostics, t => t.FullName.EndsWith("." + type, StringComparison.Ordinal)));
+        var compiled = Backend.BackendCompiler.Compile(new Frontend.IlToIr(model, diagnostics).BuildModule(), diagnostics);
+        Assert.Empty(diagnostics);
+        var text = string.Join('\n', compiled.Functions.Select(f => Backend.Disassembler.Format(f)));
+        var lines = text.Split('\n').Select(l => l[(l.IndexOf(':') + 1)..].Trim()).ToList();
+
+        // What sets up each call of this kfunc is between it and the call before it.
+        var calls = lines.Select((line, at) => (line, at)).Where(x => x.line == $"call kfunc {kfunc}").Select(x =>
+        {
+            var from = lines.FindLastIndex(x.at - 1, l => l.StartsWith("call ", StringComparison.Ordinal)) + 1;
+            return lines[from..x.at];
+        }).ToList();
+        // One of them stores a zero on the stack and passes its address and its 8 bytes.
+        var zero = Assert.Single(calls, c => c.Any(l => l.StartsWith("*(u64 *)(r10", StringComparison.Ordinal) && l.EndsWith("= 0x0", StringComparison.Ordinal)));
+        Assert.Contains($"r{data} = r10", zero);
+        Assert.Contains($"r{data + 1} = 0x8", zero);
+    }
+
     [Theory]
 
     [InlineData("CgroupPrograms", "cgroup_skb/egress,cgroup/sock_create,cgroup/connect4,cgroup/dev,cgroup/sysctl,cgroup/setsockopt")]

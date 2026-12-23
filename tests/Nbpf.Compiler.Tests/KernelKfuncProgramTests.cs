@@ -164,6 +164,15 @@ public class KernelKfuncProgramTests
         }
     }
 
+    // Linux 6.18 has the kfunc as bpf_stream_vprintk_impl, which the loader finds by the other name.
+    [KernelFact(MinKernel = "6.18")]
+    public void A_line_without_arguments_is_written_to_the_programs_stream()
+    {
+        using var obj = Load("StreamWithoutArguments");
+
+        Assert.Equal(2u, obj.Programs["Line"].TestRun(new byte[64])); // XDP_PASS
+    }
+
     // The kfunc is older than hid_bpf_ops, which is a struct_ops from 6.11.
     [KernelFact(ProgType = BpfProgType.StructOps, MinKernel = "6.11", NeedsKfunc = "hid_bpf_get_data")]
     public void The_verifier_takes_a_HID_filter_that_reads_its_report()

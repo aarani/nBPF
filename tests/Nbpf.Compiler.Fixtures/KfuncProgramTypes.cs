@@ -153,7 +153,14 @@ public static partial class SchedulerKfuncs
         {
             var result = Kfuncs.ScxBpfCreateDsq(42, -1);
             if (result != 0)
+            {
                 Kfuncs.ScxBpfError("nbpf: no queue, %d", result);
+                // Without arguments too: nothing runs these, and the verifier checks each.
+                Kfuncs.ScxBpfError("nbpf: no queue");
+                Kfuncs.ScxBpfDump("nbpf: no queue");
+                Kfuncs.ScxBpfExit(1, "nbpf: no queue");
+            }
+
             return result;
         }
     }
@@ -197,6 +204,14 @@ public static partial class SchedulerSuffixedKfuncs
         [StructOpsMember(Sleepable = true)]
         public static int Init() => Kfuncs.ScxBpfCreateDsq(42, -1);
     }
+}
+
+/// <summary>A line without arguments in the program's standard output (<c>bpf_stream_vprintk</c>, Linux 6.17); passes the packet when it was written.</summary>
+[BpfObject(License = "GPL")]
+public static partial class StreamWithoutArguments
+{
+    [Xdp]
+    public static XdpAction Line(XdpContext ctx) => Kfuncs.BpfStreamVprintk(1, "nbpf: a line\n") == 0 ? XdpAction.Pass : XdpAction.Drop;
 }
 
 /// <summary>The first bytes of a HID report.</summary>

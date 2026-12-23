@@ -31,19 +31,19 @@ public static partial class Kfuncs
         where TMap : class where TKey : unmanaged where TValue : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>A line in the program's standard output or error stream (1 or 2), which <c>bpftool prog tracelog</c> reads (<c>bpf_stream_vprintk</c>).</summary>
-    [KfuncStub("bpf_stream_vprintk", "0,t1,v2,z")]
+    [KfuncStub("bpf_stream_vprintk", "0,t1,V2,z")]
     public static int BpfStreamVprintk(int streamId, string format) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="BpfStreamVprintk(int, string)"/>
-    [KfuncStub("bpf_stream_vprintk", "0,t1,v2,z")]
+    [KfuncStub("bpf_stream_vprintk", "0,t1,V2,z")]
     public static int BpfStreamVprintk(int streamId, string format, long a) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="BpfStreamVprintk(int, string)"/>
-    [KfuncStub("bpf_stream_vprintk", "0,t1,v2,z")]
+    [KfuncStub("bpf_stream_vprintk", "0,t1,V2,z")]
     public static int BpfStreamVprintk(int streamId, string format, long a, long b) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="BpfStreamVprintk(int, string)"/>
-    [KfuncStub("bpf_stream_vprintk", "0,t1,v2,z")]
+    [KfuncStub("bpf_stream_vprintk", "0,t1,V2,z")]
     public static int BpfStreamVprintk(int streamId, string format, long a, long b, long c) => throw KernelOnly.Exception();
 
     // ---- kprobe and uprobe sessions: the two runs of one call, on entry and on return
@@ -59,51 +59,51 @@ public static partial class Kfuncs
     // ---- sched_ext's messages, C's scx_bpf_error, scx_bpf_dump and scx_bpf_exit: a literal format and its arguments
 
     /// <summary>Ejects the scheduler with a message, for a state it cannot go on from (<c>scx_bpf_error_bstr</c>). The format is a literal, as for <c>bpf_printk</c>.</summary>
-    [KfuncStub("scx_bpf_error_bstr", "w0,v1,z")]
+    [KfuncStub("scx_bpf_error_bstr", "w0,V1,z")]
     public static void ScxBpfError(string format) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="ScxBpfError(string)"/>
-    [KfuncStub("scx_bpf_error_bstr", "w0,v1,z")]
+    [KfuncStub("scx_bpf_error_bstr", "w0,V1,z")]
     public static void ScxBpfError(string format, long a) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="ScxBpfError(string)"/>
-    [KfuncStub("scx_bpf_error_bstr", "w0,v1,z")]
+    [KfuncStub("scx_bpf_error_bstr", "w0,V1,z")]
     public static void ScxBpfError(string format, long a, long b) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="ScxBpfError(string)"/>
-    [KfuncStub("scx_bpf_error_bstr", "w0,v1,z")]
+    [KfuncStub("scx_bpf_error_bstr", "w0,V1,z")]
     public static void ScxBpfError(string format, long a, long b, long c) => throw KernelOnly.Exception();
 
     /// <summary>Adds a line to the dump the kernel takes of a failing scheduler, from its <c>dump</c> operations (<c>scx_bpf_dump_bstr</c>). The format is a literal, as for <c>bpf_printk</c>.</summary>
-    [KfuncStub("scx_bpf_dump_bstr", "w0,v1,z")]
+    [KfuncStub("scx_bpf_dump_bstr", "w0,V1,z")]
     public static void ScxBpfDump(string format) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="ScxBpfDump(string)"/>
-    [KfuncStub("scx_bpf_dump_bstr", "w0,v1,z")]
+    [KfuncStub("scx_bpf_dump_bstr", "w0,V1,z")]
     public static void ScxBpfDump(string format, long a) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="ScxBpfDump(string)"/>
-    [KfuncStub("scx_bpf_dump_bstr", "w0,v1,z")]
+    [KfuncStub("scx_bpf_dump_bstr", "w0,V1,z")]
     public static void ScxBpfDump(string format, long a, long b) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="ScxBpfDump(string)"/>
-    [KfuncStub("scx_bpf_dump_bstr", "w0,v1,z")]
+    [KfuncStub("scx_bpf_dump_bstr", "w0,V1,z")]
     public static void ScxBpfDump(string format, long a, long b, long c) => throw KernelOnly.Exception();
 
     /// <summary>Ejects the scheduler with a code of its own and a message (<c>scx_bpf_exit_bstr</c>). The format is a literal, as for <c>bpf_printk</c>.</summary>
-    [KfuncStub("scx_bpf_exit_bstr", "0,w1,v2,z")]
+    [KfuncStub("scx_bpf_exit_bstr", "0,w1,V2,z")]
     public static void ScxBpfExit(long exitCode, string format) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="ScxBpfExit(long, string)"/>
-    [KfuncStub("scx_bpf_exit_bstr", "0,w1,v2,z")]
+    [KfuncStub("scx_bpf_exit_bstr", "0,w1,V2,z")]
     public static void ScxBpfExit(long exitCode, string format, long a) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="ScxBpfExit(long, string)"/>
-    [KfuncStub("scx_bpf_exit_bstr", "0,w1,v2,z")]
+    [KfuncStub("scx_bpf_exit_bstr", "0,w1,V2,z")]
     public static void ScxBpfExit(long exitCode, string format, long a, long b) => throw KernelOnly.Exception();
 
     /// <inheritdoc cref="ScxBpfExit(long, string)"/>
-    [KfuncStub("scx_bpf_exit_bstr", "0,w1,v2,z")]
+    [KfuncStub("scx_bpf_exit_bstr", "0,w1,V2,z")]
     public static void ScxBpfExit(long exitCode, string format, long a, long b, long c) => throw KernelOnly.Exception();
 
     // ---- allocated objects (the verifier tracks each: it has to be dropped, or put in a list, a tree or a kptr)
