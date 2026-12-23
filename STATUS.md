@@ -983,8 +983,11 @@ Each kernel is Apple's default kernel config (`eng/kernel/kata-6.18.15.config`)
 plus the BPF and tracing options in `eng/kernel/nbpf.config`, built from a pinned
 kernel.org tarball by `eng/build-kernel.sh`. Options that exist only from a
 release on are in `eng/kernel/nbpf-since-<version>.config`, merged for that
-version and newer ones (LSM programs, fprobe, HID-BPF, sched_ext, the BPF
-qdisc). Kernels before 6.10 also
+version and newer ones (LSM programs, HID-BPF, sched_ext, the BPF
+qdisc), and those whose first release depends on the architecture in
+`eng/kernel/nbpf-<flavor>-since-<version>.config`, merged for that flavor only
+(fprobe: x86_64 from 5.18, arm64 from 6.14, so the 6.8 container kernel has
+none). Kernels before 6.10 also
 merge `eng/kernel/nbpf-pre-6.10.config`, which turns on module support: until
 then, `BPF_JIT` and `KPROBES` depend on it. Prebuilt distro kernels
 don't work here: they ship vsock, virtiofs and overlayfs as modules, and
@@ -1029,7 +1032,7 @@ uploaded it and hand it to `eng/qemu-test.sh`, after building the test project:
 
 ```bash
 gh api 'repos/aarani/nBPF/actions/artifacts?per_page=100' \
-  --jq '.artifacts[] | select(.name | startswith("qemu-kernel-7.0.14-")) | "\(.workflow_run.id) \(.name)"' | head -1
+  --jq '.artifacts[] | select((.name | startswith("qemu-kernel-7.0.14-")) and (.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id) | "\(.workflow_run.id) \(.name)"' | head -1
 gh run download <run> -R aarani/nBPF -n <name> -D artifacts/kernel
 dotnet build tests/Nbpf.Core.Tests -c Release
 eng/qemu-test.sh artifacts/kernel/bzImage-7.0.14-nbpf

@@ -19,6 +19,8 @@
 #
 #   either + eng/kernel/nbpf.config          the BPF/tracing options on top
 #          + eng/kernel/nbpf-since-<x.y>.config  the options that exist from x.y on
+#          + eng/kernel/nbpf-<flavor>-since-<x.y>.config  those one flavor's architecture
+#                                            has from x.y on (fprobe: x86_64 5.18, arm64 6.14)
 #          + eng/kernel/nbpf-pre-6.10.config for kernels before 6.10 only: module
 #                                            support, which BPF_JIT and KPROBES
 #                                            depend on there
@@ -77,11 +79,14 @@ fi
 
 # Options that exist only from some release on are in eng/kernel/nbpf-since-<version>.config,
 # merged for that version and every newer one.
-for since_fragment in "$root"/eng/kernel/nbpf-since-*.config; do
-    since="${since_fragment##*/nbpf-since-}"
+# An option whose first release depends on the architecture is in
+# eng/kernel/nbpf-<flavor>-since-<version>.config instead, merged for that flavor only.
+for since_fragment in "$root"/eng/kernel/nbpf-since-*.config "$root"/eng/kernel/nbpf-"$flavor"-since-*.config; do
+    [ -e "$since_fragment" ] || continue  # no fragment of this flavor: the pattern itself
+    since="${since_fragment##*-since-}"
     since="${since%.config}"
     if [ "$(printf '%s\n' "$since" "$kernel_version" | sort -V | head -n1)" = "$since" ]; then
-        extra_fragments="$extra_fragments nbpf-since-$since.config"
+        extra_fragments="$extra_fragments ${since_fragment##*/}"
     fi
 done
 
