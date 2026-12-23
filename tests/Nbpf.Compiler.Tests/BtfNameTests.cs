@@ -1,4 +1,5 @@
 using Nbpf.Compiler.Object;
+using Nbpf.Elf;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -16,4 +17,13 @@ public class BtfNameTests
 
     [Fact]
     public void A_name_is_cut_to_what_an_old_kernel_reads() => Assert.Equal(127, BtfBuilder.Identifier(new string('a', 300)).Length);
+
+    [Fact]
+    public void A_local_functions_symbol_is_an_identifier()
+    {
+        var symbols = ElfReader.Read(ObjectWriterTests.WriteObject("Subprograms")).Symbols.Select(s => s.Name).ToList();
+
+        Assert.Contains(symbols, name => name.StartsWith("Subprograms__KeepsValuesAcrossCalls_g__Again_", StringComparison.Ordinal));
+        Assert.DoesNotContain(symbols, name => name.Contains('<'));
+    }
 }

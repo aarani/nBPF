@@ -275,11 +275,11 @@ public static partial class ObjectWriter
     }
 
     /// <summary>
-    /// The ELF symbol for a function: a program is its own name, anything it calls is qualified by its type. A callee whose name is taken gets a
-    /// number after it when the object is written.
+    /// The ELF symbol for a function: a program is its own name, anything it calls is qualified by its type, as an identifier (a local function's is not
+    /// one). A callee whose name is taken gets a number after it when the object is written.
     /// </summary>
     internal static string SymbolName(IrFunction function) =>
-        function.Program?.Name ?? function.Name.Replace('.', '_');
+        function.Program?.Name ?? BtfBuilder.Identifier(function.Name.Replace('.', '_'));
 
     private static byte[] Encode(BpfInsn[] instructions)
     {
