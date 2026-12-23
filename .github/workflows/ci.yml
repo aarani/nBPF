@@ -126,6 +126,7 @@ jobs:
     uses: ./.github/workflows/live-kernels.yml
     permissions:
       contents: read
+      actions: read # the kernel a run built is found among the artifacts of other runs
 
   # Publishes the packages of a v* tag to nuget.org, and only after every job above, the whole kernel matrix included, passed. No API key is stored: nuget.org trusts this
   # workflow (a trusted publishing policy for this repository, ci.yml and the "package" environment) and NuGet/login trades the job's
