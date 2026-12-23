@@ -97,9 +97,11 @@ eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
 eng/fetch-uapi.sh      Downloads the kernel's bpf.h and a few other UAPI headers at every release (the helper table's input), and the networking ones of the
                        newest release (--newest: only those of the newest)
-eng/gen-net-constants.cs  Generates the loader's networking constants and the netfilter enums from those headers (dotnet run; CI runs it with --check)
+eng/gen-net-constants.cs  Generates the loader's networking constants and the netfilter enums from those headers, and CgroupIteratorOrder from the pinned
+                       kernel BTF (dotnet run; CI runs it with --check)
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
-eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool, from the pinned release's kernel/bpf/bpf_lsm.c (dotnet run)
+eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool, from the pinned release's kernel/bpf/bpf_lsm.c, which it downloads
+                       once and checks against a pinned sha256 (dotnet run; CI runs it with --check)
 eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
 eng/gen-tracepoints.cs Generates the context types of the tracepoints from the formats in eng/tracefs/ and the pinned BTF (dotnet run; Group.csproj runs it)
 eng/dump-tracefs.sh    Writes the formats of the running kernel's tracepoints (the content of a file in eng/tracefs/)
@@ -878,7 +880,8 @@ told the release it needs (`BpfFeatureUnsupportedException`).
   `Stream`, with `ReadAllText()` and `ReadAll<T>()`. `IteratorOptions` names the
   map of an element iterator (5.9), one thread or process for the task
   iterators, or the cgroup a cgroup iterator starts at (6.1, checked in the
-  kernel's BTF first, since an older kernel would ignore it and walk everything).
+  kernel's BTF first, since an older kernel would ignore it and walk everything)
+  and how it walks from there (`CgroupIteratorOrder`; its immediate children from 7.0).
 - **perf_event** programs go on perf events the loader opens (every online CPU,
   one CPU or one thread; period or frequency) or one the caller opened, by a
   link (5.15) or the ioctl.

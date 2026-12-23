@@ -5,13 +5,14 @@
 //   dotnet run eng/gen-lsm-hooks.cs              rewrites the checked-in file
 //   dotnet run eng/gen-lsm-hooks.cs -- --check   fails if it is out of date
 //
-// The source file is downloaded once, into artifacts/kernel-source/ (git-ignored). As for eng/fetch-uapi.sh, the tag is not checked against a signature or a hash: the
-// generator's output is reviewed as a diff.
+// The source file is downloaded once, into artifacts/kernel-source/ (git-ignored; CI caches it), from the git.kernel.org tree eng/fetch-uapi.sh reads, and has
+// to have the sha256 pinned below for its release, downloaded now or cached.
 #:project ../src/Nbpf.Btf/Nbpf.Btf.csproj
 #:property PublishAot=false
 #:property TreatWarningsAsErrors=false
 #:property NuGetAudit=false
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Nbpf.Btf;
@@ -26,13 +27,40 @@ if (!release.Success)
     return Fail($"no kernel release in the name of {Path.GetFileName(pinned)}");
 var tag = $"v{release.Groups["major"].Value}.{release.Groups["minor"].Value}";
 
-var source = Path.Combine(root, "artifacts", "kernel-source", $"bpf_lsm-{tag}.c");
-if (!File.Exists(source))
+// kernel/bpf/bpf_lsm.c of each release the pinned BTF has been of: a new one is added with the BTF.
+var pins = new Dictionary<string, string>
 {
+    ["v7.0"] = "feb36a1e27ebe7ed38bdb3b211a124ee33bb05d1e468276f59e1c2c313d311a0",
+};
+if (!pins.TryGetValue(tag, out var sha256))
+    return Fail($"no sha256 pinned for kernel/bpf/bpf_lsm.c at {tag}: add it to eng/gen-lsm-hooks.cs");
+
+var source = Path.Combine(root, "artifacts", "kernel-source", $"bpf_lsm-{tag}.c");
+bool Pinned(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content)) == sha256;
+if (!File.Exists(source) || !Pinned(File.ReadAllBytes(source)))
+{
+    var url = $"https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain/kernel/bpf/bpf_lsm.c?h={tag}";
     using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(1) };
-    var text = await http.GetStringAsync($"https://raw.githubusercontent.com/torvalds/linux/{tag}/kernel/bpf/bpf_lsm.c");
+    byte[] downloaded;
+    for (var attempt = 1; ; attempt++)
+    {
+        try
+        {
+            downloaded = await http.GetByteArrayAsync(url);
+            break;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            if (attempt == 4)
+                return Fail($"cannot download {url}: {e.Message}");
+            await Task.Delay(TimeSpan.FromSeconds(5 * attempt));
+        }
+    }
+
+    if (!Pinned(downloaded))
+        return Fail($"{url} is not the file pinned in eng/gen-lsm-hooks.cs (sha256 {sha256})");
     Directory.CreateDirectory(Path.GetDirectoryName(source)!);
-    File.WriteAllText(source, text);
+    File.WriteAllBytes(source, downloaded);
 }
 
 var set = Regex.Match(File.ReadAllText(source), @"BTF_SET_START\(bool_lsm_hooks\)(?<body>.*?)BTF_SET_END\(bool_lsm_hooks\)", RegexOptions.Singleline);
