@@ -119,10 +119,12 @@ public sealed partial class BpfProgram
 
     /// <summary>
     /// Attaches this kprobe-type program to the USDT probe its section names, as libbpf's auto-attach does:
-    /// <c>SEC("usdt/usr/lib/libc.so.6:libc:setjmp")</c>. <paramref name="cookie"/> is what the program reads as its USDT cookie.
+    /// <c>SEC("usdt/usr/lib/libc.so.6:libc:setjmp")</c>, in every process or only in <paramref name="processId"/>. <paramref name="cookie"/> is what
+    /// the program reads as its USDT cookie. The optional parameters are those of
+    /// <see cref="AttachUsdt(string, string, string, int?, ulong, MultiProbeMechanism)"/>, in its order.
     /// </summary>
     /// <exception cref="InvalidOperationException">The section names no probe, as plain <c>SEC("usdt")</c>.</exception>
-    public UsdtAttachment AttachUsdt(ulong cookie = 0, int? processId = null, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
+    public UsdtAttachment AttachUsdt(int? processId = null, ulong cookie = 0, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
     {
         var (path, provider, name) = UsdtAttachment.ParseSection(SectionOr("the probe", "AttachUsdt"));
         return UsdtAttachment.Attach(this, path, provider, name, processId, cookie, mechanism);

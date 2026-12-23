@@ -219,6 +219,17 @@ public class UsdtAttachTests
         Assert.Throws<InvalidOperationException>(() => UsdtAttachment.ParseSection("usdt/lib.so:only"));
     }
 
+    [Fact]
+    public void Every_way_of_attaching_takes_the_process_before_the_cookie()
+    {
+        // AttachUsdt(1234) and AttachUsdt(binary, provider, name, 1234) must mean the same 1234.
+        var methods = typeof(BpfProgram).GetMethods().Where(m => m.Name == nameof(BpfProgram.AttachUsdt))
+            .Concat(typeof(UsdtProgram).GetMethods().Where(m => m.Name == nameof(UsdtProgram.Attach))).ToList();
+
+        Assert.Equal(4, methods.Count);
+        Assert.All(methods, m => Assert.Equal(["processId", "cookie", "mechanism"], m.GetParameters().Where(p => p.IsOptional).Select(p => p.Name)));
+    }
+
     // ---- Live -------------------------------------------------------------------------
 
     [AttachFeatureFact(UsdtTarget = true)]

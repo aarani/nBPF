@@ -192,9 +192,9 @@ public sealed class UsdtProgram
 
     public UsdtProgram(BpfProgram program) => Program = TypedProgram.Expect(program, "a USDT", BpfProgType.Kprobe);
 
-    /// <summary>Attaches to the probe the section names; a section that names none (<c>usdt</c>) is an <see cref="InvalidOperationException"/>. <paramref name="cookie"/> is the program's USDT cookie.</summary>
-    public UsdtAttachment Attach(ulong cookie = 0, int? processId = null, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
-        => Program.AttachUsdt(cookie, processId, mechanism);
+    /// <summary>Attaches to the probe the section names; a section that names none (<c>usdt</c>) is an <see cref="InvalidOperationException"/>. It fires in every process or only in <paramref name="processId"/>; <paramref name="cookie"/> is the program's USDT cookie.</summary>
+    public UsdtAttachment Attach(int? processId = null, ulong cookie = 0, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
+        => Program.AttachUsdt(processId, cookie, mechanism);
 
     /// <summary>Attaches to <paramref name="provider"/>:<paramref name="name"/> of <paramref name="binaryPath"/>. See <see cref="BpfProgram.AttachUsdt(string, string, string, int?, ulong, MultiProbeMechanism)"/>.</summary>
     public UsdtAttachment Attach(

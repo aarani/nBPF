@@ -498,7 +498,8 @@ USDT probes:
   kprobe-type program to every place the probe is compiled into an executable or
   shared library, in every process or in one, with a cookie of the program's
   own. `AttachUsdt()` takes the probe from the section name,
-  `usdt/<path>:<provider>:<name>`.
+  `usdt/<path>:<provider>:<name>`; both take the process id, then the cookie,
+  then the mechanism.
 - **What the loader does,** as libbpf's `usdt.c`: it reads the
   `.note.stapsdt` notes (prelinked and position-independent binaries, probe
   semaphores), parses each place's argument specs for x86_64 or arm64
