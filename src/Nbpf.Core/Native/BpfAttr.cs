@@ -23,6 +23,8 @@ internal unsafe struct MapCreateAttr
     public uint BtfFd;           // the BTF the two type ids are in; 0 with no ids
     public uint BtfKeyTypeId;    // 0 = no type given (a global-data section has none)
     public uint BtfValueTypeId;
+    public uint BtfVmlinuxValueTypeId; // a struct_ops map's value: bpf_struct_ops_<name> in the kernel's BTF (5.6)
+    public ulong MapExtra;       // bloom filter: hashes; arena: user address (5.16)
 }
 
 /// <summary>Attr for BPF_BTF_LOAD.</summary>
@@ -78,6 +80,10 @@ internal struct ProgTestRunAttr
     public ulong DataOut;    // user-space pointer, 0 = don't copy out
     public uint Repeat;
     public uint Duration;    // out: mean ns per run
+    public uint CtxSizeIn;   // a context instead of data: what syscall programs take
+    public uint CtxSizeOut;
+    public ulong CtxIn;      // user-space pointer; a syscall program's is written back here
+    public ulong CtxOut;
 }
 
 /// <summary>Attr for BPF_PROG_LOAD.</summary>
@@ -105,6 +111,26 @@ internal unsafe struct ProgLoadAttr
     public uint LineInfoCnt;
     public uint AttachBtfId;     // fentry/fexit: the kernel function's id in vmlinux BTF (5.5)
     public uint AttachBtfObjFd;  // 0 = vmlinux; a module's BTF fd otherwise (5.11)
+}
+
+/// <summary>Attr for BPF_BTF_GET_FD_BY_ID.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct BtfGetFdByIdAttr
+{
+    public uint BtfId;
+    public uint NextId;
+    public uint OpenFlags;
+}
+
+/// <summary>Attr for BPF_LINK_CREATE of an freplace program: <see cref="LinkCreateAttr"/> and the function of the target program, by its id in that program's BTF.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct LinkCreateTargetAttr
+{
+    public uint ProgFd;
+    public uint TargetFd;
+    public uint AttachType;
+    public uint Flags;
+    public uint TargetBtfId;
 }
 
 /// <summary>Attr for BPF_RAW_TRACEPOINT_OPEN. With a null name it attaches a BTF-typed

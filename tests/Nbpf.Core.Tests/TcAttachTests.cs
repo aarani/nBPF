@@ -185,11 +185,64 @@ public class TcAttachTests
         Assert.Equal(hasTcx ? TcAttachMechanism.Tcx : TcAttachMechanism.Netlink, auto.Mechanism);
     }
 
+    [KernelFeatureFact(ProgType = BpfProgType.SchedCls, Pinning = true)]
+    public void A_pinned_tcx_link_stays_attached_until_it_is_detached()
+    {
+        using var pins = new PinDirectory();
+        using var obj = BpfObject.Load(DropObject);
+        using var sender = new UdpClient(AddressFamily.InterNetwork);
+
+        using (var attachment = obj.Programs["drop_egress"].AttachTc(Loopback))
+        {
+            if (attachment.Mechanism == TcAttachMechanism.Netlink)
+            {
+                var refused = Assert.Throws<InvalidOperationException>(() => attachment.Pin(pins["egress"]));
+                Assert.Contains("netlink", refused.Message);
+                return;
+            }
+
+            attachment.Pin(pins["egress"]);
+        }
+
+        for (int i = 0; i < Datagrams; i++)
+            TrySend(sender, BlockedPort);
+        Assert.Equal((ulong)Datagrams, Hits(obj, 0));
+
+        using var link = BpfLink.Open(pins["egress"]);
+        Assert.Equal(BpfLinkType.Tcx, link.Type);
+        link.Detach();
+        DetachSettle.Settle(() => TrySend(sender, BlockedPort), () => Hits(obj, 0));
+    }
+
     private static UdpClient Receiver(ushort port)
     {
         var client = FixedPort.UdpReceiver(new IPEndPoint(IPAddress.Loopback, port));
         client.Client.ReceiveTimeout = (int)Timeout.TotalMilliseconds;
         return client;
+    }
+
+    [KernelFeatureTheory(ProgType = BpfProgType.SchedCls)]
+    [InlineData(TcAttachMechanism.Auto)]
+    [InlineData(TcAttachMechanism.Netlink)]
+    public void The_program_of_an_attachment_is_replaced_while_it_stays_attached(TcAttachMechanism mechanism)
+    {
+        using var obj = BpfObject.Load(DropObject);
+        using var pass = BpfProgram.Load(BpfProgType.SchedCls, [Insns.Asm.MovImm(Insns.Reg.R0, 0), Insns.Asm.Exit()]);
+        using var blocked = Receiver(BlockedPort);
+        using var sender = new UdpClient(AddressFamily.InterNetwork);
+
+        using var attachment = pass.AttachTc(Loopback, TcAttachType.Egress, mechanism);
+        Send(sender, BlockedPort);
+        Assert.Equal(Payload, Receive(blocked));
+
+        attachment.Update(obj.Programs["drop_egress"]);
+        TrySend(sender, BlockedPort);
+        Assert.Equal(1ul, Hits(obj, 0));
+
+        attachment.Update(pass);
+        Send(sender, BlockedPort);
+        Assert.Equal(Payload, Receive(blocked));
+        Assert.Equal(1ul, Hits(obj, 0));
     }
 
     private static void Send(UdpClient sender, ushort port)

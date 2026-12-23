@@ -1,3 +1,4 @@
+using Nbpf.Btf;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.IL;
 using System.Reflection.Metadata;
@@ -8,8 +9,7 @@ namespace Nbpf.Compiler.Object;
 internal sealed class BtfTypes(BtfBuilder btf)
 {
     private readonly Dictionary<string, int> _structs = [];
-    private int _xdpMd;
-    private int _skBuff;
+    private readonly Dictionary<string, int> _contexts = [];
 
     internal int Int32 => btf.Int("int", 4, true);
 
@@ -114,59 +114,61 @@ internal sealed class BtfTypes(BtfBuilder btf)
         ? definition.Assembly.GetType(definition.Handle).CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.KernelTypeAttribute")?.FixedArguments[0].Value as string
         : null;
 
-    /// <summary><c>struct xdp_md</c>, the context an XDP program is given.</summary>
-    internal int XdpMd()
+    /// <summary>
+    /// The structure a program's context is (<c>xdp_md</c>, <c>__sk_buff</c>, <c>bpf_sock_addr</c>, ...), as the kernel's UAPI header lays it out. The kernel knows the
+    /// context type of a program by its name, and takes it only as a structure: a forward declaration leaves the program's prototype unusable, so that nothing may
+    /// replace it (freplace). The members are there to be a faithful description; the compiler's context access uses the offsets.
+    /// </summary>
+    internal int Context(string structure)
     {
-        if (_xdpMd != 0)
-            return _xdpMd;
+        if (_contexts.TryGetValue(structure, out var known))
+            return known;
 
+        var layout = ContextLayouts.All[structure];
         var u32 = btf.Int("unsigned int", 4, false);
-        string[] fields = ["data", "data_end", "data_meta", "ingress_ifindex", "rx_queue_index"];
-        return _xdpMd = btf.Struct("xdp_md", 20, fields.Select((n, i) => new BtfMemberSpec(n, u32, i * 32)).ToList());
+        var members = layout.Members.Select(member =>
+        {
+            var type = (member.Size, member.Signed) switch
+            {
+                (1, false) => btf.Int("unsigned char", 1, false),
+                (2, false) => btf.Int("unsigned short", 2, false),
+                (4, false) => u32,
+                (4, true) => btf.Int("int", 4, true),
+                (8, false) => btf.Int("unsigned long long", 8, false),
+                _ => throw new NotSupportedException($"{structure}.{member.Name}: {member.Size} bytes, signed {member.Signed}"),
+            };
+            return new BtfMemberSpec(member.Name, member.Count == 1 ? type : btf.Array(type, u32, member.Count), member.Offset * 8);
+        }).ToList();
+        return _contexts[structure] = btf.Struct(structure, layout.Size, members);
     }
 
     /// <summary>
-    /// <c>struct __sk_buff</c>, the context a traffic control program is given, as the kernel's UAPI header (<c>linux/bpf.h</c>) lays it out. The kernel
-    /// compares the context type of a program by its name, so the members are only here to be a faithful description; reading them is for the compiler's
-    /// context access, which uses the offsets.
+    /// A context structure that <c>linux/bpf.h</c> does not have (<c>bpf_nf_ctx</c>, <c>bpf_perf_event_data</c>), as the pinned kernel BTF lays it out. A
+    /// structure a member is, or points to, is only its name (and, for a member, its size) here.
     /// </summary>
-    internal int SkBuff()
+    internal int KernelContext(string structure)
     {
-        if (_skBuff != 0)
-            return _skBuff;
+        if (_contexts.TryGetValue(structure, out var known))
+            return known;
 
-        var u32 = btf.Int("unsigned int", 4, false);
-        var u64 = btf.Int("unsigned long long", 8, false);
-        var u8 = btf.Int("unsigned char", 1, false);
-        var members = new List<BtfMemberSpec>();
-        void Add(string name, int type, int offset) => members.Add(new BtfMemberSpec(name, type, offset * 8));
-        void Words(string name, int offset, int count) => Add(name, count == 1 ? u32 : btf.Array(u32, u32, count), offset);
-
-        string[] leading = ["len", "pkt_type", "mark", "queue_mapping", "protocol", "vlan_present", "vlan_tci", "vlan_proto", "priority", "ingress_ifindex", "ifindex", "tc_index"];
-        for (var i = 0; i < leading.Length; i++)
-            Words(leading[i], i * 4, 1);
-        Words("cb", 48, 5);
-        Words("hash", 68, 1);
-        Words("tc_classid", 72, 1);
-        Words("data", 76, 1);
-        Words("data_end", 80, 1);
-        Words("napi_id", 84, 1);
-        Words("family", 88, 1);
-        Words("remote_ip4", 92, 1);
-        Words("local_ip4", 96, 1);
-        Words("remote_ip6", 100, 4);
-        Words("local_ip6", 116, 4);
-        Words("remote_port", 132, 1);
-        Words("local_port", 136, 1);
-        Words("data_meta", 140, 1);
-        Add("flow_keys", u64, 144);
-        Add("tstamp", u64, 152);
-        Words("wire_len", 160, 1);
-        Words("gso_segs", 164, 1);
-        Add("sk", u64, 168);
-        Words("gso_size", 176, 1);
-        Add("tstamp_type", u8, 180);
-        Add("hwtstamp", u64, 184);
-        return _skBuff = btf.Struct("__sk_buff", 192, members);
+        var layout = KernelPrototypes.Structure(structure);
+        var members = layout.Members.Select(member =>
+        {
+            var type = KernelPrototypes.Strip(member.Type) switch
+            {
+                IBtfPtr pointer when KernelPrototypes.Strip(pointer.Pointee) is { Name.Length: > 0 } pointee => btf.Pointer(Opaque(pointee.Name, 0)),
+                IBtfStruct inner => btf.Struct(inner.Name, KernelPrototypes.SizeOf(inner), []),
+                IBtfInt integer => btf.Int(integer.Name, (int)integer.SizeBytes, integer.IsSigned),
+                _ => throw new NotSupportedException($"{structure}.{member.Name} is of a type the compiler does not describe"),
+            };
+            return new BtfMemberSpec(member.Name, type, (int)member.BitOffset);
+        }).ToList();
+        return _contexts[structure] = btf.Struct(structure, KernelPrototypes.SizeOf(layout), members);
     }
 }
+
+/// <summary>A context structure's size and members, in the order of their offsets (<see cref="ContextLayouts"/>, written by eng/gen-helpers.cs).</summary>
+internal sealed record ContextLayout(int Size, ContextMember[] Members);
+
+/// <summary>A member of a context structure: its offset, the size of one element and how many there are.</summary>
+internal sealed record ContextMember(string Name, int Offset, int Size, int Count, bool Signed = false);

@@ -39,6 +39,14 @@ internal sealed unsafe class GlobalSection : IDisposable
         }
     }
 
+    /// <summary>Globals in memory somebody else mapped and unmaps: an object's <c>__arena</c> variables, in its arena.</summary>
+    internal GlobalSection(byte* mapped, int size)
+    {
+        _handle = null!; // every access is to the mapping
+        Size = size;
+        _mapped = mapped;
+    }
+
     internal T Read<T>(int offset) where T : unmanaged
     {
         CheckRange<T>(offset);
@@ -123,7 +131,7 @@ internal sealed unsafe class GlobalSection : IDisposable
         if (_disposed)
             return;
         _disposed = true;
-        if (_mapped != null)
+        if (_mapped != null && _mappedLength != 0)
             Libc.Munmap(_mapped, _mappedLength);
     }
 }

@@ -27,7 +27,7 @@ public partial class DiagnosticsTests
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "ContextIndexes", "ContextSockets", "TracingMisuse");
 
     /// <summary>The kernel an object is compiled for, where it is not the default (5.15): the helper rules depend on it.</summary>
     private static CompilerOptions OptionsFor(string name) =>
@@ -316,6 +316,49 @@ public partial class DiagnosticsTests
     }
 
     [Fact]
+    public void PinByName_on_a_global_that_is_not_a_map_is_refused()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        ReadOne(assembly, diagnostics, "BadPin");
+
+        var error = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticCodes.UnsupportedGlobal, error.Code);
+        Assert.Contains("is [PinByName], which pins a map", error.Message);
+    }
+
+    [Fact]
+    public void Each_map_the_kernel_would_refuse_is_reported_with_the_reason()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, "BadMapDeclarations");
+
+        Assert.Empty(model.Maps);
+        string[] reasons =
+        [
+            "unsized' needs [MaxEntries(n)]",
+            "narrowDevices' has values of type",
+            "sizedStorage' is a storage map",
+            "noFrames' keeps 0 frames",
+            "manyHashes' uses 20 hash functions",
+            "ofPrograms' holds maps of type",
+            "unsizedInner' needs [InnerMaxEntries(n)]",
+            "unaligned' is mapped at 0x64",
+            "has [ArenaGlobal] fields",
+            "empty' has a size of 0",
+            "unevenRing' holds 5000 bytes",
+            "smallRing' holds 2048 bytes",
+            "deepFrames' keeps 655361 frames",
+            "vast' has 1048577 pages",
+        ];
+        Assert.Equal(reasons.Length, diagnostics.Count());
+        Assert.All(reasons, reason => Assert.Single(diagnostics, d => d.Message.Contains(reason, StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void A_program_with_several_problems_gets_all_of_them_not_just_the_first()
     {
         using var set = new AssemblySet();
@@ -345,8 +388,8 @@ public partial class DiagnosticsTests
         var module = new IlToIr(model, diagnostics).BuildModule();
 
         var programs = module.Functions.Where(f => f.Program is not null).Select(f => f.Method.Name).Order();
-        // ConnectCannotBeRefused breaks a rule that is checked on the IR, after it is built.
-        Assert.Equal(["CleanProgram", "ConnectCannotBeRefused", "ReadsFields", "ReturnsAnInt"], programs);
+        // Those named for what they cannot return break a rule that is checked on the IR, after it is built.
+        Assert.Equal(["AnIngressProgramCannotReportCongestion", "AReceiveCannotBeRefused", "AValueTheCompilerCannotSee", "CleanProgram", "ConnectCannotBeRefused", "ReadsFields", "ReturnsAnInt"], programs);
         // CleanProgram's callees were compiled with it.
         Assert.Contains(module.Functions, f => f.Method.Name == "Checksum");
         Assert.Contains(module.Functions, f => f.Method.Name == "Add");

@@ -306,10 +306,10 @@ public sealed class RingBuffer
     public ulong Query(RingbufQueryFlags what) => throw KernelOnly.Exception();
 
     /// <summary>
-    /// Copies <paramref name="value"/> into the buffer as one event (<c>bpf_ringbuf_output</c>). When the buffer is full the event is lost. The flags say whether to wake
+    /// Copies <paramref name="value"/> into the buffer as one event (<c>bpf_ringbuf_output</c>). False when the buffer is full and the event is lost. The flags say whether to wake
     /// the host that is waiting on the buffer: by default the kernel decides, <see cref="RingbufFlags.NoWakeup"/> never does and <see cref="RingbufFlags.ForceWakeup"/> always does.
     /// </summary>
-    public void Output<T>(in T value, RingbufFlags flags = 0) where T : unmanaged => throw KernelOnly.Exception();
+    public bool Output<T>(in T value, RingbufFlags flags = 0) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>
     /// Reserves room for one event in the buffer (<c>bpf_ringbuf_reserve</c>), to be filled in place and then
@@ -336,7 +336,7 @@ public sealed class RingBuffer<TEvent> where TEvent : unmanaged
     private RingBuffer() { }
 
     /// <summary>Copies <paramref name="value"/> into the buffer as one event (<c>bpf_ringbuf_output</c>); see <see cref="RingBuffer.Output{T}"/>.</summary>
-    public void Output(in TEvent value, RingbufFlags flags = 0) => throw KernelOnly.Exception();
+    public bool Output(in TEvent value, RingbufFlags flags = 0) => throw KernelOnly.Exception();
 
     /// <summary>Reserves room for one event (<c>bpf_ringbuf_reserve</c>), to be filled in place and then <see cref="Submit"/>ted or <see cref="Discard"/>ed, on every path; see <see cref="RingBuffer.Reserve{T}"/>.</summary>
     public MapValue<TEvent> Reserve() => throw KernelOnly.Exception();

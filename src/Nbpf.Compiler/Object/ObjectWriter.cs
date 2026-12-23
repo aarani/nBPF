@@ -15,15 +15,63 @@ namespace Nbpf.Compiler.Object;
 /// <c>license</c>, <c>.BTF</c> and <c>.BTF.ext</c>, symbols, and the relocations that name maps, globals
 /// and call targets. The shape follows clang's, which is the shape the loader (and libbpf) expects.
 /// </summary>
-public static class ObjectWriter
+public static partial class ObjectWriter
 {
-    private const int MapDefinitionSize = 32; // four pointers, as in a libbpf map struct
+    /// <summary>The section of arena globals (<c>__arena</c>): the name of the arena's address space.</summary>
+    private const string ArenaSection = ".addr_space.1";
 
-    /// <summary>A map's definition: four pointers (type, key, value, max_entries), and a fifth, map_flags, for the maps that need creation flags.</summary>
-    private static int DefinitionSize(MapInfo map) => map.Flags != 0 ? MapDefinitionSize + 8 : MapDefinitionSize;
+    /// <summary>A map's definition: a pointer for each thing it says, as in a libbpf map struct. <c>values</c>, which comes last, is a flexible array and takes no room.</summary>
+    private static int DefinitionSize(MapInfo map) => 8 * MapMembers(map).Count(m => m != "values");
 
     private static int DefinitionOffset(IReadOnlyList<MapInfo> maps, int index) => maps.Take(index).Sum(DefinitionSize);
-    private const int MapTypeHash = 1, MapTypeArray = 2, MapTypeProgArray = 3, MapTypeRingBuf = 27;
+
+    /// <summary>The members of a map's definition, in the order they are written.</summary>
+    private static List<string> MapMembers(MapInfo map)
+    {
+        var members = new List<string> { "type" };
+        if (map.KeyBytes > 0)
+            members.Add("key_size");
+        else if (map.HasKey)
+            members.Add("key");
+        if (map.ValueBytes > 0)
+            members.Add("value_size");
+        else if (map.HasValue)
+            members.Add("value");
+        if (map.MaxEntries > 0)
+            members.Add("max_entries");
+        // The creation flags, the program's and the type's (a trie's BPF_F_NO_PREALLOC).
+        if (map.Flags != 0)
+            members.Add("map_flags");
+        if (map.Extra != 0)
+            members.Add("map_extra");
+        if (map.PinByName)
+            members.Add("pinning");
+        if (map.Inner is not null)
+            members.Add("values");
+        return members;
+    }
+
+    /// <summary>The struct of pointers that says what a map is: a number is a pointer to an array of that many ints (libbpf's <c>__uint</c>), a type a pointer to it.</summary>
+    private static int DescribeMap(BtfBuilder btf, BtfTypes types, MapInfo map)
+    {
+        int Number(int value) => btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, value));
+        var members = MapMembers(map).Select((name, i) => new BtfMemberSpec(name, name switch
+        {
+            "type" => Number(map.BpfType),
+            "key_size" => Number(map.KeyBytes),
+            "key" => btf.Pointer(types.For(map.Key)),
+            "value_size" => Number(map.ValueBytes),
+            "value" => btf.Pointer(types.For(map.Value)),
+            "max_entries" => Number(map.MaxEntries),
+            "map_flags" => Number(checked((int)map.Flags)),
+            // __ulong for an address, which does not fit __uint: an enum of one value.
+            "map_extra" => map.Kind == MapKind.Arena ? btf.Enum64("map_extra_value", map.Extra) : Number(checked((int)map.Extra)),
+            "pinning" => Number(1), // LIBBPF_PIN_BY_NAME
+            // __array(values, struct inner): the template of the inner maps.
+            _ => btf.Array(btf.Pointer(DescribeMap(btf, types, map.Inner!)), types.ArrayIndex, 0),
+        }, i * 64)).ToArray();
+        return btf.Struct("", DefinitionSize(map), members);
+    }
 
     /// <summary>Writes the object, or returns null with the reason in <paramref name="diagnostics"/>.</summary>
     public static byte[]? Write(CompiledModule module, BpfObjectModel obj, DiagnosticBag diagnostics)
@@ -41,11 +89,11 @@ public static class ObjectWriter
             .ToList();
         // Programs, maps, globals and externs are found by their names; every other symbol is given a name none of them has.
         var taken = new HashSet<string>(
-            [.. obj.Programs.Select(p => p.Method.Name), .. obj.Maps.Select(m => m.Name), .. obj.Globals.Select(g => g.Name)], StringComparer.Ordinal);
+            [.. obj.Programs.Select(p => p.Name), .. obj.Maps.Select(m => m.Name), .. obj.Globals.Select(g => g.Name), .. obj.StructOps.Select(s => s.Name)], StringComparer.Ordinal);
         foreach (var relocation in module.Functions.SelectMany(f => f.Relocations))
         {
             if (relocation.Kind == RelocKind.Kfunc && relocation.Target is string kfunc && !taken.Add(kfunc)
-                && (obj.Programs.Any(p => p.Method.Name == kfunc) || obj.FindMap(kfunc) is not null || obj.FindGlobal(kfunc) is not null))
+                && (obj.Programs.Any(p => p.Name == kfunc) || obj.FindMap(kfunc) is not null || obj.FindGlobal(kfunc) is not null))
             {
                 diagnostics.Error(DiagnosticCodes.AmbiguousName,
                     $"'{obj.Name}.{kfunc}' has the name of a kernel function the object calls, and one object cannot have both: rename it.", null);
@@ -102,7 +150,7 @@ public static class ObjectWriter
         {
             var size = global.Literal?.Length ?? TypeLayouts.Of(global.Type!, out _)?.Size ?? 8;
             var alignment = global.Literal is null ? (ulong)size : 1;
-            var name = global.ReadOnly ? ".rodata" : global.Initial is not (null or 0) ? ".data" : ".bss";
+            var name = global.InArena ? ArenaSection : global.ReadOnly ? ".rodata" : global.Literal is not null || global.Initial is not (null or 0) ? ".data" : ".bss";
             var (bytes, align, current) = sections.GetValueOrDefault(name, ([], 1, 0));
             var offset = (int)((current + alignment - 1) / alignment * alignment);
             if (name != ".bss")
@@ -118,7 +166,7 @@ public static class ObjectWriter
         }
 
         var dataIndex = new Dictionary<string, int>();
-        foreach (var name in new[] { ".rodata", ".data", ".bss" })
+        foreach (var name in new[] { ".rodata", ".data", ".bss", ArenaSection })
         {
             if (!sections.TryGetValue(name, out var s))
                 continue;
@@ -147,6 +195,8 @@ public static class ObjectWriter
             }
         }
 
+        var structOps = PlaceStructOps(elf, obj, functionSymbols);
+
         // ---- license
         var license = Encoding.ASCII.GetBytes(obj.License + "\0");
         var licenseIndex = elf.Add(new ElfSection("license", ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfWrite, 1, license));
@@ -164,7 +214,7 @@ public static class ObjectWriter
         // A kernel function is an undefined symbol; the loader finds it in the running kernel by name.
         var kfuncs = new SortedDictionary<string, ElfSym>(StringComparer.Ordinal);
         ElfSym Kfunc(string name) =>
-            kfuncs.TryGetValue(name, out var symbol) ? symbol : kfuncs[name] = elf.AddSymbol(new ElfSym(name, ElfSymbolKind.NoType, global: true, 0, 0, 0));
+            kfuncs.TryGetValue(name, out var symbol) ? symbol : kfuncs[name] = elf.AddSymbol(new ElfSym(ExternName(name), ElfSymbolKind.NoType, global: true, 0, 0, 0));
 
         // So is a kernel variable ([Ksym]).
         var ksyms = new SortedDictionary<string, (KernelVariable Variable, ElfSym Symbol)>(StringComparer.Ordinal);
@@ -206,9 +256,10 @@ public static class ObjectWriter
         {
             DescribeMaps(btf, types, obj);
             DescribeGlobals(btf, types, placedGlobals);
+            DescribeStructOps(btf, structOps);
             var kernelStructs = DescribeKernelStructs(btf, codeSections);
             DescribeFunctions(btf, ext, types, codeSections, names, sources, kernelStructs);
-            DescribeExterns(btf, types, kfuncs.Keys, ksyms.Values.Select(k => k.Variable));
+            DescribeExterns(btf, types, kfuncs.Keys, ksyms.Values.Select(k => k.Variable), module.Source.TargetKernel);
         }
         catch (NotSupportedException e)
         {
@@ -224,11 +275,11 @@ public static class ObjectWriter
     }
 
     /// <summary>
-    /// The ELF symbol for a function: a program is its method's name, anything it calls is qualified by its type. A callee whose name is taken gets a
+    /// The ELF symbol for a function: a program is its own name, anything it calls is qualified by its type. A callee whose name is taken gets a
     /// number after it when the object is written.
     /// </summary>
     internal static string SymbolName(IrFunction function) =>
-        function.Program is not null ? function.Method.Name : function.Name.Replace('.', '_');
+        function.Program?.Name ?? function.Name.Replace('.', '_');
 
     private static byte[] Encode(BpfInsn[] instructions)
     {
@@ -257,33 +308,7 @@ public static class ObjectWriter
         for (var i = 0; i < obj.Maps.Count; i++)
         {
             var map = obj.Maps[i];
-            var mapType = map.Kind switch { MapKind.ProgramArray => MapTypeProgArray, MapKind.RingBuffer => MapTypeRingBuf, MapKind.Queue or MapKind.Stack => KernelSurface.SequenceMaps.Values.First(m => m.Kind == map.Kind).BpfType, var keyed => KernelSurface.KeyedMaps.Values.First(m => m.Kind == keyed).BpfType };
-            // A ring buffer has no keys or values: its size is all there is.
-            BtfMemberSpec[] members = map.Kind == MapKind.RingBuffer
-                ?
-                [
-                    new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
-                    new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 64),
-                ]
-                : map.Kind is MapKind.Queue or MapKind.Stack
-                ?
-                [
-                    // Values and no keys: a key_size of 0, which is what leaving "key" out says.
-                    new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
-                    new BtfMemberSpec("value", btf.Pointer(types.For(map.Value)), 64),
-                    new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 128),
-                ]
-                :
-                [
-                    new BtfMemberSpec("type", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, mapType)), 0),
-                    new BtfMemberSpec("key", btf.Pointer(types.For(map.Key)), 64),
-                    new BtfMemberSpec("value", btf.Pointer(types.For(map.Value)), 128),
-                    new BtfMemberSpec("max_entries", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, map.MaxEntries)), 192),
-                ];
-            if (map.Flags != 0)
-                // The creation flags, as libbpf's __uint(map_flags, N) writes them: a pointer to an array of N ints. A trie's BPF_F_NO_PREALLOC (1) is here whether the program asked or not.
-                members = [.. members, new BtfMemberSpec("map_flags", btf.Pointer(btf.Array(types.Int32, types.ArrayIndex, checked((int)map.Flags))), members[^1].BitOffset + 64)];
-            var definition = btf.Struct("", DefinitionSize(map), members);
+            var definition = DescribeMap(btf, types, map);
             variables.Add(new BtfSectionVar(btf.Var(map.Name, definition, global: true), DefinitionOffset(obj.Maps, i), DefinitionSize(map)));
         }
 
@@ -395,11 +420,23 @@ public static class ObjectWriter
     };
 
     /// <summary>
+    /// What the object calls a kfunc: its name, but for one whose own name has a "___" suffix, which libbpf takes for the program's flavour of an
+    /// extern and drops. One more suffix for it to drop leaves the kfunc's name (scx's <c>compat.bpf.h</c> does the same).
+    /// </summary>
+    private static string ExternName(string kfunc) => kfunc.Contains("___", StringComparison.Ordinal) ? kfunc + "___compat" : kfunc;
+
+    /// <summary>
     /// The kernel functions the object calls, each an extern function with the pinned kernel's prototype, and the kernel variables it uses, each an extern
     /// variable of the declared type: all listed in <c>.ksyms</c> as libbpf expects.
     /// </summary>
-    private static void DescribeExterns(BtfBuilder btf, BtfTypes declared, IEnumerable<string> names, IEnumerable<KernelVariable> variables)
+    private static void DescribeExterns(
+        BtfBuilder btf, BtfTypes declared, IEnumerable<string> names, IEnumerable<KernelVariable> variables, Helpers.KernelVersion target)
     {
+        // The two session kfuncs take the context from Linux 7.0 and nothing before, and libbpf holds an extern to the running kernel's prototype, so
+        // no one declaration suits it on both: a target kernel that has sessions and is older than 7.0 gets the older one. The call passes the context
+        // either way, which the older function does not read.
+        var withoutContext = target >= new Helpers.KernelVersion(6, 12) && target < new Helpers.KernelVersion(7, 0);
+
         var types = new Dictionary<IBtfType, int>(ReferenceEqualityComparer.Instance);
         int Convert(IBtfType? type)
         {
@@ -426,8 +463,10 @@ public static class ObjectWriter
         var functions = names.Select(name =>
         {
             var proto = KernelPrototypes.Find(name)[0].Proto;
-            var parameters = proto.Params.Select(a => (a.Name, Convert(a.Type))).ToList();
-            return new BtfSectionVar(btf.ExternFunc(name, btf.FuncProto(Convert(proto.ReturnType), parameters)), 0, 0);
+            var parameters = withoutContext && name is "bpf_session_is_return" or "bpf_session_cookie"
+                ? []
+                : proto.Params.Select(a => (a.Name, Convert(a.Type))).ToList();
+            return new BtfSectionVar(btf.ExternFunc(ExternName(name), btf.FuncProto(Convert(proto.ReturnType), parameters)), 0, 0);
         }).ToList();
         functions.AddRange(variables.Select(v => new BtfSectionVar(
             btf.ExternVar(v.Name, declared.Extern(v.Type)), 0, TypeLayouts.Of(v.Type, out _)?.Size ?? 0)));
@@ -470,15 +509,22 @@ public static class ObjectWriter
                 }
 
                 var method = function.Source.Method;
-                // A program on a kernel function takes one parameter, its context, whatever its C# method declares (the rest are read from it).
-                var parameters = function.Source.Program is { Kind: var kind } && ProgramParameters.IsOnKernelFunction(kind)
+                // A program on a prototype of the kernel takes one parameter, its context, whatever its C# method declares (the rest are read from it).
+                var parameters = function.Source.Program is { Kind: var kind } && ProgramParameters.HasPrototype(kind)
                     ? [("ctx", kind == ProgramKind.Kprobe ? btf.Pointer(0) : btf.Pointer(btf.Int("unsigned long long", 8, false)))]
+                    : function.Source.Program is { Kind: ProgramKind.Netfilter }
+                    ? [("ctx", btf.Pointer(types.KernelContext("bpf_nf_ctx")))]
                     : method.Signature.Parameters
-                        .Select((p, i) => (method.ParameterNames[i], ParameterType(btf, types, p)))
+                        .Select((p, i) => (method.ParameterNames[i], function.Source.Program is { Kind: ProgramKind.Freplace } && ContextStructure(p) is { } context
+                            ? btf.Pointer(btf.Struct(context, 0, [])) // the kernel matches a replacement's context by the name of a structure, not of a declaration
+                            : ParameterType(btf, types, p)))
                         .ToList();
                 var returns = method.Signature.ReturnType.IsVoid() ? 0 : Try(types, method.Signature.ReturnType) ?? btf.Int("long long", 8, true);
                 var proto = btf.FuncProto(returns, parameters);
                 var id = btf.Func(names[function.Source], proto, global: function.Source.Program is not null);
+                // The program's BTF prototype is its context's; what it declares of the target's parameters is in a tag beside it, for the loader to check.
+                if (function.Source.Program is { OnBpfProgram: true } traced)
+                    btf.DeclTag(TargetParametersTag + ProgramParameters.Declaration(method, traced), id);
                 funcInfo.Add((offset, id));
 
                 SourceLocation? last = null;
@@ -502,11 +548,24 @@ public static class ObjectWriter
         }
     }
 
+    /// <summary>The text of the decl tag on a program on a BPF program's function, before the parameters it declares (what the loader reads: <c>ProgramTargets.DeclaredTag</c>).</summary>
+    internal const string TargetParametersTag = "nbpf:target:";
+
+    /// <summary>The structure of a context that is not written out in the object's BTF, or null: XDP's and the socket buffer's are.</summary>
+    private static string? ContextStructure(TypeSig parameter) =>
+        parameter is NamedSig { FullName: "Nbpf.Kernel.XdpContext" or "Nbpf.Kernel.SkBuffContext" } ? null
+            : parameter is NamedSig { FullName: "Nbpf.Kernel.PerfEventContext" } ? "bpf_perf_event_data"
+            : ContextFields.StructureOf(parameter);
+
     private static int ParameterType(BtfBuilder btf, BtfTypes types, TypeSig parameter) =>
-        parameter is NamedSig { FullName: "Nbpf.Kernel.XdpContext" }
-            ? btf.Pointer(types.XdpMd())
-            : parameter is NamedSig { FullName: "Nbpf.Kernel.SkBuffContext" }
-            ? btf.Pointer(types.SkBuff())
+        ContextFields.StructureOf(parameter) is { } structure
+            ? btf.Pointer(types.Context(structure))
+            : parameter is NamedSig { FullName: "Nbpf.Kernel.PerfEventContext" }
+                ? btf.Pointer(types.KernelContext("bpf_perf_event_data"))
+            : parameter is ByRefSig { Element: var referenced } // a syscall program's context
+                ? btf.Pointer(Try(types, referenced) ?? 0)
+            : parameter is NamedSig { FullName: "Nbpf.Kernel.LircContext" }
+                ? btf.Pointer(btf.Int("unsigned int", 4, false))
             : TracepointFields.EventOf(parameter) is not null
                 ? btf.Pointer(0)
             : parameter is NamedSig { FullName: "Nbpf.Kernel.TracepointContext" }

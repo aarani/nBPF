@@ -12,7 +12,7 @@ internal static class TcNetlink
 {
     // linux/rtnetlink.h
     internal const ushort RTM_NEWQDISC = 36, RTM_NEWTFILTER = 44, RTM_DELTFILTER = 45;
-    internal const ushort NLM_F_ECHO = 0x8, NLM_F_EXCL = 0x200, NLM_F_CREATE = 0x400;
+    internal const ushort NLM_F_ECHO = 0x8, NLM_F_REPLACE = 0x100, NLM_F_EXCL = 0x200, NLM_F_CREATE = 0x400;
     internal const ushort TCA_KIND = 1, TCA_OPTIONS = 2;
 
     // linux/pkt_cls.h
@@ -62,6 +62,24 @@ internal static class TcNetlink
             RtNetlink.NLM_F_REQUEST | RtNetlink.NLM_F_ACK | NLM_F_CREATE | NLM_F_EXCL | NLM_F_ECHO,
             sequence);
         WriteTcMsg(message.Reserve(TcMsgLength), ifindex, handle: 0, parent, info: AllProtocols);
+        message.AddString(TCA_KIND, "bpf");
+        int options = message.BeginNested(TCA_OPTIONS);
+        message.AddUInt32(TCA_BPF_FD, (uint)progFd);
+        message.AddString(TCA_BPF_NAME, FilterName);
+        message.AddUInt32(TCA_BPF_FLAGS, TCA_BPF_FLAG_ACT_DIRECT);
+        message.EndNested(options);
+        return message.Build();
+    }
+
+    /// <summary>
+    /// RTM_NEWTFILTER that puts <paramref name="progFd"/> into the cls_bpf filter <paramref name="filter"/>, in one step. Without
+    /// NLM_F_CREATE, so that a filter that is gone is ENOENT and none is made.
+    /// </summary>
+    internal static byte[] EncodeReplaceBpfFilter(uint sequence, int ifindex, uint parent, Filter filter, int progFd)
+    {
+        var message = new NetlinkMessageBuilder(
+            RTM_NEWTFILTER, RtNetlink.NLM_F_REQUEST | RtNetlink.NLM_F_ACK | NLM_F_REPLACE, sequence);
+        WriteTcMsg(message.Reserve(TcMsgLength), ifindex, filter.Handle, parent, info: ((uint)filter.Priority << 16) | AllProtocols);
         message.AddString(TCA_KIND, "bpf");
         int options = message.BeginNested(TCA_OPTIONS);
         message.AddUInt32(TCA_BPF_FD, (uint)progFd);

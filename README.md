@@ -6,10 +6,10 @@ eBPF for C#, with no libbpf and no native dependencies.
   buffers, and attach its programs, all from managed code. It speaks `bpf(2)` directly and parses ELF and BTF itself,
   much as [`cilium/ebpf`](https://github.com/cilium/ebpf) does for Go. This part is the mature one.
 - **A compiler (experimental).** Write the BPF program itself in C#, as a restricted subset, and `dotnet build` turns it
-  into a `.bpf.o` with no clang involved. Today it handles XDP, tc, tracepoint, kprobe and fentry/fexit programs, with typed maps (array, hash,
+  into a `.bpf.o` with no clang involved. Today it handles XDP, tc, cgroup, socket, tunnel, netfilter, tracepoint, kprobe, uprobe, USDT, fentry/fexit, LSM, iterator, syscall, perf_event, struct_ops and freplace programs, with typed maps (array, hash,
   per-CPU, LRU, LPM trie, queue and stack, ring buffer), every helper flag and return value as a generated enum, and the kernel's
-  own structures as generated types that programs read with CO-RE. libbpf loads what it writes, which CI checks. A good deal of
-  the kernel's surface (most program types, several map types and the helpers that wait for them) has no C# form yet: [COMPILER.md](COMPILER.md) lists what remains.
+  own structures as generated types that programs read with CO-RE. libbpf loads what it writes, which CI checks. [COMPILER.md](COMPILER.md) lists
+  what remains.
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code), Anthropic's AI model, working
 > through Claude Code. Across the whole project (library code, tests, fixtures, build scripts and these docs), the
@@ -24,11 +24,12 @@ eBPF for C#, with no libbpf and no native dependencies.
 | | State |
 |---|---|
 | Load a clang-built `.bpf.o`, with maps, global data and CO-RE | Works, tested on Linux 5.4 to 7.0; programs built with libbpf's headers are loaded and run in CI too |
-| Maps (array, hash, per-CPU, LRU, LPM trie, queue and stack, program array), ring buffers, `BPF_PROG_TEST_RUN` | Works |
-| Attach: XDP, tc, cgroup hooks, tracepoints, kprobes, uprobes, fentry/fexit | Works; [STATUS.md](STATUS.md) lists exactly which |
-| Write programs in C# | **Experimental.** XDP and tc programs, and tracepoint, kprobe, fentry and fexit programs, with arguments typed from the kernel function's prototype and tracepoint fields as typed members; typed maps (the kinds above) with their flags, helpers (with callbacks, format strings, timers and socket lookups), and every helper flag, mode and return value as a generated enum; kernel 5.15 or newer; the packages are on nuget.org, as a preview (`0.1.0-preview.4`). libbpf (`bpftool`) loads what the compiler writes: checked in CI |
+| Maps (array, hash, per-CPU, LRU, LPM trie, queue and stack, program array, redirect, socket, storage, maps of maps, bloom filter, stack trace, arena), ring, perf and user ring buffers, `BPF_PROG_TEST_RUN` | Works |
+| Attach: XDP (multi-buffer too), tc, cgroup hooks and socket options, sock_ops, sockmaps, sockets, sk_lookup, flow dissectors, netfilter, LWT routes, lirc, tracepoints, kprobes and uprobes (one or many at once), USDT, fentry/fexit, raw and BTF tracepoints, fmod_ret, LSM, BPF iterators, perf events, functions of other BPF programs (freplace, fentry, fexit); running syscall programs; registering struct_ops; replacing an attached program | Works; [STATUS.md](STATUS.md) lists exactly which |
+| Pin maps, programs and links to bpffs, and open them from another, less privileged, process | Works ([STATUS.md](STATUS.md) says what privileges each kernel asks for) |
+| Write programs in C# | **Experimental.** XDP, tc, cgroup, socket, tunnel and netfilter programs, and tracepoint, kprobe, uprobe (and their sessions), USDT, fentry, fexit, fmod_ret, LSM, iterator, syscall and perf_event programs, with arguments typed from the kernel's prototypes and tracepoint fields as typed members; struct_ops (TCP congestion controls; sched_ext schedulers, with their kfuncs); freplace, and fentry and fexit on other programs; typed maps (the kinds above) with their flags, helpers (with callbacks, format strings, timers and socket lookups), and every helper flag, mode and return value as a generated enum (socket levels and options as generated constants); kernel 5.15 or newer; the packages are on nuget.org, as a preview (`0.1.0-preview.4`). libbpf (`bpftool`) loads what the compiler writes: checked in CI ([session programs](COMPILER.md#kernel-functions-kfuncs) need kernel 7.0 for it, or `--target-kernel`) |
 | Packet headers in C# (XDP, tc) | Every structure of the kernel's BTF is also a value type (`Ethhdr`, `Iphdr`, `Ipv6hdr`, `Tcphdr`, `Udphdr`, `Icmphdr`, ...), read with a bounds-checked cursor (`TryRead`, `Has` and `RefAt`) or with raw pointers from `ctx.Data` in `unsafe` code; a read the verifier would refuse is a compile error |
-| C# programs reading kernel structs (tracing, CO-RE) | Every structure of the kernel's BTF has generated, typed accessors (`task_struct` and what it embeds in the core, the rest in packages named for what is in them), read with a CO-RE relocation and followed through pointers. The pinned BTF is x86_64's, so fields only arm64 has are not there yet. Helpers and most kernel functions (kfuncs) have C# forms, except those that wait for program types or map types; most program types do not yet: [COMPILER.md](COMPILER.md) lists what remains |
+| C# programs reading kernel structs (tracing, CO-RE) | Every structure of the kernel's BTF has generated, typed accessors (`task_struct` and what it embeds in the core, the rest in packages named for what is in them), read with a CO-RE relocation and followed through pointers. The pinned BTF is x86_64's, so fields only arm64 has are not there yet. Every helper and every kernel function (kfunc) the pinned kernel has is callable from C#; [COMPILER.md](COMPILER.md) lists what remains |
 | Load a C# program from the host by its type, `BpfObject.Load(typeof(XdpDrop))` | Works: the host's build embeds the objects of the projects it references |
 | A struct shared by the program and the host (declared once, in a project or a package both reference): map values, events, hash and longest-prefix keys | Works. `RingBuffer<TEvent>` types a ring buffer's events |
 | A generated class for a program, with its programs, maps and read-only globals as typed C# members: `XdpDropSkeleton.Load(new() { BlockedPort = 9999 })` | **Experimental.** Programs, maps (typed by their BTF) and integer globals, read-only and writable; typed ring buffers; programs typed by kind, with their own `Attach` |
@@ -214,7 +215,7 @@ programs built with libbpf's headers. `eng/` has the scripts, and [STATUS.md](ST
 ## Where things are
 
 ```
-src/Nbpf.Core/        the loader: syscalls, programs, maps, ring buffers, object loading, attach
+src/Nbpf.Core/        the loader: syscalls, programs, maps, ring and perf buffers, object loading, attach
 src/Nbpf.Btf/         BTF parser and CO-RE relocation engine
 src/Nbpf.Elf/         ELF reader for BPF objects
 src/Nbpf.Kernel/      what C# BPF programs are written against: attributes, maps, helpers, the contexts of the program types, generated flags and enums

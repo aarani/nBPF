@@ -95,7 +95,9 @@ internal sealed partial class FunctionBuilder
             _inlining.Add(_fn.Method);
 
             var returnClass = TypeClass.Classify(_fn.Method.Signature.ReturnType);
-            if (returnClass.Kind is ClassKind.Aggregate or ClassKind.Unsupported or ClassKind.Map or ClassKind.Wrapper)
+            // An interface member may give back a pointer (a queueing discipline's dequeue, its packet).
+            var givesPointer = _fn.Program is { Kind: ProgramKind.StructOps } && _fn.Method.Signature.ReturnType is GenericInstSig { Generic.FullName: "Nbpf.Kernel.KPtr`1" };
+            if (returnClass.Kind is ClassKind.Aggregate or ClassKind.Unsupported or ClassKind.Map || (returnClass.Kind == ClassKind.Wrapper && !givesPointer))
                 throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{_fn.Method.Name}' returns {Describe(returnClass, _fn.Method.Signature.ReturnType)}, which a BPF program cannot return.");
             _fn.ReturnShape = returnClass.Shape;
 
@@ -104,8 +106,9 @@ internal sealed partial class FunctionBuilder
             _cur = prologue;
             _loc = Location(frame.Body, 0);
             var args = new List<IrInst>();
-            var onKernelFunction = _fn.Program is { } program && ProgramParameters.IsOnKernelFunction(program.Kind);
-            for (var i = 0; !onKernelFunction && i < frame.ArgClass.Length; i++)
+            var onPrototype = _fn.Program is { } program && ProgramParameters.HasPrototype(program.Kind);
+            var onNetfilter = _fn.Program is { Kind: ProgramKind.Netfilter };
+            for (var i = 0; !onPrototype && !onNetfilter && i < frame.ArgClass.Length; i++)
             {
                 var cls = frame.ArgClass[i];
                 if (cls.Kind is not (ClassKind.Scalar or ClassKind.Wrapper))
@@ -114,11 +117,15 @@ internal sealed partial class FunctionBuilder
                 var param = Emit(Op.Param, cls.Shape);
                 param.Imm = i + _fn.FirstParameterRegister;
                 _fn.ParamShapes.Add(cls.Shape);
-                args.Add(_fn.NodeOffset != 0 && cls.Shape == IrShape.Ptr ? Offset(param, _fn.NodeOffset, BinOp.Sub) : param);
+                // What calls the function an freplace program replaces need not leave the high bits of a narrow argument clear.
+                args.Add(_fn.Program is { Kind: ProgramKind.Freplace } ? NarrowArgument(param, ArgType(frame, i))
+                    : _fn.NodeOffset != 0 && cls.Shape == IrShape.Ptr ? Offset(param, _fn.NodeOffset, BinOp.Sub) : param);
             }
 
-            if (onKernelFunction)
+            if (onPrototype)
                 args = EmitKernelFunctionParameters(frame);
+            if (onNetfilter)
+                args = EmitNetfilterParameters(frame);
 
             // Reading the parameters may have left the builder in a later block than the one it began in.
             EmitFrame(frame, _cur, args);
@@ -134,12 +141,13 @@ internal sealed partial class FunctionBuilder
     }
 
     /// <summary>
-    /// A map is one map's address, put in the instruction by the loader: every call has to name one. A phi of maps that is
-    /// left over (one that is only compared, say) has no register to be in either.
+    /// A map is one map's address, put in the instruction by the loader: every call has to name one, or take the map a map of maps holds
+    /// (a pointer the program looked up, which the verifier types as that map). A phi of maps that is left over (one that is only compared,
+    /// say) has no register to be in either.
     /// </summary>
     private void CheckMapsAreStatic()
     {
-        var bad = _mapUses.Where(u => Canon(u.Map).Op != Op.MapRef).Select(u => u.Location)
+        var bad = _mapUses.Where(u => Canon(u.Map).Op is not (Op.MapRef or Op.InnerMap)).Select(u => u.Location)
             .Concat(_fn.Instructions.Where(i => i is { Op: Op.Phi, Shape: IrShape.Map }).Select(i => i.Loc))
             .ToList();
         if (bad.Count == 0)

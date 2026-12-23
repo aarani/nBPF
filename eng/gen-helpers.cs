@@ -6,7 +6,9 @@
 //   src/Nbpf.Kernel/KernelConstants.g.cs           the enums that are no helper's: XdpAction and TcAction (what a program returns) and MapCreateFlags (what a map is created with);
 //                                                  and the numbers a packet's headers carry, EtherType and IpProto, as constants
 //   src/Nbpf.Kernel/HelperFlags.g.cs               typed enums for the flags, modes and levels the helpers take (BPF_F_INGRESS, ...), with the release each value was added in
-//   src/Nbpf.Kernel/SkBuffContext.g.cs             the scalar fields of struct __sk_buff, a traffic control program's context, with offsets and releases
+//   src/Nbpf.Kernel/Contexts.g.cs                  the program contexts that are structures of the UAPI header: every field, with offsets and releases
+//   src/Nbpf.Kernel/Sockets.g.cs                   the sockets the lookup helpers and the contexts give, from the same writer
+//   src/Nbpf.Compiler/Object/ContextLayouts.g.cs   the layout of each context, for the object's BTF
 //
 //
 //   eng/fetch-uapi.sh                          once: the kernel's bpf.h at every release
@@ -100,11 +102,20 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
 }
 text.AppendLine("    ];");
 text.AppendLine();
-// Which helpers move or change the packet: the headers say so in the helper's own comment, and the compiler forgets what it had proved about the packet at a call.
+// Which helpers move or change the packet, so that the compiler forgets what it had proved about the packet at a call. The headers say so in most of those helpers'
+// own comments. The kernel's own list is bpf_helper_changes_pkt_data() in net/core/filter.c: compare the two when the newest header moves on.
 var movers = ReadPacketMovers(File.ReadAllText(newest.Path), helpers.Values.Select(h => h.Name).ToHashSet());
 if (movers.Count < 15 || !movers.Contains("xdp_adjust_head") || !movers.Contains("skb_pull_data"))
     return Fail($"found {movers.Count} helpers that change the packet: the reading of the header is wrong");
-text.AppendLine("    /// <summary>The helpers whose header comment says they change the packet, so that every packet pointer taken before a call to one is invalid after it.</summary>");
+// What the kernel's list has and no comment says: these helpers' descriptions lack the warning, and a tail-called program could call any of the others.
+foreach (var unsaid in new[] { "msg_pop_data", "msg_push_data", "store_hdr_opt", "tail_call" })
+{
+    if (!helpers.Values.Any(h => h.Name == unsaid))
+        return Fail($"'{unsaid}' is listed as changing the packet and is no helper");
+    if (!movers.Add(unsaid))
+        return Fail($"the header now says that {unsaid} changes the packet: take it off the generator's list");
+}
+text.AppendLine("    /// <summary>The helpers that change the packet (the kernel's <c>bpf_helper_changes_pkt_data</c>), so that every packet pointer taken before a call to one is invalid after it.</summary>");
 text.AppendLine($"    internal static readonly IReadOnlySet<string> ChangesPacket = new HashSet<string> {{ {string.Join(", ", movers.Order(StringComparer.Ordinal).Select(m => Quote("bpf_" + m)))} }};");
 text.AppendLine("}");
 
@@ -148,6 +159,10 @@ var xdpAction = ReadNamedEnum(newestText, "xdp_action");
 if (xdpAction is null)
     return Fail("no `enum xdp_action` in " + releases[^1].Tag);
 standalone.Add(("XdpAction", "What an XDP program returns (<c>enum xdp_action</c>): what the kernel does with the packet.", xdpAction, false, "int"));
+var skAction = ReadNamedEnum(newestText, "sk_action");
+if (skAction is null)
+    return Fail("no `enum sk_action` in " + releases[^1].Tag);
+standalone.Add(("SkAction", "What an <c>sk_lookup</c>, <c>sk_reuseport</c>, <c>sk_msg</c> or <c>sk_skb</c> verdict program returns (<c>enum sk_action</c>).", skAction, false, "int"));
 var mapCreate = ReadCommentedEnum(newestText, "flags for BPF_MAP_CREATE command");
 if (mapCreate is null)
     return Fail("no enum under the comment `flags for BPF_MAP_CREATE command` in " + releases[^1].Tag);
@@ -161,6 +176,51 @@ if (tcAction.Members.Count < 9)
 standalone.Add(("TcAction", "What a traffic control program returns (the <c>TC_ACT_*</c> values of <c>linux/pkt_cls.h</c>): what the kernel does with the packet next.", tcAction, false, "int"));
 standalone.Add(("MapCreateFlags", "What a map is created with (the kernel's <c>BPF_F_NO_PREALLOC</c> and the rest of the flags of <c>BPF_MAP_CREATE</c>); a program asks for them with <c>[MapFlags]</c> on the map.", mapCreate, true, "uint"));
 
+// What the other program types return and are told: enums of bpf.h, found by name, by the comment above them or by their first member.
+foreach (var (name, summary, found, flags, underlying) in new (string, string, FlagEnum?, bool, string)[]
+{
+    ("BpfRetCode", "What a lightweight tunnel or flow dissector program returns (<c>enum bpf_ret_code</c>).", ReadNamedEnum(newestText, "bpf_ret_code"), false, "int"),
+    ("SockOpsOp", "The event a <c>sockops</c> program is run for, <c>SockOpsContext.Op</c> (the <c>BPF_SOCK_OPS_*</c> operators).", ReadCommentedEnum(newestText, "List of known BPF sock_ops operators"), false, "uint"),
+    ("SockOpsCbFlags", "The callbacks a <c>sockops</c> program asks for on a connection, the flags of <c>Bpf.SockOpsCbFlagsSet</c>.", ReadCommentedEnum(newestText, "Definitions for bpf_sock_ops_cb_flags"), true, "int"),
+    ("TcpState", "The states of a TCP connection, as <c>SockOpsContext.Args</c> gives them to a <c>StateCb</c> event.", ReadCommentedEnum(newestText, "List of TCP states"), false, "uint"),
+    ("DeviceAccess", "What is asked of a device node: the high 16 bits of <c>CgroupDevContext.AccessType</c>.", ReadEnumWith(newestText, "BPF_DEVCG_ACC_MKNOD"), true, "uint"),
+    ("DeviceType", "The kind of a device node: the low 16 bits of <c>CgroupDevContext.AccessType</c>.", ReadEnumWith(newestText, "BPF_DEVCG_DEV_BLOCK"), false, "uint"),
+})
+{
+    if (found is null)
+        return Fail($"the enum of {name} is not found in {releases[^1].Tag}");
+    standalone.Add((name, summary, found, flags, underlying));
+}
+// What a netfilter program returns, and what an infrared decoder reads: macros of netfilter.h and lirc.h.
+var netfilter = Path.Combine(uapi, $"netfilter-{releases[^1].Tag}.h");
+var lirc = Path.Combine(uapi, $"lirc-{releases[^1].Tag}.h");
+if (!File.Exists(netfilter) || !File.Exists(lirc))
+    return Fail("no netfilter.h or lirc.h in artifacts/kernel-uapi: run eng/fetch-uapi.sh");
+var verdicts = ReadMacroEnum(File.ReadAllText(netfilter), "NF_(?!VERDICT_)");
+var lircModes = new FlagEnum("", "value", [], ReadNumbers(File.ReadAllText(lirc), "LIRC_MODE2_").Select(n => (n.Name, n.Value)).ToList(), 0);
+if (verdicts.Members.Count < 6 || lircModes.Members.Count < 5)
+    return Fail("NF_* or LIRC_MODE2_* macros not found");
+standalone.Add(("NfVerdict", "What a netfilter program returns (the <c>NF_*</c> verdicts of <c>linux/netfilter.h</c>); the kernel lets a BPF program drop or accept.", verdicts, false, "int"));
+standalone.Add(("LircMode2", "The kind of an infrared sample, its high byte (the <c>LIRC_MODE2_*</c> values of <c>linux/lirc.h</c>); <c>Mask</c> takes it from a sample and the rest is its length in microseconds.", lircModes, false, "uint"));
+// What helper parameters take that the headers tie to no helper in words, or define in a header of their own: the parameters are given these types below.
+var seg6Local = Path.Combine(uapi, $"seg6_local-{releases[^1].Tag}.h");
+if (!File.Exists(seg6Local))
+    return Fail($"no {Path.GetFileName(seg6Local)} in artifacts/kernel-uapi: run eng/fetch-uapi.sh");
+var rcProtocol = ReadNamedEnum(File.ReadAllText(lirc), "rc_proto");
+rcProtocol?.Members.RemoveAll(m => m.Name.EndsWith("_MAX", StringComparison.Ordinal));
+foreach (var (name, summary, found, flags, underlying) in new (string, string, FlagEnum?, bool, string)[]
+{
+    ("LwtEncapMode", "The header <c>Bpf.LwtPushEncap</c> pushes (<c>enum bpf_lwt_encap_mode</c>).", ReadNamedEnum(newestText, "bpf_lwt_encap_mode"), false, "uint"),
+    ("LoadHdrOptFlags", "The flags of <c>Bpf.LoadHdrOpt</c>.", ReadEnumWith(newestText, "BPF_LOAD_HDR_OPT_TCP_SYN"), true, "ulong"),
+    ("Seg6LocalAction", "The SRv6 behaviour <c>Bpf.LwtSeg6Action</c> applies (the <c>SEG6_LOCAL_ACTION_*</c> values of <c>linux/seg6_local.h</c>); the kernel's helper takes <c>EndX</c>, <c>EndT</c>, <c>EndDt6</c>, <c>EndB6</c> and <c>EndB6Encap</c>.", ReadEnumWith(File.ReadAllText(seg6Local), "SEG6_LOCAL_ACTION_END_BPF"), false, "uint"),
+    ("RcProtocol", "The protocol of a remote control's key, as <c>Bpf.RcKeydown</c> reports it (<c>enum rc_proto</c> of <c>linux/lirc.h</c>).", rcProtocol, false, "uint"),
+})
+{
+    if (found is null || found.Members.Count == 0)
+        return Fail($"the enum of {name} is not found in {releases[^1].Tag}");
+    standalone.Add((name, summary, found, flags, underlying));
+}
+
 // The numbers in a packet's headers: the EtherTypes of linux/if_ether.h and the IP protocols of linux/in.h and in6.h. Constants and not enums, so that one
 // compares with the field of a header (`eth.HProto == EtherType.Ip`, `ip.Protocol == IpProto.Tcp`) with no cast.
 var numberHeaders = new (string Header, string Class)[] { ("if_ether", "EtherType"), ("in", "IpProto"), ("in6", "IpProto") };
@@ -168,6 +228,11 @@ var numbers = new (string Name, string Prefix, string Type, string Summary)[]
 {
     ("EtherType", "ETH_P_", "ushort", "The protocol an Ethernet frame carries (the <c>ETH_P_*</c> values of <c>linux/if_ether.h</c>), in host order, as <c>Ethhdr.HProto</c> reads it."),
     ("IpProto", "IPPROTO_", "int", "IP protocol numbers (the <c>IPPROTO_*</c> values of <c>linux/in.h</c> and <c>linux/in6.h</c>), as <c>Iphdr.Protocol</c> and <c>Ipv6hdr.Nexthdr</c> hold them."),
+    ("SockOptLevel", "SOL_", "int", "The level of <c>Bpf.Setsockopt</c> and <c>Bpf.Getsockopt</c> that is no protocol (<c>SOL_SOCKET</c> of <c>asm-generic/socket.h</c>); a protocol's level is its number, <see cref=\"IpProto.Tcp\"/> and the others."),
+    ("SocketOption", "SO_", "int", "The options of <see cref=\"SockOptLevel.Socket\"/> (the <c>SO_*</c> values of <c>asm-generic/socket.h</c>). A helper takes only some of them: see its documentation."),
+    ("TcpSocketOption", "TCP_", "int", "The options of <see cref=\"IpProto.Tcp\"/> (the <c>TCP_*</c> options of <c>linux/tcp.h</c>, and the <c>TCP_BPF_*</c> ones of <c>linux/bpf.h</c> that only the helpers know)."),
+    ("IpSocketOption", "IP_", "int", "The options of <see cref=\"IpProto.Ip\"/> (the <c>IP_*</c> options of <c>linux/in.h</c>)."),
+    ("Ipv6SocketOption", "IPV6_", "int", "The options of <see cref=\"IpProto.Ipv6\"/> (the <c>IPV6_*</c> options of <c>linux/in6.h</c>)."),
 };
 var numberMembers = numbers.ToDictionary(n => n.Name, _ => new List<(string Name, ulong Value, string Comment)>());
 foreach (var (header, className) in numberHeaders)
@@ -190,6 +255,51 @@ foreach (var (header, className) in numberHeaders)
 if (numberMembers["EtherType"].Count < 50 || numberMembers["IpProto"].Count < 25)
     return Fail($"found {numberMembers["EtherType"].Count} EtherTypes and {numberMembers["IpProto"].Count} IP protocols: the reading of the headers is wrong");
 
+// The levels and options of the socket option helpers, constants too: one passes where the helper takes a number, and compares with SockoptContext.Level and Optname.
+// A header defines options' values under the same prefix, so what is read starts and ends where its block of options does, without the named groups of values.
+var socketNumbers = new (string Class, string Header, string Prefix, string? From, string? Until, string[] Values)[]
+{
+    ("SockOptLevel", "socket", "SOL_", null, null, []),
+    ("SocketOption", "socket", "SO_", null, null, []),
+    ("SocketOption", "bpf", "SK_BPF_CB_", null, null, ["SK_BPF_CB_TX_", "SK_BPF_CB_MASK"]),
+    ("TcpSocketOption", "tcp", "TCP_", "/* TCP socket options */", "#define TCP_REPAIR_ON", []),
+    ("TcpSocketOption", "bpf", "TCP_BPF_", null, null, []),
+    ("IpSocketOption", "in", "IP_", "#define IP_TOS", null, ["IP_PMTUDISC_", "IP_DEFAULT_"]),
+    ("Ipv6SocketOption", "in6", "IPV6_", "#define IPV6_ADDRFORM", null, ["IPV6_PMTUDISC_", "IPV6_PREFER_SRC_"]),
+};
+foreach (var (className, header, prefix, from, until, values) in socketNumbers)
+{
+    string At(string tag) => Path.Combine(uapi, $"{header}-{tag}.h");
+    if (!File.Exists(At(releases[^1].Tag)))
+        return Fail($"no {Path.GetFileName(At(releases[^1].Tag))} in artifacts/kernel-uapi: run eng/fetch-uapi.sh");
+    var body = File.ReadAllText(At(releases[^1].Tag));
+    if (from is not null)
+    {
+        var start = body.IndexOf(from, StringComparison.Ordinal);
+        if (start < 0)
+            return Fail($"{header}.h has no '{from}' to read the options of {className} from");
+        body = body[start..];
+    }
+    if (until is not null)
+    {
+        var end = body.IndexOf(until, StringComparison.Ordinal);
+        if (end < 0)
+            return Fail($"{header}.h has no '{until}' to end the options of {className} at");
+        body = body[..end];
+    }
+
+    foreach (var found in ReadNumbers(body, prefix, maxIsAName: true))
+        if (!values.Any(v => found.Name.StartsWith(v, StringComparison.Ordinal)) && !numberMembers[className].Any(m => m.Name == found.Name))
+            numberMembers[className].Add(found);
+    foreach (var release in releases)
+        if (File.Exists(At(release.Tag)))
+            foreach (Match d in Regex.Matches(File.ReadAllText(At(release.Tag)), $@"^(?:#define\s+|[ \t]*)(?<n>{prefix}[A-Z0-9_]+)\b", RegexOptions.Multiline))
+                flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
+}
+foreach (var (className, member) in new[] { ("SockOptLevel", "SOL_SOCKET"), ("SocketOption", "SO_PRIORITY"), ("TcpSocketOption", "TCP_NODELAY"), ("TcpSocketOption", "TCP_BPF_IW"), ("IpSocketOption", "IP_TOS"), ("Ipv6SocketOption", "IPV6_TCLASS") })
+    if (!numberMembers[className].Any(m => m.Name == member))
+        return Fail($"{className} has no {member}: the reading of the headers is wrong");
+
 var flagNames = ReadHelperEnums(newestText, helpers.Values.Select(h => h.Name).ToHashSet()).SelectMany(e => e.Members.Select(m => m.Name))
     .Concat(standalone.SelectMany(s => s.Enum.Members.Select(m => m.Name))).ToHashSet();
 foreach (var release in releases)
@@ -201,7 +311,25 @@ foreach (var release in releases)
                 flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
 }
 foreach (var release in releases)
-    foreach (Match d in Regex.Matches(File.ReadAllText(release.Path), @"^(?:#define\s+|\s*)(?<n>(?:BPF|BTF|XDP)_[A-Z0-9_]+)\b(?=\s*(?:=|,|\s|$))", RegexOptions.Multiline))
+    foreach (var (header, prefix) in new[] { ("netfilter", "NF_"), ("lirc", "LIRC_") })
+    {
+        var at = Path.Combine(uapi, $"{header}-{release.Tag}.h");
+        if (File.Exists(at))
+            foreach (Match d in Regex.Matches(File.ReadAllText(at), $@"^#define\s+(?<n>{prefix}[A-Z0-9_]+)\b", RegexOptions.Multiline))
+                if (flagNames.Contains(d.Groups["n"].Value))
+                    flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
+    }
+foreach (var release in releases)
+    foreach (var (header, prefix) in new[] { ("lirc", "RC_PROTO_"), ("seg6_local", "SEG6_LOCAL_ACTION_") })
+    {
+        var at = Path.Combine(uapi, $"{header}-{release.Tag}.h");
+        if (File.Exists(at))
+            foreach (Match d in Regex.Matches(File.ReadAllText(at), $@"^[ \t]*(?<n>{prefix}[A-Z0-9_]+)\b", RegexOptions.Multiline))
+                if (flagNames.Contains(d.Groups["n"].Value))
+                    flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
+    }
+foreach (var release in releases)
+    foreach (Match d in Regex.Matches(File.ReadAllText(release.Path), @"^(?:#define\s+|\s*)(?<n>(?:BPF|BTF|XDP|SK)_[A-Z0-9_]+)\b(?=\s*(?:=|,|\s|$))", RegexOptions.Multiline))
         if (flagNames.Contains(d.Groups["n"].Value))
             flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
 // A header names the helpers an enum is for, and names fewer of them over time (clone_redirect's flags became "bpf_redirect and bpf_redirect_map's"):
@@ -256,7 +384,7 @@ foreach (var (key, e) in flagByParameter.OrderBy(k => k.Value.Order).ThenBy(k =>
 
 // Bpf.* stubs. A helper of integers (and the program's context) is one C# method with the same arguments. One that takes memory, a map or a kernel object has a method
 // whose [HelperStub] says which C# argument, or the size of which, fills each register: a buffer and its size are one `ref T` or `in T`. Every helper is generated here, or
-// listed as written by hand, covered by a member of the surface, or waiting for an issue; the generator fails on a helper that is none of these.
+// listed as written by hand or covered by a member of the surface; the generator fails on a helper that is none of these.
 var scalars = new Dictionary<string, string>
 {
     ["u8"] = "byte", ["u16"] = "ushort", ["u32"] = "uint", ["u64"] = "ulong",
@@ -275,55 +403,62 @@ var byHand = new Dictionary<string, string>
     ["tail_call"] = "ProgramArray.TailCall",
     ["kptr_xchg"] = "Bpf.KptrXchg", ["per_cpu_ptr"] = "Bpf.PerCpuPtr", ["this_cpu_ptr"] = "Bpf.ThisCpuPtr",
     ["timer_init"] = "the maps' InitTimer", ["timer_set_callback"] = "the maps' SetTimerCallback",
-    ["snprintf_btf"] = "Vmlinux.SnprintfBtf",
+    ["snprintf_btf"] = "Vmlinux.SnprintfBtf", ["seq_printf"] = "Bpf.SeqPrintf", ["seq_printf_btf"] = "Vmlinux.SeqPrintfBtf",
     ["loop"] = "Bpf.Loop", ["for_each_map_elem"] = "the maps' ForEach", ["find_vma"] = "Vmlinux.FindVma",
     ["trace_printk"] = "Bpf.TracePrintk", ["trace_vprintk"] = "Bpf.TracePrintk", ["snprintf"] = "Bpf.Snprintf", ["strncmp"] = "Bpf.Strncmp",
     ["map_lookup_percpu_elem"] = "the per-CPU maps' LookupOnCpu", ["ringbuf_query"] = "RingBuffer.Query",
+    ["perf_event_output"] = "PerfEventArray.Output", ["skb_output"] = "PerfEventArray.SkbOutput", ["xdp_output"] = "PerfEventArray.XdpOutput",
+    ["perf_event_read"] = "PerfEventArray.Read", ["perf_event_read_value"] = "PerfEventArray.ReadValue", ["get_stackid"] = "StackTraceMap.GetStackId",
+    ["current_task_under_cgroup"] = "CgroupArray.CurrentTaskUnderCgroup", ["skb_under_cgroup"] = "CgroupArray.SkbUnderCgroup", ["redirect_map"] = "the redirect maps' Redirect",
+    ["sk_storage_get"] = "SkStorage", ["sk_storage_delete"] = "SkStorage.Delete", ["inode_storage_get"] = "InodeStorage", ["inode_storage_delete"] = "InodeStorage.Delete",
+    ["task_storage_get"] = "TaskStorage", ["task_storage_delete"] = "TaskStorage.Delete", ["cgrp_storage_get"] = "CgrpStorage", ["cgrp_storage_delete"] = "CgrpStorage.Delete",
+    ["get_local_storage"] = "CgroupStorage.Get and PerCpuCgroupStorage.Get", ["user_ringbuf_drain"] = "UserRingBuffer.Drain",
+    ["sk_redirect_map"] = "SockMap.Redirect", ["sk_redirect_hash"] = "SockHash.Redirect", ["msg_redirect_map"] = "SockMap.Redirect", ["msg_redirect_hash"] = "SockHash.Redirect",
+    ["sock_map_update"] = "SockMap.Update", ["sock_hash_update"] = "SockHash.Update", ["sk_select_reuseport"] = "ReusePortSockArray.Select",
 };
 
-// The issue each of these waits for: #43 program types, #47 map types.
-var waiting = new Dictionary<int, string[]>
-{
-    [43] =
-    [
-        "msg_apply_bytes", "msg_cork_bytes", "msg_pull_data", "msg_push_data", "msg_pop_data", "load_hdr_opt", "store_hdr_opt", "reserve_hdr_opt", "sock_ops_cb_flags_set", "bind",
-        "setsockopt", "getsockopt", "sysctl_get_name", "sysctl_get_current_value", "sysctl_get_new_value", "sysctl_set_new_value", "perf_prog_read_value", "read_branch_records",
-        "rc_repeat", "rc_keydown", "rc_pointer_rel", "lwt_push_encap", "lwt_seg6_store_bytes", "lwt_seg6_action", "seq_printf", "seq_write", "seq_printf_btf", "sys_bpf",
-        "btf_find_by_name_kind", "kallsyms_lookup_name", "bprm_opts_set", "ima_inode_hash", "ima_file_hash", "tcp_send_ack",
-    ],
-
-    [47] =
-    [
-        "perf_event_read", "perf_event_output", "skb_output", "xdp_output", "perf_event_read_value", "get_stackid", "redirect_map", "sk_redirect_map", "sock_map_update",
-        "sk_redirect_hash", "sock_hash_update", "msg_redirect_map", "msg_redirect_hash", "sk_select_reuseport", "skb_under_cgroup", "current_task_under_cgroup",
-        "get_local_storage", "sk_storage_get", "sk_storage_delete", "inode_storage_get", "inode_storage_delete", "task_storage_get", "task_storage_delete", "cgrp_storage_get",
-        "cgrp_storage_delete", "user_ringbuf_drain",
-    ],
-};
 
 // Where the prototype does not say enough, the role of each parameter ("" is what the prototype says): ctx any context; skb; in/buf a buffer read/written whose size is the
-// next parameter (size); ref a structure of a fixed size; addr an address in user or kernel memory; sock a pointer to a socket of the kernel.
+// next parameter (size); ref a structure of a fixed size; addr an address in user or kernel memory; sock a pointer to a socket of the kernel; perf a perf event program's
+// context; seq where an iterator writes. Entries are added, not indexed, so that a helper listed twice stops the generator.
 var roles = new Dictionary<string, string[]>
 {
-    ["skb_load_bytes_relative"] = ["skb", "", "buf", "size", ""],
-    ["skb_set_tunnel_key"] = ["", "in", "size", ""],
-    ["skb_set_tunnel_opt"] = ["", "in", "size"],
-    ["xdp_store_bytes"] = ["", "", "in", "size"],
-    ["probe_write_user"] = ["addr", "in", "size"],
-    ["redirect_neigh"] = ["", "in", "size", ""],
-    ["tcp_raw_gen_syncookie_ipv4"] = ["ref", "buf", "size"],
-    ["tcp_raw_gen_syncookie_ipv6"] = ["ref", "buf", "size"],
-    ["dynptr_from_mem"] = ["buf", "size", "", "dynptr"],
-    ["ringbuf_reserve_dynptr"] = ["ringbuf", "", "", "dynptr"],
-    ["ringbuf_submit_dynptr"] = ["dynptr", ""],
-    ["ringbuf_discard_dynptr"] = ["dynptr", ""],
-    ["dynptr_read"] = ["buf", "size", "dynptr", "", ""],
-    ["dynptr_write"] = ["dynptr", "", "in", "size", ""],
-    ["dynptr_data"] = ["dynptr", "", "result-size"],
-    ["spin_lock"] = ["lock"], ["spin_unlock"] = ["lock"], ["timer_start"] = ["timer", "", ""], ["timer_cancel"] = ["timer"],
-    ["sk_lookup_tcp"] = ["", "in", "size", "", ""], ["sk_lookup_udp"] = ["", "in", "size", "", ""], ["skc_lookup_tcp"] = ["", "in", "size", "", ""],
-    ["sk_release"] = ["socket"], ["sk_fullsock"] = ["socket"], ["tcp_sock"] = ["socket"], ["get_listener_sock"] = ["socket"], ["sk_assign"] = ["", "socket", ""],
-    ["tcp_check_syncookie"] = ["socket", "in", "size", "in", "size"], ["tcp_gen_syncookie"] = ["socket", "in", "size", "in", "size"],
+    { "skb_load_bytes_relative", ["skb", "", "buf", "size", ""] },
+    { "skb_set_tunnel_key", ["", "in", "size", ""] },
+    { "skb_set_tunnel_opt", ["", "in", "size"] },
+    { "bind", ["", "in", "size"] },
+    { "setsockopt", ["ctx", "", "", "in", "size"] },
+    { "getsockopt", ["ctx", "", "", "buf", "size"] },
+    { "lwt_push_encap", ["", "", "in", "size"] },
+    { "lwt_seg6_action", ["", "", "in", "size"] },
+    { "tcp_send_ack", ["sock", ""] },
+    { "xdp_store_bytes", ["", "", "in", "size"] },
+    { "probe_write_user", ["addr", "in", "size"] },
+    { "redirect_neigh", ["", "in", "size", ""] },
+    { "tcp_raw_gen_syncookie_ipv4", ["ref", "buf", "size"] },
+    { "tcp_raw_gen_syncookie_ipv6", ["ref", "buf", "size"] },
+    { "dynptr_from_mem", ["buf", "size", "", "dynptr"] },
+    { "ringbuf_reserve_dynptr", ["ringbuf", "", "", "dynptr"] },
+    { "ringbuf_submit_dynptr", ["dynptr", ""] },
+    { "ringbuf_discard_dynptr", ["dynptr", ""] },
+    { "dynptr_read", ["buf", "size", "dynptr", "", ""] },
+    { "dynptr_write", ["dynptr", "", "in", "size", ""] },
+    { "dynptr_data", ["dynptr", "", "result-size"] },
+    { "spin_lock", ["lock"] }, { "spin_unlock", ["lock"] }, { "timer_start", ["timer", "", ""] }, { "timer_cancel", ["timer"] },
+    { "sk_lookup_tcp", ["", "in", "size", "", ""] }, { "sk_lookup_udp", ["", "in", "size", "", ""] }, { "skc_lookup_tcp", ["", "in", "size", "", ""] },
+    { "sk_release", ["socket"] }, { "sk_fullsock", ["socket"] }, { "tcp_sock", ["socket"] }, { "get_listener_sock", ["socket"] }, { "sk_assign", ["", "socket", ""] },
+    { "tcp_check_syncookie", ["socket", "in", "size", "in", "size"] }, { "tcp_gen_syncookie", ["socket", "in", "size", "in", "size"] },
+    { "perf_prog_read_value", ["perf", "buf", "size"] },
+    { "read_branch_records", ["perf", "buf", "size", ""] },
+    { "seq_write", ["seq", "in", "size"] },
+    { "bprm_opts_set", ["kptr", ""] },
+    { "ima_inode_hash", ["kptr", "buf", "size"] },
+    { "ima_file_hash", ["kptr", "buf", "size"] },
+};
+// The structures the kernel's prototypes name a program's context by, and the context's C# type.
+var contextParameters = new Dictionary<string, string>
+{
+    ["sk_msg_buff"] = "SkMsgContext", ["bpf_sock_ops"] = "SockOpsContext", ["bpf_sock_addr"] = "SockAddrContext", ["bpf_sysctl"] = "SysctlContext",
 };
 var returns = new Dictionary<string, string> { ["task_pt_regs"] = "struct pt_regs *" };
 
@@ -348,9 +483,26 @@ stubs.AppendLine("{");
 typed.AppendLine("public static partial class Vmlinux");
 typed.AppendLine("{");
 
+// The values of these have no comment in a header that ties them to the helper.
+foreach (var (helper, parameter, type) in new[]
+{
+    ("sock_ops_cb_flags_set", "argval", "SockOpsCbFlags"), ("lwt_push_encap", "type", "LwtEncapMode"), ("load_hdr_opt", "flags", "LoadHdrOptFlags"),
+    ("lwt_seg6_action", "action", "Seg6LocalAction"), ("rc_keydown", "protocol", "RcProtocol"),
+})
+{
+    var declared = prototypes.TryGetValue(helper, out var proto) ? proto.Parameters.FirstOrDefault(p => ParameterName(p) == parameter) : null;
+    var underlying = standalone.FirstOrDefault(s => s.Name == type).Underlying;
+    if (declared is null || underlying is null || scalars.GetValueOrDefault(declared[..declared.LastIndexOf(' ')]) != underlying)
+        return Fail($"{type} is not the type of the {parameter} of bpf_{helper}");
+    flagTypeOf[(helper, parameter)] = type;
+}
+// What the prototype cannot say about how a helper is called, after its summary.
+const string SocketOptions = " <paramref name=\"bpfSocket\"/> is the program's context in <c>sockops</c> and socket address programs, and the context's socket (<c>ctx.Sk</c>) in a <c>cgroup/setsockopt</c> one. The level is <see cref=\"SockOptLevel.Socket\"/> or a protocol (<see cref=\"IpProto.Tcp\"/>), and the option a member of <see cref=\"SocketOption\"/>, <see cref=\"TcpSocketOption\"/>, <see cref=\"IpSocketOption\"/> or <see cref=\"Ipv6SocketOption\"/>.";
+var notes = new Dictionary<string, string> { { "setsockopt", SocketOptions }, { "getsockopt", SocketOptions } };
+
 var stubCount = 0;
-var accounted = new HashSet<string>(byHand.Keys.Concat(waiting.Values.SelectMany(w => w)));
-foreach (var unknown in accounted.Concat(roles.Keys).Concat(returns.Keys).Where(n => !helpers.Values.Any(h => h.Name == n)))
+var accounted = new HashSet<string>(byHand.Keys);
+foreach (var unknown in accounted.Concat(roles.Keys).Concat(returns.Keys).Concat(notes.Keys).Where(n => !helpers.Values.Any(h => h.Name == n)))
     return Fail($"'{unknown}' is listed in the generator and is no helper");
 
 foreach (var (id, info) in helpers.Where(h => h.Key != 0))
@@ -381,13 +533,14 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
         {
             role = !pointer ? (i > 0 && registers[^1] == "buffer" ? "size" : "scalar")
                 : type == "void" && cName == "ctx" ? "ctx"
+                : structure is not null && contextParameters.ContainsKey(structure) ? "context"
                 : structure is "__sk_buff" or "sk_buff" ? "skb"
                 : structure is "xdp_md" or "xdp_buff" ? "xdp"
                 : structure == "pt_regs" ? "kprobe"
                 : sized ? (parsed.Groups["const"].Success ? "in" : "buf")
                 : cName is "unsafe_ptr" or "user_ptr" ? "addr"
                 : type == "void" && cName is "sk" or "sock" ? "sock"
-                : structure is "task_struct" or "path" or "file" ? "kptr"
+                : structure is "task_struct" or "path" or "file" or "linux_binprm" or "inode" ? "kptr"
                 : scalars.ContainsKey(type) ? "outref"
                 : structure is not null ? "ref"
                 : "";
@@ -416,8 +569,16 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
                 declarations.Add($"TContext {name}");
                 registers.Add(index.ToString());
                 break;
+            case "context":
+                declarations.Add($"{contextParameters[structure!]} {name}");
+                registers.Add(index.ToString());
+                break;
             case "skb" or "xdp" or "kprobe":
                 declarations.Add($"{(role == "skb" ? "SkBuffContext" : role == "xdp" ? "XdpContext" : "KprobeContext")} {name}");
+                registers.Add(index.ToString());
+                break;
+            case "perf" or "seq":
+                declarations.Add($"{(role == "perf" ? "PerfEventContext" : "SeqOutput")} {name}");
                 registers.Add(index.ToString());
                 break;
             case "in" or "buf" or "ref":
@@ -494,7 +655,7 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
     var method = string.Concat(info.Name.Split('_').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
     var into = onTypes ? typed : stubs;
     var memory = buffers.Count == 0 ? "" : $" The size of {string.Join(" and ", buffers.Select(b => $"<paramref name=\"{b}\"/>"))} is its type's.";
-    into.AppendLine($"    /// <summary><c>bpf_{info.Name}</c> (helper {id}), added in Linux {info.Since.Major}.{info.Since.Minor}.{memory} See <see href=\"https://docs.ebpf.io/linux/helper-function/bpf_{info.Name}/\">bpf_{info.Name} on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>");
+    into.AppendLine($"    /// <summary><c>bpf_{info.Name}</c> (helper {id}), added in Linux {info.Since.Major}.{info.Since.Minor}.{memory}{notes.GetValueOrDefault(info.Name)} See <see href=\"https://docs.ebpf.io/linux/helper-function/bpf_{info.Name}/\">bpf_{info.Name} on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>");
     if (!registers.SequenceEqual(Enumerable.Range(0, declarations.Count).Select(n => n.ToString())) || onTypes || generics.Count > 0 || declarations.Any(d => d.StartsWith("ref ") || d.StartsWith("Bpf")))
         into.AppendLine($"    [HelperStub(\"{info.Name}\", \"{string.Join(",", registers)}\")]");
     var names = generics.Count == 0 ? "" : $"<{string.Join(", ", generics.Select(g => g.Name))}>";
@@ -509,58 +670,253 @@ foreach (var file in new[] { stubs, typed })
     file.AppendLine("}");
 }
 
-// The context of a traffic control program, `struct __sk_buff`: each scalar field with the offset the kernel rewrites accesses at, and the first release that has it.
-var skFields = new Dictionary<string, (string Type, int Count, int Offset, string Comment, (int Major, int Minor) Since)>();
-foreach (var release in releases)
+// The structures of the UAPI header that a program is handed a pointer to: the contexts of the program types, the flow dissector's keys and the two sockets the
+// lookup helpers and the contexts give. Every field of each is generated, by one writer: its offset, which the kernel rewrites accesses at, and the first release
+// that has it. A pointer to a socket or to the flow keys is typed; a pair of data pointers is some bytes (a cursor and the pointers).
+//
+// Writes lists the fields some program type may write, which get setters; the verifier still decides for each program type and attach type. The headers do not say
+// this in a form to generate from: the lists are what the kernel's *_is_valid_access functions allow (net/core/filter.c and kernel/bpf/cgroup.c; for the flow
+// keys, check_flow_keys_access of verifier.c, which allows them all). Where the header does say "no write" of a field (SaysNoWrite) the two are checked against
+// each other. Not listed: xdp_md.rx_queue_index, which only an offloaded program writes, and elements 1 to 3 of bpf_sock_ops' reply union (only its first four
+// bytes, `reply`, may be written).
+var contextKinds = new (string Struct, string Type, string About, string[] Writes, StructureKind Kind, bool SaysNoWrite)[]
 {
-    var members = ReadSkBuff(File.ReadAllText(release.Path));
-    if (members.Count == 0)
-        continue;
-    foreach (var m in members)
-    {
-        if (skFields.TryGetValue(m.Name, out var known))
+    ("xdp_md", "XdpContext", "", [], StructureKind.Context, false),
+    ("__sk_buff", "SkBuffContext", "", ["mark", "queue_mapping", "priority", "tc_index", "cb", "tc_classid", "tstamp"], StructureKind.Context, false),
+    ("bpf_sock", "SockContext", "The context of a <c>cgroup/sock_create</c> or <c>cgroup/post_bind</c> program: the socket (<c>struct bpf_sock</c>)",
+        ["bound_dev_if", "mark", "priority"], StructureKind.Context, false),
+    ("bpf_sock_addr", "SockAddrContext", "The context of a cgroup socket address program (<c>cgroup/connect4</c>, <c>bind6</c>, <c>sendmsg4</c>, <c>getpeername4</c>, ...): the address the call is made with (<c>struct bpf_sock_addr</c>), which the program may rewrite",
+        ["user_ip4", "user_ip6", "user_port", "msg_src_ip4", "msg_src_ip6"], StructureKind.Context, true),
+    ("bpf_sock_ops", "SockOpsContext", "The context of a <c>sockops</c> program: the TCP event and the state of its connection (<c>struct bpf_sock_ops</c>)",
+        ["reply", "sk_txhash"], StructureKind.Context, false),
+    ("sk_msg_md", "SkMsgContext", "The context of a <c>sk_msg</c> program: a message being sent on a socket of a sockmap (<c>struct sk_msg_md</c>)", [], StructureKind.Context, false),
+    ("sk_reuseport_md", "SkReuseportContext", "The context of a <c>sk_reuseport</c> program: the packet that is choosing a socket of a reuseport group (<c>struct sk_reuseport_md</c>)", [], StructureKind.Context, false),
+    ("bpf_sk_lookup", "SkLookupContext", "The context of a <c>sk_lookup</c> program: a lookup of the listening socket for a new connection or datagram (<c>struct bpf_sk_lookup</c>)", [], StructureKind.Context, false),
+    ("bpf_sockopt", "SockoptContext", "The context of a <c>cgroup/getsockopt</c> or <c>cgroup/setsockopt</c> program (<c>struct bpf_sockopt</c>)",
+        ["level", "optname", "optlen", "retval"], StructureKind.Context, false),
+    ("bpf_sysctl", "SysctlContext", "The context of a <c>cgroup/sysctl</c> program: a read or write of a file under <c>/proc/sys</c> (<c>struct bpf_sysctl</c>)", ["file_pos"], StructureKind.Context, true),
+    ("bpf_cgroup_dev_ctx", "CgroupDevContext", "The context of a <c>cgroup/dev</c> program: the access to a device node (<c>struct bpf_cgroup_dev_ctx</c>)", [], StructureKind.Context, false),
+    ("bpf_flow_keys", "BpfFlowKeys", "The keys a flow dissector fills in (<c>struct bpf_flow_keys</c>), from <c>SkBuffContext.FlowKeys</c>",
+        ["nhoff", "thoff", "addr_proto", "is_frag", "is_first_frag", "is_encap", "ip_proto", "n_proto", "sport", "dport", "ipv4_src", "ipv4_dst", "ipv6_src", "ipv6_dst", "flags", "flow_label"], StructureKind.Pointee, false),
+    ("bpf_sock", "BpfSocket", "A socket a helper found or a context holds (<c>struct bpf_sock</c>). Check <see cref=\"IsNull\"/> before anything else. The socket of <c>SkBuffContext.Sk</c> and <c>SkReuseportContext.MigratingSk</c> may be only the part every socket has, of which the verifier refuses the type, protocol, mark and priority: <c>Bpf.SkFullsock</c> gives the whole socket",
+        [], StructureKind.Socket, false),
+    ("bpf_tcp_sock", "BpfTcpSocket", "The TCP state of a socket (<c>struct bpf_tcp_sock</c>), from <c>Bpf.TcpSock</c>. Check <see cref=\"IsNull\"/> before anything else", [], StructureKind.Socket, false),
+};
+var pointees = new Dictionary<string, string> { ["bpf_sock"] = "BpfSocket", ["bpf_flow_keys"] = "BpfFlowKeys" };
+// A pair of pointers to some bytes: by the field that points to them, the field that ends them, what they are and what the cursor over them is called. The members
+// that give the pointers are named from their fields. The metadata before a packet has no end of its own: it ends where the packet (data) starts.
+var packetPointers = new Dictionary<string, (string End, string Of, string Cursor)>
+{
+    ["data"] = ("data_end", "packet", "Packet"),
+    ["data_meta"] = ("data", "metadata before the packet", "Metadata"),
+    ["optval"] = ("optval_end", "option's value", "OptionValue"),
+    ["skb_data"] = ("skb_data_end", "packet's first bytes (its headers)", "Headers"),
+};
+// The contexts that wrap a frame on the host too (Xdp.cs, Tc.cs): their packet members are partial, implemented there.
+var onTheHost = new HashSet<string> { "XdpContext", "SkBuffContext" };
+var csharpTypes = new Dictionary<string, (string Name, int Size)>
+{
+    ["u8"] = ("byte", 1), ["u16"] = ("ushort", 2), ["be16"] = ("ushort", 2), ["u32"] = ("uint", 4), ["be32"] = ("uint", 4), ["s32"] = ("int", 4), ["u64"] = ("ulong", 8),
+};
+var contextText = new StringBuilder();
+contextText.AppendLine("// <auto-generated>");
+contextText.AppendLine($"// By eng/gen-helpers.cs from the context structures of the kernel's include/uapi/linux/bpf.h ({releases[0].Tag} to {newest.Tag}). Do not edit; rerun the generator.");
+contextText.AppendLine("// The kernel headers are GPL-2.0 WITH Linux-syscall-note.");
+contextText.AppendLine("// </auto-generated>");
+contextText.AppendLine("namespace Nbpf.Kernel;");
+var sockets = new StringBuilder();
+sockets.AppendLine("// <auto-generated>");
+sockets.AppendLine($"// By eng/gen-helpers.cs from `struct bpf_sock` and `struct bpf_tcp_sock` in the kernel's include/uapi/linux/bpf.h ({releases[0].Tag} to {newest.Tag}). Do not edit;");
+sockets.AppendLine("// rerun the generator. The kernel headers are GPL-2.0 WITH Linux-syscall-note.");
+sockets.AppendLine("// </auto-generated>");
+sockets.AppendLine("namespace Nbpf.Kernel;");
+// What the object's BTF says of each context: the structure as the header lays it out.
+var layouts = new StringBuilder();
+layouts.AppendLine("// <auto-generated>");
+layouts.AppendLine($"// By eng/gen-helpers.cs from the context structures of the kernel's include/uapi/linux/bpf.h ({releases[0].Tag} to {newest.Tag}). Do not edit; rerun the generator.");
+layouts.AppendLine("// The kernel headers are GPL-2.0 WITH Linux-syscall-note.");
+layouts.AppendLine("// </auto-generated>");
+layouts.AppendLine("namespace Nbpf.Compiler.Object;");
+layouts.AppendLine();
+layouts.AppendLine("internal static class ContextLayouts");
+layouts.AppendLine("{");
+layouts.AppendLine("    internal static readonly IReadOnlyDictionary<string, ContextLayout> All = new Dictionary<string, ContextLayout>");
+layouts.AppendLine("    {");
+var contextFieldCount = 0;
+foreach (var (structure, type, about, writes, kind, saysNoWrite) in contextKinds)
+{
+    var fields = new Dictionary<string, (string Type, int Count, int Offset, string Comment, (int Major, int Minor) Since)>();
+    var order = new List<string>();
+    foreach (var release in releases)
+        foreach (var m in ReadFields(File.ReadAllText(release.Path), structure))
         {
-            if (known.Offset != m.Offset || known.Type != m.Type || known.Count != m.Count)
-                return Fail($"__sk_buff.{m.Name} is at {known.Offset} before {release.Tag} and at {m.Offset} in it");
+            if (fields.TryGetValue(m.Name, out var known))
+            {
+                if (known.Offset != m.Offset || known.Count != m.Count)
+                    return Fail($"{structure}.{m.Name} is at {known.Offset} before {release.Tag} and at {m.Offset} in it");
+                // A newer header may narrow the type (bpf_sock.dst_port was a __u32 before 5.18); the newest is what programs are written against.
+                fields[m.Name] = known with { Type = m.Type, Comment = m.Comment.Length > 0 ? m.Comment : known.Comment };
+            }
+            else
+            {
+                fields[m.Name] = (m.Type, m.Count, m.Offset, m.Comment, release.Version);
+                order.Add(m.Name);
+            }
+        }
+
+    if (fields.Count == 0)
+        return Fail($"no struct {structure} in the headers");
+    var noWrite = fields.Where(f => f.Value.Comment.Contains("no write", StringComparison.OrdinalIgnoreCase)).Select(f => f.Key).ToHashSet();
+    if (saysNoWrite != noWrite.Count > 0)
+        return Fail($"{structure}: the header was expected to say 'no write' of {(saysNoWrite ? "some field and says it of none" : "no field and says it of " + string.Join(", ", noWrite))}; check what may be written and update the generator");
+    foreach (var name in writes)
+    {
+        if (!fields.ContainsKey(name))
+            return Fail($"{structure}.{name} is listed as writable and the headers have no such field");
+        if (noWrite.Contains(name))
+            return Fail($"{structure}.{name} is listed as writable and the header says 'no write' of it");
+    }
+
+    var since = releases.First(r => ReadFields(File.ReadAllText(r.Path), structure).Count > 0).Version;
+    var into = kind == StructureKind.Socket ? sockets : contextText;
+    into.AppendLine();
+    if (kind == StructureKind.Context)
+    {
+        if (about.Length > 0)
+            into.AppendLine($"/// <summary>{about}, from Linux {since.Major}.{since.Minor}.</summary>");
+        into.AppendLine($"[ProgramContext(\"{structure}\")]");
+    }
+    else
+        into.AppendLine($"/// <summary>{about}.</summary>");
+    into.AppendLine($"public readonly ref partial struct {type}");
+    into.AppendLine("{");
+    var names = new HashSet<string>(StringComparer.Ordinal);
+    var first = true;
+    void Separate()
+    {
+        if (!first)
+            into.AppendLine();
+        first = false;
+    }
+
+    if (kind == StructureKind.Socket)
+    {
+        Separate();
+        into.AppendLine("    public bool IsNull => throw KernelOnly.Exception();");
+    }
+
+    foreach (var name in order.OrderBy(n => fields[n].Offset))
+    {
+        var f = fields[name];
+        // The end of a pair is written with its start; data is a start of its own, as well as where the metadata ends.
+        if (!packetPointers.ContainsKey(name) && packetPointers.Values.Any(p => p.End == name))
+            continue;
+        var property = Pascal(name);
+        if (!names.Add(property))
+            return Fail($"{structure}.{name} would be named {property}, which another field has; name it in the generator");
+        var order2 = f.Type.StartsWith("be", StringComparison.Ordinal) && !f.Comment.Contains("network", StringComparison.OrdinalIgnoreCase) ? " In network byte order." : "";
+        var comment = f.Comment.Length > 0 ? $" {System.Net.WebUtility.HtmlEncode(f.Comment.TrimEnd('.'))}." : "";
+        var summary = $"<c>{structure}.{name}</c>, at offset {f.Offset}, added in Linux {f.Since.Major}.{f.Since.Minor}.{comment}{order2}";
+
+        if (packetPointers.TryGetValue(name, out var packet))
+        {
+            // 32-bit fields of the context that the kernel rewrites into pointers (xdp_md, __sk_buff), or pointers.
+            var width = f.Type == "u32" ? 4 : 8;
+            if (!fields.TryGetValue(packet.End, out var dataEnd))
+                return Fail($"{structure} has {name} and no {packet.End}");
+            var beforeThePacket = name == "data_meta";
+            if (!beforeThePacket && dataEnd.Offset != f.Offset + width)
+                return Fail($"{structure}.{packet.End} does not follow {name}");
+            var at = $"{f.Offset}, {width}{(beforeThePacket ? $", EndOffset = {dataEnd.Offset}" : "")}";
+            var host = onTheHost.Contains(type);
+            void PointerMember(string documentation, string part, string returns, string member)
+            {
+                Separate();
+                into.AppendLine($"    /// <summary>{documentation}</summary>");
+                into.AppendLine($"    [ContextPacket(ContextPacketPart.{part}, {at})]");
+                var unsafety = returns == "byte*" ? "unsafe " : "";
+                into.AppendLine(host
+                    ? $"    public {unsafety}partial {returns} {member} {{ get; }}"
+                    : $"    public {unsafety}{returns} {member} => throw KernelOnly.Exception();");
+            }
+
+            PointerMember($"A bounds-checked cursor over the {packet.Of}, <c>{name}</c> to <c>{packet.End}</c>: the safe way to read it.", "Cursor", "Packet", packet.Cursor);
+            PointerMember(beforeThePacket ? $"{summary} The metadata is what is from here to <c>Data</c>, which a pointer into it is compared with." : summary, "Start", "byte*", property);
+            contextFieldCount++;
+            if (!beforeThePacket)
+            {
+                PointerMember($"<c>{structure}.{packet.End}</c>: one past the last byte of <see cref=\"{property}\"/>.", "End", "byte*", Pascal(packet.End));
+                contextFieldCount++;
+            }
+
+            continue;
+        }
+
+        string cs;
+        int size;
+        if (f.Type.StartsWith("ptr:", StringComparison.Ordinal))
+        {
+            if (!pointees.TryGetValue(f.Type[4..], out var target))
+                return Fail($"{structure}.{name} points to '{f.Type[4..]}', which the generator has no type for");
+            (cs, size) = (target, 8);
+        }
+        else if (csharpTypes.TryGetValue(f.Type, out var known))
+            (cs, size) = known;
+        else
+            return Fail($"{structure}.{name} is a '{f.Type}', which the generator cannot write");
+
+        var set = writes.Contains(name);
+        Separate();
+        if (f.Count == 1)
+        {
+            into.AppendLine($"    /// <summary>{summary}</summary>");
+            into.AppendLine($"    [ContextField({f.Offset}, {size}, {f.Since.Major}, {f.Since.Minor})]");
+            into.AppendLine(set
+                ? $"    public {cs} {property} {{ get => throw KernelOnly.Exception(); set => throw KernelOnly.Exception(); }}"
+                : $"    public {cs} {property} => throw KernelOnly.Exception();");
         }
         else
-            skFields[m.Name] = (m.Type, m.Count, m.Offset, m.Comment, release.Version);
+        {
+            into.AppendLine($"    /// <summary>Element <paramref name=\"index\"/> (a constant below {f.Count}) of {summary}</summary>");
+            into.AppendLine($"    [ContextField({f.Offset}, {size}, {f.Since.Major}, {f.Since.Minor}, Count = {f.Count})]");
+            into.AppendLine($"    public {cs} {property}(int index) => throw KernelOnly.Exception();");
+            if (set)
+            {
+                into.AppendLine();
+                into.AppendLine($"    /// <summary>Sets element <paramref name=\"index\"/> (a constant below {f.Count}) of <c>{structure}.{name}</c>.</summary>");
+                into.AppendLine($"    [ContextField({f.Offset}, {size}, {f.Since.Major}, {f.Since.Minor}, Count = {f.Count})]");
+                into.AppendLine($"    public void Set{property}(int index, {cs} value) => throw KernelOnly.Exception();");
+            }
+        }
+
+        contextFieldCount++;
+    }
+
+    into.AppendLine("}");
+
+    if (kind == StructureKind.Context)
+    {
+        var members = order.OrderBy(n => fields[n].Offset).Select(n =>
+        {
+            var f = fields[n];
+            var (size, signed) = f.Type.StartsWith("ptr:", StringComparison.Ordinal) ? (8, false) : (csharpTypes[f.Type].Size, f.Type[0] == 's');
+            return (Text: $"new(\"{n}\", {f.Offset}, {size}, {f.Count}{(signed ? ", Signed: true" : "")})", End: f.Offset + size * f.Count, Size: size);
+        }).ToList();
+        var alignment = members.Max(m => m.Size);
+        var bytes = (members.Max(m => m.End) + alignment - 1) / alignment * alignment;
+        layouts.AppendLine($"        [\"{structure}\"] = new({bytes},");
+        layouts.AppendLine("        [");
+        foreach (var member in members)
+            layouts.AppendLine($"            {member.Text},");
+        layouts.AppendLine("        ]),");
     }
 }
 
-var skCsharp = new Dictionary<string, string> { ["u8"] = "byte", ["u32"] = "uint", ["u64"] = "ulong" };
-var skSize = new Dictionary<string, int> { ["u8"] = 1, ["u32"] = 4, ["u64"] = 8 };
-var skBuff = new StringBuilder();
-skBuff.AppendLine("// <auto-generated>");
-skBuff.AppendLine($"// By eng/gen-helpers.cs from `struct __sk_buff` in the kernel's include/uapi/linux/bpf.h ({releases[0].Tag} to {newest.Tag}). Do not edit; rerun the generator.");
-skBuff.AppendLine("// The kernel headers are GPL-2.0 WITH Linux-syscall-note. Not generated yet: the arrays (cb, remote_ip6, local_ip6), the pointers (flow_keys, sk) and the packet's");
-skBuff.AppendLine("// own fields: data and data_end, which Packet, Data and DataEnd are (written by hand, Tc.cs), and data_meta.");
-skBuff.AppendLine("// </auto-generated>");
-skBuff.AppendLine("namespace Nbpf.Kernel;");
-skBuff.AppendLine();
-skBuff.AppendLine("public readonly ref partial struct SkBuffContext");
-skBuff.AppendLine("{");
-var skCount = 0;
-var skNames = new HashSet<string>();
-foreach (var (name, f) in skFields.OrderBy(f => f.Value.Offset))
-{
-    if (f.Count != 1 || !skCsharp.ContainsKey(f.Type) || name is "data" or "data_end" or "data_meta")
-        continue;
-    var property = string.Concat(name.Split('_').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
-    if (!skNames.Add(property))
-        return Fail($"__sk_buff.{name} would be named {property}, which another field has; name it in the generator");
-    var comment = f.Comment.Length > 0 ? $" {f.Comment}." : "";
-    skBuff.AppendLine($"    /// <summary><c>__sk_buff.{name}</c>, at offset {f.Offset}, added in Linux {f.Since.Major}.{f.Since.Minor}.{System.Net.WebUtility.HtmlEncode(comment)}</summary>");
-    skBuff.AppendLine($"    [ContextField({f.Offset}, {skSize[f.Type]}, {f.Since.Major}, {f.Since.Minor})]");
-    skBuff.AppendLine($"    public {skCsharp[f.Type]} {property} => throw KernelOnly.Exception();");
-    skBuff.AppendLine();
-    skCount++;
-}
-skBuff.Length -= Environment.NewLine.Length;
-skBuff.AppendLine("}");
+layouts.AppendLine("    };");
+layouts.AppendLine("}");
 
 // Spellings the rules cannot find: words the kernel runs together, and a type named for the helper where the API names it for what it does.
-var spelledMembers = new Dictionary<string, string> { ["BPF_NOEXIST"] = "NoExist", ["BPF_F_LOCK"] = "Lock", ["ETH_P_8021Q"] = "Vlan8021Q", ["ETH_P_8021AD"] = "Vlan8021Ad" };
+var spelledMembers = new Dictionary<string, string> { ["BPF_NOEXIST"] = "NoExist", ["BPF_LOAD_HDR_OPT_TCP_SYN"] = "TcpSyn", ["BPF_F_LOCK"] = "Lock", ["ETH_P_8021Q"] = "Vlan8021Q", ["ETH_P_8021AD"] = "Vlan8021Ad" };
 // What the headers do not say about a value, in words, for the members whose meaning is a convention rather than something in the enum.
 var memberDocs = new Dictionary<string, string>
 {
@@ -684,64 +1040,69 @@ string? WriteEnum(StringBuilder sb, string name, FlagEnum e, string underlying, 
     return null;
 }
 
-
-// The sockets the lookup helpers return (struct bpf_sock and bpf_tcp_sock): their scalar fields, which the program reads with plain loads once it has checked for null.
-var sockets = new StringBuilder();
-sockets.AppendLine("// <auto-generated>");
-sockets.AppendLine($"// By eng/gen-helpers.cs from `struct bpf_sock` and `struct bpf_tcp_sock` in the kernel's include/uapi/linux/bpf.h ({releases[0].Tag} to {newest.Tag}). Do not edit;");
-sockets.AppendLine("// rerun the generator. The kernel headers are GPL-2.0 WITH Linux-syscall-note. Not generated: the address arrays (src_ip6, dst_ip6).");
-sockets.AppendLine("// </auto-generated>");
-sockets.AppendLine("namespace Nbpf.Kernel;");
+// The UAPI structures of map values and keys that programs and hosts read: the values of the device, CPU and XSK maps, a perf counter's reading and the legacy
+// cgroup storage's key. `union { int fd; __u32 id; } bpf_prog` is one field, the fd: it is what a write takes, and a read gives the id in the same bytes.
+var mapStructs = new StringBuilder();
+mapStructs.AppendLine("// <auto-generated>");
+mapStructs.AppendLine($"// By eng/gen-helpers.cs from the structures of the kernel's include/uapi/linux/bpf.h ({releases[0].Tag} to {newest.Tag}). Do not edit; rerun the generator.");
+mapStructs.AppendLine("// The kernel headers are GPL-2.0 WITH Linux-syscall-note.");
+mapStructs.AppendLine("// </auto-generated>");
+mapStructs.AppendLine("namespace Nbpf.Kernel;");
 foreach (var (structure, type, about) in new[]
 {
-    ("bpf_sock", "BpfSocket", "A socket a helper found (<c>struct bpf_sock</c>)"),
-    ("bpf_tcp_sock", "BpfTcpSocket", "The TCP state of a socket (<c>struct bpf_tcp_sock</c>), from <c>Bpf.TcpSock</c>"),
+    ("bpf_devmap_val", "BpfDevmapVal", "The value of a device map entry that runs a program: the interface and the program (an fd when the host writes it, the program's id when it is read)"),
+    ("bpf_cpumap_val", "BpfCpumapVal", "The value of a CPU map entry that runs a program: the length of the CPU's queue and the program (an fd when the host writes it, the program's id when it is read)"),
+    ("bpf_xdp_sock", "BpfXdpSock", "What a lookup in an XSK map gives: the receive queue the socket is bound to"),
+    ("bpf_perf_event_value", "BpfPerfEventValue", "A perf counter's reading (<c>bpf_perf_event_read_value</c>): the count, and the nanoseconds it was enabled and counting"),
+    ("bpf_cgroup_storage_key", "BpfCgroupStorageKey", "The key of the legacy cgroup storage maps: the cgroup's id (its directory's inode number) and how the program is attached"),
 })
 {
-    var fields = new Dictionary<string, (string Type, int Count, int Offset, string Comment, (int Major, int Minor) Since)>();
+    var fields = new List<(string Name, string Type)>();
+    var members = new Dictionary<string, (string Type, int Offset)>();
     foreach (var release in releases)
-        foreach (var m in ReadFields(File.ReadAllText(release.Path), structure))
-        {
-            if (fields.TryGetValue(m.Name, out var known))
-            {
-                if (known.Offset != m.Offset || known.Count != m.Count)
-                    return Fail($"{structure}.{m.Name} is at {known.Offset} before {release.Tag} and at {m.Offset} in it");
-                // A newer header may narrow the type (bpf_sock.dst_port was a __u32 before 5.18); the newest is what programs are written against.
-                fields[m.Name] = known with { Type = m.Type };
-            }
-            else
-                fields[m.Name] = (m.Type, m.Count, m.Offset, m.Comment, release.Version);
-        }
-
-    var csharp = new Dictionary<string, (string Name, int Size)> { ["u8"] = ("byte", 1), ["u16"] = ("ushort", 2), ["be16"] = ("ushort", 2), ["u32"] = ("uint", 4), ["s32"] = ("int", 4), ["u64"] = ("ulong", 8) };
-    sockets.AppendLine();
-    sockets.AppendLine($"/// <summary>{about}. Check <see cref=\"IsNull\"/> before anything else.</summary>");
-    sockets.AppendLine($"public readonly ref partial struct {type}");
-    sockets.AppendLine("{");
-    sockets.AppendLine("    public bool IsNull => throw KernelOnly.Exception();");
-    foreach (var (name, f) in fields.OrderBy(f => f.Value.Offset))
     {
-        if (f.Count != 1 || !csharp.TryGetValue(f.Type, out var cs))
-            continue;
-        var property = string.Concat(name.Split('_').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
-        var order = f.Type == "be16" ? " In network byte order." : "";
-        var comment = f.Comment.Length > 0 ? $" {System.Net.WebUtility.HtmlEncode(f.Comment)}." : "";
-        sockets.AppendLine();
-        sockets.AppendLine($"    /// <summary><c>{structure}.{name}</c>, at offset {f.Offset}, added in Linux {f.Since.Major}.{f.Since.Minor}.{comment}{order}</summary>");
-        sockets.AppendLine($"    [ContextField({f.Offset}, {cs.Size}, {f.Since.Major}, {f.Since.Minor})]");
-        sockets.AppendLine($"    public {cs.Name} {property} => throw KernelOnly.Exception();");
+        var header = Regex.Replace(File.ReadAllText(release.Path), @"union\s*\{\s*int\s+fd;[^\n]*\n\s*__u32\s+id;[^\n]*\n\s*\}\s*bpf_prog;", "__s32 bpf_prog_fd;");
+        foreach (var m in ReadFields(header, structure))
+        {
+            if (members.TryGetValue(m.Name, out var known))
+            {
+                if (known.Offset != m.Offset || known.Type != m.Type)
+                    return Fail($"{structure}.{m.Name} is at {known.Offset} before {release.Tag} and at {m.Offset} in it");
+                continue;
+            }
+
+            members[m.Name] = (m.Type, m.Offset);
+            fields.Add((m.Name, m.Type));
+        }
     }
 
-    sockets.AppendLine("}");
+    if (fields.Count == 0)
+        return Fail($"no struct {structure} in the headers");
+    var csharp = new Dictionary<string, string> { ["u32"] = "uint", ["s32"] = "int", ["u64"] = "ulong" };
+    mapStructs.AppendLine();
+    mapStructs.AppendLine($"/// <summary>{about} (<c>struct {structure}</c>).</summary>");
+    mapStructs.AppendLine($"[KernelType(\"{structure}\")]");
+    mapStructs.AppendLine($"public struct {type}");
+    mapStructs.AppendLine("{");
+    foreach (var (name, width) in fields)
+    {
+        mapStructs.AppendLine($"    /// <summary><c>{structure}.{name}</c>.</summary>");
+        mapStructs.AppendLine($"    public {csharp[width]} {string.Concat(name.Split('_').Select(part => char.ToUpperInvariant(part[0]) + part[1..]))};");
+    }
+
+    mapStructs.AppendLine("}");
 }
+
 var outputs = new (string Path, string Text)[]
 {
+    (Path.Combine(root, "src", "Nbpf.Kernel", "MapStructs.g.cs"), mapStructs.ToString()),
     (output, text.ToString()),
     (Path.Combine(root, "src", "Nbpf.Compiler", "Helpers", "HelperPrograms.g.cs"), programs.ToString()),
     (Path.Combine(root, "src", "Nbpf.Kernel", "Bpf.g.cs"), stubs.ToString()),
     (Path.Combine(root, "src", "Nbpf.Kernel.Types", "Helpers.g.cs"), typed.ToString()),
-    (Path.Combine(root, "src", "Nbpf.Kernel", "SkBuffContext.g.cs"), skBuff.ToString()),
+    (Path.Combine(root, "src", "Nbpf.Kernel", "Contexts.g.cs"), contextText.ToString()),
     (Path.Combine(root, "src", "Nbpf.Kernel", "Sockets.g.cs"), sockets.ToString()),
+    (Path.Combine(root, "src", "Nbpf.Compiler", "Object", "ContextLayouts.g.cs"), layouts.ToString()),
     (Path.Combine(root, "src", "Nbpf.Kernel", "HelperFlags.g.cs"), flagText.ToString()),
     (Path.Combine(root, "src", "Nbpf.Kernel", "KernelConstants.g.cs"), constantsText.ToString()),
 };
@@ -760,55 +1121,95 @@ foreach (var (path, content) in outputs)
     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
     File.WriteAllText(path, content);
 }
-Console.WriteLine($"wrote {outputs.Length} files: {helpers.Count - 1} helpers ({releases[0].Tag} to {newest.Tag}), {probeFiles.Count} probed kernels, {stubCount} Bpf.* stubs, {skCount} __sk_buff fields, {usedFlagTypes.Count} flag enums");
+Console.WriteLine($"wrote {outputs.Length} files: {helpers.Count - 1} helpers ({releases[0].Tag} to {newest.Tag}), {probeFiles.Count} probed kernels, {stubCount} Bpf.* stubs, {contextFieldCount} context fields, {usedFlagTypes.Count} flag enums");
 return 0;
 
-/// <summary>The members of <c>struct __sk_buff</c> in a header, with their offsets by the C layout rules (one member to a line, as the kernel writes it).</summary>
-static List<(string Name, string Type, int Count, int Offset, string Comment)> ReadSkBuff(string header) => ReadFields(header, "__sk_buff");
-
-/// <summary>The members of a structure of the header, with their offsets by the C layout rules (one member to a line, as the kernel writes it).</summary>
+/// <summary>
+/// The members of a structure of the header, with their offsets by the C layout rules: scalars, arrays, pointers (<c>__bpf_md_ptr</c>, type <c>ptr:name</c>),
+/// padding bit-fields, and the unnamed unions and structures, whose members are the structure's own.
+/// </summary>
 static List<(string Name, string Type, int Count, int Offset, string Comment)> ReadFields(string header, string structure)
 {
     var result = new List<(string, string, int, int, string)>();
-    var block = Regex.Match(header, @"^struct " + structure + @" \{\n(?<body>.*?)\n\};", RegexOptions.Singleline | RegexOptions.Multiline);
+    var block = Regex.Match(header, @"^struct " + structure + @" \{\n(?<body>.*?)\n\}[^;\n]*;", RegexOptions.Singleline | RegexOptions.Multiline);
     if (!block.Success)
         return result;
 
-    var bits = 0;
-    foreach (var raw in block.Groups["body"].Value.Split('\n'))
+    // Comments go out of the way first, each leaving its number on the line it starts on.
+    var comments = new List<string>();
+    var body = Regex.Replace(block.Groups["body"].Value, @"/\*(?<c>.*?)\*/", m =>
     {
-        var comment = Regex.Match(raw, @"/\*\s*(?<c>.*?)\s*\*/").Groups["c"].Value;
-        // A comment may run on to the next line.
-        var line = Regex.Replace(Regex.Replace(raw, @"/\*.*?\*/", ""), @"/\*.*$", "").Trim();
-        if (line.Length == 0 || line.StartsWith("*") || line.StartsWith("/*"))
-            continue;
+        comments.Add(Regex.Replace(Regex.Replace(m.Groups["c"].Value, @"\s*\n\s*\*?\s*", " "), @"\s+", " ").Trim());
+        return $" \u00A7{comments.Count - 1} ";
+    }, RegexOptions.Singleline);
+    var lines = body.Split('\n').Select(raw =>
+    {
+        var comment = Regex.Match(raw, "\u00A7(?<n>\\d+)");
+        return (Text: Regex.Replace(raw, "\u00A7\\d+", "").Trim(), Comment: comment.Success ? comments[int.Parse(comment.Groups["n"].Value)] : "");
+    }).Where(l => l.Text.Length > 0).ToList();
 
-        // `__u32 :24;`, padding that takes bits and has no name.
-        if (Regex.Match(line, @"^__u(?<w>8|16|32|64)\s*:\s*(?<n>\d+);$") is { Success: true } pad)
+    var next = 0;
+    // The members of one aggregate from the current line to its closing brace: their offsets from its start in bits, and its size and alignment.
+    (List<(string Name, string Type, int Count, int Bit, string Comment)> Members, int Bits, int Align) Aggregate(bool union)
+    {
+        var members = new List<(string, string, int, int, string)>();
+        var (at, size, align) = (0, 0, 8);
+        void Place(int width, int alignment, int count, Action<int> add)
         {
-            bits += int.Parse(pad.Groups["n"].Value);
-            continue;
+            var offset = union ? 0 : (at + alignment - 1) / alignment * alignment;
+            add(offset);
+            align = Math.Max(align, alignment);
+            at = union ? 0 : offset + width * count;
+            size = Math.Max(size, offset + width * count);
         }
 
-        // `__bpf_md_ptr(struct x *, name);` is a union of the pointer and a 64-bit integer.
-        if (Regex.Match(line, @"^__bpf_md_ptr\([^,]+,\s*(?<name>\w+)\);$") is { Success: true } ptr)
+        while (next < lines.Count)
         {
-            bits = (bits + 63) / 64 * 64;
-            result.Add((ptr.Groups["name"].Value, "ptr", 1, bits / 8, comment));
-            bits += 64;
-            continue;
+            var (line, comment) = lines[next++];
+            if (line.StartsWith('}'))
+                break;
+            if (Regex.Match(line, @"^(?<kind>union|struct)\s*\{$") is { Success: true } nested)
+            {
+                var (inner, innerBits, innerAlign) = Aggregate(nested.Groups["kind"].Value == "union");
+                Place(innerBits, innerAlign, 1, offset => members.AddRange(inner.Select(m => (m.Name, m.Type, m.Count, offset + m.Bit, m.Comment))));
+                continue;
+            }
+
+            // `__u32 :24;`, padding that takes bits and has no name.
+            if (Regex.Match(line, @"^__(?:u|be)(?<w>8|16|32|64)\s*:\s*(?<n>\d+);$") is { Success: true } pad)
+            {
+                var bits = int.Parse(pad.Groups["n"].Value);
+                Place(bits, 1, 1, _ => { });
+                continue;
+            }
+
+            // `__bpf_md_ptr(struct x *, name);` is a union of the pointer and a 64-bit integer.
+            if (Regex.Match(line, @"^__bpf_md_ptr\((?:struct\s+)?(?<target>\w+)\s*\*,\s*(?<name>\w+)\);$") is { Success: true } pointer)
+            {
+                Place(64, 64, 1, offset => members.Add((pointer.Groups["name"].Value, "ptr:" + pointer.Groups["target"].Value, 1, offset, comment)));
+                continue;
+            }
+
+            // The oldest headers wrote a context's pointers bare (`void *data;`): 64 bits, as BPF has them.
+            if (Regex.Match(line, @"^(?:struct\s+)?(?<target>\w+)\s*\*\s*(?<name>\w+);$") is { Success: true } bare)
+            {
+                Place(64, 64, 1, offset => members.Add((bare.Groups["name"].Value, "ptr:" + bare.Groups["target"].Value, 1, offset, comment)));
+                continue;
+            }
+
+            var field = Regex.Match(line, @"^__(?<kind>u|s|be)(?<w>8|16|32|64)\s+(?<name>\w+)(?:\[(?<n>\d+)\])?;$");
+            if (!field.Success)
+                throw new InvalidOperationException($"{structure}: cannot read '{line}'");
+            var width = int.Parse(field.Groups["w"].Value);
+            var count = field.Groups["n"].Success ? int.Parse(field.Groups["n"].Value) : 1;
+            Place(width, width, count, offset => members.Add((field.Groups["name"].Value, field.Groups["kind"].Value + width, count, offset, comment)));
         }
 
-        var m = Regex.Match(line, @"^__(?<kind>u|s|be)(?<w>8|16|32|64)\s+(?<name>\w+)(?:\[(?<n>\d+)\])?;$");
-        if (!m.Success)
-            throw new InvalidOperationException($"{structure}: cannot read '{line}'");
-        var width = int.Parse(m.Groups["w"].Value);
-        var count = m.Groups["n"].Success ? int.Parse(m.Groups["n"].Value) : 1;
-        bits = (bits + width - 1) / width * width;
-        result.Add((m.Groups["name"].Value, m.Groups["kind"].Value + width, count, bits / 8, comment));
-        bits += width * count;
+        return (members, (size + align - 1) / align * align, align);
     }
 
+    foreach (var m in Aggregate(union: false).Members)
+        result.Add((m.Name, m.Type, m.Count, m.Bit / 8, m.Comment));
     return result;
 }
 
@@ -817,6 +1218,9 @@ static string ParameterName(string parameter) => Regex.Match(parameter, @"(\w+)$
 
 /// <summary>The C# name of a helper's method: skb_store_bytes is SkbStoreBytes.</summary>
 static string HelperMethod(string helper) => string.Concat(helper.Split('_').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
+
+/// <summary>The C# name of a structure's field: src_ip6 is SrcIp6.</summary>
+static string Pascal(string name) => string.Concat(name.Split('_', StringSplitOptions.RemoveEmptyEntries).Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
 
 /// <summary>The enums the headers define for the flags, modes and levels of helpers, each under a comment that names the helpers it is for.</summary>
 static List<FlagEnum> ReadHelperEnums(string header, HashSet<string> helperNames)
@@ -935,15 +1339,15 @@ static FlagEnum ReadMacroEnum(string header, string prefix)
 
 /// <summary>
 /// The names that start with <paramref name="prefix"/> and have a plain number: `#define NAME 0x0800` and the enum members `NAME = 6,`, each with the
-/// comment that follows it. `..._MAX` is a count, not a protocol.
+/// comment that follows it. `..._MAX` is a count, not a protocol, unless <paramref name="maxIsAName"/>: a socket option such as TCP_BPF_DELACK_MAX.
 /// </summary>
-static List<(string Name, ulong Value, string Comment)> ReadNumbers(string header, string prefix)
+static List<(string Name, ulong Value, string Comment)> ReadNumbers(string header, string prefix, bool maxIsAName = false)
 {
     var found = new List<(string Name, ulong Value, string Comment)>();
     foreach (Match m in Regex.Matches(header, $@"^(?:#define[ \t]+(?<n>{prefix}[A-Z0-9_]+)[ \t]+|[ \t]*(?<n>{prefix}[A-Z0-9_]+)[ \t]*=[ \t]*)(?<v>0x[0-9a-fA-F]+|\d+)[ \t]*,?[ \t]*(?:/\*(?<c>(?:(?!\*/)[\s\S])*)\*/)?", RegexOptions.Multiline))
     {
         var name = m.Groups["n"].Value;
-        if (name.EndsWith("_MAX", StringComparison.Ordinal))
+        if (!maxIsAName && name.EndsWith("_MAX", StringComparison.Ordinal))
             continue;
         var digits = m.Groups["v"].Value;
         var value = digits.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? Convert.ToUInt64(digits[2..], 16) : ulong.Parse(digits);
@@ -962,6 +1366,15 @@ static FlagEnum? ReadNamedEnum(string header, string name)
     return m.Success ? new FlagEnum(name, "value", [], EnumMembers(m.Groups["b"].Value), 0) : null;
 }
 
+/// <summary>The anonymous enum that has the member <paramref name="member"/>.</summary>
+static FlagEnum? ReadEnumWith(string header, string member)
+{
+    foreach (Match m in Regex.Matches(header, @"^enum\s*\{(?<b>[^}]*?)\n\};", RegexOptions.Multiline))
+        if (Regex.IsMatch(m.Groups["b"].Value, $@"\b{member}\b"))
+            return new FlagEnum("", "flags", [], EnumMembers(m.Groups["b"].Value), 0);
+    return null;
+}
+
 /// <summary>The anonymous enum under a comment that contains <paramref name="comment"/>.</summary>
 static FlagEnum? ReadCommentedEnum(string header, string comment)
 {
@@ -977,9 +1390,10 @@ static List<(string Name, ulong Value)> EnumMembers(string body)
     var members = new List<(string Name, ulong Value)>();
     var known = new Dictionary<string, ulong>();
     ulong next = 0;
-    foreach (var raw in body.Split('\n'))
+    // Comments go first, whole: one that runs on to the next line would otherwise hide the member it follows.
+    foreach (var raw in Regex.Replace(body, @"/\*.*?\*/", "", RegexOptions.Singleline).Split('\n'))
     {
-        var line = Regex.Replace(Regex.Replace(raw, @"/\*.*?\*/", ""), @"//.*$", "").Trim();
+        var line = Regex.Replace(raw, @"//.*$", "").Trim();
         var member = Regex.Match(line, @"^(?<n>[A-Z][A-Z0-9_]*)\s*(?:=\s*(?<v>[^,]+?))?\s*,?$");
         if (!member.Success)
             continue;
@@ -1099,6 +1513,14 @@ static HashSet<string> ReadPacketMovers(string header, HashSet<string> names)
 
     Close();
     return result;
+}
+
+/// <summary>What a generated structure of the header is to a program: its context, what its context points to, or a socket it is given.</summary>
+enum StructureKind
+{
+    Context,
+    Pointee,
+    Socket,
 }
 
 /// <summary>One enum of a helper's flags, mode or level, as a header defines it.</summary>

@@ -14,7 +14,7 @@ internal sealed partial class Selector
         {
             case Op.Param or Op.Phi or Op.MapRef:
                 break;
-            case Op.Undef or Op.Refine or Op.MapValueRef:
+            case Op.Undef or Op.Refine or Op.MapValueRef or Op.InnerMap:
                 RegsOf(inst);
                 break;
             case Op.Const:
@@ -90,14 +90,15 @@ internal sealed partial class Selector
                 break;
             case Op.PacketOf:
                 var data = RegsOf(inst);
-                Emit(Isa.Load(4), data[0], Reg(inst.Operands[0]), (int)inst.Imm); // xdp_md.data (0) or __sk_buff.data (76)
-                Emit(Isa.Load(4), data[1], Reg(inst.Operands[0]), (int)inst.Imm + 4); // the next field: data_end
+                Emit(Isa.Load(inst.Sub), data[0], Reg(inst.Operands[0]), (int)inst.Imm); // the first of the context's two pointers
+                // One past the end: the next field, or for the metadata before a packet the packet's start.
+                Emit(Isa.Load(inst.Sub), data[1], Reg(inst.Operands[0]), inst.Aux is Frontend.PacketMetadata metadata ? metadata.End : (int)inst.Imm + inst.Sub);
                 break;
             case Op.PacketHas or Op.PacketTryRead:
                 SelectPacketCheck(inst, block);
                 break;
             case Op.PacketData or Op.PacketDataEnd:
-                Emit(Isa.Load(4), Reg(inst), Reg(inst.Operands[0]), (int)inst.Imm); // xdp_md.data (0) and data_end (4), or __sk_buff's at 76 and 80
+                Emit(Isa.Load(inst.Sub), Reg(inst), Reg(inst.Operands[0]), (int)inst.Imm);
                 break;
             case Op.PacketRefAt:
                 var cursor = RegsOf(inst.Operands[0]);
@@ -135,6 +136,9 @@ internal sealed partial class Selector
                 break;
             case Op.MapDelete:
                 SelectMapCall(inst, helper: 3, withValue: false);
+                break;
+            case Op.ArenaCast:
+                SelectArenaCast(inst);
                 break;
             case Op.AtomicAdd:
                 SelectAtomic(inst);
@@ -374,7 +378,7 @@ internal sealed partial class Selector
         {
             case Op.StackAddr:
                 return (Reg10, _m.SlotOffsets[(IrSlot)pointer.Aux!] + pointer.Imm + extra);
-            case Op.Refine or Op.MapValueRef:
+            case Op.Refine or Op.MapValueRef or Op.InnerMap:
                 return Fold(pointer.Operands[0], extra);
             case Op.Binary when pointer.Shape == IrShape.Ptr && pointer.BinOp is BinOp.Add or BinOp.Sub
                                 && pointer.Operands[1].Op == Op.Const:
@@ -500,7 +504,8 @@ internal sealed partial class Selector
         var size = SizeOf(inst.MemType);
         var (baseReg, off) = Address(pointer, inst.Imm, size);
         var strict = StrictAlignment(pointer, baseReg);
-        if (TryImm(value, out var imm) && (!strict || off % size == 0))
+        // The verifier takes a store to the context from a register only.
+        if (inst.Aux is not Frontend.ContextStore && pointer.Kind != PtrKind.Ctx && TryImm(value, out var imm) && (!strict || off % size == 0))
             Emit(Isa.StoreImm(size), baseReg, off: off, imm: imm);
         else
             StoreSized(baseReg, off, Reg(value), size, strict);
@@ -510,11 +515,18 @@ internal sealed partial class Selector
     {
         var (baseReg, off) = Address(destination, 0);
         var remaining = size;
+        // The context is written from a register only.
+        var zero = destination.Kind == PtrKind.Ctx ? _m.NewVirtual() : -1;
+        if (zero >= 0)
+            MovImm(zero, 0, false);
         for (var at = 0; remaining > 0;)
         {
             var chunk = remaining >= 8 ? 8 : remaining >= 4 ? 4 : remaining >= 2 ? 2 : 1;
             Reach(ref baseReg, ref off, at);
-            Emit(Isa.StoreImm(chunk), baseReg, off: off + at, imm: 0);
+            if (zero >= 0)
+                Emit(Isa.Store(chunk), baseReg, zero, off + at);
+            else
+                Emit(Isa.StoreImm(chunk), baseReg, off: off + at, imm: 0);
             at += chunk;
             remaining -= chunk;
         }
@@ -685,7 +697,7 @@ internal sealed partial class Selector
         }
 
         var call = new MInst { Kind = MKind.Call, HelperId = helper };
-        call.Args.Add(ArgSource.Map(map));
+        call.Args.Add(ArgFor(inst.Operands[0])); // the map: a map of the object, or one a map of maps gave
         call.Args.Add(keyIsAddress ? ArgFor(key) : ArgSource.Frame(keyAt));
         if (withValue)
         {
@@ -702,13 +714,27 @@ internal sealed partial class Selector
     private void SelectRingbufReserve(IrInst inst)
     {
         // bpf_ringbuf_reserve(ringbuf, size, flags): the pointer, or null when the buffer is full, comes back in R0.
-        var map = (MapInfo)(inst.Operands[0].Aux ?? inst.Aux)!;
         var call = new MInst { Kind = MKind.Call, HelperId = HelperTable.FindByKernelName("bpf_ringbuf_reserve")!.Id };
-        call.Args.Add(ArgSource.Map(map));
+        call.Args.Add(ArgFor(inst.Operands[0]));
         call.Args.Add(ArgSource.Constant(inst.Imm));
         call.Args.Add(ArgSource.Constant(0));
         Add(call);
         Mov(Reg(inst), 0, false);
+    }
+
+    /// <summary>
+    /// <c>r = addr_space_cast(address, 0, 1)</c>, which makes the verifier see an arena pointer. A program may cast only if it refers to the arena, so the first
+    /// cast of a function also loads the map's address.
+    /// </summary>
+    private void SelectArenaCast(IrInst inst)
+    {
+        if (!_arenaReferenced)
+        {
+            Add(new MInst { Kind = MKind.Insn, Opcode = Isa.LdImm64, Dst = _m.NewVirtual(), RelocKind = RelocKind.MapFd, RelocTarget = inst.Operands[0].Aux });
+            _arenaReferenced = true;
+        }
+
+        Emit(Isa.Alu64(Isa.MOV, Isa.X), Reg(inst), Reg(inst.Operands[1]), Isa.AddrSpaceCast, imm: Isa.ArenaToKernel);
     }
 
     private void SelectHelperCall(IrInst inst)

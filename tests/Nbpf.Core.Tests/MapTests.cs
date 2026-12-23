@@ -77,7 +77,7 @@ public class MapTests
     [InlineData(BpfMapType.PerCpuHash)]
     [InlineData(BpfMapType.PerCpuArray)]
     [InlineData(BpfMapType.LruPerCpuHash)]
-    [InlineData((BpfMapType)21)] // PERCPU_CGROUP_STORAGE, which the enum does not name
+    [InlineData(BpfMapType.PerCpuCgroupStorage)]
     [InlineData(BpfMapType.Queue)]
     [InlineData(BpfMapType.Stack)]
     public void Create_refuses_a_type_it_cannot_represent(BpfMapType type)

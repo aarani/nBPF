@@ -28,6 +28,11 @@ public class TracingAttachTests
     [Theory]
     [InlineData("fentry/do_unlinkat", TracingAttachType.Fentry, "do_unlinkat")]
     [InlineData("fexit/bpf_fentry_test1", TracingAttachType.Fexit, "bpf_fentry_test1")]
+    [InlineData("fmod_ret/security_file_open", TracingAttachType.ModifyReturn, "security_file_open")]
+    [InlineData("tp_btf/sched_process_exec", TracingAttachType.BtfTracepoint, "sched_process_exec")]
+    [InlineData("lsm/file_open", TracingAttachType.Lsm, "file_open")]
+    [InlineData("lsm_cgroup/socket_bind", TracingAttachType.LsmCgroup, "socket_bind")]
+    [InlineData("iter/task_file", TracingAttachType.Iterator, "task_file")]
     public void Section_name_gives_the_target(string section, TracingAttachType type, string function)
     {
         Assert.Equal(new TracingTarget(type, function), TracingAttachment.ParseSection(section));
@@ -40,6 +45,17 @@ public class TracingAttachTests
     {
         var ex = Assert.Throws<InvalidOperationException>(() => TracingAttachment.ParseSection(section));
         Assert.Contains(section, ex.Message);
+    }
+
+    [Theory]
+    [InlineData("fentry.s/do_unlinkat", TracingAttachType.Fentry)]
+    [InlineData("fmod_ret.s/security_file_open", TracingAttachType.ModifyReturn)]
+    [InlineData("lsm.s/file_open", TracingAttachType.Lsm)]
+    [InlineData("iter.s/task_file", TracingAttachType.Iterator)]
+    public void A_sleepable_section_says_so(string section, TracingAttachType type)
+    {
+        var target = TracingAttachment.ParseSection(section)!;
+        Assert.Equal((type, true), (target.AttachType, target.Sleepable));
     }
 
     [Fact]
@@ -123,6 +139,46 @@ public class TracingAttachTests
 
         using var again = program.AttachTracing();
         Assert.Equal(TracingAttachType.Fentry, again.AttachType);
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Tracing, Pinning = true)]
+    public void A_pinned_fentry_link_stays_attached_until_it_is_unpinned()
+    {
+        using var pins = new PinDirectory();
+        using var obj = BpfObject.Load(CountObject);
+        var entry = obj.Programs["count_entry"];
+
+        using (var attachment = entry.AttachTracing())
+        {
+            // Before 5.7 what holds the program is an fd of BPF_RAW_TRACEPOINT_OPEN, not a bpf_link.
+            if (Environment.OSVersion.Version < new Version(5, 7))
+            {
+                Assert.Equal("5.7", Assert.Throws<BpfFeatureUnsupportedException>(() => attachment.Pin(pins["fentry"])).MinimumKernel);
+                return;
+            }
+
+            attachment.Pin(pins["fentry"]);
+        }
+
+        entry.TestRunTracing();
+        Assert.Equal(1UL, Hits(obj, 0));
+        BpfFs.Unpin(pins["fentry"]);
+        DetachSettle.Settle(() => entry.TestRunTracing(), () => Hits(obj, 0));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Tracing, Pinning = true)]
+    public void An_opened_fentry_program_attaches_when_its_section_is_given()
+    {
+        using var pins = new PinDirectory();
+        using (var obj = BpfObject.Load(CountObject))
+            obj.Programs["count_entry"].Pin(pins["entry"]);
+
+        using (var bare = BpfProgram.Open(pins["entry"]))
+            Assert.Contains("section name", Assert.Throws<ArgumentException>(() => bare.AttachTracing()).Message);
+
+        using var program = BpfProgram.Open(pins["entry"], "fentry/bpf_fentry_test1");
+        using var attachment = program.AttachTracing();
+        Assert.Equal("bpf_fentry_test1", attachment.Function);
     }
 
     [KernelBtfFact]

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Nbpf.Btf;
+using Nbpf.Core.Insns;
 using Nbpf.Core.Maps;
 using Nbpf.Core.Native;
 using Nbpf.Elf;
@@ -32,6 +33,9 @@ public sealed class BpfObject : IDisposable
     /// <summary>Loaded programs keyed by C function name ("handle_exec").</summary>
     public IReadOnlyDictionary<string, BpfProgram> Programs { get; }
 
+    /// <summary>The object's struct_ops implementations by variable name (the class's, for a C# program), each registered with <see cref="BpfStructOps.Attach"/>.</summary>
+    public IReadOnlyDictionary<string, BpfStructOps> StructOps { get; }
+
     /// <summary>
     /// The object's BTF as the kernel has it: what its maps, programs and line numbers name their types in. Null when the object has none, or the kernel
     /// refused it, which <see cref="BtfError"/> then says.
@@ -50,11 +54,12 @@ public sealed class BpfObject : IDisposable
     internal readonly record struct GlobalVariable(BpfObjectMap Section, int Offset, int Size);
 
     private BpfObject(
-        Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, Dictionary<string, GlobalVariable> globals,
-        BpfBtfHandle? btf, string? btfError)
+        Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, Dictionary<string, BpfStructOps> structOps,
+        Dictionary<string, GlobalVariable> globals, BpfBtfHandle? btf, string? btfError)
     {
         Maps = maps;
         Programs = programs;
+        StructOps = structOps;
         _globals = globals;
         BtfHandle = btf;
         BtfError = btfError;
@@ -86,20 +91,17 @@ public sealed class BpfObject : IDisposable
     public static BpfObject Load(Type program, BpfLoadOptions? options = null) =>
         Load(EmbeddedObjects.Read(program, Assembly.GetCallingAssembly()), options);
 
-    /// <summary>BPF_F_SLEEPABLE: the program may sleep, so that it may read user memory that is not resident.</summary>
-    private const uint SleepableFlag = 1u << 4;
-
     public static BpfObject Load(byte[] objectFile, BpfLoadOptions? options = null)
     {
         var elf = ElfReader.Read(objectFile);
         // What clang leaves out of its BTF is filled in first: the kernel wants it, and it is where the globals are.
         var rawBtf = elf.FindSection(".BTF") is { } btfSection
-            ? BtfDatasecFixup.Apply(btfSection.Data, elf)
+            ? BtfHiddenFunctions.Apply(BtfDatasecFixup.Apply(btfSection.Data, elf), elf)
             : null;
         var btf = rawBtf is null ? null : BtfReader.Read(rawBtf);
         var extInfo = ReadBtfExt(elf);
 
-        // Parsed at most once, and only if CO-RE or an fentry/fexit program needs it.
+        // Parsed at most once, and only if CO-RE or a BTF-typed program needs it.
         var kernelBtf = new Lazy<IBtfTypeGraph>(TracingAttachment.LoadKernelBtf);
 
         ApplyCoreRelocations(elf, btf, extInfo, options, kernelBtf);
@@ -109,6 +111,7 @@ public sealed class BpfObject : IDisposable
         var features = options?.Features ?? KernelFeatures.Running;
         var maps = new Dictionary<string, BpfObjectMap>();
         var programs = new Dictionary<string, BpfProgram>();
+        var pins = new LoadPins(options);
         BpfBtfHandle? btfHandle = null;
         try
         {
@@ -118,16 +121,45 @@ public sealed class BpfObject : IDisposable
             var btfStrings = btfHandle is not null && extInfo is not null ? BtfRecords.StringOffsets(rawBtf!) : null;
 
             var unplaced = new HashSet<string>(options?.Constants?.Keys ?? []);
-            foreach (var spec in BpfMapPlanner.Plan(elf, btf))
-                maps.Add(spec.Name, CreateMap(GlobalDataSections.Classify(spec.Name) == GlobalDataKind.ReadOnly ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true, btfHandle));
+            var specs = BpfMapPlanner.Plan(elf, btf);
+            var config = externs.Config;
+            pins.CheckMaps(specs, config is not null);
+
+            foreach (var planned in specs)
+            {
+                var spec = WithDefaultSize(planned); // what a pinned map is compared with is what would be made
+                var pin = pins.PathOf(spec);
+                if (pin is not null && pins.TryReuse(spec, pin) is { } reused)
+                {
+                    maps.Add(spec.Name, reused); // first, so that a failure below closes it
+                    AsReused(reused, spec, options, btfHandle);
+                    continue;
+                }
+
+                maps.Add(spec.Name, CreateMap(GlobalDataSections.Classify(spec.Name) == GlobalDataKind.ReadOnly ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true, btfHandle, btfError));
+                if (pin is null || pins.TryPin(maps[spec.Name], pin))
+                    continue;
+
+                // Another loader pinned its map there since the look above: this one's goes, and theirs is taken.
+                maps.Remove(spec.Name, out var lost);
+                lost!.Section?.Dispose();
+                lost.Handle.Dispose();
+                var theirs = pins.ReuseOfAnother(spec, pin);
+                maps.Add(spec.Name, theirs);
+                AsReused(theirs, spec, options, btfHandle);
+            }
+
+            var arena = PlaceArena(specs, maps);
+            // Maps that are in maps from the start; programs follow once they are loaded.
+            FillSlots(specs, maps, programs, ofPrograms: false);
 
             // The configuration values, in a map the programs read and cannot write.
-            if (externs.Config is { } config)
+            if (config is not null)
             {
                 var datasec = btf!.Find(".kconfig", BtfKind.Datasec)!;
                 maps.Add(".kconfig", CreateMap(
                     new BpfMapSpec(".kconfig", BpfMapType.Array, 4, (uint)config.Length, 1, BpfMapCreateFlags.RdonlyProg, config, true, 0, (uint)datasec.Id),
-                    mmap: false, btfHandle));
+                    mmap: false, btfHandle, btfError));
             }
 
             if (unplaced.Count > 0)
@@ -136,22 +168,65 @@ public sealed class BpfObject : IDisposable
 
             var mapFds = maps.ToDictionary(m => m.Key, m => m.Value.Handle.Fd);
             string license = License(elf);
-            foreach (var linked in BpfLinker.Link(elf, mapFds, externs))
+            var linkedPrograms = BpfLinker.Link(elf, mapFds, externs, arena);
+            pins.CheckPrograms(linkedPrograms);
+            foreach (var name in options?.AttachTargets?.Keys ?? [])
+                if (linkedPrograms.All(p => p.Name != name))
+                    throw new ArgumentException($"The object has no program named '{name}' (BpfLoadOptions.AttachTargets).");
+            var usdt = UsdtMaps.Of(maps);
+            // A struct_ops program is loaded for the structure and member that name it, which the object's struct_ops variables say.
+            var (structOps, slots) = LayOutStructOps(elf, btf, linkedPrograms, kernelBtf, features);
+            // A struct_ops map is made with the object's BTF, unlike other maps, which only describe themselves with it.
+            if (structOps.Count > 0 && btfHandle is null)
+                throw new BpfException($"A struct_ops map needs the object's BTF, which the kernel refused: {btfError ?? "the object has none"}", 22);
+            foreach (var linked in linkedPrograms)
             {
+                var slot = default((uint Member, uint BtfId));
+                // As libbpf: a struct_ops program no variable names has nothing to implement, and is not loaded.
+                if (linked.Type == BpfProgType.StructOps && !slots.TryGetValue(linked.Name, out slot))
+                    continue;
+
                 // Last step before the kernel sees it: swap helpers this kernel lacks
                 // for older equivalents (DESIGN §4.5).
                 HelperFallbacks.Apply(linked.Type, linked.Insns, features);
-                // fentry/fexit programs name their kernel function at load time, by its
-                // id in the running kernel's BTF.
-                var tracing = linked.Type == BpfProgType.Tracing
+                // BTF-typed programs name what they attach to at load time, by its id in the
+                // running kernel's BTF.
+                var tracing = linked.Type is BpfProgType.Tracing or BpfProgType.Lsm
                     ? TracingAttachment.ParseSection(linked.SectionName)
                     : null;
                 // cgroup programs are verified for the hook their section names, and
                 // cgroup_sock_addr ones don't load at all without it.
                 var cgroupHook = CgroupAttachment.ParseSection(linked.SectionName);
-                var (expectedAttachType, attachBtfId) = tracing is not null
+                // An freplace program, and an fentry or fexit program given a target, are loaded for a function of another program instead.
+                var onProgram = ResolveProgramTarget(linked, tracing, options, btf, features);
+                if (onProgram is not null && tracing is not null)
+                    tracing = tracing with { Function = onProgram.Function };
+                var (expectedAttachType, attachBtfId) = onProgram is not null
+                    ? (tracing is null ? 0u : (uint)TracingAttachment.AttachTypeFor(tracing.AttachType), onProgram.BtfId)
+                    : tracing is not null
                     ? TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features)
-                    : ((uint)(cgroupHook ?? 0), 0u);
+                    : linked.Type == BpfProgType.StructOps ? (slot.Member, slot.BtfId)
+                    : (cgroupHook is { } hook ? (uint)hook : ProgSections.ExpectedAttachType(linked.SectionName), 0u);
+                // A program of a multi-probe section is loaded for the multi link where the kernel has it, and as a plain kprobe where not.
+                BpfAttachType? multi = linked.Type != BpfProgType.Kprobe ? null
+                    : ProgSections.IsKprobeMulti(linked.SectionName) && features.HasAttachFeature(BpfAttachFeature.KprobeMulti) ? BpfAttachType.TraceKprobeMulti
+                    : ProgSections.IsUprobeMulti(linked.SectionName) && features.HasAttachFeature(BpfAttachFeature.UprobeMulti) ? BpfAttachType.TraceUprobeMulti
+                    : null;
+                // A session program is loaded for its link whatever the kernel has: there is nothing to fall back to.
+                if (linked.Type == BpfProgType.Kprobe && ProgSections.SessionAttachType(linked.SectionName) is { } session)
+                {
+                    var (feature, since) = session == BpfAttachType.TraceKprobeSession
+                        ? (BpfAttachFeature.KprobeSession, "6.12")
+                        : (BpfAttachFeature.UprobeSession, "6.13");
+                    if (!features.HasAttachFeature(feature))
+                        throw new BpfFeatureUnsupportedException($"the session program '{linked.Name}' ({linked.SectionName})", since, errno: 22);
+                    multi = session;
+                }
+
+                if (multi is { } multiType)
+                    expectedAttachType = (uint)multiType;
+                var flags = (tracing is { Sleepable: true } || linked.SectionName.StartsWith("struct_ops.s", StringComparison.Ordinal) ? BpfSyscall.SleepableFlag : 0)
+                    | (ProgSections.IsXdpFrags(linked.SectionName) ? KernelFeatures.XdpHasFragsFlag : 0);
 
                 var programBtf = btfStrings is null
                     ? default
@@ -162,7 +237,7 @@ public sealed class BpfObject : IDisposable
                 {
                     handle = BpfSyscall.LoadProgram(
                         linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId, programBtf,
-                        tracing is { Sleepable: true } ? SleepableFlag : 0);
+                        flags, onProgram?.Program.Handle.Fd ?? 0);
                 }
                 catch (BpfVerifierException refused)
                 {
@@ -183,22 +258,91 @@ public sealed class BpfObject : IDisposable
                     tooBig.Segments = linked.Segments;
                     throw;
                 }
-                programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing, cgroupHook));
+                programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing, cgroupHook)
+                {
+                    LoadedForMulti = multi is not null,
+                    ProgramTarget = onProgram,
+                    Usdt = linked.Type == BpfProgType.Kprobe ? usdt : null,
+                });
             }
 
-            return new BpfObject(maps, programs, GlobalsOf(btf, maps), btfHandle, btfError);
+            FillSlots(specs, maps, programs, ofPrograms: true);
+            pins.PinPrograms(programs);
+
+            var implementations = structOps.ToDictionary(o => o.Definition.Name, o => new BpfStructOps(o.Definition, o.Layout, programs, btfHandle!));
+            return new BpfObject(maps, programs, implementations, GlobalsOf(btf, maps), btfHandle, btfError);
         }
         catch
         {
+            pins.Undo();
             foreach (var program in programs.Values) program.Dispose();
-            foreach (var map in maps.Values)
-            {
-                map.Section?.Dispose();
-                map.Handle.Dispose();
-            }
+            foreach (var map in maps.Values) map.Release();
             btfHandle?.Dispose();
             throw;
         }
+    }
+
+    /// <summary>The function of a loaded program that <paramref name="linked"/> is loaded to be attached to, or null for one that attaches to the kernel.</summary>
+    private static ResolvedProgramTarget? ResolveProgramTarget(
+        LinkedProgram linked, TracingTarget? tracing, BpfLoadOptions? options, IBtfTypeGraph? btf, IKernelFeatures features)
+    {
+        const int EINVAL = 22; // what a kernel without the program type answers BPF_PROG_LOAD
+        var target = options?.AttachTargets?.GetValueOrDefault(linked.Name);
+        if (linked.Type == BpfProgType.Ext)
+        {
+            if (!features.HasProgramType(BpfProgType.Ext))
+                throw KernelFeatureCatalog.Unsupported(BpfProgType.Ext, EINVAL);
+            if (target is null)
+                throw new InvalidOperationException(
+                    $"'{linked.Name}' is an freplace program (section '{linked.SectionName}'): name the loaded program whose function it replaces in BpfLoadOptions.AttachTargets.");
+        }
+        else
+        {
+            if (target is null)
+                return null;
+            if (tracing?.AttachType == TracingAttachType.ModifyReturn)
+                throw new ArgumentException(
+                    $"'{linked.Name}' is an fmod_ret program, which the kernel lets change only what kernel functions return, never a BPF program's (BpfLoadOptions.AttachTargets).");
+            if (tracing?.AttachType is not (TracingAttachType.Fentry or TracingAttachType.Fexit))
+                throw new ArgumentException(
+                    $"'{linked.Name}' (section '{linked.SectionName}') cannot be attached to a BPF program: only freplace, fentry and fexit programs can (BpfLoadOptions.AttachTargets).");
+            if (!features.HasProgramType(BpfProgType.Tracing))
+                throw KernelFeatureCatalog.Unsupported(BpfProgType.Tracing, EINVAL);
+        }
+
+        return ProgramTargets.Resolve(linked.Name, linked.SectionName, tracing, target, btf);
+    }
+
+    /// <summary>The object's struct_ops variables laid out for the running kernel, and for each program they name, the structure and member it is loaded for.</summary>
+    private static (List<(StructOpsDefinition Definition, StructOpsLayout Layout)>, Dictionary<string, (uint Member, uint BtfId)>) LayOutStructOps(
+        IElfObject elf, IBtfTypeGraph? btf, IReadOnlyList<LinkedProgram> programs, Lazy<IBtfTypeGraph> kernelBtf, IKernelFeatures features)
+    {
+        var definitions = new List<(StructOpsDefinition, StructOpsLayout)>();
+        var slots = new Dictionary<string, (uint Member, uint BtfId)>();
+        var read = StructOpsObject.Read(elf, btf);
+        if (read.Count == 0)
+            return (definitions, slots);
+
+        const int EINVAL = 22; // what a kernel without the program type answers BPF_PROG_LOAD
+        if (!features.HasProgramType(BpfProgType.StructOps))
+            throw KernelFeatureCatalog.Unsupported(BpfProgType.StructOps, EINVAL);
+
+        foreach (var definition in read)
+        {
+            var layout = StructOpsObject.Layout(definition, kernelBtf.Value);
+            definitions.Add((definition, layout));
+            foreach (var (_, program, member) in layout.Functions)
+            {
+                if (!programs.Any(p => p.Name == program && p.Type == BpfProgType.StructOps))
+                    throw new InvalidDataException($"'{definition.Name}' names '{program}', which is not a struct_ops program of the object.");
+                var slot = ((uint)member, (uint)layout.KernelTypeId);
+                if (slots.TryGetValue(program, out var taken) && taken != slot)
+                    throw new InvalidDataException($"The struct_ops program '{program}' is named for two members; a program implements one.");
+                slots[program] = slot;
+            }
+        }
+
+        return (definitions, slots);
     }
 
     /// <summary>The object's BTF in the kernel, rewritten for what this kernel lacks; or why it would not have it, in which case the object is loaded without.</summary>
@@ -232,8 +376,10 @@ public sealed class BpfObject : IDisposable
         if (btf is null)
             return globals;
 
-        foreach (var (sectionName, map) in maps)
+        foreach (var (name, map) in maps)
         {
+            // A global-data section is a map of its own name; __arena variables are in the arena, whatever it is called.
+            var sectionName = map.Type == BpfMapType.Arena ? BpfMapPlanner.ArenaSection : name;
             if (map.Section is null || btf.Find(sectionName, BtfKind.Datasec) is not IBtfDatasec datasec)
                 continue;
             foreach (var variable in datasec.Variables)
@@ -282,8 +428,28 @@ public sealed class BpfObject : IDisposable
         return spec with { InitialValue = bytes };
     }
 
-    private static BpfObjectMap CreateMap(in BpfMapSpec spec, bool mmap, BpfBtfHandle? btf)
+    /// <summary>Gives a reused map what a created one has: the object's BTF, the memory of a writable global-data section, the mapping of an arena.</summary>
+    private static void AsReused(BpfObjectMap reused, in BpfMapSpec spec, BpfLoadOptions? options, BpfBtfHandle? btf)
     {
+        reused.Btf = btf;
+        if (GlobalDataSections.Classify(spec.Name) is GlobalDataKind.Data or GlobalDataKind.Bss)
+            reused.Section = new GlobalSection(reused.Handle, (int)spec.ValueSize, readOnly: false,
+                map: options?.DisableGlobalDataMmap != true && (reused.Flags & (uint)BpfMapCreateFlags.Mmapable) != 0);
+        if (spec.Type == BpfMapType.Arena)
+            reused.MapArena();
+    }
+
+    /// <summary>A perf event array with no size has an entry for every CPU.</summary>
+    private static BpfMapSpec WithDefaultSize(in BpfMapSpec spec) =>
+        spec.Type == BpfMapType.PerfEventArray && spec.MaxEntries == 0 ? spec with { MaxEntries = (uint)BpfPerCpuMap<int, int>.PossibleCpus() } : spec;
+
+    internal static BpfObjectMap CreateMap(in BpfMapSpec planned, bool mmap, BpfBtfHandle? btf, string? btfError)
+    {
+        var spec = WithDefaultSize(planned);
+        if (btf is null && BpfSyscall.RequiresBtf(spec.Type))
+            throw new NotSupportedException(
+                $"Map '{spec.Name}' ({spec.Type}) is created with the BTF types of its keys and values, and there is no BTF in the kernel to name them in. {btfError}");
+
         var types = btf is null ? default : new MapBtf(btf.Fd, spec.BtfKeyTypeId, spec.BtfValueTypeId);
         // A writable global-data section is created so that it can be mapped into this process where the kernel allows it (5.5); an older one refuses the flag, and the map is made without.
         BpfMapHandle? handle = null;
@@ -304,25 +470,130 @@ public sealed class BpfObject : IDisposable
                 mmapable = true;
             }
         }
-        handle ??= BpfSyscall.CreateMap(
-            spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries,
-            (uint)spec.Flags, name, types);
 
-        // Populate before freezing, freeze before any program loads: the verifier
-        // reads frozen read-only data at load time and treats it as constant, which is
-        // what lets it prune branches on config values (DESIGN §4.4).
-        if (spec.InitialValue is { } initial)
+        // The kernel learns what a map of maps may hold from one such map, which is not needed afterwards.
+        using (var template = spec.Inner is { } inner ? CreateMap(inner.Spec with { Name = spec.Name + ".inner" }, mmap: false, btf, btfError) : null)
         {
-            ReadOnlySpan<byte> key = stackalloc byte[4]; // index 0 of the array map
-            BpfSyscall.UpdateElem(handle, key, initial, MapUpdateFlags.Any);
+            try
+            {
+                handle ??= BpfSyscall.CreateMap(
+                    spec.Type, spec.KeySize, spec.ValueSize, spec.MaxEntries,
+                    (uint)spec.Flags, name, types, (uint)(template?.Handle.Fd ?? 0), spec.MapExtra);
+            }
+            catch (BpfException refused) when (HasWideValues(spec) && !KernelFeatures.Running.HasMapValueSize(spec.Type, 8))
+            {
+                throw KernelFeatureCatalog.UnsupportedWideValues(spec.Type, refused.Errno);
+            }
+            finally
+            {
+                template?.Release();
+            }
         }
-        if (spec.Freeze)
-            BpfSyscall.FreezeMap(handle);
 
-        var map = new BpfObjectMap(spec, handle);
-        if (kind is not null)
-            map.Section = new GlobalSection(handle, (int)spec.ValueSize, readOnly: spec.Freeze, map: mmapable);
-        return map;
+        var map = new BpfObjectMap(spec, handle) { Btf = btf };
+        try
+        {
+            // Populate before freezing, freeze before any program loads: the verifier
+            // reads frozen read-only data at load time and treats it as constant, which is
+            // what lets it prune branches on config values (DESIGN §4.4).
+            if (spec.InitialValue is { } initial)
+            {
+                ReadOnlySpan<byte> key = stackalloc byte[4]; // index 0 of the array map
+                BpfSyscall.UpdateElem(handle, key, initial, MapUpdateFlags.Any);
+            }
+            if (spec.Freeze)
+                BpfSyscall.FreezeMap(handle);
+
+            if (kind is not null)
+                map.Section = new GlobalSection(handle, (int)spec.ValueSize, readOnly: spec.Freeze, map: mmapable);
+            if (spec.Type == BpfMapType.Arena)
+                map.MapArena();
+            return map;
+        }
+        catch
+        {
+            map.Release();
+            throw;
+        }
+    }
+
+    /// <summary>A map with 8-byte values that older kernels only make with 4: room for a program (struct bpf_devmap_val, bpf_cpumap_val) or for a socket's cookie.</summary>
+    private static bool HasWideValues(in BpfMapSpec spec) =>
+        spec.Type is BpfMapType.DevMap or BpfMapType.DevMapHash or BpfMapType.CpuMap or BpfMapType.SockMap or BpfMapType.SockHash && spec.ValueSize == 8;
+
+    /// <summary>
+    /// Whether an instruction may name an offset of 512 MiB or more into a map's memory, which of the maps an arena alone is large enough for. Before 7.0 the
+    /// verifier refuses it ("direct value offset of %u is not allowed"). Asked as libbpf asks: with a load that fails either way, and says which way.
+    /// </summary>
+    private static readonly Lazy<bool> FullRangeValueOffsets = new(() =>
+    {
+        using var map = BpfSyscall.CreateMap(BpfMapType.Array, keySize: 4, valueSize: 1, maxEntries: 1, flags: 0, name: null);
+        var (load, high) = Asm.LoadMapFd(Reg.R1, map.Fd);
+        BpfInsn[] insns = [load.WithSrcImm(Asm.PseudoMapValue, map.Fd), high.WithImm(1 << 30), Asm.Exit()];
+        var fd = BpfSyscall.TryLoadProgram(BpfProgType.SocketFilter, insns, "GPL", name: null, out var log, withLog: true);
+        using var loaded = new BpfProgHandle();
+        if (fd >= 0)
+            loaded.SetFd(fd);
+        return log.Contains("invalid access to map value pointer", StringComparison.Ordinal);
+    });
+
+    /// <summary>
+    /// Copies the object's <c>__arena</c> variables into its arena, where libbpf puts them, and says where that is: at the end of it, or, on a kernel that
+    /// takes no offset that far (<see cref="FullRangeValueOffsets"/>), at its start.
+    /// </summary>
+    private static unsafe ArenaPlace? PlaceArena(IReadOnlyList<BpfMapSpec> specs, Dictionary<string, BpfObjectMap> maps)
+    {
+        foreach (var spec in specs)
+        {
+            if (spec.ArenaData is not { } data)
+                continue;
+
+            var map = maps[spec.Name];
+            var arena = map.Arena!;
+            var page = (ulong)Environment.SystemPageSize;
+            var room = ((ulong)data.Length + page - 1) / page * page;
+            if (room > arena.Length)
+                throw new InvalidDataException($"The object's __arena variables are {data.Length} bytes, and its arena '{spec.Name}' is {arena.Length}.");
+
+            var offset = FullRangeValueOffsets.Value ? arena.Length - room : 0;
+            if (!map.Reused) // an arena taken from a pin holds what its programs made of the variables
+                data.CopyTo(arena.Span<byte>(arena.Address + offset, data.Length));
+            map.Section = new GlobalSection((byte*)(arena.Address + offset), data.Length);
+            return new ArenaPlace(map.Handle.Fd, checked((long)offset));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Puts into <c>values</c> what the object says is there from the start: maps into a map of maps, or programs into a program array. As libbpf does it, a
+    /// map of maps taken from a pin keeps what it holds (this load's inner maps are new and empty, and would replace the ones with the data), while a program
+    /// array gets this load's programs whether it was made or reused.
+    /// </summary>
+    private static unsafe void FillSlots(
+        IReadOnlyList<BpfMapSpec> specs, Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, bool ofPrograms)
+    {
+        foreach (var spec in specs)
+        {
+            if (spec.Slots is not { } slots || (spec.Type == BpfMapType.ProgArray) != ofPrograms)
+                continue;
+            if (!ofPrograms && maps[spec.Name].Reused)
+                continue;
+            if (spec.KeySize != 4)
+                throw new NotSupportedException($"Map '{spec.Name}' has initial values, which go in by index: its keys have to be 4 bytes.");
+
+            foreach (var slot in slots)
+            {
+                var fd = slot.IsProgram
+                    ? programs.TryGetValue(slot.Symbol, out var program) ? program.Handle.Fd : throw Missing(spec, slot)
+                    : maps.TryGetValue(slot.Symbol, out var map) ? map.Handle.Fd : throw Missing(spec, slot);
+                var index = slot.Index;
+                BpfSyscall.UpdateElem(maps[spec.Name].Handle, &index, &fd, MapUpdateFlags.Any);
+            }
+        }
+
+        static InvalidDataException Missing(in BpfMapSpec spec, in BpfMapSlot slot) =>
+            new($"Map '{spec.Name}' holds '{slot.Symbol}' at index {slot.Index}, which the object does not have.");
     }
 
     /// <summary>Contents of the object's license section; the kernel gates some
@@ -346,11 +617,7 @@ public sealed class BpfObject : IDisposable
     public void Dispose()
     {
         foreach (var program in Programs.Values) program.Dispose();
-        foreach (var map in Maps.Values)
-        {
-            map.Section?.Dispose(); // unmaps first: the mapping outlives nothing
-            map.Handle.Dispose();
-        }
+        foreach (var map in Maps.Values) map.Release();
         BtfHandle?.Dispose();
     }
 }

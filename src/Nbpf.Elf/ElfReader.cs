@@ -204,7 +204,10 @@ public sealed class ElfReader : IElfReader
                 size,
                 type,
                 binding,
-                sectionIndex);
+                sectionIndex)
+            {
+                Visibility = (ElfSymbolVisibility)(c.ReadU8(o + 5) & 0x03),
+            };
         }
 
         return symbols;

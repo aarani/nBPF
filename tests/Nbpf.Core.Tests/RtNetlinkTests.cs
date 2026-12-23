@@ -73,6 +73,19 @@ public class RtNetlinkTests
     }
 
     [Fact]
+    public void Replace_request_names_the_program_it_expects_to_replace()
+    {
+        var plain = RtNetlink.EncodeSetXdp(Sequence, ifindex: 1, progFd: 5, xdpFlags: 16);
+        var message = RtNetlink.EncodeSetXdp(Sequence, ifindex: 1, progFd: 5, xdpFlags: 16, expectedFd: 7);
+
+        Assert.Equal(plain.Length + 8, message.Length);
+        Assert.Equal((uint)message.Length, BinaryPrimitives.ReadUInt32LittleEndian(message));
+        Assert.Equal(plain.AsSpan(36).ToArray(), message.AsSpan(36, plain.Length - 36).ToArray()); // the program and the flags, as before
+        Assert.Equal(28, BinaryPrimitives.ReadUInt16LittleEndian(message.AsSpan(32)));              // IFLA_XDP's length
+        Assert.Equal(new byte[] { 8, 0, 8, 0, 7, 0, 0, 0 }, message.AsSpan(plain.Length).ToArray()); // IFLA_XDP_EXPECTED_FD
+    }
+
+    [Fact]
     public void Success_ack_has_no_errno_and_no_message()
     {
         var ack = RtNetlink.ParseAck(Ack(error: 0, RtNetlink.NLM_F_CAPPED), Sequence);

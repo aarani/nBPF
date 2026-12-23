@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 # A newer push to the same branch or PR supersedes the run in flight.
 concurrency:
@@ -59,8 +60,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # Restore and save are separate steps so a freshly built kernel is cached right
-      # away. With actions/cache's combined form it is saved only if the whole job
+      # A kernel is shaped by the build script and the fragments alone, so it is built once for
+      # them and reused. The Actions cache of a pull request is private to it, so the kernel is
+      # also uploaded as a workflow artifact, which every run of the repository can read (as can
+      # you: gh run download). Restore and save are separate steps so a freshly built kernel is
+      # cached right away: with actions/cache's combined form it is saved only if the whole job
       # passes, so every failing test run would rebuild it.
       - name: Restore kernel
         id: kernel-cache
@@ -69,12 +73,41 @@ jobs:
           path: artifacts/kernel
           key: qemu-kernel-${{ matrix.kernel }}-${{ hashFiles('eng/build-kernel.sh', 'eng/kernel/**') }}
 
+      # Only artifacts of runs on this repository's own branches: a fork's pull request can
+      # upload one under the same name.
+      - name: Find the kernel another run uploaded
+        id: kernel-artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: qemu-kernel-${{ matrix.kernel }}-${{ hashFiles('eng/build-kernel.sh', 'eng/kernel/**') }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=100" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty')
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: Download kernel
+        if: steps.kernel-cache.outputs.cache-hit != 'true' && steps.kernel-artifact.outputs.run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh run download "${{ steps.kernel-artifact.outputs.run }}" -R "$GITHUB_REPOSITORY"
+          -n "${{ steps.kernel-artifact.outputs.name }}" -D artifacts/kernel
+
       - name: Build kernel
-        if: steps.kernel-cache.outputs.cache-hit != 'true'
+        if: steps.kernel-cache.outputs.cache-hit != 'true' && steps.kernel-artifact.outputs.run == ''
         run: ./eng/build-kernel.sh
         env:
           KERNEL_FLAVOR: qemu
           KERNEL_VERSION: ${{ matrix.kernel }}
+
+      - name: Upload kernel
+        if: steps.kernel-artifact.outputs.run == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.kernel-artifact.outputs.name }}
+          path: artifacts/kernel/
+          retention-days: 90
 
       - name: Save kernel
         if: steps.kernel-cache.outputs.cache-hit != 'true'

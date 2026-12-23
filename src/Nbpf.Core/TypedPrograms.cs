@@ -119,13 +119,104 @@ public sealed class UprobeProgram
     public static implicit operator BpfProgram(UprobeProgram program) => program.Program;
 }
 
-/// <summary>A cgroup program (sections <c>cgroup_skb/ingress</c>, <c>cgroup/connect4</c>, …): attached to a cgroup v2 directory, at the hook it was loaded for.</summary>
+/// <summary>
+/// A kprobe program for many kernel functions (section <c>kprobe.multi/pattern</c>, <c>kretprobe.multi/pattern</c>): attached to all of them at once,
+/// with a kprobe_multi link where the kernel has one.
+/// </summary>
+public sealed class KprobeMultiProgram
+{
+    public BpfProgram Program { get; }
+
+    public KprobeMultiProgram(BpfProgram program) => Program = TypedProgram.Expect(program, "a kprobe", BpfProgType.Kprobe);
+
+    /// <summary>Attaches as the section says. See <see cref="BpfProgram.AttachKprobeMulti(MultiProbeMechanism)"/>; dispose the result to detach.</summary>
+    public KprobeMultiAttachment Attach(MultiProbeMechanism mechanism = MultiProbeMechanism.Auto) => Program.AttachKprobeMulti(mechanism);
+
+    /// <summary>Attaches to the entry of every function that matches <paramref name="pattern"/>.</summary>
+    public KprobeMultiAttachment Attach(string pattern, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto) => Program.AttachKprobeMulti(pattern, mechanism);
+
+    /// <summary>Attaches to the entry of <paramref name="functions"/>, with a cookie for each where given.</summary>
+    public KprobeMultiAttachment Attach(IReadOnlyList<string> functions, IReadOnlyList<ulong>? cookies = null, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
+        => Program.AttachKprobeMulti(functions, cookies, mechanism);
+
+    /// <summary>Attaches to the return of every function that matches <paramref name="pattern"/>.</summary>
+    public KprobeMultiAttachment AttachReturn(string pattern, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto) => Program.AttachKretprobeMulti(pattern, mechanism);
+
+    /// <summary>Attaches to the returns of <paramref name="functions"/>.</summary>
+    public KprobeMultiAttachment AttachReturn(IReadOnlyList<string> functions, IReadOnlyList<ulong>? cookies = null, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
+        => Program.AttachKretprobeMulti(functions, cookies, mechanism);
+
+    public static implicit operator BpfProgram(KprobeMultiProgram program) => program.Program;
+}
+
+/// <summary>
+/// A uprobe program for many functions of a binary (section <c>uprobe.multi/binary:pattern</c>, <c>uretprobe.multi/…</c>): attached to all of them at once,
+/// with a uprobe_multi link where the kernel has one.
+/// </summary>
+public sealed class UprobeMultiProgram
+{
+    public BpfProgram Program { get; }
+
+    public UprobeMultiProgram(BpfProgram program) => Program = TypedProgram.Expect(program, "a uprobe", BpfProgType.Kprobe);
+
+    /// <summary>Attaches as the section says; a section that names no binary and functions is an <see cref="InvalidOperationException"/>.</summary>
+    public UprobeMultiAttachment Attach(MultiProbeMechanism mechanism = MultiProbeMechanism.Auto) => Program.AttachUprobeMulti(mechanism);
+
+    /// <summary>Attaches to every function of <paramref name="binaryPath"/> that matches <paramref name="pattern"/>, in every process that maps it or only in <paramref name="processId"/>.</summary>
+    public UprobeMultiAttachment Attach(string binaryPath, string pattern, int? processId = null, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
+        => Program.AttachUprobeMulti(binaryPath, pattern, processId, mechanism);
+
+    /// <summary>Attaches to <paramref name="functions"/> of <paramref name="binaryPath"/>, with a cookie for each where given.</summary>
+    public UprobeMultiAttachment Attach(
+        string binaryPath, IReadOnlyList<string> functions, IReadOnlyList<ulong>? cookies = null, int? processId = null,
+        MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
+        => Program.AttachUprobeMulti(binaryPath, functions, cookies, processId, mechanism);
+
+    /// <summary>Attaches to the return of every function of <paramref name="binaryPath"/> that matches <paramref name="pattern"/>.</summary>
+    public UprobeMultiAttachment AttachReturn(string binaryPath, string pattern, int? processId = null, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
+        => Program.AttachUretprobeMulti(binaryPath, pattern, processId, mechanism);
+
+    /// <summary>Attaches to the returns of <paramref name="functions"/> of <paramref name="binaryPath"/>.</summary>
+    public UprobeMultiAttachment AttachReturn(
+        string binaryPath, IReadOnlyList<string> functions, IReadOnlyList<ulong>? cookies = null, int? processId = null,
+        MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
+        => Program.AttachUretprobeMulti(binaryPath, functions, cookies, processId, mechanism);
+
+    public static implicit operator BpfProgram(UprobeMultiProgram program) => program.Program;
+}
+
+/// <summary>A USDT program (section <c>usdt/binary:provider:name</c>): attached to every place a probe is compiled into an executable or library.</summary>
+public sealed class UsdtProgram
+{
+    public BpfProgram Program { get; }
+
+    public UsdtProgram(BpfProgram program) => Program = TypedProgram.Expect(program, "a USDT", BpfProgType.Kprobe);
+
+    /// <summary>Attaches to the probe the section names; a section that names none (<c>usdt</c>) is an <see cref="InvalidOperationException"/>. It fires in every process or only in <paramref name="processId"/>; <paramref name="cookie"/> is the program's USDT cookie.</summary>
+    public UsdtAttachment Attach(int? processId = null, ulong cookie = 0, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
+        => Program.AttachUsdt(processId, cookie, mechanism);
+
+    /// <summary>Attaches to <paramref name="provider"/>:<paramref name="name"/> of <paramref name="binaryPath"/>. See <see cref="BpfProgram.AttachUsdt(string, string, string, int?, ulong, MultiProbeMechanism)"/>.</summary>
+    public UsdtAttachment Attach(
+        string binaryPath, string provider, string name, int? processId = null, ulong cookie = 0, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
+        => Program.AttachUsdt(binaryPath, provider, name, processId, cookie, mechanism);
+
+    public static implicit operator BpfProgram(UsdtProgram program) => program.Program;
+}
+
+/// <summary>A cgroup program (sections <c>cgroup_skb/ingress</c>, <c>cgroup/connect4</c>, <c>lsm_cgroup/socket_bind</c>, …): attached to a cgroup v2 directory, at the hook it was loaded for.</summary>
 public sealed class CgroupProgram
 {
     public BpfProgram Program { get; }
 
-    public CgroupProgram(BpfProgram program) =>
-        Program = TypedProgram.Expect(program, "a cgroup", BpfProgType.CgroupSkb, BpfProgType.CgroupSock, BpfProgType.CgroupSockAddr, BpfProgType.CgroupDevice, BpfProgType.CgroupSysctl);
+    public CgroupProgram(BpfProgram program)
+    {
+        Program = TypedProgram.Expect(
+            program, "a cgroup", BpfProgType.CgroupSkb, BpfProgType.CgroupSock, BpfProgType.CgroupSockAddr, BpfProgType.CgroupDevice, BpfProgType.CgroupSysctl,
+            BpfProgType.SockOps, BpfProgType.CgroupSockopt, BpfProgType.Lsm);
+        if (program.Type == BpfProgType.Lsm && program.CgroupAttachType != CgroupAttachType.LsmCgroup)
+            throw new ArgumentException("This LSM program is for the whole system, so it is an LsmProgram.", nameof(program));
+    }
 
     /// <summary>Attaches to the cgroup directory at the hook the section names; it then runs for every process in that cgroup and below. Dispose the result to detach.</summary>
     public CgroupAttachment Attach(string cgroupPath, CgroupAttachMechanism mechanism = CgroupAttachMechanism.Auto) => Program.AttachCgroup(cgroupPath, mechanism);
@@ -137,14 +228,19 @@ public sealed class CgroupProgram
     public static implicit operator BpfProgram(CgroupProgram program) => program.Program;
 }
 
-/// <summary>An fentry or fexit program (section <c>fentry/function</c>, <c>fexit/function</c>): attached to the kernel function it was loaded for.</summary>
+/// <summary>An fentry, fexit, fmod_ret or tp_btf program (section <c>fentry/function</c>, <c>tp_btf/tracepoint</c>, …): attached to what it was loaded for.</summary>
 public sealed class TracingProgram
 {
     public BpfProgram Program { get; }
 
-    public TracingProgram(BpfProgram program) => Program = TypedProgram.Expect(program, "an fentry or fexit", BpfProgType.Tracing);
+    public TracingProgram(BpfProgram program)
+    {
+        Program = TypedProgram.Expect(program, "an fentry or fexit", BpfProgType.Tracing);
+        if (program.TracingTarget?.AttachType == TracingAttachType.Iterator)
+            throw new ArgumentException("This tracing program is an iterator, so it is an IteratorProgram.", nameof(program));
+    }
 
-    /// <summary>Attaches to the function the program was loaded for. The attachment is a file descriptor, so it ends when this process does; dispose it to end it sooner.</summary>
+    /// <summary>Attaches to what the program was loaded for. The attachment is a file descriptor, so it ends when this process does; dispose it to end it sooner.</summary>
     public TracingAttachment Attach() => Program.AttachTracing();
 
     public static implicit operator BpfProgram(TracingProgram program) => program.Program;

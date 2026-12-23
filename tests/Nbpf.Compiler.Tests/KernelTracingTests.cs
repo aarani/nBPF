@@ -20,7 +20,7 @@ public class KernelTracingTests
     [DllImport("libc", EntryPoint = "prctl")]
     private static extern int PrctlSetName(int option, string name, ulong a3, ulong a4, ulong a5);
 
-    private static Dictionary<string, long> NameThisThread(string name)
+    internal static Dictionary<string, long> NameThisThread(string name)
     {
         Assert.Equal(0, PrctlSetName(15, name, 0, 0, 0)); // PR_SET_NAME
         var padded = new byte[16];

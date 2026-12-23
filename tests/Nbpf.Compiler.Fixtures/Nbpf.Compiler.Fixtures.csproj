@@ -13,12 +13,12 @@
     <NoWarn>$(NoWarn);CS0649;CS8618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <KernelTypeGroup Include="Mm;Net;Bpf;Tracepoints;Sched" />
+    <KernelTypeGroup Include="Mm;Net;Bpf;Tracepoints;Sched;Fs;Misc" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
     <ProjectReference Include="../../src/Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
-    <!-- Packages of the kernel types that are not the core: the fixtures read fields of mm_struct (Mm), sock (Net) and bpf_fentry_test_t (Bpf), take the context types of tracepoints (Tracepoints), and the negative fixtures read rq (Sched). They are built by
+    <!-- Packages of the kernel types that are not the core: the fixtures read fields of mm_struct (Mm), sock (Net) and bpf_fentry_test_t (Bpf), take the context types of tracepoints (Tracepoints), file (Fs) and linux_binprm (Misc), and the negative fixtures read rq (Sched). They are built by
          eng/build-kernel-types.sh, here only if they are not there yet. -->
     <Reference Include="@(KernelTypeGroup->'Nbpf.Kernel.Types.%(Identity)')">
       <HintPath>$(MSBuildThisFileDirectory)../../artifacts/kernel-types/%(Identity).dll</HintPath>
