@@ -550,7 +550,8 @@ the real shape of the verifier problems is known.
   (clang's code relies on it). Confirmed on 6.8.12 and 5.15.227 by M6 (`Subprograms`).
 - **Frame.** From R10 downward: struct slots, each rounded up to 8 bytes (the verifier needs aligned stack
   accesses); then the scratch a map call stores its key in; then spills. A slot that something reads
-  before anything wrote all of it is zeroed at entry (`SlotInitialization`); one filled whole by a
+  before anything wrote all of it is zeroed at entry (`SlotInitialization`; an address that is not a constant
+  offset into the slot counts as a read); one filled whole by a
   packet read costs nothing. A struct field at an odd offset is read as smaller aligned pieces.
 - **Packet reads** compile to the shape the verifier proves: `ptr = data + off`, `if ptr + size > data_end
   goto fail`, then the copy in aligned 8/4/2/1-byte chunks. A variable offset is first checked
