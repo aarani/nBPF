@@ -139,13 +139,6 @@ public class KernelProgramHelperTests
         }
     }
 
-    [KernelFact(ProgType = BpfProgType.SkMsg, MinKernel = "5.15")]
-    public void The_verifier_takes_the_message_helpers()
-    {
-        using var obj = Load("MessageHelpers");
-        Assert.Equal(BpfProgType.SkMsg, obj.Programs["Shape"].Type);
-    }
-
     [KernelFact(ProgType = BpfProgType.LwtXmit, MinKernel = "5.15")]
     public void A_tunnel_program_pushes_a_header_and_has_the_packet_routed_again()
     {

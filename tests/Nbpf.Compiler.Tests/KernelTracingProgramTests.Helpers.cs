@@ -97,6 +97,31 @@ public partial class KernelTracingProgramTests
         Assert.Contains(answers[1u], new long[] { -ENOENT, -EINVAL });
     }
 
+    [KernelFact(ProgType = BpfProgType.PerfEvent, BranchSampling = true)]
+    public void A_perf_event_program_reads_the_branch_records_of_a_sample_that_has_them()
+    {
+        const int Entry = 24; // struct perf_branch_entry
+        using var obj = BpfObject.Load(ObjectOf("BranchRecords"), ForWatchedThread());
+        var answers = obj.Maps["answers"].AsTyped<uint, long>();
+
+        OnWatchedThread(() =>
+        {
+            var fd = BranchSamplingEvent.Open(); // of this thread
+            Assert.True(fd >= 0, $"perf_event_open: errno {-fd}");
+            using var attachment = obj.Programs["Sample"].AttachPerfEvent(fd);
+            var (spun, copied, all) = (0L, 0L, 0L);
+            Eventually(() =>
+            {
+                for (var i = 0; i < 1_000_000; i++)
+                    spun += i;
+                (copied, all) = (answers[0u], answers[1u]);
+                return copied == Entry && all >= Entry; // one record fits the program's buffer
+            }, $"no branch records of the watched thread (spun {spun}, copied {copied}, all {all})");
+            Assert.Equal(0, all % Entry);
+            return 0;
+        });
+    }
+
     [KernelFact(ProgType = BpfProgType.Lsm, BpfLsm = true)]
     public void An_lsm_program_has_what_a_thread_executes_run_as_secure()
     {
@@ -126,8 +151,14 @@ public partial class KernelTracingProgramTests
         Assert.Equal(0ul, OnWatchedThread(Secure));
     }
 
-    /// <summary>A script with content of its own, executed by the watched thread while <paramref name="program"/> is attached; its content.</summary>
-    private static byte[] ExecutedUnder(BpfProgram program)
+    /// <summary>What IMA has measured, one line a file (securityfs); the file is there where IMA is.</summary>
+    private const string ImaMeasurements = "/sys/kernel/security/ima/ascii_runtime_measurements";
+
+    /// <summary>
+    /// A script with content of its own, executed twice by the watched thread while <paramref name="program"/> is attached; its file name and content. IMA
+    /// measures a file as it is executed, which is after the hook, so it is the second time that it has a digest of the file already.
+    /// </summary>
+    private static (string Name, byte[] Content) ExecutedUnder(BpfProgram program)
     {
         var content = Encoding.ASCII.GetBytes($"#!/bin/sh\n# nbpf measures this: {Guid.NewGuid()}\nexit 0\n");
         var path = Path.Combine(Path.GetTempPath(), $"nbpf-measured-{Guid.NewGuid():N}");
@@ -138,12 +169,15 @@ public partial class KernelTracingProgramTests
         {
             using (new LsmProgram(program).Attach())
             {
-                Assert.Equal(0, OnWatchedThread(() =>
+                for (var run = 0; run < 2; run++)
                 {
-                    using var script = Process.Start(path)!;
-                    script.WaitForExit();
-                    return script.ExitCode;
-                }));
+                    Assert.Equal(0, OnWatchedThread(() =>
+                    {
+                        using var script = Process.Start(path)!;
+                        script.WaitForExit();
+                        return script.ExitCode;
+                    }));
+                }
             }
         }
         finally
@@ -151,14 +185,12 @@ public partial class KernelTracingProgramTests
             File.Delete(path);
         }
 
-        return content;
+        return (Path.GetFileName(path), content);
     }
 
-    /// <summary>What an IMA helper answered: the algorithm of the digest it wrote (enum hash_algo), or that IMA has none to give.</summary>
-    private static void AssertMeasured(long answer, ReadOnlySpan<byte> digest, byte[] content)
+    /// <summary>The digest an IMA helper wrote is the file's, by the algorithm it answered (enum hash_algo).</summary>
+    private static void AssertDigest(long answer, ReadOnlySpan<byte> digest, byte[] content)
     {
-        if (answer == -EOPNOTSUPP)
-            return; // IMA is off, or has measured nothing: it has no policy
         var expected = answer switch
         {
             1 => MD5.HashData(content),
@@ -171,28 +203,35 @@ public partial class KernelTracingProgramTests
         Assert.Equal(expected, digest[..expected.Length].ToArray());
     }
 
-    [KernelFact(ProgType = BpfProgType.Lsm, BpfLsm = true)]
+    [KernelFact(ProgType = BpfProgType.Lsm, BpfLsm = true, NeedsFile = ImaMeasurements)]
     public void An_lsm_program_asks_IMA_for_the_digest_it_has_of_an_inode()
     {
         using var obj = BpfObject.Load(ObjectOf("MeasuredExecutions"), ForWatchedThread());
-        var content = ExecutedUnder(obj.Programs["Execute"]);
+        var (name, content) = ExecutedUnder(obj.Programs["Execute"]);
 
         var digest = obj.Maps["digests"].AsTyped<uint, FileDigest>()[0u];
-        AssertMeasured(obj.Maps["answers"].AsTyped<uint, long>()[0u], MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref digest, 1)), content);
+        var answer = obj.Maps["answers"].AsTyped<uint, long>()[0u];
+        var measured = File.ReadLines(ImaMeasurements).Any(line => line.EndsWith(name, StringComparison.Ordinal));
+        // eng/qemu-init.sh gives its guest a policy that measures what is executed from /tmp, and says so here.
+        if (Environment.GetEnvironmentVariable("NBPF_IMA_MEASURES_TMPFS") is not null)
+            Assert.True(measured, $"IMA did not measure {name}");
+        // bpf_ima_inode_hash computes nothing: it gives what IMA has, and without a policy that measured the file there is nothing.
+        if (measured)
+            AssertDigest(answer, MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref digest, 1)), content);
+        else
+            Assert.Equal(-EOPNOTSUPP, answer);
     }
 
-    [KernelFact(ProgType = BpfProgType.Lsm, BpfLsm = true, MinKernel = "5.18")]
+    [KernelFact(ProgType = BpfProgType.Lsm, BpfLsm = true, MinKernel = "5.18", NeedsFile = ImaMeasurements)]
     public void An_lsm_program_has_IMA_hash_an_executed_file()
     {
         using var obj = BpfObject.Load(MapKindObjectTests.Newer("NewerMeasuredExecutions", new CompilerOptions { TargetKernel = new KernelVersion(5, 18) }), ForWatchedThread());
-        var content = ExecutedUnder(obj.Programs["Hash"]);
+        var (_, content) = ExecutedUnder(obj.Programs["Hash"]);
 
         var digest = obj.Maps["digests"].AsTyped<uint, Nbpf.Compiler.NegativeFixtures.MeasuredDigest>()[0u];
         var answer = obj.Maps["answers"].AsTyped<uint, long>()[0u];
-        // Where IMA is, it computes the digest of a file it has not measured; where it is not, there is none.
-        if (Directory.Exists("/sys/kernel/security/ima"))
-            Assert.True(answer > 0, $"the helper answered {answer}");
-        AssertMeasured(answer, MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref digest, 1)), content);
+        // bpf_ima_file_hash computes the digest of a file IMA has not measured, with a policy or without one.
+        AssertDigest(answer, MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref digest, 1)), content);
     }
 
     [KernelFact(ProgType = BpfProgType.StructOps)]

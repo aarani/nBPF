@@ -70,6 +70,70 @@ public class KernelProgramMapHelperTests
         }
     }
 
+    /// <summary>The next <paramref name="count"/> bytes, however the stack cuts them.</summary>
+    private static string Next(Socket socket, int count)
+    {
+        var buffer = new byte[count];
+        for (var read = 0; read < count;)
+        {
+            var more = socket.Receive(buffer, read, count - read, SocketFlags.None);
+            Assert.True(more > 0, $"the connection ended after {read} of {count} bytes");
+            read += more;
+        }
+
+        return Encoding.ASCII.GetString(buffer);
+    }
+
+    /// <summary>
+    /// Loads <c>MessageHelpers</c>, runs <paramref name="program"/> on what the first socket of a connection sends, and has <paramref name="what"/> send and
+    /// look at what arrives.
+    /// </summary>
+    private static void UnderMessageProgram(string program, Action<BpfObject, Socket, Socket> what)
+    {
+        using var obj = Load("MessageHelpers");
+        var socks = obj.Maps["socks"].AsSockMap<uint>();
+        using var verdict = obj.Programs[program].AttachSockMap(socks.Handle);
+        var (client, server) = Connection();
+        using (client)
+        using (server)
+        {
+            server.ReceiveTimeout = 5000;
+            socks.Set(0, client);
+            what(obj, client, server);
+        }
+    }
+
+    [KernelFact(ProgType = BpfProgType.SkMsg, MinKernel = "5.15")]
+    public void A_message_program_pops_pushes_and_pulls_the_bytes_that_are_sent() => UnderMessageProgram("Reshape", (_, client, server) =>
+    {
+        client.Send("abcdefgh"u8);
+        Assert.Equal(">>cd!fgh", Next(server, 8));
+    });
+
+    [KernelFact(ProgType = BpfProgType.SkMsg, MinKernel = "5.15")]
+    public void A_message_program_gives_its_verdict_for_as_many_bytes_as_it_says() => UnderMessageProgram("FourAtATime", (obj, client, server) =>
+    {
+        client.Send("abcdefgh"u8);
+        Assert.Equal("abcdefgh", Next(server, 8));
+
+        // Twice: for the first four bytes of the eight, and for the four left.
+        var seen = obj.Maps["seen"].AsTyped<uint, long>();
+        Assert.Equal([2L, 8L, 4L], new[] { seen[0u], seen[1u], seen[2u] });
+    });
+
+    [KernelFact(ProgType = BpfProgType.SkMsg, MinKernel = "5.15")]
+    public void A_message_program_holds_the_bytes_until_there_are_as_many_as_it_asks() => UnderMessageProgram("WaitForEight", (obj, client, server) =>
+    {
+        var seen = obj.Maps["seen"].AsTyped<uint, long>();
+        client.Send("abcd"u8);
+        Assert.False(server.Poll(TimeSpan.FromMilliseconds(200), SelectMode.SelectRead), "the first four bytes were not held");
+        Assert.Equal([1L, 4L], new[] { seen[0u], seen[1u] });
+
+        client.Send("efgh"u8);
+        Assert.Equal("abcdefgh", Next(server, 8));
+        Assert.Equal([2L, 4L, 8L], new[] { seen[0u], seen[1u], seen[2u] });
+    });
+
     [KernelTheory(ProgType = BpfProgType.SkMsg)]
     [InlineData("Forward", false)]
     [InlineData("ForwardByName", true)]

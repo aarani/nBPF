@@ -52,6 +52,13 @@ export HOME=/tmp/home DOTNET_CLI_HOME=/tmp/home TMPDIR=/tmp
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 mkdir -p "$HOME"
 
+# IMA measures what is executed from tmpfs (TMPDIR, where the tests write their scripts), so that an LSM program has a digest of one to ask for. A kernel
+# may take only one policy, for as long as it runs, which is why only this throwaway VM is given one. The variable tells the test to insist on it.
+if [ -e /sys/kernel/security/ima/policy ]; then
+    echo 'measure func=BPRM_CHECK fsmagic=0x01021994' > /sys/kernel/security/ima/policy
+    export NBPF_IMA_MEASURES_TMPFS=1
+fi
+
 # The output goes to a file in the checkout, which eng/qemu-test.sh prints after QEMU
 # exits (or times out: the share is written through, so a hung run still shows what
 # it got to). Not to the serial console: it drains slowly, and output still

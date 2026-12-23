@@ -187,19 +187,72 @@ public static partial class SockOpsHelpers
     }
 }
 
-/// <summary>The helpers of a sk_msg program, which shape what a send gives to the verdict.</summary>
+/// <summary>
+/// The helpers of a sk_msg program, each program with something the receiving end can see: what a send of <c>abcdefgh</c> becomes, how many times the
+/// program ran for it, and what it was given each time.
+/// </summary>
 [BpfObject]
 public static partial class MessageHelpers
 {
-    [SkMsg]
-    public static SkAction Shape(SkMsgContext ctx)
+#pragma warning disable CS0169 // the host fills it, and the programs are attached to it
+    [MaxEntries(1)] static SockMap socks;
+#pragma warning restore CS0169
+
+    /// <summary>How many times a program ran, then the size of the message each of the first three times.</summary>
+    [MaxEntries(4)] static ArrayMap<uint, long> seen;
+
+    private static void Note(uint size)
     {
-        Bpf.MsgApplyBytes(ctx, 8);
-        Bpf.MsgCorkBytes(ctx, 0);
+        var runs = seen.Lookup(0);
+        if (runs.IsNull)
+            return;
+        var run = (uint)runs.Value;
+        runs.Value = run + 1;
+        var entry = seen.Lookup(run + 1);
+        if (!entry.IsNull)
+            entry.Value = size;
+    }
+
+    /// <summary>Takes two bytes off the front, puts two in their place and writes into them, and into the fifth: <c>&gt;&gt;cd!fgh</c>.</summary>
+    [SkMsg]
+    public static SkAction Reshape(SkMsgContext ctx)
+    {
+        if (Bpf.MsgPopData(ctx, 0, 2, 0) != 0)
+            return SkAction.Drop;
+        if (Bpf.MsgPushData(ctx, 0, 2, 0) != 0)
+            return SkAction.Drop;
+        // The two new bytes and two old ones, in one piece.
         if (Bpf.MsgPullData(ctx, 0, 4, 0) != 0)
             return SkAction.Drop;
-        Bpf.MsgPushData(ctx, 0, 2, 0);
-        Bpf.MsgPopData(ctx, 0, 2, 0);
+        var front = ctx.Packet;
+        if (!front.Has<ushort>(0))
+            return SkAction.Drop;
+        front.RefAt<ushort>(0) = 0x3E3E; // ">>"
+        if (Bpf.MsgPullData(ctx, 4, 5, 0) != 0)
+            return SkAction.Drop;
+        var fifth = ctx.Packet;
+        if (!fifth.Has<byte>(0))
+            return SkAction.Drop;
+        fifth.RefAt<byte>(0) = (byte)'!';
+        return SkAction.Pass;
+    }
+
+    /// <summary>Gives its verdict for four bytes at a time.</summary>
+    [SkMsg]
+    public static SkAction FourAtATime(SkMsgContext ctx)
+    {
+        Note(ctx.Size);
+        Bpf.MsgApplyBytes(ctx, 4);
+        return SkAction.Pass;
+    }
+
+    /// <summary>Holds what is sent until there are eight bytes of it.</summary>
+    [SkMsg]
+    public static SkAction WaitForEight(SkMsgContext ctx)
+    {
+        Note(ctx.Size);
+        if (ctx.Size < 8)
+            Bpf.MsgCorkBytes(ctx, 8);
         return SkAction.Pass;
     }
 }
