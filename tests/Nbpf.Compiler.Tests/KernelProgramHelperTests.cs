@@ -95,10 +95,9 @@ public class KernelProgramHelperTests
                 return true;
             });
 
-            // 7.0, and 7.1 before 7.1.4, take the new value and then drop it. Fixed by kernel commit 2566c3b24219 ("bpf: Restore sysctl new-value from 1 to 0").
-            var kernel = Environment.OSVersion.Version;
-            if (!(kernel.Major == 7 && (kernel.Minor == 0 || (kernel.Minor == 1 && kernel.Build < 4))))
-                Assert.Equal("7", File.ReadAllText(setting).Trim());            Assert.Equal("printk_ratelimit".Length, Seen(obj, 4));
+            if (!MayDropTheNewSysctlValue(Environment.OSVersion.Version))
+                Assert.Equal("7", File.ReadAllText(setting).Trim());
+            Assert.Equal("printk_ratelimit".Length, Seen(obj, 4));
             Assert.Equal(before.Length, Seen(obj, 5));
             Assert.Equal(1, Seen(obj, 6));
             Assert.Equal(0, Seen(obj, 7));
@@ -107,6 +106,19 @@ public class KernelProgramHelperTests
         {
             File.WriteAllText(setting, before);
         }
+    }
+
+    /// <summary>
+    /// Whether the kernel may take a sysctl program's new value and then drop it: from Linux 5.18, where a program's answer became 0 or an error, until
+    /// commit 2566c3b24219 ("bpf: Restore sysctl new-value from 1 to 0"), which is in 7.2 and in the stable releases below. A distribution's kernel that
+    /// backported it without saying so in its version is only excused the check.
+    /// </summary>
+    private static bool MayDropTheNewSysctlValue(Version kernel)
+    {
+        if (kernel < new Version(5, 18) || kernel >= new Version(7, 2))
+            return false;
+        var fixedIn = (kernel.Major, kernel.Minor) switch { (6, 1) => 178, (6, 6) => 145, (6, 12) => 96, (6, 18) => 39, (7, 1) => 4, _ => int.MaxValue };
+        return kernel.Build < fixedIn;
     }
 
     [KernelFact(ProgType = BpfProgType.SockOps, MinKernel = "5.15")]
