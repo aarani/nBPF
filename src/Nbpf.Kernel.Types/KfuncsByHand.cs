@@ -54,7 +54,7 @@ public static partial class Kfuncs
 
     /// <summary>Eight bytes the entry run of a session writes and its return run reads (<c>bpf_session_cookie</c>, Linux 6.12); never null, though it is checked like a map value.</summary>
     [KfuncStub("bpf_session_cookie", "0")]
-    public static MapValue<ulong> BpfSessionCookie(KprobeContext ctx) => throw KernelOnly.Exception();
+    public static MapValue<ulong> BpfSessionCookie(scoped KprobeContext ctx) => throw KernelOnly.Exception();
 
     // ---- sched_ext's messages, C's scx_bpf_error, scx_bpf_dump and scx_bpf_exit: a literal format and its arguments
 
@@ -140,19 +140,19 @@ public static partial class Kfuncs
 
     /// <summary>Takes the first object out of the list, which the program then owns; null when the list is empty (<c>bpf_list_pop_front</c>).</summary>
     [KfuncStub("bpf_list_pop_front", "0", Node = "bpf_list_node")]
-    public static MapValue<T> BpfListPopFront<T>(ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> BpfListPopFront<T>(scoped ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>Takes the last object out of the list; null when it is empty (<c>bpf_list_pop_back</c>).</summary>
     [KfuncStub("bpf_list_pop_back", "0", Node = "bpf_list_node")]
-    public static MapValue<T> BpfListPopBack<T>(ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> BpfListPopBack<T>(scoped ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The first object of the list, to read while the lock is held; it stays in the list (<c>bpf_list_front</c>, Linux 6.16).</summary>
     [KfuncStub("bpf_list_front", "0", Node = "bpf_list_node")]
-    public static MapValue<T> BpfListFront<T>(ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> BpfListFront<T>(scoped ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The last object of the list, which stays in it (<c>bpf_list_back</c>, Linux 6.16).</summary>
     [KfuncStub("bpf_list_back", "0", Node = "bpf_list_node")]
-    public static MapValue<T> BpfListBack<T>(ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> BpfListBack<T>(scoped ref BpfListHead<T> head) where T : unmanaged => throw KernelOnly.Exception();
 
     // ---- red-black trees (hold the spin lock of the value the root is in)
 
@@ -162,21 +162,21 @@ public static partial class Kfuncs
 
     /// <summary>The least object in the tree, which stays in it; null when the tree is empty (<c>bpf_rbtree_first</c>).</summary>
     [KfuncStub("bpf_rbtree_first", "0", Node = "bpf_rb_node")]
-    public static MapValue<T> BpfRbtreeFirst<T>(ref BpfRbRoot<T> root) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> BpfRbtreeFirst<T>(scoped ref BpfRbRoot<T> root) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The object at the root of the tree (<c>bpf_rbtree_root</c>, Linux 6.16).</summary>
     [KfuncStub("bpf_rbtree_root", "0", Node = "bpf_rb_node")]
-    public static MapValue<T> BpfRbtreeRoot<T>(ref BpfRbRoot<T> root) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> BpfRbtreeRoot<T>(scoped ref BpfRbRoot<T> root) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The object below <paramref name="obj"/> on the left (<c>bpf_rbtree_left</c>, Linux 6.16).</summary>
     [KfuncStub("bpf_rbtree_left", "0,N1", Node = "bpf_rb_node")]
-    public static MapValue<T> BpfRbtreeLeft<T>(ref BpfRbRoot<T> root, MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> BpfRbtreeLeft<T>(scoped ref BpfRbRoot<T> root, scoped MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The object below <paramref name="obj"/> on the right (<c>bpf_rbtree_right</c>, Linux 6.16).</summary>
     [KfuncStub("bpf_rbtree_right", "0,N1", Node = "bpf_rb_node")]
-    public static MapValue<T> BpfRbtreeRight<T>(ref BpfRbRoot<T> root, MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> BpfRbtreeRight<T>(scoped ref BpfRbRoot<T> root, scoped MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>Takes <paramref name="obj"/> out of the tree, which the program then owns; null when it is not in it (<c>bpf_rbtree_remove</c>).</summary>
     [KfuncStub("bpf_rbtree_remove", "0,N1", Node = "bpf_rb_node")]
-    public static MapValue<T> BpfRbtreeRemove<T>(ref BpfRbRoot<T> root, MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> BpfRbtreeRemove<T>(scoped ref BpfRbRoot<T> root, MapValue<T> obj) where T : unmanaged => throw KernelOnly.Exception();
 }

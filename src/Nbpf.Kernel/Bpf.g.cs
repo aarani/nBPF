@@ -208,11 +208,11 @@ public static partial class Bpf
 
     /// <summary><c>bpf_sk_lookup_tcp</c> (helper 84), added in Linux 4.20. The size of <paramref name="tuple"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_lookup_tcp/">bpf_sk_lookup_tcp on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("sk_lookup_tcp", "0,1,s1,2,3")]
-    public static BpfSocket SkLookupTcp<TContext, T>(TContext ctx, in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+    public static BpfSocket SkLookupTcp<TContext, T>(scoped TContext ctx, scoped in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_sk_lookup_udp</c> (helper 85), added in Linux 4.20. The size of <paramref name="tuple"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_lookup_udp/">bpf_sk_lookup_udp on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("sk_lookup_udp", "0,1,s1,2,3")]
-    public static BpfSocket SkLookupUdp<TContext, T>(TContext ctx, in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+    public static BpfSocket SkLookupUdp<TContext, T>(scoped TContext ctx, scoped in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_sk_release</c> (helper 86), added in Linux 4.20. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_release/">bpf_sk_release on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("sk_release", "0")]
@@ -253,7 +253,7 @@ public static partial class Bpf
 
     /// <summary><c>bpf_skc_lookup_tcp</c> (helper 99), added in Linux 5.2. The size of <paramref name="tuple"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skc_lookup_tcp/">bpf_skc_lookup_tcp on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("skc_lookup_tcp", "0,1,s1,2,3")]
-    public static BpfSocket SkcLookupTcp<TContext, T>(TContext ctx, in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+    public static BpfSocket SkcLookupTcp<TContext, T>(scoped TContext ctx, scoped in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_tcp_check_syncookie</c> (helper 100), added in Linux 5.2. The size of <paramref name="iph"/> and <paramref name="th"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_tcp_check_syncookie/">bpf_tcp_check_syncookie on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("tcp_check_syncookie", "0,1,s1,2,s2")]
@@ -478,7 +478,7 @@ public static partial class Bpf
 
     /// <summary><c>bpf_dynptr_data</c> (helper 203), added in Linux 5.19. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_dynptr_data/">bpf_dynptr_data on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("dynptr_data", "0,1,sR")]
-    public static MapValue<T> DynptrData<T>(in BpfDynptr ptr, uint offset) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> DynptrData<T>(scoped in BpfDynptr ptr, uint offset) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_tcp_raw_gen_syncookie_ipv4</c> (helper 204), added in Linux 6.0. The size of <paramref name="iph"/> and <paramref name="th"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_tcp_raw_gen_syncookie_ipv4/">bpf_tcp_raw_gen_syncookie_ipv4 on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("tcp_raw_gen_syncookie_ipv4", "0,1,s1")]

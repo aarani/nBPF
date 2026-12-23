@@ -199,7 +199,7 @@ public sealed class SockHash<TKey> where TKey : unmanaged
     private SockHash() { }
 
     /// <summary>See <see cref="SockMap.Lookup"/>.</summary>
-    public BpfSocket Lookup(in TKey key) => throw KernelOnly.Exception();
+    public BpfSocket Lookup(scoped in TKey key) => throw KernelOnly.Exception();
 
     /// <summary>Takes the socket at <paramref name="key"/> out of the map. True when there was one.</summary>
     public bool Delete(in TKey key) => throw KernelOnly.Exception();
@@ -246,15 +246,15 @@ public sealed class SkStorage<TValue> where TValue : unmanaged
 
     /// <summary>The socket's value, or a missing one when it has none (<c>bpf_sk_storage_get</c>).</summary>
     [HelperStub("sk_storage_get", "0,1,#0,#0")]
-    public MapValue<TValue> Get(BpfSocket sk) => throw KernelOnly.Exception();
+    public MapValue<TValue> Get(scoped BpfSocket sk) => throw KernelOnly.Exception();
 
     /// <summary>The socket's value, made zeroed when it has none; missing only when it cannot be made.</summary>
     [HelperStub("sk_storage_get", "0,1,#0,#1")]
-    public MapValue<TValue> GetOrCreate(BpfSocket sk) => throw KernelOnly.Exception();
+    public MapValue<TValue> GetOrCreate(scoped BpfSocket sk) => throw KernelOnly.Exception();
 
     /// <summary>The socket's value, made a copy of <paramref name="initial"/> when it has none.</summary>
     [HelperStub("sk_storage_get", "0,1,2,#1")]
-    public MapValue<TValue> GetOrCreate(BpfSocket sk, in TValue initial) => throw KernelOnly.Exception();
+    public MapValue<TValue> GetOrCreate(scoped BpfSocket sk, scoped in TValue initial) => throw KernelOnly.Exception();
 
     /// <summary>Removes the socket's value: 0, or a negative error (<c>bpf_sk_storage_delete</c>).</summary>
     [HelperStub("sk_storage_delete", "0,1")]
@@ -270,7 +270,7 @@ public sealed class SkStorage<TValue> where TValue : unmanaged
 
     /// <summary><see cref="GetOrCreate(BpfSocket, in TValue)"/> for a kernel socket pointer.</summary>
     [HelperStub("sk_storage_get", "0,1,2,#1")]
-    public MapValue<TValue> GetOrCreate<TSock>(KPtr<TSock> sk, in TValue initial) where TSock : struct => throw KernelOnly.Exception();
+    public MapValue<TValue> GetOrCreate<TSock>(KPtr<TSock> sk, scoped in TValue initial) where TSock : struct => throw KernelOnly.Exception();
 
     /// <summary><see cref="Delete(BpfSocket)"/> for a kernel socket pointer.</summary>
     [HelperStub("sk_storage_delete", "0,1")]
@@ -295,7 +295,7 @@ public sealed class InodeStorage<TValue> where TValue : unmanaged
 
     /// <summary>The inode's value, made a copy of <paramref name="initial"/> when it has none.</summary>
     [HelperStub("inode_storage_get", "0,1,2,#1")]
-    public MapValue<TValue> GetOrCreate<TInode>(KPtr<TInode> inode, in TValue initial) where TInode : struct => throw KernelOnly.Exception();
+    public MapValue<TValue> GetOrCreate<TInode>(KPtr<TInode> inode, scoped in TValue initial) where TInode : struct => throw KernelOnly.Exception();
 
     /// <summary>Removes the inode's value (<c>bpf_inode_storage_delete</c>).</summary>
     [HelperStub("inode_storage_delete", "0,1")]
@@ -321,7 +321,7 @@ public sealed class TaskStorage<TValue> where TValue : unmanaged
 
     /// <summary>The task's value, made a copy of <paramref name="initial"/> when it has none.</summary>
     [HelperStub("task_storage_get", "0,1,2,#1")]
-    public MapValue<TValue> GetOrCreate<TTask>(KPtr<TTask> task, in TValue initial) where TTask : struct => throw KernelOnly.Exception();
+    public MapValue<TValue> GetOrCreate<TTask>(KPtr<TTask> task, scoped in TValue initial) where TTask : struct => throw KernelOnly.Exception();
 
     /// <summary>Removes the task's value (<c>bpf_task_storage_delete</c>).</summary>
     [HelperStub("task_storage_delete", "0,1")]
@@ -347,7 +347,7 @@ public sealed class CgrpStorage<TValue> where TValue : unmanaged
 
     /// <summary>The cgroup's value, made a copy of <paramref name="initial"/> when it has none.</summary>
     [HelperStub("cgrp_storage_get", "0,1,2,#1")]
-    public MapValue<TValue> GetOrCreate<TCgroup>(KPtr<TCgroup> cgroup, in TValue initial) where TCgroup : struct => throw KernelOnly.Exception();
+    public MapValue<TValue> GetOrCreate<TCgroup>(KPtr<TCgroup> cgroup, scoped in TValue initial) where TCgroup : struct => throw KernelOnly.Exception();
 
     /// <summary>Removes the cgroup's value (<c>bpf_cgrp_storage_delete</c>).</summary>
     [HelperStub("cgrp_storage_delete", "0,1")]
@@ -412,7 +412,7 @@ public sealed class HashOfMaps<TKey, TInner> where TKey : unmanaged where TInner
     private HashOfMaps() { }
 
     /// <summary>The inner map at <paramref name="key"/>.</summary>
-    public InnerMap<TInner> Lookup(in TKey key) => throw KernelOnly.Exception();
+    public InnerMap<TInner> Lookup(scoped in TKey key) => throw KernelOnly.Exception();
 }
 
 /// <summary>

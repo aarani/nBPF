@@ -253,11 +253,11 @@ public static partial class Kfuncs
 
     /// <summary>The kernel function <c>bpf_dynptr_slice</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
     [KfuncStub("bpf_dynptr_slice", "0,1,2,s2")]
-    public static MapValue<T> BpfDynptrSlice<T>(in BpfDynptr p, ulong offset, ref T buffer) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> BpfDynptrSlice<T>(scoped in BpfDynptr p, ulong offset, ref T buffer) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_dynptr_slice_rdwr</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
     [KfuncStub("bpf_dynptr_slice_rdwr", "0,1,2,s2")]
-    public static MapValue<T> BpfDynptrSliceRdwr<T>(in BpfDynptr p, ulong offset, ref T buffer) where T : unmanaged => throw KernelOnly.Exception();
+    public static MapValue<T> BpfDynptrSliceRdwr<T>(scoped in BpfDynptr p, ulong offset, ref T buffer) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_fentry_test1</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_fentry_test1", "0")]

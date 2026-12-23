@@ -183,6 +183,10 @@ foreach (var function in kfuncs)
     if (failed is not null)
         return Fail($"{function.Name}: {failed}; give it a rule, or write it by hand");
 
+    // A slice points into the dynptr's data or into the buffer, never at the dynptr itself: without scoped, C# assumes it may. The buffer is left.
+    if (result == "MapValue<T>")
+        declarations = declarations.Select(d => d.StartsWith("in ") ? "scoped " + d : d).ToList();
+
     var method = Pascal(function.Name);
     var generic_ = generics.Count == 0 ? "" : $"<{string.Join(", ", generics.Select(g => g.Name))}>";
     var constraints = string.Concat(generics.Select(g => $" where {g.Name} : {g.Constraint}"));

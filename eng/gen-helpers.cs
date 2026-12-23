@@ -658,6 +658,10 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
     into.AppendLine($"    /// <summary><c>bpf_{info.Name}</c> (helper {id}), added in Linux {info.Since.Major}.{info.Since.Minor}.{memory}{notes.GetValueOrDefault(info.Name)} See <see href=\"https://docs.ebpf.io/linux/helper-function/bpf_{info.Name}/\">bpf_{info.Name} on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>");
     if (!registers.SequenceEqual(Enumerable.Range(0, declarations.Count).Select(n => n.ToString())) || onTypes || generics.Count > 0 || declarations.Any(d => d.StartsWith("ref ") || d.StartsWith("Bpf")))
         into.AppendLine($"    [HelperStub(\"{info.Name}\", \"{string.Join(",", registers)}\")]");
+    // A map value or socket the helper returns points into the kernel, not at an argument: without scoped, C# assumes it may. A socket argument is left, as the
+    // result can be that same socket.
+    if (result is "MapValue<T>" or "BpfSocket" or "BpfTcpSocket")
+        declarations = declarations.Select(d => d.StartsWith("in ") || d.StartsWith("ref ") || d.StartsWith("TContext ") ? "scoped " + d : d).ToList();
     var names = generics.Count == 0 ? "" : $"<{string.Join(", ", generics.Select(g => g.Name))}>";
     var constraints = string.Concat(generics.Select(g => $" where {g.Name} : {g.Constraint}"));
     into.AppendLine($"    public static {result} {method}{names}({string.Join(", ", declarations)}){constraints} => throw KernelOnly.Exception();");
