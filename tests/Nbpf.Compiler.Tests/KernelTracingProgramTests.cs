@@ -17,7 +17,7 @@ namespace Nbpf.Compiler.Tests;
 /// programs, and struct_ops implementations, each attached (or run) through the loader and watched doing what it says.
 /// </summary>
 [Collection(TestCgroup.Collection)] // lsm_cgroup moves the process, and the refusing hooks and registrations are system-wide
-public class KernelTracingProgramTests
+public partial class KernelTracingProgramTests
 {
     private const int EPERM = 1, EACCES = 13, EEXIST = 17, EINVAL = 22;
 

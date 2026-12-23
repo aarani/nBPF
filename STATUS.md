@@ -1142,7 +1142,12 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   tunnel keys, stacks, `TracePrintk`, `Snprintf`, `Strncmp` (literal format strings), `SnprintfBtf`, `Bpf.Loop` and the other callbacks (static methods named as
   delegates), socket lookups (`BpfSocket`), dynptrs, spin locks and timers in map values (`BpfSpinLock`, `BpfTimer`), and sleepable fentry/fexit programs for
   `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`); the structures some helpers take (`bpf_fib_lookup`, a socket tuple) are
-  unmanaged structs the program declares. One kernel bug to know of: `Bpf.SysctlSetNewValue` returns success and the value written is applied instead on
+  unmanaged structs the program declares.
+  The helpers of one kind of program take its context or kernel types: socket options, `bind` and `sysctl` for
+  cgroup programs, header options and callback flags for sockops, the sk_msg, lightweight tunnel and infrared ones, branch records for perf events, the
+  sequence file of iterators, `SysBpf`, BTF and symbol lookups for syscall programs, `bprm` flags and IMA digests for LSM programs and `TcpSendAck` for a
+  congestion control (`KernelProgramHelperTests`, `KernelTracingProgramTests`).
+  One kernel bug to know of: `Bpf.SysctlSetNewValue` returns success and the value written is applied instead on
   Linux 5.18 to 7.1 unless the kernel has commit `2566c3b24219` ("bpf: Restore sysctl new-value from 1 to 0"); it is in 7.2 and in the 6.1.178, 6.6.145,
   6.12.96, 6.18.39 and 7.1.4 stable releases, and distribution kernels may or may not carry it.
 

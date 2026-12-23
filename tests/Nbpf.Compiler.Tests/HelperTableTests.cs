@@ -107,8 +107,8 @@ public class HelperTableTests
 
     /// <summary>The program's own context, which the stubs take as a parameter of its own type ("struct sk_buff *skb" is how the headers' doc comments name <c>__sk_buff</c>).</summary>
     private static Type? ContextType(string parameter) =>
-        System.Text.RegularExpressions.Regex.Match(parameter, @"^struct (?<struct>__sk_buff|sk_buff|xdp_md|xdp_buff|pt_regs) \*\w+$") is { Success: true } m
-            ? (m.Groups["struct"].Value == "pt_regs" ? typeof(Nbpf.Kernel.KprobeContext) : m.Groups["struct"].Value.Contains("sk_buff") ? typeof(Nbpf.Kernel.SkBuffContext) : typeof(Nbpf.Kernel.XdpContext))
+        System.Text.RegularExpressions.Regex.Match(parameter, @"^struct (?<struct>__sk_buff|sk_buff|xdp_md|xdp_buff|pt_regs|bpf_sock_ops|sk_msg_buff) \*\w+$") is { Success: true } m
+            ? (m.Groups["struct"].Value == "pt_regs" ? typeof(Nbpf.Kernel.KprobeContext) : m.Groups["struct"].Value == "bpf_sock_ops" ? typeof(Nbpf.Kernel.SockOpsContext) : m.Groups["struct"].Value == "sk_msg_buff" ? typeof(Nbpf.Kernel.SkMsgContext) : m.Groups["struct"].Value.Contains("sk_buff") ? typeof(Nbpf.Kernel.SkBuffContext) : typeof(Nbpf.Kernel.XdpContext))
             : null;
 
     private static bool IsExpressibleParameter(string parameter) => IsScalarParameter(parameter) || ContextType(parameter) is not null;
