@@ -29,6 +29,8 @@ public class ProgramTypeTests
     [InlineData("PacketProgramTypes", "socket,flow_dissector,lwt_xmit")]
     [InlineData("LircPrograms", "lirc_mode2")]
     [InlineData("NetfilterPrograms", "netfilter")]
+    [InlineData("SocketVerdicts", "sk_skb/stream_verdict")]
+    [InlineData("ContextAccessorPrograms", "cgroup_skb/egress,cgroup/connect6,sockops,sk_msg,sk_lookup,cgroup/setsockopt")]
     public void Each_attribute_puts_its_program_in_the_section_the_loader_reads(string type, string sections)
     {
         var (diagnostics, bytes) = Compile(type, IlCorpus.FixturesPath);

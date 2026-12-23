@@ -74,7 +74,7 @@ public static partial class CgroupPrograms
     {
         if (ctx.Level != 1 || ctx.Optname != 36)
             return 1;
-        if (!ctx.Packet.TryRead(0, out uint mark))
+        if (!ctx.OptionValue.TryRead(0, out uint mark))
             return 1;
         return mark == 0xBAD ? 0 : 1;
     }
@@ -143,16 +143,154 @@ public static partial class SocketPrograms
 [BpfObject]
 public static partial class MigratePrograms
 {
-    [MaxEntries(1)] static ArrayMap<uint, ulong> seen;
+    [MaxEntries(2)] static ArrayMap<uint, ulong> seen;
 
-    /// <summary>Leaves the choice to the kernel, and counts the times it was asked.</summary>
+    /// <summary>Leaves the choice to the kernel, counts the times it was asked, and writes down the family of the connection that is moving.</summary>
     [SkReuseport(Migrate = true)]
     public static SkAction Move(SkReuseportContext ctx)
     {
         var count = seen.Lookup(0);
         if (!count.IsNull)
             count.Value += 1;
+
+        // Null where a new connection is choosing its listener, which is no migration.
+        var migrating = ctx.MigratingSk;
+        if (!migrating.IsNull)
+        {
+            var family = seen.Lookup(1);
+            if (!family.IsNull)
+                family.Value = migrating.Family;
+        }
+
         return SkAction.Pass;
+    }
+}
+
+/// <summary>The socket maps' verdicts: an <c>sk_skb</c> program sends what a socket receives to a socket of a sockmap, or of a sockhash.</summary>
+[BpfObject]
+public static partial class SocketVerdicts
+{
+    [MaxEntries(4)] static SockMap socks;
+    [MaxEntries(4)] static SockHash<ulong> named;
+
+    [SkSkb(SkSkbHook.StreamVerdict)]
+    public static SkAction Verdict(SkBuffContext ctx)
+    {
+        ulong name = 42;
+        if (socks.Redirect(ctx, 0, RedirectFlags.Ingress) == SkAction.Pass)
+            return named.Redirect(ctx, in name);
+        return SkAction.Pass;
+    }
+}
+
+/// <summary>
+/// The sockets, addresses and bytes that contexts give: each program writes down in <c>seen</c> what it read, at a slot of its own, for the test to compare with
+/// what it did.
+/// </summary>
+[BpfObject]
+public static partial class ContextAccessorPrograms
+{
+    [MaxEntries(16)] static ArrayMap<uint, ulong> seen;
+
+    /// <summary>The sockets the message program is attached to.</summary>
+#pragma warning disable CS0169 // the program is attached to the map; nothing reads it
+    [MaxEntries(2)] static SockMap sockets;
+#pragma warning restore CS0169
+
+    private static void Set(uint slot, ulong value)
+    {
+        var entry = seen.Lookup(slot);
+        if (!entry.IsNull)
+            entry.Value = value;
+    }
+
+    /// <summary>The last words of the addresses of the connected IPv6 socket a packet is sent on.</summary>
+    [CgroupSkb(CgroupSkbHook.Egress)]
+    public static int Addresses(SkBuffContext ctx)
+    {
+        if (ctx.Family == 10) // AF_INET6
+        {
+            Set(0, ctx.RemoteIp6(3));
+            Set(1, ctx.LocalIp6(3));
+        }
+
+        return 1;
+    }
+
+    /// <summary>A connect to <c>::2</c>, which no interface has, goes to <c>::1</c> instead.</summary>
+    [CgroupSockAddr(CgroupSockAddrHook.Connect6)]
+    public static int Connect6(SockAddrContext ctx)
+    {
+        var sk = ctx.Sk;
+        if (!sk.IsNull)
+        {
+            Set(2, sk.Family);
+            Set(3, sk.Protocol);
+        }
+
+        if (ctx.UserIp6(0) == 0 && ctx.UserIp6(1) == 0 && ctx.UserIp6(2) == 0 && ctx.UserIp6(3) == NetworkOrder.ToNetwork(2u))
+            ctx.SetUserIp6(3, NetworkOrder.ToNetwork(1u));
+        return 1;
+    }
+
+    /// <summary>
+    /// At the connection's establishment: the source port in the header of the peer's SYN-ACK, its socket, and the union that <c>args</c>, <c>reply</c> and
+    /// <c>replylong</c> are, read back through each of its names.
+    /// </summary>
+    [SockOps]
+    public static int Established(SockOpsContext ctx)
+    {
+        if ((SockOpsOp)ctx.Op != SockOpsOp.ActiveEstablishedCb)
+            return 1;
+
+        if (ctx.Headers.TryRead(0, out ushort source))
+            Set(4, NetworkOrder.ToHost(source));
+        var sk = ctx.Sk;
+        if (!sk.IsNull)
+            Set(5, sk.Family);
+
+        ctx.Reply = 0x1234;
+        Set(6, ctx.Args(0));
+        Set(7, ctx.Replylong(0));
+        Set(8, ctx.Args(3) + ctx.Replylong(1));
+        return 1;
+    }
+
+    [SkMsg]
+    public static SkAction Message(SkMsgContext ctx)
+    {
+        var sk = ctx.Sk;
+        if (!sk.IsNull)
+            Set(9, sk.Family);
+        return SkAction.Pass;
+    }
+
+    /// <summary>No socket is selected before a program assigns one.</summary>
+    [SkLookup]
+    public static SkAction Selected(SkLookupContext ctx)
+    {
+        var sk = ctx.Sk;
+        if (sk.IsNull)
+            Set(10, 1);
+        else
+            Set(11, sk.Family);
+        return SkAction.Pass;
+    }
+
+    /// <summary>The socket of a <c>setsockopt</c> of <c>SO_MARK</c>, and the value through the raw pointers.</summary>
+    [CgroupSockopt(CgroupSockoptHook.Set)]
+    public static unsafe int Option(SockoptContext ctx)
+    {
+        if (ctx.Level != 1 || ctx.Optname != 36)
+            return 1;
+
+        var sk = ctx.Sk;
+        if (!sk.IsNull)
+            Set(12, sk.Family);
+        byte* value = ctx.Optval;
+        if (value + sizeof(uint) <= ctx.OptvalEnd)
+            Set(13, *(uint*)value);
+        return 1;
     }
 }
 

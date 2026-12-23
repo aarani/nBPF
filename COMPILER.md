@@ -803,9 +803,8 @@ gives each type its kernel number and its BTF definition, and the object model, 
   and the JIT turn into the kernel's view. A program must reference the arena to cast, so the backend loads the map once in such a function.
 - **Arena pages** are kfuncs, generated with the rest: `Kfuncs.BpfArenaAllocPages`, `BpfArenaFreePages` and `BpfArenaReservePages` take the arena (an `Arena`, no
   other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
-- **Where a program's type is not there yet.** The legacy cgroup storage's helper is for cgroup programs, inode storage's for LSM programs and the socket maps'
-  `Redirect` for `sk_skb` programs, and the helpers that fill socket maps and pick from them take the contexts of `sock_ops`, `sk_msg` and `sk_reuseport` programs:
-  the compiler has none of these program types (#43).
+- **Where a program's type is not there yet.** Inode storage's helper is for LSM programs, which the compiler has none of (#43). The helpers that fill socket maps
+  and pick from them, which take the contexts of `sock_ops`, `sk_msg` and `sk_reuseport` programs, have no C# form yet (#43).
 - **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
   are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)
@@ -1138,8 +1137,8 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   may read or write each is still the verifier's to say, as for C (a tc program, for one, may not read the addresses and ports of `__sk_buff`, and reads them from
   `ctx.Sk`). A store to a context is always from a register.
 - **BTF.** The object describes each program's context structure in full, from the same headers (`ContextLayouts.g.cs`). The kernel takes a context type only as a
-  structure: with a forward declaration it would hold the program's prototype unreliable, and nothing could replace the program (`freplace`). A netfilter program's `bpf_nf_ctx` is no part of the UAPI header and is described from the pinned kernel BTF;
-  an infrared decoder's context is a plain `unsigned int`.
+  structure: with a forward declaration it would hold the program's prototype unreliable, and nothing could replace the program (`freplace`). A netfilter
+  program's `bpf_nf_ctx` is no part of the UAPI header and is described from the pinned kernel BTF; an infrared decoder's context is a plain `unsigned int`.
 - **A program type is an attribute** (`ProgramTypes` in `Nbpf.Kernel`), which names the libbpf section the loader reads, and a row in `Frontend/ProgramTypes.cs`: its
   context, what it may return besides an int (`SkAction`, `BpfRetCode`, `NfVerdict`, all generated from the headers) and the values the verifier takes. Where the
   verifier checks the return value (cgroup programs, sockops, sk_lookup, netfilter, fentry and fexit), a return the compiler cannot see is in the range is NBPF2007.
