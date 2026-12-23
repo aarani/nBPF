@@ -52,7 +52,7 @@ public class MapKindPlanTests
     [Fact]
     public void Map_extra_is_read_from_the_definition()
     {
-        var seen = Plan("maps-new")["seen"];
+        var seen = Plan("maps-bloom")["seen"];
 
         Assert.Equal(BpfMapType.BloomFilter, seen.Type);
         Assert.Equal(3ul, seen.MapExtra);
@@ -68,6 +68,31 @@ public class MapKindPlanTests
         Assert.Equal(BpfMapType.Arena, arena.Type);
         Assert.Equal(16u, arena.MaxEntries);
         Assert.Equal(BitConverter.GetBytes(5ul), arena.ArenaData);
+    }
+
+    [Theory]
+    [InlineData(0L)] // the start of the arena, where the variables go before 7.0
+    [InlineData((3L << 30) - 4096)] // the end of a 3 GB arena: past what a signed immediate holds
+    [InlineData(0xFFFF_FFFFL)]
+    public void An_arena_variables_offset_is_written_as_unsigned(long place)
+    {
+        var elf = ElfReader.Read(Object("arena-big"));
+
+        var program = Assert.Single(BpfLinker.Link(elf, new Dictionary<string, int> { ["arena"] = 3 }, arena: new ArenaPlace(3, place)));
+
+        // "counter" is the arena section's only variable, at its start.
+        Assert.Equal((3, unchecked((int)(uint)place)), (program.Insns[0].Imm, program.Insns[1].Imm));
+    }
+
+    [Fact]
+    public void An_arena_variable_past_4_GB_is_refused()
+    {
+        var elf = ElfReader.Read(Object("arena-big"));
+
+        var refused = Assert.Throws<InvalidDataException>(() =>
+            BpfLinker.Link(elf, new Dictionary<string, int> { ["arena"] = 3 }, arena: new ArenaPlace(3, 1L << 32)));
+
+        Assert.Contains("counter", refused.Message);
     }
 
     [Fact]

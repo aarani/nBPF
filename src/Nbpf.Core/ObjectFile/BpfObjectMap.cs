@@ -102,15 +102,38 @@ public sealed partial class BpfObjectMap
 
     /// <summary>
     /// The consumer of this ring buffer map, for the events the object's programs write into it. It shares this
-    /// map's fd, so it must not outlive the owning <see cref="BpfObject"/>; disposing it only releases its own
-    /// mappings.
+    /// map's fd, so it must not outlive the owning <see cref="BpfObject"/>. It is the caller's to dispose, which
+    /// releases its own mappings only, and there is one at a time.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The consumer this map gave before is not disposed.</exception>
     public BpfRingBuf<TEvent> AsRingBuf<TEvent>() where TEvent : unmanaged => AsRingBuf<TEvent>(ownsHandle: false);
 
     internal BpfRingBuf<TEvent> AsRingBuf<TEvent>(bool ownsHandle) where TEvent : unmanaged
     {
         if (Type != BpfMapType.RingBuf)
             throw new InvalidOperationException($"Map '{Name}' is a {Type} map, not a ring buffer.");
-        return BpfRingBuf<TEvent>.Wrap(Handle, MaxEntries, ownsHandle);
+        return Take("a ring buffer consumer", released => BpfRingBuf<TEvent>.Wrap(Handle, MaxEntries, ownsHandle, released));
+    }
+
+    // Set while a consumer or producer this map gave (AsRingBuf, AsPerfBuffer, AsUserRingBuf) is not disposed. A map is of one type, so of one of them.
+    private int _taken;
+
+    /// <summary>
+    /// Gives what <paramref name="open"/> makes the map to itself: two consumers would each take the other's records (and a second perf buffer the
+    /// first's entries), and two producers would write over each other. <paramref name="open"/> is handed what gives the map back.
+    /// </summary>
+    private T Take<T>(string what, Func<Action, T> open)
+    {
+        if (Interlocked.Exchange(ref _taken, 1) != 0)
+            throw new InvalidOperationException($"Map '{Name}' has {what} that is not disposed: there is one at a time. Use that one, or dispose it first.");
+        try
+        {
+            return open(() => Volatile.Write(ref _taken, 0));
+        }
+        catch
+        {
+            Volatile.Write(ref _taken, 0);
+            throw;
+        }
     }
 }

@@ -177,16 +177,17 @@ compile "$kernels_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o"
            --dump-section .BTF.ext="$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf.ext" \
            "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o"
 
-# The map type fixtures, one object for each kernel an object needs: maps (5.4), maps-progs (5.9), maps-storage (5.11), maps-new (6.2), arena (6.9).
-for name in maps maps-progs maps-storage; do
+# The map type fixtures, one object for each kernel an object needs: maps (5.4), maps-progs (5.9), maps-storage (5.10), maps-task-storage (5.11),
+# maps-bloom (5.16), maps-new (6.1), arena and arena-big (6.9).
+for name in maps maps-progs maps-storage maps-task-storage maps-bloom; do
     compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2
 done
-for name in maps-new arena; do
+for name in maps-new arena arena-big; do
     compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v3
 done
 
 for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
-         "$root"/tests/Nbpf.Elf.Tests/Fixtures/{maps,maps-progs,maps-storage,maps-new,arena}.bpf.o \
+         "$root"/tests/Nbpf.Elf.Tests/Fixtures/{maps,maps-progs,maps-storage,maps-task-storage,maps-bloom,maps-new,arena,arena-big}.bpf.o \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/elf-sample.btf" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/elf-sample.btf.ext" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/sample.bpf.o" \

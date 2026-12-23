@@ -333,33 +333,39 @@ public partial class MapKindTests
         Assert.False(storage.TryGetValue(receiver.SafeHandle, out _));
     }
 
-    [KernelFeatureFact(MapType = BpfMapType.InodeStorage, ProgType = BpfProgType.Xdp)]
-    public void Inode_and_task_storage_are_written_and_read_by_the_host()
+    [KernelFeatureFact(MapType = BpfMapType.InodeStorage)]
+    public void Inode_storage_is_written_and_read_by_the_host()
     {
-        if (!KernelFeatures.Running.HasMapType(BpfMapType.TaskStorage))
-            return; // 5.11, after inode storage's 5.10
-
         using var obj = Load("maps-storage");
         var path = Path.GetTempFileName();
         try
         {
             using var file = File.OpenHandle(path);
-            using var self = BpfStorageKey.Process(Environment.ProcessId);
-            foreach (var (name, owner) in new (string, SafeHandle)[] { ("inodes", file), ("tasks", self) })
-            {
-                var storage = obj.Maps[name].AsStorage<ulong>();
-                Assert.False(storage.TryGetValue(owner, out _));
-                storage.Update(owner, 7);
-                Assert.True(storage.TryGetValue(owner, out var value));
-                Assert.Equal(7ul, value);
-                Assert.True(storage.Delete(owner));
-                Assert.False(storage.Delete(owner));
-            }
+            Stores(obj.Maps["inodes"], file);
         }
         finally
         {
             File.Delete(path);
         }
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.TaskStorage)]
+    public void Task_storage_is_written_and_read_by_the_host()
+    {
+        using var obj = Load("maps-task-storage");
+        using var self = BpfStorageKey.Process(Environment.ProcessId);
+        Stores(obj.Maps["tasks"], self);
+    }
+
+    private static void Stores(BpfObjectMap map, SafeHandle owner)
+    {
+        var storage = map.AsStorage<ulong>();
+        Assert.False(storage.TryGetValue(owner, out _));
+        storage.Update(owner, 7);
+        Assert.True(storage.TryGetValue(owner, out var value));
+        Assert.Equal(7ul, value);
+        Assert.True(storage.Delete(owner));
+        Assert.False(storage.Delete(owner));
     }
 
     [KernelFeatureFact(MapType = BpfMapType.CpuMap, ProgType = BpfProgType.Xdp)]
@@ -407,10 +413,7 @@ public partial class MapKindTests
     [KernelFeatureFact(MapType = BpfMapType.BloomFilter, ProgType = BpfProgType.SchedCls)]
     public void Bloom_filter_is_added_to_and_asked_from_both_sides()
     {
-        if (!KernelFeatures.Running.HasMapType(BpfMapType.CgrpStorage))
-            return; // the object also has what 6.1 and 6.2 brought
-
-        using var obj = Load("maps-new");
+        using var obj = Load("maps-bloom");
         var seen = obj.Maps["seen"].AsBloomFilter<ulong>();
         var probe = obj.Global<ulong>("probe");
         var found = obj.Global<ulong>("found");
@@ -430,7 +433,7 @@ public partial class MapKindTests
         Assert.Equal(0ul, found.Value);
     }
 
-    [KernelFeatureFact(MapType = BpfMapType.CgrpStorage, ProgType = BpfProgType.SchedCls)]
+    [KernelFeatureFact(MapType = BpfMapType.UserRingBuf, ProgType = BpfProgType.SchedCls)]
     public void User_ring_buffer_records_reach_the_program()
     {
         using var obj = Load("maps-new");
@@ -480,5 +483,275 @@ public partial class MapKindTests
         Assert.Equal(0x6e627066ul, arena.Ref<ulong>(address));
         Assert.Equal(0x6e627066ul, arena.Span<ulong>(address, 2)[0]);
         Assert.Throws<ArgumentOutOfRangeException>(() => arena.Span<byte>(arena.Address + arena.Length - 1, 2));
+    }
+
+    /// <summary>Where the variables of a 3 GB arena go depends on the kernel; either way the program and the host find them.</summary>
+    [LargeArenaFact]
+    public void Arena_variables_load_in_an_arena_of_more_than_2_GB()
+    {
+        using var obj = Load("arena-big");
+        var counter = obj.Global<ulong>("counter");
+
+        Assert.Equal(3ul << 30, obj.Maps["arena"].AsArena().Length);
+        Assert.Equal(5ul, counter.Value);
+        obj.Programs["bump"].TestRun(XdpTestRunTests.Packet());
+        Assert.Equal(6ul, counter.Value);
+    }
+
+    // Longer than any step takes: what a test waits for to tell a hang from a slow machine.
+    private static readonly TimeSpan Stuck = TimeSpan.FromSeconds(30);
+
+    // The dispose tests have no `using` on the buffer: after a regression, a second Dispose could hang the test.
+    [KernelFeatureFact(MapType = BpfMapType.DevMapHash, ProgType = BpfProgType.SchedCls)]
+    public async Task Disposing_a_perf_buffer_stops_a_blocked_consumer()
+    {
+        using var obj = Load();
+        var events = obj.Maps["events"].AsPerfBuffer<Emitted>();
+        obj.Programs["emit"].TestRun(XdpTestRunTests.Packet());
+
+        var received = new TaskCompletionSource();
+        var consumer = Task.Run(() => events.Consume(
+            (int _, scoped ref readonly Emitted _, ReadOnlySpan<byte> _) => received.TrySetResult(), CancellationToken.None));
+        await received.Task.WaitAsync(Stuck);
+        await Task.Delay(100); // let it block in epoll_wait
+
+        await Task.WhenAll(Task.Run(events.Dispose), Task.Run(events.Dispose)).WaitAsync(Stuck);
+        await consumer.WaitAsync(Stuck);
+        Assert.Throws<ObjectDisposedException>(() => events.Poll((int _, scoped ref readonly Emitted _, ReadOnlySpan<byte> _) => { }, TimeSpan.Zero));
+
+        // The same for a Poll that is waiting, with a buffer the map gives now that the first one is gone.
+        var next = obj.Maps["events"].AsPerfBuffer<Emitted>();
+        var poll = Task.Run(() =>
+        {
+            try
+            {
+                return next.Poll((int _, scoped ref readonly Emitted _, ReadOnlySpan<byte> _) => { }, TimeSpan.FromMinutes(5));
+            }
+            catch (ObjectDisposedException)
+            {
+                return 0; // so slow to start that the buffer was gone already
+            }
+        });
+        await Task.Delay(100);
+        await Task.Run(next.Dispose).WaitAsync(Stuck);
+        Assert.Equal(0, await poll.WaitAsync(Stuck));
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.DevMapHash, ProgType = BpfProgType.SchedCls)]
+    public async Task Disposing_a_perf_buffer_ends_ReadAllAsync()
+    {
+        using var obj = Load();
+        var events = obj.Maps["events"].AsPerfBuffer<Emitted>();
+        obj.Programs["emit"].TestRun(XdpTestRunTests.Packet());
+
+        var seen = 0;
+        async Task Enumerate()
+        {
+            await foreach (var _ in events.ReadAllAsync())
+            {
+                seen++;
+                events.Dispose();
+            }
+        }
+        await Enumerate().WaitAsync(Stuck);
+
+        Assert.Equal(1, seen);
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.DevMapHash, ProgType = BpfProgType.SchedCls)]
+    public async Task Disposing_a_perf_buffer_from_its_handler_stops_Consume()
+    {
+        using var obj = Load();
+        var events = obj.Maps["events"].AsPerfBuffer<Emitted>();
+        OnOneCpu(() => obj.Programs["emit"].TestRun(XdpTestRunTests.Packet(), repeat: 3));
+
+        var seen = 0;
+        await Task.Run(() => events.Consume((int _, scoped ref readonly Emitted e, ReadOnlySpan<byte> _) =>
+        {
+            events.Dispose();
+            Assert.Equal(0x6e627066u, e.Magic); // the buffer stays mapped until the handler returns
+            seen++;
+        }, CancellationToken.None)).WaitAsync(Stuck);
+
+        Assert.Equal(1, seen);
+    }
+
+    [StructLayout(LayoutKind.Sequential, Size = 64)]
+    private struct Longer
+    {
+        public ulong First;
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.DevMapHash, ProgType = BpfProgType.SchedCls)]
+    public void A_perf_buffer_record_is_consumed_even_when_it_cannot_be_handled()
+    {
+        using var obj = Load();
+        var packet = XdpTestRunTests.Packet();
+
+        using (var events = obj.Maps["events"].AsPerfBuffer<Emitted>())
+        {
+            OnOneCpu(() => obj.Programs["emit"].TestRun(packet, repeat: 3));
+            var calls = 0;
+            PerfBufferHandler<Emitted> handler = (int _, scoped ref readonly Emitted _, ReadOnlySpan<byte> _) =>
+            {
+                if (++calls == 1)
+                    throw new InvalidDataException("The handler's own.");
+            };
+
+            Assert.Throws<InvalidDataException>(() => events.Poll(handler, Timeout));
+            Assert.Equal(2, events.Poll(handler, Timeout));
+            Assert.Equal(3, calls);
+        }
+
+        // A record shorter than the event type is refused once, not for good.
+        using var longer = obj.Maps["events"].AsPerfBuffer<Longer>();
+        obj.Programs["emit"].TestRun(packet);
+        PerfBufferHandler<Longer> never = (int _, scoped ref readonly Longer _, ReadOnlySpan<byte> _) => Assert.Fail("The record is too short.");
+        Assert.Throws<InvalidOperationException>(() => longer.Poll(never, Timeout));
+        Assert.Equal(0, longer.Poll(never, TimeSpan.Zero));
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.DevMapHash, ProgType = BpfProgType.SchedCls)]
+    public void A_map_has_one_perf_buffer_at_a_time()
+    {
+        using var obj = Load();
+        var map = obj.Maps["events"];
+        using (map.AsPerfBuffer<Emitted>())
+        {
+            var refused = Assert.Throws<InvalidOperationException>(() => map.AsPerfBuffer<Emitted>());
+            Assert.Contains("events", refused.Message);
+        }
+
+        // One that could not be made does not count.
+        Assert.Throws<ArgumentException>(() => map.AsPerfBuffer<Emitted>(pagesPerCpu: 3));
+        using var again = map.AsPerfBuffer<Emitted>();
+        obj.Programs["emit"].TestRun(XdpTestRunTests.Packet());
+        Assert.Equal(1, again.Poll((int _, scoped ref readonly Emitted _, ReadOnlySpan<byte> _) => { }, Timeout));
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.RingBuf, ProgType = BpfProgType.Tracepoint)]
+    public void A_map_has_one_ring_buffer_consumer_at_a_time()
+    {
+        using var obj = BpfObject.Load(ObjectFixture.Bytes);
+        var map = obj.Maps["events"];
+        var first = map.AsRingBuf<ulong>();
+
+        Assert.Throws<InvalidOperationException>(() => map.AsRingBuf<ulong>());
+        first.Dispose();
+        using var again = map.AsRingBuf<ulong>();
+        first.Dispose(); // once more, which gives nothing back
+        Assert.Throws<InvalidOperationException>(() => map.AsRingBuf<ulong>());
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.UserRingBuf, ProgType = BpfProgType.SchedCls)]
+    public void A_map_has_one_user_ring_buffer_producer_at_a_time()
+    {
+        using var obj = Load("maps-new");
+        var map = obj.Maps["orders"];
+        var first = map.AsUserRingBuf();
+
+        Assert.Throws<InvalidOperationException>(() => map.AsUserRingBuf());
+        first.Dispose();
+        using var again = map.AsUserRingBuf();
+        first.Dispose();
+        Assert.Throws<InvalidOperationException>(() => map.AsUserRingBuf());
+        Assert.True(again.TryWrite(1ul));
+    }
+
+    [LibraryImport("libc")]
+    private static unsafe partial int clock_gettime(int clock, long* timespec);
+
+    private static unsafe TimeSpan ThreadCpuTime()
+    {
+        var time = stackalloc long[2]; // struct timespec: seconds, nanoseconds
+        Assert.Equal(0, clock_gettime(3 /* CLOCK_THREAD_CPUTIME_ID */, time));
+        return TimeSpan.FromSeconds(time[0]) + TimeSpan.FromTicks(time[1] / TimeSpan.NanosecondsPerTick);
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.UserRingBuf, ProgType = BpfProgType.SchedCls)]
+    public async Task A_write_that_waits_for_room_does_not_spin()
+    {
+        using var obj = Load("maps-new");
+        using var orders = obj.Maps["orders"].AsUserRingBuf();
+        // 24 bytes a record with its header: 16 bytes stay free, which is "writable" to the kernel and too little for another.
+        UInt128 value = 1;
+        var written = 0;
+        while (orders.TryWrite(value))
+            written++;
+        Assert.Equal(4096 / 24, written);
+
+        var before = ThreadCpuTime();
+        Assert.False(orders.Write(value, TimeSpan.FromSeconds(2)));
+        var used = ThreadCpuTime() - before;
+        Assert.True(used < TimeSpan.FromSeconds(1), $"Waiting 2 s for room took {used.TotalMilliseconds} ms of CPU time.");
+
+        var drain = Task.Run(async () =>
+        {
+            await Task.Delay(100);
+            obj.Programs["drain"].TestRun(XdpTestRunTests.Packet());
+        });
+        Assert.True(orders.Write(value, Stuck));
+        await drain;
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.UserRingBuf, ProgType = BpfProgType.SchedCls)]
+    public async Task A_user_ring_buffer_takes_records_from_several_threads()
+    {
+        const int Writers = 4, Each = 1000; // the ring holds 256 of these records
+        using var obj = Load("maps-new");
+        using var orders = obj.Maps["orders"].AsUserRingBuf();
+
+        var writers = Enumerable.Range(0, Writers).Select(writer => Task.Factory.StartNew(
+            () =>
+            {
+                for (var i = 1; i <= Each; i++)
+                    Assert.True(orders.Write((ulong)(writer * Each + i), Stuck));
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
+        var written = Task.WhenAll(writers);
+
+        while (!written.IsCompleted)
+        {
+            obj.Programs["drain"].TestRun(XdpTestRunTests.Packet());
+            Thread.Yield();
+        }
+        await written;
+        obj.Programs["drain"].TestRun(XdpTestRunTests.Packet());
+
+        const ulong Records = Writers * Each;
+        Assert.Equal(Records, obj.Global<ulong>("drained").Value);
+        Assert.Equal(Records * (Records + 1) / 2, obj.Global<ulong>("sum").Value); // each record once, whole
+    }
+
+    [KernelFeatureFact(MapType = BpfMapType.DevMapHash, ProgType = BpfProgType.SchedCls, Pinning = true)]
+    public void A_reused_map_of_maps_keeps_its_inner_maps_and_a_reused_program_array_gets_the_new_programs()
+    {
+        using var pins = new PinDirectory();
+        var options = new BpfLoadOptions { MapPinPaths = new Dictionary<string, string> { ["outer_hash"] = pins["outer"], ["jumps"] = pins["jumps"] } };
+        uint kept;
+        using (var first = BpfObject.Load(MapKindPlanTests.Object("maps"), options))
+        {
+            // What a running program would have put there since the load, where the object's values say inner_b.
+            first.Maps["outer_hash"].AsMapOfMaps<uint>().Set(1, first.Maps["inner_a"]);
+            kept = BpfMapInfo.Read(first.Maps["inner_a"].Handle).Id;
+            Assert.True(first.Maps["jumps"].AsTyped<uint, uint>().Delete(2));
+        }
+
+        using var second = BpfObject.Load(MapKindPlanTests.Object("maps"), options);
+
+        Assert.True(second.Maps["outer_hash"].Reused);
+        Assert.True(second.Maps["outer_hash"].AsMapOfMaps<uint>().TryGetInnerId(1, out var inner));
+        Assert.Equal(kept, inner);
+        Assert.True(second.Maps["jumps"].Reused);
+        Assert.Equal(7u, second.Programs["tail_caller"].TestRun(XdpTestRunTests.Packet()));
+    }
+}
+
+/// <summary>A fact for the 3 GB arena fixture: 786432 pages, which the kernel takes (4 GB at most) where a page is 4 KB.</summary>
+public sealed class LargeArenaFactAttribute : FactAttribute
+{
+    public LargeArenaFactAttribute()
+    {
+        Skip = KernelFeatureRequirement.SkipReason(BpfMapType.Arena, BpfProgType.SchedCls)
+            ?? (Environment.SystemPageSize == 4096 ? null : "The 3 GB arena fixture counts 4 KB pages; this system's are larger.");
     }
 }

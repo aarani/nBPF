@@ -35,8 +35,9 @@ public readonly ref struct BpfUserRecord
 
 /// <summary>
 /// The producer of a user ring buffer (<c>BPF_MAP_TYPE_USER_RINGBUF</c>, 6.1): records this process writes and a program reads with
-/// <c>bpf_user_ringbuf_drain</c>, in order. The kernel reads nothing until a program drains. One producer for a map at a time; this object's methods can be
-/// called from several threads.
+/// <c>bpf_user_ringbuf_drain</c>, in order. The kernel reads nothing until a program drains. One producer for a map at a time, which the caller disposes; this
+/// object's methods can be called from several threads. Records are drained in the order they were reserved in, and one that is reserved and not yet submitted
+/// holds back those after it. A record from <see cref="TryReserve"/> points into the buffer: submit or discard it before the buffer is disposed.
 /// </summary>
 public sealed unsafe class BpfUserRingBuf : IDisposable
 {
@@ -55,10 +56,13 @@ public sealed unsafe class BpfUserRingBuf : IDisposable
     private readonly nuint _page, _producerLength;
     private readonly Epoll _epoll;
     private readonly object _gate = new();
-    private bool _disposed;
+    private volatile bool _disposed;
+    private readonly Action? _onReleased;
 
-    internal BpfUserRingBuf(BpfMapHandle handle, uint size)
+    // onReleased is called once, by the Dispose that unmaps the buffer.
+    internal BpfUserRingBuf(BpfMapHandle handle, uint size, Action? onReleased = null)
     {
+        _onReleased = onReleased;
         Handle = handle;
         Size = size;
         _page = (nuint)Environment.SystemPageSize;
@@ -108,21 +112,27 @@ public sealed unsafe class BpfUserRingBuf : IDisposable
     /// <summary>Writes one record; false when the buffer is full.</summary>
     public bool TryWrite(ReadOnlySpan<byte> data)
     {
-        if (!TryReserve(data.Length, out var record))
-            return false;
-        data.CopyTo(record.Data);
-        record.Submit();
-        return true;
+        lock (_gate) // so that Dispose does not unmap under the copy
+        {
+            if (!TryReserve(data.Length, out var record))
+                return false;
+            data.CopyTo(record.Data);
+            record.Submit();
+            return true;
+        }
     }
 
     /// <inheritdoc cref="TryWrite(ReadOnlySpan{byte})"/>
     public bool TryWrite<T>(in T value) where T : unmanaged
     {
-        if (!TryReserve(sizeof(T), out var record))
-            return false;
-        Unsafe.WriteUnaligned(ref record.Data[0], value);
-        record.Submit();
-        return true;
+        lock (_gate)
+        {
+            if (!TryReserve(sizeof(T), out var record))
+                return false;
+            Unsafe.WriteUnaligned(ref record.Data[0], value);
+            record.Submit();
+            return true;
+        }
     }
 
     /// <summary>Writes one record, waiting up to <paramref name="timeout"/> for a program to drain enough when the buffer is full.</summary>
@@ -130,13 +140,29 @@ public sealed unsafe class BpfUserRingBuf : IDisposable
     {
         var waited = Stopwatch.StartNew();
         Span<ulong> tokens = stackalloc ulong[1];
+        var pause = 1;
         while (!TryWrite(in value))
         {
             var left = timeout - waited.Elapsed;
             if (left <= TimeSpan.Zero)
                 return false;
-            // The kernel says when a drain has made room. It says so only then, so also look now and again.
-            _epoll.Wait(tokens, (int)Math.Min(left.TotalMilliseconds + 1, 10));
+            var wait = (int)Math.Min(left.TotalMilliseconds + 1, pause);
+            pause = Math.Min(pause * 2, 10);
+            try
+            {
+                // The kernel calls the ring writable while anything at all is free, not when this record fits: a wait that ends at once, with the
+                // record still not fitting, is followed by a sleep, or this would spin until a drain.
+                if (_epoll.Wait(tokens, wait) > 0)
+                {
+                    if (TryWrite(in value))
+                        return true;
+                    Thread.Sleep(wait);
+                }
+            }
+            catch (IOException) when (_disposed)
+            {
+                // Disposed while waiting: the next TryWrite says so.
+            }
         }
 
         return true;
@@ -157,6 +183,7 @@ public sealed unsafe class BpfUserRingBuf : IDisposable
                 return;
             _disposed = true;
             Release();
+            _onReleased?.Invoke();
         }
     }
 }

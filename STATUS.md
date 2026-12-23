@@ -189,15 +189,26 @@ Phase 1 is complete:
   - Every other map type of the libbpf idiom loads too: `values` (the inner maps
     of a map of maps and a program array's programs, put in place at load),
     `map_extra`, an arena and its `__arena` variables, and `xdp/devmap` and
-    `xdp/cpumap` programs (and their `xdp.frags/…` forms). Sizes the kernel fixes (CPU count, stack depth) are
-    filled in as libbpf does. A map or map feature the kernel is too old for says
+    `xdp/cpumap` programs (and their `xdp.frags/…` forms). A perf event array
+    with no `max_entries` gets one for each possible CPU, as libbpf does; other
+    sizes are the object's. A map or map feature the kernel is too old for says
     which release it needs.
+  - `__arena` variables go where libbpf puts them: at the end of the arena, or,
+    before Linux 7.0, at its start, since the verifier there takes no offset of
+    512 MiB or more into a map's memory. The loader asks the kernel which.
   - **Typed views** (`BpfObjectMap.As…`): perf event array (`AsPerfEventArray`
     for counters, `AsPerfBuffer<T>` to consume events), stack traces, cgroup
     array, device, CPU and XSK maps, sockmap, sockhash and reuseport array,
     storage maps (by a descriptor of the socket, file, task or cgroup), maps of
     maps (with `CreateInner`), bloom filter, user ring buffer (a producer) and
     arena.
+  - Most views are of the object's map and hold nothing. The ring buffer
+    consumer (`AsRingBuf<T>`), the perf buffer consumer (`AsPerfBuffer<T>`) and
+    the user ring buffer producer (`AsUserRingBuf`) hold mappings and
+    descriptors: the caller disposes them, and a map gives one at a time (a
+    second call before the first is disposed throws). Disposing a consumer stops
+    it, also while it is blocked. A record whose handler throws is consumed by a
+    perf buffer, and the next read goes on after it.
   - If the kernel refuses the BTF, the object loads without it, and
     `BpfObject.BtfError` says why.
   Tested on 6.18.64 and 6.8.12 under Apple `container`; 5.4.302 runs in CI's
@@ -770,7 +781,10 @@ programs and links can be pinned and opened again, by this process or another.
   `InvalidDataException`, since it would be pinned outside the root. A program
   pin is not reused, as in libbpf: something already pinned at a
   `ProgramPinPaths` path fails the load, so a loader that starts again unpins its
-  programs first. A load that fails removes what it had pinned.
+  programs first. A load that fails removes what it had pinned. As in
+  libbpf, a map of maps taken from a pin keeps the inner maps it holds (the
+  object's `values` are for a map the load makes), and a program array, made or
+  taken, gets the load's programs.
 - **The other map types** are pinned and taken again in the same way, and
   `BpfObjectMap.Open(path)` gives the typed view of each (`AsDevMap()` and the
   rest). An arena is mapped at the same address by every process, so one taken

@@ -1071,11 +1071,12 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
     nothing before that unless the sysctl is 0.
 
   Reuse of a pinned map follows libbpf (type, key size, value size, max entries,
-  flags), and so does a loader that finds another's pin where it was about to
-  make its own: it takes the other's map. A mismatch is an error and leaves the
-  pin: replacing a map other processes hold is the operator's decision. Program
-  pins are not reused, as in libbpf, so a loader that starts again removes them
-  first. Only links are pinned as
+  flags, `map_extra`), and so does a loader that finds another's pin where it
+  was about to make its own: it takes the other's map. A mismatch is an error and
+  leaves the pin: replacing a map other processes hold is the operator's
+  decision. A reused map of maps keeps what it holds; a reused program array is
+  filled with the new load's programs. Program pins are not reused, as in libbpf,
+  so a loader that starts again removes them first. Only links are pinned as
   attachments. The netlink and `BPF_PROG_ATTACH` mechanisms already outlive their
   process, and have no kernel object to pin.
 - **NativeAOT-clean throughout:** no reflection, no dynamic codegen, trim-safe.

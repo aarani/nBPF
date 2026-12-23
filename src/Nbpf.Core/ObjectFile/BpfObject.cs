@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Nbpf.Btf;
+using Nbpf.Core.Insns;
 using Nbpf.Core.Maps;
 using Nbpf.Core.Native;
 using Nbpf.Elf;
@@ -423,7 +424,26 @@ public sealed class BpfObject : IDisposable
     private static bool HasWideValues(in BpfMapSpec spec) =>
         spec.Type is BpfMapType.DevMap or BpfMapType.DevMapHash or BpfMapType.CpuMap or BpfMapType.SockMap or BpfMapType.SockHash && spec.ValueSize == 8;
 
-    /// <summary>Copies the object's <c>__arena</c> variables into its arena, at the end of it as libbpf does, and says where they are.</summary>
+    /// <summary>
+    /// Whether an instruction may name an offset of 512 MiB or more into a map's memory, which of the maps an arena alone is large enough for. Before 7.0 the
+    /// verifier refuses it ("direct value offset of %u is not allowed"). Asked as libbpf asks: with a load that fails either way, and says which way.
+    /// </summary>
+    private static readonly Lazy<bool> FullRangeValueOffsets = new(() =>
+    {
+        using var map = BpfSyscall.CreateMap(BpfMapType.Array, keySize: 4, valueSize: 1, maxEntries: 1, flags: 0, name: null);
+        var (load, high) = Asm.LoadMapFd(Reg.R1, map.Fd);
+        BpfInsn[] insns = [load.WithSrcImm(Asm.PseudoMapValue, map.Fd), high.WithImm(1 << 30), Asm.Exit()];
+        var fd = BpfSyscall.TryLoadProgram(BpfProgType.SocketFilter, insns, "GPL", name: null, out var log, withLog: true);
+        using var loaded = new BpfProgHandle();
+        if (fd >= 0)
+            loaded.SetFd(fd);
+        return log.Contains("invalid access to map value pointer", StringComparison.Ordinal);
+    });
+
+    /// <summary>
+    /// Copies the object's <c>__arena</c> variables into its arena, where libbpf puts them, and says where that is: at the end of it, or, on a kernel that
+    /// takes no offset that far (<see cref="FullRangeValueOffsets"/>), at its start.
+    /// </summary>
     private static unsafe ArenaPlace? PlaceArena(IReadOnlyList<BpfMapSpec> specs, Dictionary<string, BpfObjectMap> maps)
     {
         foreach (var spec in specs)
@@ -438,7 +458,7 @@ public sealed class BpfObject : IDisposable
             if (room > arena.Length)
                 throw new InvalidDataException($"The object's __arena variables are {data.Length} bytes, and its arena '{spec.Name}' is {arena.Length}.");
 
-            var offset = arena.Length - room;
+            var offset = FullRangeValueOffsets.Value ? arena.Length - room : 0;
             if (!map.Reused) // an arena taken from a pin holds what its programs made of the variables
                 data.CopyTo(arena.Span<byte>(arena.Address + offset, data.Length));
             map.Section = new GlobalSection((byte*)(arena.Address + offset), data.Length);
@@ -448,13 +468,19 @@ public sealed class BpfObject : IDisposable
         return null;
     }
 
-    /// <summary>Puts into <c>values</c> what the object says is there from the start: maps into a map of maps, or programs into a program array.</summary>
+    /// <summary>
+    /// Puts into <c>values</c> what the object says is there from the start: maps into a map of maps, or programs into a program array. As libbpf does it, a
+    /// map of maps taken from a pin keeps what it holds (this load's inner maps are new and empty, and would replace the ones with the data), while a program
+    /// array gets this load's programs whether it was made or reused.
+    /// </summary>
     private static unsafe void FillSlots(
         IReadOnlyList<BpfMapSpec> specs, Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, bool ofPrograms)
     {
         foreach (var spec in specs)
         {
             if (spec.Slots is not { } slots || (spec.Type == BpfMapType.ProgArray) != ofPrograms)
+                continue;
+            if (!ofPrograms && maps[spec.Name].Reused)
                 continue;
             if (spec.KeySize != 4)
                 throw new NotSupportedException($"Map '{spec.Name}' has initial values, which go in by index: its keys have to be 4 bytes.");

@@ -81,12 +81,14 @@ public sealed partial class BpfObjectMap
 
     /// <summary>
     /// A consumer of what the programs write to this perf event array (<c>bpf_perf_event_output</c>), with a buffer of <paramref name="pagesPerCpu"/> pages (a
-    /// power of two) for each CPU. It puts its buffers in the map's entries; disposing it takes them out.
+    /// power of two) for each CPU. It puts its buffers in the map's entries. Unlike the views of this map's entries, it owns buffers and descriptors: it is
+    /// the caller's to dispose, which takes them out, and there is one at a time.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The perf buffer this map gave before is not disposed.</exception>
     public BpfPerfBuffer<TEvent> AsPerfBuffer<TEvent>(int pagesPerCpu = 8) where TEvent : unmanaged
     {
         Require("a perf event array", BpfMapType.PerfEventArray);
-        return BpfPerfBuffer<TEvent>.Open(Handle, MaxEntries, pagesPerCpu);
+        return Take("a perf buffer", released => BpfPerfBuffer<TEvent>.Open(Handle, MaxEntries, pagesPerCpu, released));
     }
 
     /// <summary>The stacks of this stack trace map, by the ids <c>bpf_get_stackid</c> returned.</summary>
@@ -156,11 +158,15 @@ public sealed partial class BpfObjectMap
         return new BpfBloomFilter<TValue>(Handle, MaxEntries);
     }
 
-    /// <summary>The producer of this user ring buffer, whose records the programs drain. One at a time; disposing it releases its mappings only.</summary>
+    /// <summary>
+    /// The producer of this user ring buffer, whose records the programs drain. It is the caller's to dispose, which releases its mappings only (before the
+    /// object is disposed, which closes the map), and there is one at a time.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The producer this map gave before is not disposed.</exception>
     public BpfUserRingBuf AsUserRingBuf()
     {
         Require("a user ring buffer", BpfMapType.UserRingBuf);
-        return new BpfUserRingBuf(Handle, MaxEntries);
+        return Take("a producer", released => new BpfUserRingBuf(Handle, MaxEntries, released));
     }
 
     /// <summary>The memory of this arena, mapped when the object loaded and unmapped with it (or, of one opened from a pin, mapped now).</summary>

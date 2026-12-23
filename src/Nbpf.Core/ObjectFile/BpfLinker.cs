@@ -208,10 +208,13 @@ internal static class BpfLinker
 
         if (target.Name == BpfMapPlanner.ArenaSection && arena is { } place)
         {
-            // An __arena variable: like a global, at its place in the arena map's memory.
+            // An __arena variable: like a global, at its place in the arena map's memory. An arena is up to 4 GB and the kernel reads the offset as
+            // unsigned, so it is not held to the positive half of the instruction's immediate.
             long offset = place.Offset + (long)symbol.Value + insns[index].Imm;
+            if (offset < 0 || offset > uint.MaxValue)
+                throw new InvalidDataException($"Program '{programName}': '{symbol.Name}' is at offset {offset} of the arena, which is not inside its 4 GB.");
             insns[index] = insns[index].WithSrcImm(Asm.PseudoMapValue, place.MapFd);
-            insns[index + 1] = insns[index + 1].WithImm(checked((int)offset));
+            insns[index + 1] = insns[index + 1].WithImm(unchecked((int)(uint)offset));
             return;
         }
 
