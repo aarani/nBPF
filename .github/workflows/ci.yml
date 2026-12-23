@@ -54,15 +54,16 @@ jobs:
           dotnet test tests/Nbpf.Compiler.Tests -c Release --no-build
 
   # The NuGet packages, made and used: eng/pack.sh makes every package into a local feed, and eng/pack-smoke.sh builds a program that references only the two
-  # meta packages, restored from that feed alone into an empty package cache. Nothing is published.
+  # meta packages, restored from that feed alone into an empty package cache. Nothing is published. Its actions, and those of the publish job, are pinned by commit:
+  # these two jobs are the way a package takes to nuget.org, and a tag can be moved.
   packages:
     runs-on: ubuntu-latest
     steps:
       # The whole history and every tag: the version is worked out from them (eng/version.sh).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: 10.0.x
       # A tag v<version> is the release: it must be a version, on main, and be exactly that version (eng/check-release-tag.sh). Otherwise nothing is built.
@@ -73,7 +74,7 @@ jobs:
         run: eng/pack.sh Release
       - name: Build a program from them
         run: eng/pack-smoke.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: nuget-packages
           path: |
@@ -153,16 +154,16 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: nuget-packages
           path: packages
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: 10.0.x
       - name: Trade the OIDC token for a nuget.org key
         id: login
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ vars.NUGET_USER }}
       # Pushing a .nupkg also pushes the .snupkg beside it. --skip-duplicate lets a half-finished release be run again.
