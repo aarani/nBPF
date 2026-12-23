@@ -1,6 +1,6 @@
 // Writes src/Nbpf.Kernel.Types/Kfuncs.g.cs: a typed stub for each kernel function the pinned BTF tags as a kfunc (bpf_kfunc), with the value types their
-// objects on the stack need. Every tagged function is generated, or listed here with what it needs that the compiler does not have; the generator fails on one
-// that is neither. Run with the .NET 10 SDK:
+// objects on the stack need. Every tagged function is generated or written by hand (KfuncsByHand.cs); the generator fails on one it cannot write. Run with the
+// .NET 10 SDK:
 //
 //   dotnet run eng/gen-kfuncs.cs              rewrites the checked-in file
 //   dotnet run eng/gen-kfuncs.cs -- --check   fails if it is out of date
@@ -26,21 +26,13 @@ var markers = Regex.Matches(File.ReadAllText(Path.Combine(root, "src", "Nbpf.Ker
 var kfuncs = graph.Types.OfType<IBtfDeclTag>().Where(t => t.Value == "bpf_kfunc" && t.ComponentIndex == -1).Select(t => t.Target).OfType<IBtfFunc>()
     .OrderBy(f => f.Name, StringComparer.Ordinal).ToList();
 
-// What the compiler cannot express yet, by name: the kfunc's family and what it needs.
-var unsupported = new (string Pattern, string Needs)[]
-{
-    (@"^(scx_|hid_bpf_|bpf_qdisc_|bpf_skb_set_hash|bpf_kfunc_dst)", "a struct_ops program (#43)"),
-    (@"^(tcp_|bbr_|cubictcp_|dctcp_)", "a struct_ops program: TCP congestion control (#43)"),
-
-    (@"^bpf_session_", "kprobe session programs (#76)"),
-};
-
 // Written by hand (KfuncsByHand.cs): their signatures say less than what they take.
 var byHand = new HashSet<string>
 {
     "bpf_obj_new_impl", "bpf_obj_drop_impl", "bpf_percpu_obj_new_impl", "bpf_percpu_obj_drop_impl", "bpf_refcount_acquire_impl", "bpf_list_push_front_impl",
     "bpf_list_push_back_impl", "bpf_list_pop_front", "bpf_list_pop_back", "bpf_list_front", "bpf_list_back", "bpf_rbtree_add_impl", "bpf_rbtree_first", "bpf_rbtree_root",
     "bpf_rbtree_left", "bpf_rbtree_right", "bpf_rbtree_remove", "bpf_wq_set_callback", "bpf_task_work_schedule_resume", "bpf_task_work_schedule_signal", "bpf_cast_to_kern_ctx", "bpf_rdonly_cast", "bpf_stream_vprintk",
+    "bpf_session_is_return", "bpf_session_cookie", "scx_bpf_error_bstr", "scx_bpf_dump_bstr", "scx_bpf_exit_bstr",
 };
 foreach (var name in byHand.Where(n => kfuncs.All(f => f.Name != n)))
     return Fail($"'{name}' is listed as written by hand and is no kfunc of the pinned kernel");
@@ -54,19 +46,12 @@ var keywords = new HashSet<string> { "lock", "event", "params", "ref", "out", "i
 
 var text = new StringBuilder();
 var opaque = new SortedDictionary<string, int>(StringComparer.Ordinal); // structures kept on the stack or in map values, by size
-var skipped = new List<(string Name, string Needs)>();
 var count = 0;
 
 foreach (var function in kfuncs)
 {
     if (byHand.Contains(function.Name))
         continue;
-    if (unsupported.FirstOrDefault(u => Regex.IsMatch(function.Name, u.Pattern)) is { Pattern: not null } no)
-    {
-        skipped.Add((function.Name, no.Needs));
-        continue;
-    }
-
     var proto = function.Proto;
     var declarations = new List<string>();
     var registers = new List<string>();
@@ -81,6 +66,14 @@ foreach (var function in kfuncs)
         var next = i + 1 < parameters.Count ? parameters[i + 1].Name : "";
         var pointee = type is IBtfPtr p ? Strip(p.Pointee) : null;
         var isConst = type is IBtfPtr { Pointee: { } raw } && HasConst(raw);
+
+        // The size of what the function returns, which is the type the caller asks for (hid_bpf_get_data).
+        if (name is "rdwr_buf_size" or "rdonly_buf_size")
+        {
+            generics.Add(("T", "unmanaged"));
+            registers.Add("sR");
+            continue;
+        }
 
         // A buffer and its size.
         if (type is IBtfPtr && (next.EndsWith("__sz", StringComparison.Ordinal) || next.EndsWith("__szk", StringComparison.Ordinal)))
@@ -145,6 +138,9 @@ foreach (var function in kfuncs)
                 opaque[s.Name] = (int)s.SizeBytes;
                 declarations.Add($"ref {Pascal(s.Name)} {cName}");
                 break;
+            case IBtfPtr when pointee is IBtfInt { IsBool: true }:
+                declarations.Add($"ref bool {cName}");
+                break;
             case IBtfPtr when pointee is IBtfInt target && scalars.TryGetValue(((int)target.SizeBytes, target.IsSigned), out var pointed):
                 declarations.Add($"ref {pointed} {cName}");
                 break;
@@ -170,6 +166,7 @@ foreach (var function in kfuncs)
     var result = returned switch
     {
         null => "void",
+        IBtfPtr when registers.Contains("sR") => "MapValue<T>",
         IBtfInt { IsBool: true } => "bool",
         IBtfInt i when scalars.TryGetValue(((int)i.SizeBytes, i.IsSigned), out var cs) => cs,
         IBtfEnum e when scalars.TryGetValue(((int)e.SizeBytes, false), out var enumCs) => enumCs,
@@ -184,7 +181,7 @@ foreach (var function in kfuncs)
     if (result is null)
         failed ??= "a result of a kind the generator does not know";
     if (failed is not null)
-        return Fail($"{function.Name}: {failed}; give it a rule, or list it with what it needs");
+        return Fail($"{function.Name}: {failed}; give it a rule, or write it by hand");
 
     var method = Pascal(function.Name);
     var generic_ = generics.Count == 0 ? "" : $"<{string.Join(", ", generics.Select(g => g.Name))}>";
@@ -209,9 +206,7 @@ file.AppendLine("namespace Nbpf.Kernel;");
 file.AppendLine();
 file.AppendLine("/// <summary>");
 file.AppendLine($"/// The kernel functions programs may call (kfuncs), {count} of the {kfuncs.Count} the pinned kernel tags ({byHand.Count} more are written by hand). The loader resolves each by name in the running kernel's BTF, and says");
-file.AppendLine("/// which the kernel lacks. Not here, for want of what they need:");
-foreach (var group in skipped.GroupBy(s => s.Needs).OrderBy(g => g.Key, StringComparer.Ordinal))
-    file.AppendLine($"/// {System.Security.SecurityElement.Escape(group.Key)}: {group.Count()}.");
+file.AppendLine("/// which the kernel lacks.");
 file.AppendLine("/// </summary>");
 file.AppendLine("public static partial class Kfuncs");
 file.AppendLine("{");
@@ -243,7 +238,7 @@ if (args.Contains("--check"))
 }
 
 File.WriteAllText(output, content);
-Console.WriteLine($"wrote {Path.GetRelativePath(root, output)}: {count} of {kfuncs.Count} kfuncs, {opaque.Count} value types; {skipped.Count} listed as needing more");
+Console.WriteLine($"wrote {Path.GetRelativePath(root, output)}: {count} of {kfuncs.Count} kfuncs, {opaque.Count} value types");
 return 0;
 
 string Camel(string name)

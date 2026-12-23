@@ -449,6 +449,10 @@ public static class ObjectModelReader
                     return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe.multi"));
                 case "Nbpf.Kernel.UretprobeMultiAttribute":
                     return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uretprobe.multi"));
+                case "Nbpf.Kernel.KprobeSessionAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("kprobe.session"));
+                case "Nbpf.Kernel.UprobeSessionAttribute":
+                    return new ProgramInfo(method, ProgramKind.Kprobe, Probe("uprobe.session"));
                 case "Nbpf.Kernel.UsdtAttribute":
                     return new ProgramInfo(method, ProgramKind.Kprobe, Probe("usdt"));
                 case "Nbpf.Kernel.FentryAttribute":

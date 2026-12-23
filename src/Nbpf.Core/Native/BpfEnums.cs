@@ -194,6 +194,12 @@ internal enum BpfAttachType : uint
     /// <summary>BPF_TRACE_UPROBE_MULTI — a kprobe program on many places in a binary, via one link (6.6+).</summary>
     TraceUprobeMulti = 48,
 
+    /// <summary>BPF_TRACE_KPROBE_SESSION: a kprobe_multi program run on entry and on return (6.12+).</summary>
+    TraceKprobeSession = 56,
+
+    /// <summary>BPF_TRACE_UPROBE_SESSION: the same for a uprobe_multi program (6.13+).</summary>
+    TraceUprobeSession = 57,
+
     /// <summary>BPF_LSM_CGROUP — an LSM program on a security hook, for one cgroup (6.0+).</summary>
     LsmCgroup = 43,
 

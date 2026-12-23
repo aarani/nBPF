@@ -810,8 +810,13 @@ gives each type its kernel number and its BTF definition, and the object model, 
 
 `eng/gen-kfuncs.cs` writes a `[KfuncStub]` for each function of the pinned BTF tagged `bpf_kfunc`, from its prototype: a struct pointer is a `KPtr<T>`, a
 pointer before an `__sz`/`__szk` argument and it are one `ref T`, `__str` is a literal, `__map` a map, `__ign` an address, and the iterator and work structures are
-opaque value types. It fails on a function it can neither generate nor list with what it needs. Casts, callbacks and `vprintk` are written by hand
-(`KfuncsByHand.cs`).
+opaque value types, and a `rdwr_buf_size` or `rdonly_buf_size` argument is the size of the type the caller asks for (`HidBpfGetData<T>`). It fails on a function
+it cannot generate. Casts, callbacks, `vprintk`, sched_ext's message functions (`ScxBpfError`, `ScxBpfDump`, `ScxBpfExit`) and the two session functions are
+written by hand (`KfuncsByHand.cs`), so every kfunc of the pinned kernel has a form.
+
+The kfuncs of struct_ops interfaces (sched_ext, the congestion controls, HID-BPF, qdiscs) are called from the members of a `[StructOps]` class; which of them a
+kernel has depends on its release and configuration. A qdisc's `enqueue` takes its drop list as `KPtr<Vmlinux.BpfSkBuffPtr>`, which is how the verifier types the
+`struct sk_buff **` of the kernel's prototype.
 
 A call is a `call` with `BPF_PSEUDO_KFUNC_CALL` relocated against an undefined symbol; the object's BTF declares the function `extern` with the pinned
 prototype, in `.ksyms`, which is what libbpf and nBPF's loader resolve by name against the running kernel. The verifier enforces the rest: trusted arguments,
@@ -1364,8 +1369,7 @@ Loops refused although the verifier would take
 them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
 
-**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`. The kfuncs that are
-for struct_ops programs (sched_ext's, the congestion controls', HID-BPF's and the qdisc's) have no stubs (issue #76), so a scheduler cannot dispatch from C# yet.
+**Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`.
 struct_ops structures of kernel modules are not supported (module BTF is not read).
 
 **Context fields.** Reading a field newer than the target kernel is not a compile error (the verifier refuses it).

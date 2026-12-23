@@ -526,6 +526,9 @@ Many functions at once (kprobe_multi and uprobe_multi):
 - **Loading:** an object's `.multi` programs are loaded for the link where the
   kernel has it; `BpfProgram.LoadKprobeMulti` and `LoadUprobeMulti` do it for
   hand-assembled ones.
+- **Sessions:** a `kprobe.session` (6.12) or `uprobe.session` (6.13) program runs on entry to a function and again on its return, from one link:
+  attach it with `AttachKprobeMulti` or `AttachUprobeMulti` (`LoadKprobeSession` and `LoadUprobeSession` load hand-assembled ones). Returning 1 on
+  entry skips the second run. There is no fallback to a probe per function.
 - **Tests** (`MultiProbeAttachTests`): entries, returns and cookies counted
   exactly, by section, by pattern and by list, through the link and a probe for
   each function. The programs count the calls of a thread the test names:
@@ -1133,10 +1136,11 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 
   **Externs and kfuncs.** The loader resolves what an object declares with `__ksym` and `__kconfig` (libbpf's externs): kernel functions by name in the running
   kernel's BTF, typed variables likewise, untyped symbols from `/proc/kallsyms`, and configuration values into a read-only map (weak ones the kernel lacks are
-  zero). In C#, `Kfuncs.*` in `Nbpf.Kernel.Types` has a stub for 196 of the 272 kernel functions the pinned kernel tags (`eng/gen-kfuncs.cs`): task, cgroup and
+  zero). In C#, `Kfuncs.*` in `Nbpf.Kernel.Types` has a stub for each of the 272 kernel functions the pinned kernel tags (`eng/gen-kfuncs.cs`): task, cgroup and
   cpumask references, RCU locks, dynptrs, packet slices, open-coded iterators, crypto, work queues, casts, allocated objects in linked lists and red-black trees
-  (`Kptr<T>` and `PercpuKptr<T>` in map values), arena pages and more. A per-CPU kernel variable is declared `[Ksym]` and read through `Bpf.ThisCpuPtr` and its siblings. The others need their struct_ops stubs or
-  kprobe sessions (issue #76). Run on real kernels (`ExternTests`, `KernelKfuncTests`).
+  (`Kptr<T>` and `PercpuKptr<T>` in map values), arena pages and more. A per-CPU kernel variable is declared `[Ksym]` and read through `Bpf.ThisCpuPtr` and its siblings. Those of struct_ops interfaces (sched_ext,
+  TCP congestion control, HID-BPF, qdiscs) are called from `[StructOps]` members. Run on real kernels (`ExternTests`, `KernelKfuncTests`,
+  `KernelKfuncProgramTests`).
 
   **Helpers.** Every BPF helper is accounted for by `eng/gen-helpers.cs`: a `Bpf.*` stub (a buffer and its size are one `ref T` or `in T`), a `Vmlinux.*` one in
   `Nbpf.Kernel.Types` for those that take or give kernel structures, or a member of the maps (`ForEach`, `LookupOnCpu`, `InitTimer`, `SetTimerCallback`,
@@ -1173,6 +1177,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   the object. An `xdp.frags` program's helpers are checked against Linux 5.18 at least. The skeleton has them as
   `KprobeMultiProgram`, `UprobeMultiProgram` and `UsdtProgram`. Tested in real kernels (`KernelProbeTests`, against
   libbpf's `usdt.bpf.h` reading the same probe, and `KernelXdpFragsTests`); the USDT and uprobe runs are x86_64 only.
+  `[KprobeSession]` and `[UprobeSession]` are the session programs: `Kfuncs.BpfSessionIsReturn(ctx)` says which run it is and
+  `Kfuncs.BpfSessionCookie(ctx)` is what the entry run leaves for the return run.
   **Cgroup, socket, tunnel and netfilter programs.** `[CgroupSkb]`, `[CgroupSock]`, `[CgroupSockAddr]`, `[CgroupDevice]`, `[CgroupSysctl]`,
   `[CgroupSockopt]`, `[SockOps]`, `[SkMsg]`, `[SkSkb]`, `[SkReuseport]`, `[SkLookup]`, `[FlowDissector]`, `[SocketFilter]`, `[Lwt]`, `[LircMode2]` and
   `[Netfilter]`, each with the hook it needs (`[CgroupSockAddr(CgroupSockAddrHook.Connect4)]`). Every field of their contexts is generated from the

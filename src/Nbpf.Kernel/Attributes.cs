@@ -173,6 +173,33 @@ public sealed class KretprobeMultiAttribute(string pattern = "") : Attribute
 }
 
 /// <summary>
+/// A kprobe program run on entry to functions and again on their return (section <c>kprobe.session/pattern</c>, Linux 6.12).
+/// <c>Kfuncs.BpfSessionIsReturn(ctx)</c> says which run this is and <c>Kfuncs.BpfSessionCookie(ctx)</c> is what the entry run leaves for the return run.
+/// Signature: as for <see cref="KprobeMultiAttribute"/>, taking the <see cref="KprobeContext"/>, and returning 0, or 1 on entry to skip the return run.
+/// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class KprobeSessionAttribute(string pattern = "") : Attribute
+{
+    public string Pattern { get; } = pattern;
+}
+
+/// <summary>The <see cref="KprobeSessionAttribute"/> of user-space code (section <c>uprobe.session/path:pattern</c>, Linux 6.13).</summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_KPROBE/"/>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class UprobeSessionAttribute : Attribute
+{
+    public UprobeSessionAttribute()
+    {
+    }
+
+    public UprobeSessionAttribute(string path, string function) => (Path, Function) = (path, function);
+
+    public string? Path { get; }
+    public string? Function { get; }
+}
+
+/// <summary>
 /// A uprobe program (section <c>uprobe/path:function</c>): it runs when a function of an executable or a library is entered. The path and the function
 /// may be left to the attach; the function may carry an offset (<c>function+4</c>). Signature: <c>int Name(...)</c>, whose parameters are an optional
 /// <see cref="KprobeContext"/> and then at most six arguments, read from the registers they are passed in: integers, bools and enums. A pointer is a

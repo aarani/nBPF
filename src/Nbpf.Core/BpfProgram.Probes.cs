@@ -26,6 +26,27 @@ public sealed partial class BpfProgram
     public static BpfProgram LoadUprobeMulti(ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
         => LoadProbe(BpfAttachFeature.UprobeMulti, BpfAttachType.TraceUprobeMulti, insns, license, name);
 
+    /// <summary>
+    /// Loads a hand-assembled kprobe session program (Linux 6.12), as a <c>SEC("kprobe.session")</c> object load does: attached with
+    /// <see cref="AttachKprobeMulti(string, MultiProbeMechanism)"/>, it runs on entry to each function and again on its return, and returning 1 on entry skips
+    /// the second run.
+    /// </summary>
+    public static BpfProgram LoadKprobeSession(ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
+        => LoadSession(BpfAttachFeature.KprobeSession, BpfAttachType.TraceKprobeSession, "6.12", insns, license, name);
+
+    /// <summary>The same on user-space code (Linux 6.13): attached with <see cref="AttachUprobeMulti(string, string, int?, MultiProbeMechanism)"/>.</summary>
+    public static BpfProgram LoadUprobeSession(ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
+        => LoadSession(BpfAttachFeature.UprobeSession, BpfAttachType.TraceUprobeSession, "6.13", insns, license, name);
+
+    private static BpfProgram LoadSession(
+        BpfAttachFeature feature, BpfAttachType attachType, string since, ReadOnlySpan<BpfInsn> insns, string license, string? name)
+    {
+        if (!KernelFeatures.Running.HasAttachFeature(feature))
+            throw new BpfFeatureUnsupportedException($"{feature} programs", since, errno: 22);
+        var handle = BpfSyscall.LoadProgram(BpfProgType.Kprobe, insns, license, name, expectedAttachType: (uint)attachType);
+        return new BpfProgram(handle, BpfProgType.Kprobe) { LoadedForMulti = true, SessionAttach = attachType };
+    }
+
     private static BpfProgram LoadProbe(
         BpfAttachFeature feature, BpfAttachType attachType, ReadOnlySpan<BpfInsn> insns, string license, string? name)
     {

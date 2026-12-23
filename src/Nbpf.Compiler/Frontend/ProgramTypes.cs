@@ -120,6 +120,8 @@ internal static class ProgramTypes
         ProgramKind.CgroupSockAddr when program.Section.StartsWith("cgroup/bind", StringComparison.Ordinal) => new ReturnRange(0, 3),
         ProgramKind.CgroupSockAddr or ProgramKind.CgroupSock or ProgramKind.CgroupDevice or ProgramKind.CgroupSysctl or ProgramKind.CgroupSockopt
             or ProgramKind.SockOps or ProgramKind.SkLookup or ProgramKind.Netfilter => new ReturnRange(0, 1),
+        // A session program's 1 on entry skips the run on return.
+        ProgramKind.Kprobe when program.Section.Split('/')[0].EndsWith(".session", StringComparison.Ordinal) => new ReturnRange(0, 1),
         ProgramKind.Fentry or ProgramKind.Fexit => new ReturnRange(0, 0),
         _ when TracingProgramTypes.Returns(program) is { } range => range,
         _ => null,

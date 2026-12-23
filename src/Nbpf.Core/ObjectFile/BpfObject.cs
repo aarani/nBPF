@@ -212,6 +212,17 @@ public sealed class BpfObject : IDisposable
                     : ProgSections.IsKprobeMulti(linked.SectionName) && features.HasAttachFeature(BpfAttachFeature.KprobeMulti) ? BpfAttachType.TraceKprobeMulti
                     : ProgSections.IsUprobeMulti(linked.SectionName) && features.HasAttachFeature(BpfAttachFeature.UprobeMulti) ? BpfAttachType.TraceUprobeMulti
                     : null;
+                // A session program is loaded for its link whatever the kernel has: there is nothing to fall back to.
+                if (linked.Type == BpfProgType.Kprobe && ProgSections.SessionAttachType(linked.SectionName) is { } session)
+                {
+                    var (feature, since) = session == BpfAttachType.TraceKprobeSession
+                        ? (BpfAttachFeature.KprobeSession, "6.12")
+                        : (BpfAttachFeature.UprobeSession, "6.13");
+                    if (!features.HasAttachFeature(feature))
+                        throw new BpfFeatureUnsupportedException($"the session program '{linked.Name}' ({linked.SectionName})", since, errno: 22);
+                    multi = session;
+                }
+
                 if (multi is { } multiType)
                     expectedAttachType = (uint)multiType;
                 var flags = (tracing is { Sleepable: true } || linked.SectionName.StartsWith("struct_ops.s", StringComparison.Ordinal) ? BpfSyscall.SleepableFlag : 0)

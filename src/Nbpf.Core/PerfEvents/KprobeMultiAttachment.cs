@@ -83,6 +83,16 @@ public sealed class KprobeMultiAttachment : BpfAttachment
             throw new ArgumentException($"There are {cookies.Count} cookies for {functions.Count} functions: give one for each.", nameof(cookies));
         var names = functions.ToArray();
 
+        var session = program.SessionAttach == BpfAttachType.TraceKprobeSession;
+        if (program.SessionAttach == BpfAttachType.TraceUprobeSession)
+            throw new ArgumentException("A uprobe session program attaches to user-space code: use AttachUprobeMulti.", nameof(program));
+        if (session && (returnProbe || mechanism == MultiProbeMechanism.PerProbe))
+            throw new ArgumentException(
+                returnProbe
+                    ? "A session program runs on entry and on return: attach it with AttachKprobeMulti, not AttachKretprobeMulti."
+                    : "A session program has one bpf_link and no probe for each function.",
+                nameof(program));
+
         if (mechanism == MultiProbeMechanism.Link && program.LoadedForMulti == false)
             throw KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.KprobeMulti)
                 ? new InvalidOperationException("This program was not loaded for a kprobe_multi link: load it from a kprobe.multi section (or BpfProgram.LoadKprobeMulti).")
@@ -90,9 +100,10 @@ public sealed class KprobeMultiAttachment : BpfAttachment
 
         if (mechanism != MultiProbeMechanism.PerProbe && program.LoadedForMulti != false)
         {
+            var attachType = session ? BpfAttachType.TraceKprobeSession : BpfAttachType.TraceKprobeMulti;
             int result = addresses is null
-                ? BpfSyscall.TryCreateKprobeMultiLink(program.Handle, names, cookies?.ToArray(), returnProbe)
-                : BpfSyscall.TryCreateKprobeMultiLinkAt(program.Handle, addresses.ToArray(), returnProbe);
+                ? BpfSyscall.TryCreateKprobeMultiLink(program.Handle, names, cookies?.ToArray(), returnProbe, attachType)
+                : BpfSyscall.TryCreateKprobeMultiLinkAt(program.Handle, addresses.ToArray(), returnProbe, attachType);
             if (result >= 0)
             {
                 var link = new BpfLinkHandle();
@@ -153,6 +164,8 @@ public sealed class KprobeMultiAttachment : BpfAttachment
     /// <summary>The functions and direction a <c>kprobe.multi/&lt;pattern&gt;</c> or <c>kretprobe.multi/&lt;pattern&gt;</c> section names.</summary>
     internal static (string Pattern, bool IsReturnProbe) ParseSection(string sectionName)
     {
+        if (sectionName.StartsWith("kprobe.session/", StringComparison.Ordinal) && sectionName.Length > "kprobe.session/".Length)
+            return (sectionName["kprobe.session/".Length..], false);
         if (sectionName.StartsWith("kprobe.multi/", StringComparison.Ordinal) && sectionName.Length > "kprobe.multi/".Length)
             return (sectionName["kprobe.multi/".Length..], false);
         if (sectionName.StartsWith("kretprobe.multi/", StringComparison.Ordinal) && sectionName.Length > "kretprobe.multi/".Length)

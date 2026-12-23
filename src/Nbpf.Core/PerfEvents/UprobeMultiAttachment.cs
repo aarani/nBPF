@@ -107,6 +107,16 @@ public sealed class UprobeMultiAttachment : BpfAttachment
         if (cookies is not null && cookies.Count != functions.Length)
             throw new ArgumentException($"There are {cookies.Count} cookies for {functions.Length} functions: give one for each.", nameof(cookies));
 
+        var session = program.SessionAttach == BpfAttachType.TraceUprobeSession;
+        if (program.SessionAttach == BpfAttachType.TraceKprobeSession)
+            throw new ArgumentException("A kprobe session program attaches to kernel functions: use AttachKprobeMulti.", nameof(program));
+        if (session && (returnProbe || mechanism == MultiProbeMechanism.PerProbe))
+            throw new ArgumentException(
+                returnProbe
+                    ? "A session program runs on entry and on return: attach it with AttachUprobeMulti, not AttachUretprobeMulti."
+                    : "A session program has one bpf_link and no probe for each function.",
+                nameof(program));
+
         if (mechanism == MultiProbeMechanism.Link && program.LoadedForMulti == false)
             throw KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.UprobeMulti)
                 ? new InvalidOperationException("This program was not loaded for a uprobe_multi link: load it from a uprobe.multi section (or BpfProgram.LoadUprobeMulti).")
@@ -115,7 +125,8 @@ public sealed class UprobeMultiAttachment : BpfAttachment
         if (mechanism != MultiProbeMechanism.PerProbe && program.LoadedForMulti != false)
         {
             int result = BpfSyscall.TryCreateUprobeMultiLink(
-                program.Handle, path, offsets, refCounterOffsets: default, cookies?.ToArray(), returnProbe, processId ?? 0);
+                program.Handle, path, offsets, refCounterOffsets: default, cookies?.ToArray(), returnProbe, processId ?? 0,
+                session ? BpfAttachType.TraceUprobeSession : BpfAttachType.TraceUprobeMulti);
             if (result >= 0)
             {
                 var link = new BpfLinkHandle();
@@ -170,7 +181,7 @@ public sealed class UprobeMultiAttachment : BpfAttachment
     internal static (string Path, string Pattern, bool IsReturnProbe) ParseSection(string sectionName)
     {
         bool returnProbe = sectionName.StartsWith("uretprobe.multi/", StringComparison.Ordinal);
-        if (returnProbe || sectionName.StartsWith("uprobe.multi/", StringComparison.Ordinal))
+        if (returnProbe || sectionName.StartsWith("uprobe.multi/", StringComparison.Ordinal) || sectionName.StartsWith("uprobe.session/", StringComparison.Ordinal))
         {
             var spec = sectionName[(sectionName.IndexOf('/', StringComparison.Ordinal) + 1)..];
             // Paths have slashes, so the pattern is after the last colon.

@@ -43,6 +43,9 @@ public sealed partial class BpfProgram : IDisposable
     /// </summary>
     internal bool? LoadedForMulti { get; init; } = false;
 
+    /// <summary>For a kprobe or uprobe session program, the attach type it was loaded for; null for every other program.</summary>
+    internal BpfAttachType? SessionAttach { get; init; }
+
     /// <summary>For a cgroup program, the hook it was loaded for: from its section name
     /// (e.g. <c>SEC("cgroup/connect4")</c>) or <see cref="LoadCgroup"/>. A cgroup_sock
     /// program from <see cref="Load"/> is a sock_create one, as the kernel reads it. Null for
@@ -57,6 +60,7 @@ public sealed partial class BpfProgram : IDisposable
         Handle = handle;
         Type = type;
         SectionName = sectionName;
+        SessionAttach = sectionName is null ? null : ObjectFile.ProgSections.SessionAttachType(sectionName);
         TracingTarget = tracingTarget;
         CgroupAttachType = cgroupAttachType;
     }

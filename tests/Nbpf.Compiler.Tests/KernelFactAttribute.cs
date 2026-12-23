@@ -47,6 +47,9 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>The test reads the branch records of perf samples, which needs a CPU that keeps them.</summary>
     public bool BranchSampling { get; set; }
 
+    /// <summary>A kernel function the test's programs call, which the running kernel's BTF has to have.</summary>
+    public string? NeedsKfunc { get; set; }
+
     public override string? Skip
     {
         get => base.Skip
@@ -62,7 +65,8 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
             ?? (Ipv6Loopback ? KernelRequirement.Ipv6LoopbackSkipReason() : null)
             ?? (BpfLsm ? KernelRequirement.BpfLsmSkipReason() : null)
             ?? (SchedExt && !Directory.Exists("/sys/kernel/sched_ext") ? "The running kernel has no sched_ext (CONFIG_SCHED_CLASS_EXT)." : null)
-            ?? (BranchSampling ? BranchSamplingEvent.SkipReason() : null);
+            ?? (BranchSampling ? BranchSamplingEvent.SkipReason() : null)
+            ?? (NeedsKfunc is { } kfunc && !KernelRequirement.HasFunction(kfunc) ? $"The running kernel has no function {kfunc}." : null);
         set => base.Skip = value;
     }
 }
@@ -90,6 +94,14 @@ public sealed class KernelTraitDiscoverer : ITraitDiscoverer
 
 internal static class KernelRequirement
 {
+    private static readonly Lazy<HashSet<string>> Functions = new(() =>
+        KernelBtf.TryLoadVmlinux(out var btf)
+            ? btf.Types.OfType<Nbpf.Btf.IBtfFunc>().Select(f => f.Name).ToHashSet(StringComparer.Ordinal)
+            : []);
+
+    /// <summary>Whether the running kernel's BTF has a function of this name.</summary>
+    internal static bool HasFunction(string name) => OperatingSystem.IsLinux() && Functions.Value.Contains(name);
+
     internal static string? BpfLsmSkipReason()
     {
         const string active = "/sys/kernel/security/lsm";

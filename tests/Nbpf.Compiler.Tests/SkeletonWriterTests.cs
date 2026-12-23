@@ -178,6 +178,8 @@ public class SkeletonWriterTests
     [InlineData("netfilter", "NetfilterProgram")]
     [InlineData("lwt_seg6local", "LwtProgram")]
     [InlineData("lirc_mode2", "LircProgram")]
+    [InlineData("kprobe.session/do_unlinkat", "KprobeMultiProgram")]
+    [InlineData("uprobe.session", "UprobeMultiProgram")]
     [InlineData("action", null)]       // no wrapper for it: a plain BpfProgram
     [InlineData("xdpfoo", null)]       // a look-alike is not XDP
     [InlineData("tcp_something", null)]
