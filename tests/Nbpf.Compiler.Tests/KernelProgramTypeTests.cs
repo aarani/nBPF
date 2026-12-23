@@ -293,9 +293,19 @@ public class KernelProgramTypeTests
             sender.SendTo([1, 2, 3, 4], new IPEndPoint(IPAddress.Parse("10.213.0.1"), 9));
         }
 
-        Assert.True(Seen(obj, 0) >= 1);
-        // The route went with the attachment: there is none to the address now.
-        Assert.Throws<SocketException>(() => sender.SendTo([1], new IPEndPoint(IPAddress.Parse("10.213.0.1"), 9)));
+        var ran = Seen(obj, 0);
+        Assert.True(ran >= 1);
+
+        // The route went with the attachment, so what is sent now does not go through the program: it has no route, or takes the default one.
+        try
+        {
+            sender.SendTo([1], new IPEndPoint(IPAddress.Parse("10.213.0.1"), 9));
+        }
+        catch (SocketException)
+        {
+        }
+
+        Assert.Equal(ran, Seen(obj, 0));
     }
 
     [KernelFact(ProgType = BpfProgType.LircMode2, MinKernel = "5.15", NeedsFile = "/dev/lirc0")] // the kernel's rc-loopback device
