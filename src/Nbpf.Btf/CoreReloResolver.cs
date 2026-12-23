@@ -36,10 +36,9 @@ namespace Nbpf.Btf;
 /// </summary>
 public sealed class CoreReloResolver : ICoreReloResolver
 {
-    /// <summary>How deep the structural checks behind TypeExists/TypeMatches recurse
-    /// before accepting on name + kind alone — libbpf's MAX_TYPES_MATCH_DEPTH. Keeps
-    /// self-referential types (struct s { struct s *next; }) from recursing forever.</summary>
-    private const int MatchDepth = 2;
+    /// <summary>How far the type comparisons behind the type relocations go, along a chain
+    /// of types and in nested members or parameters, before the relocation fails.</summary>
+    private const int MaxTypeDepth = 32;
 
     public CoreReloResult Resolve(BtfCoreRelo relo, IBtfTypeGraph localBtf, IBtfTypeGraph targetBtf)
     {
@@ -443,8 +442,8 @@ public sealed class CoreReloResolver : ICoreReloResolver
         foreach (var candidate in Candidates(root, targetBtf))
         {
             bool matches = relo.Kind == BtfCoreReloKind.TypeMatches
-                ? TypesMatch(root, candidate, MatchDepth)
-                : TypesAreCompatible(root, candidate, MatchDepth);
+                ? TypesMatch(root, candidate, behindPtr: false, MaxTypeDepth)
+                : TypesAreCompatible(root, candidate, MaxTypeDepth);
             if (!matches)
                 continue;
 
@@ -470,104 +469,170 @@ public sealed class CoreReloResolver : ICoreReloResolver
         return new CoreReloResult(oldValue, newValue.Value, Poison: false, Validate: validate);
     }
 
-    /// <summary>libbpf's types_are_compat: shallow structural agreement. Named kinds
-    /// pass on kind alone (the candidate search already matched names); pointers,
-    /// arrays, and prototypes recurse a bounded number of levels.</summary>
-    private static bool TypesAreCompatible(IBtfType? local, IBtfType? target, int depth)
+    /// <summary>libbpf's __bpf_core_types_are_compat, the loose relation behind
+    /// TypeExists, TypeSize and TypeIdTarget: kinds agree once typedefs and modifiers are
+    /// stripped, through pointers, array elements and prototypes. The candidate search has
+    /// already matched the names; none are compared below it.</summary>
+    private static bool TypesAreCompatible(IBtfType? local, IBtfType? target, int level)
     {
-        local = SkipModsAndTypedefs(local);
-        target = SkipModsAndTypedefs(target);
-        if (local is null || target is null)
-            return local is null && target is null;
-        if (!KindsCompatible(local, target))
-            return false;
-        if (depth <= 0)
-            return true;
-
-        return local switch
+        for (int depth = MaxTypeDepth; ; depth--)
         {
-            IBtfStruct or IBtfUnion or IBtfEnum or IBtfEnum64 or
-            IBtfFwd or IBtfInt or IBtfFloat => true,
-            IBtfPtr ptr => TypesAreCompatible(ptr.Pointee, ((IBtfPtr)target).Pointee, depth - 1),
-            IBtfArray array =>
-                TypesAreCompatible(array.ElementType, ((IBtfArray)target).ElementType, depth - 1),
-            IBtfFuncProto proto => ProtosCompatible(proto, (IBtfFuncProto)target, depth - 1, TypesAreCompatible),
-            _ => false,
-        };
-    }
+            if (depth <= 0)
+                throw TooDeep();
 
-    /// <summary>libbpf's types_match, behind <see cref="BtfCoreReloKind.TypeMatches"/>:
-    /// names must agree at every level, every local member/value must exist in the
-    /// target with a matching type, ints and floats must keep their width. The target
-    /// may have extra members — that is the point of the probe.</summary>
-    private static bool TypesMatch(IBtfType? local, IBtfType? target, int depth)
-    {
-        local = SkipModsAndTypedefs(local);
-        target = SkipModsAndTypedefs(target);
-        if (local is null || target is null)
-            return local is null && target is null;
-        if (!KindsCompatible(local, target))
-            return false;
-        if (EssentialName(local.Name) != EssentialName(target.Name))
-            return false;
-        if (depth <= 0)
-            return true;
-
-        switch (local)
-        {
-            case IBtfInt localInt:
-                var targetInt = (IBtfInt)target;
-                return localInt.SizeBytes == targetInt.SizeBytes &&
-                       localInt.Offset == 0 && targetInt.Offset == 0;
-
-            case IBtfFloat localFloat:
-                return localFloat.SizeBytes == ((IBtfFloat)target).SizeBytes;
-
-            case IBtfFwd:
-                return true;
-
-            case IBtfPtr localPtr:
-                return TypesMatch(localPtr.Pointee, ((IBtfPtr)target).Pointee, depth - 1);
-
-            case IBtfArray localArray:
-                var targetArray = (IBtfArray)target;
-                return localArray.Length == targetArray.Length &&
-                       TypesMatch(localArray.ElementType, targetArray.ElementType, depth - 1);
-
-            case IBtfEnum or IBtfEnum64:
-                var localValues = EnumValuesOf(local)!;
-                var targetValues = EnumValuesOf(target)!;
-                return localValues.All(lv =>
-                    targetValues.Any(tv => EssentialName(tv.Name) == EssentialName(lv.Name)));
-
-            case IBtfStruct or IBtfUnion:
-                var targetMembers = MembersOf(target)!;
-                return MembersOf(local)!.All(lm => targetMembers.Any(tm =>
-                    tm.Name == lm.Name && TypesMatch(lm.Type, tm.Type, depth - 1)));
-
-            case IBtfFuncProto localProto:
-                return ProtosCompatible(localProto, (IBtfFuncProto)target, depth - 1, TypesMatch);
-
-            default:
+            local = SkipModsAndTypedefs(local);
+            target = SkipModsAndTypedefs(target);
+            if (local is null || target is null)
+                return local is null && target is null;
+            if (!KindsCompatible(local, target))
                 return false;
+
+            switch (local)
+            {
+                case IBtfStruct or IBtfUnion or IBtfEnum or IBtfEnum64 or IBtfFwd:
+                    return true;
+
+                // Size and signedness do not matter; only the legacy bit offset does.
+                case IBtfInt localInt:
+                    return localInt.Offset == 0 && ((IBtfInt)target).Offset == 0;
+
+                case IBtfPtr ptr:
+                    (local, target) = (ptr.Pointee, ((IBtfPtr)target).Pointee);
+                    break;
+
+                case IBtfArray array:
+                    (local, target) = (array.ElementType, ((IBtfArray)target).ElementType);
+                    break;
+
+                case IBtfFuncProto proto:
+                    var targetProto = (IBtfFuncProto)target;
+                    if (proto.Params.Count != targetProto.Params.Count)
+                        return false;
+                    for (int i = 0; i < proto.Params.Count; i++)
+                    {
+                        if (level <= 0)
+                            throw TooDeep();
+                        if (!TypesAreCompatible(proto.Params[i].Type, targetProto.Params[i].Type, level - 1))
+                            return false;
+                    }
+
+                    (local, target) = (proto.ReturnType, targetProto.ReturnType);
+                    break;
+
+                default:
+                    return false;
+            }
         }
     }
 
-    private static bool ProtosCompatible(
-        IBtfFuncProto local, IBtfFuncProto target, int depth,
-        Func<IBtfType?, IBtfType?, int, bool> check)
+    /// <summary>libbpf's __bpf_core_types_match, the strict relation behind
+    /// <see cref="BtfCoreReloKind.TypeMatches"/>. Ints agree on size and signedness (not
+    /// name, except plain char); other types on essential name too. Every local member or
+    /// enumerator must exist in the target, which may have more. Behind a pointer a
+    /// struct or union is not walked, and a forward declaration can stand for it.</summary>
+    private static bool TypesMatch(IBtfType? local, IBtfType? target, bool behindPtr, int level)
     {
-        if (local.Params.Count != target.Params.Count)
-            return false;
-        if (!check(local.ReturnType, target.ReturnType, depth))
-            return false;
-        for (int i = 0; i < local.Params.Count; i++)
+        if (level <= 0)
+            throw TooDeep();
+
+        for (int depth = MaxTypeDepth; ; depth--)
         {
-            if (!check(local.Params[i].Type, target.Params[i].Type, depth))
+            if (depth <= 0)
+                throw TooDeep();
+
+            local = SkipModsAndTypedefs(local);
+            target = SkipModsAndTypedefs(target);
+            if (local is null || target is null)
+                return local is null && target is null;
+
+            if (local is IBtfInt localInt)
+            {
+                if (target is not IBtfInt targetInt || localInt.SizeBytes != targetInt.SizeBytes)
+                    return false;
+                // The signedness of plain char depends on compiler flags.
+                if (localInt.Name == "char" || targetInt.Name == "char")
+                    return localInt.Name == targetInt.Name;
+                return localInt.IsSigned == targetInt.IsSigned;
+            }
+
+            if (!NamesMatch(local.Name, target.Name))
                 return false;
+
+            switch (local)
+            {
+                case IBtfFwd fwd:
+                    return target switch
+                    {
+                        IBtfFwd other => fwd.IsUnion == other.IsUnion,
+                        IBtfStruct => behindPtr && !fwd.IsUnion,
+                        IBtfUnion => behindPtr && fwd.IsUnion,
+                        _ => false,
+                    };
+
+                case IBtfEnum or IBtfEnum64:
+                    return IsAnyEnum(target) && EnumsMatch(local, target);
+
+                case IBtfStruct or IBtfUnion:
+                    if (behindPtr && target is IBtfFwd targetFwd)
+                        return targetFwd.IsUnion == local is IBtfUnion;
+                    if (local.Kind != target.Kind)
+                        return false;
+                    return behindPtr || CompositesMatch(MembersOf(local)!, MembersOf(target)!, level);
+
+                case IBtfPtr ptr:
+                    if (target is not IBtfPtr targetPtr)
+                        return false;
+                    behindPtr = true;
+                    (local, target) = (ptr.Pointee, targetPtr.Pointee);
+                    break;
+
+                case IBtfArray array:
+                    if (target is not IBtfArray targetArray || array.Length != targetArray.Length)
+                        return false;
+                    (local, target) = (array.ElementType, targetArray.ElementType);
+                    break;
+
+                case IBtfFuncProto proto:
+                    if (target is not IBtfFuncProto targetProto ||
+                        proto.Params.Count != targetProto.Params.Count)
+                        return false;
+                    for (int i = 0; i < proto.Params.Count; i++)
+                    {
+                        if (!TypesMatch(proto.Params[i].Type, targetProto.Params[i].Type, behindPtr, level - 1))
+                            return false;
+                    }
+
+                    (local, target) = (proto.ReturnType, targetProto.ReturnType);
+                    break;
+
+                default:
+                    return false;
+            }
         }
-        return true;
     }
+
+    private static bool EnumsMatch(IBtfType local, IBtfType target)
+    {
+        var localValues = EnumValuesOf(local)!;
+        var targetValues = EnumValuesOf(target)!;
+        return SizeOf(local) == SizeOf(target) &&
+               localValues.Count <= targetValues.Count &&
+               localValues.All(lv => targetValues.Any(tv => NamesMatch(lv.Name, tv.Name)));
+    }
+
+    /// <summary>Only a composite reached without a pointer gets here, so its members are
+    /// not behind one. Anonymous members pair with anonymous members.</summary>
+    private static bool CompositesMatch(
+        IReadOnlyList<BtfMember> local, IReadOnlyList<BtfMember> target, int level)
+        => local.Count <= target.Count &&
+           local.All(lm => target.Any(tm =>
+               NamesMatch(lm.Name, tm.Name) && TypesMatch(lm.Type, tm.Type, false, level - 1)));
+
+    private static bool NamesMatch(string local, string target)
+        => EssentialName(local) == EssentialName(target);
+
+    private static CoreReloException TooDeep()
+        => new($"CO-RE type comparison goes more than {MaxTypeDepth} levels deep.");
 
     // ---- shared helpers ----------------------------------------------------------
 
