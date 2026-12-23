@@ -211,7 +211,7 @@ Sections that matter:
 - program sections (named by `SEC()`)
 - `.maps` (BTF-defined maps)
 - `.rodata`, `.data`, `.bss`, `.rodata.str1.1`
-- `license`
+- `license` (an object without one is loaded with an empty license, as libbpf does: not GPL-compatible)
 - `.BTF`, `.BTF.ext`
 - `.rel*` relocation sections
 

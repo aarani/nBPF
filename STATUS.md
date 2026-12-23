@@ -158,7 +158,9 @@ Phase 1 is complete:
   global-data, and subprogram-call relocations, and loads every program. The
   relocation engine itself is pure and tested instruction-by-instruction on any
   host; the end-to-end load — real clang output accepted by the verifier, the
-  phase 1 exit criterion — runs in the container tests.
+  phase 1 exit criterion — runs in the container tests. An object with no `license` section is loaded with an
+  empty license, as libbpf does, so the kernel refuses it GPL-only helpers; compiled C# objects always carry one
+  (`[BpfObject(License = …)]`, `"GPL"` unless set).
 
 - **The object's BTF in the kernel.** `BpfObject.Load` loads it (`BPF_BTF_LOAD`),
   once per object, and the object keeps the fd (`BpfObject.BtfHandle`).
