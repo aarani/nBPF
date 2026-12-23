@@ -14,7 +14,7 @@ public sealed partial class BpfProgram
     /// as a <c>SEC("kprobe.multi")</c> object load does: for a kprobe_multi link where the kernel has them (Linux 5.18, CONFIG_FPROBE), and as a
     /// plain kprobe program, attached to each function by itself, where not.
     /// </summary>
-    /// <param name="license">The license the kernel is told the program has, which decides whether it may call GPL-only helpers. Leaving it out declares the program GPL.</param>
+    /// <remarks>The license is what the kernel is told the program has, and decides whether it may call GPL-only helpers: leaving <c>license</c> out declares the program GPL.</remarks>
     public static BpfProgram LoadKprobeMulti(ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
         => LoadProbe(BpfAttachFeature.KprobeMulti, BpfAttachType.TraceKprobeMulti, insns, license, name);
 
@@ -24,7 +24,7 @@ public sealed partial class BpfProgram
     /// <see cref="AttachUsdt(string, string, string, int?, ulong, MultiProbeMechanism)"/>, as a <c>SEC("uprobe.multi")</c> object load does: for a
     /// uprobe_multi link where the kernel has them (Linux 6.6), and as a plain kprobe program, attached to each place by itself, where not.
     /// </summary>
-    /// <param name="license">The license the kernel is told the program has, which decides whether it may call GPL-only helpers. Leaving it out declares the program GPL.</param>
+    /// <remarks>The license is what the kernel is told the program has, and decides whether it may call GPL-only helpers: leaving <c>license</c> out declares the program GPL.</remarks>
     public static BpfProgram LoadUprobeMulti(ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
         => LoadProbe(BpfAttachFeature.UprobeMulti, BpfAttachType.TraceUprobeMulti, insns, license, name);
 
@@ -33,12 +33,12 @@ public sealed partial class BpfProgram
     /// <see cref="AttachKprobeMulti(string, MultiProbeMechanism)"/>, it runs on entry to each function and again on its return, and returning 1 on entry skips
     /// the second run.
     /// </summary>
-    /// <param name="license">The license the kernel is told the program has, which decides whether it may call GPL-only helpers. Leaving it out declares the program GPL.</param>
+    /// <remarks>The license is what the kernel is told the program has, and decides whether it may call GPL-only helpers: leaving <c>license</c> out declares the program GPL.</remarks>
     public static BpfProgram LoadKprobeSession(ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
         => LoadSession(BpfAttachFeature.KprobeSession, BpfAttachType.TraceKprobeSession, "6.12", insns, license, name);
 
     /// <summary>The same on user-space code (Linux 6.13): attached with <see cref="AttachUprobeMulti(string, string, int?, MultiProbeMechanism)"/>.</summary>
-    /// <param name="license">The license the kernel is told the program has, which decides whether it may call GPL-only helpers. Leaving it out declares the program GPL.</param>
+    /// <remarks>The license is what the kernel is told the program has, and decides whether it may call GPL-only helpers: leaving <c>license</c> out declares the program GPL.</remarks>
     public static BpfProgram LoadUprobeSession(ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
         => LoadSession(BpfAttachFeature.UprobeSession, BpfAttachType.TraceUprobeSession, "6.13", insns, license, name);
 
