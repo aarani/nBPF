@@ -16,7 +16,14 @@ on:
       - 'playground/**'
       - 'examples/Mistakes/**'
       - 'eng/build-playground*'
+      - 'eng/playground-index.cs'
       - 'eng/build-vscode-web.sh'
+      - 'eng/build-kernel-types.sh'
+      - 'eng/gen-vmlinux.cs'
+      - 'eng/gen-tracepoints.cs'
+      - 'eng/vmlinux/**'
+      - 'eng/tracefs/**'
+      - 'Directory.Build.props'
       - '.github/actions/playground/**'
       - '.config/dotnet-tools.json'
       - '.github/workflows/pages.yml'
@@ -31,7 +38,14 @@ on:
       - 'playground/**'
       - 'examples/Mistakes/**'
       - 'eng/build-playground*'
+      - 'eng/playground-index.cs'
       - 'eng/build-vscode-web.sh'
+      - 'eng/build-kernel-types.sh'
+      - 'eng/gen-vmlinux.cs'
+      - 'eng/gen-tracepoints.cs'
+      - 'eng/vmlinux/**'
+      - 'eng/tracefs/**'
+      - 'Directory.Build.props'
       - '.github/actions/playground/**'
       - '.config/dotnet-tools.json'
       - '.github/workflows/pages.yml'
@@ -56,19 +70,12 @@ jobs:
           dotnet-version: 10.0.x
       # The runner has a newer SDK as well, and ahead-of-time compilation needs the workload of the SDK that builds.
       - name: Build with the .NET 10 SDK
-        run: echo '{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }' > global.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: website/package-lock.json
+        run: |
+          echo '{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }' > global.json
       # The API pages (DefaultDocumentation, from the XML documentation of Nbpf.Core, .Kernel, .Btf and .Elf) and the project pages (the repository's Markdown files);
       # it also checks the code samples of the learning pages against examples/Tutorial.
       - name: Generate the API reference and the project pages
         run: eng/gen-site-docs.sh
-      - name: Install the site's dependencies
-        working-directory: website
-        run: npm ci
       # The playground (website/src/pages/playground.js frames it), on main only: pull requests test it in the Playground workflow. What did not change since
       # the last run comes from the cache, so a change to the site's text builds nothing of it.
       - name: Build the playground
@@ -79,6 +86,15 @@ jobs:
       - name: Add the playground to the site
         if: github.ref == 'refs/heads/main'
         run: cp -r artifacts/playground/site website/static/playground-app
+      # After the playground, which sets up the Node of VS Code's build when it has to build VS Code: the site is always built with this one.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install the site's dependencies
+        working-directory: website
+        run: npm ci
       # Broken links fail the build (onBrokenLinks in docusaurus.config.js).
       - name: Build the site
         working-directory: website

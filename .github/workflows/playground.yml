@@ -12,9 +12,13 @@ on:
       - 'eng/build-playground*'
       - 'eng/build-vscode-web.sh'
       - 'eng/build-kernel-types.sh'
+      - 'eng/gen-vmlinux.cs'
+      - 'eng/gen-tracepoints.cs'
       - 'eng/playground-*'
       - 'eng/serve-static.cs'
       - 'eng/vmlinux/**'
+      - 'eng/tracefs/**'
+      - 'Directory.Build.props'
       - '.github/actions/playground/**'
       - '.github/workflows/playground.yml'
   pull_request:
@@ -25,12 +29,17 @@ on:
       - 'eng/build-playground*'
       - 'eng/build-vscode-web.sh'
       - 'eng/build-kernel-types.sh'
+      - 'eng/gen-vmlinux.cs'
+      - 'eng/gen-tracepoints.cs'
       - 'eng/playground-*'
       - 'eng/serve-static.cs'
       - 'eng/vmlinux/**'
+      - 'eng/tracefs/**'
+      - 'Directory.Build.props'
       - '.github/actions/playground/**'
       - '.github/workflows/playground.yml'
-  # GitHub drops a cache nothing has read for a week: this keeps VS Code's build from having to be made again.
+  # GitHub drops a cache nothing has read for a week: this keeps VS Code's build, and the extension the Website workflow compiled ahead of time, from
+  # having to be made again.
   schedule:
     - cron: '23 4 */5 * *'
   workflow_dispatch:
@@ -66,6 +75,7 @@ jobs:
           dotnet run eng/playground-browser-test.cs -- install
           dotnet run eng/serve-static.cs -- "$PWD/artifacts/playground/site" 3000 > server.log 2>&1 &
           for i in $(seq 120); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 2; done
+          curl -sf -o /dev/null http://localhost:3000/ || { cat server.log; exit 1; }
           dotnet run eng/playground-browser-test.cs -- 'http://localhost:3000/?sample={0}' artifacts/playground/screenshots
       - uses: actions/upload-artifact@v4
         if: always()

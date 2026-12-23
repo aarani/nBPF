@@ -232,7 +232,7 @@ examples/             programs built from the nuget.org packages alone, outside 
 eng/                  scripts: Linux test runner, kernel builds, generators, packaging, the interop checks
 playground/           the browser playground: C# in VS Code for the Web, with no server (playground/README.md)
 website/              the documentation site, https://nbpf.io (Docusaurus): pages for learning eBPF and nBPF (concepts, a tutorial), the API reference,
-                      a blog, and which kernels have what
+                      a blog, which kernels have what, and the page that frames the playground
 ```
 
 ## Example

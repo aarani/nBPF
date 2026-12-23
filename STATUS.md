@@ -86,8 +86,9 @@ examples/              Programs that use the published nuget.org packages, as an
                       examples/Mistakes: one C# file for each mistake the compiler catches (an unbounded loop, a lookup used before its null check, ...),
                       with the errors marked on their lines; they have no project and are not meant to build: the browser playground opens them, and
                       its tests check that each raises exactly the errors it is marked with
-playground/             The browser playground (playground/README.md): the language service, its WebAssembly wrapper and the VS Code
-                        extension (not in nBPF.sln; tested by the Playground workflow)
+playground/             The browser playground (playground/README.md): the language service, its WebAssembly wrapper, the VS Code
+                        extension, and the page that boots VS Code for the Web, built from source, with it (not in nBPF.sln; tested by
+                        the Playground workflow, published on nbpf.io/playground by the Website workflow)
 website/               The documentation site (https://nbpf.io): a Docusaurus (React) site with a landing page, the learning pages (website/docs/learn, written
                       by hand: eBPF's concepts, a tutorial and how-to pages), the project pages (these Markdown files), a blog, an availability matrix of
                       helpers, program types and map types by kernel, and the API reference. The project and API pages are generated, not checked in
@@ -1271,7 +1272,9 @@ cd website && npm ci && npm run build     # or `npm start` for a live preview
 
 The kernel structures of `Nbpf.Kernel.Types` are condensed into one table (there are about 12,000 of them), as are the value types of `Nbpf.Kernel.Structs`, and every page of that section carries a GPL-2.0-only notice,
 because they are derived from the Linux kernel's BTF (`src/Nbpf.Kernel.Types/NOTICE.md`). The **Website** workflow (`.github/workflows/pages.yml`) builds the site on a pull request,
-so a broken link fails it, and publishes it to GitHub Pages on a push to `main`; `website/static/CNAME` names the domain, `nbpf.io`. The repository's Pages settings need
+so a broken link fails it, and publishes it to GitHub Pages on a push to `main`; `website/static/CNAME` names the domain, `nbpf.io`. On `main` it also builds the
+playground (`playground/README.md`, with the extension compiled ahead of time) into the site, where the [playground page](website/src/pages/playground.js) frames it and
+the tutorial's chapters link to their samples; a pull request's site has the page without the playground behind it. The repository's Pages settings need
 the source set to GitHub Actions and the custom domain, and the DNS needs to point at GitHub.
 
 ## Testing
