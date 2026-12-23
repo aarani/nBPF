@@ -107,8 +107,9 @@ public sealed class UprobeMultiAttachment : BpfAttachment
         if (cookies is not null && cookies.Count != functions.Length)
             throw new ArgumentException($"There are {cookies.Count} cookies for {functions.Length} functions: give one for each.", nameof(cookies));
 
-        var session = program.SessionAttach == BpfAttachType.TraceUprobeSession;
-        if (program.SessionAttach == BpfAttachType.TraceKprobeSession)
+        var loadedFor = program.FindSessionAttach();
+        var session = loadedFor == BpfAttachType.TraceUprobeSession;
+        if (loadedFor == BpfAttachType.TraceKprobeSession)
             throw new ArgumentException("A kprobe session program attaches to kernel functions: use AttachKprobeMulti.", nameof(program));
         if (session && (returnProbe || mechanism == MultiProbeMechanism.PerProbe))
             throw new ArgumentException(
@@ -136,7 +137,7 @@ public sealed class UprobeMultiAttachment : BpfAttachment
 
             // For a program from a pin, EINVAL is also "not loaded for this link": a probe each then does.
             int errno = -result;
-            if (!(errno == 22 && program.LoadedForMulti is null && mechanism == MultiProbeMechanism.Auto))
+            if (!(errno == 22 && program.LoadedForMulti is null && !session && mechanism == MultiProbeMechanism.Auto))
                 throw LinkError(errno, path, processId, session);
         }
         else if (program.LoadedForMulti == true)

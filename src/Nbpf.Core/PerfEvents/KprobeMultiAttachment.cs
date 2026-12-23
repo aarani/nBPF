@@ -83,8 +83,9 @@ public sealed class KprobeMultiAttachment : BpfAttachment
             throw new ArgumentException($"There are {cookies.Count} cookies for {functions.Count} functions: give one for each.", nameof(cookies));
         var names = functions.ToArray();
 
-        var session = program.SessionAttach == BpfAttachType.TraceKprobeSession;
-        if (program.SessionAttach == BpfAttachType.TraceUprobeSession)
+        var loadedFor = program.FindSessionAttach();
+        var session = loadedFor == BpfAttachType.TraceKprobeSession;
+        if (loadedFor == BpfAttachType.TraceUprobeSession)
             throw new ArgumentException("A uprobe session program attaches to user-space code: use AttachUprobeMulti.", nameof(program));
         if (session && (returnProbe || mechanism == MultiProbeMechanism.PerProbe))
             throw new ArgumentException(
@@ -113,7 +114,7 @@ public sealed class KprobeMultiAttachment : BpfAttachment
 
             // For a program from a pin, EINVAL is also "not loaded for this link": a probe each then does.
             int errno = -result;
-            if (!(errno == EINVAL && program.LoadedForMulti is null && mechanism == MultiProbeMechanism.Auto))
+            if (!(errno == EINVAL && program.LoadedForMulti is null && !session && mechanism == MultiProbeMechanism.Auto))
                 throw LinkError(errno, names.Length, session, byAddress: addresses is not null && program.LoadedForMulti == true);
         }
         else if (program.LoadedForMulti == true)

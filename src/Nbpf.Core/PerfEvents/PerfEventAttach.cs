@@ -41,9 +41,9 @@ internal static class PerfEventAttach
         BpfProgram program, PerfEventHandle perfEvent, PerfEventAttachMechanism mechanism, string target, ulong? cookie = null)
     {
         // The kernel refuses such a program a perf link, and the ioctl would run it with the wrong kind of context for its helpers.
-        if (program.LoadedForMulti == true)
+        if (program.LoadedForMulti == true || program.SessionAttach is not null)
             throw new InvalidOperationException(
-                "This program was loaded for a multi-probe link (from a .multi or usdt section); attach it with AttachKprobeMulti, " +
+                "This program was loaded for a multi-probe link (from a .multi, .session or usdt section); attach it with AttachKprobeMulti, " +
                 "AttachUprobeMulti or AttachUsdt.");
         if (cookie is not null && mechanism == PerfEventAttachMechanism.Ioctl)
             throw new ArgumentException("A cookie needs a bpf_link: PERF_EVENT_IOC_SET_BPF carries none.", nameof(mechanism));

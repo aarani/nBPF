@@ -26,6 +26,7 @@
     <Compile Include="../Nbpf.Core.Tests/UsdtTarget.cs" Link="UsdtTarget.cs" />
     <Compile Include="../Nbpf.Core.Tests/ProbeThread.cs" Link="ProbeThread.cs" />
     <Compile Include="../Nbpf.Core.Tests/DetachSettle.cs" Link="DetachSettle.cs" />
+    <Compile Include="../Nbpf.Core.Tests/PinDirectory.cs" Link="PinDirectory.cs" />
     <!-- What each recorded kernel lets each program type call (eng/gen-helper-probes.sh). -->
     <None Include="../../eng/helper-probes/*.txt" LinkBase="HelperProbes" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
