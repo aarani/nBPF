@@ -186,7 +186,7 @@ public static partial class ObjectWriter
         // A kernel function is an undefined symbol; the loader finds it in the running kernel by name.
         var kfuncs = new SortedDictionary<string, ElfSym>(StringComparer.Ordinal);
         ElfSym Kfunc(string name) =>
-            kfuncs.TryGetValue(name, out var symbol) ? symbol : kfuncs[name] = elf.AddSymbol(new ElfSym(name, ElfSymbolKind.NoType, global: true, 0, 0, 0));
+            kfuncs.TryGetValue(name, out var symbol) ? symbol : kfuncs[name] = elf.AddSymbol(new ElfSym(ExternName(name), ElfSymbolKind.NoType, global: true, 0, 0, 0));
 
         // So is a kernel variable ([Ksym]).
         var ksyms = new SortedDictionary<string, (KernelVariable Variable, ElfSym Symbol)>(StringComparer.Ordinal);
@@ -389,6 +389,12 @@ public static partial class ObjectWriter
     };
 
     /// <summary>
+    /// What the object calls a kfunc: its name, but for one whose own name has a "___" suffix, which libbpf takes for the program's flavour of an
+    /// extern and drops. One more suffix for it to drop leaves the kfunc's name (scx's <c>compat.bpf.h</c> does the same).
+    /// </summary>
+    private static string ExternName(string kfunc) => kfunc.Contains("___", StringComparison.Ordinal) ? kfunc + "___compat" : kfunc;
+
+    /// <summary>
     /// The kernel functions the object calls, each an extern function with the pinned kernel's prototype, and the kernel variables it uses, each an extern
     /// variable of the declared type: all listed in <c>.ksyms</c> as libbpf expects.
     /// </summary>
@@ -421,7 +427,7 @@ public static partial class ObjectWriter
         {
             var proto = KernelPrototypes.Find(name)[0].Proto;
             var parameters = proto.Params.Select(a => (a.Name, Convert(a.Type))).ToList();
-            return new BtfSectionVar(btf.ExternFunc(name, btf.FuncProto(Convert(proto.ReturnType), parameters)), 0, 0);
+            return new BtfSectionVar(btf.ExternFunc(ExternName(name), btf.FuncProto(Convert(proto.ReturnType), parameters)), 0, 0);
         }).ToList();
         functions.AddRange(variables.Select(v => new BtfSectionVar(
             btf.ExternVar(v.Name, declared.Extern(v.Type)), 0, TypeLayouts.Of(v.Type, out _)?.Size ?? 0)));

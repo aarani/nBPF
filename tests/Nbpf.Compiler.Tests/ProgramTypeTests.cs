@@ -33,6 +33,23 @@ public class ProgramTypeTests
         Assert.Contains("nbpf: no queue", Encoding.UTF8.GetString(data.Data));
     }
 
+    [Fact]
+    public void A_kfunc_whose_name_has_a_suffix_is_declared_with_one_more_for_libbpf_to_drop()
+    {
+        var (diagnostics, bytes) = Compile("SchedulerSuffixedKfuncs", IlCorpus.FixturesPath);
+
+        Assert.Empty(diagnostics);
+        var elf = Nbpf.Elf.ElfReader.Read(bytes!);
+        var symbols = elf.Symbols.Select(s => s.Name).ToHashSet();
+        var btf = Nbpf.Btf.BtfReader.Read(elf.FindSection(".BTF")!.Data);
+        var externs = ((Nbpf.Btf.IBtfDatasec)btf.Find(".ksyms", Nbpf.Btf.BtfKind.Datasec)!).Functions.Select(f => f.Name).ToHashSet();
+        foreach (var name in new[] { "scx_bpf_dsq_insert___v2___compat", "scx_bpf_reenqueue_local___v2___compat", "scx_bpf_create_dsq" })
+        {
+            Assert.Contains(name, symbols);
+            Assert.Contains(name, externs);
+        }
+    }
+
     [Theory]
 
     [InlineData("CgroupPrograms", "cgroup_skb/egress,cgroup/sock_create,cgroup/connect4,cgroup/dev,cgroup/sysctl,cgroup/setsockopt")]

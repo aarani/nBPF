@@ -79,13 +79,29 @@ internal sealed class Externs
         return externs;
     }
 
-    // A kfunc whose last argument the verifier fills in itself was named "..._impl" before 7.0 hid that argument (bpf_wq_set_callback): the call is the same.
-    private static Extern KernelFunction(string name, IBtfTypeGraph kernel, bool weak) =>
-        (kernel.Find(name, BtfKind.Func) ?? kernel.Find(name + "_impl", BtfKind.Func)) is { } found
+    /// <summary>
+    /// The function of the kernel's BTF that an extern of this name is: as libbpf, the name without its "___flavour" suffix, and nothing else, so
+    /// an object means the same to both (<c>scx_bpf_dsq_insert___v2___compat</c> is <c>scx_bpf_dsq_insert___v2</c>).
+    /// </summary>
+    internal static Extern KernelFunction(string name, IBtfTypeGraph kernel, bool weak)
+    {
+        var essential = EssentialName(name);
+        // A kfunc whose last argument the verifier fills in itself was named "..._impl" before 7.0 hid that argument (bpf_wq_set_callback): the call is the same.
+        return (kernel.Find(essential, BtfKind.Func) ?? kernel.Find(essential + "_impl", BtfKind.Func)) is { } found
             ? new Extern(ExternKind.Function, BtfId: found.Id)
             : weak
                 ? new Extern(ExternKind.Function, Missing: true)
-                : throw new InvalidOperationException($"the running kernel has no kfunc '{name}' (its BTF has no function of that name): it needs a newer kernel, or one built with the feature.");
+                : throw new InvalidOperationException($"the running kernel has no kfunc '{essential}' (its BTF has no function of that name): it needs a newer kernel, or one built with the feature.");
+    }
+
+    /// <summary>libbpf's <c>bpf_core_essential_name_len</c>: a name up to its last "___" that has something other than an underscore on each side.</summary>
+    private static string EssentialName(string name)
+    {
+        for (var i = name.Length - 5; i >= 0; i--)
+            if (name[i] != '_' && name.AsSpan(i + 1, 3) is "___" && name[i + 4] != '_')
+                return name[..(i + 1)];
+        return name;
+    }
 
     private void ResolveAddresses(List<string> names, HashSet<string> weak)
     {

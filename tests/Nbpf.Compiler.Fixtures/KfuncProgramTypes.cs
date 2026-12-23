@@ -159,6 +159,46 @@ public static partial class SchedulerKfuncs
     }
 }
 
+/// <summary>
+/// The two sched_ext kfuncs whose own names have a "___v2" suffix (Linux 6.19), which the object declares with one more for libbpf to drop. A
+/// scheduler like <see cref="SchedulerKfuncs"/>; slot 0 of <c>calls</c> counts the tasks it queued.
+/// </summary>
+[BpfObject(License = "GPL")]
+public static partial class SchedulerSuffixedKfuncs
+{
+    [MaxEntries(1)] static ArrayMap<uint, ulong> calls;
+
+    [StructOps("sched_ext_ops")]
+    public static class Suffixed
+    {
+        public const string Name = "nbpf_suffixed";
+        public const ulong Flags = 1UL << 3;
+
+        [StructOpsMember]
+        public static void Enqueue(KPtr<Vmlinux.TaskStruct> p, ulong enqFlags)
+        {
+            if (Kfuncs.ScxBpfDsqInsertV2(p, 42, 20_000_000, enqFlags))
+            {
+                var count = calls.Lookup(0);
+                if (!count.IsNull)
+                    Atomic.Add(ref count.Value, 1);
+            }
+        }
+
+        [StructOpsMember]
+        public static void Dispatch(int cpu, KPtr<Vmlinux.TaskStruct> prev)
+        {
+            Kfuncs.ScxBpfDsqMoveToLocal(42);
+            // Never at run time: the verifier, which cannot tell, checks the call.
+            if (cpu < 0)
+                Kfuncs.ScxBpfReenqueueLocalV2();
+        }
+
+        [StructOpsMember(Sleepable = true)]
+        public static int Init() => Kfuncs.ScxBpfCreateDsq(42, -1);
+    }
+}
+
 /// <summary>The first bytes of a HID report.</summary>
 public struct HidReport
 {

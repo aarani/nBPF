@@ -23,7 +23,7 @@ public class KernelObjectBtfTests
     private static readonly Dictionary<string, string> KfuncNeeded = new()
     {
         ["KprobeSessions"] = "bpf_session_cookie", ["UprobeSessions"] = "bpf_session_cookie", ["SchedulerKfuncs"] = "scx_bpf_dsq_insert",
-        ["HidKfuncs"] = "hid_bpf_get_data", ["DroppingQueue"] = "bpf_qdisc_skb_drop",
+        ["HidKfuncs"] = "hid_bpf_get_data", ["DroppingQueue"] = "bpf_qdisc_skb_drop", ["SchedulerSuffixedKfuncs"] = "scx_bpf_reenqueue_local___v2",
     };
 
     public static TheoryData<string> Fixtures()

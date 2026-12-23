@@ -127,13 +127,19 @@ public class KernelKfuncProgramTests
     }
 
     [KernelFact(ProgType = BpfProgType.StructOps, SchedExt = true, NeedsKfunc = "scx_bpf_dsq_insert")]
-    public void A_scheduler_queues_its_tasks_with_the_kfuncs_of_sched_ext()
+    public void A_scheduler_queues_its_tasks_with_the_kfuncs_of_sched_ext() => RunScheduler("SchedulerKfuncs", "Queueing");
+
+    [KernelFact(ProgType = BpfProgType.StructOps, SchedExt = true, NeedsKfunc = "scx_bpf_reenqueue_local___v2")]
+    public void A_scheduler_calls_the_kfuncs_of_sched_ext_that_have_a_suffix() => RunScheduler("SchedulerSuffixedKfuncs", "Suffixed");
+
+    /// <summary>Registers the scheduler of an object and has it run a thread of the SCHED_EXT class, which it counts in <c>calls</c>.</summary>
+    private static void RunScheduler(string fixture, string scheduler)
     {
-        using var obj = Load("SchedulerKfuncs");
+        using var obj = Load(fixture);
         var calls = obj.Maps["calls"].AsTyped<uint, ulong>();
         const int SchedNormal = 0, SchedExt = 7;
 
-        using (obj.StructOps["Queueing"].Attach())
+        using (obj.StructOps[scheduler].Attach())
         {
             Exception? failed = null;
             var thread = new Thread(() =>
