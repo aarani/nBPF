@@ -67,6 +67,8 @@ internal static class ProgSections
         ("lwt_seg6local", BpfProgType.LwtSeg6Local),
         ("lirc_mode2", BpfProgType.LircMode2),
         ("netfilter", BpfProgType.Netfilter),
+        // A cgroup_skb program that names no direction: the hook is given where it is attached.
+        ("cgroup/skb", BpfProgType.CgroupSkb),
         // cgroup_skb/ingress, cgroup/connect4 and the rest (sockops among them): one per hook.
         .. CgroupAttachment.Sections.Select(c => (c.Section, CgroupAttachment.ProgramTypeFor(c.AttachType))),
     ];

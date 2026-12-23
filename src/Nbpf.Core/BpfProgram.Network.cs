@@ -15,14 +15,25 @@ public sealed partial class BpfProgram
 
     /// <summary>
     /// Attaches a socket filter, which then decides what <paramref name="socket"/> receives, or a reuseport program, which chooses among the sockets of the
-    /// <c>SO_REUSEPORT</c> group <paramref name="socket"/> is in (4.19). Dispose the result to detach (a reuseport program, 5.3).
+    /// <c>SO_REUSEPORT</c> group <paramref name="socket"/> is in (4.19). Dispose the result to detach (a reuseport program, 5.3). It replaces what the socket
+    /// or the group had, and disposing removes whatever is there by then: see <see cref="SocketAttachment"/>.
     /// </summary>
     public SocketAttachment AttachSocket(Socket socket) =>
-        SocketAttachment.Attach(Expect(nameof(AttachSocket), BpfProgType.SocketFilter, BpfProgType.SkReuseport), socket);
+        SocketAttachment.Attach(Expect(nameof(AttachSocket), BpfProgType.SocketFilter, BpfProgType.SkReuseport), socket, reuseport: Type == BpfProgType.SkReuseport);
+
+    /// <summary>
+    /// Attaches a program that chooses among the sockets of the <c>SO_REUSEPORT</c> group <paramref name="socket"/> is in: a reuseport program, or a socket
+    /// filter, whose return value is the index of the socket in the group, in the order they were bound (an index past the end leaves the choice to the
+    /// kernel). Like <see cref="AttachSocket"/> it replaces the group's program, and disposing the result removes whatever is there by then (5.3).
+    /// </summary>
+    public SocketAttachment AttachReuseport(Socket socket) =>
+        SocketAttachment.Attach(Expect(nameof(AttachReuseport), BpfProgType.SocketFilter, BpfProgType.SkReuseport), socket, reuseport: true);
 
     /// <summary>
     /// Attaches a sk_msg or sk_skb program to a sockmap or sockhash (<paramref name="map"/>): it then handles what the map's sockets send or receive. The
-    /// program's section says which part it is (<c>sk_skb/stream_parser</c>, <c>sk_skb/stream_verdict</c> or <c>sk_skb/verdict</c>). A bpf_link from Linux 6.10.
+    /// program's section says which part it is (<c>sk_skb/stream_parser</c>, <c>sk_skb/stream_verdict</c> or <c>sk_skb/verdict</c>); for one in a bare
+    /// <c>sk_skb</c> section, use the overload that takes it. A bpf_link from Linux 6.10. <c>BPF_PROG_ATTACH</c>, what there is before, replaces the program
+    /// the map has in that part without saying so: see <see cref="TargetAttachment"/>.
     /// </summary>
     public TargetAttachment AttachSockMap(BpfMapHandle map, TargetAttachMechanism mechanism = TargetAttachMechanism.Auto)
     {
@@ -36,9 +47,24 @@ public sealed partial class BpfProgram
                 "sk_skb/stream_verdict" => BpfAttachType.SkSkbStreamVerdict,
                 "sk_skb/verdict" => BpfAttachType.SkSkbVerdict,
                 _ => throw new InvalidOperationException(
-                    $"The section of this sk_skb program, '{SectionName}', does not say which part of the sockmap it is: sk_skb/stream_parser, sk_skb/stream_verdict or sk_skb/verdict."),
+                    $"The section of this sk_skb program, '{SectionName}', does not say which part of the sockmap it is: pass the SockMapAttachType to AttachSockMap."),
             };
 
+        return AttachToSockMap(map, attachType, mechanism);
+    }
+
+    /// <summary>Attaches a sk_skb program to a sockmap or sockhash as the part <paramref name="attachType"/> says, whatever its section names.</summary>
+    public TargetAttachment AttachSockMap(BpfMapHandle map, SockMapAttachType attachType, TargetAttachMechanism mechanism = TargetAttachMechanism.Auto)
+    {
+        Expect(nameof(AttachSockMap), BpfProgType.SkSkb);
+        ArgumentNullException.ThrowIfNull(map);
+        if (!Enum.IsDefined(attachType))
+            throw new ArgumentOutOfRangeException(nameof(attachType), attachType, "Not a part of a sockmap an sk_skb program can be.");
+        return AttachToSockMap(map, (BpfAttachType)attachType, mechanism);
+    }
+
+    private TargetAttachment AttachToSockMap(BpfMapHandle map, BpfAttachType attachType, TargetAttachMechanism mechanism)
+    {
         bool added = false;
         map.DangerousAddRef(ref added);
         return TargetAttachment.Attach(this, map.Fd, new HeldHandle(map), "the sockmap", attachType, mechanism, "6.10", progAttach: true);
@@ -46,7 +72,7 @@ public sealed partial class BpfProgram
 
     /// <summary>
     /// Attaches a flow dissector to a network namespace, which then dissects its packets (4.20; a bpf_link from 5.8). Without
-    /// <paramref name="networkNamespacePath"/> it is this process's namespace.
+    /// <paramref name="networkNamespacePath"/> it is this process's namespace. A namespace has one: see <see cref="TargetAttachment"/> for what replaces it.
     /// </summary>
     public TargetAttachment AttachFlowDissector(string? networkNamespacePath = null, TargetAttachMechanism mechanism = TargetAttachMechanism.Auto)
     {
@@ -55,7 +81,8 @@ public sealed partial class BpfProgram
             throw new ArgumentException("BPF_PROG_ATTACH attaches a flow dissector to this process's network namespace only.", nameof(mechanism));
         return AttachNetworkNamespace(
             networkNamespacePath, BpfAttachType.FlowDissector,
-            networkNamespacePath is null ? mechanism : TargetAttachMechanism.Link, "5.8", progAttach: networkNamespacePath is null);
+            networkNamespacePath is not null && mechanism == TargetAttachMechanism.Auto ? TargetAttachMechanism.Link : mechanism,
+            "5.8", progAttach: networkNamespacePath is null);
     }
 
     /// <summary>Attaches a sk_lookup program to a network namespace (a bpf_link, Linux 5.9): this process's unless <paramref name="networkNamespacePath"/> names another.</summary>
@@ -91,12 +118,21 @@ public sealed partial class BpfProgram
     /// <summary>
     /// Adds a route to <paramref name="destination"/> through <paramref name="interfaceName"/> that runs this lightweight tunnel program: <c>lwt_in</c>,
     /// <c>lwt_out</c>, <c>lwt_xmit</c> (which may reserve <paramref name="headroom"/> bytes for headers it pushes) or <c>lwt_seg6local</c>, an SRv6 End.BPF
-    /// action on the IPv6 address of the destination. Disposing the result removes the route.
+    /// action on the IPv6 address of the destination. A route runs up to one program of each of <c>lwt_in</c>, <c>lwt_out</c> and <c>lwt_xmit</c>: the others
+    /// are given in <paramref name="alongside"/>. Disposing the result removes the route.
     /// </summary>
-    public LwtAttachment AttachLwtRoute(IPNetwork destination, string interfaceName, IPAddress? gateway = null, uint table = 0, int headroom = 0) =>
-        LwtAttachment.Attach(
-            Expect(nameof(AttachLwtRoute), BpfProgType.LwtIn, BpfProgType.LwtOut, BpfProgType.LwtXmit, BpfProgType.LwtSeg6Local),
-            destination, interfaceName, gateway, table, headroom);
+    public LwtAttachment AttachLwtRoute(
+        IPNetwork destination, string interfaceName, IPAddress? gateway = null, uint table = 0, int headroom = 0, IReadOnlyList<BpfProgram>? alongside = null)
+    {
+        BpfProgram[] programs = [this, .. alongside ?? []];
+        foreach (var program in programs)
+        {
+            ArgumentNullException.ThrowIfNull(program, nameof(alongside));
+            program.Expect(nameof(AttachLwtRoute), BpfProgType.LwtIn, BpfProgType.LwtOut, BpfProgType.LwtXmit, BpfProgType.LwtSeg6Local);
+        }
+
+        return LwtAttachment.Attach(programs, destination, interfaceName, gateway, table, headroom);
+    }
 
     /// <summary>A reference on a handle, given back when disposed.</summary>
     private sealed class HeldHandle(System.Runtime.InteropServices.SafeHandle handle) : IDisposable

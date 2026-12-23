@@ -15,6 +15,9 @@ public sealed class SocketFilterProgram
 
     public SocketAttachment Attach(Socket socket) => Program.AttachSocket(socket);
 
+    /// <summary>Attaches it as the program that chooses among the sockets of <paramref name="socket"/>'s <c>SO_REUSEPORT</c> group: see <see cref="BpfProgram.AttachReuseport"/>.</summary>
+    public SocketAttachment AttachReuseport(Socket socket) => Program.AttachReuseport(socket);
+
     public static implicit operator BpfProgram(SocketFilterProgram program) => program.Program;
 }
 
@@ -38,6 +41,10 @@ public sealed class SockMapProgram
     public SockMapProgram(BpfProgram program) => Program = TypedProgram.Expect(program, "a sk_msg or sk_skb", BpfProgType.SkMsg, BpfProgType.SkSkb);
 
     public TargetAttachment Attach(BpfMapHandle map, TargetAttachMechanism mechanism = TargetAttachMechanism.Auto) => Program.AttachSockMap(map, mechanism);
+
+    /// <summary>Attaches an sk_skb program as the part <paramref name="attachType"/> says: what a program in a bare <c>sk_skb</c> section needs.</summary>
+    public TargetAttachment Attach(BpfMapHandle map, SockMapAttachType attachType, TargetAttachMechanism mechanism = TargetAttachMechanism.Auto) =>
+        Program.AttachSockMap(map, attachType, mechanism);
 
     public static implicit operator BpfProgram(SockMapProgram program) => program.Program;
 }
@@ -88,8 +95,10 @@ public sealed class LwtProgram
     public LwtProgram(BpfProgram program) =>
         Program = TypedProgram.Expect(program, "a lightweight tunnel", BpfProgType.LwtIn, BpfProgType.LwtOut, BpfProgType.LwtXmit, BpfProgType.LwtSeg6Local);
 
-    public LwtAttachment Attach(IPNetwork destination, string interfaceName, IPAddress? gateway = null, uint table = 0, int headroom = 0) =>
-        Program.AttachLwtRoute(destination, interfaceName, gateway, table, headroom);
+    /// <summary>Adds the route: see <see cref="BpfProgram.AttachLwtRoute"/>.</summary>
+    public LwtAttachment Attach(
+        IPNetwork destination, string interfaceName, IPAddress? gateway = null, uint table = 0, int headroom = 0, IReadOnlyList<BpfProgram>? alongside = null) =>
+        Program.AttachLwtRoute(destination, interfaceName, gateway, table, headroom, alongside);
 
     public static implicit operator BpfProgram(LwtProgram program) => program.Program;
 }

@@ -28,6 +28,7 @@ public class ProgSectionsTests
     [InlineData("xdp/drop_udp", BpfProgType.Xdp)]
     [InlineData("cgroup_skb/ingress", BpfProgType.CgroupSkb)]
     [InlineData("cgroup_skb/egress", BpfProgType.CgroupSkb)]
+    [InlineData("cgroup/skb", BpfProgType.CgroupSkb)]
     [InlineData("cgroup/sock_create", BpfProgType.CgroupSock)]
     [InlineData("cgroup/sock", BpfProgType.CgroupSock)]
     [InlineData("cgroup/post_bind4", BpfProgType.CgroupSock)]
@@ -121,6 +122,19 @@ public class ProgSectionsTests
         Assert.False(ProgSections.TryResolve(section, out _));
     }
 
+    [Theory]
+    [InlineData("sk_lookup", (uint)BpfAttachType.SkLookup)]
+    [InlineData("netfilter", (uint)BpfAttachType.Netfilter)]
+    [InlineData("sk_reuseport/migrate", (uint)BpfAttachType.SkReuseportSelectOrMigrate)]
+    // The kernel fills in the plain reuseport one, and the parts of a sockmap and a cgroup_skb with no direction are named where they are attached.
+    [InlineData("sk_reuseport", 0u)]
+    [InlineData("sk_skb", 0u)]
+    [InlineData("cgroup/skb", 0u)]
+    public void A_section_that_needs_an_attach_type_at_load_says_which(string section, uint expected)
+    {
+        Assert.Equal(expected, ProgSections.ExpectedAttachType(section));
+    }
+
     [Fact]
     public void Supported_name_lists_name_every_entry_once()
     {
@@ -131,7 +145,7 @@ public class ProgSectionsTests
             "'xdp', 'xdp.frags', 'tc/ingress', 'tc/egress', 'tcx/ingress', 'tcx/egress', 'tc', 'classifier', " +
             "'kprobe', 'kretprobe', 'uprobe', 'uretprobe', 'kprobe.multi', 'kretprobe.multi', 'uprobe.multi', 'uretprobe.multi', 'usdt', " +
             "'socket', 'sk_msg', 'sk_skb', 'sk_skb/stream_parser', 'sk_skb/stream_verdict', 'sk_skb/verdict', 'sk_reuseport', 'sk_reuseport/migrate', " +
-            "'sk_lookup', 'flow_dissector', 'lwt_in', 'lwt_out', 'lwt_xmit', 'lwt_seg6local', 'lirc_mode2', 'netfilter', " +
+            "'sk_lookup', 'flow_dissector', 'lwt_in', 'lwt_out', 'lwt_xmit', 'lwt_seg6local', 'lirc_mode2', 'netfilter', 'cgroup/skb', " +
             "'cgroup_skb/ingress', 'cgroup_skb/egress', 'cgroup/sock_create', " +
             "'cgroup/sock', 'cgroup/post_bind4', 'cgroup/post_bind6', 'cgroup/dev', 'sockops', 'cgroup/sysctl', " +
             "'cgroup/bind4', 'cgroup/bind6', 'cgroup/connect4', 'cgroup/connect6', 'cgroup/sendmsg4', " +

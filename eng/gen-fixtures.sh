@@ -27,6 +27,7 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o       cgroup programs of the unix socket hooks
 #   tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o           a map pinned by name, for the pinning tests
 #   tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o            __kconfig, __ksym and kfunc externs
+#   tests/Nbpf.Elf.Tests/Fixtures/net-attach.bpf.o, lwt*.bpf.o  programs attached to sockmaps, sockets, the flow dissector and routes
 #   tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o     subprograms and globals, for the BTF tests
 #   tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o   globals in sections of their own, and string literals
 #   tests/Nbpf.Elf.Tests/Fixtures/maps*.bpf.o, arena.bpf.o   the map types, by the kernel each object needs
@@ -138,6 +139,11 @@ for name in cgroup-newer cgroup-sockopt cgroup-unix; do
     compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2
 done
 
+# The network attach fixtures, likewise: sockmaps, sockets and the flow dissector; lightweight tunnels; and SRv6, which not every kernel takes.
+for name in net-attach lwt lwt-seg6local; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+done
+
 # The USDT fixtures: a BPF object built against libbpf's usdt.bpf.h (needs libbpf-dev, 1.6 or older: this is the fixture of the older layout),
 # and the user-space library it probes (x86_64 only, so it is rebuilt only on such a machine).
 compile "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.o" -mcpu=v2 -D__TARGET_ARCH_x86 \
@@ -212,6 +218,7 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-newer.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-sockopt.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o" \
+         "$root"/tests/Nbpf.Elf.Tests/Fixtures/{net-attach,lwt,lwt-seg6local}.bpf.o \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o" \
