@@ -875,8 +875,9 @@ told the release it needs (`BpfFeatureUnsupportedException`).
   of kernel modules don't (module BTF isn't read). Each `Attach` makes a map and,
   from 6.4, a link, which goes with the process; before 6.4, or with
   `StructOpsAttachMechanism.Map`, the registration stays until disposed. Linux
-  5.10.276 on an AMD CPU with the SRSO mitigation on panics when TCP first calls
-  into a registered congestion control: a kernel bug.
+  5.10.276 panics when TCP first calls into a registered congestion control where
+  the SRSO mitigation (AMD) or the indirect target selection one (Intel) is on: a
+  kernel bug.
 - **Tests:** `TracingProgramTypeTests` (hand-assembled, every type, with the
   release each is refused before), `StructOpsTests` (a clang object) and
   `TypedProgramTests` in the loader's project; `KernelTracingProgramTests` runs

@@ -57,14 +57,20 @@ public class StructOpsTests
     }
 
     /// <summary>
-    /// A kernel bug: Linux 5.10.276 with the SRSO mitigation of AMD CPUs on panics the first time TCP calls into a struct_ops implementation,
-    /// which no verified program can make a kernel do. With spec_rstack_overflow=off it does not; 5.15.227 and 7.0.14 do not either way.
+    /// A kernel bug: Linux 5.10.276 panics the first time TCP calls into a struct_ops implementation where a mitigation replaces indirect branches with
+    /// thunks: SRSO on AMD CPUs, or indirect target selection on Intel ones (in <c>__x86_indirect_its_thunk</c>). No verified program can make a kernel do
+    /// that. With <c>spec_rstack_overflow=off</c> the AMD case passes; 5.15.227 and 7.0.14 do not panic either way.
     /// </summary>
     private static bool KernelPanicsOnStructOpsCalls()
     {
-        const string Srso = "/sys/devices/system/cpu/vulnerabilities/spec_rstack_overflow";
+        static bool Mitigated(string vulnerability)
+        {
+            var file = "/sys/devices/system/cpu/vulnerabilities/" + vulnerability;
+            return File.Exists(file) && File.ReadAllText(file).StartsWith("Mitigation", StringComparison.Ordinal);
+        }
+
         var version = Environment.OSVersion.Version;
-        return version is { Major: 5, Minor: 10 } && File.Exists(Srso) && File.ReadAllText(Srso).StartsWith("Mitigation", StringComparison.Ordinal);
+        return version is { Major: 5, Minor: 10 } && (Mitigated("spec_rstack_overflow") || Mitigated("indirect_target_selection"));
     }
 
     [LinuxFact]
