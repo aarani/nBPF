@@ -68,6 +68,7 @@ public sealed partial class BpfProgram : IDisposable
     /// <summary>Loads a hand-assembled program. For BTF-typed programs (tracing and LSM), which need
     /// their target at load time, use <see cref="LoadTracing"/>; for cgroup_sock_addr
     /// and cgroup_sockopt programs, which need their hook, <see cref="LoadCgroup"/>. struct_ops programs come from objects.</summary>
+    /// <remarks>The license is what the kernel is told the program has, and decides whether it may call GPL-only helpers: leaving <c>license</c> out declares the program GPL.</remarks>
     public static BpfProgram Load(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
     {
@@ -95,6 +96,7 @@ public sealed partial class BpfProgram : IDisposable
     /// the verifier checks it for that hook, as a <c>SEC("cgroup/...")</c> object load does.
     /// <see cref="AttachCgroup(string, CgroupAttachMechanism)"/> then attaches it there.
     /// </summary>
+    /// <remarks>The license is what the kernel is told the program has, and decides whether it may call GPL-only helpers: leaving <c>license</c> out declares the program GPL.</remarks>
     public static BpfProgram LoadCgroup(
         CgroupAttachType attachType, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null)
     {
@@ -110,6 +112,7 @@ public sealed partial class BpfProgram : IDisposable
     /// <paramref name="attachType"/> says), which is looked up in the running kernel's BTF. Attach it with <see cref="AttachTracing"/>,
     /// <see cref="AttachIterator"/> or, for lsm_cgroup, <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>.
     /// </summary>
+    /// <remarks>The license is what the kernel is told the program has, and decides whether it may call GPL-only helpers: leaving <c>license</c> out declares the program GPL.</remarks>
     public static BpfProgram LoadTracing(
         TracingAttachType attachType, string function, ReadOnlySpan<BpfInsn> insns,
         string license = "GPL", string? name = null)
