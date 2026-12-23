@@ -51,10 +51,15 @@ internal sealed class NetlinkMessageBuilder
     /// <summary>A NUL-terminated string attribute (NLA_STRING / NLA_NUL_STRING).</summary>
     public void AddString(ushort type, string value)
     {
-        Span<byte> bytes = stackalloc byte[Encoding.UTF8.GetByteCount(value) + 1];
-        Encoding.UTF8.GetBytes(value, bytes);
-        bytes[^1] = 0;
-        AddAttribute(type, bytes);
+        // The string may come from an object file (a section's name), so it is measured before anything is made of it: an attribute's length is 16 bits.
+        int length = Encoding.UTF8.GetByteCount(value) + 1;
+        if (length > ushort.MaxValue - RtNetlink.NlAttrHdrLength)
+            throw new ArgumentException($"A netlink string attribute holds {ushort.MaxValue - RtNetlink.NlAttrHdrLength - 1} bytes, and this string is {length - 1}.", nameof(value));
+
+        var attr = Reserve(RtNetlink.NlAttrHdrLength + length);
+        BinaryPrimitives.WriteUInt16LittleEndian(attr, (ushort)(RtNetlink.NlAttrHdrLength + length));
+        BinaryPrimitives.WriteUInt16LittleEndian(attr[2..], type);
+        Encoding.UTF8.GetBytes(value, attr[RtNetlink.NlAttrHdrLength..]); // the NUL is the zeroed byte after it
     }
 
     /// <summary>Starts a nested attribute; pass the result to <see cref="EndNested"/>

@@ -37,6 +37,26 @@ public class RtNetlinkTests
     }
 
     [Fact]
+    public void String_attribute_ends_in_a_nul_and_is_padded()
+    {
+        var message = new NetlinkMessageBuilder(0, 0, Sequence);
+        message.AddString(2, "clsact");
+
+        // Length 11 (header, six letters, NUL), type 2, then one byte of padding.
+        byte[] expected = [0x0B, 0x00, 0x02, 0x00, .. "clsact"u8, 0x00, 0x00];
+        Assert.Equal(expected, message.Build()[RtNetlink.NlMsgHdrLength..]);
+    }
+
+    [Fact]
+    public void String_attribute_of_any_length_is_refused_not_fatal()
+    {
+        var message = new NetlinkMessageBuilder(0, 0, Sequence);
+
+        Assert.Throws<ArgumentException>(() => message.AddString(2, new string('x', 4 << 20)));
+        Assert.Equal(RtNetlink.NlMsgHdrLength, message.Build().Length);
+    }
+
+    [Fact]
     public void Detach_request_carries_fd_minus_one()
     {
         var message = RtNetlink.EncodeSetXdp(Sequence, ifindex: 3, progFd: RtNetlink.DetachFd, xdpFlags: 2);
