@@ -119,6 +119,10 @@ internal static class MapSurface
             && !(bytes >= MinPageSize && System.Numerics.BitOperations.IsPow2(bytes)))
             return Fail(DiagnosticCodes.UnsupportedType, $"holds {bytes} bytes: a ring buffer's size is a power of two of pages, so of {MinPageSize} bytes at least.");
 
+        // An array's key is the index: the kernel takes 4 bytes.
+        if (kind is MapKind.Array or MapKind.PerCpuArray && TypeLayouts.Of(arguments[0], out _) is { Size: not 4 })
+            return Fail(DiagnosticCodes.UnsupportedType, $"has keys of type '{arguments[0]}': an array's key is an index of 4 bytes (uint).");
+
         int SizeOf(TypeSig value) => TypeLayouts.Of(value, out _)?.Size ?? 0;
 
         var map = new MapInfo(name, kind, u32, u32, options.MaxEntries ?? 0) { BpfType = bpfType, Flags = options.Flags };

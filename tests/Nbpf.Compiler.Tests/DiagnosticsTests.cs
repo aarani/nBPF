@@ -353,6 +353,8 @@ public partial class DiagnosticsTests
             "smallRing' holds 2048 bytes",
             "deepFrames' keeps 655361 frames",
             "vast' has 1048577 pages",
+            "wideKey' has keys of type",
+            "narrowKey' has keys of type",
         ];
         Assert.Equal(reasons.Length, diagnostics.Count());
         Assert.All(reasons, reason => Assert.Single(diagnostics, d => d.Message.Contains(reason, StringComparison.Ordinal)));
