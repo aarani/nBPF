@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis.CSharp;
 using Nbpf.SourceGen;
 using Xunit;
 
@@ -199,6 +200,22 @@ public class SkeletonWriterTests
         Assert.Contains("public global::Nbpf.Core.Maps.BpfMap<global::Shared.FlowKey, ulong> Flows { get; }", text);
         Assert.Equal(("FlowKey", 8), (asked!.Name, asked.Size));
         Assert.Equal(["Source", "Destination"], asked.Members.ToArray());
+    }
+
+    [Theory]
+    [InlineData("My.App", "My.App")]
+    [InlineData("my-app", "my_app")]
+    [InlineData("My App", "My_App")]
+    [InlineData("3d.engine", "_3d.engine")]
+    [InlineData("class.event", "@class.@event")]
+    [InlineData("a..b", "a.b")]
+    [InlineData(".", "Nbpf.Skeletons")]
+    public void A_name_that_is_not_a_namespace_is_made_one(string name, string expected)
+    {
+        var text = SkeletonWriter.Write(Describe("XdpDrop"), name, "Programs");
+
+        Assert.Contains($"namespace {expected}{Environment.NewLine}", text);
+        Assert.DoesNotContain(CSharpSyntaxTree.ParseText(text).GetDiagnostics(), d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
     }
 
     [Fact]
