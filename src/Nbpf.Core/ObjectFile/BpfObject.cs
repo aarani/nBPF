@@ -109,6 +109,7 @@ public sealed class BpfObject : IDisposable
         var features = options?.Features ?? KernelFeatures.Running;
         var maps = new Dictionary<string, BpfObjectMap>();
         var programs = new Dictionary<string, BpfProgram>();
+        var pins = new LoadPins(options);
         BpfBtfHandle? btfHandle = null;
         try
         {
@@ -118,11 +119,32 @@ public sealed class BpfObject : IDisposable
             var btfStrings = btfHandle is not null && extInfo is not null ? BtfRecords.StringOffsets(rawBtf!) : null;
 
             var unplaced = new HashSet<string>(options?.Constants?.Keys ?? []);
-            foreach (var spec in BpfMapPlanner.Plan(elf, btf))
+            var specs = BpfMapPlanner.Plan(elf, btf);
+            var config = externs.Config;
+            pins.CheckMaps(specs, config is not null);
+
+            foreach (var spec in specs)
+            {
+                var pin = pins.PathOf(spec);
+                if (pin is not null && pins.TryReuse(spec, pin) is { } reused)
+                {
+                    maps.Add(spec.Name, WithSection(reused, spec, options));
+                    continue;
+                }
+
                 maps.Add(spec.Name, CreateMap(GlobalDataSections.Classify(spec.Name) == GlobalDataKind.ReadOnly ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true, btfHandle));
+                if (pin is null || pins.TryPin(maps[spec.Name], pin))
+                    continue;
+
+                // Another loader pinned its map there since the look above: this one's goes, and theirs is taken.
+                maps.Remove(spec.Name, out var lost);
+                lost!.Section?.Dispose();
+                lost.Handle.Dispose();
+                maps.Add(spec.Name, WithSection(pins.ReuseOfAnother(spec, pin), spec, options));
+            }
 
             // The configuration values, in a map the programs read and cannot write.
-            if (externs.Config is { } config)
+            if (config is not null)
             {
                 var datasec = btf!.Find(".kconfig", BtfKind.Datasec)!;
                 maps.Add(".kconfig", CreateMap(
@@ -136,7 +158,9 @@ public sealed class BpfObject : IDisposable
 
             var mapFds = maps.ToDictionary(m => m.Key, m => m.Value.Handle.Fd);
             string license = License(elf);
-            foreach (var linked in BpfLinker.Link(elf, mapFds, externs))
+            var linkedPrograms = BpfLinker.Link(elf, mapFds, externs);
+            pins.CheckPrograms(linkedPrograms);
+            foreach (var linked in linkedPrograms)
             {
                 // Last step before the kernel sees it: swap helpers this kernel lacks
                 // for older equivalents (DESIGN §4.5).
@@ -186,10 +210,13 @@ public sealed class BpfObject : IDisposable
                 programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing, cgroupHook));
             }
 
+            pins.PinPrograms(programs);
+
             return new BpfObject(maps, programs, GlobalsOf(btf, maps), btfHandle, btfError);
         }
         catch
         {
+            pins.Undo();
             foreach (var program in programs.Values) program.Dispose();
             foreach (var map in maps.Values)
             {
@@ -280,6 +307,15 @@ public sealed class BpfObject : IDisposable
         }
 
         return spec with { InitialValue = bytes };
+    }
+
+    /// <summary>A reused map with the memory of its section, when it is a writable global-data one.</summary>
+    private static BpfObjectMap WithSection(BpfObjectMap reused, in BpfMapSpec spec, BpfLoadOptions? options)
+    {
+        if (GlobalDataSections.Classify(spec.Name) is GlobalDataKind.Data or GlobalDataKind.Bss)
+            reused.Section = new GlobalSection(reused.Handle, (int)spec.ValueSize, readOnly: false,
+                map: options?.DisableGlobalDataMmap != true && (reused.Flags & (uint)BpfMapCreateFlags.Mmapable) != 0);
+        return reused;
     }
 
     private static BpfObjectMap CreateMap(in BpfMapSpec spec, bool mmap, BpfBtfHandle? btf)

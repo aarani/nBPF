@@ -63,6 +63,9 @@ public sealed class MapInfo(ClrField field, MapKind kind, TypeSig key, TypeSig v
 
     /// <summary>The flags the map is created with (<c>map_flags</c>): what <c>[MapFlags]</c> says, and what its type needs (a trie's <c>BPF_F_NO_PREALLOC</c>).</summary>
     public uint Flags { get; internal set; }
+
+    /// <summary>True for a <c>[PinByName]</c> map (<c>__uint(pinning, LIBBPF_PIN_BY_NAME)</c>).</summary>
+    public bool PinByName { get; internal set; }
 }
 
 /// <summary>
@@ -135,6 +138,7 @@ public sealed class BpfObjectModel(ClrType type, string license)
 public static class ObjectModelReader
 {
     private const string BpfObjectAttribute = "Nbpf.Kernel.BpfObjectAttribute";
+    private const string PinByNameAttribute = "Nbpf.Kernel.PinByNameAttribute";
 
     /// <summary>Reads the BPF objects of an assembly, or only those whose type satisfies <paramref name="filter"/>.</summary>
     public static List<BpfObjectModel> Read(LoadedAssembly assembly, DiagnosticBag diagnostics, Func<ClrType, bool>? filter = null)
@@ -240,6 +244,12 @@ public static class ObjectModelReader
                 continue;
             }
 
+            if (field.CustomAttributes.Any(a => a.TypeName == PinByNameAttribute))
+            {
+                diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}.{field.Name}' is [PinByName], which pins a map, and has type '{field.FieldType}', which is not one.", null);
+                continue;
+            }
+
             var fieldClass = TypeClass.Classify(field.FieldType);
             if (fieldClass.Kind != ClassKind.Scalar || fieldClass.Shape == Ir.IrShape.Ptr)
             {
@@ -251,6 +261,9 @@ public static class ObjectModelReader
             initializers.TryGetValue(field.Name, out var initial);
             model.Globals.Add(new GlobalInfo(field, field.FieldType, initial));
         }
+
+        foreach (var map in model.Maps)
+            map.PinByName = map.Field.CustomAttributes.Any(a => a.TypeName == PinByNameAttribute);
 
         foreach (var method in type.Methods)
         {

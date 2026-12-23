@@ -27,6 +27,8 @@ public class KernelFeatureTests
         Assert.True(Kernel.HasMapType(BpfMapType.Hash));
         Assert.True(Kernel.HasMapType(BpfMapType.Array));
         Assert.True(Kernel.HasMapType(BpfMapType.LpmTrie)); // needs its special shape to probe
+        Assert.True(Kernel.HasMapType(BpfMapType.Queue)); // and these two have no keys
+        Assert.True(Kernel.HasMapType(BpfMapType.Stack));
         Assert.True(Kernel.HasProgramType(BpfProgType.SocketFilter));
     }
 

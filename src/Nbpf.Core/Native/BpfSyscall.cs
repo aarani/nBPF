@@ -167,7 +167,7 @@ internal static unsafe partial class BpfSyscall
         var attr = new MapElemAttr { MapFd = (uint)map.Fd, Key = (ulong)key, Value = (ulong)value };
         int result = Invoke(BpfCmd.MapLookupElem, ref attr);
         if (result == -ENOENT) return false;
-        if (result < 0) throw TranslateError(-result, "BPF_MAP_LOOKUP_ELEM");
+        if (result < 0) throw TranslateMapError(map, -result, "BPF_MAP_LOOKUP_ELEM");
         return true;
     }
 
@@ -177,7 +177,7 @@ internal static unsafe partial class BpfSyscall
         var attr = new MapElemAttr { MapFd = (uint)map.Fd, Key = (ulong)key, Value = (ulong)value };
         int result = Invoke(BpfCmd.MapLookupAndDeleteElem, ref attr);
         if (result == -ENOENT) return false;
-        if (result < 0) throw TranslateError(-result, "BPF_MAP_LOOKUP_AND_DELETE_ELEM");
+        if (result < 0) throw TranslateMapError(map, -result, "BPF_MAP_LOOKUP_AND_DELETE_ELEM");
         return true;
     }
 
@@ -188,7 +188,7 @@ internal static unsafe partial class BpfSyscall
             MapFd = (uint)map.Fd, Key = (ulong)key, Value = (ulong)value, Flags = (ulong)flags,
         };
         int result = Invoke(BpfCmd.MapUpdateElem, ref attr);
-        if (result < 0) throw TranslateError(-result, "BPF_MAP_UPDATE_ELEM");
+        if (result < 0) throw TranslateMapError(map, -result, "BPF_MAP_UPDATE_ELEM");
     }
 
     /// <summary>UPDATE_ELEM with caller-supplied raw key/value bytes, for maps whose
@@ -217,7 +217,7 @@ internal static unsafe partial class BpfSyscall
         var attr = new MapElemAttr { MapFd = (uint)map.Fd, Key = (ulong)key };
         int result = Invoke(BpfCmd.MapDeleteElem, ref attr);
         if (result == -ENOENT) return false;
-        if (result < 0) throw TranslateError(-result, "BPF_MAP_DELETE_ELEM");
+        if (result < 0) throw TranslateMapError(map, -result, "BPF_MAP_DELETE_ELEM");
         return true;
     }
 
@@ -227,7 +227,7 @@ internal static unsafe partial class BpfSyscall
         var attr = new MapElemAttr { MapFd = (uint)map.Fd, Key = (ulong)prevKey, Value = (ulong)nextKey };
         int result = Invoke(BpfCmd.MapGetNextKey, ref attr);
         if (result == -ENOENT) return false; // no more keys
-        if (result < 0) throw TranslateError(-result, "BPF_MAP_GET_NEXT_KEY");
+        if (result < 0) throw TranslateMapError(map, -result, "BPF_MAP_GET_NEXT_KEY");
         return true;
     }
 
@@ -408,6 +408,12 @@ internal static unsafe partial class BpfSyscall
         var attr = new RawTracepointOpenAttr { ProgFd = (uint)prog.Fd };
         return Invoke(BpfCmd.RawTracepointOpen, ref attr);
     }
+
+    /// <summary>An error of a map operation: EPERM on a map opened for less than the operation needs is that, not a missing capability.</summary>
+    private static BpfException TranslateMapError(BpfMapHandle map, int errno, string operation) =>
+        errno == EPERM && map.Access != BpfMapAccess.ReadWrite
+            ? new BpfPermissionException(operation, errno, $"The map was opened {(map.Access == BpfMapAccess.ReadOnly ? "read" : "write")}-only (BpfMapAccess).")
+            : TranslateError(errno, operation);
 
     internal static BpfException TranslateError(int errno, string operation) => errno switch
     {

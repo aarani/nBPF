@@ -16,7 +16,7 @@ namespace Nbpf.Core;
 /// attached; an unreachable attachment is detached when the garbage collector finalizes
 /// its handles.
 /// </remarks>
-public sealed class UprobeAttachment : IDisposable
+public sealed class UprobeAttachment : BpfAttachment
 {
     private const int ENOENT = 2, EINVAL = 22, ESRCH = 3;
 
@@ -40,6 +40,10 @@ public sealed class UprobeAttachment : IDisposable
 
     /// <summary>How the program was attached: never <see cref="PerfEventAttachMechanism.Auto"/>.</summary>
     public PerfEventAttachMechanism Mechanism { get; }
+
+    internal override BpfLinkHandle? LinkHandle => _link;
+
+    private protected override string WhyNotPinnable => PerfEventAttach.NotPinnable;
 
     private UprobeAttachment(
         string binaryPath, string? function, ulong fileOffset, bool isReturnProbe, int? processId,
@@ -154,7 +158,7 @@ public sealed class UprobeAttachment : IDisposable
 
     /// <summary>Detaches the program: closes the link (if any), then the perf event,
     /// which also removes the probe.</summary>
-    public void Dispose()
+    public override void Dispose()
     {
         _link?.Dispose();
         _perfEvent.Dispose();

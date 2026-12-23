@@ -67,6 +67,7 @@ public sealed class KernelFeatures : IKernelFeatures
             BpfMapType.RingBuf => (0u, 0u, (uint)Environment.SystemPageSize, 0u),
             BpfMapType.LpmTrie => (8u, 4u, 1u, 1u),   // u32 prefixlen + data; BPF_F_NO_PREALLOC required
             BpfMapType.StackTrace => (4u, 8u, 1u, 0u), // values are u64 instruction pointers
+            BpfMapType.Queue or BpfMapType.Stack => (0u, 4u, 1u, 0u), // values and no keys
             _ => (4u, 4u, 1u, 0u),
         };
         return Succeeded(BpfSyscall.TryCreateMap(type, key, value, entries, flags, name: null),

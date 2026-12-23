@@ -10,6 +10,7 @@ namespace Nbpf.Core.Tests;
 /// skip, and under Apple container's default kernel (no tracepoint programs) the
 /// object-load tests do. <see cref="Tracefs"/> also requires tracefs to be mounted,
 /// for tests that attach to tracepoints (eng/test-linux.sh and the QEMU guest mount it),
+/// <see cref="Pinning"/> a BPF filesystem mounted at /sys/fs/bpf,
 /// <see cref="Cgroup2"/> a cgroup v2 mount, for tests that attach to a cgroup, and
 /// <see cref="Ipv6Loopback"/> a usable ::1, for tests that need IPv6 traffic (containers
 /// often run without it).
@@ -21,10 +22,11 @@ public sealed class KernelFeatureFactAttribute : FactAttribute
     public bool Tracefs { get; set; }
     public bool Cgroup2 { get; set; }
     public bool Ipv6Loopback { get; set; }
+    public bool Pinning { get; set; }
 
     public override string? Skip
     {
-        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback);
+        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback, Pinning);
         set => base.Skip = value;
     }
 }
@@ -37,10 +39,11 @@ public sealed class KernelFeatureTheoryAttribute : TheoryAttribute
     public bool Tracefs { get; set; }
     public bool Cgroup2 { get; set; }
     public bool Ipv6Loopback { get; set; }
+    public bool Pinning { get; set; }
 
     public override string? Skip
     {
-        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback);
+        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback, Pinning);
         set => base.Skip = value;
     }
 }
@@ -49,7 +52,7 @@ internal static class KernelFeatureRequirement
 {
     /// <summary>Unspec means "no requirement" for either kind.</summary>
     internal static string? SkipReason(
-        BpfMapType mapType, BpfProgType progType, bool tracefs = false, bool cgroup2 = false, bool ipv6Loopback = false)
+        BpfMapType mapType, BpfProgType progType, bool tracefs = false, bool cgroup2 = false, bool ipv6Loopback = false, bool pinning = false)
     {
         if (!OperatingSystem.IsLinux())
             return LinuxOnly.Reason;
@@ -66,6 +69,8 @@ internal static class KernelFeatureRequirement
         }
         if (tracefs && Native.Tracefs.Root is null)
             return "tracefs is not mounted (mount -t tracefs nodev /sys/kernel/tracing).";
+        if (pinning && !BpfFs.IsOnBpfFs(BpfFs.DefaultPath))
+            return "bpffs is not mounted (mount -t bpf bpf /sys/fs/bpf).";
         if (cgroup2 && TestCgroup.Root is null)
             return "cgroup v2 is not mounted (mount -t cgroup2 none /sys/fs/cgroup).";
         if (ipv6Loopback && !HasIpv6Loopback.Value)

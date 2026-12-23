@@ -266,6 +266,19 @@ public partial class DiagnosticsTests
     }
 
     [Fact]
+    public void PinByName_on_a_global_that_is_not_a_map_is_refused()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        ReadOne(assembly, diagnostics, "BadPin");
+
+        var error = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticCodes.UnsupportedGlobal, error.Code);
+        Assert.Contains("is [PinByName], which pins a map", error.Message);
+    }
+
+    [Fact]
     public void A_program_with_several_problems_gets_all_of_them_not_just_the_first()
     {
         using var set = new AssemblySet();

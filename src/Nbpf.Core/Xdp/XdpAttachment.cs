@@ -47,7 +47,7 @@ public enum XdpAttachMechanism
 /// descriptor would be closed. A <see cref="XdpAttachMechanism.Netlink"/> one is
 /// the opposite: if it is never disposed, the program stays on the interface.
 /// </remarks>
-public sealed class XdpAttachment : IDisposable
+public sealed class XdpAttachment : BpfAttachment
 {
     private const uint XDP_FLAGS_UPDATE_IF_NOEXIST = 1, XDP_FLAGS_REPLACE = 16;
     private const int EPERM = 1, EBUSY = 16, EEXIST = 17, ENODEV = 19, EINVAL = 22, EOPNOTSUPP = 95;
@@ -74,7 +74,13 @@ public sealed class XdpAttachment : IDisposable
 
     /// <summary>True for a bpf_link, which the kernel detaches when this process exits;
     /// false for a netlink attachment, which survives it.</summary>
-    public bool DetachesOnProcessExit => Mechanism == XdpAttachMechanism.Link;
+    public override bool DetachesOnProcessExit => Mechanism == XdpAttachMechanism.Link && PinnedPath is null;
+
+    internal override BpfLinkHandle? LinkHandle => _link;
+
+    private protected override string WhyNotPinnable =>
+        $"This XDP program is attached over netlink, which is no bpf_link and has nothing to pin: the attachment belongs to {InterfaceName} and already " +
+        "outlives this process (Dispose, or `ip link set dev <interface> xdp off`, removes it). XdpAttachMechanism.Link (Linux 5.9) gives a link to pin.";
 
     private XdpAttachment(
         int interfaceIndex, string interfaceName, XdpAttachMode mode,
@@ -154,7 +160,7 @@ public sealed class XdpAttachment : IDisposable
     /// It is not an error if it no longer does, or if the interface has disappeared.</summary>
     /// <exception cref="BpfException">The netlink detach failed. The attachment is unchanged;
     /// calling <see cref="Dispose"/> again retries.</exception>
-    public void Dispose()
+    public override void Dispose()
     {
         if (_detached)
             return;

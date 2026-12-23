@@ -9,7 +9,7 @@ namespace Nbpf.Core.ObjectFile;
 /// skeleton (or <see cref="AsTyped{TKey,TValue}"/>) supplies the C# view.
 /// The owning <see cref="BpfObject"/> controls the fd's lifetime.
 /// </summary>
-public sealed class BpfObjectMap
+public sealed partial class BpfObjectMap
 {
     public string Name { get; }
     public BpfMapType Type { get; }
@@ -48,6 +48,8 @@ public sealed class BpfObjectMap
         // The kernel gives a per-CPU map's value for every CPU in one lookup, which a buffer of one value would not hold.
         if (BpfMapTypes.IsSequence(Type))
             throw new InvalidOperationException($"Map '{Name}' is a {Type} map, which has no keys: use AsSequence<TValue>().");
+        if (Type == BpfMapType.RingBuf)
+            throw new InvalidOperationException($"Map '{Name}' is a ring buffer, which has no keys: use AsRingBuf<TEvent>().");
         if (BpfMapTypes.IsPerCpu(Type))
             throw new InvalidOperationException($"Map '{Name}' is a {Type} map, which has a copy of each value for every CPU: use AsPerCpu<TKey, TValue>().");
         if (sizeof(TKey) != KeySize)
@@ -98,10 +100,12 @@ public sealed class BpfObjectMap
     /// map's fd, so it must not outlive the owning <see cref="BpfObject"/>; disposing it only releases its own
     /// mappings.
     /// </summary>
-    public BpfRingBuf<TEvent> AsRingBuf<TEvent>() where TEvent : unmanaged
+    public BpfRingBuf<TEvent> AsRingBuf<TEvent>() where TEvent : unmanaged => AsRingBuf<TEvent>(ownsHandle: false);
+
+    internal BpfRingBuf<TEvent> AsRingBuf<TEvent>(bool ownsHandle) where TEvent : unmanaged
     {
         if (Type != BpfMapType.RingBuf)
             throw new InvalidOperationException($"Map '{Name}' is a {Type} map, not a ring buffer.");
-        return BpfRingBuf<TEvent>.Wrap(Handle, MaxEntries);
+        return BpfRingBuf<TEvent>.Wrap(Handle, MaxEntries, ownsHandle);
     }
 }

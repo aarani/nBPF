@@ -14,7 +14,7 @@ namespace Nbpf.Core;
 /// fentry/fexit programs with <see cref="AttachTracing"/>,
 /// XDP programs with <see cref="AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
-public sealed class BpfProgram : IDisposable
+public sealed partial class BpfProgram : IDisposable
 {
     public BpfProgHandle Handle { get; }
     public BpfProgType Type { get; }

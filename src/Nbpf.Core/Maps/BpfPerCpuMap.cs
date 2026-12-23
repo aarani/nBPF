@@ -1,4 +1,5 @@
 using Nbpf.Core.Native;
+using Nbpf.Core.ObjectFile;
 
 namespace Nbpf.Core.Maps;
 
@@ -7,13 +8,16 @@ namespace Nbpf.Core.Maps;
 /// counts keeps its own copy, with no atomic operation. The kernel's lookup gives the host all the copies at once, one per CPU in CPU order, each padded to a multiple of 8
 /// bytes in the buffer; a value is an array here, <see cref="CpuCount"/> long, with the copy of CPU <c>n</c> at index <c>n</c>.
 /// </summary>
-public sealed unsafe class BpfPerCpuMap<TKey, TValue>
+public sealed unsafe class BpfPerCpuMap<TKey, TValue> : IDisposable
     where TKey : unmanaged
     where TValue : unmanaged
 {
     public BpfMapHandle Handle { get; }
     public BpfMapType Type { get; }
     public uint MaxEntries { get; }
+
+    /// <summary>True for a map this view made or opened, which disposing it closes; a view of a map of an object leaves it to the object.</summary>
+    internal bool OwnsHandle { get; set; }
 
     /// <summary>How many copies each key has: the kernel's count of possible CPUs (<c>/sys/devices/system/cpu/possible</c>), which can be more than are online.</summary>
     public int CpuCount { get; }
@@ -130,5 +134,23 @@ public sealed unsafe class BpfPerCpuMap<TKey, TValue>
         }
 
         return Math.Max(count, 1);
+    }
+
+    /// <summary>Pins the map at <paramref name="path"/> on a BPF filesystem (see <see cref="BpfFs"/>), which keeps it and what it holds.</summary>
+    public void Pin(string path) => BpfFs.Pin(Handle, path);
+
+    /// <summary>Opens the per-CPU map pinned at <paramref name="path"/>; the sizes are checked as for <see cref="BpfMap{TKey,TValue}.Open"/>.</summary>
+    public static BpfPerCpuMap<TKey, TValue> Open(string path, BpfMapAccess access = BpfMapAccess.ReadWrite) => BpfObjectMap.Open(path, access, map =>
+    {
+        var view = map.AsPerCpu<TKey, TValue>();
+        view.OwnsHandle = true;
+        return view;
+    });
+
+    /// <summary>Closes the map's fd, for a map opened by <see cref="Open"/>; a view of a map of an object leaves it to the object.</summary>
+    public void Dispose()
+    {
+        if (OwnsHandle)
+            Handle.Dispose();
     }
 }

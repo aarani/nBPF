@@ -17,7 +17,8 @@ internal readonly record struct BpfMapSpec(
     byte[]? InitialValue,   // written at key 0 before load; null = nothing to write
     bool Freeze,            // BPF_MAP_FREEZE after populating (only read-only global data, and .kconfig)
     uint BtfKeyTypeId = 0,  // the types of keys and values in the object's BTF, 0 = none
-    uint BtfValueTypeId = 0);
+    uint BtfValueTypeId = 0,
+    bool PinByName = false);  // libbpf's __uint(pinning, LIBBPF_PIN_BY_NAME)
 
 /// <summary>
 /// Decides which maps an object needs: the BTF-defined user maps from ".maps",
@@ -79,7 +80,7 @@ internal static class BpfMapPlanner
         return new BpfMapSpec(
             def.Name, type, def.KeySize, def.ValueSize, def.MaxEntries,
             (BpfMapCreateFlags)def.MapFlags, InitialValue: null, Freeze: false,
-            (uint)(def.KeyType?.Id ?? 0), (uint)(def.ValueType?.Id ?? 0));
+            (uint)(def.KeyType?.Id ?? 0), (uint)(def.ValueType?.Id ?? 0), def.Pinning != 0);
     }
 
     private static BpfMapSpec GlobalDataMap(IElfSection section, bool isRodata)

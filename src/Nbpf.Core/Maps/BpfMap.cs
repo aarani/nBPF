@@ -1,4 +1,5 @@
 using Nbpf.Core.Native;
+using Nbpf.Core.ObjectFile;
 
 namespace Nbpf.Core.Maps;
 
@@ -15,11 +16,12 @@ public sealed unsafe class BpfMap<TKey, TValue> : IDisposable
     public BpfMapType Type { get; }
     public uint MaxEntries { get; }
 
-    private readonly bool _ownsHandle;
+    /// <summary>True for a map this view made or opened, which disposing it closes; a view of a map of an object leaves it to the object.</summary>
+    internal bool OwnsHandle { get; private set; }
 
     internal BpfMap(BpfMapHandle handle, BpfMapType type, uint maxEntries, bool ownsHandle)
     {
-        _ownsHandle = ownsHandle;
+        OwnsHandle = ownsHandle;
         Handle = handle;
         Type = type;
         MaxEntries = maxEntries;
@@ -108,10 +110,27 @@ public sealed unsafe class BpfMap<TKey, TValue> : IDisposable
         }
     }
 
-    /// <summary>Closes the map's fd if this instance created it; on a view of a <see cref="ObjectFile.BpfObject"/>'s map it does nothing.</summary>
+    /// <summary>Pins the map at <paramref name="path"/> on a BPF filesystem (see <see cref="BpfFs"/>), which keeps it and what it holds.</summary>
+    public void Pin(string path) => BpfFs.Pin(Handle, path);
+
+    /// <summary>
+    /// Opens the map pinned at <paramref name="path"/>. Its type has to be one with keys and values (not a per-CPU one, which is
+    /// <see cref="BpfPerCpuMap{TKey,TValue}"/>), and <typeparamref name="TKey"/> and <typeparamref name="TValue"/> the size of its keys and values.
+    /// </summary>
+    public static BpfMap<TKey, TValue> Open(string path, BpfMapAccess access = BpfMapAccess.ReadWrite) => BpfObjectMap.Open(path, access, map =>
+    {
+        var view = map.AsTyped<TKey, TValue>();
+        view.OwnsHandle = true;
+        return view;
+    });
+
+    /// <summary>
+    /// Closes the map's fd, for a map made by <see cref="Create"/> or opened by <see cref="Open"/>; on a view of a <see cref="BpfObject"/>'s map it
+    /// does nothing. A pin or a program that uses the map keeps it.
+    /// </summary>
     public void Dispose()
     {
-        if (_ownsHandle)
+        if (OwnsHandle)
             Handle.Dispose();
     }
 }

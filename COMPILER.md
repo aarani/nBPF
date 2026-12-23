@@ -1187,6 +1187,9 @@ Still to do, as work lands:
     has `NoPrealloc`, which the kernel requires), `BpfObjectMap.Flags` says what the host's map has, and a combination the kernel does not allow for the map's type refuses the object
     when it is loaded (tested). `TcAction` is generated too, from the `TC_ACT_*` macros of `linux/pkt_cls.h` (`eng/fetch-uapi.sh` fetches that header at every release as it does `bpf.h`; its values are macros, so
     the BTF test cannot check them, and the generator's reading of the header is what they come from). Not done: the enums of the program types that have no attribute yet (`bpf_sock_ops` flags, socket options) come with them; and an enum a helper has no stub for is generated only once there is one.
+    **Pinned maps:** `[PinByName]` on a map field is libbpf's `__uint(pinning, LIBBPF_PIN_BY_NAME)`: the compiler writes the `pinning` member into the map's BTF definition,
+    as clang does, and nothing into the program's code. Where the pin goes is the host's choice (`BpfLoadOptions.PinRootPath`), not the program's (DESIGN.md §9). On a field that
+    is not a map it is a compile error rather than ignored.
   - **Map types:** every kernel map type, with a typed wrapper where its key and value shapes allow one. Done: `ArrayMap`, `HashMap`, `ProgramArray`, `RingBuffer`, and the maps that share
     the key operations (`Lookup`, `Update`, `Delete`; one table in `KernelSurface.KeyedMaps` gives each its kernel type): `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap` and
     `LruPerCpuHashMap`. A per-CPU map's `Lookup` is the running CPU's copy; the host reads all of them with `BpfObjectMap.AsPerCpu<TKey, TValue>()` (a `BpfPerCpuMap`: each key's

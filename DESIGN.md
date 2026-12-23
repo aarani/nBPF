@@ -509,7 +509,7 @@ cgroup attach details, as built:
 
 **Prefer `bpf_link` everywhere it exists.** Links are refcounted and auto-detach on
 process death, which eliminates an entire class of "my program is stuck attached after
-a crash" support tickets.
+a crash" support tickets. Where a program is meant to stay, the link is pinned (§9).
 
 ---
 
@@ -986,10 +986,28 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
   once per process, with `AutoRaise` as the opt-out. A failed raise turns the
   resulting `EPERM` into a memlock-specific message. The live 5.4 run (§8.4)
   checks it with an 8 MiB map against the guest's 64 KiB default.
-- **Split privilege model.** A small privileged loader pins programs and maps under
-  `/sys/fs/bpf`, then the unprivileged C# service opens the pinned maps by path. Good
-  security posture, and it makes rolling app restarts non-disruptive since the programs
-  stay attached.
+- **Split privilege model.** *Built.* A small privileged loader pins maps, programs
+  and links under `/sys/fs/bpf` (`BpfLoadOptions`, `[PinByName]`, `Pin`), then the
+  C# service opens them by path (`BpfMap<,>.Open`, `BpfLink.Open` and so on). It
+  makes rolling app restarts non-disruptive, since a pinned link keeps its program
+  attached and a pinned map keeps its entries. Who may open a pin is its file mode
+  and its directories'. How little privilege the service needs depends on the
+  kernel:
+  - From 5.19, `kernel.unprivileged_bpf_disabled` only refuses creating maps and
+    loading programs, so the service needs no capability at all.
+  - Before 5.19, a nonzero value refuses every `bpf(2)` command without
+    `CAP_BPF`/`CAP_SYS_ADMIN`, `BPF_OBJ_GET` and map access included. There the
+    split only narrows the service to `CAP_BPF` on 5.8 and newer, and gives it
+    nothing before that unless the sysctl is 0.
+
+  Reuse of a pinned map follows libbpf (type, key size, value size, max entries,
+  flags), and so does a loader that finds another's pin where it was about to
+  make its own: it takes the other's map. A mismatch is an error and leaves the
+  pin: replacing a map other processes hold is the operator's decision. Program
+  pins are not reused, as in libbpf, so a loader that starts again removes them
+  first. Only links are pinned as
+  attachments. The netlink and `BPF_PROG_ATTACH` mechanisms already outlive their
+  process, and have no kernel object to pin.
 - **NativeAOT-clean throughout:** no reflection, no dynamic codegen, trim-safe.
 
 ---

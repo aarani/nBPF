@@ -25,6 +25,11 @@ internal static class PerfEventAttach
 {
     private const int EPERM = 1, EACCES = 13, EEXIST = 17, EINVAL = 22;
 
+    /// <summary>Why an ioctl attachment has nothing to pin.</summary>
+    internal const string NotPinnable =
+        "This program was put on its perf event with PERF_EVENT_IOC_SET_BPF, which is no bpf_link and has nothing to pin: it lasts as long as this " +
+        "process's perf event. PerfEventAttachMechanism.Link (Linux 5.15) gives a link to pin.";
+
     /// <summary>
     /// Attaches <paramref name="program"/> to <paramref name="perfEvent"/>. Returns the
     /// mechanism used and, for a link, its handle. The caller owns the perf event and

@@ -19,6 +19,9 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>The test attaches to a tracepoint, so tracefs (where the ids are read from) has to be mounted.</summary>
     public bool Tracefs { get; set; }
 
+    /// <summary>The test pins under <c>/sys/fs/bpf</c>, so bpffs has to be mounted there (eng/test-linux.sh and the QEMU guest mount it).</summary>
+    public bool Pinning { get; set; }
+
     /// <summary>When set, the fact also needs this environment variable (it is a tool, not a check).</summary>
     public string? EnvironmentVariable { get; set; }
 
@@ -33,7 +36,8 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
                 : null)
             ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
             ?? KernelRequirement.SkipReason(ProgType)
-            ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null);
+            ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null)
+            ?? (Pinning && !BpfFs.IsOnBpfFs(BpfFs.DefaultPath) ? $"bpffs is not mounted (mount -t bpf bpf {BpfFs.DefaultPath})." : null);
         set => base.Skip = value;
     }
 }

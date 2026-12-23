@@ -16,3 +16,17 @@ public static partial class BadDeclarations
     [Xdp]
     public static XdpAction Fine(XdpContext ctx) => XdpAction.Pass;
 }
+
+/// <summary>[PinByName] on a global that is not a map, which would pin nothing.</summary>
+[BpfObject]
+public static partial class BadPin
+{
+    [PinByName] static ulong counter;
+
+    [Xdp]
+    public static XdpAction Fine(XdpContext ctx)
+    {
+        counter++;
+        return XdpAction.Pass;
+    }
+}
