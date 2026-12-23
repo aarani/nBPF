@@ -527,7 +527,7 @@ the real shape of the verifier problems is known.
   a struct local or field consumed at once by `ldfld` is the same as its address (nested
   `a.b.c` too). Any other use of a struct value is NBPF2011.
 - **Stack accounting.** Each function's frame is its slots, each rounded up to 8, plus the
-  scratch its map calls need for their key and value (the largest one, reused); a program's
+  scratch a map call stores a key in when the key is not already in memory (8 bytes, reused); a program's
   need is its frame plus the deepest chain of callees below it. Over 512 is NBPF2009, naming the
   functions on the worst chain and the biggest slot. Register spills are not counted, so
   this is a lower bound; M4 adds them (see "What M4 settled"). The `ir` command prints each function's frame.
