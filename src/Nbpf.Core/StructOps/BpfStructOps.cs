@@ -7,7 +7,8 @@ namespace Nbpf.Core;
 /// <summary>How a struct_ops implementation is registered.</summary>
 public enum StructOpsAttachMechanism
 {
-    /// <summary>A bpf_link where the kernel has struct_ops links (6.4+); the map alone otherwise, unless the object asks for a link.</summary>
+    /// <summary>A bpf_link where the kernel has struct_ops links (6.4+) for the structure (6.4 and 6.5 link only one they can validate and update);
+    /// the map alone otherwise, unless the object asks for a link.</summary>
     Auto = 0,
 
     /// <summary>A bpf_link (BPF_F_LINK map and BPF_LINK_CREATE, 6.4+): closing it, or the process exiting, unregisters.</summary>
@@ -24,7 +25,7 @@ public enum StructOpsAttachMechanism
 /// </summary>
 public sealed class BpfStructOps
 {
-    private const int EEXIST = 17, EINVAL = 22;
+    private const int EEXIST = 17, EINVAL = 22, EOPNOTSUPP = 95;
     private const uint BpfFLink = 1u << 13;
 
     private readonly StructOpsLayout _layout;
@@ -74,9 +75,9 @@ public sealed class BpfStructOps
         var kernelName = Name.Length > 15 ? Name[..15] : Name;
         var link = mechanism != StructOpsAttachMechanism.Map;
         int fd = BpfSyscall.TryCreateStructOpsMap((uint)value.Length, (uint)_layout.ValueTypeId, link ? BpfFLink : 0, kernelName, _btf);
-        if (fd == -EINVAL && link)
+        if (fd < 0 && link && TriesWithoutLink(-fd, mechanism, RequiresLink))
         {
-            // Before 6.4 the flag is unknown. Whether that is all that is wrong shows without it.
+            // Before 6.4 the flag is unknown, and 6.4 refuses it for a structure it cannot link. Whether that is all that is wrong shows without it.
             int plain = BpfSyscall.TryCreateStructOpsMap((uint)value.Length, (uint)_layout.ValueTypeId, 0, kernelName, _btf);
             if (plain >= 0 && (mechanism == StructOpsAttachMechanism.Link || RequiresLink))
             {
@@ -117,6 +118,14 @@ public sealed class BpfStructOps
             throw;
         }
     }
+
+    /// <summary>
+    /// Whether a struct_ops map the kernel refused with BPF_F_LINK, with <paramref name="errno"/>, is asked for again without it. EINVAL is a kernel that does not know the
+    /// flag (before 6.4). EOPNOTSUPP is one that cannot link this structure (6.4 and 6.5 ask it for <c>validate</c> and <c>update</c>): where the caller left the
+    /// mechanism open and the object asks for no link, the map alone registers it.
+    /// </summary>
+    internal static bool TriesWithoutLink(int errno, StructOpsAttachMechanism mechanism, bool requiresLink) =>
+        errno == EINVAL || (errno == EOPNOTSUPP && mechanism == StructOpsAttachMechanism.Auto && !requiresLink);
 
     private BpfException Refused(int errno, string operation) => errno switch
     {

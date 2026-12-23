@@ -43,6 +43,20 @@ public class StructOpsTests
         Assert.Equal("nbpf_clang_link", Encoding.ASCII.GetString(definitions[1].Data, 0, 16).TrimEnd('\0'));
     }
 
+    // 95 is EOPNOTSUPP: what 6.4 and 6.5 answer BPF_F_LINK with for a structure that has no validate and update (kernel/bpf/bpf_struct_ops.c), which no kernel of
+    // CI's matrix does, so the decision is what is tested. 22 is EINVAL, a kernel before 6.4; 12 is ENOMEM, an error of its own.
+    [Theory]
+    [InlineData(22, StructOpsAttachMechanism.Auto, false, true)]
+    [InlineData(22, StructOpsAttachMechanism.Link, false, true)] // the plain map then tells "no links here" apart from another refusal
+    [InlineData(22, StructOpsAttachMechanism.Auto, true, true)]
+    [InlineData(95, StructOpsAttachMechanism.Auto, false, true)]
+    [InlineData(95, StructOpsAttachMechanism.Auto, true, false)]
+    [InlineData(95, StructOpsAttachMechanism.Link, false, false)]
+    [InlineData(12, StructOpsAttachMechanism.Auto, false, false)]
+    public void A_refused_link_map_is_asked_for_without_the_link_only_where_that_can_be_the_answer(
+        int errno, StructOpsAttachMechanism mechanism, bool requiresLink, bool retries) =>
+        Assert.Equal(retries, BpfStructOps.TriesWithoutLink(errno, mechanism, requiresLink));
+
     private static void SendWith(string name)
     {
         using var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);

@@ -874,7 +874,8 @@ told the release it needs (`BpfFeatureUnsupportedException`).
   kernel's `bpf_struct_ops_<structure>`, so `tcp_congestion_ops`, `sched_ext_ops`
   and any other structure the kernel registers from BPF work alike; structures
   of kernel modules don't (module BTF isn't read). Each `Attach` makes a map and,
-  from 6.4, a link, which goes with the process; before 6.4, or with
+  from 6.4, a link, which goes with the process; before 6.4, on 6.4 and 6.5 for
+  a structure they cannot link (one without `validate` and `update`), or with
   `StructOpsAttachMechanism.Map`, the registration stays until disposed. Linux
   5.10.276 panics when TCP first calls into a registered congestion control where
   the SRSO mitigation (AMD) or the indirect target selection one (Intel) is on: a
