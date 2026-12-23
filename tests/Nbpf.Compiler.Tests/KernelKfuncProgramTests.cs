@@ -14,6 +14,7 @@ namespace Nbpf.Compiler.Tests;
 /// The kfuncs of session programs and of the struct_ops interfaces, from C#, in a real kernel. A family is skipped where the running kernel's BTF has none of
 /// its functions (<c>NeedsKfunc</c>): what brought each, and the options it needs, differ from kernel to kernel.
 /// </summary>
+[Collection(TestCgroup.Collection)] // one sched_ext scheduler can be registered at a time, and KernelTracingProgramTests registers one too
 public class KernelKfuncProgramTests
 {
     private const int Calls = 3;
