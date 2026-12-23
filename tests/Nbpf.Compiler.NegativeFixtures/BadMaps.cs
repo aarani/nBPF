@@ -15,6 +15,11 @@ public static partial class BadMapDeclarations
     [MaxEntries(4)] static ArrayOfMaps<ArrayMap<uint, ulong>> unsizedInner;
     [MaxEntries(4)] [ArenaAddress(100)] static Arena unaligned;
     [ArenaGlobal] static ulong homeless;                            // no arena
+    [MaxEntries(0)] static ArrayMap<uint, ulong> empty;             // a map holds something
+    [MaxEntries(5000)] static RingBuffer unevenRing;                // not a power of two
+    [MaxEntries(2048)] static UserRingBuffer smallRing;             // under a page
+    [MaxEntries(4)] [StackDepth(655361)] static StackTraceMap deepFrames;
+    [MaxEntries(1048577)] static Arena vast;                        // over 4 GB
 
     [Xdp]
     public static XdpAction Fine(XdpContext ctx) => XdpAction.Pass;

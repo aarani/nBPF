@@ -1,6 +1,9 @@
 namespace Nbpf.Kernel;
 
-/// <summary>How many frames a <see cref="StackTraceMap"/> keeps of each stack; 127, the kernel's default limit, without it.</summary>
+/// <summary>
+/// How many frames a <see cref="StackTraceMap"/> keeps of each stack; 127, the kernel's default limit, without it. A kernel whose
+/// <c>kernel.perf_event_max_stack</c> is lower than the number refuses the map as the object loads.
+/// </summary>
 [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
 public sealed class StackDepthAttribute(int frames) : Attribute
 {

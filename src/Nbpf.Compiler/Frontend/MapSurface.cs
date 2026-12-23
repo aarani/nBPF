@@ -17,6 +17,11 @@ internal static class MapSurface
     /// <summary><c>PERF_MAX_STACK_DEPTH</c>, the default of <c>kernel.perf_event_max_stack</c>.</summary>
     private const int DefaultStackDepth = 127;
 
+    // What no kernel takes, whatever machine it runs on. A machine's own limits (larger pages, its sysctls) are the kernel's to refuse as the object loads.
+    private const int MaxStackDepth = 640 * 1024; // as far as kernel.perf_event_max_stack can be raised
+    private const int MinPageSize = 4096;
+    private const ulong MaxArenaBytes = 1UL << 32;
+
     /// <summary>The map types that are not in <see cref="KernelSurface.KeyedMaps"/> or <see cref="KernelSurface.SequenceMaps"/>, with the kernel's type of each.</summary>
     private static readonly IReadOnlyDictionary<string, (MapKind Kind, int BpfType)> Others = new Dictionary<string, (MapKind, int)>
     {
@@ -107,6 +112,12 @@ internal static class MapSurface
             return Fail(DiagnosticCodes.MapNeedsMaxEntries, "needs [MaxEntries(n)]: a BPF map has a fixed size.");
         if (!sized && kind != MapKind.PerfEventArray && options.MaxEntries is not null)
             return Fail(DiagnosticCodes.UnsupportedType, "is a storage map, which has no size of its own (its values belong to what it stores them for): remove [MaxEntries].");
+        if (sized && options.MaxEntries is <= 0)
+            return Fail(DiagnosticCodes.UnsupportedType, $"has a size of {options.MaxEntries}: a map holds at least one entry.");
+        // A ring's size is a power of two and a multiple of the page size. A template says nothing of its size.
+        if (!template && kind is MapKind.RingBuffer or MapKind.UserRingBuffer && options.MaxEntries is { } bytes
+            && !(bytes >= MinPageSize && System.Numerics.BitOperations.IsPow2(bytes)))
+            return Fail(DiagnosticCodes.UnsupportedType, $"holds {bytes} bytes: a ring buffer's size is a power of two of pages, so of {MinPageSize} bytes at least.");
 
         int SizeOf(TypeSig value) => TypeLayouts.Of(value, out _)?.Size ?? 0;
 
@@ -136,10 +147,13 @@ internal static class MapSurface
             case MapKind.Arena:
                 (map.HasKey, map.HasValue) = (false, false);
                 map.Flags |= Mmapable;
+                // max_entries counts pages, so the smallest page gives the smallest arena: what does not fit with that fits nowhere.
+                var length = (ulong)map.MaxEntries * MinPageSize;
+                if (length > MaxArenaBytes)
+                    return Fail(DiagnosticCodes.UnsupportedType, $"has {map.MaxEntries} pages: an arena is 4 GB at most.");
                 if (options.ArenaAddress is { } address)
                 {
-                    var length = (ulong)map.MaxEntries * 4096;
-                    if (address == 0 || address % 4096 != 0 || address >> 32 != (address + length - 1) >> 32)
+                    if (address == 0 || address % MinPageSize != 0 || address >> 32 != (address + length - 1) >> 32)
                         return Fail(DiagnosticCodes.UnsupportedType, $"is mapped at 0x{address:x}: [ArenaAddress] takes the start of a page, with the whole arena inside one 4 GB range.");
                     map.Extra = address;
                 }
@@ -154,8 +168,8 @@ internal static class MapSurface
 
             case MapKind.StackTrace:
                 var frames = options.StackDepth ?? DefaultStackDepth;
-                if (frames <= 0)
-                    return Fail(DiagnosticCodes.UnsupportedType, $"keeps {frames} frames of each stack: [StackDepth] takes a positive number.");
+                if (frames is <= 0 or > MaxStackDepth)
+                    return Fail(DiagnosticCodes.UnsupportedType, $"keeps {frames} frames of each stack: [StackDepth] takes 1 to {MaxStackDepth}.");
                 // A frame is an address, or with build ids a struct bpf_stack_build_id of 32 bytes.
                 (map.KeyBytes, map.ValueBytes) = (4, frames * ((options.Flags & StackBuildIds) != 0 ? 32 : 8));
                 break;

@@ -786,12 +786,19 @@ gives each type its kernel number and its BTF definition, and the object model, 
 - **The definition is what the kernel accepts for the type.** A map whose key or value the kernel takes no BTF for has `key_size` and `value_size`; a storage map
   has the BTF types (which the kernel requires), no `max_entries` and `BPF_F_NO_PREALLOC`; an arena has `BPF_F_MMAPABLE`. What a type needs beyond `[MaxEntries]` is an
   attribute: `[StackDepth]`, `[BloomHashes]` (`map_extra`), `[InnerMaxEntries]`, `[InnerMapFlags]` and `[ArenaAddress]` (an arena's `map_extra`, which a
-  pinned arena needs to be mapped by another load). A declaration the kernel would refuse is a compile error.
+  pinned arena needs to be mapped by another load).
+- **What the compiler refuses and what the kernel does.** A declaration that every kernel would refuse is a compile error where the compiler checks it: a size of
+  no entries, a ring buffer (either way round) whose size is not a power of two of at least 4096 bytes, `[StackDepth]` outside 1 to 655360, more than 15
+  `[BloomHashes]`, an arena over 4 GB, an `[ArenaAddress]` that is not 4096-byte aligned or puts the arena across a 4 GB boundary, and the value and inner map
+  types a map cannot have. A limit of the machine the object is loaded on is not guessed at, and the kernel refuses the map as the object loads: where pages are
+  larger than 4096 bytes (some arm64 and others), a ring's size and an arena's address are multiples of that page and an arena's `max_entries` counts it; and
+  `[StackDepth]` is at most `kernel.perf_event_max_stack`, 127 unless it was raised.
 - **Maps of maps.** The definition has a `values` member that points at the inner map's definition, as libbpf's idiom does. `Lookup` gives an `InnerMap<TMap>`,
   checked for null like a value; its `Map` is a map of the type argument's shape, so it has the operations a map field of that type has. The host puts maps in.
 - **Programs of device and CPU maps** are `[XdpDevMap]` and `[XdpCpuMap]` methods (sections `xdp/devmap` and `xdp/cpumap`, or with `Frags = true` their `xdp.frags/…` forms, whose expected attach type the loader
   sets). They are not attached: the host puts them in a map's entry.
-- **Arena pointers.** The arena is in BPF address space 1. `[ArenaGlobal]` fields go in the `.addr_space.1` section, and the loader places them in the arena. An
+- **Arena pointers.** The arena is in BPF address space 1. `[ArenaGlobal]` fields go in the `.addr_space.1` section, and the loader places them in the arena, where
+  libbpf does: at its end from Linux 7.0, and at its start before, when the verifier takes no offset of 512 MiB or more into a map's memory. An
   access to one, and `Ref<T>` of an address (an arena pointer as the host or the arena holds it), are `addr_space_cast`s to address space 0, which the verifier
   and the JIT turn into the kernel's view. A program must reference the arena to cast, so the backend loads the map once in such a function.
 - **Where a program's type is not there yet.** The legacy cgroup storage's helper is for cgroup programs and inode storage's for LSM programs, and the socket maps'

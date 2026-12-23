@@ -298,6 +298,11 @@ public partial class DiagnosticsTests
             "unsizedInner' needs [InnerMaxEntries(n)]",
             "unaligned' is mapped at 0x64",
             "has [ArenaGlobal] fields",
+            "empty' has a size of 0",
+            "unevenRing' holds 5000 bytes",
+            "smallRing' holds 2048 bytes",
+            "deepFrames' keeps 655361 frames",
+            "vast' has 1048577 pages",
         ];
         Assert.Equal(reasons.Length, diagnostics.Count());
         Assert.All(reasons, reason => Assert.Single(diagnostics, d => d.Message.Contains(reason, StringComparison.Ordinal)));
