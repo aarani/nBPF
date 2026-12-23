@@ -43,20 +43,26 @@ public sealed class KprobeMultiAttachment : BpfAttachment
         _probes = probes;
     }
 
-    /// <summary>Attaches to the traceable functions that match <paramref name="pattern"/>.</summary>
+    /// <summary>
+    /// Attaches to the traceable functions that match <paramref name="pattern"/>. A link is given their addresses, as libbpf gives it: not
+    /// every name that ftrace lists is one the kernel finds again by name.
+    /// </summary>
     internal static KprobeMultiAttachment Attach(BpfProgram program, string pattern, bool returnProbe, MultiProbeMechanism mechanism)
     {
         ArgumentException.ThrowIfNullOrEmpty(pattern);
         if (!ProbePatterns.IsPattern(pattern))
             return Attach(program, [pattern], cookies: null, returnProbe, mechanism);
         var matched = ProbePatterns.KernelFunctions(pattern);
-        if (matched.Count == 0)
-            throw new ArgumentException($"No traceable kernel function matches '{pattern}'.", nameof(pattern));
-        return Attach(program, matched, cookies: null, returnProbe, mechanism);
+        return Attach(program, matched.Names, cookies: null, returnProbe, mechanism, matched.Addresses);
     }
 
+    /// <summary>
+    /// Attaches to <paramref name="functions"/>. <paramref name="addresses"/> are where a pattern's functions are, which a link is then created on
+    /// instead of on their names; null for functions the caller named.
+    /// </summary>
     internal static KprobeMultiAttachment Attach(
-        BpfProgram program, IReadOnlyList<string> functions, IReadOnlyList<ulong>? cookies, bool returnProbe, MultiProbeMechanism mechanism)
+        BpfProgram program, IReadOnlyList<string> functions, IReadOnlyList<ulong>? cookies, bool returnProbe, MultiProbeMechanism mechanism,
+        IReadOnlyList<ulong>? addresses = null)
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(functions);
@@ -84,7 +90,9 @@ public sealed class KprobeMultiAttachment : BpfAttachment
 
         if (mechanism != MultiProbeMechanism.PerProbe && program.LoadedForMulti != false)
         {
-            int result = BpfSyscall.TryCreateKprobeMultiLink(program.Handle, names, cookies?.ToArray(), returnProbe);
+            int result = addresses is null
+                ? BpfSyscall.TryCreateKprobeMultiLink(program.Handle, names, cookies?.ToArray(), returnProbe)
+                : BpfSyscall.TryCreateKprobeMultiLinkAt(program.Handle, addresses.ToArray(), returnProbe);
             if (result >= 0)
             {
                 var link = new BpfLinkHandle();
@@ -95,7 +103,7 @@ public sealed class KprobeMultiAttachment : BpfAttachment
             // For a program from a pin, EINVAL is also "not loaded for this link": a probe each then does.
             int errno = -result;
             if (!(errno == EINVAL && program.LoadedForMulti is null && mechanism == MultiProbeMechanism.Auto))
-                throw LinkError(errno, names.Length);
+                throw LinkError(errno, names.Length, byAddress: addresses is not null && program.LoadedForMulti == true);
         }
         else if (program.LoadedForMulti == true)
         {
@@ -118,8 +126,14 @@ public sealed class KprobeMultiAttachment : BpfAttachment
         return new KprobeMultiAttachment(names, returnProbe, MultiProbeMechanism.PerProbe, link: null, probes);
     }
 
-    private static BpfException LinkError(int errno, int count) => errno switch
+    private static BpfException LinkError(int errno, int count, bool byAddress) => errno switch
     {
+        // A pattern's functions are given by address, and without tracefs's available_filter_functions_addrs (Linux 6.5) the addresses are
+        // those of every symbol with a name ftrace lists: one of them may be a second function of that name, which ftrace does not trace.
+        EINVAL or ENOENT or ESRCH when byAddress => new BpfException(
+            $"BPF_LINK_CREATE (kprobe_multi on the {count} functions the pattern matched) failed with errno {errno}: the kernel refused one of " +
+            "their addresses. Before Linux 6.5 nothing says which of two functions of one name ftrace can trace; a narrower pattern, or the " +
+            "functions by name, leaves that one out.", errno),
         ENOENT or ESRCH => new BpfException(
             $"BPF_LINK_CREATE (kprobe_multi on {count} functions) failed: one of them is no function ftrace can trace. " +
             "tracefs's available_filter_functions lists those that are.", errno),

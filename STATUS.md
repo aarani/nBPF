@@ -483,6 +483,13 @@ Many functions at once (kprobe_multi and uprobe_multi):
   kprobe or uprobe for each function otherwise. The attachment does the same
   either way. A program loaded for a multi link can be attached no other way, so
   forcing `PerProbe` for one is refused.
+- **Patterns of kernel functions** are resolved as libbpf resolves them, and
+  the link is given addresses, not names: from tracefs's
+  `available_filter_functions_addrs` (6.5), or before it the symbols of
+  `/proc/kallsyms` whose names `available_filter_functions` lists. The kernel
+  does not find every listed name again by name, and one miss would fail a
+  broad pattern's whole link. A list of names stays names; so does a pattern
+  where the addresses cannot be read (`kptr_restrict`, no tracefs).
 - **Loading:** an object's `.multi` programs are loaded for the link where the
   kernel has it; `BpfProgram.LoadKprobeMulti` and `LoadUprobeMulti` do it for
   hand-assembled ones.
@@ -490,7 +497,8 @@ Many functions at once (kprobe_multi and uprobe_multi):
   exactly, by section, by pattern and by list, through the link and a probe for
   each function. The programs count the calls of a thread the test names:
   `bpf_get_current_pid_tgid` gives the root PID namespace's ids, which a test
-  in a container does not see.
+  in a container does not see. The resolution of a pattern into addresses is
+  tested on written lists, and in the kernel on its `bpf_fentry_test` functions.
 
 USDT probes:
 

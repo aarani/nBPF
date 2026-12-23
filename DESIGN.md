@@ -524,9 +524,15 @@ kprobe_multi and uprobe_multi, as built:
   `BPF_TRACE_KPROBE_MULTI` or `BPF_TRACE_UPROBE_MULTI`, and such a program can be put
   on a perf event no more. So the loader sets the attach type for `.multi` sections only
   where the feature probe says the link exists.
-- **Patterns** are resolved in user space: kernel functions against tracefs's
-  `available_filter_functions`, a binary's against its ELF symbol tables. The kernel
-  gets names or offsets, which is what the fallback needs too.
+- **Patterns** are resolved in user space, a binary's against its ELF symbol tables and
+  kernel functions as libbpf resolves them: against tracefs's
+  `available_filter_functions_addrs` (6.5), or before it the symbols of `/proc/kallsyms`
+  whose names `available_filter_functions` lists. A kprobe_multi link for a pattern is
+  given the addresses, since the kernel does not find every listed name again by name
+  (two functions of one name, module symbols) and one miss fails the whole link. A list
+  of names the caller gives stays names, and so does a pattern where the addresses are
+  hidden (`kptr_restrict`) or there is no tracefs. The per-function fallback uses names
+  too, and a uprobe_multi link file offsets.
 
 USDT, as built:
 

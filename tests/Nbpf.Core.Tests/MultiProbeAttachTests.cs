@@ -70,6 +70,65 @@ public class MultiProbeAttachTests
     public void Patterns_match_as_globs(string pattern, string name, bool matches)
         => Assert.Equal(matches, ProbePatterns.Matches(pattern, name));
 
+    // What a kprobe_multi link is given for a pattern is addresses, found as libbpf finds them.
+
+    [Fact]
+    public void A_pattern_takes_its_addresses_from_tracefs_where_it_lists_them()
+    {
+        string[] lines =
+        [
+            "ffffffff81000100 vfs_write",
+            "ffffffff81000000 vfs_read",
+            "ffffffff81000200 do_sys_open",
+            "ffffffff81000300 vfs_read",            // a second function of the name
+            "ffffffffc0000000 vfs_thing [module]",
+        ];
+
+        var matched = ProbePatterns.FromAddressList("vfs_*", lines);
+
+        Assert.Equal(["vfs_read", "vfs_thing", "vfs_write"], matched.Names);
+        Assert.Equal([0xffffffff81000000ul, 0xffffffff81000100ul, 0xffffffff81000300ul, 0xffffffffc0000000ul], matched.Addresses);
+        Assert.Throws<ArgumentException>(() => ProbePatterns.FromAddressList("nbpf_*", lines));
+        Assert.Throws<InvalidDataException>(() => ProbePatterns.FromAddressList("vfs_*", ["vfs_read"]));
+    }
+
+    [Fact]
+    public void Before_tracefs_lists_addresses_they_are_those_of_the_traceable_names_in_kallsyms()
+    {
+        string[] traceable = ["vfs_read", "vfs_write", "vfs_thing [module]", "vfs_lto", "do_sys_open"];
+        string[] kallsyms =
+        [
+            "ffffffff81000000 T vfs_read",
+            "ffffffff81000100 t vfs_write",
+            "ffffffff81000150 T vfs_untraced",      // matches, but ftrace does not list it
+            "ffffffff81000200 T do_sys_open",
+            "ffffffff81000400 t vfs_lto.llvm.1234", // listed without the suffix
+            "ffffffffc0000000 t vfs_thing\t[module]",
+        ];
+
+        var matched = ProbePatterns.FromKallsyms("vfs_*", traceable, kallsyms);
+
+        Assert.Equal(["vfs_lto", "vfs_read", "vfs_thing", "vfs_write"], matched.Names);
+        Assert.Equal([0xffffffff81000000ul, 0xffffffff81000100ul, 0xffffffff81000400ul, 0xffffffffc0000000ul], matched.Addresses);
+        Assert.Throws<ArgumentException>(() => ProbePatterns.FromKallsyms("nbpf_*", traceable, kallsyms));
+    }
+
+    [Fact]
+    public void Addresses_that_are_hidden_or_unchecked_leave_the_names()
+    {
+        // kptr_restrict: every address reads as zero.
+        var hidden = ProbePatterns.FromKallsyms("vfs_*", ["vfs_read", "vfs_write"], ["0000000000000000 T vfs_read", "0000000000000000 T vfs_write"]);
+        Assert.Equal(["vfs_read", "vfs_write"], hidden.Names);
+        Assert.Null(hidden.Addresses);
+        Assert.Null(ProbePatterns.FromAddressList("vfs_*", ["0000000000000000 vfs_read", "0000000000000000 vfs_write"]).Addresses);
+
+        // No tracefs: the text symbols that match, which nothing says ftrace knows.
+        var unlisted = ProbePatterns.FromKallsyms(
+            "vfs_*", traceable: null, ["ffffffff81000000 T vfs_read", "ffffffff81000100 d vfs_data", "ffffffff81000200 t vfs_write"]);
+        Assert.Equal(["vfs_read", "vfs_write"], unlisted.Names);
+        Assert.Null(unlisted.Addresses);
+    }
+
     [Fact]
     public void A_function_list_takes_no_patterns_and_one_cookie_each()
     {
@@ -180,6 +239,27 @@ public class MultiProbeAttachTests
 
         using var attachment = program.AttachKprobeMulti([Getpgid, Getsid]);
         Assert.Equal([Getpgid, Getsid], attachment.Functions);
+    }
+
+    [AttachFeatureFact(KprobeMulti = true)]
+    public void A_pattern_is_attached_by_the_addresses_of_what_it_matches()
+    {
+        // The kernel's own test functions, bpf_fentry_test1 and on: several, all traceable.
+        const string Pattern = "bpf_fentry_test?";
+        var matched = ProbePatterns.KernelFunctions(Pattern);
+        Assert.Contains("bpf_fentry_test1", matched.Names);
+        Assert.True(matched.Names.Count >= 5, $"The pattern matched {matched.Names.Count} functions.");
+        if (matched.Addresses is { } addresses)
+            Assert.True(addresses.Count >= matched.Names.Count, $"{addresses.Count} addresses for {matched.Names.Count} names.");
+
+        BpfInsn[] insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
+        using var program = BpfProgram.LoadKprobeMulti(insns);
+
+        using var entries = program.AttachKprobeMulti(Pattern);
+        Assert.Equal(MultiProbeMechanism.Link, entries.Mechanism);
+        Assert.Equal(matched.Names, entries.Functions);
+        using var returns = program.AttachKretprobeMulti(Pattern);
+        Assert.True(returns.IsReturnProbe);
     }
 
     [AttachFeatureFact(Cookies = true)]

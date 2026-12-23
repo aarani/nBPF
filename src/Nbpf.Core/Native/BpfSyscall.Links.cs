@@ -150,6 +150,23 @@ internal static unsafe partial class BpfSyscall
         }
     }
 
+    /// <summary>A kprobe_multi link on the functions at <paramref name="addresses"/>, as a pattern's are given: the new fd, or the negated errno.</summary>
+    internal static int TryCreateKprobeMultiLinkAt(BpfProgHandle program, ReadOnlySpan<ulong> addresses, bool returnProbe)
+    {
+        fixed (ulong* addressesPtr = addresses)
+        {
+            var attr = new KprobeMultiLinkAttr
+            {
+                ProgFd = (uint)program.Fd,
+                AttachType = (uint)BpfAttachType.TraceKprobeMulti,
+                MultiFlags = returnProbe ? ReturnProbeFlag : 0,
+                Count = (uint)addresses.Length,
+                Addresses = (ulong)addressesPtr,
+            };
+            return Invoke(BpfCmd.LinkCreate, ref attr);
+        }
+    }
+
     /// <summary>A uprobe_multi link on file offsets of <paramref name="path"/>, in process <paramref name="pid"/> or (0) in every one: the new fd, or the negated errno.</summary>
     internal static int TryCreateUprobeMultiLink(
         BpfProgHandle program, string path, ReadOnlySpan<ulong> offsets, ReadOnlySpan<ulong> refCounterOffsets, ReadOnlySpan<ulong> cookies,
