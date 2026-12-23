@@ -83,6 +83,8 @@ examples/              Programs that use the published nuget.org packages, as an
                       references it, loads each through its generated skeleton class and checks them; run-linux.sh runs it in a container (not built by CI).
                       examples/Tutorial: the code of the website's tutorial, a Kernel/ library with one small object for each chapter and one
                       application for each (Host.Hello, Host.Counter, ...); CI builds and runs it from the packed packages (eng/tutorial-smoke.sh)
+playground/             The browser playground (playground/README.md): the language service, its WebAssembly wrapper and the VS Code
+                        extension (not in nBPF.sln; tested by the Playground workflow)
 website/               The documentation site (https://nbpf.io): a Docusaurus (React) site with a landing page, the learning pages (website/docs/learn, written
                       by hand: eBPF's concepts, a tutorial and how-to pages), the project pages (these Markdown files), a blog, an availability matrix of
                       helpers, program types and map types by kernel, and the API reference. The project and API pages are generated, not checked in

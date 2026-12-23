@@ -1,0 +1,24 @@
+# The playground
+
+C# nBPF programs in VS Code for the Web: completion, hover, signature help and errors, the C# compiler's and nBPF's own, with no server. It opens the
+tutorial's chapters, each with its kernel project and its application, and the deliberate mistakes of `examples/Mistakes`.
+
+| Folder | What it is |
+|---|---|
+| `Session/` | The language service: Roslyn, `Nbpf.Compiler` and `Nbpf.SourceGen` over an in-memory workspace. Plain .NET, tested natively. |
+| `Wasm/` | The same, compiled to WebAssembly, with the calls the extension makes. |
+| `extension/` | The VS Code extension: it serves the sample workspaces and passes the editor's questions to a worker. JavaScript, because VS Code requires it; no logic beyond that. |
+| `Tests/` | Every tutorial chapter builds with its application, completion works across the two projects, and each mistake raises exactly the errors it is marked with. |
+
+The application's `counter.` completes because the session does what `Nbpf.Core.targets` does in a build: it compiles the kernel project to objects and hands
+them to the skeleton generator. Loading a program needs a kernel, so nothing here runs one.
+
+## Build and try
+
+```bash
+eng/build-playground.sh                 # artifacts/playground/extension; add --aot for the faster, slower-to-build form
+npx @vscode/test-web --quality stable --extensionDevelopmentPath artifacts/playground/extension --folder-uri nbpf:/Counter
+dotnet test playground/Tests            # needs eng/build-kernel-types.sh to have run
+```
+
+`?folder=nbpf:/<sample>` chooses the sample: a tutorial chapter (`Hello`, `Counter`, …) or a mistake (`UnboundedLoop`, …).
