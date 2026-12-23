@@ -26,7 +26,8 @@ concurrency:
 
 jobs:
   playground:
-    runs-on: ubuntu-latest
+    # Pinned: Playwright has no Chromium for the Ubuntu that ubuntu-latest now is.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
