@@ -152,26 +152,23 @@ public sealed class XdpAttachment : IDisposable
     /// <summary>Detaches the program. A link is closed; a netlink attachment is
     /// removed with another RTM_SETLINK, only if the interface still runs this program.
     /// It is not an error if it no longer does, or if the interface has disappeared.</summary>
+    /// <exception cref="BpfException">The netlink detach failed. The attachment is unchanged;
+    /// calling <see cref="Dispose"/> again retries.</exception>
     public void Dispose()
     {
         if (_detached)
             return;
-        _detached = true;
 
         if (_link is not null)
         {
             _link.Dispose();
-            return;
         }
-
-        try
+        else
         {
             DetachNetlink();
-        }
-        finally
-        {
             _program!.DangerousRelease();
         }
+        _detached = true;
     }
 
     private void DetachNetlink()

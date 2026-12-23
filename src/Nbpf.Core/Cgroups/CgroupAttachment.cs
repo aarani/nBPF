@@ -250,19 +250,18 @@ public sealed class CgroupAttachment : IDisposable
     /// <summary>Detaches the program: closes the link, or issues BPF_PROG_DETACH. A
     /// program the kernel no longer has attached (e.g. its cgroup was removed) is not
     /// an error.</summary>
+    /// <exception cref="BpfException">BPF_PROG_DETACH failed. The attachment is unchanged;
+    /// calling <see cref="Dispose"/> again retries.</exception>
     public void Dispose()
     {
         if (_detached)
             return;
-        _detached = true;
 
         if (_link is not null)
         {
             _link.Dispose();
-            return;
         }
-
-        try
+        else
         {
             int result = BpfSyscall.TryProgDetach(_cgroup!.Fd, _program!, (BpfAttachType)(uint)AttachType);
             if (result < 0 && -result != ENOENT)
@@ -270,12 +269,10 @@ public sealed class CgroupAttachment : IDisposable
                     $"BPF_PROG_DETACH from cgroup {CgroupPath} ({AttachType}) failed with errno {-result}. " +
                     "The program is still attached; BPF_PROG_ATTACH attachments outlive the process.",
                     -result);
-        }
-        finally
-        {
             _program!.DangerousRelease();
             _cgroup!.Dispose();
         }
+        _detached = true;
     }
 
     private static CgroupDirHandle OpenCgroup(string cgroupPath)
