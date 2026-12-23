@@ -181,6 +181,14 @@ public static partial class SchedulerSuffixedKfuncs
         public const string Name = "nbpf_suffixed";
         public const ulong Flags = 1UL << 3;
 
+        // Without it the kernel puts a woken task on an idle CPU itself, and Enqueue is not asked.
+        [StructOpsMember]
+        public static int SelectCpu(KPtr<Vmlinux.TaskStruct> p, int prevCpu, ulong wakeFlags)
+        {
+            var idle = false;
+            return Kfuncs.ScxBpfSelectCpuDfl(p, prevCpu, wakeFlags, ref idle);
+        }
+
         [StructOpsMember]
         public static void Enqueue(KPtr<Vmlinux.TaskStruct> p, ulong enqFlags)
         {
