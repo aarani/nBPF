@@ -128,6 +128,25 @@ public class KernelLoopTests
         Assert.Equal(Models["OverPacket"](frame).Total, obj.Maps["total"].AsTyped<uint, ulong>()[0u]);
     }
 
+    [KernelTheory]
+    [InlineData(int.MinValue)]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(5)]
+    [InlineData(64)]
+    [InlineData(65)]
+    public void A_loop_to_or_from_a_signed_limit_checked_from_above_is_accepted(int n)
+    {
+        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("LoopSignedLimit"));
+        obj.Maps["limit"].AsTyped<uint, int>()[0u] = n;
+
+        ulong expected = 0;
+        if (n <= 64)
+            for (var i = 1; i <= n; i++) expected += (ulong)(i - 1) + (ulong)i * 10_000 + 100_000_000;
+        Assert.Equal(n <= 64 ? Drop : Pass, obj.Programs["Run"].TestRun(Frame(0)));
+        Assert.Equal(expected, obj.Maps["total"].AsTyped<uint, ulong>()[0u]);
+    }
+
     [KernelFact]
     public void A_loop_writes_through_the_pointer_it_looked_up_last()
     {

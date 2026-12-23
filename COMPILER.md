@@ -908,6 +908,10 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
   the first step wraps). A
   limit is known when it is a constant, masked (`n & 31`), a narrow load (a byte or a short), a value an earlier
   branch checked, or an outer loop's counter; a limit that is only as large as its type is no bound.
+  In a signed comparison the far end may be negative: after `if (n > 64) return`, `i < n` and `for (i = n; i > 0; i--)`
+  run at most 64 times, and a negative `n` not at all. The limit and the start must still both lie inside `int`, and the
+  counter must not wrap. A counter that starts from such a value gets a constant exit on the start's range too. Compared
+  as unsigned, a negative value is a huge one and bounds nothing.
 - **Then the budget** (**NBPF6002**): the verifier walks the iterations one after another, with a budget of one
   million instructions. The cost of a program is its IR instructions weighted by how often each block runs (the
   product of the bounds of the loops around it), with each called function's cost added at its call sites. It counts
@@ -918,7 +922,7 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
 - **How it is checked.** On **6.8.12 and 6.18.64**: each of the 11 bounded shapes runs in the kernel on 10 inputs
   against a C# model of the same loop (110 cases), and a packet loop on 6 frame lengths; the three refused shapes are
   compiled with the check off and refused by both kernels, so the errors are not spurious. On the host: negative
-  fixtures with the expected lines marked (`LoopBounds` holds 17 loops, 8 refused, among them byte counters that wrap,
+  fixtures with the expected lines marked (`LoopBounds` holds accepted and refused loops side by side, among them byte counters that wrap,
   `!=` a variable, a limit from a map value, a loop bounded by a parameter of its callee, and a counter whose test only
   runs on some iterations), and the exact trip count of each loop. Mutations that make a test fail: a bound off by one,
   the wrap check removed, a type-wide limit accepted as a bound, an exit that need not run every iteration.

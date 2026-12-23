@@ -150,6 +150,43 @@ public static partial class LoopBounds
         return XdpAction.Pass;
     }
 
+    [Xdp]
+    public static XdpAction SignedLimitNotCheckedAbove(XdpContext ctx)
+    {
+        var slot = table.Lookup(0);
+        if (slot.IsNull) return XdpAction.Aborted;
+        int n = (int)slot.Value;
+        ulong sum = 0;
+        for (int i = 0; i < n; i++) sum += (ulong)i; // error NBPF6001
+        if (n < 0) return XdpAction.Pass;
+        for (int i = 0; i < n; i++) sum += (ulong)i; // error NBPF6001
+        sink = sum;
+        return XdpAction.Pass;
+    }
+
+    [Xdp]
+    public static XdpAction SignedLimitComparedUnsigned(XdpContext ctx)
+    {
+        var slot = table.Lookup(0);
+        if (slot.IsNull) return XdpAction.Aborted;
+        int n = (int)slot.Value;
+        if (n > 64) return XdpAction.Pass;
+        ulong sum = 0;
+        for (uint i = 0; i < (uint)n; i++) sum += i; // error NBPF6001
+        sink = sum;
+        return XdpAction.Pass;
+    }
+
+    [Xdp]
+    public static XdpAction ByteCountingDownThatWraps(XdpContext ctx)
+    {
+        ulong sum = 0;
+        // A byte is never below zero, so the signed comparison it is widened for is always true.
+        for (byte i = 10; i >= 0; i--) sum += i; // error NBPF6001
+        sink = sum;
+        return XdpAction.Pass;
+    }
+
     private static ulong Total(uint n)
     {
         ulong sum = 0;
