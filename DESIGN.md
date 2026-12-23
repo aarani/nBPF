@@ -1115,9 +1115,11 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
   *Built* (`MemlockLimit`), the way libbpf does it. The first map or program
   creation checks for `bpf_ktime_get_coarse_ns`, which arrived with memcg
   accounting in 5.11. Only where it's missing is the limit raised to unlimited,
-  once per process, with `AutoRaise` as the opt-out. A failed raise turns the
-  resulting `EPERM` into a memlock-specific message. The live 5.4 run (§8.4)
-  checks it with an 8 MiB map against the guest's 64 KiB default.
+  once per process, with `AutoRaise` as the opt-out. Where the probe is refused,
+  the kernel's release decides. A failed raise turns the resulting `EPERM` into
+  a memlock message, which keeps the capability advice unless the probe showed
+  an old kernel. The live 5.4 run (§8.4) checks the raise with an 8 MiB map
+  against the guest's 64 KiB default.
 - **Split privilege model.** *Built.* A small privileged loader pins maps, programs
   and links under `/sys/fs/bpf` (`BpfLoadOptions`, `[PinByName]`, `Pin`), then the
   C# service opens them by path (`BpfMap<,>.Open`, `BpfLink.Open` and so on). It

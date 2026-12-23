@@ -34,11 +34,23 @@ public static class MemlockLimit
         Disabled,
     }
 
+    /// <summary>What is known about where the running kernel charges BPF memory.</summary>
+    internal enum Charging
+    {
+        /// <summary>The memory cgroup (5.11+).</summary>
+        Memcg,
+        /// <summary>RLIMIT_MEMLOCK: the probe worked and found a kernel without memcg accounting.</summary>
+        Memlock,
+        /// <summary>Either: the probe was refused, and the release does not say 5.11 or newer.</summary>
+        Unknown,
+    }
+
     /// <summary>bpf_ktime_get_coarse_ns, 5.11 like memcg-based accounting.</summary>
     private const int KtimeGetCoarseNs = 160;
 
     private static readonly object Gate = new();
     private static Outcome? _outcome;
+    private static Charging _charging;
 
     /// <summary>What the first creation decided, or null before it.</summary>
     internal static Outcome? Result
@@ -60,18 +72,30 @@ public static class MemlockLimit
         if (!OperatingSystem.IsLinux())
             return Outcome.NotNeeded;
 
+        bool? memcg = null;
         try
         {
-            if (KernelFeatures.Running.HasHelper(BpfProgType.CgroupSkb, KtimeGetCoarseNs))
-                return Outcome.NotNeeded;
+            memcg = KernelFeatures.Running.HasHelper(BpfProgType.CgroupSkb, KtimeGetCoarseNs);
         }
         catch (BpfPermissionException)
         {
-            // An EPERM here can be the memlock limit itself, on a kernel where it is
-            // tiny enough to refuse even the probe. Raising it is harmless either way.
+            // Refused for want of capabilities, or by the memlock limit itself, where it is
+            // tiny enough to refuse even the probe. The release has to do.
         }
+        _charging = Classify(memcg, Environment.OSVersion.Version);
+        if (_charging == Charging.Memcg)
+            return Outcome.NotNeeded;
         return TryRaise() ? Outcome.Raised : Outcome.RaiseFailed;
     }
+
+    /// <summary>The probe's answer (null when it was refused) goes first, since distributions
+    /// backport; the release is only for when there is none.</summary>
+    internal static Charging Classify(bool? probedMemcg, Version release) => probedMemcg switch
+    {
+        true => Charging.Memcg,
+        false => Charging.Memlock,
+        null => release >= new Version(5, 11) ? Charging.Memcg : Charging.Unknown,
+    };
 
     private static bool TryRaise()
     {
@@ -91,17 +115,34 @@ public static class MemlockLimit
         return current.Maximum == Libc.RLIM_INFINITY;
     }
 
-    /// <summary>For an EPERM: the extra explanation, when the memlock limit is the
-    /// likely cause rather than missing capabilities.</summary>
+    /// <summary>For an EPERM: the extra explanation, when the memlock limit is or may be
+    /// the cause.</summary>
     internal static string? EpermHint()
     {
-        if (Result != Outcome.RaiseFailed)
+        Outcome? outcome;
+        Charging charging;
+        lock (Gate)
+            (outcome, charging) = (_outcome, _charging);
+        if (outcome != Outcome.RaiseFailed)
             return null;
         Libc.getrlimit(Libc.RLIMIT_MEMLOCK, out var limit);
-        string current = limit.Current == Libc.RLIM_INFINITY ? "unlimited" : $"{limit.Current / 1024} KiB";
-        return "This kernel predates 5.11, so BPF maps and programs are charged against " +
-               $"RLIMIT_MEMLOCK, which is {current} and couldn't be raised. Raise it before " +
-               "starting the process (ulimit -l unlimited, or LimitMEMLOCK=infinity for a " +
-               "systemd service), or grant CAP_SYS_RESOURCE.";
+        return Describe(charging, limit.Current == Libc.RLIM_INFINITY ? "unlimited" : $"{limit.Current / 1024} KiB");
+    }
+
+    /// <summary>The explanation when the limit couldn't be raised; it replaces the capability
+    /// advice, so it repeats it unless the probe showed the limit to be what counts.</summary>
+    internal static string? Describe(Charging charging, string limit)
+    {
+        const string Raise = "Raise it before starting the process (ulimit -l unlimited, or LimitMEMLOCK=infinity " +
+                             "for a systemd service), or grant CAP_SYS_RESOURCE.";
+        return charging switch
+        {
+            Charging.Memlock => "This kernel predates 5.11, so BPF maps and programs are charged against " +
+                                $"RLIMIT_MEMLOCK, which is {limit} and couldn't be raised. {Raise}",
+            Charging.Unknown => "The process needs CAP_BPF and CAP_PERFMON (kernel 5.8+) or CAP_SYS_ADMIN. If it has " +
+                                "them, the cause may be that a kernel before 5.11 charges BPF maps and programs against " +
+                                $"RLIMIT_MEMLOCK, which is {limit} and couldn't be raised. {Raise}",
+            _ => null,
+        };
     }
 }
