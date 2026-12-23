@@ -8,7 +8,10 @@ internal static class Names
 {
     // Members the generated class has itself, and those every object has.
     private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
-        { "Options", "Defaults", "Load", "Loaded", "Dispose", "Equals", "GetHashCode", "GetType", "ToString", "Finalize", "MemberwiseClone" };
+        { "Options", "Defaults", "Load", "Loaded", "ReadObject", "Dispose", "Equals", "GetHashCode", "GetType", "ToString", "Finalize", "MemberwiseClone" };
+
+    /// <summary>Whether the class, or every object, has a member of this name, whatever the object is.</summary>
+    internal static bool IsReserved(string name) => Reserved.Contains(name);
 
     /// <summary><c>drops</c> is <c>Drops</c>, <c>xdp_bad_udp</c> is <c>XdpBadUdp</c>, and a name that is already PascalCase stays as it is.</summary>
     internal static string Pascal(string name)

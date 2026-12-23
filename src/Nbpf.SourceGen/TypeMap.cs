@@ -10,15 +10,28 @@ internal sealed record StructShape(string Name, int Size, IReadOnlyList<string> 
 /// Turns BTF types into C# types for the generated class. An integer is the C# integer of its size and sign, a struct is the host's own type of that name when it has one
 /// (a struct shared with the program, declared once) and otherwise a struct generated into the class from the BTF, with the members at the offsets the object has them.
 /// What has no C# form (a pointer, an array, a union, a bit-field, something wider than 8 bytes) has no type here, and the member that would have it is left untyped.
+/// A generated struct has the object's name for it. When the class has a member or another struct of that name, the class itself has it, or one of the struct's own
+/// fields does, the struct is <c>NameStruct</c> instead, then <c>NameStruct2</c>, <c>NameStruct3</c>.
 /// </summary>
-internal sealed class TypeMap(Func<StructShape, string?> findHostType)
+internal sealed class TypeMap(Func<StructShape, string?> findHostType, ICollection<string> declared)
 {
     private readonly Dictionary<string, string> _generated = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _generatedSize = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _identifiers = new(StringComparer.Ordinal); // the C# name of each generated struct
+    private readonly HashSet<string> _used = new(StringComparer.Ordinal);                   // those names
+    private readonly HashSet<string> _objects = new(StringComparer.Ordinal);                // the object's own, which a suffixed name must not be
     private readonly Dictionary<IBtfStruct, string?> _host = new(); // asked once each, so a refusal is reported once
 
     /// <summary>The structs written into the class, in the order they were asked for: their C# source.</summary>
     public IReadOnlyList<string> GeneratedStructs => _generated.Values.ToList();
+
+    /// <summary>Keeps the names of these types' structs, and of the structs in them, from being given to another struct with a suffix, whichever is written first.</summary>
+    public void Reserve(IEnumerable<IBtfType?> types)
+    {
+        foreach (var type in types)
+            if (Peel(type) is IBtfStruct structure && _objects.Add(Names.Member(structure.Name)))
+                Reserve(structure.Members.Select(m => (IBtfType?)m.Type));
+    }
 
     /// <summary>The C# type of <paramref name="type"/>, or null when it has none.</summary>
     public string? Describe(IBtfType? type)
@@ -74,19 +87,41 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType)
         }
 
         if (_generated.ContainsKey(name))
-            return _generatedSize[name] == structure.SizeBytes ? Names.Member(name) : null; // two structs of one name and different sizes: the second is not expressed
+            return _generatedSize[name] == structure.SizeBytes ? _identifiers[name] : null; // two structs of one name and different sizes: the second is not expressed
 
+        var identifier = Identifier(name, members.Select(m => Names.Member(m.Name)));
         var text = new StringBuilder();
         text.AppendLine($"        /// <summary>The object's <c>{name}</c>: {structure.SizeBytes} bytes, laid out as the object has it.</summary>");
         text.AppendLine($"        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = {structure.SizeBytes})]");
-        text.AppendLine($"        public struct {Names.Member(name)}");
+        text.AppendLine($"        public struct {identifier}");
         text.AppendLine("        {");
         foreach (var (memberName, type, offset) in members)
             text.AppendLine($"            [global::System.Runtime.InteropServices.FieldOffset({offset})] public {type} {Names.Member(memberName)};");
         text.AppendLine("        }");
         _generated.Add(name, text.ToString());
         _generatedSize.Add(name, structure.SizeBytes);
-        return Names.Member(name);
+        _identifiers.Add(name, identifier);
+        return identifier;
+    }
+
+    private string Identifier(string name, IEnumerable<string> fields)
+    {
+        var own = new HashSet<string>(fields, StringComparer.Ordinal);
+        bool Declared(string candidate) => Names.IsReserved(candidate) || declared.Contains(candidate);
+        // A property also declares get_ and set_ of its name.
+        bool Taken(string candidate) => own.Contains(candidate) || _used.Contains(candidate) || Declared(candidate)
+            || ((candidate.StartsWith("get_", StringComparison.Ordinal) || candidate.StartsWith("set_", StringComparison.Ordinal)) && Declared(candidate.Substring(4)));
+
+        var result = Names.Member(name);
+        var suffixed = result.TrimStart('@') + "Struct";
+        if (Taken(result))
+        {
+            result = suffixed;
+            for (var i = 2; Taken(result) || _objects.Contains(result); i++)
+                result = suffixed + i;
+        }
+        _used.Add(result);
+        return result;
     }
 
     internal static IBtfType? Peel(IBtfType? type)
