@@ -54,8 +54,7 @@ jobs:
           dotnet test tests/Nbpf.Compiler.Tests -c Release --no-build
 
   # The NuGet packages, made and used: eng/pack.sh makes every package into a local feed, and eng/pack-smoke.sh builds a program that references only the two
-  # meta packages, restored from that feed alone into an empty package cache. Nothing is published. Its actions, and those of the publish job, are pinned by commit:
-  # these two jobs are the way a package takes to nuget.org, and a tag can be moved.
+  # meta packages, restored from that feed alone into an empty package cache. Nothing is published.
   packages:
     runs-on: ubuntu-latest
     steps:
@@ -145,6 +144,7 @@ jobs:
   # Publishes the packages of a v* tag to nuget.org, and only after every job above, the whole kernel matrix included, passed. No API key is stored: nuget.org trusts this
   # workflow (a trusted publishing policy for this repository, ci.yml and the "package" environment) and NuGet/login trades the job's
   # OIDC token for a short-lived key. The environment name and id-token permission must match that policy or nuget.org refuses the token.
+  # Its actions, and those of the packages job that makes what it pushes, are pinned by commit: a tag such as v4 can be moved to other code.
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build, packages, linux-tests, interop, kernels]
