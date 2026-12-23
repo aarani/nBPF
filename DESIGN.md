@@ -546,6 +546,9 @@ USDT, as built:
   arguments are read.
 - **Spec ids** travel as the attach cookie (5.15), or before it by probe address
   (`__bpf_usdt_ip_to_spec_id`). The program's own USDT cookie is in the spec.
+  Which of the two is a probe (the helper, and a perf-event link that takes a cookie),
+  as libbpf's `FEAT_BPF_COOKIE` is, and `LINUX_HAS_BPF_COOKIE` is given the same answer:
+  a kernel below 5.15 with cookies backported uses them.
 - **libbpf's linkage rule.** `usdt.bpf.h`'s functions are global and `__hidden`, and
   the verifier would check a global function without knowing its caller. The loader
   marks hidden and internal global functions static in the BTF, as libbpf does.

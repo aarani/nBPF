@@ -120,7 +120,7 @@ public sealed class UsdtAttachment : BpfAttachment
                 throw UprobeMultiAttachment.LinkError(-result, path, processId);
             }
 
-            var cookies = maps is not null && KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.PerfLinkCookie);
+            var cookies = maps is not null && Externs.HasBpfCookie;
             var probes = new List<UprobeAttachment>(offsets.Length);
             try
             {

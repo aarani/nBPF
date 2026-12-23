@@ -232,8 +232,17 @@ internal sealed class Externs
         _ => throw new InvalidOperationException($"a .kconfig value of BTF kind {type.Kind} is not supported: use bool, a tristate, a number or a char array."),
     };
 
-    /// <summary>What <c>LINUX_HAS_BPF_COOKIE</c> says: a program may ask for its attach cookie (Linux 5.15). The USDT attachments must agree with it.</summary>
-    internal static bool HasBpfCookie => KernelVersionCode() >= (5 << 16 | 15 << 8);
+    /// <summary>BPF_FUNC_get_attach_cookie.</summary>
+    private const int GetAttachCookie = 174;
+
+    /// <summary>
+    /// What <c>LINUX_HAS_BPF_COOKIE</c> says: a program may ask for its attach cookie, and a perf-event link gives it one. Found by asking the
+    /// kernel, as libbpf's <c>FEAT_BPF_COOKIE</c> is, and not from its version (5.15 upstream): a distribution's older kernel may have them.
+    /// The USDT attachments, which pass the cookie the program then asks for, go by the same answer.
+    /// </summary>
+    internal static bool HasBpfCookie =>
+        KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.PerfLinkCookie)
+        && KernelFeatures.Running.HasHelper(BpfProgType.Kprobe, GetAttachCookie);
 
     /// <summary>KERNEL_VERSION(major, minor, patch) of the running kernel; Ubuntu's signature file has the upstream version where uname does not.</summary>
     private static int KernelVersionCode()

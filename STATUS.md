@@ -507,7 +507,9 @@ USDT probes:
   libbpf's `usdt.bpf.h` (and a C# `[Usdt]` program) reads. Programs find their
   spec by attach cookie (5.15) or, before it, by address in
   `__bpf_usdt_ip_to_spec_id`. It uses a `uprobe_multi` link where the program was
-  loaded for one, and uprobes otherwise.
+  loaded for one, and uprobes otherwise. Whether the kernel has cookies, which
+  is also what the object's `LINUX_HAS_BPF_COOKIE` is given, is probed as
+  libbpf probes it and not read off the version, so a backport counts.
 - **libbpf versions:** objects built against the `usdt.bpf.h` of libbpf 0.8 to
   1.6 (a 208-byte `struct __bpf_usdt_spec`) and of libbpf 1.7 and newer (304
   bytes, with the index register and scale of an indexed argument) are both
