@@ -81,11 +81,11 @@ internal sealed class BtfTypes(BtfBuilder btf)
             return known;
 
         var layout = TypeLayouts.Of(type, out var reason) ?? throw new NotSupportedException(reason);
-        var members = layout.Fields
-            .OrderBy(f => f.Value.Offset)
-            .Select(f => new BtfMemberSpec(f.Key, For(f.Value.Type), f.Value.Offset * 8))
-            .ToList();
-        var id = _structs[type.FullName] = btf.Struct(Name(type), layout.Size, members);
+        var fields = layout.Fields.OrderBy(f => f.Value.Offset).ToList();
+        // The struct has its id before its members have their types: a pointer among them may lead back to it.
+        var id = _structs[type.FullName] = btf.Struct(Name(type), layout.Size, fields.Select(f => new BtfMemberSpec(f.Key, 0, f.Value.Offset * 8)).ToList());
+        for (var i = 0; i < fields.Count; i++)
+            btf.SetMemberType(id, i, For(fields[i].Value.Type));
 
         // __contains(node type, member): what a list head or a tree root holds, on the member that it is.
         var component = 0;
