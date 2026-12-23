@@ -6,12 +6,8 @@
 namespace Nbpf.Kernel;
 
 /// <summary>
-/// The kernel functions programs may call (kfuncs), 170 of the 272 the pinned kernel tags (23 more are written by hand). The loader resolves each by name in the running kernel's BTF, and says
-/// which the kernel lacks. Not here, for want of what they need:
-/// a struct_ops program (#43): 63.
-/// a struct_ops program: TCP congestion control (#43): 11.
-/// arena maps and address spaces (#47): 3.
-/// kprobe session programs (#44): 2.
+/// The kernel functions programs may call (kfuncs), 244 of the 272 the pinned kernel tags (28 more are written by hand). The loader resolves each by name in the running kernel's BTF, and says
+/// which the kernel lacks.
 /// </summary>
 public static partial class Kfuncs
 {
@@ -26,6 +22,18 @@ public static partial class Kfuncs
     /// <summary>The kernel function <c>__scx_bpf_select_cpu_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("__scx_bpf_select_cpu_and", "0,1,2")]
     public static int ScxBpfSelectCpuAnd(KPtr<Vmlinux.TaskStruct> p, KPtr<Vmlinux.Cpumask> cpusAllowed, KPtr<Vmlinux.ScxBpfSelectCpuAndArgs> args) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_arena_alloc_pages</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.</summary>
+    [KfuncStub("bpf_arena_alloc_pages", "0,1,2,3,4")]
+    public static ulong BpfArenaAllocPages(Arena arena, ulong addr, uint pageCnt, int nodeId, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_arena_free_pages</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.</summary>
+    [KfuncStub("bpf_arena_free_pages", "0,1,2")]
+    public static void BpfArenaFreePages(Arena arena, ulong ptr, uint pageCnt) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_arena_reserve_pages</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.</summary>
+    [KfuncStub("bpf_arena_reserve_pages", "0,1,2")]
+    public static int BpfArenaReservePages(Arena arena, ulong ptr, uint pageCnt) => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cgroup_acquire</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cgroup_acquire", "0")]
@@ -495,6 +503,26 @@ public static partial class Kfuncs
     [KfuncStub("bpf_put_mem_cgroup", "0")]
     public static void BpfPutMemCgroup(KPtr<Vmlinux.MemCgroup> memcg) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_qdisc_bstats_update</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_qdisc_bstats_update", "0,1")]
+    public static void BpfQdiscBstatsUpdate(KPtr<Vmlinux.Qdisc> sch, KPtr<Vmlinux.SkBuff> skb) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_qdisc_init_prologue</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_qdisc_init_prologue", "0,1")]
+    public static int BpfQdiscInitPrologue(KPtr<Vmlinux.Qdisc> sch, KPtr<Vmlinux.NetlinkExtAck> extack) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_qdisc_reset_destroy_epilogue</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_qdisc_reset_destroy_epilogue", "0")]
+    public static void BpfQdiscResetDestroyEpilogue(KPtr<Vmlinux.Qdisc> sch) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_qdisc_skb_drop</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_qdisc_skb_drop", "0,1")]
+    public static void BpfQdiscSkbDrop(KPtr<Vmlinux.SkBuff> skb, KPtr<Vmlinux.BpfSkBuffPtr> toFreeList) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_qdisc_watchdog_schedule</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_qdisc_watchdog_schedule", "0,1,2")]
+    public static void BpfQdiscWatchdogSchedule(KPtr<Vmlinux.Qdisc> sch, ulong expire, ulong deltaNs) => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_rcu_read_lock</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_rcu_read_lock", "")]
     public static void BpfRcuReadLock() => throw KernelOnly.Exception();
@@ -694,6 +722,270 @@ public static partial class Kfuncs
     /// <summary>The kernel function <c>css_rstat_updated</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("css_rstat_updated", "0,1")]
     public static void CssRstatUpdated(KPtr<Vmlinux.CgroupSubsysState> css, int cpu) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>cubictcp_acked</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("cubictcp_acked", "0,1")]
+    public static void CubictcpAcked(KPtr<Vmlinux.Sock> sk, KPtr<Vmlinux.AckSample> sample) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>cubictcp_cong_avoid</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("cubictcp_cong_avoid", "0,1,2")]
+    public static void CubictcpCongAvoid(KPtr<Vmlinux.Sock> sk, uint ack, uint acked) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>cubictcp_cwnd_event</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("cubictcp_cwnd_event", "0,1")]
+    public static void CubictcpCwndEvent(KPtr<Vmlinux.Sock> sk, uint @event) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>cubictcp_init</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("cubictcp_init", "0")]
+    public static void CubictcpInit(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>cubictcp_recalc_ssthresh</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("cubictcp_recalc_ssthresh", "0")]
+    public static uint CubictcpRecalcSsthresh(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>cubictcp_state</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("cubictcp_state", "0,1")]
+    public static void CubictcpState(KPtr<Vmlinux.Sock> sk, byte newState) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>hid_bpf_allocate_context</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("hid_bpf_allocate_context", "0")]
+    public static KPtr<Vmlinux.HidBpfCtx> HidBpfAllocateContext(uint hidId) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>hid_bpf_get_data</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
+    [KfuncStub("hid_bpf_get_data", "0,1,sR")]
+    public static MapValue<T> HidBpfGetData<T>(KPtr<Vmlinux.HidBpfCtx> ctx, uint offset) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>hid_bpf_hw_output_report</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
+    [KfuncStub("hid_bpf_hw_output_report", "0,1,s1")]
+    public static int HidBpfHwOutputReport<T>(KPtr<Vmlinux.HidBpfCtx> ctx, ref T buf) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>hid_bpf_hw_request</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
+    [KfuncStub("hid_bpf_hw_request", "0,1,s1,2,3")]
+    public static int HidBpfHwRequest<T>(KPtr<Vmlinux.HidBpfCtx> ctx, ref T buf, uint rtype, uint reqtype) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>hid_bpf_input_report</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
+    [KfuncStub("hid_bpf_input_report", "0,1,2,s2")]
+    public static int HidBpfInputReport<T>(KPtr<Vmlinux.HidBpfCtx> ctx, uint type, ref T buf) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>hid_bpf_release_context</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("hid_bpf_release_context", "0")]
+    public static void HidBpfReleaseContext(KPtr<Vmlinux.HidBpfCtx> ctx) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>hid_bpf_try_input_report</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
+    [KfuncStub("hid_bpf_try_input_report", "0,1,2,s2")]
+    public static int HidBpfTryInputReport<T>(KPtr<Vmlinux.HidBpfCtx> ctx, uint type, ref T buf) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_cpu_curr</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_cpu_curr", "0")]
+    public static KPtr<Vmlinux.TaskStruct> ScxBpfCpuCurr(int cpu) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_cpu_node</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_cpu_node", "0")]
+    public static int ScxBpfCpuNode(int cpu) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_cpu_rq</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_cpu_rq", "0")]
+    public static KPtr<Vmlinux.Rq> ScxBpfCpuRq(int cpu) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_cpuperf_cap</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_cpuperf_cap", "0")]
+    public static uint ScxBpfCpuperfCap(int cpu) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_cpuperf_cur</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_cpuperf_cur", "0")]
+    public static uint ScxBpfCpuperfCur(int cpu) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_cpuperf_set</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_cpuperf_set", "0,1")]
+    public static void ScxBpfCpuperfSet(int cpu, uint perf) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_create_dsq</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_create_dsq", "0,1")]
+    public static int ScxBpfCreateDsq(ulong dsqId, int node) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_destroy_dsq</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_destroy_dsq", "0")]
+    public static void ScxBpfDestroyDsq(ulong dsqId) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dispatch_cancel</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dispatch_cancel", "")]
+    public static void ScxBpfDispatchCancel() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dispatch_nr_slots</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dispatch_nr_slots", "")]
+    public static uint ScxBpfDispatchNrSlots() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dsq_insert</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dsq_insert", "0,1,2,3")]
+    public static void ScxBpfDsqInsert(KPtr<Vmlinux.TaskStruct> p, ulong dsqId, ulong slice, ulong enqFlags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dsq_insert___v2</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dsq_insert___v2", "0,1,2,3")]
+    public static bool ScxBpfDsqInsertV2(KPtr<Vmlinux.TaskStruct> p, ulong dsqId, ulong slice, ulong enqFlags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dsq_insert_vtime</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dsq_insert_vtime", "0,1,2,3,4")]
+    public static void ScxBpfDsqInsertVtime(KPtr<Vmlinux.TaskStruct> p, ulong dsqId, ulong slice, ulong vtime, ulong enqFlags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dsq_move</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dsq_move", "0,1,2,3")]
+    public static bool ScxBpfDsqMove(ref BpfIterScxDsq it, KPtr<Vmlinux.TaskStruct> p, ulong dsqId, ulong enqFlags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dsq_move_set_slice</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dsq_move_set_slice", "0,1")]
+    public static void ScxBpfDsqMoveSetSlice(ref BpfIterScxDsq it, ulong slice) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dsq_move_set_vtime</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dsq_move_set_vtime", "0,1")]
+    public static void ScxBpfDsqMoveSetVtime(ref BpfIterScxDsq it, ulong vtime) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dsq_move_to_local</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dsq_move_to_local", "0")]
+    public static bool ScxBpfDsqMoveToLocal(ulong dsqId) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dsq_move_vtime</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dsq_move_vtime", "0,1,2,3")]
+    public static bool ScxBpfDsqMoveVtime(ref BpfIterScxDsq it, KPtr<Vmlinux.TaskStruct> p, ulong dsqId, ulong enqFlags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dsq_nr_queued</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dsq_nr_queued", "0")]
+    public static int ScxBpfDsqNrQueued(ulong dsqId) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_dsq_peek</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_dsq_peek", "0")]
+    public static KPtr<Vmlinux.TaskStruct> ScxBpfDsqPeek(ulong dsqId) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_events</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
+    [KfuncStub("scx_bpf_events", "0,s0")]
+    public static void ScxBpfEvents<T>(ref T events) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_get_idle_cpumask</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_get_idle_cpumask", "")]
+    public static KPtr<Vmlinux.Cpumask> ScxBpfGetIdleCpumask() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_get_idle_cpumask_node</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_get_idle_cpumask_node", "0")]
+    public static KPtr<Vmlinux.Cpumask> ScxBpfGetIdleCpumaskNode(int node) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_get_idle_smtmask</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_get_idle_smtmask", "")]
+    public static KPtr<Vmlinux.Cpumask> ScxBpfGetIdleSmtmask() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_get_idle_smtmask_node</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_get_idle_smtmask_node", "0")]
+    public static KPtr<Vmlinux.Cpumask> ScxBpfGetIdleSmtmaskNode(int node) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_get_online_cpumask</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_get_online_cpumask", "")]
+    public static KPtr<Vmlinux.Cpumask> ScxBpfGetOnlineCpumask() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_get_possible_cpumask</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_get_possible_cpumask", "")]
+    public static KPtr<Vmlinux.Cpumask> ScxBpfGetPossibleCpumask() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_kick_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_kick_cpu", "0,1")]
+    public static void ScxBpfKickCpu(int cpu, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_locked_rq</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_locked_rq", "")]
+    public static KPtr<Vmlinux.Rq> ScxBpfLockedRq() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_now</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_now", "")]
+    public static ulong ScxBpfNow() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_nr_cpu_ids</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_nr_cpu_ids", "")]
+    public static uint ScxBpfNrCpuIds() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_nr_node_ids</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_nr_node_ids", "")]
+    public static uint ScxBpfNrNodeIds() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_pick_any_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_pick_any_cpu", "0,1")]
+    public static int ScxBpfPickAnyCpu(KPtr<Vmlinux.Cpumask> cpusAllowed, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_pick_any_cpu_node</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_pick_any_cpu_node", "0,1,2")]
+    public static int ScxBpfPickAnyCpuNode(KPtr<Vmlinux.Cpumask> cpusAllowed, int node, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_pick_idle_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_pick_idle_cpu", "0,1")]
+    public static int ScxBpfPickIdleCpu(KPtr<Vmlinux.Cpumask> cpusAllowed, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_pick_idle_cpu_node</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_pick_idle_cpu_node", "0,1,2")]
+    public static int ScxBpfPickIdleCpuNode(KPtr<Vmlinux.Cpumask> cpusAllowed, int node, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_put_cpumask</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_put_cpumask", "0")]
+    public static void ScxBpfPutCpumask(KPtr<Vmlinux.Cpumask> cpumask) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_put_idle_cpumask</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_put_idle_cpumask", "0")]
+    public static void ScxBpfPutIdleCpumask(KPtr<Vmlinux.Cpumask> idleMask) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_reenqueue_local</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_reenqueue_local", "")]
+    public static uint ScxBpfReenqueueLocal() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_reenqueue_local___v2</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_reenqueue_local___v2", "")]
+    public static void ScxBpfReenqueueLocalV2() => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_select_cpu_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_select_cpu_and", "0,1,2,3,4")]
+    public static int ScxBpfSelectCpuAnd(KPtr<Vmlinux.TaskStruct> p, int prevCpu, ulong wakeFlags, KPtr<Vmlinux.Cpumask> cpusAllowed, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_select_cpu_dfl</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_select_cpu_dfl", "0,1,2,3")]
+    public static int ScxBpfSelectCpuDfl(KPtr<Vmlinux.TaskStruct> p, int prevCpu, ulong wakeFlags, ref bool isIdle) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_task_cgroup</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_task_cgroup", "0")]
+    public static KPtr<Vmlinux.Cgroup> ScxBpfTaskCgroup(KPtr<Vmlinux.TaskStruct> p) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_task_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_task_cpu", "0")]
+    public static int ScxBpfTaskCpu(KPtr<Vmlinux.TaskStruct> p) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_task_running</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_task_running", "0")]
+    public static bool ScxBpfTaskRunning(KPtr<Vmlinux.TaskStruct> p) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_task_set_dsq_vtime</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_task_set_dsq_vtime", "0,1")]
+    public static bool ScxBpfTaskSetDsqVtime(KPtr<Vmlinux.TaskStruct> p, ulong vtime) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_task_set_slice</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_task_set_slice", "0,1")]
+    public static bool ScxBpfTaskSetSlice(KPtr<Vmlinux.TaskStruct> p, ulong slice) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_test_and_clear_cpu_idle</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("scx_bpf_test_and_clear_cpu_idle", "0")]
+    public static bool ScxBpfTestAndClearCpuIdle(int cpu) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>tcp_cong_avoid_ai</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("tcp_cong_avoid_ai", "0,1,2")]
+    public static void TcpCongAvoidAi(KPtr<Vmlinux.TcpSock> tp, uint w, uint acked) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>tcp_reno_cong_avoid</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("tcp_reno_cong_avoid", "0,1,2")]
+    public static void TcpRenoCongAvoid(KPtr<Vmlinux.Sock> sk, uint ack, uint acked) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>tcp_reno_ssthresh</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("tcp_reno_ssthresh", "0")]
+    public static uint TcpRenoSsthresh(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>tcp_reno_undo_cwnd</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("tcp_reno_undo_cwnd", "0")]
+    public static uint TcpRenoUndoCwnd(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>tcp_slow_start</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("tcp_slow_start", "0,1")]
+    public static uint TcpSlowStart(KPtr<Vmlinux.TcpSock> tp, uint acked) => throw KernelOnly.Exception();
 }
 
 /// <summary><c>struct bpf_iter_bits</c>, which only kfuncs look inside (16 bytes).</summary>

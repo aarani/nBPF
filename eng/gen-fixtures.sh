@@ -16,9 +16,25 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o           tc programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o      fentry/fexit programs for the attach tests
 #   tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o      uprobe programs for the attach tests
+#   tests/Nbpf.Elf.Tests/Fixtures/multi-probe.bpf.o       kprobe.multi and uprobe.multi programs
+#   tests/Nbpf.Elf.Tests/Fixtures/multi-cookie.bpf.o      the same with attach cookies
+#   tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.o              USDT programs, against the system's usdt.bpf.h (libbpf 1.6 or older)
+#   tests/Nbpf.Elf.Tests/Fixtures/usdt-1.7.bpf.o          the same against the usdt.bpf.h of libbpf 1.7
+#   tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so          the user-space library with USDT probes they attach to
+#   tests/Nbpf.Elf.Tests/Fixtures/xdp-frags.bpf.o         a multi-buffer XDP program
+#   tests/Nbpf.Elf.Tests/Fixtures/cgroup-newer.bpf.o      cgroup programs of the hooks newer than 5.4
+#   tests/Nbpf.Elf.Tests/Fixtures/cgroup-sockopt.bpf.o    cgroup_sockopt programs
+#   tests/Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o       cgroup programs of the unix socket hooks
+#   tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o           a map pinned by name, for the pinning tests
+#   tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o        a TCP congestion control, for the struct_ops tests
+#   tests/Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o         cgroup and task iterators, for the iterator options tests
+#   tests/Nbpf.Elf.Tests/Fixtures/replace-target.bpf.o    XDP and tc programs with global functions to replace and trace
+#   tests/Nbpf.Elf.Tests/Fixtures/on-program.bpf.o        freplace, fentry and fexit programs on those functions
 #   tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o            __kconfig, __ksym and kfunc externs
+#   tests/Nbpf.Elf.Tests/Fixtures/net-attach.bpf.o, lwt*.bpf.o  programs attached to sockmaps, sockets, the flow dissector and routes
 #   tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o     subprograms and globals, for the BTF tests
 #   tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o   globals in sections of their own, and string literals
+#   tests/Nbpf.Elf.Tests/Fixtures/maps*.bpf.o, arena.bpf.o   the map types, by the kernel each object needs
 #   tests/Nbpf.Elf.Tests/Fixtures/core-sample.bpf.o   object carrying CO-RE relocations
 #   tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf     .BTF of the CO-RE sample
 #   tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf.ext .BTF.ext of the CO-RE sample
@@ -109,9 +125,63 @@ compile "$tc_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o" -mcpu=v2
 fentry_src="$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.c"
 compile "$fentry_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o" -mcpu=v2
 
+# The struct_ops fixture, likewise.
+struct_ops_src="$root/tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.c"
+compile "$struct_ops_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o" -mcpu=v2
+
+# The iterator fixture, likewise.
+compile "$root/tests/Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+
+# The programs on programs, and the programs they are on, likewise.
+for name in replace-target on-program; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+done
+
 # The uprobe fixture, likewise.
 uprobe_src="$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.c"
 compile "$uprobe_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" -mcpu=v2
+
+# The pinning fixture, likewise.
+pin_src="$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.c"
+compile "$pin_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+
+# The multi-probe and multi-buffer XDP fixtures, likewise.
+for name in multi-probe multi-cookie xdp-frags; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2
+done
+
+# The cgroup hooks newer than 5.4 and sockopt, and the unix socket ones (6.7) apart: a kernel without a hook does not load its program.
+for name in cgroup-newer cgroup-sockopt cgroup-unix; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2
+done
+
+# The network attach fixtures, likewise: sockmaps, sockets and the flow dissector; lightweight tunnels; and SRv6, which not every kernel takes.
+for name in net-attach lwt lwt-seg6local; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+done
+
+# The USDT fixtures: a BPF object built against libbpf's usdt.bpf.h (needs libbpf-dev, 1.6 or older: this is the fixture of the older layout),
+# and the user-space library it probes (x86_64 only, so it is rebuilt only on such a machine).
+compile "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.o" -mcpu=v2 -D__TARGET_ARCH_x86 \
+    -I/usr/include/x86_64-linux-gnu -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+# The same programs against the usdt.bpf.h of libbpf 1.7, which lays struct __bpf_usdt_spec out differently and reads indexed arguments. Only
+# that header is libbpf 1.7's, fetched at its pinned hash (1.8's is the same file); what it includes is the system's.
+usdt17_sha256=c88a507912c9ea1dcc793be4d63e627f51ffa877e3521969860dc0665d93fb73
+mkdir -p "$tmp/libbpf-1.7/bpf"
+curl --fail --silent --show-error --location --retry 3 --max-time 60 -o "$tmp/libbpf-1.7/bpf/usdt.bpf.h" \
+    https://raw.githubusercontent.com/libbpf/libbpf/v1.7.0/src/usdt.bpf.h
+echo "$usdt17_sha256  $tmp/libbpf-1.7/bpf/usdt.bpf.h" | sha256sum -c --quiet - || {
+    echo "error: usdt.bpf.h is not the libbpf v1.7.0 header pinned in eng/gen-fixtures.sh" >&2
+    exit 1
+}
+compile "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-1.7.bpf.o" -mcpu=v2 -D__TARGET_ARCH_x86 \
+    -I"$tmp/libbpf-1.7" -idirafter /usr/include/bpf -I/usr/include/x86_64-linux-gnu \
+    -fdebug-prefix-map="$tmp/"= -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+if [ "$(uname -m)" = x86_64 ]; then
+    "$clang" -O2 -fPIC -shared -nostdlib -fvisibility=hidden -Wl,--build-id=none \
+        -o "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so" "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.c"
+    "$objcopy" --strip-debug "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so"
+fi
 
 # The BTF fixture: nested static calls, a global function, several globals, -mcpu=v2 so that it loads on 5.4.
 calls_src="$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.c"
@@ -129,7 +199,17 @@ compile "$kernels_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o"
            --dump-section .BTF.ext="$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf.ext" \
            "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o"
 
+# The map type fixtures, one object for each kernel an object needs: maps (5.4), maps-progs (5.9), maps-storage (5.10), maps-task-storage (5.11),
+# maps-bloom (5.16), maps-new (6.1), arena and arena-big (6.9).
+for name in maps maps-progs maps-storage maps-task-storage maps-bloom; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2
+done
+for name in maps-new arena arena-big; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v3
+done
+
 for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
+         "$root"/tests/Nbpf.Elf.Tests/Fixtures/{maps,maps-progs,maps-storage,maps-task-storage,maps-bloom,maps-new,arena,arena-big}.bpf.o \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/elf-sample.btf" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/elf-sample.btf.ext" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/sample.bpf.o" \
@@ -143,7 +223,21 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-hooks.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/tc-drop.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/fentry-count.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o" \
+         "$root"/tests/Nbpf.Elf.Tests/Fixtures/{replace-target,on-program}.bpf.o \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/multi-probe.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/multi-cookie.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-1.7.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/usdt-target.so" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/xdp-frags.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-newer.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-sockopt.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o" \
+         "$root"/tests/Nbpf.Elf.Tests/Fixtures/{net-attach,lwt,lwt-seg6local}.bpf.o \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o" \

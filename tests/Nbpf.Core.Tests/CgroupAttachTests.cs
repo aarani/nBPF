@@ -242,6 +242,49 @@ public class CgroupAttachTests
         Assert.Equal(hasLinks ? CgroupAttachMechanism.Link : CgroupAttachMechanism.ProgAttach, auto.Mechanism);
     }
 
+    [KernelFeatureFact(ProgType = BpfProgType.CgroupSkb, Cgroup2 = true, Pinning = true)]
+    public void A_pinned_cgroup_link_stays_attached_until_it_is_unpinned()
+    {
+        using var pins = new PinDirectory();
+        using var cgroup = TestCgroup.Create();
+        using var obj = BpfObject.Load(DropObject);
+        using var receiver = Receiver();
+        using var inside = cgroup.Inside(() => new UdpClient(AddressFamily.InterNetwork));
+
+        using (var attachment = obj.Programs["drop_egress"].AttachCgroup(cgroup.Path))
+        {
+            if (attachment.Mechanism == CgroupAttachMechanism.ProgAttach)
+            {
+                var refused = Assert.Throws<InvalidOperationException>(() => attachment.Pin(pins["egress"]));
+                Assert.Contains("BPF_PROG_ATTACH", refused.Message);
+                return;
+            }
+
+            attachment.Pin(pins["egress"]);
+            Assert.False(attachment.DetachesOnProcessExit);
+
+            // Unpin gives the pin up again, and the attachment is this process's alone until it is pinned once more.
+            attachment.Unpin();
+            Assert.Null(attachment.PinnedPath);
+            Assert.True(attachment.DetachesOnProcessExit);
+            Assert.False(File.Exists(pins["egress"]));
+            Assert.Throws<InvalidOperationException>(attachment.Unpin);
+            attachment.Pin(pins["egress"]);
+            Assert.Equal(pins["egress"], attachment.PinnedPath);
+        }
+
+        // Disposed, and still attached.
+        for (int i = 0; i < Datagrams; i++)
+            TrySend(inside);
+        Assert.Equal((ulong)Datagrams, Hits(obj, 0));
+
+        using (var link = BpfLink.Open(pins["egress"]))
+            Assert.Equal(Environment.OSVersion.Version < new Version(5, 8) ? BpfLinkType.Unspecified : BpfLinkType.Cgroup, link.Type);
+
+        BpfFs.Unpin(pins["egress"]);
+        DetachSettle.Settle(() => TrySend(inside), () => Hits(obj, 0));
+    }
+
     private static UdpClient Receiver()
     {
         var client = FixedPort.UdpReceiver(new IPEndPoint(IPAddress.Loopback, BlockedPort));

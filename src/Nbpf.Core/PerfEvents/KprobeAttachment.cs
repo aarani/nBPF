@@ -14,7 +14,7 @@ namespace Nbpf.Core;
 /// program should stay attached; an unreachable attachment is detached when the
 /// garbage collector finalizes its handles.
 /// </remarks>
-public sealed class KprobeAttachment : IDisposable
+public sealed class KprobeAttachment : BpfAttachment
 {
     private const int ENOENT = 2, EINVAL = 22;
 
@@ -37,6 +37,10 @@ public sealed class KprobeAttachment : IDisposable
     /// <summary>How the program was attached: never <see cref="PerfEventAttachMechanism.Auto"/>.</summary>
     public PerfEventAttachMechanism Mechanism { get; }
 
+    internal override BpfLinkHandle? LinkHandle => _link;
+
+    private protected override string WhyNotPinnable => PerfEventAttach.NotPinnable;
+
     private KprobeAttachment(
         string function, ulong offset, bool isReturnProbe, PerfEventAttachMechanism mechanism,
         PerfEventHandle perfEvent, BpfLinkHandle? link)
@@ -50,7 +54,7 @@ public sealed class KprobeAttachment : IDisposable
     }
 
     internal static KprobeAttachment Attach(
-        BpfProgram program, string function, ulong offset, bool isReturnProbe, PerfEventAttachMechanism mechanism)
+        BpfProgram program, string function, ulong offset, bool isReturnProbe, PerfEventAttachMechanism mechanism, ulong? cookie = null)
     {
         ArgumentNullException.ThrowIfNull(program);
         if (program.Type != BpfProgType.Kprobe)
@@ -81,7 +85,7 @@ public sealed class KprobeAttachment : IDisposable
 
         try
         {
-            var (used, link) = PerfEventAttach.Attach(program, perfEvent, mechanism, target);
+            var (used, link) = PerfEventAttach.Attach(program, perfEvent, mechanism, target, cookie);
             return new KprobeAttachment(function, offset, isReturnProbe, used, perfEvent, link);
         }
         catch
@@ -132,7 +136,7 @@ public sealed class KprobeAttachment : IDisposable
 
     /// <summary>Detaches the program: closes the link (if any), then the perf event,
     /// which also removes the probe.</summary>
-    public void Dispose()
+    public override void Dispose()
     {
         _link?.Dispose();
         _perfEvent.Dispose();

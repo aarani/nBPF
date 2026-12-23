@@ -14,6 +14,20 @@ internal sealed partial class FunctionBuilder
         for (var i = count - 1; i >= 0; i--)
             args[i] = Pop(st);
 
+        // The maps among them, the receiver included; which map each is can only be told once the function is built.
+        for (var i = 0; i < count; i++)
+        {
+            var type = method.Signature.HasThis && i == 0 ? method.DeclaringType : method.Signature.Parameters[i - (method.Signature.HasThis ? 1 : 0)];
+            if (args[i].Value is { } map && TypeClass.Classify(type).Kind == ClassKind.Map)
+                _mapUses.Add((map, _loc));
+        }
+
+        if (KernelSurface.OwnerOf(method)?.FullName == KernelSurface.UsdtContext)
+        {
+            st.Add(EmitUsdtMember(f, method, args));
+            return;
+        }
+
         if (TryIntrinsic(method, args, out var result))
         {
             if (result is { } value)
@@ -82,6 +96,34 @@ internal sealed partial class FunctionBuilder
             : Entry.Of(ReadVar(new Var(frame.Id, VarKind.Ret, 0), returnBlock));
     }
 
+    // ------------------------------------------------------------------ USDT
+
+    /// <summary>The most arguments a USDT probe has, and the bytes of the description of one (Nbpf.Kernel's UsdtArgSpec): libbpf 1.7's.</summary>
+    private const int UsdtArguments = 12, UsdtArgSpecSize = 24;
+
+    /// <summary>A method of Nbpf.Kernel's UsdtRuntime, inlined here.</summary>
+    private Entry InlineUsdt(Frame frame, string name, params IrInst[] args)
+    {
+        var kernel = _fn.Method.DeclaringType.Assembly.Set.Find(KernelSurface.Assembly)!;
+        var runtime = kernel.GetType(kernel.FindType(KernelSurface.UsdtRuntime)!.Value);
+        return InlineCall(frame, runtime.Methods.First(m => m.Name == name), [.. args])!.Value;
+    }
+
+    /// <summary>ctx.Arg, TryArg, ArgCount and Cookie of a UsdtContext.</summary>
+    private Entry EmitUsdtMember(Frame frame, MethodRef method, Entry[] args)
+    {
+        var context = ValueOf(args[0]);
+        if (method.Name is "get_ArgCount" or "get_Cookie")
+            return InlineUsdt(frame, method.Name[4..], context);
+
+        var index = PopLike(args[1]);
+        if (index.Op != Op.Const || index.Imm is < 0 or >= UsdtArguments)
+            throw Unsupported(DiagnosticCodes.DisallowedCall, $"'UsdtContext.{method.Name}' takes a constant index from 0 to {UsdtArguments - 1}.");
+        return method.Name == "Arg"
+            ? InlineUsdt(frame, "ArgValue", context, index)
+            : InlineUsdt(frame, "TryArg", context, index, PopLike(args[2]));
+    }
+
     // ------------------------------------------------------------------ the kernel surface
 
     /// <summary>Recognizes members of Nbpf.Kernel that mean something to the compiler beyond their body.</summary>
@@ -129,16 +171,34 @@ internal sealed partial class FunctionBuilder
 
         if (ContextFields.Find(method) is { } contextField)
         {
-            // A field of the program's context (SkBuffContext.Len): one load at the field's own offset, of its own size, from the context pointer.
-            var type = method.Signature.ReturnType;
-            var mem = MemOf(type, out var shape)
-                ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"a context field of type '{type}' cannot be read.");
-            result = Entry.Of(Load(ValueOf(args[0]), mem, shape, contextField.Offset));
+            result = EmitContextField(method, args, contextField);
+            return true;
+        }
+
+        if (ContextFields.FindPacket(method) is { } packetMember)
+        {
+            result = Entry.Of(EmitContextPacket(args, packetMember));
+            return true;
+        }
+
+        if (owner.FullName == KernelSurface.UsdtRuntime)
+        {
+            // The context as a number, which register offsets are added to, and a pointer to one of the specs in the map value.
+            if (method.Name == "RegistersAddress")
+            {
+                result = Entry.Of(ValueOf(args[0]));
+                return true;
+            }
+
+            var index = PopLike(args[1]);
+            if (index.Op != Op.Const)
+                throw Unsupported(DiagnosticCodes.DisallowedCall, "the index of a USDT argument must be a constant.");
+            result = Entry.Of(Offset(PopLike(args[0]), index.Imm * UsdtArgSpecSize));
             return true;
         }
 
         // The maps indexed by a key all do these three the same way, and the queue and the stack theirs.
-        switch (KernelSurface.KeyedMaps.ContainsKey(owner.FullName) ? $"KeyedMap::{method.Name}"
+        switch (KernelSurface.KeyedMaps.ContainsKey(owner.FullName) || MapSurface.IsKeyedMember(owner.FullName, method.Name) ? $"KeyedMap::{method.Name}"
             : KernelSurface.SequenceMaps.ContainsKey(owner.FullName) ? $"SequenceMap::{method.Name}"
             : owner.FullName == KernelSurface.TypedRingBuffer ? $"Nbpf.Kernel.RingBuffer::{method.Name}"
             : $"{owner.FullName}::{method.Name}")
@@ -165,26 +225,8 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
-            case "Nbpf.Kernel.XdpContext::get_Packet" or "Nbpf.Kernel.SkBuffContext::get_Packet":
-            {
-                // The packet is the context's data and data_end, two adjacent 32-bit fields: xdp_md's are first (offset 0), __sk_buff's are at 76 and 80.
-                var packet = Emit(Op.PacketOf, IrShape.Packet, ValueOf(args[0]));
-                packet.Imm = owner.FullName == "Nbpf.Kernel.SkBuffContext" ? 76 : 0;
-                result = Entry.Of(packet);
-                return true;
-            }
-
-            case "Nbpf.Kernel.XdpContext::get_Data" or "Nbpf.Kernel.SkBuffContext::get_Data" or "Nbpf.Kernel.XdpContext::get_DataEnd" or "Nbpf.Kernel.SkBuffContext::get_DataEnd":
-            {
-                // data and data_end, two adjacent 32-bit fields of the context, which the verifier reads as packet pointers.
-                var end = method.Name == "get_DataEnd";
-                var pointer = Emit(end ? Op.PacketDataEnd : Op.PacketData, IrShape.Ptr, ValueOf(args[0]));
-                pointer.Imm = (owner.FullName == "Nbpf.Kernel.SkBuffContext" ? 76 : 0) + (end ? 4 : 0);
-                result = Entry.Of(pointer);
-                return true;
-            }
-
-            case "Nbpf.Kernel.FentryContext::Arg" or "Nbpf.Kernel.FexitContext::Arg":
+            case "Nbpf.Kernel.FentryContext::Arg" or "Nbpf.Kernel.FexitContext::Arg" or "Nbpf.Kernel.RawTracepointContext::Arg"
+                or "Nbpf.Kernel.FmodRetContext::Arg" or "Nbpf.Kernel.LsmContext::Arg":
             {
                 var index = PopLike(args[1]);
                 if (index.Op != Op.Const || index.Imm is < 0 or >= MaxArgumentSlots)
@@ -193,9 +235,27 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
-            case "Nbpf.Kernel.FexitContext::get_ReturnValue":
+            case "Nbpf.Kernel.FexitContext::get_ReturnValue" or "Nbpf.Kernel.FmodRetContext::get_ReturnValue":
                 result = Entry.Of(Load(ValueOf(args[0]), MemType.U64, IrShape.I64, ReturnSlot() * 8));
                 return true;
+
+            case "Nbpf.Kernel.IteratorContext::get_Seq" or "Nbpf.Kernel.IteratorContext::get_SessionId" or "Nbpf.Kernel.IteratorContext::get_SequenceNumber":
+                result = Entry.Of(ReadIteratorMeta(ValueOf(args[0]), method.Name["get_".Length..]));
+                return true;
+
+            case "Nbpf.Kernel.PerfEventContext::get_SamplePeriod" or "Nbpf.Kernel.PerfEventContext::get_Address" or "Nbpf.Kernel.PerfEventContext::get_InstructionPointer"
+                or "Nbpf.Kernel.PerfEventContext::get_StackPointer" or "Nbpf.Kernel.PerfEventContext::get_FramePointer":
+                result = Entry.Of(EmitPerfRead(ValueOf(args[0]), method.Name["get_".Length..], 0));
+                return true;
+
+            case "Nbpf.Kernel.PerfEventContext::Arg":
+            {
+                var index = PopLike(args[1]);
+                if (index.Op != Op.Const || index.Imm is < 0 or >= ProgramParameters.ProbeRegisters)
+                    throw Unsupported(DiagnosticCodes.DisallowedCall, $"'PerfEventContext.Arg' takes a constant index from 0 to {ProgramParameters.ProbeRegisters - 1}: the registers arguments are passed in.");
+                result = Entry.Of(EmitPerfRead(ValueOf(args[0]), "Arg", (int)index.Imm));
+                return true;
+            }
 
             case "Nbpf.Kernel.Bpf::KptrRead":
             {
@@ -254,9 +314,43 @@ internal sealed partial class FunctionBuilder
                 result = Entry.Of(EmitCompare(CmpOp.Eq, Load(address, MemType.U64, IrShape.Ptr, 0), Const(IrShape.Ptr, 0)));
                 return true;
 
-            case "Nbpf.Kernel.MapValue`1::get_IsNull" or "Nbpf.Kernel.KPtr`1::get_IsNull" or "Nbpf.Kernel.BpfSocket::get_IsNull" or "Nbpf.Kernel.BpfTcpSocket::get_IsNull" or "Nbpf.Kernel.PercpuPtr`1::get_IsNull":
+            case "Nbpf.Kernel.MapValue`1::get_IsNull" or "Nbpf.Kernel.KPtr`1::get_IsNull" or "Nbpf.Kernel.BpfSocket::get_IsNull" or "Nbpf.Kernel.BpfTcpSocket::get_IsNull" or "Nbpf.Kernel.PercpuPtr`1::get_IsNull"
+                or "Nbpf.Kernel.InnerMap`1::get_IsNull":
                 result = Entry.Of(EmitCompare(CmpOp.Eq, ValueOf(args[0]), Const(IrShape.Ptr, 0)));
                 return true;
+
+            case "Nbpf.Kernel.InnerMap`1::get_Map":
+            {
+                // The pointer the lookup gave, which operations on the map take, with what they need to know of the inner maps.
+                var type = ((GenericInstSig)method.DeclaringType).Arguments[0];
+                var inner = Emit(Op.InnerMap, IrShape.Ptr, ValueOf(args[0]));
+                inner.Aux = MapSurface.Template(type, _owner.Diagnostics)
+                    ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{type}' is not a map type of Nbpf.Kernel, which the inner maps of a map of maps are.");
+                result = Entry.Of(inner);
+                return true;
+            }
+
+            case "Nbpf.Kernel.Arena::Ref":
+            {
+                var arena = PopLike(args[0]);
+                var cast = Emit(Op.ArenaCast, IrShape.Ptr, arena, PopLike(args[1]));
+                result = Entry.Of(cast);
+                return true;
+            }
+
+            case "Nbpf.Kernel.BloomFilter`1::Add" or "Nbpf.Kernel.BloomFilter`1::MayContain":
+            {
+                // bpf_map_push_elem(map, value, flags) adds, and bpf_map_peek_elem(map, value) asks: both answer 0 for yes.
+                var map = PopLike(args[0]);
+                var add = method.Name == "Add";
+                var call = add
+                    ? Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]), Const(IrShape.I64, 0))
+                    : Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]));
+                call.Aux = add ? "bpf_map_push_elem" : "bpf_map_peek_elem";
+                call.Buffers = ValueBuffer(map, 1);
+                result = Entry.Of(EmitCompare(CmpOp.Eq, call, Const(IrShape.I64, 0)));
+                return true;
+            }
 
             case "Nbpf.Kernel.MapValue`1::get_Value":
                 result = Entry.Of(Emit(Op.MapValueRef, IrShape.Ptr, ValueOf(args[0])));
@@ -289,11 +383,12 @@ internal sealed partial class FunctionBuilder
 
             case "Nbpf.Kernel.RingBuffer::Output":
             {
-                // bpf_ringbuf_output(ringbuf, data, size, flags): the value is copied from the stack.
+                // bpf_ringbuf_output(ringbuf, data, size, flags): the value is copied from the stack; 0, or an error when there is no room.
                 var map = PopLike(args[0]);
-                var call = Emit(Op.CallHelper, IrShape.Void, map, PopLike(args[1]), Const(IrShape.I32, SizeOfEvent(method)), PopLike(args[2]));
+                var call = Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]), Const(IrShape.I32, SizeOfEvent(method)), PopLike(args[2]));
                 call.Aux = "bpf_ringbuf_output";
                 call.Buffers = [(1, SizeOfEvent(method))];
+                result = Entry.Of(EmitCompare(CmpOp.Eq, call, Const(IrShape.I64, 0)));
                 return true;
             }
 
@@ -569,12 +664,12 @@ internal sealed partial class FunctionBuilder
     /// <summary>The context slot of the traced function's return value, which follows its arguments.</summary>
     private int ReturnSlot()
     {
-        if (_fn.Program is not { Kind: ProgramKind.Fexit } program)
-            throw Unsupported(DiagnosticCodes.DisallowedCall, "'FexitContext.ReturnValue' is read in the [Fexit] program itself: where the value is depends on which function it is on. Pass it on as an argument.");
+        if (_fn.Program is not { Kind: ProgramKind.Fexit or ProgramKind.FmodRet } program)
+            throw Unsupported(DiagnosticCodes.DisallowedCall, "'ReturnValue' is read in the [Fexit] or [FmodRet] program itself: where the value is depends on which function it is on. Pass it on as an argument.");
 
         return ProgramParameters.Bind(_fn.Method, program, out _)?.ReturnSlot
             ?? throw Unsupported(DiagnosticCodes.DisallowedCall,
-                $"'FexitContext.ReturnValue' needs the compiler to know '{ProgramParameters.Function(program)}' and that it returns something; declare the arguments and then the return value as parameters instead.");
+                $"'ReturnValue' needs the compiler to know '{ProgramParameters.Function(program)}' and that it returns something; declare the arguments and then the return value as parameters instead.");
     }
 
     /// <summary>The value of an argument, which for an intrinsic is never the address of a variable.</summary>

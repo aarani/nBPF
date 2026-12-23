@@ -90,6 +90,17 @@ internal sealed class TestVethPair : IDisposable
         RtNetlink.Request(message.Build(), sequence, "RTM_DELLINK");
     }
 
+    /// <summary>Sets an end's MTU (IFLA_MTU).</summary>
+    public void SetMtu(int index, int mtu)
+    {
+        const ushort IFLA_MTU = 4;
+        uint sequence = RtNetlink.NextSequence();
+        var message = new NetlinkMessageBuilder(RtNetlink.RTM_SETLINK, RtNetlink.NLM_F_REQUEST | RtNetlink.NLM_F_ACK, sequence);
+        WriteIfInfo(message.Reserve(RtNetlink.IfInfoMsgLength), index, flags: 0, change: 0);
+        message.AddUInt32(IFLA_MTU, (uint)mtu);
+        Check(RtNetlink.Request(message.Build(), sequence, "RTM_SETLINK (mtu)").Ack, $"setting the MTU of interface {index}");
+    }
+
     private void SetUp(int index)
     {
         uint sequence = RtNetlink.NextSequence();

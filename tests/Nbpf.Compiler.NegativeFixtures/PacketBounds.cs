@@ -206,7 +206,63 @@ public static partial class PacketBounds
         return Bpf.CsumDiff(in *(Iphdr*)(data + 14), 0) == 0 ? XdpAction.Drop : XdpAction.Pass;
     }
 
+    /// <summary>The metadata before the packet is bytes of its own, which a cursor checks as it does the packet's.</summary>
+    [Xdp]
+    public static XdpAction MetadataHasThenRefAt(XdpContext ctx)
+    {
+        var meta = ctx.Metadata;
+        if (!meta.Has<ulong>(0)) return XdpAction.Pass;
+        return meta.RefAt<uint>(4) == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
+    /// <summary>A raw pointer into the metadata is compared with <c>Data</c>, where the metadata ends.</summary>
+    [Xdp]
+    public static unsafe XdpAction MetadataRaw(XdpContext ctx)
+    {
+        var meta = ctx.DataMeta;
+        if (meta + 4 > ctx.Data) return XdpAction.Pass;
+        return *(uint*)meta == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static unsafe uint Tag(Packet meta, byte* at) => meta.RefAt<uint>(0) + *(uint*)at;
+
+    /// <summary>What a caller has checked of the metadata, a callee may use.</summary>
+    [Xdp]
+    public static unsafe XdpAction MetadataThroughACall(XdpContext ctx)
+    {
+        var at = ctx.DataMeta;
+        var meta = ctx.Metadata;
+        if (!meta.Has<uint>(0)) return XdpAction.Pass;
+        return Tag(meta, at) == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
     // ------------------------------------------------------------ refused
+
+    [Xdp]
+    public static unsafe XdpAction MetadataUnchecked(XdpContext ctx) => *(uint*)ctx.DataMeta == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1004
+
+    [Xdp]
+    public static unsafe XdpAction MetadataCheckedAgainstDataEnd(XdpContext ctx)
+    {
+        var meta = ctx.DataMeta;
+        if (meta + 4 > ctx.DataEnd) return XdpAction.Pass;
+        return *(uint*)meta == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1004
+    }
+
+    [Xdp]
+    public static XdpAction PacketCheckIsNotOfTheMetadata(XdpContext ctx)
+    {
+        if (!ctx.Packet.Has<ulong>(0)) return XdpAction.Pass;
+        return ctx.Metadata.RefAt<uint>(0) == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1003
+    }
+
+    [Xdp]
+    public static XdpAction MetadataCheckIsNotOfThePacket(XdpContext ctx)
+    {
+        if (!ctx.Metadata.Has<ulong>(0)) return XdpAction.Pass;
+        return ctx.Packet.RefAt<uint>(0) == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1003
+    }
 
     [Xdp]
     public static unsafe XdpAction HelperGivenUncheckedMemory(XdpContext ctx)
@@ -397,5 +453,46 @@ public static partial class PacketBounds
         if (!p.TryRead(out Ethhdr eth)) return XdpAction.Pass;
         var i = (int)(Bpf.KtimeGetNs() & 3);
         return eth.HDest[i] == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF2006
+    }
+
+    // The helpers that move the packet though their descriptions in the header do not say so.
+
+    [SkMsg]
+    public static SkAction StaleAfterAMessagePush(SkMsgContext ctx)
+    {
+        var p = ctx.Packet;
+        if (!p.Has<uint>(0)) return SkAction.Pass;
+        Bpf.MsgPushData(ctx, 0, 2, 0);
+        return p.Has<uint>(0) ? SkAction.Drop : SkAction.Pass; // error NBPF1006
+    }
+
+    [SkMsg]
+    public static SkAction StaleAfterAMessagePop(SkMsgContext ctx)
+    {
+        var p = ctx.Packet;
+        if (!p.Has<uint>(0)) return SkAction.Pass;
+        Bpf.MsgPopData(ctx, 0, 2, 0);
+        return p.Has<uint>(0) ? SkAction.Drop : SkAction.Pass; // error NBPF1006
+    }
+
+    [SockOps]
+    public static int StaleAfterAHeaderOption(SockOpsContext ctx)
+    {
+        var p = ctx.Headers;
+        if (!p.Has<uint>(0)) return 1;
+        uint option = 0;
+        Bpf.StoreHdrOpt(ctx, in option, 0);
+        return p.Has<uint>(0) ? 1 : 0; // error NBPF1006
+    }
+
+    [MaxEntries(1)] static ProgramArray next;
+
+    [Xdp]
+    public static XdpAction StaleAfterATailCallThatFailed(XdpContext ctx)
+    {
+        var p = ctx.Packet;
+        if (!p.Has<Ethhdr>(0)) return XdpAction.Pass;
+        next.TailCall(ctx, 0);
+        return p.Has<Ethhdr>(0) ? XdpAction.Drop : XdpAction.Pass; // error NBPF1006
     }
 }

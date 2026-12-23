@@ -1,0 +1,38 @@
+name: Bug report
+description: Something nBPF does wrong. A vulnerability is reported privately instead (the Security tab).
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what happened. The smallest program or object file that shows it helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: The exception, verifier log or compiler diagnostics
+      description: The whole text. A BpfVerifierException carries the kernel's log.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: nBPF version
+      description: The version of the Nbpf packages, or the commit.
+      placeholder: 0.1.0-preview.4
+    validations:
+      required: true
+  - type: input
+    id: sdk
+    attributes:
+      label: .NET SDK
+      description: The output of `dotnet --version`.
+    validations:
+      required: true
+  - type: input
+    id: kernel
+    attributes:
+      label: Kernel
+      description: The output of `uname -r` and the architecture, where the program is loaded.
+      placeholder: 6.8.0-45-generic x86_64

@@ -278,6 +278,80 @@ internal static unsafe class RtNetlink
         }
     }
 
+    /// <summary>
+    /// Sends a dump request (NLM_F_DUMP) and reads the answer to its end: every message of it, header included. A dump that the table changed under
+    /// (NLM_F_DUMP_INTR) may have missed an entry, so it is asked for again, a few times.
+    /// </summary>
+    internal static List<byte[]> Dump(byte[] request, uint sequence, string what)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var messages = DumpOnce(request, sequence, what, out var interrupted);
+            if (!interrupted || attempt == 5)
+                return messages;
+        }
+    }
+
+    private static List<byte[]> DumpOnce(byte[] request, uint sequence, string what, out bool interrupted)
+    {
+        int fd = Libc.socket(Libc.AF_NETLINK, Libc.SOCK_RAW | Libc.SOCK_CLOEXEC, Libc.NETLINK_ROUTE);
+        if (fd < 0)
+            throw new IOException($"socket(AF_NETLINK) failed with errno {Marshal.GetLastPInvokeError()}.");
+        try
+        {
+            Configure(fd);
+
+            fixed (byte* p = request)
+            {
+                if (Libc.send(fd, p, (nuint)request.Length, 0) < 0)
+                    throw new IOException($"send({what}) failed with errno {Marshal.GetLastPInvokeError()}.");
+            }
+
+            interrupted = false;
+            var messages = new List<byte[]>();
+            // The kernel fills a dump's datagrams to what recv offers, up to 32 KiB.
+            var reply = new byte[65536];
+            while (true)
+            {
+                nint received;
+                fixed (byte* p = reply)
+                    received = Libc.recv(fd, p, (nuint)reply.Length, 0);
+                if (received < 0)
+                {
+                    int errno = Marshal.GetLastPInvokeError();
+                    if (errno == EINTR) continue;
+                    throw new IOException($"recv(netlink) of {what} failed with errno {errno}.");
+                }
+
+                var datagram = reply.AsSpan(0, (int)received);
+                for (int offset = 0; datagram.Length - offset >= NlMsgHdrLength;)
+                {
+                    var header = datagram[offset..];
+                    uint length = BinaryPrimitives.ReadUInt32LittleEndian(header);
+                    if (length < NlMsgHdrLength || length > datagram.Length - offset)
+                        throw new InvalidDataException($"Malformed netlink message: length {length} at offset {offset} of a {datagram.Length}-byte reply.");
+
+                    if (BinaryPrimitives.ReadUInt32LittleEndian(header[8..]) == sequence)
+                    {
+                        ushort type = BinaryPrimitives.ReadUInt16LittleEndian(header[4..]);
+                        interrupted |= (BinaryPrimitives.ReadUInt16LittleEndian(header[6..]) & NetUapi.NLM_F_DUMP_INTR) != 0;
+                        if (type == NetUapi.NLMSG_DONE)
+                            return messages;
+                        if (type == NLMSG_ERROR && ParseAck(header[..(int)length], sequence) is { Errno: not 0 } error)
+                            throw new BpfException($"{what} failed with errno {error.Errno}" + (error.Message is null ? "." : $": {error.Message}."), error.Errno);
+                        messages.Add(header[..(int)length].ToArray());
+                    }
+
+                    offset += Align4((int)length);
+                }
+            }
+        }
+        finally
+        {
+            Libc.close(fd);
+        }
+    }
+
     /// <summary>The first message of <paramref name="type"/> with sequence number
     /// <paramref name="sequence"/> in a datagram, header included, or null.</summary>
     internal static ReadOnlySpan<byte> FindMessageOrEmpty(ReadOnlySpan<byte> datagram, uint sequence, ushort type)

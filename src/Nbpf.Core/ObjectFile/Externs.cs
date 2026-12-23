@@ -79,13 +79,29 @@ internal sealed class Externs
         return externs;
     }
 
-    // A kfunc whose last argument the verifier fills in itself was named "..._impl" before 7.0 hid that argument (bpf_wq_set_callback): the call is the same.
-    private static Extern KernelFunction(string name, IBtfTypeGraph kernel, bool weak) =>
-        (kernel.Find(name, BtfKind.Func) ?? kernel.Find(name + "_impl", BtfKind.Func)) is { } found
+    /// <summary>
+    /// The function of the kernel's BTF that an extern of this name is: as libbpf, the name without its "___flavour" suffix, and nothing else, so
+    /// an object means the same to both (<c>scx_bpf_dsq_insert___v2___compat</c> is <c>scx_bpf_dsq_insert___v2</c>).
+    /// </summary>
+    internal static Extern KernelFunction(string name, IBtfTypeGraph kernel, bool weak)
+    {
+        var essential = EssentialName(name);
+        // A kfunc whose last argument the verifier fills in itself was named "..._impl" before 7.0 hid that argument (bpf_wq_set_callback): the call is the same.
+        return (kernel.Find(essential, BtfKind.Func) ?? kernel.Find(essential + "_impl", BtfKind.Func)) is { } found
             ? new Extern(ExternKind.Function, BtfId: found.Id)
             : weak
                 ? new Extern(ExternKind.Function, Missing: true)
-                : throw new InvalidOperationException($"the running kernel has no kfunc '{name}' (its BTF has no function of that name): it needs a newer kernel, or one built with the feature.");
+                : throw new InvalidOperationException($"the running kernel has no kfunc '{essential}' (its BTF has no function of that name): it needs a newer kernel, or one built with the feature.");
+    }
+
+    /// <summary>libbpf's <c>bpf_core_essential_name_len</c>: a name up to its last "___" that has something other than an underscore on each side.</summary>
+    private static string EssentialName(string name)
+    {
+        for (var i = name.Length - 5; i >= 0; i--)
+            if (name[i] != '_' && name.AsSpan(i + 1, 3) is "___" && name[i + 4] != '_')
+                return name[..(i + 1)];
+        return name;
+    }
 
     private void ResolveAddresses(List<string> names, HashSet<string> weak)
     {
@@ -128,7 +144,7 @@ internal sealed class Externs
                     text = KernelVersionCode().ToString(CultureInfo.InvariantCulture);
                     break;
                 case "LINUX_HAS_BPF_COOKIE":
-                    text = KernelVersionCode() >= (5 << 16 | 15 << 8) ? "y" : "n";
+                    text = HasBpfCookie ? "y" : "n";
                     break;
                 case "LINUX_HAS_SYSCALL_WRAPPER":
                     text = File.ReadLines("/proc/kallsyms").Any(l => l.EndsWith(" __x64_sys_bpf", StringComparison.Ordinal) || l.EndsWith(" __arm64_sys_bpf", StringComparison.Ordinal)) ? "y" : "n";
@@ -231,6 +247,18 @@ internal sealed class Externs
         IBtfArray a => (int)a.Length * SizeOf(Strip(a.ElementType)!),
         _ => throw new InvalidOperationException($"a .kconfig value of BTF kind {type.Kind} is not supported: use bool, a tristate, a number or a char array."),
     };
+
+    /// <summary>BPF_FUNC_get_attach_cookie.</summary>
+    private const int GetAttachCookie = 174;
+
+    /// <summary>
+    /// What <c>LINUX_HAS_BPF_COOKIE</c> says: a program may ask for its attach cookie, and a perf-event link gives it one. Found by asking the
+    /// kernel, as libbpf's <c>FEAT_BPF_COOKIE</c> is, and not from its version (5.15 upstream): a distribution's older kernel may have them.
+    /// The USDT attachments, which pass the cookie the program then asks for, go by the same answer.
+    /// </summary>
+    internal static bool HasBpfCookie =>
+        KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.PerfLinkCookie)
+        && KernelFeatures.Running.HasHelper(BpfProgType.Kprobe, GetAttachCookie);
 
     /// <summary>KERNEL_VERSION(major, minor, patch) of the running kernel; Ubuntu's signature file has the upstream version where uname does not.</summary>
     private static int KernelVersionCode()

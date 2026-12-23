@@ -20,7 +20,7 @@ internal sealed class BtfBuilder
     private const ushort Magic = 0xEB9F;
 
     private const int KindInt = 1, KindPtr = 2, KindArray = 3, KindStruct = 4, KindUnion = 5, KindEnum = 6, KindConst = 10,
-        KindFunc = 12, KindFuncProto = 13, KindVar = 14, KindDatasec = 15, KindDeclTag = 17, KindTypeTag = 18;
+        KindFunc = 12, KindFuncProto = 13, KindVar = 14, KindDatasec = 15, KindDeclTag = 17, KindTypeTag = 18, KindEnum64 = 19;
 
     private readonly List<uint> _types = [];
     private readonly Dictionary<string, uint> _strings = new() { [""] = 0 };
@@ -115,6 +115,9 @@ internal sealed class BtfBuilder
             return known;
         return _enums[(name, bytes)] = Add(String(Identifier(name)), KindEnum, 1, (uint)bytes, tail: [String(Identifier(name + "_none")), 0u]);
     }
+
+    /// <summary>An anonymous unsigned 64-bit enum with one value, which is libbpf's <c>__ulong</c>: how a map definition says a number wider than 32 bits.</summary>
+    internal int Enum64(string valueName, ulong value) => Add(0, KindEnum64, 1, 8, tail: [String(valueName), (uint)value, (uint)(value >> 32)]);
 
     /// <summary>A struct. Members must be listed in order of offset.</summary>
     internal int Struct(string name, int sizeBytes, IReadOnlyList<BtfMemberSpec> members)

@@ -118,8 +118,26 @@ public sealed class ClrField
 
     public bool IsStatic => (Attributes & FieldAttributes.Static) != 0;
 
+    /// <summary>True for <c>const</c> fields.</summary>
+    public bool IsLiteral => (Attributes & FieldAttributes.Literal) != 0;
+
     /// <summary>True for <c>readonly</c> fields.</summary>
     public bool IsInitOnly => (Attributes & FieldAttributes.InitOnly) != 0;
+
+    /// <summary>The value of a <c>const</c> field (a boxed primitive or a string), or null for any other field.</summary>
+    public object? ConstantValue
+    {
+        get
+        {
+            var reader = DeclaringType.Assembly.Metadata;
+            var handle = reader.GetFieldDefinition(Handle).GetDefaultValue();
+            if (handle.IsNil)
+                return null;
+            var constant = reader.GetConstant(handle);
+            var blob = reader.GetBlobReader(constant.Value);
+            return blob.ReadConstant(constant.TypeCode);
+        }
+    }
 
     public ImmutableArray<ClrAttribute> CustomAttributes
     {

@@ -70,6 +70,15 @@ public enum ElfSymbolType : byte
     File = 4,
 }
 
+/// <summary>A symbol's visibility, the low two bits of <c>st_other</c> (STV_*).</summary>
+public enum ElfSymbolVisibility : byte
+{
+    Default = 0,
+    Internal = 1,
+    Hidden = 2,
+    Protected = 3,
+}
+
 public enum ElfSymbolBinding : byte
 {
     Local = 0,

@@ -94,6 +94,10 @@ internal static class KernelPrototypes
         return Walked.Refused;
     }
 
+    /// <summary>The arguments of a tracepoint of the pinned kernel (the prototype of <c>btf_trace_&lt;name&gt;</c>), or null where there is none of that name.</summary>
+    internal static IBtfFuncProto? Tracepoint(string name) =>
+        Pinned.Value.Find("btf_trace_" + name, BtfKind.Typedef) is IBtfTypedef typedef && Strip(typedef) is IBtfPtr pointer ? Strip(pointer.Pointee) as IBtfFuncProto : null;
+
     /// <summary>The functions of this name: more than one where the kernel has several static functions that share it.</summary>
     internal static IReadOnlyList<IBtfFunc> Find(string function) => [.. Functions.Value[function]];
 

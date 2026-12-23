@@ -38,6 +38,14 @@ public static partial class Vmlinux
     [HelperStub("get_current_task_btf", "")]
     public static KPtr<Vmlinux.TaskStruct> GetCurrentTaskBtf() => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_bprm_opts_set</c> (helper 159), added in Linux 5.11. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_bprm_opts_set/">bpf_bprm_opts_set on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("bprm_opts_set", "0,1")]
+    public static long BprmOptsSet(KPtr<Vmlinux.LinuxBinprm> bprm, BprmOptsSetFlags flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_ima_inode_hash</c> (helper 161), added in Linux 5.11. The size of <paramref name="dst"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_ima_inode_hash/">bpf_ima_inode_hash on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("ima_inode_hash", "0,1,s1")]
+    public static long ImaInodeHash<T>(KPtr<Vmlinux.Inode> inode, ref T dst) where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_sock_from_file</c> (helper 162), added in Linux 5.11. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sock_from_file/">bpf_sock_from_file on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("sock_from_file", "0")]
     public static KPtr<Vmlinux.Socket> SockFromFile(KPtr<Vmlinux.File> file) => throw KernelOnly.Exception();
@@ -53,6 +61,10 @@ public static partial class Vmlinux
     /// <summary><c>bpf_copy_from_user_task</c> (helper 191), added in Linux 5.18. The size of <paramref name="dst"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_copy_from_user_task/">bpf_copy_from_user_task on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("copy_from_user_task", "0,s0,1,2,3")]
     public static long CopyFromUserTask<T>(ref T dst, ulong userPtr, KPtr<Vmlinux.TaskStruct> tsk, ulong flags) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_ima_file_hash</c> (helper 193), added in Linux 5.18. The size of <paramref name="dst"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_ima_file_hash/">bpf_ima_file_hash on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("ima_file_hash", "0,1,s1")]
+    public static long ImaFileHash<T>(KPtr<Vmlinux.File> file, ref T dst) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_skc_to_mptcp_sock</c> (helper 196), added in Linux 5.19. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skc_to_mptcp_sock/">bpf_skc_to_mptcp_sock on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("skc_to_mptcp_sock", "0")]

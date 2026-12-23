@@ -31,7 +31,7 @@ public sealed class IlToIr
     /// <summary>Compiles every program of the object, and every method they call.</summary>
     public IrModule BuildModule()
     {
-        var module = new IrModule(_object ?? throw new InvalidOperationException("BuildModule needs an object model."));
+        var module = new IrModule(_object ?? throw new InvalidOperationException("BuildModule needs an object model.")) { TargetKernel = Options.TargetKernel };
 
         // Every restriction is reported first, for every program, so a program with three problems
         // gets three diagnostics. A program with any is not compiled further.
@@ -46,7 +46,7 @@ public sealed class IlToIr
             RecordReferences.Run(function, Diagnostics);
             KernelLoads.Lower(function);
         }
-        TracingReturns.Check(module, Diagnostics);
+        ProgramReturns.Check(module, Diagnostics);
         StackAccounting.Run(module, Diagnostics);
         if (Options.CheckHelpers)
             HelperChecker.Run(module, Options.TargetKernel, Diagnostics);
@@ -90,8 +90,8 @@ public sealed class IlToIr
                     passed[callee] = all = [];
                 for (var i = 0; i < call.Operands.Count; i++)
                 {
-                    // A kernel pointer and a packet pointer keep their kind through a call when every caller passes one.
-                    PtrKind? kind = call.Operands[i] is { Shape: IrShape.Ptr, Kind: PtrKind.KernelBtf or PtrKind.Packet or PtrKind.PacketEnd } pointer ? pointer.Kind : null;
+                    // A kernel pointer, a packet pointer and the context keep their kind through a call when every caller passes one.
+                    PtrKind? kind = call.Operands[i] is { Shape: IrShape.Ptr, Kind: PtrKind.KernelBtf or PtrKind.Packet or PtrKind.PacketEnd or PtrKind.Ctx } pointer ? pointer.Kind : null;
                     all[i] = all.TryGetValue(i, out var other) && other != kind ? null : kind;
                 }
             }

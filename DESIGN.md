@@ -28,16 +28,23 @@ extern steps of §4.4 are done (#46). Phase 3 is done, and these attach targets 
   their PMUs.
 - **cgroup.** Every cgroup hook Linux 5.4 has: cgroup_skb (ingress, egress),
   cgroup_sock (sock_create, post_bind4/6), cgroup_sock_addr (bind, connect,
-  sendmsg and recvmsg, v4 and v6), cgroup_device and cgroup_sysctl. They attach
+  sendmsg and recvmsg, v4 and v6), cgroup_device and cgroup_sysctl, and since then
+  the newer hooks (sock_release, the name and unix ones), cgroup_sockopt and sock_ops. They attach
   through a cgroup bpf_link (5.7+), or else `BPF_PROG_ATTACH` with
   `BPF_F_ALLOW_MULTI`.
 - **tc.** It attaches through a TCX link (6.6+), or else a netlink `clsact` qdisc
   plus a direct-action `cls_bpf` filter.
 - **fentry/fexit.** Loaded against the running kernel's BTF and attached with
   `BPF_RAW_TRACEPOINT_OPEN` (5.5+); 5.4 gets a clear "needs 5.5".
+- **Many probes, USDT, multi-buffer XDP and replacement** came after the phase:
+  kprobe_multi and uprobe_multi with a probe per function as the fallback, USDT probes,
+  `xdp.frags`, and another program in an attachment's place (§4.6).
+- **The other tracing and interface types.** Raw and BTF tracepoints, fmod_ret,
+  LSM and lsm_cgroup, BPF iterators, syscall programs, perf_event programs,
+  struct_ops, and freplace, fentry and fexit on BPF programs (§4.6).
 
 That completes phase 3. Two items were deferred on purpose: the attach-related
-probes of §4.5 (`bpf_link`, TCX, `kprobe_multi`), whose `EINVAL` fallbacks
+probes of §4.5 (`bpf_link`, TCX), whose `EINVAL` fallbacks
 already work, and XDP on a physical NIC, which neither CI nor the dev
 container has. Past phase 3, the first slice of the skeleton generator of
 [§6.1](#61-p1--skeleton-from-bpfo) is built (`Nbpf.SourceGen`) and the packages of
@@ -303,7 +310,8 @@ Implement in this order:
 5. bitfield extraction — last, it is the fiddliest
 
 **5. Externs** (done, #46). `BPF_PSEUDO_BTF_ID` for kernel variables, `BPF_PSEUDO_KFUNC_CALL` for
-kfuncs, the address for untyped symbols and a read-only map for `.kconfig`. The BTF is rewritten for the kernel as libbpf does it.
+kfuncs, the address for untyped symbols and a read-only map for `.kconfig`. A kfunc is found by its name without the last `___flavour` suffix, as libbpf
+finds it. The BTF is rewritten for the kernel as libbpf does it.
 
 ### 4.5 Feature probes
 
@@ -348,8 +356,12 @@ EPERM is never read as "unsupported": a probe that can't run says so.
 - **BTF features.** Global functions, `FLOAT`, `DECL_TAG`, `TYPE_TAG` and `ENUM64` are
   each probed by loading the smallest BTF that uses it; the fallback is the rewrite of
   §4.3.
-- **Gaps.** `LSM`, `EXT` and `STRUCT_OPS` need the same treatment once built. `bpf_link`, TCX,
-  `kprobe_multi` and batch ops wait on the code that would use them; each lands with its
+- **LSM and struct_ops.** Probed alike: an LSM load aimed at BTF id 1, and a
+  struct_ops load and map creation that name no structure, which a kernel that has
+  them answers with `ENOTSUPP`. The attach types newer than their program type
+  (fmod_ret, iter, lsm_cgroup) are asked the way fentry is.
+- **Gaps.** `EXT` needs the same treatment once built. `bpf_link`, TCX
+  and batch ops wait on the code that would use them; each lands with its
   consumer, so every probe ships with its fallback or error.
 
 ### 4.6 Attachment
@@ -358,7 +370,14 @@ EPERM is never read as "unsupported": a probe that can't run says so.
 |---|---|---|
 | kprobe / uprobe / tracepoint | `BPF_LINK_CREATE` | `perf_event_open` + `PERF_EVENT_IOC_SET_BPF` |
 | kprobe_multi | `BPF_LINK_CREATE` (5.18+) | individual kprobes |
-| fentry / fexit / LSM / iter | `BPF_RAW_TRACEPOINT_OPEN` after loading with `attach_btf_id` (built for fentry/fexit; see below) | — |
+| uprobe_multi | `BPF_LINK_CREATE` (6.6+) | individual uprobes |
+| USDT | uprobe_multi link, or uprobes, with the argument specs in a map | — |
+| fentry / fexit / fmod_ret / tp_btf / LSM | `BPF_RAW_TRACEPOINT_OPEN` after loading with `attach_btf_id` | — |
+| raw tracepoint | `BPF_RAW_TRACEPOINT_OPEN` with the tracepoint's name | — |
+| lsm_cgroup | `BPF_LINK_CREATE` on the cgroup | — |
+| iter | `BPF_LINK_CREATE`, then `BPF_ITER_CREATE` for each read | — |
+| perf_event | as kprobe, on events the caller describes | `PERF_EVENT_IOC_SET_BPF` |
+| struct_ops | struct_ops map with `BPF_F_LINK` + `BPF_LINK_CREATE` (6.4+) | the map's update alone |
 | XDP | `BPF_LINK_CREATE` | netlink `IFLA_XDP` |
 | tc | TCX link (6.6+) | netlink `clsact` qdisc + filter |
 | cgroup | `BPF_LINK_CREATE` with cgroup dirfd | `BPF_PROG_ATTACH` |
@@ -448,6 +467,36 @@ fentry/fexit details, as built:
   function on demand and count exactly, and the name is the same on every
   architecture.
 
+The other tracing and interface types, as built:
+
+- **Programs on programs.** freplace programs, and fentry and fexit on a BPF
+  program, take their target from `BpfLoadOptions.AttachTargets`
+  (libbpf's `set_attach_target`): the load names the target program's fd and the
+  function's id in that program's BTF, which the loader reads back from the kernel
+  (`BPF_BTF_GET_FD_BY_ID`). freplace attaches by `BPF_LINK_CREATE` with the target
+  (5.10+), else `BPF_RAW_TRACEPOINT_OPEN`, which fentry and fexit always use: the
+  kernel retargets only freplace. The kernel compares signatures for freplace
+  alone, so for a C# fentry or fexit the compiler records the declared parameters
+  in a decl tag, and the loader compares them.
+- **Load-time targets.** As for fentry, the section names what the program is for,
+  and the loader finds it in the running kernel's BTF as libbpf does: a tracepoint
+  by the typedef `btf_trace_<name>`, a hook by `bpf_lsm_<hook>`, an iterator by
+  `bpf_iter_<target>`.
+- **LSM that never runs.** A kernel without `bpf` among its active LSMs loads and
+  attaches LSM programs and never calls them, so attaching reads
+  `/sys/kernel/security/lsm` first.
+- **Iterator parameters.** An older kernel ignores the members of
+  `bpf_iter_link_info` it does not know and walks everything, so the loader checks
+  the kernel's BTF for the member before asking for one task.
+- **struct_ops.** The object is clang's and libbpf's: a variable of the structure in
+  `.struct_ops` or `.struct_ops.link`, whose function members are relocations to the
+  programs. The loader matches members by name with the kernel's
+  `bpf_struct_ops_<structure>` value type, loads each program for its member (the
+  structure's BTF id and the member's index), and at attach writes the program fds
+  and data members into a map created with the object's BTF. Nothing is special to
+  one structure. Structures of kernel modules wait on module BTF (phase 8). A link
+  is used where there is one, so that a crashed process leaves nothing registered.
+
 tc attach details, as built:
 
 - **Mechanism.** `Auto` tries a TCX link (`BPF_TCX_INGRESS`/`EGRESS`) and falls back on
@@ -488,8 +537,8 @@ cgroup attach details, as built:
   in tests act only on things nothing else in the suite does (their own ports,
   `/dev/full`, `kernel.domainname`), because tests in other collections can
   still create sockets while the process is inside a test cgroup.
-- **Hooks and program types.** `CgroupAttachType` lists the hooks 5.4 has.
-  Each takes one program type: cgroup_skb (ingress, egress), cgroup_sock
+- **Hooks and program types.** `CgroupAttachType` lists the hooks. Of those 5.4 has,
+  each takes one program type: cgroup_skb (ingress, egress), cgroup_sock
   (sock_create, post_bind4/6), cgroup_sock_addr (bind, connect, sendmsg, recvmsg,
   v4 and v6), cgroup_device and cgroup_sysctl. All of them share the attach
   code above. One kernel difference the tests ran into: when post_bind denies a
@@ -503,13 +552,90 @@ cgroup attach details, as built:
   `AttachCgroup` refuses any other hook before the kernel would answer
   `EINVAL`. The sock_addr feature probe loads with `connect4` for the same
   reason.
-- **Not built:** hooks newer than 5.4 (sock_release 5.9,
-  getpeername/getsockname 5.8, the unix sock_addr hooks 6.7), and the cgroup
-  types nobody has asked for yet (sockopt, sock_ops).
+- **Newer hooks and sockopt.** sock_release (5.9), getpeername and getsockname (5.8),
+  the unix sock_addr hooks (6.7) and cgroup_sockopt's two attach through the same code.
+  A kernel without one refuses the load, and the loader then loads a trivial program at
+  the hook to say which release it needs. sock_ops attaches the same way.
+
+Sockets, tunnels and netfilter, as built:
+
+- **One method per kind of target** (`AttachSockMap`, `AttachSocket`, `AttachSkLookup`, `AttachFlowDissector`, `AttachNetfilter`, `AttachLwtRoute`,
+  `AttachLirc`), each giving a `BpfAttachment`. Where the kernel has a bpf_link for the target it is used, with `BPF_PROG_ATTACH` as the fallback
+  where there is one (sockmap, flow dissector); socket programs are socket options.
+- **The older mechanisms are not exclusive**, and nBPF does not pretend they are. `BPF_PROG_ATTACH` on a sockmap replaces the program there, as
+  `SO_ATTACH_BPF` and `SO_ATTACH_REUSEPORT_EBPF` do on a socket; detaching names the program where the kernel honours it (a flow dissector and a
+  sockmap from 5.8, lirc), and removes whatever is there where it cannot (the same two before 5.8, and sockets on every kernel). The XML docs of
+  `TargetAttachment` and `SocketAttachment` say so.
+- **A lightweight tunnel program is part of a route**, so attaching it adds one (netlink `RTM_NEWROUTE` with `NLM_F_EXCL`, so no route of anyone
+  else's is replaced) and disposing removes it. One route takes up to one program for each of `lwt_in`, `lwt_out` and `lwt_xmit`, given in one call.
+  Each attachment names its programs uniquely, and only a route that still carries the names is removed: the kernel compares them when it removes an
+  IPv4 route (`bpf_encap_cmp`), and ignores them for IPv6, whose route is therefore read back first.
+- **The numbers are generated** from the pinned UAPI headers (`eng/gen-net-constants.cs`), not copied.
+
+kprobe_multi and uprobe_multi, as built:
+
+- **One attachment, two mechanisms** (`MultiProbeMechanism`). A link where the kernel
+  has it (`kprobe_multi` 5.18 with `CONFIG_FPROBE`, `uprobe_multi` 6.6), otherwise a
+  kprobe or uprobe for each function; the caller sees the same attachment.
+- **Loading decides.** A multi link takes only a program loaded with
+  `BPF_TRACE_KPROBE_MULTI` or `BPF_TRACE_UPROBE_MULTI`, and such a program can be put
+  on a perf event no more. So the loader sets the attach type for `.multi` sections only
+  where the feature probe says the link exists.
+- **Patterns** are resolved in user space, a binary's against its ELF symbol tables and
+  kernel functions as libbpf resolves them: against tracefs's
+  `available_filter_functions_addrs` (6.5), or before it the symbols of `/proc/kallsyms`
+  whose names `available_filter_functions` lists. A kprobe_multi link for a pattern is
+  given the addresses, since the kernel does not find every listed name again by name
+  (two functions of one name, module symbols) and one miss fails the whole link. A list
+  of names the caller gives stays names, and so does a pattern where the addresses are
+  hidden (`kptr_restrict`) or there is no tracefs. The per-function fallback uses names
+  too, and a uprobe_multi link file offsets.
+- **Sessions** (`kprobe.session`, `uprobe.session`) are one link, never a probe each. A
+  program opened from a pin does not say that it is one (neither `bpf_prog_info` nor
+  fdinfo has the expected attach type), so the loader asks the kernel for a session
+  link on a function or file that does not exist, which only a session program gets
+  past the attach type check.
+
+USDT, as built:
+
+- **The loader does what libbpf's `usdt.c` does:** read `.note.stapsdt`, correct the
+  addresses for prelinking, parse the argument specs of the architecture, take the
+  registers' offsets from the kernel's BTF, and write `struct __bpf_usdt_spec` values
+  into `__bpf_usdt_specs`. The map layout is libbpf's, so C objects built with
+  `usdt.bpf.h` and C# `[Usdt]` programs are served by the same code.
+- **Two layouts of the spec, told apart by size.** Up to libbpf 1.6 an argument spec is
+  16 bytes and the map's value 208. libbpf 1.7 made the argument type a bit-field to add
+  an indexed argument's index register and scale, which moved what follows: 24 bytes and
+  304. The loader reads the value size of the object's map and writes the one it finds,
+  so objects built against the `usdt.bpf.h` of libbpf 0.8 to 1.6 and of 1.7 and newer
+  both load; any other size is refused. C# `[Usdt]` programs use 1.7's. The older
+  layout has nowhere for an index register: such an argument is written with its type
+  alone, for which that header's `bpf_usdt_arg` answers `-EINVAL`, and the probe's other
+  arguments are read.
+- **Spec ids** travel as the attach cookie (5.15), or before it by probe address
+  (`__bpf_usdt_ip_to_spec_id`). The program's own USDT cookie is in the spec.
+  Which of the two is a probe (the helper, and a perf-event link that takes a cookie),
+  as libbpf's `FEAT_BPF_COOKIE` is, and `LINUX_HAS_BPF_COOKIE` is given the same answer:
+  a kernel below 5.15 with cookies backported uses them.
+- **libbpf's linkage rule.** `usdt.bpf.h`'s functions are global and `__hidden`, and
+  the verifier would check a global function without knowing its caller. The loader
+  marks hidden and internal global functions static in the BTF, as libbpf does.
+
+Replacing an attached program, as built:
+
+- `BpfAttachment.Update` and `BpfLink.Update`. A link uses `BPF_LINK_UPDATE` (5.7);
+  cgroup without a link `BPF_F_REPLACE` (5.6), XDP netlink `XDP_FLAGS_REPLACE` with the
+  expected fd (5.7), tc netlink `NLM_F_REPLACE` on the filter's handle and priority.
+  Where the older kernel has no atomic form, the new program is in before the old one
+  is out. Perf-event, tracing and probe attachments refuse.
+
+**Multi-buffer XDP** is a load flag: `BPF_F_XDP_HAS_FRAGS` for `xdp.frags` sections
+(5.18), refused by name on older kernels, since the program would load as a different
+thing without it.
 
 **Prefer `bpf_link` everywhere it exists.** Links are refcounted and auto-detach on
 process death, which eliminates an entire class of "my program is stuck attached after
-a crash" support tickets.
+a crash" support tickets. Where a program is meant to stay, the link is pinned (§9).
 
 ---
 
@@ -562,7 +688,9 @@ caller's thread while there are any and uses such a thread only to wait. Add an 
 set for prompt cancellation. `Dispose` never blocks: whoever is inside the ring releases it on leaving.
 
 Ship a **perf-buffer implementation** too (per-CPU mmap'd rings) for pre-5.8 kernels,
-behind the same interface.
+behind the same interface. **Built** as `BpfPerfBuffer<TEvent>` (`Poll`, `Consume`, `ReadAllAsync`, and a count of
+what was lost); its records say which CPU wrote them and may be longer than `TEvent`, so its handler has those two
+extra arguments.
 
 ### 5.3 Maps
 
@@ -593,6 +721,10 @@ public sealed class PerCpuMap<TKey, TValue> // returns ReadOnlySpan<TValue>
     public TAcc Aggregate<TAcc>(in TKey key, TAcc seed, Func<TAcc, TValue, TAcc> f);
 }
 ```
+
+**The other map types** each have their own view (`BpfObjectMap.As…`), with the operations the kernel gives that
+type from user space and nothing else: a device map takes an interface and a program, a storage map a descriptor of
+what the value belongs to, a map of maps another map. **Built.**
 
 **Batch ops matter more than they look.** Iterating a 100k-entry map one `GET_NEXT_KEY`
 at a time is two syscalls per entry.
@@ -986,10 +1118,29 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
   once per process, with `AutoRaise` as the opt-out. A failed raise turns the
   resulting `EPERM` into a memlock-specific message. The live 5.4 run (§8.4)
   checks it with an 8 MiB map against the guest's 64 KiB default.
-- **Split privilege model.** A small privileged loader pins programs and maps under
-  `/sys/fs/bpf`, then the unprivileged C# service opens the pinned maps by path. Good
-  security posture, and it makes rolling app restarts non-disruptive since the programs
-  stay attached.
+- **Split privilege model.** *Built.* A small privileged loader pins maps, programs
+  and links under `/sys/fs/bpf` (`BpfLoadOptions`, `[PinByName]`, `Pin`), then the
+  C# service opens them by path (`BpfMap<,>.Open`, `BpfLink.Open` and so on). It
+  makes rolling app restarts non-disruptive, since a pinned link keeps its program
+  attached and a pinned map keeps its entries. Who may open a pin is its file mode
+  and its directories'. How little privilege the service needs depends on the
+  kernel:
+  - From 5.19, `kernel.unprivileged_bpf_disabled` only refuses creating maps and
+    loading programs, so the service needs no capability at all.
+  - Before 5.19, a nonzero value refuses every `bpf(2)` command without
+    `CAP_BPF`/`CAP_SYS_ADMIN`, `BPF_OBJ_GET` and map access included. There the
+    split only narrows the service to `CAP_BPF` on 5.8 and newer, and gives it
+    nothing before that unless the sysctl is 0.
+
+  Reuse of a pinned map follows libbpf (type, key size, value size, max entries,
+  flags, `map_extra`), and so does a loader that finds another's pin where it
+  was about to make its own: it takes the other's map. A mismatch is an error and
+  leaves the pin: replacing a map other processes hold is the operator's
+  decision. A reused map of maps keeps what it holds; a reused program array is
+  filled with the new load's programs. Program pins are not reused, as in libbpf,
+  so a loader that starts again removes them first. Only links are pinned as
+  attachments. The netlink and `BPF_PROG_ATTACH` mechanisms already outlive their
+  process, and have no kernel object to pin.
 - **NativeAOT-clean throughout:** no reflection, no dynamic codegen, trim-safe.
 
 ---
@@ -998,7 +1149,7 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
 
 | Package | Contents | TFM |
 |---|---|---|
-| `Nbpf.Core` | syscalls, maps, links, ringbuf, relocation engine. Zero native deps. **Built.** | net10.0+ |
+| `Nbpf.Core` | syscalls, maps, links, ring and perf buffers, relocation engine. Zero native deps. **Built.** | net10.0+ |
 | `Nbpf.Btf` | BTF parser, shared with generator. **Built.** | netstandard2.0 |
 | `Nbpf.Elf` | ELF64 reader, shared with generator. **Built.** | netstandard2.0 |
 | `Nbpf.Build` | MSBuild targets, clang orchestration, `vmlinux.h`. Not built: the targets that exist ship inside `Nbpf.Compiler` (compile on build) and `Nbpf.Core` (embed the objects in the host). | — |
@@ -1067,7 +1218,8 @@ verifier errors reported at the C# line.
 **Decisions.**
 - **Two assemblies.** `Nbpf.Kernel` is the authoring surface: idiomatic attributes
   (`[Xdp]`, `[Tracepoint("sched", "sched_switch")]`), typed map classes
-  (`ArrayMap<K,V>`), helper stubs and context types, with no logic. `Nbpf.Compiler`
+  (`ArrayMap<K,V>`), helper stubs and context types, with no logic but the few members
+  that are inlined into programs (the header getters, the USDT argument reader). `Nbpf.Compiler`
   is build-time only: IL reader, IR, restriction checker, backend, ELF, BTF and
   BTF.ext writers. `Nbpf.Core` is untouched; the compiler reuses its instruction
   model, BTF reader, feature probes and loader.

@@ -102,10 +102,11 @@ File.WriteAllText(Path.Combine(guide, "_category_.json"), """{ "label": "Guide",
         var release = Path.GetFileName(file).Split('-')[0];            // 6.8.12
         var short_ = string.Join('.', release.Split('.').Take(2));      // 6.8
         probed.Add((release, short_));
-        allowed[short_] = File.ReadAllLines(file).Where(l => l.Contains(':')).ToDictionary(
-            l => l[..l.IndexOf(':')],
-            l => l[(l.IndexOf(':') + 1)..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .SelectMany(r => r.Split('-') is [var a, var b] ? Enumerable.Range(int.Parse(a), int.Parse(b) - int.Parse(a) + 1) : [int.Parse(r)]).ToArray());
+        // A line for one hook of a type (`CgroupSockopt/setsockopt`) adds to the type: the matrix says what a program of the type may call at some hook.
+        allowed[short_] = File.ReadAllLines(file).Where(l => l.Contains(':')).GroupBy(l => l[..l.IndexOf(':')].Split('/')[0]).ToDictionary(
+            g => g.Key,
+            g => g.SelectMany(l => l[(l.IndexOf(':') + 1)..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .SelectMany(r => r.Split('-') is [var a, var b] ? Enumerable.Range(int.Parse(a), int.Parse(b) - int.Parse(a) + 1) : [int.Parse(r)]).Distinct().Order().ToArray());
     }
 
     var workflow = File.ReadAllText(Path.Combine(root, ".github", "workflows", "live-kernels.yml"));

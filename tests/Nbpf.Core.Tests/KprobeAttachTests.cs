@@ -176,5 +176,49 @@ public class KprobeAttachTests
         Assert.Equal(hasLinks ? PerfEventAttachMechanism.Link : PerfEventAttachMechanism.Ioctl, auto.Mechanism);
     }
 
+    [KernelFeatureFact(ProgType = BpfProgType.Kprobe, Pinning = true)]
+    public void A_pinned_kprobe_link_keeps_the_probe_until_its_last_pin_goes()
+    {
+        const int EOPNOTSUPP = 95;
+        using var pins = new PinDirectory();
+        using var obj = BpfObject.Load(CountObject);
+        var program = obj.Programs[ForThisArchitecture.Entry];
+
+        using (var ioctl = program.AttachKprobe(PerfEventAttachMechanism.Ioctl))
+        {
+            var refused = Assert.Throws<InvalidOperationException>(() => ioctl.Pin(pins["ioctl"]));
+            Assert.Contains("PERF_EVENT_IOC_SET_BPF", refused.Message);
+        }
+
+        using (var attachment = program.AttachKprobe())
+        {
+            if (attachment.Mechanism == PerfEventAttachMechanism.Ioctl)
+                return; // before 5.15 there is no link to pin, as the refusal above said
+            attachment.Pin(pins["kprobe"]);
+            Assert.False(attachment.DetachesOnProcessExit);
+        }
+
+        // Disposed, probe and all, and still counting.
+        var before = Hits(obj, 0);
+        for (int i = 0; i < Calls; i++)
+            TracepointAttachTests.getpgid(MagicPid);
+        Assert.True(Hits(obj, 0) >= before + Calls);
+
+        using (var link = BpfLink.Open(pins["kprobe"]))
+        {
+            Assert.Equal(BpfLinkType.PerfEvent, link.Type);
+            var cannot = Assert.Throws<BpfException>(link.Detach);
+            Assert.Equal(EOPNOTSUPP, cannot.Errno);
+            link.Pin(pins["second"]);
+        }
+
+        BpfFs.Unpin(pins["kprobe"]);
+        before = Hits(obj, 0);
+        TracepointAttachTests.getpgid(MagicPid);
+        Assert.True(Hits(obj, 0) > before); // the second pin holds it
+        BpfFs.Unpin(pins["second"]);
+        DetachSettle.Settle(() => TracepointAttachTests.getpgid(MagicPid), () => Hits(obj, 0));
+    }
+
     private static ulong Hits(BpfObject obj, uint slot) => obj.Maps["hits"].AsTyped<uint, ulong>()[slot];
 }

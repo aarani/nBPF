@@ -21,8 +21,14 @@ mount -t tmpfs tmpfs /run
 # /sys/kernel/tracing mount point; nothing mounts it for us.
 mount -t tracefs nodev /sys/kernel/tracing
 
+# securityfs, which says which LSMs are active: LSM programs run only where "bpf" is one.
+mount -t securityfs securityfs /sys/kernel/security
+
 # cgroup v2, for the cgroup attach tests: they make a child cgroup to attach to.
 mount -t cgroup2 none /sys/fs/cgroup
+
+# bpffs, for the pinning tests.
+mount -t bpf bpf /sys/fs/bpf
 
 # The writable checkout, over the read-only copy the root share shows at that path.
 mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 nbpf "$NBPF_ROOT"
@@ -45,6 +51,13 @@ echo "nbpf guest: kernel $(uname -r)"
 export HOME=/tmp/home DOTNET_CLI_HOME=/tmp/home TMPDIR=/tmp
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 mkdir -p "$HOME"
+
+# IMA measures what is executed from tmpfs (TMPDIR, where the tests write their scripts), so that an LSM program has a digest of one to ask for. A kernel
+# may take only one policy, for as long as it runs, which is why only this throwaway VM is given one. The variable tells the test to insist on it.
+if [ -e /sys/kernel/security/ima/policy ]; then
+    echo 'measure func=BPRM_CHECK fsmagic=0x01021994' > /sys/kernel/security/ima/policy
+    export NBPF_IMA_MEASURES_TMPFS=1
+fi
 
 # The output goes to a file in the checkout, which eng/qemu-test.sh prints after QEMU
 # exits (or times out: the share is written through, so a hung run still shows what

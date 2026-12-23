@@ -42,6 +42,9 @@ public enum PtrKind
     /// <summary>The result of a lookup: may be null until checked.</summary>
     MapValueOrNull,
 
+    /// <summary>A pointer into an arena: loads and stores through it, and arithmetic on it, need no check.</summary>
+    Arena,
+
     /// <summary>Paths disagree, or the source is not understood.</summary>
     Mixed,
 }
@@ -87,6 +90,11 @@ public enum Op
     Refine,
 
     // Surface intrinsics
+
+    /// <summary>
+    /// A cursor over the bytes between two pointers of the context (<c>ctx.Packet</c>): operand the context, <see cref="IrInst.Imm"/> the first one's offset in it,
+    /// <see cref="IrInst.Sub"/> the width of each; for the metadata before a packet, a <c>PacketMetadata</c> in <see cref="IrInst.Aux"/> says where the end is.
+    /// </summary>
     PacketOf,
 
     /// <summary><c>ctx-&gt;data</c> as a pointer (<c>ctx.Data</c>): operand the context, <see cref="IrInst.Imm"/> the field's offset in it.</summary>
@@ -107,6 +115,15 @@ public enum Op
 
     /// <summary>The address <c>MapValue.Value</c> refers to; legal only on a non-null pointer.</summary>
     MapValueRef,
+
+    /// <summary>The map a lookup in a map of maps found (<c>InnerMap.Map</c>): the operand's pointer, with the inner maps' template in <c>Aux</c>; legal only on a non-null pointer.</summary>
+    InnerMap,
+
+    /// <summary>
+    /// An address in an arena as a pointer a program can use (<c>addr_space_cast</c> from the arena's address space): operands the arena (a <see cref="MapRef"/>)
+    /// and the address.
+    /// </summary>
+    ArenaCast,
 
     /// <summary>
     /// The address of a field of a kernel structure: the operand plus <see cref="IrInst.Imm"/>, which a CO-RE
@@ -290,4 +307,7 @@ public sealed class IrModule(Frontend.BpfObjectModel obj)
 {
     public Frontend.BpfObjectModel Object { get; } = obj;
     public List<IrFunction> Functions { get; } = [];
+
+    /// <summary>The oldest kernel the object has to load on (<c>--target-kernel</c>), where what the object declares depends on it.</summary>
+    public Helpers.KernelVersion TargetKernel { get; init; }
 }

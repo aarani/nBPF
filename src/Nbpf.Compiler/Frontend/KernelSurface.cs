@@ -23,6 +23,12 @@ internal static class KernelSurface
 {
     internal const string Assembly = "Nbpf.Kernel";
 
+    /// <summary>The context of a USDT program, whose members the compiler lowers to the methods of <see cref="UsdtRuntime"/>.</summary>
+    internal const string UsdtContext = "Nbpf.Kernel.UsdtContext";
+
+    /// <summary>The class of Nbpf.Kernel that reads USDT arguments: its methods are inlined, and its map is one of the object's.</summary>
+    internal const string UsdtRuntime = "Nbpf.Kernel.UsdtRuntime";
+
     /// <summary>The generated kernel types (Vmlinux.*), which are their own assembly so that nothing derived from the kernel's internals is in Nbpf.Kernel.</summary>
     internal const string TypesAssembly = "Nbpf.Kernel.Types";
 
@@ -54,17 +60,30 @@ internal static class KernelSurface
     /// <summary>Members of Nbpf.Kernel the builder lowers by name. <c>Bpf.*</c> is handled by prefix.</summary>
     internal static readonly IReadOnlySet<string> Intrinsics = new HashSet<string>
     {
-        "Nbpf.Kernel.XdpContext::get_Packet",
-        "Nbpf.Kernel.SkBuffContext::get_Packet",
-        "Nbpf.Kernel.XdpContext::get_Data",
-        "Nbpf.Kernel.XdpContext::get_DataEnd",
-        "Nbpf.Kernel.SkBuffContext::get_Data",
-        "Nbpf.Kernel.SkBuffContext::get_DataEnd",
+        "Nbpf.Kernel.UsdtContext::get_ArgCount",
+        "Nbpf.Kernel.UsdtContext::get_Cookie",
+        "Nbpf.Kernel.UsdtContext::Arg",
+        "Nbpf.Kernel.UsdtContext::TryArg",
+        "Nbpf.Kernel.UsdtRuntime::RegistersAddress",
+        "Nbpf.Kernel.UsdtRuntime::ArgAt",
         "Nbpf.Kernel.Vmlinux::Regs",
         "Nbpf.Kernel.Bpf::KptrRead",
         "Nbpf.Kernel.FentryContext::Arg",
         "Nbpf.Kernel.FexitContext::Arg",
         "Nbpf.Kernel.FexitContext::get_ReturnValue",
+        "Nbpf.Kernel.RawTracepointContext::Arg",
+        "Nbpf.Kernel.FmodRetContext::Arg",
+        "Nbpf.Kernel.FmodRetContext::get_ReturnValue",
+        "Nbpf.Kernel.LsmContext::Arg",
+        "Nbpf.Kernel.IteratorContext::get_Seq",
+        "Nbpf.Kernel.IteratorContext::get_SessionId",
+        "Nbpf.Kernel.IteratorContext::get_SequenceNumber",
+        "Nbpf.Kernel.PerfEventContext::get_SamplePeriod",
+        "Nbpf.Kernel.PerfEventContext::get_Address",
+        "Nbpf.Kernel.PerfEventContext::get_InstructionPointer",
+        "Nbpf.Kernel.PerfEventContext::get_StackPointer",
+        "Nbpf.Kernel.PerfEventContext::get_FramePointer",
+        "Nbpf.Kernel.PerfEventContext::Arg",
         "Nbpf.Kernel.Packet::TryRead",
         "Nbpf.Kernel.Packet::Has",
         "Nbpf.Kernel.Packet::RefAt",
@@ -133,7 +152,7 @@ internal static class KernelSurface
     /// <summary>True for a member the builder lowers by name (<c>Bpf.*</c> included).</summary>
     internal static bool IsIntrinsic(MethodRef method) =>
         OwnerOf(method) is { } owner && IsKernelAssembly(owner.Assembly)
-        && (owner.FullName == "Nbpf.Kernel.Bpf" || IsKeyedMapMember(owner.FullName, method.Name) || IsSequenceMapMember(owner.FullName, method.Name) || Intrinsics.Contains($"{owner.FullName}::{method.Name}") || ContextFields.Find(method) is not null || HelperStubs.Find(method) is not null);
+        && (owner.FullName == "Nbpf.Kernel.Bpf" || IsKeyedMapMember(owner.FullName, method.Name) || IsSequenceMapMember(owner.FullName, method.Name) || MapSurface.IsIntrinsic(owner.FullName, method.Name) ||Intrinsics.Contains($"{owner.FullName}::{method.Name}") || ContextFields.Find(method) is not null || ContextFields.FindPacket(method) is not null || HelperStubs.Find(method) is not null);
 
     /// <summary>The framework: never compiled, whatever is on the search path.</summary>
     internal static bool IsFrameworkAssembly(string? name) =>

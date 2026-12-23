@@ -24,6 +24,17 @@ public enum XdpAction : int
     Redirect = 4,
 }
 
+/// <summary>What an <c>sk_lookup</c>, <c>sk_reuseport</c>, <c>sk_msg</c> or <c>sk_skb</c> verdict program returns (<c>enum sk_action</c>).</summary>
+public enum SkAction : int
+{
+    /// <summary><c>SK_DROP</c> = 0, added in Linux 4.14.</summary>
+    [KernelConstant("SK_DROP")]
+    Drop = 0,
+    /// <summary><c>SK_PASS</c> = 1, added in Linux 4.14.</summary>
+    [KernelConstant("SK_PASS")]
+    Pass = 1,
+}
+
 /// <summary>What a traffic control program returns (the <c>TC_ACT_*</c> values of <c>linux/pkt_cls.h</c>): what the kernel does with the packet next.</summary>
 public enum TcAction : int
 {
@@ -120,6 +131,411 @@ public enum MapCreateFlags : uint
     /// <summary><c>BPF_F_NO_USER_CONV</c> = 0x40000, added in Linux 6.9.</summary>
     [KernelConstant("BPF_F_NO_USER_CONV")]
     NoUserConv = 0x40000U,
+}
+
+/// <summary>What a lightweight tunnel or flow dissector program returns (<c>enum bpf_ret_code</c>).</summary>
+public enum BpfRetCode : int
+{
+    /// <summary><c>BPF_OK</c> = 0, added in Linux 4.10.</summary>
+    [KernelConstant("BPF_OK")]
+    Ok = 0,
+    /// <summary><c>BPF_DROP</c> = 2, added in Linux 4.10.</summary>
+    [KernelConstant("BPF_DROP")]
+    Drop = 2,
+    /// <summary><c>BPF_REDIRECT</c> = 7, added in Linux 4.10.</summary>
+    [KernelConstant("BPF_REDIRECT")]
+    Redirect = 7,
+    /// <summary><c>BPF_LWT_REROUTE</c> = 128, added in Linux 5.1.</summary>
+    [KernelConstant("BPF_LWT_REROUTE")]
+    LwtReroute = 128,
+    /// <summary><c>BPF_FLOW_DISSECTOR_CONTINUE</c> = 129, added in Linux 6.1.</summary>
+    [KernelConstant("BPF_FLOW_DISSECTOR_CONTINUE")]
+    FlowDissectorContinue = 129,
+}
+
+/// <summary>The event a <c>sockops</c> program is run for, <c>SockOpsContext.Op</c> (the <c>BPF_SOCK_OPS_*</c> operators).</summary>
+public enum SockOpsOp : uint
+{
+    /// <summary><c>BPF_SOCK_OPS_VOID</c> = 0, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_VOID")]
+    Void = 0U,
+    /// <summary><c>BPF_SOCK_OPS_TIMEOUT_INIT</c> = 1, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TIMEOUT_INIT")]
+    TimeoutInit = 1U,
+    /// <summary><c>BPF_SOCK_OPS_RWND_INIT</c> = 2, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RWND_INIT")]
+    RwndInit = 2U,
+    /// <summary><c>BPF_SOCK_OPS_TCP_CONNECT_CB</c> = 3, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TCP_CONNECT_CB")]
+    TcpConnectCb = 3U,
+    /// <summary><c>BPF_SOCK_OPS_ACTIVE_ESTABLISHED_CB</c> = 4, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_ACTIVE_ESTABLISHED_CB")]
+    ActiveEstablishedCb = 4U,
+    /// <summary><c>BPF_SOCK_OPS_PASSIVE_ESTABLISHED_CB</c> = 5, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_PASSIVE_ESTABLISHED_CB")]
+    PassiveEstablishedCb = 5U,
+    /// <summary><c>BPF_SOCK_OPS_NEEDS_ECN</c> = 6, added in Linux 4.13.</summary>
+    [KernelConstant("BPF_SOCK_OPS_NEEDS_ECN")]
+    NeedsEcn = 6U,
+    /// <summary><c>BPF_SOCK_OPS_BASE_RTT</c> = 7, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_BASE_RTT")]
+    BaseRtt = 7U,
+    /// <summary><c>BPF_SOCK_OPS_RTO_CB</c> = 8, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RTO_CB")]
+    RtoCb = 8U,
+    /// <summary><c>BPF_SOCK_OPS_RETRANS_CB</c> = 9, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RETRANS_CB")]
+    RetransCb = 9U,
+    /// <summary><c>BPF_SOCK_OPS_STATE_CB</c> = 0xA, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_STATE_CB")]
+    StateCb = 0xAU,
+    /// <summary><c>BPF_SOCK_OPS_TCP_LISTEN_CB</c> = 0xB, added in Linux 4.19.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TCP_LISTEN_CB")]
+    TcpListenCb = 0xBU,
+    /// <summary><c>BPF_SOCK_OPS_RTT_CB</c> = 0xC, added in Linux 5.3.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RTT_CB")]
+    RttCb = 0xCU,
+    /// <summary><c>BPF_SOCK_OPS_PARSE_HDR_OPT_CB</c> = 0xD, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_PARSE_HDR_OPT_CB")]
+    ParseHdrOptCb = 0xDU,
+    /// <summary><c>BPF_SOCK_OPS_HDR_OPT_LEN_CB</c> = 0xE, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_HDR_OPT_LEN_CB")]
+    HdrOptLenCb = 0xEU,
+    /// <summary><c>BPF_SOCK_OPS_WRITE_HDR_OPT_CB</c> = 0xF, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_WRITE_HDR_OPT_CB")]
+    WriteHdrOptCb = 0xFU,
+    /// <summary><c>BPF_SOCK_OPS_TSTAMP_SCHED_CB</c> = 0x10, added in Linux 6.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TSTAMP_SCHED_CB")]
+    TstampSchedCb = 0x10U,
+    /// <summary><c>BPF_SOCK_OPS_TSTAMP_SND_SW_CB</c> = 0x11, added in Linux 6.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TSTAMP_SND_SW_CB")]
+    TstampSndSwCb = 0x11U,
+    /// <summary><c>BPF_SOCK_OPS_TSTAMP_SND_HW_CB</c> = 0x12, added in Linux 6.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TSTAMP_SND_HW_CB")]
+    TstampSndHwCb = 0x12U,
+    /// <summary><c>BPF_SOCK_OPS_TSTAMP_ACK_CB</c> = 0x13, added in Linux 6.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TSTAMP_ACK_CB")]
+    TstampAckCb = 0x13U,
+    /// <summary><c>BPF_SOCK_OPS_TSTAMP_SENDMSG_CB</c> = 0x14, added in Linux 6.15.</summary>
+    [KernelConstant("BPF_SOCK_OPS_TSTAMP_SENDMSG_CB")]
+    TstampSendmsgCb = 0x14U,
+}
+
+/// <summary>The callbacks a <c>sockops</c> program asks for on a connection, the flags of <c>Bpf.SockOpsCbFlagsSet</c>.</summary>
+[Flags]
+public enum SockOpsCbFlags : int
+{
+    /// <summary><c>BPF_SOCK_OPS_RTO_CB_FLAG</c> = 1, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RTO_CB_FLAG")]
+    RtoCbFlag = 1,
+    /// <summary><c>BPF_SOCK_OPS_RETRANS_CB_FLAG</c> = 2, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RETRANS_CB_FLAG")]
+    RetransCbFlag = 2,
+    /// <summary><c>BPF_SOCK_OPS_STATE_CB_FLAG</c> = 4, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_STATE_CB_FLAG")]
+    StateCbFlag = 4,
+    /// <summary><c>BPF_SOCK_OPS_RTT_CB_FLAG</c> = 8, added in Linux 5.3.</summary>
+    [KernelConstant("BPF_SOCK_OPS_RTT_CB_FLAG")]
+    RttCbFlag = 8,
+    /// <summary><c>BPF_SOCK_OPS_PARSE_ALL_HDR_OPT_CB_FLAG</c> = 16, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_PARSE_ALL_HDR_OPT_CB_FLAG")]
+    ParseAllHdrOptCbFlag = 16,
+    /// <summary><c>BPF_SOCK_OPS_PARSE_UNKNOWN_HDR_OPT_CB_FLAG</c> = 32, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_PARSE_UNKNOWN_HDR_OPT_CB_FLAG")]
+    ParseUnknownHdrOptCbFlag = 32,
+    /// <summary><c>BPF_SOCK_OPS_WRITE_HDR_OPT_CB_FLAG</c> = 64, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_SOCK_OPS_WRITE_HDR_OPT_CB_FLAG")]
+    WriteHdrOptCbFlag = 64,
+    /// <summary><c>BPF_SOCK_OPS_ALL_CB_FLAGS</c> = 127, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_SOCK_OPS_ALL_CB_FLAGS")]
+    AllCbFlags = 127,
+}
+
+/// <summary>The states of a TCP connection, as <c>SockOpsContext.Args</c> gives them to a <c>StateCb</c> event.</summary>
+public enum TcpState : uint
+{
+    /// <summary><c>BPF_TCP_ESTABLISHED</c> = 1, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_ESTABLISHED")]
+    Established = 1U,
+    /// <summary><c>BPF_TCP_SYN_SENT</c> = 2, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_SYN_SENT")]
+    SynSent = 2U,
+    /// <summary><c>BPF_TCP_SYN_RECV</c> = 3, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_SYN_RECV")]
+    SynRecv = 3U,
+    /// <summary><c>BPF_TCP_FIN_WAIT1</c> = 4, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_FIN_WAIT1")]
+    FinWait1 = 4U,
+    /// <summary><c>BPF_TCP_FIN_WAIT2</c> = 5, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_FIN_WAIT2")]
+    FinWait2 = 5U,
+    /// <summary><c>BPF_TCP_TIME_WAIT</c> = 6, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_TIME_WAIT")]
+    TimeWait = 6U,
+    /// <summary><c>BPF_TCP_CLOSE</c> = 7, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_CLOSE")]
+    Close = 7U,
+    /// <summary><c>BPF_TCP_CLOSE_WAIT</c> = 8, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_CLOSE_WAIT")]
+    CloseWait = 8U,
+    /// <summary><c>BPF_TCP_LAST_ACK</c> = 9, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_LAST_ACK")]
+    LastAck = 9U,
+    /// <summary><c>BPF_TCP_LISTEN</c> = 0xA, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_LISTEN")]
+    Listen = 0xAU,
+    /// <summary><c>BPF_TCP_CLOSING</c> = 0xB, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_CLOSING")]
+    Closing = 0xBU,
+    /// <summary><c>BPF_TCP_NEW_SYN_RECV</c> = 0xC, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_NEW_SYN_RECV")]
+    NewSynRecv = 0xCU,
+    /// <summary><c>BPF_TCP_BOUND_INACTIVE</c> = 0xD, added in Linux 6.8.</summary>
+    [KernelConstant("BPF_TCP_BOUND_INACTIVE")]
+    BoundInactive = 0xDU,
+    /// <summary><c>BPF_TCP_MAX_STATES</c> = 0xE, added in Linux 4.16.</summary>
+    [KernelConstant("BPF_TCP_MAX_STATES")]
+    MaxStates = 0xEU,
+}
+
+/// <summary>What is asked of a device node: the high 16 bits of <c>CgroupDevContext.AccessType</c>.</summary>
+[Flags]
+public enum DeviceAccess : uint
+{
+    /// <summary><c>BPF_DEVCG_ACC_MKNOD</c> = 1, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_DEVCG_ACC_MKNOD")]
+    Mknod = 1U,
+    /// <summary><c>BPF_DEVCG_ACC_READ</c> = 2, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_DEVCG_ACC_READ")]
+    Read = 2U,
+    /// <summary><c>BPF_DEVCG_ACC_WRITE</c> = 4, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_DEVCG_ACC_WRITE")]
+    Write = 4U,
+}
+
+/// <summary>The kind of a device node: the low 16 bits of <c>CgroupDevContext.AccessType</c>.</summary>
+public enum DeviceType : uint
+{
+    /// <summary><c>BPF_DEVCG_DEV_BLOCK</c> = 1, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_DEVCG_DEV_BLOCK")]
+    Block = 1U,
+    /// <summary><c>BPF_DEVCG_DEV_CHAR</c> = 2, added in Linux 4.15.</summary>
+    [KernelConstant("BPF_DEVCG_DEV_CHAR")]
+    Char = 2U,
+}
+
+/// <summary>What a netfilter program returns (the <c>NF_*</c> verdicts of <c>linux/netfilter.h</c>); the kernel lets a BPF program drop or accept.</summary>
+public enum NfVerdict : int
+{
+    /// <summary><c>NF_DROP</c> = 0, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_DROP")]
+    Drop = 0,
+    /// <summary><c>NF_ACCEPT</c> = 1, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_ACCEPT")]
+    Accept = 1,
+    /// <summary><c>NF_STOLEN</c> = 2, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_STOLEN")]
+    Stolen = 2,
+    /// <summary><c>NF_QUEUE</c> = 3, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_QUEUE")]
+    Queue = 3,
+    /// <summary><c>NF_REPEAT</c> = 4, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_REPEAT")]
+    Repeat = 4,
+    /// <summary><c>NF_STOP</c> = 5, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("NF_STOP")]
+    Stop = 5,
+}
+
+/// <summary>The kind of an infrared sample, its high byte (the <c>LIRC_MODE2_*</c> values of <c>linux/lirc.h</c>); <c>Mask</c> takes it from a sample and the rest is its length in microseconds.</summary>
+public enum LircMode2 : uint
+{
+    /// <summary><c>LIRC_MODE2_SPACE</c> = 0, added in Linux 4.5.</summary>
+    [KernelConstant("LIRC_MODE2_SPACE")]
+    Space = 0U,
+    /// <summary><c>LIRC_MODE2_PULSE</c> = 0x1000000, added in Linux 4.5.</summary>
+    [KernelConstant("LIRC_MODE2_PULSE")]
+    Pulse = 0x1000000U,
+    /// <summary><c>LIRC_MODE2_FREQUENCY</c> = 0x2000000, added in Linux 4.5.</summary>
+    [KernelConstant("LIRC_MODE2_FREQUENCY")]
+    Frequency = 0x2000000U,
+    /// <summary><c>LIRC_MODE2_TIMEOUT</c> = 0x3000000, added in Linux 4.5.</summary>
+    [KernelConstant("LIRC_MODE2_TIMEOUT")]
+    Timeout = 0x3000000U,
+    /// <summary><c>LIRC_MODE2_OVERFLOW</c> = 0x4000000, added in Linux 5.18.</summary>
+    [KernelConstant("LIRC_MODE2_OVERFLOW")]
+    Overflow = 0x4000000U,
+    /// <summary><c>LIRC_MODE2_MASK</c> = 0xFF000000, added in Linux 4.5.</summary>
+    [KernelConstant("LIRC_MODE2_MASK")]
+    Mask = 0xFF000000U,
+}
+
+/// <summary>The header <c>Bpf.LwtPushEncap</c> pushes (<c>enum bpf_lwt_encap_mode</c>).</summary>
+public enum LwtEncapMode : uint
+{
+    /// <summary><c>BPF_LWT_ENCAP_SEG6</c> = 0, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_LWT_ENCAP_SEG6")]
+    Seg6 = 0U,
+    /// <summary><c>BPF_LWT_ENCAP_SEG6_INLINE</c> = 1, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_LWT_ENCAP_SEG6_INLINE")]
+    Seg6Inline = 1U,
+    /// <summary><c>BPF_LWT_ENCAP_IP</c> = 2, added in Linux 5.1.</summary>
+    [KernelConstant("BPF_LWT_ENCAP_IP")]
+    Ip = 2U,
+}
+
+/// <summary>The flags of <c>Bpf.LoadHdrOpt</c>.</summary>
+[Flags]
+public enum LoadHdrOptFlags : ulong
+{
+    /// <summary><c>BPF_LOAD_HDR_OPT_TCP_SYN</c> = 1, added in Linux 5.10.</summary>
+    [KernelConstant("BPF_LOAD_HDR_OPT_TCP_SYN")]
+    TcpSyn = 1UL,
+}
+
+/// <summary>The SRv6 behaviour <c>Bpf.LwtSeg6Action</c> applies (the <c>SEG6_LOCAL_ACTION_*</c> values of <c>linux/seg6_local.h</c>); the kernel's helper takes <c>EndX</c>, <c>EndT</c>, <c>EndDt6</c>, <c>EndB6</c> and <c>EndB6Encap</c>.</summary>
+public enum Seg6LocalAction : uint
+{
+    /// <summary><c>SEG6_LOCAL_ACTION_UNSPEC</c> = 0, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_UNSPEC")]
+    Unspec = 0U,
+    /// <summary><c>SEG6_LOCAL_ACTION_END</c> = 1, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END")]
+    End = 1U,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_X</c> = 2, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_X")]
+    EndX = 2U,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_T</c> = 3, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_T")]
+    EndT = 3U,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_DX2</c> = 4, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_DX2")]
+    EndDx2 = 4U,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_DX6</c> = 5, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_DX6")]
+    EndDx6 = 5U,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_DX4</c> = 6, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_DX4")]
+    EndDx4 = 6U,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_DT6</c> = 7, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_DT6")]
+    EndDt6 = 7U,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_DT4</c> = 8, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_DT4")]
+    EndDt4 = 8U,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_B6</c> = 9, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_B6")]
+    EndB6 = 9U,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_B6_ENCAP</c> = 0xA, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_B6_ENCAP")]
+    EndB6Encap = 0xAU,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_BM</c> = 0xB, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_BM")]
+    EndBm = 0xBU,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_S</c> = 0xC, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_S")]
+    EndS = 0xCU,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_AS</c> = 0xD, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_AS")]
+    EndAs = 0xDU,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_AM</c> = 0xE, added in Linux 4.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_AM")]
+    EndAm = 0xEU,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_BPF</c> = 0xF, added in Linux 4.18.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_BPF")]
+    EndBpf = 0xFU,
+    /// <summary><c>SEG6_LOCAL_ACTION_END_DT46</c> = 0x10, added in Linux 5.14.</summary>
+    [KernelConstant("SEG6_LOCAL_ACTION_END_DT46")]
+    EndDt46 = 0x10U,
+}
+
+/// <summary>The protocol of a remote control's key, as <c>Bpf.RcKeydown</c> reports it (<c>enum rc_proto</c> of <c>linux/lirc.h</c>).</summary>
+public enum RcProtocol : uint
+{
+    /// <summary><c>RC_PROTO_UNKNOWN</c> = 0, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_UNKNOWN")]
+    Unknown = 0U,
+    /// <summary><c>RC_PROTO_OTHER</c> = 1, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_OTHER")]
+    Other = 1U,
+    /// <summary><c>RC_PROTO_RC5</c> = 2, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_RC5")]
+    Rc5 = 2U,
+    /// <summary><c>RC_PROTO_RC5X_20</c> = 3, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_RC5X_20")]
+    Rc5x20 = 3U,
+    /// <summary><c>RC_PROTO_RC5_SZ</c> = 4, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_RC5_SZ")]
+    Rc5Sz = 4U,
+    /// <summary><c>RC_PROTO_JVC</c> = 5, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_JVC")]
+    Jvc = 5U,
+    /// <summary><c>RC_PROTO_SONY12</c> = 6, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_SONY12")]
+    Sony12 = 6U,
+    /// <summary><c>RC_PROTO_SONY15</c> = 7, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_SONY15")]
+    Sony15 = 7U,
+    /// <summary><c>RC_PROTO_SONY20</c> = 8, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_SONY20")]
+    Sony20 = 8U,
+    /// <summary><c>RC_PROTO_NEC</c> = 9, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_NEC")]
+    Nec = 9U,
+    /// <summary><c>RC_PROTO_NECX</c> = 0xA, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_NECX")]
+    Necx = 0xAU,
+    /// <summary><c>RC_PROTO_NEC32</c> = 0xB, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_NEC32")]
+    Nec32 = 0xBU,
+    /// <summary><c>RC_PROTO_SANYO</c> = 0xC, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_SANYO")]
+    Sanyo = 0xCU,
+    /// <summary><c>RC_PROTO_MCIR2_KBD</c> = 0xD, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_MCIR2_KBD")]
+    Mcir2Kbd = 0xDU,
+    /// <summary><c>RC_PROTO_MCIR2_MSE</c> = 0xE, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_MCIR2_MSE")]
+    Mcir2Mse = 0xEU,
+    /// <summary><c>RC_PROTO_RC6_0</c> = 0xF, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_RC6_0")]
+    Rc60 = 0xFU,
+    /// <summary><c>RC_PROTO_RC6_6A_20</c> = 0x10, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_RC6_6A_20")]
+    Rc66a20 = 0x10U,
+    /// <summary><c>RC_PROTO_RC6_6A_24</c> = 0x11, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_RC6_6A_24")]
+    Rc66a24 = 0x11U,
+    /// <summary><c>RC_PROTO_RC6_6A_32</c> = 0x12, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_RC6_6A_32")]
+    Rc66a32 = 0x12U,
+    /// <summary><c>RC_PROTO_RC6_MCE</c> = 0x13, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_RC6_MCE")]
+    Rc6Mce = 0x13U,
+    /// <summary><c>RC_PROTO_SHARP</c> = 0x14, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_SHARP")]
+    Sharp = 0x14U,
+    /// <summary><c>RC_PROTO_XMP</c> = 0x15, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_XMP")]
+    Xmp = 0x15U,
+    /// <summary><c>RC_PROTO_CEC</c> = 0x16, added in Linux 4.16.</summary>
+    [KernelConstant("RC_PROTO_CEC")]
+    Cec = 0x16U,
+    /// <summary><c>RC_PROTO_IMON</c> = 0x17, added in Linux 4.17.</summary>
+    [KernelConstant("RC_PROTO_IMON")]
+    Imon = 0x17U,
+    /// <summary><c>RC_PROTO_RCMM12</c> = 0x18, added in Linux 5.1.</summary>
+    [KernelConstant("RC_PROTO_RCMM12")]
+    Rcmm12 = 0x18U,
+    /// <summary><c>RC_PROTO_RCMM24</c> = 0x19, added in Linux 5.1.</summary>
+    [KernelConstant("RC_PROTO_RCMM24")]
+    Rcmm24 = 0x19U,
+    /// <summary><c>RC_PROTO_RCMM32</c> = 0x1A, added in Linux 5.1.</summary>
+    [KernelConstant("RC_PROTO_RCMM32")]
+    Rcmm32 = 0x1AU,
+    /// <summary><c>RC_PROTO_XBOX_DVD</c> = 0x1B, added in Linux 5.2.</summary>
+    [KernelConstant("RC_PROTO_XBOX_DVD")]
+    XboxDvd = 0x1BU,
 }
 
 /// <summary>The protocol an Ethernet frame carries (the <c>ETH_P_*</c> values of <c>linux/if_ether.h</c>), in host order, as <c>Ethhdr.HProto</c> reads it.</summary>
@@ -544,4 +960,728 @@ public static class IpProto
     /// <summary><c>IPPROTO_MPTCP</c> = 262, added in Linux 5.6. Multipath TCP connection</summary>
     [KernelConstant("IPPROTO_MPTCP")]
     public const int Mptcp = 262;
+}
+
+/// <summary>The level of <c>Bpf.Setsockopt</c> and <c>Bpf.Getsockopt</c> that is no protocol (<c>SOL_SOCKET</c> of <c>asm-generic/socket.h</c>); a protocol's level is its number, <see cref="IpProto.Tcp"/> and the others.</summary>
+public static class SockOptLevel
+{
+    /// <summary><c>SOL_SOCKET</c> = 1, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SOL_SOCKET")]
+    public const int Socket = 1;
+}
+
+/// <summary>The options of <see cref="SockOptLevel.Socket"/> (the <c>SO_*</c> values of <c>asm-generic/socket.h</c>). A helper takes only some of them: see its documentation.</summary>
+public static class SocketOption
+{
+    /// <summary><c>SO_DEBUG</c> = 1, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_DEBUG")]
+    public const int Debug = 1;
+    /// <summary><c>SO_REUSEADDR</c> = 2, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_REUSEADDR")]
+    public const int Reuseaddr = 2;
+    /// <summary><c>SO_TYPE</c> = 3, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_TYPE")]
+    public const int Type = 3;
+    /// <summary><c>SO_ERROR</c> = 4, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_ERROR")]
+    public const int Error = 4;
+    /// <summary><c>SO_DONTROUTE</c> = 5, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_DONTROUTE")]
+    public const int Dontroute = 5;
+    /// <summary><c>SO_BROADCAST</c> = 6, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_BROADCAST")]
+    public const int Broadcast = 6;
+    /// <summary><c>SO_SNDBUF</c> = 7, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_SNDBUF")]
+    public const int Sndbuf = 7;
+    /// <summary><c>SO_RCVBUF</c> = 8, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_RCVBUF")]
+    public const int Rcvbuf = 8;
+    /// <summary><c>SO_KEEPALIVE</c> = 9, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_KEEPALIVE")]
+    public const int Keepalive = 9;
+    /// <summary><c>SO_OOBINLINE</c> = 10, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_OOBINLINE")]
+    public const int Oobinline = 10;
+    /// <summary><c>SO_NO_CHECK</c> = 11, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_NO_CHECK")]
+    public const int NoCheck = 11;
+    /// <summary><c>SO_PRIORITY</c> = 12, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_PRIORITY")]
+    public const int Priority = 12;
+    /// <summary><c>SO_LINGER</c> = 13, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_LINGER")]
+    public const int Linger = 13;
+    /// <summary><c>SO_BSDCOMPAT</c> = 14, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_BSDCOMPAT")]
+    public const int Bsdcompat = 14;
+    /// <summary><c>SO_REUSEPORT</c> = 15, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_REUSEPORT")]
+    public const int Reuseport = 15;
+    /// <summary><c>SO_PASSCRED</c> = 16, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_PASSCRED")]
+    public const int Passcred = 16;
+    /// <summary><c>SO_PEERCRED</c> = 17, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_PEERCRED")]
+    public const int Peercred = 17;
+    /// <summary><c>SO_RCVLOWAT</c> = 18, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_RCVLOWAT")]
+    public const int Rcvlowat = 18;
+    /// <summary><c>SO_SNDLOWAT</c> = 19, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_SNDLOWAT")]
+    public const int Sndlowat = 19;
+    /// <summary><c>SO_RCVTIMEO_OLD</c> = 20, added in Linux 5.1.</summary>
+    [KernelConstant("SO_RCVTIMEO_OLD")]
+    public const int RcvtimeoOld = 20;
+    /// <summary><c>SO_SNDTIMEO_OLD</c> = 21, added in Linux 5.1.</summary>
+    [KernelConstant("SO_SNDTIMEO_OLD")]
+    public const int SndtimeoOld = 21;
+    /// <summary><c>SO_SECURITY_AUTHENTICATION</c> = 22, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_SECURITY_AUTHENTICATION")]
+    public const int SecurityAuthentication = 22;
+    /// <summary><c>SO_SECURITY_ENCRYPTION_TRANSPORT</c> = 23, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_SECURITY_ENCRYPTION_TRANSPORT")]
+    public const int SecurityEncryptionTransport = 23;
+    /// <summary><c>SO_SECURITY_ENCRYPTION_NETWORK</c> = 24, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_SECURITY_ENCRYPTION_NETWORK")]
+    public const int SecurityEncryptionNetwork = 24;
+    /// <summary><c>SO_BINDTODEVICE</c> = 25, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_BINDTODEVICE")]
+    public const int Bindtodevice = 25;
+    /// <summary><c>SO_ATTACH_FILTER</c> = 26, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_ATTACH_FILTER")]
+    public const int AttachFilter = 26;
+    /// <summary><c>SO_DETACH_FILTER</c> = 27, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_DETACH_FILTER")]
+    public const int DetachFilter = 27;
+    /// <summary><c>SO_PEERNAME</c> = 28, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_PEERNAME")]
+    public const int Peername = 28;
+    /// <summary><c>SO_TIMESTAMP_OLD</c> = 29, added in Linux 5.1.</summary>
+    [KernelConstant("SO_TIMESTAMP_OLD")]
+    public const int TimestampOld = 29;
+    /// <summary><c>SO_ACCEPTCONN</c> = 30, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_ACCEPTCONN")]
+    public const int Acceptconn = 30;
+    /// <summary><c>SO_PEERSEC</c> = 31, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_PEERSEC")]
+    public const int Peersec = 31;
+    /// <summary><c>SO_SNDBUFFORCE</c> = 32, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_SNDBUFFORCE")]
+    public const int Sndbufforce = 32;
+    /// <summary><c>SO_RCVBUFFORCE</c> = 33, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_RCVBUFFORCE")]
+    public const int Rcvbufforce = 33;
+    /// <summary><c>SO_PASSSEC</c> = 34, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_PASSSEC")]
+    public const int Passsec = 34;
+    /// <summary><c>SO_TIMESTAMPNS_OLD</c> = 35, added in Linux 5.1.</summary>
+    [KernelConstant("SO_TIMESTAMPNS_OLD")]
+    public const int TimestampnsOld = 35;
+    /// <summary><c>SO_MARK</c> = 36, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_MARK")]
+    public const int Mark = 36;
+    /// <summary><c>SO_TIMESTAMPING_OLD</c> = 37, added in Linux 5.1.</summary>
+    [KernelConstant("SO_TIMESTAMPING_OLD")]
+    public const int TimestampingOld = 37;
+    /// <summary><c>SO_PROTOCOL</c> = 38, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_PROTOCOL")]
+    public const int Protocol = 38;
+    /// <summary><c>SO_DOMAIN</c> = 39, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_DOMAIN")]
+    public const int Domain = 39;
+    /// <summary><c>SO_RXQ_OVFL</c> = 40, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_RXQ_OVFL")]
+    public const int RxqOvfl = 40;
+    /// <summary><c>SO_WIFI_STATUS</c> = 41, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_WIFI_STATUS")]
+    public const int WifiStatus = 41;
+    /// <summary><c>SO_PEEK_OFF</c> = 42, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_PEEK_OFF")]
+    public const int PeekOff = 42;
+    /// <summary><c>SO_NOFCS</c> = 43, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_NOFCS")]
+    public const int Nofcs = 43;
+    /// <summary><c>SO_LOCK_FILTER</c> = 44, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_LOCK_FILTER")]
+    public const int LockFilter = 44;
+    /// <summary><c>SO_SELECT_ERR_QUEUE</c> = 45, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_SELECT_ERR_QUEUE")]
+    public const int SelectErrQueue = 45;
+    /// <summary><c>SO_BUSY_POLL</c> = 46, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_BUSY_POLL")]
+    public const int BusyPoll = 46;
+    /// <summary><c>SO_MAX_PACING_RATE</c> = 47, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_MAX_PACING_RATE")]
+    public const int MaxPacingRate = 47;
+    /// <summary><c>SO_BPF_EXTENSIONS</c> = 48, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_BPF_EXTENSIONS")]
+    public const int BpfExtensions = 48;
+    /// <summary><c>SO_INCOMING_CPU</c> = 49, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_INCOMING_CPU")]
+    public const int IncomingCpu = 49;
+    /// <summary><c>SO_ATTACH_BPF</c> = 50, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("SO_ATTACH_BPF")]
+    public const int AttachBpf = 50;
+    /// <summary><c>SO_ATTACH_REUSEPORT_CBPF</c> = 51, added in Linux 4.5.</summary>
+    [KernelConstant("SO_ATTACH_REUSEPORT_CBPF")]
+    public const int AttachReuseportCbpf = 51;
+    /// <summary><c>SO_ATTACH_REUSEPORT_EBPF</c> = 52, added in Linux 4.5.</summary>
+    [KernelConstant("SO_ATTACH_REUSEPORT_EBPF")]
+    public const int AttachReuseportEbpf = 52;
+    /// <summary><c>SO_CNX_ADVICE</c> = 53, added in Linux 4.6.</summary>
+    [KernelConstant("SO_CNX_ADVICE")]
+    public const int CnxAdvice = 53;
+    /// <summary><c>SO_MEMINFO</c> = 55, added in Linux 4.12.</summary>
+    [KernelConstant("SO_MEMINFO")]
+    public const int Meminfo = 55;
+    /// <summary><c>SO_INCOMING_NAPI_ID</c> = 56, added in Linux 4.12.</summary>
+    [KernelConstant("SO_INCOMING_NAPI_ID")]
+    public const int IncomingNapiId = 56;
+    /// <summary><c>SO_COOKIE</c> = 57, added in Linux 4.12.</summary>
+    [KernelConstant("SO_COOKIE")]
+    public const int Cookie = 57;
+    /// <summary><c>SO_PEERGROUPS</c> = 59, added in Linux 4.13.</summary>
+    [KernelConstant("SO_PEERGROUPS")]
+    public const int Peergroups = 59;
+    /// <summary><c>SO_ZEROCOPY</c> = 60, added in Linux 4.14.</summary>
+    [KernelConstant("SO_ZEROCOPY")]
+    public const int Zerocopy = 60;
+    /// <summary><c>SO_TXTIME</c> = 61, added in Linux 4.19.</summary>
+    [KernelConstant("SO_TXTIME")]
+    public const int Txtime = 61;
+    /// <summary><c>SO_BINDTOIFINDEX</c> = 62, added in Linux 5.1.</summary>
+    [KernelConstant("SO_BINDTOIFINDEX")]
+    public const int Bindtoifindex = 62;
+    /// <summary><c>SO_TIMESTAMP_NEW</c> = 63, added in Linux 5.1.</summary>
+    [KernelConstant("SO_TIMESTAMP_NEW")]
+    public const int TimestampNew = 63;
+    /// <summary><c>SO_TIMESTAMPNS_NEW</c> = 64, added in Linux 5.1.</summary>
+    [KernelConstant("SO_TIMESTAMPNS_NEW")]
+    public const int TimestampnsNew = 64;
+    /// <summary><c>SO_TIMESTAMPING_NEW</c> = 65, added in Linux 5.1.</summary>
+    [KernelConstant("SO_TIMESTAMPING_NEW")]
+    public const int TimestampingNew = 65;
+    /// <summary><c>SO_RCVTIMEO_NEW</c> = 66, added in Linux 5.1.</summary>
+    [KernelConstant("SO_RCVTIMEO_NEW")]
+    public const int RcvtimeoNew = 66;
+    /// <summary><c>SO_SNDTIMEO_NEW</c> = 67, added in Linux 5.1.</summary>
+    [KernelConstant("SO_SNDTIMEO_NEW")]
+    public const int SndtimeoNew = 67;
+    /// <summary><c>SO_DETACH_REUSEPORT_BPF</c> = 68, added in Linux 5.3.</summary>
+    [KernelConstant("SO_DETACH_REUSEPORT_BPF")]
+    public const int DetachReuseportBpf = 68;
+    /// <summary><c>SO_PREFER_BUSY_POLL</c> = 69, added in Linux 5.11.</summary>
+    [KernelConstant("SO_PREFER_BUSY_POLL")]
+    public const int PreferBusyPoll = 69;
+    /// <summary><c>SO_BUSY_POLL_BUDGET</c> = 70, added in Linux 5.11.</summary>
+    [KernelConstant("SO_BUSY_POLL_BUDGET")]
+    public const int BusyPollBudget = 70;
+    /// <summary><c>SO_NETNS_COOKIE</c> = 71, added in Linux 5.14.</summary>
+    [KernelConstant("SO_NETNS_COOKIE")]
+    public const int NetnsCookie = 71;
+    /// <summary><c>SO_BUF_LOCK</c> = 72, added in Linux 5.15.</summary>
+    [KernelConstant("SO_BUF_LOCK")]
+    public const int BufLock = 72;
+    /// <summary><c>SO_RESERVE_MEM</c> = 73, added in Linux 5.16.</summary>
+    [KernelConstant("SO_RESERVE_MEM")]
+    public const int ReserveMem = 73;
+    /// <summary><c>SO_TXREHASH</c> = 74, added in Linux 5.18.</summary>
+    [KernelConstant("SO_TXREHASH")]
+    public const int Txrehash = 74;
+    /// <summary><c>SO_RCVMARK</c> = 75, added in Linux 5.19.</summary>
+    [KernelConstant("SO_RCVMARK")]
+    public const int Rcvmark = 75;
+    /// <summary><c>SO_PASSPIDFD</c> = 76, added in Linux 6.5.</summary>
+    [KernelConstant("SO_PASSPIDFD")]
+    public const int Passpidfd = 76;
+    /// <summary><c>SO_PEERPIDFD</c> = 77, added in Linux 6.5.</summary>
+    [KernelConstant("SO_PEERPIDFD")]
+    public const int Peerpidfd = 77;
+    /// <summary><c>SO_DEVMEM_LINEAR</c> = 78, added in Linux 6.12.</summary>
+    [KernelConstant("SO_DEVMEM_LINEAR")]
+    public const int DevmemLinear = 78;
+    /// <summary><c>SO_DEVMEM_DMABUF</c> = 79, added in Linux 6.12.</summary>
+    [KernelConstant("SO_DEVMEM_DMABUF")]
+    public const int DevmemDmabuf = 79;
+    /// <summary><c>SO_DEVMEM_DONTNEED</c> = 80, added in Linux 6.12.</summary>
+    [KernelConstant("SO_DEVMEM_DONTNEED")]
+    public const int DevmemDontneed = 80;
+    /// <summary><c>SO_RCVPRIORITY</c> = 82, added in Linux 6.14.</summary>
+    [KernelConstant("SO_RCVPRIORITY")]
+    public const int Rcvpriority = 82;
+    /// <summary><c>SO_PASSRIGHTS</c> = 83, added in Linux 6.16.</summary>
+    [KernelConstant("SO_PASSRIGHTS")]
+    public const int Passrights = 83;
+    /// <summary><c>SO_INQ</c> = 84, added in Linux 6.17.</summary>
+    [KernelConstant("SO_INQ")]
+    public const int Inq = 84;
+    /// <summary><c>SK_BPF_CB_FLAGS</c> = 1009, added in Linux 6.15. Get or set sock ops flags in socket</summary>
+    [KernelConstant("SK_BPF_CB_FLAGS")]
+    public const int BpfCbFlags = 1009;
+}
+
+/// <summary>The options of <see cref="IpProto.Tcp"/> (the <c>TCP_*</c> options of <c>linux/tcp.h</c>, and the <c>TCP_BPF_*</c> ones of <c>linux/bpf.h</c> that only the helpers know).</summary>
+public static class TcpSocketOption
+{
+    /// <summary><c>TCP_NODELAY</c> = 1, in every release from Linux 3.19 (the oldest header read). Turn off Nagle&#39;s algorithm.</summary>
+    [KernelConstant("TCP_NODELAY")]
+    public const int Nodelay = 1;
+    /// <summary><c>TCP_MAXSEG</c> = 2, in every release from Linux 3.19 (the oldest header read). Limit MSS</summary>
+    [KernelConstant("TCP_MAXSEG")]
+    public const int Maxseg = 2;
+    /// <summary><c>TCP_CORK</c> = 3, in every release from Linux 3.19 (the oldest header read). Never send partially complete segments</summary>
+    [KernelConstant("TCP_CORK")]
+    public const int Cork = 3;
+    /// <summary><c>TCP_KEEPIDLE</c> = 4, in every release from Linux 3.19 (the oldest header read). Start keeplives after this period</summary>
+    [KernelConstant("TCP_KEEPIDLE")]
+    public const int Keepidle = 4;
+    /// <summary><c>TCP_KEEPINTVL</c> = 5, in every release from Linux 3.19 (the oldest header read). Interval between keepalives</summary>
+    [KernelConstant("TCP_KEEPINTVL")]
+    public const int Keepintvl = 5;
+    /// <summary><c>TCP_KEEPCNT</c> = 6, in every release from Linux 3.19 (the oldest header read). Number of keepalives before death</summary>
+    [KernelConstant("TCP_KEEPCNT")]
+    public const int Keepcnt = 6;
+    /// <summary><c>TCP_SYNCNT</c> = 7, in every release from Linux 3.19 (the oldest header read). Number of SYN retransmits</summary>
+    [KernelConstant("TCP_SYNCNT")]
+    public const int Syncnt = 7;
+    /// <summary><c>TCP_LINGER2</c> = 8, in every release from Linux 3.19 (the oldest header read). Life time of orphaned FIN-WAIT-2 state</summary>
+    [KernelConstant("TCP_LINGER2")]
+    public const int Linger2 = 8;
+    /// <summary><c>TCP_DEFER_ACCEPT</c> = 9, in every release from Linux 3.19 (the oldest header read). Wake up listener only when data arrive</summary>
+    [KernelConstant("TCP_DEFER_ACCEPT")]
+    public const int DeferAccept = 9;
+    /// <summary><c>TCP_WINDOW_CLAMP</c> = 10, in every release from Linux 3.19 (the oldest header read). Bound advertised window</summary>
+    [KernelConstant("TCP_WINDOW_CLAMP")]
+    public const int WindowClamp = 10;
+    /// <summary><c>TCP_INFO</c> = 11, in every release from Linux 3.19 (the oldest header read). Information about this connection.</summary>
+    [KernelConstant("TCP_INFO")]
+    public const int Info = 11;
+    /// <summary><c>TCP_QUICKACK</c> = 12, in every release from Linux 3.19 (the oldest header read). Block/reenable quick acks</summary>
+    [KernelConstant("TCP_QUICKACK")]
+    public const int Quickack = 12;
+    /// <summary><c>TCP_CONGESTION</c> = 13, in every release from Linux 3.19 (the oldest header read). Congestion control algorithm</summary>
+    [KernelConstant("TCP_CONGESTION")]
+    public const int Congestion = 13;
+    /// <summary><c>TCP_MD5SIG</c> = 14, in every release from Linux 3.19 (the oldest header read). TCP MD5 Signature (RFC2385)</summary>
+    [KernelConstant("TCP_MD5SIG")]
+    public const int Md5sig = 14;
+    /// <summary><c>TCP_THIN_LINEAR_TIMEOUTS</c> = 16, in every release from Linux 3.19 (the oldest header read). Use linear timeouts for thin streams</summary>
+    [KernelConstant("TCP_THIN_LINEAR_TIMEOUTS")]
+    public const int ThinLinearTimeouts = 16;
+    /// <summary><c>TCP_THIN_DUPACK</c> = 17, in every release from Linux 3.19 (the oldest header read). Fast retrans. after 1 dupack</summary>
+    [KernelConstant("TCP_THIN_DUPACK")]
+    public const int ThinDupack = 17;
+    /// <summary><c>TCP_USER_TIMEOUT</c> = 18, in every release from Linux 3.19 (the oldest header read). How long for loss retry before timeout</summary>
+    [KernelConstant("TCP_USER_TIMEOUT")]
+    public const int UserTimeout = 18;
+    /// <summary><c>TCP_REPAIR</c> = 19, in every release from Linux 3.19 (the oldest header read). TCP sock is under repair right now</summary>
+    [KernelConstant("TCP_REPAIR")]
+    public const int Repair = 19;
+    /// <summary><c>TCP_REPAIR_QUEUE</c> = 20, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("TCP_REPAIR_QUEUE")]
+    public const int RepairQueue = 20;
+    /// <summary><c>TCP_QUEUE_SEQ</c> = 21, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("TCP_QUEUE_SEQ")]
+    public const int QueueSeq = 21;
+    /// <summary><c>TCP_REPAIR_OPTIONS</c> = 22, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("TCP_REPAIR_OPTIONS")]
+    public const int RepairOptions = 22;
+    /// <summary><c>TCP_FASTOPEN</c> = 23, in every release from Linux 3.19 (the oldest header read). Enable FastOpen on listeners</summary>
+    [KernelConstant("TCP_FASTOPEN")]
+    public const int Fastopen = 23;
+    /// <summary><c>TCP_TIMESTAMP</c> = 24, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("TCP_TIMESTAMP")]
+    public const int Timestamp = 24;
+    /// <summary><c>TCP_NOTSENT_LOWAT</c> = 25, in every release from Linux 3.19 (the oldest header read). limit number of unsent bytes in write queue</summary>
+    [KernelConstant("TCP_NOTSENT_LOWAT")]
+    public const int NotsentLowat = 25;
+    /// <summary><c>TCP_CC_INFO</c> = 26, added in Linux 4.1. Get Congestion Control (optional) info</summary>
+    [KernelConstant("TCP_CC_INFO")]
+    public const int CcInfo = 26;
+    /// <summary><c>TCP_SAVE_SYN</c> = 27, added in Linux 4.2. Record SYN headers for new connections</summary>
+    [KernelConstant("TCP_SAVE_SYN")]
+    public const int SaveSyn = 27;
+    /// <summary><c>TCP_SAVED_SYN</c> = 28, added in Linux 4.2. Get SYN headers recorded for connection</summary>
+    [KernelConstant("TCP_SAVED_SYN")]
+    public const int SavedSyn = 28;
+    /// <summary><c>TCP_REPAIR_WINDOW</c> = 29, added in Linux 4.8. Get/set window parameters</summary>
+    [KernelConstant("TCP_REPAIR_WINDOW")]
+    public const int RepairWindow = 29;
+    /// <summary><c>TCP_FASTOPEN_CONNECT</c> = 30, added in Linux 4.11. Attempt FastOpen with connect</summary>
+    [KernelConstant("TCP_FASTOPEN_CONNECT")]
+    public const int FastopenConnect = 30;
+    /// <summary><c>TCP_ULP</c> = 31, added in Linux 4.13. Attach a ULP to a TCP connection</summary>
+    [KernelConstant("TCP_ULP")]
+    public const int Ulp = 31;
+    /// <summary><c>TCP_MD5SIG_EXT</c> = 32, added in Linux 4.13. TCP MD5 Signature with extensions</summary>
+    [KernelConstant("TCP_MD5SIG_EXT")]
+    public const int Md5sigExt = 32;
+    /// <summary><c>TCP_FASTOPEN_KEY</c> = 33, added in Linux 4.15. Set the key for Fast Open (cookie)</summary>
+    [KernelConstant("TCP_FASTOPEN_KEY")]
+    public const int FastopenKey = 33;
+    /// <summary><c>TCP_FASTOPEN_NO_COOKIE</c> = 34, added in Linux 4.15. Enable TFO without a TFO cookie</summary>
+    [KernelConstant("TCP_FASTOPEN_NO_COOKIE")]
+    public const int FastopenNoCookie = 34;
+    /// <summary><c>TCP_ZEROCOPY_RECEIVE</c> = 35, added in Linux 4.18.</summary>
+    [KernelConstant("TCP_ZEROCOPY_RECEIVE")]
+    public const int ZerocopyReceive = 35;
+    /// <summary><c>TCP_INQ</c> = 36, added in Linux 4.18. Notify bytes available to read as a cmsg on read</summary>
+    [KernelConstant("TCP_INQ")]
+    public const int Inq = 36;
+    /// <summary><c>TCP_TX_DELAY</c> = 37, added in Linux 5.3. delay outgoing packets by XX usec</summary>
+    [KernelConstant("TCP_TX_DELAY")]
+    public const int TxDelay = 37;
+    /// <summary><c>TCP_AO_ADD_KEY</c> = 38, added in Linux 6.7. Add/Set MKT</summary>
+    [KernelConstant("TCP_AO_ADD_KEY")]
+    public const int AoAddKey = 38;
+    /// <summary><c>TCP_AO_DEL_KEY</c> = 39, added in Linux 6.7. Delete MKT</summary>
+    [KernelConstant("TCP_AO_DEL_KEY")]
+    public const int AoDelKey = 39;
+    /// <summary><c>TCP_AO_INFO</c> = 40, added in Linux 6.7. Set/list TCP-AO per-socket options</summary>
+    [KernelConstant("TCP_AO_INFO")]
+    public const int AoInfo = 40;
+    /// <summary><c>TCP_AO_GET_KEYS</c> = 41, added in Linux 6.7. List MKT(s)</summary>
+    [KernelConstant("TCP_AO_GET_KEYS")]
+    public const int AoGetKeys = 41;
+    /// <summary><c>TCP_AO_REPAIR</c> = 42, added in Linux 6.7. Get/Set SNEs and ISNs</summary>
+    [KernelConstant("TCP_AO_REPAIR")]
+    public const int AoRepair = 42;
+    /// <summary><c>TCP_IS_MPTCP</c> = 43, added in Linux 6.10. Is MPTCP being used?</summary>
+    [KernelConstant("TCP_IS_MPTCP")]
+    public const int IsMptcp = 43;
+    /// <summary><c>TCP_RTO_MAX_MS</c> = 44, added in Linux 6.15. max rto time in ms</summary>
+    [KernelConstant("TCP_RTO_MAX_MS")]
+    public const int RtoMaxMs = 44;
+    /// <summary><c>TCP_RTO_MIN_US</c> = 45, added in Linux 6.15. min rto time in us</summary>
+    [KernelConstant("TCP_RTO_MIN_US")]
+    public const int RtoMinUs = 45;
+    /// <summary><c>TCP_DELACK_MAX_US</c> = 46, added in Linux 6.15. max delayed ack time in us</summary>
+    [KernelConstant("TCP_DELACK_MAX_US")]
+    public const int DelackMaxUs = 46;
+    /// <summary><c>TCP_BPF_IW</c> = 1001, added in Linux 4.13. Set TCP initial congestion window</summary>
+    [KernelConstant("TCP_BPF_IW")]
+    public const int BpfIw = 1001;
+    /// <summary><c>TCP_BPF_SNDCWND_CLAMP</c> = 1002, added in Linux 4.13. Set sndcwnd_clamp</summary>
+    [KernelConstant("TCP_BPF_SNDCWND_CLAMP")]
+    public const int BpfSndcwndClamp = 1002;
+    /// <summary><c>TCP_BPF_DELACK_MAX</c> = 1003, added in Linux 5.10. Max delay ack in usecs</summary>
+    [KernelConstant("TCP_BPF_DELACK_MAX")]
+    public const int BpfDelackMax = 1003;
+    /// <summary><c>TCP_BPF_RTO_MIN</c> = 1004, added in Linux 5.10. Min delay ack in usecs</summary>
+    [KernelConstant("TCP_BPF_RTO_MIN")]
+    public const int BpfRtoMin = 1004;
+    /// <summary><c>TCP_BPF_SYN</c> = 1005, added in Linux 5.10. Copy the TCP header</summary>
+    [KernelConstant("TCP_BPF_SYN")]
+    public const int BpfSyn = 1005;
+    /// <summary><c>TCP_BPF_SYN_IP</c> = 1006, added in Linux 5.10. Copy the IP[46] and TCP header</summary>
+    [KernelConstant("TCP_BPF_SYN_IP")]
+    public const int BpfSynIp = 1006;
+    /// <summary><c>TCP_BPF_SYN_MAC</c> = 1007, added in Linux 5.10. Copy the MAC, IP[46], and TCP header</summary>
+    [KernelConstant("TCP_BPF_SYN_MAC")]
+    public const int BpfSynMac = 1007;
+    /// <summary><c>TCP_BPF_SOCK_OPS_CB_FLAGS</c> = 1008, added in Linux 6.12. Get or Set TCP sock ops flags</summary>
+    [KernelConstant("TCP_BPF_SOCK_OPS_CB_FLAGS")]
+    public const int BpfSockOpsCbFlags = 1008;
+}
+
+/// <summary>The options of <see cref="IpProto.Ip"/> (the <c>IP_*</c> options of <c>linux/in.h</c>).</summary>
+public static class IpSocketOption
+{
+    /// <summary><c>IP_TOS</c> = 1, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_TOS")]
+    public const int Tos = 1;
+    /// <summary><c>IP_TTL</c> = 2, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_TTL")]
+    public const int Ttl = 2;
+    /// <summary><c>IP_HDRINCL</c> = 3, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_HDRINCL")]
+    public const int Hdrincl = 3;
+    /// <summary><c>IP_OPTIONS</c> = 4, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_OPTIONS")]
+    public const int Options = 4;
+    /// <summary><c>IP_ROUTER_ALERT</c> = 5, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_ROUTER_ALERT")]
+    public const int RouterAlert = 5;
+    /// <summary><c>IP_RECVOPTS</c> = 6, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_RECVOPTS")]
+    public const int Recvopts = 6;
+    /// <summary><c>IP_RETOPTS</c> = 7, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_RETOPTS")]
+    public const int Retopts = 7;
+    /// <summary><c>IP_PKTINFO</c> = 8, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_PKTINFO")]
+    public const int Pktinfo = 8;
+    /// <summary><c>IP_PKTOPTIONS</c> = 9, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_PKTOPTIONS")]
+    public const int Pktoptions = 9;
+    /// <summary><c>IP_MTU_DISCOVER</c> = 10, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_MTU_DISCOVER")]
+    public const int MtuDiscover = 10;
+    /// <summary><c>IP_RECVERR</c> = 11, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_RECVERR")]
+    public const int Recverr = 11;
+    /// <summary><c>IP_RECVTTL</c> = 12, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_RECVTTL")]
+    public const int Recvttl = 12;
+    /// <summary><c>IP_RECVTOS</c> = 13, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_RECVTOS")]
+    public const int Recvtos = 13;
+    /// <summary><c>IP_MTU</c> = 14, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_MTU")]
+    public const int Mtu = 14;
+    /// <summary><c>IP_FREEBIND</c> = 15, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_FREEBIND")]
+    public const int Freebind = 15;
+    /// <summary><c>IP_IPSEC_POLICY</c> = 16, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_IPSEC_POLICY")]
+    public const int IpsecPolicy = 16;
+    /// <summary><c>IP_XFRM_POLICY</c> = 17, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_XFRM_POLICY")]
+    public const int XfrmPolicy = 17;
+    /// <summary><c>IP_PASSSEC</c> = 18, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_PASSSEC")]
+    public const int Passsec = 18;
+    /// <summary><c>IP_TRANSPARENT</c> = 19, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_TRANSPARENT")]
+    public const int Transparent = 19;
+    /// <summary><c>IP_ORIGDSTADDR</c> = 20, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_ORIGDSTADDR")]
+    public const int Origdstaddr = 20;
+    /// <summary><c>IP_MINTTL</c> = 21, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_MINTTL")]
+    public const int Minttl = 21;
+    /// <summary><c>IP_NODEFRAG</c> = 22, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_NODEFRAG")]
+    public const int Nodefrag = 22;
+    /// <summary><c>IP_CHECKSUM</c> = 23, added in Linux 4.0.</summary>
+    [KernelConstant("IP_CHECKSUM")]
+    public const int Checksum = 23;
+    /// <summary><c>IP_BIND_ADDRESS_NO_PORT</c> = 24, added in Linux 4.2.</summary>
+    [KernelConstant("IP_BIND_ADDRESS_NO_PORT")]
+    public const int BindAddressNoPort = 24;
+    /// <summary><c>IP_RECVFRAGSIZE</c> = 25, added in Linux 4.10.</summary>
+    [KernelConstant("IP_RECVFRAGSIZE")]
+    public const int Recvfragsize = 25;
+    /// <summary><c>IP_RECVERR_RFC4884</c> = 26, added in Linux 5.9.</summary>
+    [KernelConstant("IP_RECVERR_RFC4884")]
+    public const int RecverrRfc4884 = 26;
+    /// <summary><c>IP_MULTICAST_IF</c> = 32, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_MULTICAST_IF")]
+    public const int MulticastIf = 32;
+    /// <summary><c>IP_MULTICAST_TTL</c> = 33, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_MULTICAST_TTL")]
+    public const int MulticastTtl = 33;
+    /// <summary><c>IP_MULTICAST_LOOP</c> = 34, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_MULTICAST_LOOP")]
+    public const int MulticastLoop = 34;
+    /// <summary><c>IP_ADD_MEMBERSHIP</c> = 35, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_ADD_MEMBERSHIP")]
+    public const int AddMembership = 35;
+    /// <summary><c>IP_DROP_MEMBERSHIP</c> = 36, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_DROP_MEMBERSHIP")]
+    public const int DropMembership = 36;
+    /// <summary><c>IP_UNBLOCK_SOURCE</c> = 37, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_UNBLOCK_SOURCE")]
+    public const int UnblockSource = 37;
+    /// <summary><c>IP_BLOCK_SOURCE</c> = 38, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_BLOCK_SOURCE")]
+    public const int BlockSource = 38;
+    /// <summary><c>IP_ADD_SOURCE_MEMBERSHIP</c> = 39, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_ADD_SOURCE_MEMBERSHIP")]
+    public const int AddSourceMembership = 39;
+    /// <summary><c>IP_DROP_SOURCE_MEMBERSHIP</c> = 40, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_DROP_SOURCE_MEMBERSHIP")]
+    public const int DropSourceMembership = 40;
+    /// <summary><c>IP_MSFILTER</c> = 41, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_MSFILTER")]
+    public const int Msfilter = 41;
+    /// <summary><c>IP_MULTICAST_ALL</c> = 49, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_MULTICAST_ALL")]
+    public const int MulticastAll = 49;
+    /// <summary><c>IP_UNICAST_IF</c> = 50, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IP_UNICAST_IF")]
+    public const int UnicastIf = 50;
+    /// <summary><c>IP_LOCAL_PORT_RANGE</c> = 51, added in Linux 6.3.</summary>
+    [KernelConstant("IP_LOCAL_PORT_RANGE")]
+    public const int LocalPortRange = 51;
+    /// <summary><c>IP_PROTOCOL</c> = 52, added in Linux 6.4.</summary>
+    [KernelConstant("IP_PROTOCOL")]
+    public const int Protocol = 52;
+}
+
+/// <summary>The options of <see cref="IpProto.Ipv6"/> (the <c>IPV6_*</c> options of <c>linux/in6.h</c>).</summary>
+public static class Ipv6SocketOption
+{
+    /// <summary><c>IPV6_ADDRFORM</c> = 1, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_ADDRFORM")]
+    public const int Addrform = 1;
+    /// <summary><c>IPV6_2292PKTINFO</c> = 2, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_2292PKTINFO")]
+    public const int P2292pktinfo = 2;
+    /// <summary><c>IPV6_2292HOPOPTS</c> = 3, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_2292HOPOPTS")]
+    public const int P2292hopopts = 3;
+    /// <summary><c>IPV6_2292DSTOPTS</c> = 4, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_2292DSTOPTS")]
+    public const int P2292dstopts = 4;
+    /// <summary><c>IPV6_2292RTHDR</c> = 5, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_2292RTHDR")]
+    public const int P2292rthdr = 5;
+    /// <summary><c>IPV6_2292PKTOPTIONS</c> = 6, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_2292PKTOPTIONS")]
+    public const int P2292pktoptions = 6;
+    /// <summary><c>IPV6_CHECKSUM</c> = 7, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_CHECKSUM")]
+    public const int Checksum = 7;
+    /// <summary><c>IPV6_2292HOPLIMIT</c> = 8, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_2292HOPLIMIT")]
+    public const int P2292hoplimit = 8;
+    /// <summary><c>IPV6_NEXTHOP</c> = 9, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_NEXTHOP")]
+    public const int Nexthop = 9;
+    /// <summary><c>IPV6_AUTHHDR</c> = 10, in every release from Linux 3.19 (the oldest header read). obsolete</summary>
+    [KernelConstant("IPV6_AUTHHDR")]
+    public const int Authhdr = 10;
+    /// <summary><c>IPV6_FLOWINFO</c> = 11, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_FLOWINFO")]
+    public const int Flowinfo = 11;
+    /// <summary><c>IPV6_UNICAST_HOPS</c> = 16, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_UNICAST_HOPS")]
+    public const int UnicastHops = 16;
+    /// <summary><c>IPV6_MULTICAST_IF</c> = 17, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_MULTICAST_IF")]
+    public const int MulticastIf = 17;
+    /// <summary><c>IPV6_MULTICAST_HOPS</c> = 18, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_MULTICAST_HOPS")]
+    public const int MulticastHops = 18;
+    /// <summary><c>IPV6_MULTICAST_LOOP</c> = 19, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_MULTICAST_LOOP")]
+    public const int MulticastLoop = 19;
+    /// <summary><c>IPV6_ADD_MEMBERSHIP</c> = 20, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_ADD_MEMBERSHIP")]
+    public const int AddMembership = 20;
+    /// <summary><c>IPV6_DROP_MEMBERSHIP</c> = 21, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_DROP_MEMBERSHIP")]
+    public const int DropMembership = 21;
+    /// <summary><c>IPV6_ROUTER_ALERT</c> = 22, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_ROUTER_ALERT")]
+    public const int RouterAlert = 22;
+    /// <summary><c>IPV6_MTU_DISCOVER</c> = 23, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_MTU_DISCOVER")]
+    public const int MtuDiscover = 23;
+    /// <summary><c>IPV6_MTU</c> = 24, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_MTU")]
+    public const int Mtu = 24;
+    /// <summary><c>IPV6_RECVERR</c> = 25, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_RECVERR")]
+    public const int Recverr = 25;
+    /// <summary><c>IPV6_V6ONLY</c> = 26, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_V6ONLY")]
+    public const int V6only = 26;
+    /// <summary><c>IPV6_JOIN_ANYCAST</c> = 27, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_JOIN_ANYCAST")]
+    public const int JoinAnycast = 27;
+    /// <summary><c>IPV6_LEAVE_ANYCAST</c> = 28, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_LEAVE_ANYCAST")]
+    public const int LeaveAnycast = 28;
+    /// <summary><c>IPV6_MULTICAST_ALL</c> = 29, added in Linux 4.20.</summary>
+    [KernelConstant("IPV6_MULTICAST_ALL")]
+    public const int MulticastAll = 29;
+    /// <summary><c>IPV6_ROUTER_ALERT_ISOLATE</c> = 30, added in Linux 5.1.</summary>
+    [KernelConstant("IPV6_ROUTER_ALERT_ISOLATE")]
+    public const int RouterAlertIsolate = 30;
+    /// <summary><c>IPV6_RECVERR_RFC4884</c> = 31, added in Linux 5.9.</summary>
+    [KernelConstant("IPV6_RECVERR_RFC4884")]
+    public const int RecverrRfc4884 = 31;
+    /// <summary><c>IPV6_FLOWLABEL_MGR</c> = 32, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_FLOWLABEL_MGR")]
+    public const int FlowlabelMgr = 32;
+    /// <summary><c>IPV6_FLOWINFO_SEND</c> = 33, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_FLOWINFO_SEND")]
+    public const int FlowinfoSend = 33;
+    /// <summary><c>IPV6_IPSEC_POLICY</c> = 34, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_IPSEC_POLICY")]
+    public const int IpsecPolicy = 34;
+    /// <summary><c>IPV6_XFRM_POLICY</c> = 35, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_XFRM_POLICY")]
+    public const int XfrmPolicy = 35;
+    /// <summary><c>IPV6_HDRINCL</c> = 36, added in Linux 4.5.</summary>
+    [KernelConstant("IPV6_HDRINCL")]
+    public const int Hdrincl = 36;
+    /// <summary><c>IPV6_RECVPKTINFO</c> = 49, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_RECVPKTINFO")]
+    public const int Recvpktinfo = 49;
+    /// <summary><c>IPV6_PKTINFO</c> = 50, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_PKTINFO")]
+    public const int Pktinfo = 50;
+    /// <summary><c>IPV6_RECVHOPLIMIT</c> = 51, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_RECVHOPLIMIT")]
+    public const int Recvhoplimit = 51;
+    /// <summary><c>IPV6_HOPLIMIT</c> = 52, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_HOPLIMIT")]
+    public const int Hoplimit = 52;
+    /// <summary><c>IPV6_RECVHOPOPTS</c> = 53, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_RECVHOPOPTS")]
+    public const int Recvhopopts = 53;
+    /// <summary><c>IPV6_HOPOPTS</c> = 54, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_HOPOPTS")]
+    public const int Hopopts = 54;
+    /// <summary><c>IPV6_RTHDRDSTOPTS</c> = 55, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_RTHDRDSTOPTS")]
+    public const int Rthdrdstopts = 55;
+    /// <summary><c>IPV6_RECVRTHDR</c> = 56, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_RECVRTHDR")]
+    public const int Recvrthdr = 56;
+    /// <summary><c>IPV6_RTHDR</c> = 57, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_RTHDR")]
+    public const int Rthdr = 57;
+    /// <summary><c>IPV6_RECVDSTOPTS</c> = 58, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_RECVDSTOPTS")]
+    public const int Recvdstopts = 58;
+    /// <summary><c>IPV6_DSTOPTS</c> = 59, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_DSTOPTS")]
+    public const int Dstopts = 59;
+    /// <summary><c>IPV6_RECVPATHMTU</c> = 60, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_RECVPATHMTU")]
+    public const int Recvpathmtu = 60;
+    /// <summary><c>IPV6_PATHMTU</c> = 61, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_PATHMTU")]
+    public const int Pathmtu = 61;
+    /// <summary><c>IPV6_DONTFRAG</c> = 62, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_DONTFRAG")]
+    public const int Dontfrag = 62;
+    /// <summary><c>IPV6_USE_MIN_MTU</c> = 63, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_USE_MIN_MTU")]
+    public const int UseMinMtu = 63;
+    /// <summary><c>IPV6_RECVTCLASS</c> = 66, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_RECVTCLASS")]
+    public const int Recvtclass = 66;
+    /// <summary><c>IPV6_TCLASS</c> = 67, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_TCLASS")]
+    public const int Tclass = 67;
+    /// <summary><c>IPV6_AUTOFLOWLABEL</c> = 70, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_AUTOFLOWLABEL")]
+    public const int Autoflowlabel = 70;
+    /// <summary><c>IPV6_ADDR_PREFERENCES</c> = 72, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_ADDR_PREFERENCES")]
+    public const int AddrPreferences = 72;
+    /// <summary><c>IPV6_MINHOPCOUNT</c> = 73, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_MINHOPCOUNT")]
+    public const int Minhopcount = 73;
+    /// <summary><c>IPV6_ORIGDSTADDR</c> = 74, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_ORIGDSTADDR")]
+    public const int Origdstaddr = 74;
+    /// <summary><c>IPV6_TRANSPARENT</c> = 75, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_TRANSPARENT")]
+    public const int Transparent = 75;
+    /// <summary><c>IPV6_UNICAST_IF</c> = 76, in every release from Linux 3.19 (the oldest header read).</summary>
+    [KernelConstant("IPV6_UNICAST_IF")]
+    public const int UnicastIf = 76;
+    /// <summary><c>IPV6_RECVFRAGSIZE</c> = 77, added in Linux 4.10.</summary>
+    [KernelConstant("IPV6_RECVFRAGSIZE")]
+    public const int Recvfragsize = 77;
+    /// <summary><c>IPV6_FREEBIND</c> = 78, added in Linux 4.15.</summary>
+    [KernelConstant("IPV6_FREEBIND")]
+    public const int Freebind = 78;
 }

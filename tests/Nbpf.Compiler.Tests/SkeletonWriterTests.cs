@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Nbpf.SourceGen;
 using Xunit;
@@ -91,6 +92,36 @@ public class SkeletonWriterTests
 
     // ------------------------------------------------------------ what is written
 
+    [Theory]
+    [InlineData("NewTaskTracepoints", "Raw", "RawTracepointProgram")]
+    [InlineData("NewTaskTracepoints", "Typed", "TracingProgram")]
+    [InlineData("RefuseOpenByReturn", "Open", "TracingProgram")]
+    [InlineData("RefuseOpenByHook", "Open", "LsmProgram")]
+    [InlineData("RefuseBind", "Bind", "CgroupProgram")]
+    [InlineData("TaskIterator", "Tasks", "IteratorProgram")]
+    [InlineData("Syscalls", "Add", "SyscallProgram")]
+    [InlineData("ClockSamples", "Sample", "PerfEventProgram")]
+    public void A_tracing_program_gets_the_wrapper_of_its_kind(string fixture, string program, string wrapper) =>
+        Assert.Contains($"public global::Nbpf.Core.{wrapper} {program} {{ get; }}", Write(fixture));
+
+    [Fact]
+    public void A_struct_ops_implementation_is_a_member_the_host_registers()
+    {
+        Assert.Equal(["Nbpf"], Describe("CongestionControl").StructOps);
+        Assert.Contains("public global::Nbpf.Core.BpfStructOps Nbpf => Loaded.StructOps[\"Nbpf\"];", Write("CongestionControl"));
+    }
+
+    [Fact]
+    public void A_USDT_object_has_its_programs_and_not_the_loaders_map()
+    {
+        var text = Write("UsdtProbes");
+
+        Assert.Contains("public global::Nbpf.Core.UsdtProgram ReadArgs { get; }", text);
+        Assert.Contains("Read { get; }", text);
+        Assert.DoesNotContain("__bpf_usdt", text);
+        Assert.DoesNotContain("BpfUsdt", text);
+    }
+
     [Fact]
     public void The_class_has_the_program_the_map_and_the_global_as_typed_members()
     {
@@ -123,13 +154,33 @@ public class SkeletonWriterTests
     [InlineData("kretprobe/do_sys_openat2", "KprobeProgram")]
     [InlineData("uprobe/usr/lib/libc.so.6:malloc", "UprobeProgram")]
     [InlineData("uretprobe", "UprobeProgram")]
+    [InlineData("xdp.frags", "XdpProgram")]
+    [InlineData("kprobe.multi/vfs_*", "KprobeMultiProgram")]
+    [InlineData("kretprobe.multi", "KprobeMultiProgram")]
+    [InlineData("uprobe.multi/usr/lib/libc.so.6:pthread_*", "UprobeMultiProgram")]
+    [InlineData("uretprobe.multi", "UprobeMultiProgram")]
+    [InlineData("usdt/usr/lib/libc.so.6:libc:setjmp", "UsdtProgram")]
+    [InlineData("usdt", "UsdtProgram")]
     [InlineData("fentry/do_unlinkat", "TracingProgram")]
     [InlineData("fexit/do_unlinkat", "TracingProgram")]
     [InlineData("fentry.s/do_sys_openat2", "TracingProgram")]
     [InlineData("fexit.s/do_sys_openat2", "TracingProgram")]
+    [InlineData("freplace/packet_verdict", "FreplaceProgram")]
     [InlineData("cgroup_skb/egress", "CgroupProgram")]
     [InlineData("cgroup/connect4", "CgroupProgram")]
-    [InlineData("socket", null)]       // no wrapper for it: a plain BpfProgram
+    [InlineData("sockops", "CgroupProgram")]
+    [InlineData("socket", "SocketFilterProgram")]
+    [InlineData("sk_reuseport/migrate", "SkReuseportProgram")]
+    [InlineData("sk_msg", "SockMapProgram")]
+    [InlineData("sk_skb/verdict", "SockMapProgram")]
+    [InlineData("flow_dissector", "FlowDissectorProgram")]
+    [InlineData("sk_lookup", "SkLookupProgram")]
+    [InlineData("netfilter", "NetfilterProgram")]
+    [InlineData("lwt_seg6local", "LwtProgram")]
+    [InlineData("lirc_mode2", "LircProgram")]
+    [InlineData("kprobe.session/do_unlinkat", "KprobeMultiProgram")]
+    [InlineData("uprobe.session", "UprobeMultiProgram")]
+    [InlineData("action", null)]       // no wrapper for it: a plain BpfProgram
     [InlineData("xdpfoo", null)]       // a look-alike is not XDP
     [InlineData("tcp_something", null)]
     public void A_programs_kind_comes_from_its_section(string section, string? wrapper)
@@ -141,9 +192,21 @@ public class SkeletonWriterTests
     public void A_program_with_no_typed_kind_stays_a_plain_program()
     {
         var events = Describe("Events");
-        var text = SkeletonWriter.Write(events.WithPrograms(events.Programs.Append(new ProgramDescription("Sock", "socket")).ToList()), "Host", "Programs");
+        var text = SkeletonWriter.Write(events.WithPrograms(events.Programs.Append(new ProgramDescription("Sock", "action")).ToList()), "Host", "Programs");
 
         Assert.Contains("public global::Nbpf.Core.BpfProgram Sock => Loaded.Programs[\"Sock\"];", text);
+    }
+
+    [Fact]
+    public void A_struct_ops_program_that_may_not_be_loaded_says_why_it_is_not_there()
+    {
+        // What a C object may have and the compiler does not write: a struct_ops program no variable names, which the loader does not load.
+        var events = Describe("Events");
+        var text = SkeletonWriter.Write(events.WithPrograms([new ProgramDescription("unnamed", "struct_ops/unnamed")]), "Host", "Programs");
+
+        Assert.Contains("public global::Nbpf.Core.BpfProgram Unnamed => Loaded.Programs.TryGetValue(\"unnamed\", out var program) ? program : throw", text);
+        Assert.Contains("no struct_ops variable of the object names it", text);
+        AssertCompiles(text);
     }
 
     [Fact]
@@ -185,6 +248,67 @@ public class SkeletonWriterTests
         Assert.Contains("Events = loaded.Maps[\"events\"].AsRingBuf<PacketEvent>();", text);
         // A consumer holds the buffer's pages mapped, so it goes before the object does.
         Assert.Matches(@"public void Dispose\(\)\s*\{\s*Events\.Dispose\(\);\s*Loaded\.Dispose\(\);", text);
+    }
+
+    [Fact]
+    public void Each_kind_of_map_is_a_member_of_its_own_type()
+    {
+        var redirect = Write("RedirectMaps");
+        foreach (var member in new[]
+        {
+            "global::Nbpf.Core.ObjectFile.BpfObjectMap Events", // a perf event array carries events or holds counters: the object does not say which
+            "global::Nbpf.Core.Maps.BpfDevMap Ports", "global::Nbpf.Core.Maps.BpfDevMap Routes", "global::Nbpf.Core.Maps.BpfCpuMap Cpus",
+            "global::Nbpf.Core.Maps.BpfXskMap Sockets", "global::Nbpf.Core.Maps.BpfSockMap<uint> Socks", "global::Nbpf.Core.Maps.BpfSockMap<ulong> NamedSocks",
+            "global::Nbpf.Core.Maps.BpfCgroupArray Cgroups", "global::Nbpf.Core.Maps.BpfMapOfMaps<uint> Arrays", "global::Nbpf.Core.Maps.BpfMapOfMaps<uint> Tenants",
+            "global::Nbpf.Core.Maps.BpfStorageMap<ulong> SeenSockets", "global::Nbpf.Core.BpfRingBuf<MapSample> Ring",
+        })
+            Assert.Contains($"public {member} {{ get; }}", redirect);
+
+        // The entries' structs are the loader's business: none is written into the class for them.
+        Assert.DoesNotContain("BpfDevmapVal", redirect);
+        Assert.Contains("which is not attached: it goes in a device map's entry", redirect);
+        Assert.Contains("which is not attached: it goes in a CPU map's entry", redirect);
+
+        var tracing = Write("TracingMaps");
+        Assert.Contains("public global::Nbpf.Core.Maps.BpfStackTraceMap Stacks { get; }", tracing);
+        Assert.Contains("public global::Nbpf.Core.Maps.BpfStorageMap<ulong> PerTask { get; }", tracing);
+        Assert.Contains("PerSocket = loaded.Maps[\"perSocket\"].AsStorage<ulong>();", tracing);
+
+        Assert.Contains("public global::Nbpf.Core.Maps.BpfBloomFilter<ulong> Seen { get; }", Write("BloomMaps"));
+    }
+
+    [Theory]
+    [InlineData("RedirectMaps")]
+    [InlineData("TracingMaps")]
+    [InlineData("BloomMaps")]
+    [InlineData("ArenaMaps")]
+    [InlineData("FlowCounts")]
+    public void What_is_written_for_an_object_compiles(string fixture) => AssertCompiles(Write(fixture));
+
+    private static void AssertCompiles(string text)
+    {
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+            .Append(typeof(Nbpf.Core.BpfProgram).Assembly.Location)
+            .Distinct()
+            .Select(path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create(
+            "Skeleton", [CSharpSyntaxTree.ParseText(text)], references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error));
+    }
+
+    [Fact]
+    public void An_arena_and_its_globals_are_members_and_a_user_ring_buffer_is_disposed_with_the_class()
+    {
+        var arena = Write("ArenaMaps");
+        Assert.Contains("public global::Nbpf.Core.Maps.BpfArena Memory { get; }", arena);
+        Assert.Contains("The program's global <c>counter</c> (.addr_space.1, in the arena)", arena);
+        Assert.Contains("_globalCounter = loaded.Global<ulong>(\"counter\");", arena);
+
+        var bytes = MapKindObjectTests.Newer("UserRingMaps", new Helpers.CompilerOptions { TargetKernel = new Helpers.KernelVersion(6, 1) });
+        var ring = SkeletonWriter.Write(ObjectDescription.Read("UserRingMaps", bytes), "Host", "Programs");
+        Assert.Contains("public global::Nbpf.Core.BpfUserRingBuf Orders { get; }", ring);
+        Assert.Matches(@"public void Dispose\(\)\s*\{\s*Orders\.Dispose\(\);\s*Loaded\.Dispose\(\);", ring);
     }
 
     [Fact]

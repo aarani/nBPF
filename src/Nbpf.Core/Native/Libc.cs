@@ -95,9 +95,22 @@ internal static unsafe partial class Libc
     [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int open(string path, int flags);
 
-    internal static void* Mmap(nuint length, int prot, int fd, long offset)
+    [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial byte* realpath(string path, byte* resolved);
+
+    /// <summary>The path with every symbolic link in it followed, as /proc/&lt;pid&gt;/maps names files.</summary>
+    internal static string RealPath(string path)
     {
-        void* p = mmap(null, length, prot, MAP_SHARED, fd, offset);
+        byte* buffer = stackalloc byte[4096]; // PATH_MAX
+        if (realpath(path, buffer) == null)
+            throw new IOException($"realpath({path}) failed with errno {Marshal.GetLastPInvokeError()}.");
+        return Marshal.PtrToStringUTF8((nint)buffer)!;
+    }
+
+    internal static void* Mmap(nuint length, int prot, int fd, long offset, void* address = null)
+    {
+        // The address is a hint, not MAP_FIXED, which would take over whatever is there.
+        void* p = mmap(address, length, prot, MAP_SHARED, fd, offset);
         if (p == (void*)(-1))
             throw new IOException($"mmap({length} bytes, offset {offset}) failed with errno {Marshal.GetLastPInvokeError()}.");
         return p;
