@@ -1,5 +1,6 @@
-// Writes VS Code's latest release into playground/vscode-version.txt, and says whether that changed it (`changed=` and `version=` lines on standard output,
-// the form of a GitHub Actions step's outputs).
+// Writes VS Code's latest release into playground/vscode-version.txt when it is newer than the one there, and says whether it was (`version=` and `changed=`
+// lines, the form of a GitHub Actions step's outputs: appended to the file GITHUB_OUTPUT names when there is one, where nothing else this run prints can
+// land, and printed either way).
 //
 //   dotnet run eng/bump-vscode.cs
 using System.Net.Http.Headers;
@@ -17,8 +18,11 @@ var latest = release.RootElement.GetProperty("tag_name").GetString()!;
 if (!Regex.IsMatch(latest, @"\A\d+\.\d+\.\d+\z"))
     throw new InvalidOperationException($"unexpected release tag '{latest}'");
 
-var changed = File.ReadAllText(file).Trim() != latest;
+// Only forwards: "latest" can be a patch of an older line than the one pinned by hand, and that is not a release to move to.
+var changed = Version.Parse(latest) > Version.Parse(File.ReadAllText(file).Trim());
 if (changed)
     File.WriteAllText(file, latest + "\n");
-Console.WriteLine($"version={latest}");
-Console.WriteLine($"changed={(changed ? "true" : "false")}");
+var outputs = $"version={latest}\nchanged={(changed ? "true" : "false")}\n";
+if (Environment.GetEnvironmentVariable("GITHUB_OUTPUT") is { Length: > 0 } step)
+    File.AppendAllText(step, outputs);
+Console.Write(outputs);
