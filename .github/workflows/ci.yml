@@ -31,6 +31,7 @@ jobs:
       - name: Check kernel type names, build kernel type packages
         run: |
           dotnet run eng/gen-vmlinux.cs -- --names
+          dotnet run eng/gen-lsm-hooks.cs -- --check
           eng/build-kernel-types.sh Release
       # The loader's networking constants are generated from the kernel's UAPI headers, of which only the pinned release's are needed here.
       - name: Check the generated network constants

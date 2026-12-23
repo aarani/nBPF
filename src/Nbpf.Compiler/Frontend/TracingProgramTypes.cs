@@ -9,9 +9,6 @@ namespace Nbpf.Compiler.Frontend;
 /// </summary>
 internal static class TracingProgramTypes
 {
-    /// <summary>The hooks whose answer is a bool, not an errno (the kernel's <c>bool_lsm_hooks</c>).</summary>
-    private static readonly string[] BoolHooks = ["audit_rule_known", "audit_rule_match", "inode_xfrm_skipcap"];
-
     /// <summary>The kind and section of a program marked with one of these attributes, or null for any other attribute.</summary>
     internal static (ProgramKind Kind, string Section)? Of(ClrAttribute attribute)
     {
@@ -55,7 +52,7 @@ internal static class TracingProgramTypes
                 var returnsNothing = KernelPrototypes.Strip(found[0].Proto.ReturnType) is null;
                 if (program.Kind == ProgramKind.LsmCgroup)
                     return returnsNothing ? new ReturnRange(1, 1) : new ReturnRange(0, 1);
-                return returnsNothing ? null : BoolHooks.Contains(hook) ? new ReturnRange(0, 1) : new ReturnRange(-4095, 0);
+                return returnsNothing ? null : LsmHooks.Bool.Contains(hook) ? new ReturnRange(0, 1) : new ReturnRange(-4095, 0);
             }
 
             default:

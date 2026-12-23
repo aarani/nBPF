@@ -15,6 +15,26 @@ public static partial class TracingMisuse
     [LsmCgroup("socket_bind")]
     public static int RefusesWithAnErrno() => -13; // error NBPF2007
 
+    // The hooks of the kernel's bool_lsm_hooks answer 0 or 1: 1 is taken (no error is marked), and an errno is not.
+    [Lsm("audit_rule_known")]
+    public static int KnownWithOne() => 1;
+
+    [Lsm("inode_xattr_skipcap")]
+    public static int SkipsWithOne() => 1;
+
+    [Lsm("xfrm_state_pol_flow_match")]
+    public static int MatchesWithOne() => 1;
+
+    [Lsm("xfrm_state_pol_flow_match")]
+    public static int MatchesWithAnErrno() => -13; // error NBPF2007
+
+    // Any other hook answers 0 or a negative errno, audit_rule_match too.
+    [Lsm("audit_rule_match")]
+    public static int RuleRefusedWithAnErrno() => -13;
+
+    [Lsm("audit_rule_match")]
+    public static int RuleMatchedWithOne() => 1; // error NBPF2007
+
     [Iterator("task")]
     public static int AsksForMore(IteratorContext ctx) => 2; // error NBPF2007
 

@@ -99,6 +99,7 @@ eng/fetch-uapi.sh      Downloads the kernel's bpf.h and a few other UAPI headers
                        newest release (--newest: only those of the newest)
 eng/gen-net-constants.cs  Generates the loader's networking constants and the netfilter enums from those headers (dotnet run; CI runs it with --check)
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
+eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool, from the pinned release's kernel/bpf/bpf_lsm.c (dotnet run)
 eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
 eng/gen-tracepoints.cs Generates the context types of the tracepoints from the formats in eng/tracefs/ and the pinned BTF (dotnet run; Group.csproj runs it)
 eng/dump-tracefs.sh    Writes the formats of the running kernel's tracepoints (the content of a file in eng/tracefs/)
