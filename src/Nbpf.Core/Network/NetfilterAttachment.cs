@@ -5,7 +5,7 @@ namespace Nbpf.Core;
 /// <summary>A netfilter program on a hook of the current network namespace (a bpf_link, Linux 6.4). <see cref="Dispose"/> detaches it.</summary>
 public sealed class NetfilterAttachment : BpfAttachment
 {
-    private const int EPERM = 1, EBUSY = 16, EINVAL = 22, EOPNOTSUPP = 95;
+    private const int EPERM = 1, EBUSY = 16, EINVAL = 22, ERANGE = 34, EOPNOTSUPP = 95;
 
     private readonly BpfLinkHandle _link;
 
@@ -49,9 +49,10 @@ public sealed class NetfilterAttachment : BpfAttachment
             EPERM => new BpfPermissionException("BPF_LINK_CREATE", errno, "Attaching a netfilter program needs CAP_NET_ADMIN."),
             EBUSY => new BpfException($"BPF_LINK_CREATE failed: the {family} {hook} hook has a BPF program at priority {priority} already.", errno),
             EOPNOTSUPP when defragment => new BpfFeatureUnsupportedException("IP defragmentation for netfilter programs", "6.6", errno),
-            EINVAL => new BpfException(
-                $"BPF_LINK_CREATE failed with EINVAL for the {family} {hook} hook at priority {priority}: netfilter links are from Linux 6.4; the priority may not be " +
-                "the lowest or highest an int has, and defragmentation is for priorities above -400.", errno),
+            ERANGE => new BpfException(
+                $"BPF_LINK_CREATE failed: the {family} {hook} hook takes no BPF program at priority {priority}: the priority may not be the lowest or highest an int has, " +
+                "and with defragmentation it must be above -400.", errno),
+            EINVAL => new BpfException($"BPF_LINK_CREATE failed with EINVAL for the {family} {hook} hook: netfilter links are from Linux 6.4.", errno),
             _ => BpfSyscall.TranslateError(errno, "BPF_LINK_CREATE"),
         };
     }
