@@ -63,6 +63,9 @@ append="console=ttyS0 panic=-1 ro"
 append+=" root=/dev/root rootfstype=9p rootflags=trans=virtio,version=9p2000.L,msize=262144"
 append+=" init=$root/eng/qemu-init.sh NBPF_ROOT=$root"
 
+# QEMU gets a pipe of its own for its console: -nographic makes the descriptors it is given non-blocking and can leave
+# them so, and `cat` below then fails part way through a long log ("Resource temporarily unavailable"), which under
+# `set -e` ends the script before it reads the tests' result.
 status=0
 timeout "${QEMU_TIMEOUT:-1800}" qemu-system-x86_64 "${accel[@]}" \
     -m "${QEMU_MEMORY:-4G}" -smp "$(nproc)" \
@@ -72,7 +75,7 @@ timeout "${QEMU_TIMEOUT:-1800}" qemu-system-x86_64 "${accel[@]}" \
     -device virtio-9p-pci,fsdev=hostroot,mount_tag=/dev/root \
     -fsdev local,id=checkout,path="$root",security_model=none,multidevs=remap \
     -device virtio-9p-pci,fsdev=checkout,mount_tag=nbpf \
-    || status=$?
+    < /dev/null 2>&1 | cat || status=$?
 
 # The test output, which the guest writes to a file rather than the slow serial
 # console (see eng/qemu-init.sh).
