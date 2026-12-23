@@ -67,6 +67,19 @@ public static partial class RingBufferMisuse
     }
 
     [Xdp]
+    public static XdpAction SubmittedWithTheCheckOnOneArm(XdpContext ctx)
+    {
+        var record = events.Reserve<Item>();
+        if (First(ctx) == 0)
+        {
+            if (record.IsNull) return XdpAction.Aborted;
+        }
+
+        events.Submit(record); // error NBPF1001
+        return XdpAction.Drop;
+    }
+
+    [Xdp]
     public static XdpAction OneRecordPerIteration(XdpContext ctx)
     {
         for (uint i = 0; i < 4; i++)

@@ -56,14 +56,6 @@ public sealed class IlCfg
 
     private HashSet<IlBlock> _reachable = [];
 
-    /// <summary>Whether a back edge enters the block.</summary>
-    internal bool IsLoopHeader(IlBlock block)
-    {
-        // A predecessor that does not come before the block in reverse postorder.
-        var earlier = ReversePostorder.TakeWhile(b => b != block).ToHashSet();
-        return block.Predecessors.Any(p => IsReachable(p) && !earlier.Contains(p));
-    }
-
     public static IlCfg Build(ClrMethod method)
     {
         var body = method.Body ?? throw new InvalidOperationException($"{method} has no body.");

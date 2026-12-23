@@ -62,7 +62,7 @@ internal static class RecordReferences
                     break;
 
                 case Op.CallHelper when inst.Aux is "bpf_ringbuf_submit" or "bpf_ringbuf_discard":
-                    if (report && inst.Operands[0].Op == Op.RingbufReserve)
+                    if (report && Unchecked(inst.Operands[0]))
                         diagnostics.Error(DiagnosticCodes.PossibleNullDereference,
                             "this ring buffer record is submitted or discarded before it has been checked for null: Reserve returns a record that is null when the buffer is full. Add `if (record.IsNull) return ...;` first.",
                             inst.Loc);
@@ -80,6 +80,26 @@ internal static class RecordReferences
         }
 
         return state;
+    }
+
+    /// <summary>Whether some path brings a reservation here with no null check on it: one is reached through merges alone.</summary>
+    private static bool Unchecked(IrInst value)
+    {
+        var seen = new HashSet<IrInst>();
+        var work = new Stack<IrInst>([value]);
+        while (work.Count > 0)
+        {
+            var next = work.Pop();
+            if (!seen.Add(next))
+                continue;
+            if (next.Op == Op.RingbufReserve)
+                return true;
+            if (next.Op == Op.Phi)
+                foreach (var operand in next.Operands)
+                    work.Push(operand);
+        }
+
+        return false;
     }
 
     /// <summary>The reservations a pointer can be, through the copies that null checks make and the merges of paths.</summary>
