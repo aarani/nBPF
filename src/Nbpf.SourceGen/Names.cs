@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace Nbpf.SourceGen;
 
@@ -39,6 +40,23 @@ internal static class Names
         for (var i = 2; !taken.Add(candidate); i++)
             candidate = name + i;
         return candidate;
+    }
+
+    /// <summary>
+    /// A project's name, which need not be C#, as a namespace: in each part between dots, what an identifier cannot have is <c>_</c>, a part that cannot start as one gets
+    /// a <c>_</c> first, and a keyword gets an @. Empty parts are dropped.
+    /// </summary>
+    internal static string Namespace(string name)
+    {
+        var parts = name.Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries).Select(part =>
+        {
+            var text = new string(part.Select(c => SyntaxFacts.IsIdentifierPartCharacter(c) ? c : '_').ToArray());
+            if (!SyntaxFacts.IsIdentifierStartCharacter(text[0]))
+                text = "_" + text;
+            return SyntaxFacts.GetKeywordKind(text) != SyntaxKind.None ? "@" + text : text;
+        });
+        var result = string.Join(".", parts);
+        return result.Length > 0 ? result : "Nbpf.Skeletons";
     }
 
     /// <summary>A struct member's name as the object has it, made valid: a keyword gets an @, and anything else that cannot start an identifier an underscore.</summary>
