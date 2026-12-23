@@ -64,7 +64,13 @@ public sealed class SlotInitializationTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("nbpf-slots-").FullName;
 
-    public void Dispose() => Directory.Delete(_directory, recursive: true);
+    private readonly AssemblySet _set = new(); // open until the object has been written from it
+
+    public void Dispose()
+    {
+        _set.Dispose();
+        Directory.Delete(_directory, recursive: true);
+    }
 
     private (IrModule Module, BpfObjectModel Model) Build()
     {
@@ -77,10 +83,9 @@ public sealed class SlotInitializationTests : IDisposable
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release, allowUnsafe: true)).Emit(path);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
 
-        using var set = new AssemblySet();
-        set.Open(IlCorpus.KernelPath);
+        _set.Open(IlCorpus.KernelPath);
         var diagnostics = new DiagnosticBag();
-        var model = Assert.Single(ObjectModelReader.Read(set.Open(path), diagnostics));
+        var model = Assert.Single(ObjectModelReader.Read(_set.Open(path), diagnostics));
         var module = new IlToIr(model, diagnostics).BuildModule();
         Assert.Empty(diagnostics);
         return (module, model);
