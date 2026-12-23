@@ -169,6 +169,37 @@ public class ObjectLoadTests
         Assert.Contains("cannot call GPL-restricted function from non-GPL compatible program", refused.Message);
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(3, 3)]
+    [InlineData(127, 127)]
+    [InlineData(4 << 20, 127)]
+    public void License_is_passed_as_far_as_the_kernel_reads_it(int length, int passed)
+    {
+        Span<byte> bytes = stackalloc byte[BpfSyscall.LicenseSize];
+        bytes.Fill(0xff);
+
+        BpfSyscall.CopyLicense(new string('x', length), bytes);
+
+        Assert.Equal(passed, bytes.IndexOf((byte)0));
+        Assert.Equal(passed, bytes.Count((byte)'x'));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
+    public void Object_with_an_over_long_license_loads_as_one_that_is_not_gpl()
+    {
+        using var obj = BpfObject.Load(Relicensed(Fixture("xdp-drop"), new string('x', 4 << 20)));
+
+        Assert.All(obj.Programs.Values, p => Assert.False(p.Handle.IsInvalid));
+    }
+
+    [LinuxFact]
+    public void A_probe_target_of_any_length_is_refused_not_fatal()
+    {
+        // No PMU has this type, so the kernel refuses it whoever asks.
+        Assert.True(PerfEvent.TryOpenProbe(uint.MaxValue, 0, new string('x', 4 << 20), 0) < 0);
+    }
+
     private static byte[] Fixture(string name) =>
         File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"{name}.bpf.o"));
 }

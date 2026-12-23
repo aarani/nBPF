@@ -286,6 +286,17 @@ internal static unsafe partial class BpfSyscall
         throw TranslateError(errno, $"BPF_PROG_LOAD ({type})");
     }
 
+    /// <summary>The size of bpf_prog_load's license buffer, terminator included.</summary>
+    internal const int LicenseSize = 128;
+
+    /// <summary>Writes a license NUL-terminated, cut off where the kernel stops reading: it does not refuse a longer one.</summary>
+    internal static void CopyLicense(string license, Span<byte> destination)
+    {
+        int length = Math.Min(license.Length, destination.Length - 1);
+        Encoding.ASCII.GetBytes(license.AsSpan(0, length), destination);
+        destination[length] = 0;
+    }
+
     /// <summary>BPF_PROG_LOAD without any error interpretation: the new fd, or the
     /// negated errno, plus the verifier log when <paramref name="withLog"/> is set
     /// (empty otherwise). The feature probes build on this, so it must never probe.</summary>
@@ -294,9 +305,8 @@ internal static unsafe partial class BpfSyscall
         out string log, bool withLog, uint expectedAttachType = 0, uint attachBtfId = 0, int logBytes = 256 * 1024,
         ProgramBtfInfo btf = default, uint progFlags = 0)
     {
-        Span<byte> licenseBytes = stackalloc byte[license.Length + 1];
-        Encoding.ASCII.GetBytes(license, licenseBytes);
-        licenseBytes[license.Length] = 0;
+        Span<byte> licenseBytes = stackalloc byte[LicenseSize];
+        CopyLicense(license, licenseBytes);
 
         var logBuf = withLog ? new byte[logBytes] : [];
         fixed (BpfInsn* insnPtr = insns)

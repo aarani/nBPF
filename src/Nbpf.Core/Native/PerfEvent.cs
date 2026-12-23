@@ -119,10 +119,9 @@ internal static unsafe partial class PerfEvent
             throw new PlatformNotSupportedException(
                 $"No __NR_perf_event_open known for {RuntimeInformation.ProcessArchitecture}.");
 
-        int length = System.Text.Encoding.UTF8.GetByteCount(target);
-        Span<byte> name = stackalloc byte[length + 1];
+        // On the heap: a target is as long as its caller makes it. The last byte stays 0.
+        var name = new byte[System.Text.Encoding.UTF8.GetByteCount(target) + 1];
         System.Text.Encoding.UTF8.GetBytes(target, name);
-        name[length] = 0;
 
         fixed (byte* namePtr = name)
         {
