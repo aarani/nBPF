@@ -13,6 +13,8 @@
 # own assembly: that is Nbpf.Core's targets arriving through the meta package (buildTransitive) and finding the first project's objects, which BpfObject.Load(typeof(Counter))
 # looks for, and the class the generator (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All) writes for each, which the application's code uses. The first project sets nothing for
 # being built as Debug by the application, and the application is not made optimized.
+#
+# Last, Nbpf.Compiler.Tool is installed as a .NET tool from the same feed, and its nbpf-compiler compiles the first project's assembly too.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -194,3 +196,13 @@ return 0;
 CS
 
 ( cd "$dir/host" && dotnet build --configfile ../nuget.config -nologo -v:m && dotnet bin/Debug/net10.0/Host.dll )
+
+# The command line as a .NET tool (Nbpf.Compiler.Tool), installed from the same feed and run on the program as built beside the application, where the assemblies of
+# the packages it references are. Only commands that compile: verify would load the programs.
+dotnet tool install Nbpf.Compiler.Tool --version "$version" --tool-path "$dir/tools" --configfile "$dir/nuget.config"
+"$dir/tools/nbpf-compiler" dump "$dir/host/bin/Debug/net10.0/Smoke.dll" --no-il
+"$dir/tools/nbpf-compiler" obj "$dir/host/bin/Debug/net10.0/Smoke.dll" --out "$dir/tool-objects"
+for object in Counter Inspect Trace; do
+    [ -s "$dir/tool-objects/$object.bpf.o" ] || { echo "error: the tool did not write $object.bpf.o" >&2; exit 1; }
+done
+echo "ok: the tool package runs"

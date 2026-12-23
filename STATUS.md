@@ -108,7 +108,7 @@ eng/dump-tracefs.sh    Writes the formats of the running kernel's tracepoints (t
 eng/gen-site-docs.sh   Writes the website's generated pages: the API reference (DefaultDocumentation, a tool in .config/dotnet-tools.json, from the libraries' XML docs)
                       and the guide (the repository's Markdown files); eng/gen-site-docs.cs finishes them and writes the data of the availability matrix
 eng/pack.sh            Makes every NuGet package into artifacts/packages (a local feed; the release job in ci.yml publishes them)
-eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone
+eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone, and runs the tool package on it
 eng/interop-bpftool.sh, eng/interop-libbpf-objects.sh  Interop with libbpf in both directions (CI's `interop` job): bpftool loads every object our compiler writes; our loader runs the libbpf-style programs of tests/Interop
 eng/interop-expected-failures.txt  The objects the first of them expects libbpf or the verifier to refuse
 eng/check-doc-links.sh  Checks that every docs.ebpf.io link in the sources is a page that exists (the weekly doc-links.yml workflow)

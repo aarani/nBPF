@@ -1072,7 +1072,7 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
   `build/` and `buildTransitive/` hold the targets, so a project that references it, directly or through `Nbpf.Kernel.All`, compiles on build with no path to set. The
   targets give the compiler the directories of the program's own Nbpf references (`--ref`), because a library project does not copy package assemblies next to itself
   and the compiler reads the bodies of what a program calls. `eng/pack-smoke.sh` is the check: a new project that references only the two meta packages, from the
-  local feed into an empty package cache, builds its three objects, one reading fields from three type packages. Only the project's own assembly is read, not its project references. Visual Studio's MSBuild is not supported (decision 6).
+  local feed into an empty package cache, builds its three objects, one reading fields from three type packages; the tool package is installed from that feed and compiles the same assembly. Only the project's own assembly is read, not its project references. Visual Studio's MSBuild is not supported (decision 6).
 
 ### What the 5.15 run settled
 
