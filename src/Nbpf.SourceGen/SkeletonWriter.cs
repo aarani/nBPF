@@ -108,7 +108,7 @@ internal static class SkeletonWriter
         text.AppendLine("#nullable enable");
         text.AppendLine("#pragma warning disable");
         text.AppendLine();
-        text.AppendLine($"namespace {namespaceName}");
+        text.AppendLine($"namespace {Names.Namespace(namespaceName)}");
         text.AppendLine("{");
         text.AppendLine($"    /// <summary>The BPF object <c>{description.Name}</c>, loaded: its programs, its maps and its read-only globals as members. <see cref=\"Load\"/> loads it into the kernel, <see cref=\"Dispose\"/> unloads it.</summary>");
         text.AppendLine($"    public sealed class {className} : global::System.IDisposable");
