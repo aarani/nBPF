@@ -92,6 +92,25 @@ public class SkeletonWriterTests
 
     // ------------------------------------------------------------ what is written
 
+    [Theory]
+    [InlineData("NewTaskTracepoints", "Raw", "RawTracepointProgram")]
+    [InlineData("NewTaskTracepoints", "Typed", "TracingProgram")]
+    [InlineData("RefuseOpenByReturn", "Open", "TracingProgram")]
+    [InlineData("RefuseOpenByHook", "Open", "LsmProgram")]
+    [InlineData("RefuseBind", "Bind", "CgroupProgram")]
+    [InlineData("TaskIterator", "Tasks", "IteratorProgram")]
+    [InlineData("Syscalls", "Add", "SyscallProgram")]
+    [InlineData("ClockSamples", "Sample", "PerfEventProgram")]
+    public void A_tracing_program_gets_the_wrapper_of_its_kind(string fixture, string program, string wrapper) =>
+        Assert.Contains($"public global::Nbpf.Core.{wrapper} {program} {{ get; }}", Write(fixture));
+
+    [Fact]
+    public void A_struct_ops_implementation_is_a_member_the_host_registers()
+    {
+        Assert.Equal(["Nbpf"], Describe("CongestionControl").StructOps);
+        Assert.Contains("public global::Nbpf.Core.BpfStructOps Nbpf => Loaded.StructOps[\"Nbpf\"];", Write("CongestionControl"));
+    }
+
     [Fact]
     public void A_USDT_object_has_its_programs_and_not_the_loaders_map()
     {
@@ -146,6 +165,7 @@ public class SkeletonWriterTests
     [InlineData("fexit/do_unlinkat", "TracingProgram")]
     [InlineData("fentry.s/do_sys_openat2", "TracingProgram")]
     [InlineData("fexit.s/do_sys_openat2", "TracingProgram")]
+    [InlineData("freplace/packet_verdict", "FreplaceProgram")]
     [InlineData("cgroup_skb/egress", "CgroupProgram")]
     [InlineData("cgroup/connect4", "CgroupProgram")]
     [InlineData("sockops", "CgroupProgram")]
@@ -173,6 +193,18 @@ public class SkeletonWriterTests
         var text = SkeletonWriter.Write(events.WithPrograms(events.Programs.Append(new ProgramDescription("Sock", "action")).ToList()), "Host", "Programs");
 
         Assert.Contains("public global::Nbpf.Core.BpfProgram Sock => Loaded.Programs[\"Sock\"];", text);
+    }
+
+    [Fact]
+    public void A_struct_ops_program_that_may_not_be_loaded_says_why_it_is_not_there()
+    {
+        // What a C object may have and the compiler does not write: a struct_ops program no variable names, which the loader does not load.
+        var events = Describe("Events");
+        var text = SkeletonWriter.Write(events.WithPrograms([new ProgramDescription("unnamed", "struct_ops/unnamed")]), "Host", "Programs");
+
+        Assert.Contains("public global::Nbpf.Core.BpfProgram Unnamed => Loaded.Programs.TryGetValue(\"unnamed\", out var program) ? program : throw", text);
+        Assert.Contains("no struct_ops variable of the object names it", text);
+        AssertCompiles(text);
     }
 
     [Fact]
@@ -249,14 +281,16 @@ public class SkeletonWriterTests
     [InlineData("BloomMaps")]
     [InlineData("ArenaMaps")]
     [InlineData("FlowCounts")]
-    public void What_is_written_for_an_object_compiles(string fixture)
+    public void What_is_written_for_an_object_compiles(string fixture) => AssertCompiles(Write(fixture));
+
+    private static void AssertCompiles(string text)
     {
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
             .Append(typeof(Nbpf.Core.BpfProgram).Assembly.Location)
             .Distinct()
             .Select(path => MetadataReference.CreateFromFile(path));
         var compilation = CSharpCompilation.Create(
-            "Skeleton", [CSharpSyntaxTree.ParseText(Write(fixture))], references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            "Skeleton", [CSharpSyntaxTree.ParseText(text)], references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error));
     }

@@ -52,6 +52,13 @@ public sealed class BpfLoadOptions
     /// </summary>
     public IReadOnlyDictionary<string, string>? ProgramPinPaths { get; init; }
 
+    /// <summary>
+    /// The loaded programs that programs of the object are attached to, by the object's program name: what libbpf's <c>bpf_program__set_attach_target</c> says.
+    /// An freplace program (section <c>freplace/function</c>) needs one; an fentry or fexit program with one traces a function of that program rather than of the
+    /// kernel. The target is used when the object is loaded, and can be disposed after, though an freplace program then attaches to it only once.
+    /// </summary>
+    public IReadOnlyDictionary<string, BpfProgramTarget>? AttachTargets { get; init; }
+
     /// <summary>A copy of these options with <paramref name="constants"/> as its <see cref="Constants"/>.</summary>
     public BpfLoadOptions WithConstants(IReadOnlyDictionary<string, long> constants) => new()
     {
@@ -61,6 +68,7 @@ public sealed class BpfLoadOptions
         PinRootPath = PinRootPath,
         MapPinPaths = MapPinPaths,
         ProgramPinPaths = ProgramPinPaths,
+        AttachTargets = AttachTargets,
         DisableGlobalDataMmap = DisableGlobalDataMmap,
         BeforeMapPin = BeforeMapPin,
     };

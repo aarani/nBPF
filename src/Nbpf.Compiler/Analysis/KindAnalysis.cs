@@ -71,6 +71,10 @@ public static class KindAnalysis
                 return PtrKind.MapValueOrNull;
             case Op.Load when inst.Aux is KptrLoad: // a kptr field may be empty
                 return PtrKind.MapValueOrNull;
+            case Op.Load when inst.Aux is IteratorBuffer: // there is no key or value in the last call
+                return PtrKind.MapValueOrNull;
+            case Op.Load when inst.Aux is TracepointBuffer: // never null, and written as what a program owns is
+                return PtrKind.MapValue;
             case Op.Load when inst.Aux is BtfPointerArgument:
                 return PtrKind.KernelBtf;
             case Op.KernelLoad:
@@ -99,7 +103,8 @@ public static class KindAnalysis
                 return PtrKind.Arena;
             case Op.Refine:
                 // A checked pointer is a map value, whether or not the checked one was known to be.
-                return Of(inst.Operands[0]) is PtrKind.None ? PtrKind.None : PtrKind.MapValue;
+                // A kernel pointer stays one, with the type the verifier knows.
+                return Of(inst.Operands[0]) switch { PtrKind.None => PtrKind.None, PtrKind.KernelBtf => PtrKind.KernelBtf, _ => PtrKind.MapValue };
             case Op.Phi:
                 return inst.Operands.Select(Of).Aggregate(PtrKind.None, Join);
             case Op.Binary:

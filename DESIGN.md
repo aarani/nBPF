@@ -39,6 +39,9 @@ extern steps of §4.4 are done (#46). Phase 3 is done, and these attach targets 
 - **Many probes, USDT, multi-buffer XDP and replacement** came after the phase:
   kprobe_multi and uprobe_multi with a probe per function as the fallback, USDT probes,
   `xdp.frags`, and another program in an attachment's place (§4.6).
+- **The other tracing and interface types.** Raw and BTF tracepoints, fmod_ret,
+  LSM and lsm_cgroup, BPF iterators, syscall programs, perf_event programs,
+  struct_ops, and freplace, fentry and fexit on BPF programs (§4.6).
 
 That completes phase 3. Two items were deferred on purpose: the attach-related
 probes of §4.5 (`bpf_link`, TCX), whose `EINVAL` fallbacks
@@ -352,7 +355,11 @@ EPERM is never read as "unsupported": a probe that can't run says so.
 - **BTF features.** Global functions, `FLOAT`, `DECL_TAG`, `TYPE_TAG` and `ENUM64` are
   each probed by loading the smallest BTF that uses it; the fallback is the rewrite of
   §4.3.
-- **Gaps.** `LSM`, `EXT` and `STRUCT_OPS` need the same treatment once built. `bpf_link`, TCX
+- **LSM and struct_ops.** Probed alike: an LSM load aimed at BTF id 1, and a
+  struct_ops load and map creation that name no structure, which a kernel that has
+  them answers with `ENOTSUPP`. The attach types newer than their program type
+  (fmod_ret, iter, lsm_cgroup) are asked the way fentry is.
+- **Gaps.** `EXT` needs the same treatment once built. `bpf_link`, TCX
   and batch ops wait on the code that would use them; each lands with its
   consumer, so every probe ships with its fallback or error.
 
@@ -364,7 +371,12 @@ EPERM is never read as "unsupported": a probe that can't run says so.
 | kprobe_multi | `BPF_LINK_CREATE` (5.18+) | individual kprobes |
 | uprobe_multi | `BPF_LINK_CREATE` (6.6+) | individual uprobes |
 | USDT | uprobe_multi link, or uprobes, with the argument specs in a map | — |
-| fentry / fexit / LSM / iter | `BPF_RAW_TRACEPOINT_OPEN` after loading with `attach_btf_id` (built for fentry/fexit; see below) | — |
+| fentry / fexit / fmod_ret / tp_btf / LSM | `BPF_RAW_TRACEPOINT_OPEN` after loading with `attach_btf_id` | — |
+| raw tracepoint | `BPF_RAW_TRACEPOINT_OPEN` with the tracepoint's name | — |
+| lsm_cgroup | `BPF_LINK_CREATE` on the cgroup | — |
+| iter | `BPF_LINK_CREATE`, then `BPF_ITER_CREATE` for each read | — |
+| perf_event | as kprobe, on events the caller describes | `PERF_EVENT_IOC_SET_BPF` |
+| struct_ops | struct_ops map with `BPF_F_LINK` + `BPF_LINK_CREATE` (6.4+) | the map's update alone |
 | XDP | `BPF_LINK_CREATE` | netlink `IFLA_XDP` |
 | tc | TCX link (6.6+) | netlink `clsact` qdisc + filter |
 | cgroup | `BPF_LINK_CREATE` with cgroup dirfd | `BPF_PROG_ATTACH` |
@@ -453,6 +465,36 @@ fentry/fexit details, as built:
   `BPF_PROG_TEST_RUN` of a tracing program calls it, so tests trigger the traced
   function on demand and count exactly, and the name is the same on every
   architecture.
+
+The other tracing and interface types, as built:
+
+- **Programs on programs.** freplace programs, and fentry and fexit on a BPF
+  program, take their target from `BpfLoadOptions.AttachTargets`
+  (libbpf's `set_attach_target`): the load names the target program's fd and the
+  function's id in that program's BTF, which the loader reads back from the kernel
+  (`BPF_BTF_GET_FD_BY_ID`). freplace attaches by `BPF_LINK_CREATE` with the target
+  (5.10+), else `BPF_RAW_TRACEPOINT_OPEN`, which fentry and fexit always use: the
+  kernel retargets only freplace. The kernel compares signatures for freplace
+  alone, so for a C# fentry or fexit the compiler records the declared parameters
+  in a decl tag, and the loader compares them.
+- **Load-time targets.** As for fentry, the section names what the program is for,
+  and the loader finds it in the running kernel's BTF as libbpf does: a tracepoint
+  by the typedef `btf_trace_<name>`, a hook by `bpf_lsm_<hook>`, an iterator by
+  `bpf_iter_<target>`.
+- **LSM that never runs.** A kernel without `bpf` among its active LSMs loads and
+  attaches LSM programs and never calls them, so attaching reads
+  `/sys/kernel/security/lsm` first.
+- **Iterator parameters.** An older kernel ignores the members of
+  `bpf_iter_link_info` it does not know and walks everything, so the loader checks
+  the kernel's BTF for the member before asking for one task.
+- **struct_ops.** The object is clang's and libbpf's: a variable of the structure in
+  `.struct_ops` or `.struct_ops.link`, whose function members are relocations to the
+  programs. The loader matches members by name with the kernel's
+  `bpf_struct_ops_<structure>` value type, loads each program for its member (the
+  structure's BTF id and the member's index), and at attach writes the program fds
+  and data members into a map created with the object's BTF. Nothing is special to
+  one structure. Structures of kernel modules wait on module BTF (phase 8). A link
+  is used where there is one, so that a crashed process leaves nothing registered.
 
 tc attach details, as built:
 

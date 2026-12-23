@@ -25,6 +25,10 @@
          relocation tests here must see exactly what the ELF reader tests see. -->
     <None Include="../Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o"
           Link="Fixtures/global-sections.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o" Link="Fixtures/iter-walk.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/replace-target.bpf.o" Link="Fixtures/replace-target.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/on-program.bpf.o" Link="Fixtures/on-program.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+
     <None Include="../Nbpf.Elf.Tests/Fixtures/extern.bpf.o"
           Link="Fixtures/extern.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/sample.bpf.o"
@@ -51,6 +55,8 @@
           Link="Fixtures/fentry-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/pinning.bpf.o"
           Link="Fixtures/pinning.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o"
+          Link="Fixtures/struct-ops.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/uprobe-count.bpf.o"
           Link="Fixtures/uprobe-count.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/multi-probe.bpf.o"

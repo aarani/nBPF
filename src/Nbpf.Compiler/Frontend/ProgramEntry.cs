@@ -1,3 +1,4 @@
+using System.Reflection.Metadata;
 using Nbpf.Btf;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
@@ -13,11 +14,32 @@ internal sealed class BtfPointerArgument
     internal static readonly BtfPointerArgument Instance = new();
 }
 
+/// <summary>What a load of an iterator's context gives for a map's key or value: a pointer that may be null, checked like a map value.</summary>
+internal sealed class IteratorBuffer
+{
+    internal static readonly IteratorBuffer Instance = new();
+}
+
+/// <summary>
+/// What a load of a writable raw tracepoint's first argument gives: the buffer the verifier types as <c>PTR_TO_TP_BUFFER</c>, which is read and written in place, at
+/// constant offsets.
+/// </summary>
+internal sealed class TracepointBuffer
+{
+    internal static readonly TracepointBuffer Instance = new();
+}
+
+/// <summary>A load of what the modules or programs before an LSM or fmod_ret program decided, which the program may return as it is.</summary>
+internal sealed class PreviousReturn
+{
+    internal static readonly PreviousReturn Instance = new();
+}
+
 internal sealed partial class FunctionBuilder
 {
     /// <summary>
-    /// The parameters of a program on a kernel function. The function the program is compiled to takes one, the context in R1; what the C# method declares is read from
-    /// it at the start: a slot of the context for fentry and fexit, a register of <c>struct pt_regs</c> for a kprobe.
+    /// The parameters of a program on a prototype of the kernel. The function the program is compiled to takes one, the context in R1; what the C# method declares is read from
+    /// it at the start: a slot of the context, or for a kprobe a register of <c>struct pt_regs</c>.
     /// </summary>
     private List<IrInst> EmitKernelFunctionParameters(Frame frame)
     {
@@ -41,12 +63,18 @@ internal sealed partial class FunctionBuilder
                 case ParameterSource.UsdtArgument:
                     result.Add(Narrow(ValueOf(InlineUsdt(frame, "ArgValue", context, Const(IrShape.I32, binding.Index))), binding));
                     break;
-                case ParameterSource.Argument when program.Kind is ProgramKind.Fentry or ProgramKind.Fexit:
+                case ParameterSource.Argument when program.Kind != ProgramKind.Kprobe:
                 {
                     // Each slot is 8 bytes and is read as 8: what is above a narrower argument is whatever the register held.
                     var load = Load(context, MemType.U64, binding.Pointer ? IrShape.Ptr : IrShape.I64, binding.Index * 8);
-                    if (binding is { Pointer: true, Trusted: true })
-                        load.Aux = BtfPointerArgument.Instance;
+                    load.Aux = binding switch
+                    {
+                        { Buffer: true } => IteratorBuffer.Instance,
+                        { Writable: true } => TracepointBuffer.Instance,
+                        { Pointer: true, Trusted: true } => BtfPointerArgument.Instance,
+                        { Previous: true } => PreviousReturn.Instance,
+                        _ => null,
+                    };
                     result.Add(Narrow(load, binding));
                     break;
                 }
@@ -84,6 +112,23 @@ internal sealed partial class FunctionBuilder
         return result;
     }
 
+    /// <summary>An argument in a register, cut to its C# type where that is narrower than the register's low half.</summary>
+    private IrInst NarrowArgument(IrInst value, TypeSig type)
+    {
+        var underlying = type is NamedSig named ? TypeLayouts.EnumUnderlying(named) ?? type : type;
+        ConvKind? kind = underlying is PrimitiveSig primitive
+            ? primitive.Code switch
+            {
+                PrimitiveTypeCode.Boolean or PrimitiveTypeCode.Byte => ConvKind.ZExt8,
+                PrimitiveTypeCode.SByte => ConvKind.SExt8,
+                PrimitiveTypeCode.Char or PrimitiveTypeCode.UInt16 => ConvKind.ZExt16,
+                PrimitiveTypeCode.Int16 => ConvKind.SExt16,
+                _ => null,
+            }
+            : null;
+        return kind is { } conversion ? Convert(conversion, IrShape.I32, value) : value;
+    }
+
     /// <summary>The low bytes of a 64-bit argument, as the C# type has them.</summary>
     private IrInst Narrow(IrInst value, ParameterBinding binding)
     {
@@ -112,9 +157,17 @@ internal sealed partial class FunctionBuilder
     {
         var member = argument is { } n ? X86ArgumentRegisters[n] : "ax";
         var x86 = new KernelFieldInfo("pt_regs", member, PtRegsOffset(member));
-        var di = new KernelFieldInfo("pt_regs", "di", PtRegsOffset("di"));
         var arm64 = new KernelFieldInfo("pt_regs___arm64", "regs", 0, KernelFieldKind.Array, null, 31, 8, KernelFieldKind.Scalar);
 
+        return PerArchitecture(shape,
+            () => ReadRegister(context, x86, null, shape),
+            () => ReadRegister(context, arm64, argument ?? 0, shape));
+    }
+
+    /// <summary>One value read one way on x86_64 and another on arm64.</summary>
+    private IrInst PerArchitecture(IrShape shape, Func<IrInst> x86, Func<IrInst> arm64)
+    {
+        var di = new KernelFieldInfo("pt_regs", "di", PtRegsOffset("di"));
         var exists = Emit(Op.KernelFieldValue, IrShape.I32);
         exists.Imm = 1;
         exists.Sub = 2; // FIELD_EXISTS
@@ -131,11 +184,11 @@ internal sealed partial class FunctionBuilder
         onX86.Sealed = onArm64.Sealed = true;
 
         _cur = onX86;
-        var fromX86 = ReadRegister(context, x86, null, shape);
+        var fromX86 = x86();
         EmitJump(done);
 
         _cur = onArm64;
-        var fromArm64 = ReadRegister(context, arm64, argument ?? 0, shape);
+        var fromArm64 = arm64();
         EmitJump(done);
 
         done.Sealed = true;

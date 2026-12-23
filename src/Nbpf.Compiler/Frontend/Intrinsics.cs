@@ -225,7 +225,8 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
-            case "Nbpf.Kernel.FentryContext::Arg" or "Nbpf.Kernel.FexitContext::Arg":
+            case "Nbpf.Kernel.FentryContext::Arg" or "Nbpf.Kernel.FexitContext::Arg" or "Nbpf.Kernel.RawTracepointContext::Arg"
+                or "Nbpf.Kernel.FmodRetContext::Arg" or "Nbpf.Kernel.LsmContext::Arg":
             {
                 var index = PopLike(args[1]);
                 if (index.Op != Op.Const || index.Imm is < 0 or >= MaxArgumentSlots)
@@ -234,9 +235,27 @@ internal sealed partial class FunctionBuilder
                 return true;
             }
 
-            case "Nbpf.Kernel.FexitContext::get_ReturnValue":
+            case "Nbpf.Kernel.FexitContext::get_ReturnValue" or "Nbpf.Kernel.FmodRetContext::get_ReturnValue":
                 result = Entry.Of(Load(ValueOf(args[0]), MemType.U64, IrShape.I64, ReturnSlot() * 8));
                 return true;
+
+            case "Nbpf.Kernel.IteratorContext::get_Seq" or "Nbpf.Kernel.IteratorContext::get_SessionId" or "Nbpf.Kernel.IteratorContext::get_SequenceNumber":
+                result = Entry.Of(ReadIteratorMeta(ValueOf(args[0]), method.Name["get_".Length..]));
+                return true;
+
+            case "Nbpf.Kernel.PerfEventContext::get_SamplePeriod" or "Nbpf.Kernel.PerfEventContext::get_Address" or "Nbpf.Kernel.PerfEventContext::get_InstructionPointer"
+                or "Nbpf.Kernel.PerfEventContext::get_StackPointer" or "Nbpf.Kernel.PerfEventContext::get_FramePointer":
+                result = Entry.Of(EmitPerfRead(ValueOf(args[0]), method.Name["get_".Length..], 0));
+                return true;
+
+            case "Nbpf.Kernel.PerfEventContext::Arg":
+            {
+                var index = PopLike(args[1]);
+                if (index.Op != Op.Const || index.Imm is < 0 or >= ProgramParameters.ProbeRegisters)
+                    throw Unsupported(DiagnosticCodes.DisallowedCall, $"'PerfEventContext.Arg' takes a constant index from 0 to {ProgramParameters.ProbeRegisters - 1}: the registers arguments are passed in.");
+                result = Entry.Of(EmitPerfRead(ValueOf(args[0]), "Arg", (int)index.Imm));
+                return true;
+            }
 
             case "Nbpf.Kernel.Bpf::KptrRead":
             {
@@ -645,12 +664,12 @@ internal sealed partial class FunctionBuilder
     /// <summary>The context slot of the traced function's return value, which follows its arguments.</summary>
     private int ReturnSlot()
     {
-        if (_fn.Program is not { Kind: ProgramKind.Fexit } program)
-            throw Unsupported(DiagnosticCodes.DisallowedCall, "'FexitContext.ReturnValue' is read in the [Fexit] program itself: where the value is depends on which function it is on. Pass it on as an argument.");
+        if (_fn.Program is not { Kind: ProgramKind.Fexit or ProgramKind.FmodRet } program)
+            throw Unsupported(DiagnosticCodes.DisallowedCall, "'ReturnValue' is read in the [Fexit] or [FmodRet] program itself: where the value is depends on which function it is on. Pass it on as an argument.");
 
         return ProgramParameters.Bind(_fn.Method, program, out _)?.ReturnSlot
             ?? throw Unsupported(DiagnosticCodes.DisallowedCall,
-                $"'FexitContext.ReturnValue' needs the compiler to know '{ProgramParameters.Function(program)}' and that it returns something; declare the arguments and then the return value as parameters instead.");
+                $"'ReturnValue' needs the compiler to know '{ProgramParameters.Function(program)}' and that it returns something; declare the arguments and then the return value as parameters instead.");
     }
 
     /// <summary>The value of an argument, which for an intrinsic is never the address of a variable.</summary>

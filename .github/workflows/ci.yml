@@ -26,11 +26,19 @@ jobs:
         run: |
           command -v clang >/dev/null || sudo apt-get install -y --no-install-recommends clang
           eng/gen-oracles.sh
+      # The kernel sources and headers the generators' checks below read, pinned by the scripts that fetch them, are downloaded once and kept.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            artifacts/kernel-source
+            artifacts/kernel-uapi
+          key: kernel-inputs-${{ hashFiles('eng/fetch-uapi.sh', 'eng/gen-lsm-hooks.cs') }}
       # Every package of the generated kernel types is generated from the pinned BTF and compiled, so the generator's output for every structure is
       # checked to be valid C#, and its naming (eng/vmlinux/names.txt) to be complete. The build below needs the Mm package for the fixtures.
       - name: Check kernel type names, build kernel type packages
         run: |
           dotnet run eng/gen-vmlinux.cs -- --names
+          dotnet run eng/gen-lsm-hooks.cs -- --check
           eng/build-kernel-types.sh Release
       # The loader's networking constants are generated from the kernel's UAPI headers, of which only the pinned release's are needed here.
       - name: Check the generated network constants

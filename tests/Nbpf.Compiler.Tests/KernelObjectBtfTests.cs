@@ -17,7 +17,7 @@ public class KernelObjectBtfTests
     private static readonly Dictionary<string, Version> Since = new()
     {
         ["BloomMaps"] = new(5, 16), ["ArenaMaps"] = new(6, 9), ["PinnedArena"] = new(6, 9), ["ArenaPages"] = new(6, 9), ["ArenaReserve"] = new(6, 16),
-        ["NetfilterPrograms"] = new(6, 4),
+        ["NetfilterPrograms"] = new(6, 4), ["RefuseBind"] = new(6, 0),
     };
 
     public static TheoryData<string> Fixtures()
@@ -26,6 +26,8 @@ public class KernelObjectBtfTests
         foreach (var type in typeof(Nbpf.Compiler.Fixtures.XdpDrop).Assembly.GetTypes().OrderBy(t => t.Name, StringComparer.Ordinal))
             // BadMapFlags is made to be refused; a sleepable program needs a kernel with error injection and the function of its architecture (KernelHelperTests).
             if (type.GetCustomAttribute<Nbpf.Kernel.BpfObjectAttribute>() is not null && type.Name != "BadMapFlags" && !type.Name.StartsWith("Sleepable", StringComparison.Ordinal)
+                // FilterReplacement is loaded for a function of another program, which KernelTracingProgramTests gives it.
+                && type.Name != "FilterReplacement"
                 && !(type.Name.StartsWith("Kfunc", StringComparison.Ordinal) && Environment.OSVersion.Version < new Version(6, 10))
                 && !(type.Name.StartsWith("Latest", StringComparison.Ordinal) && Environment.OSVersion.Version < new Version(6, 16))
                 // xdp.frags and bpf_xdp_get_buff_len (KernelXdpFragsTests), and attach cookies, which USDT programs and MultiProbes read.
@@ -33,7 +35,9 @@ public class KernelObjectBtfTests
                 && !((type.Name is "MultiProbes" or "UsdtProbes") && Environment.OSVersion.Version < new Version(5, 15))
                 // Not every kernel is built to decode infrared (the CI runner's is not).
                 && !(type.Name.StartsWith("Lirc", StringComparison.Ordinal) && KernelRequirement.SkipReason(Nbpf.Core.Native.BpfProgType.LircMode2) is not null)
-                && !(Since.TryGetValue(type.Name, out var since) && Environment.OSVersion.Version < since))
+                && !(Since.TryGetValue(type.Name, out var since) && Environment.OSVersion.Version < since)
+                // A sched_ext scheduler names a structure only kernels with sched_ext have.
+                && !(type.Name == "PartialScheduler" && !Directory.Exists("/sys/kernel/sched_ext")))
                 names.Add(type.Name);
         return names;
     }

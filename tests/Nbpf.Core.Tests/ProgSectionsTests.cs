@@ -87,6 +87,25 @@ public class ProgSectionsTests
     [InlineData("lwt_seg6local", BpfProgType.LwtSeg6Local)]
     [InlineData("lirc_mode2", BpfProgType.LircMode2)]
     [InlineData("netfilter", BpfProgType.Netfilter)]
+    [InlineData("raw_tp/sched_process_exec", BpfProgType.RawTracepoint)]
+    [InlineData("raw_tracepoint/sched_process_exec", BpfProgType.RawTracepoint)]
+    [InlineData("raw_tp", BpfProgType.RawTracepoint)]
+    [InlineData("raw_tp.w/bpf_test_finish", BpfProgType.RawTracepointWritable)]
+    [InlineData("raw_tracepoint.w", BpfProgType.RawTracepointWritable)]
+    [InlineData("tp_btf/sched_process_exec", BpfProgType.Tracing)]
+    [InlineData("fmod_ret/security_file_open", BpfProgType.Tracing)]
+    [InlineData("fmod_ret.s/security_file_open", BpfProgType.Tracing)]
+    [InlineData("iter/task", BpfProgType.Tracing)]
+    [InlineData("iter.s/task_file", BpfProgType.Tracing)]
+    [InlineData("lsm/file_open", BpfProgType.Lsm)]
+    [InlineData("lsm.s/file_open", BpfProgType.Lsm)]
+    [InlineData("lsm_cgroup/socket_bind", BpfProgType.Lsm)]
+    [InlineData("syscall", BpfProgType.Syscall)]
+    [InlineData("perf_event", BpfProgType.PerfEvent)]
+    [InlineData("struct_ops/nbpf_init", BpfProgType.StructOps)]
+    [InlineData("struct_ops.s/nbpf_init", BpfProgType.StructOps)]
+    [InlineData("struct_ops", BpfProgType.StructOps)]
+    [InlineData("struct_ops.s", BpfProgType.StructOps)]
     public void Known_section_names_resolve_to_their_program_type(string section, BpfProgType expected)
     {
         Assert.True(ProgSections.TryResolve(section, out var type));
@@ -114,7 +133,15 @@ public class ProgSectionsTests
     [InlineData("sockops/")]
     [InlineData("sk_skb/stream")]
     [InlineData("tc/forward")]
-    [InlineData("fmod_ret/do_unlinkat")]
+    // The BTF-typed ones are nothing without what they attach to.
+    [InlineData("fmod_ret")]
+    [InlineData("tp_btf")]
+    [InlineData("lsm")]
+    [InlineData("iter")]
+    [InlineData("syscall/bpf")]
+    [InlineData("perf_event/cpu")]
+    [InlineData(".struct_ops")]
+    [InlineData("freplace.s/packet_verdict")]
     [InlineData("tcx")]
     [InlineData("")]
     public void Unknown_section_names_are_rejected(string section)
@@ -139,7 +166,9 @@ public class ProgSectionsTests
     public void Supported_name_lists_name_every_entry_once()
     {
         Assert.Equal("'tracepoint/', 'tp/', 'kprobe/', 'kretprobe/', 'uprobe/', 'uretprobe/', 'kprobe.multi/', 'kretprobe.multi/', 'uprobe.multi/', " +
-            "'uretprobe.multi/', 'usdt/', 'fentry/', 'fentry.s/', 'fexit/', 'fexit.s/', 'xdp/', 'xdp.frags/'",
+            "'uretprobe.multi/', 'usdt/', 'fentry/', 'fentry.s/', 'fexit/', 'fexit.s/', 'xdp/', 'xdp.frags/', " +
+            "'raw_tp/', 'raw_tracepoint/', 'raw_tp.w/', 'raw_tracepoint.w/', 'tp_btf/', 'fmod_ret/', 'fmod_ret.s/', 'iter/', 'iter.s/', " +
+            "'lsm/', 'lsm.s/', 'lsm_cgroup/', 'struct_ops/', 'struct_ops.s/', 'freplace/'",
             ProgSections.SupportedPrefixes);
         Assert.Equal(
             "'xdp', 'xdp.frags', 'tc/ingress', 'tc/egress', 'tcx/ingress', 'tcx/egress', 'tc', 'classifier', " +
@@ -151,7 +180,8 @@ public class ProgSectionsTests
             "'cgroup/bind4', 'cgroup/bind6', 'cgroup/connect4', 'cgroup/connect6', 'cgroup/sendmsg4', " +
             "'cgroup/sendmsg6', 'cgroup/recvmsg4', 'cgroup/recvmsg6', 'cgroup/sock_release', 'cgroup/getpeername4', " +
             "'cgroup/getpeername6', 'cgroup/getsockname4', 'cgroup/getsockname6', 'cgroup/connect_unix', 'cgroup/sendmsg_unix', " +
-            "'cgroup/recvmsg_unix', 'cgroup/getpeername_unix', 'cgroup/getsockname_unix', 'cgroup/getsockopt', 'cgroup/setsockopt'",
+            "'cgroup/recvmsg_unix', 'cgroup/getpeername_unix', 'cgroup/getsockname_unix', 'cgroup/getsockopt', 'cgroup/setsockopt', " +
+            "'raw_tp', 'raw_tracepoint', 'raw_tp.w', 'raw_tracepoint.w', 'syscall', 'perf_event', 'struct_ops', 'struct_ops.s', 'freplace'",
             ProgSections.SupportedFixedNames);
     }
 }

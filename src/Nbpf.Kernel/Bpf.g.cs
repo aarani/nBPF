@@ -124,6 +124,10 @@ public static partial class Bpf
     /// <summary><c>bpf_xdp_adjust_meta</c> (helper 54), added in Linux 4.15. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_xdp_adjust_meta/">bpf_xdp_adjust_meta on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long XdpAdjustMeta(XdpContext xdpMd, int delta) => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_perf_prog_read_value</c> (helper 56), added in Linux 4.15. The size of <paramref name="buf"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_perf_prog_read_value/">bpf_perf_prog_read_value on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("perf_prog_read_value", "0,1,s1")]
+    public static long PerfProgReadValue<T>(PerfEventContext ctx, ref T buf) where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_override_return</c> (helper 58), added in Linux 4.16. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_override_return/">bpf_override_return on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long OverrideReturn(KprobeContext regs, ulong rc) => throw KernelOnly.Exception();
 
@@ -232,11 +236,19 @@ public static partial class Bpf
     [HelperStub("probe_read_kernel_str", "0,s0,1")]
     public static long ProbeReadKernelStr<T>(ref T dst, ulong unsafePtr) where T : unmanaged => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_tcp_send_ack</c> (helper 116), added in Linux 5.6. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_tcp_send_ack/">bpf_tcp_send_ack on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("tcp_send_ack", "0,1")]
+    public static long TcpSendAck<TSock>(KPtr<TSock> tp, uint rcvNxt) where TSock : struct => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_send_signal_thread</c> (helper 117), added in Linux 5.6. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_send_signal_thread/">bpf_send_signal_thread on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long SendSignalThread(uint sig) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_jiffies64</c> (helper 118), added in Linux 5.6. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_jiffies64/">bpf_jiffies64 on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static ulong Jiffies64() => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_read_branch_records</c> (helper 119), added in Linux 5.7. The size of <paramref name="buf"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_read_branch_records/">bpf_read_branch_records on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("read_branch_records", "0,1,s1,2")]
+    public static long ReadBranchRecords<T>(PerfEventContext ctx, ref T buf, ReadBranchRecordsFlags flags) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_get_ns_current_pid_tgid</c> (helper 120), added in Linux 5.7. The size of <paramref name="nsdata"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_ns_current_pid_tgid/">bpf_get_ns_current_pid_tgid on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("get_ns_current_pid_tgid", "0,1,2,s2")]
@@ -255,6 +267,10 @@ public static partial class Bpf
 
     /// <summary><c>bpf_ktime_get_boot_ns</c> (helper 125), added in Linux 5.8. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_ktime_get_boot_ns/">bpf_ktime_get_boot_ns on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static ulong KtimeGetBootNs() => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_seq_write</c> (helper 127), added in Linux 5.8. The size of <paramref name="data"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_seq_write/">bpf_seq_write on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("seq_write", "0,1,s1")]
+    public static long SeqWrite<T>(SeqOutput m, in T data) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_sk_cgroup_id</c> (helper 128), added in Linux 5.8. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_cgroup_id/">bpf_sk_cgroup_id on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("sk_cgroup_id", "0")]
@@ -288,6 +304,14 @@ public static partial class Bpf
     [HelperStub("check_mtu", "0,1,2,3,4")]
     public static long CheckMtu<TContext>(TContext ctx, uint ifindex, ref uint mtuLen, int lenDiff, CheckMtuFlags flags) where TContext : allows ref struct => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_sys_bpf</c> (helper 166), added in Linux 5.14. The size of <paramref name="attr"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sys_bpf/">bpf_sys_bpf on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sys_bpf", "0,1,s1")]
+    public static long SysBpf<T>(uint cmd, ref T attr) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_btf_find_by_name_kind</c> (helper 167), added in Linux 5.14. The size of <paramref name="name"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_btf_find_by_name_kind/">bpf_btf_find_by_name_kind on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("btf_find_by_name_kind", "0,s0,1,2")]
+    public static long BtfFindByNameKind<T>(ref T name, uint kind, int flags) where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_sys_close</c> (helper 168), added in Linux 5.14. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sys_close/">bpf_sys_close on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long SysClose(uint fd) => throw KernelOnly.Exception();
 
@@ -310,6 +334,10 @@ public static partial class Bpf
     /// <summary><c>bpf_get_branch_snapshot</c> (helper 176), added in Linux 5.16. The size of <paramref name="entries"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_branch_snapshot/">bpf_get_branch_snapshot on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("get_branch_snapshot", "0,s0,1")]
     public static long GetBranchSnapshot<T>(ref T entries, ulong flags) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_kallsyms_lookup_name</c> (helper 179), added in Linux 5.16. The size of <paramref name="name"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_kallsyms_lookup_name/">bpf_kallsyms_lookup_name on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("kallsyms_lookup_name", "0,s0,1,2")]
+    public static long KallsymsLookupName<T>(in T name, int flags, ref ulong res) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_get_func_arg</c> (helper 183), added in Linux 5.17. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_func_arg/">bpf_get_func_arg on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("get_func_arg", "0,1,2")]

@@ -121,6 +121,7 @@ internal static class ProgramTypes
         ProgramKind.CgroupSockAddr or ProgramKind.CgroupSock or ProgramKind.CgroupDevice or ProgramKind.CgroupSysctl or ProgramKind.CgroupSockopt
             or ProgramKind.SockOps or ProgramKind.SkLookup or ProgramKind.Netfilter => new ReturnRange(0, 1),
         ProgramKind.Fentry or ProgramKind.Fexit => new ReturnRange(0, 0),
+        _ when TracingProgramTypes.Returns(program) is { } range => range,
         _ => null,
     };
 }

@@ -37,6 +37,7 @@ internal static partial class KernelFeatureCatalog
         [BpfMapType.Stack] = ("BPF_MAP_TYPE_STACK", "4.20"),
         [BpfMapType.SkStorage] = ("BPF_MAP_TYPE_SK_STORAGE", "5.2"),
         [BpfMapType.DevMapHash] = ("BPF_MAP_TYPE_DEVMAP_HASH", "5.4"),
+        [BpfMapType.StructOps] = ("BPF_MAP_TYPE_STRUCT_OPS", "5.6"),
         [BpfMapType.RingBuf] = ("BPF_MAP_TYPE_RINGBUF", "5.8"),
         [BpfMapType.InodeStorage] = ("BPF_MAP_TYPE_INODE_STORAGE (which needs CONFIG_BPF_LSM)", "5.10"),
         [BpfMapType.TaskStorage] = ("BPF_MAP_TYPE_TASK_STORAGE", "5.11"),
@@ -75,6 +76,11 @@ internal static partial class KernelFeatureCatalog
         [BpfProgType.LwtSeg6Local] = ("BPF_PROG_TYPE_LWT_SEG6LOCAL", "4.18"),
         [BpfProgType.LircMode2] = ("BPF_PROG_TYPE_LIRC_MODE2", "4.18"),
         [BpfProgType.Netfilter] = ("BPF_PROG_TYPE_NETFILTER", "6.4"),
+        [BpfProgType.RawTracepointWritable] = ("BPF_PROG_TYPE_RAW_TRACEPOINT_WRITABLE", "5.2"),
+        [BpfProgType.StructOps] = ("BPF_PROG_TYPE_STRUCT_OPS", "5.6"),
+        [BpfProgType.Ext] = ("BPF_PROG_TYPE_EXT", "5.6"),
+        [BpfProgType.Lsm] = ("BPF_PROG_TYPE_LSM", "5.7"),
+        [BpfProgType.Syscall] = ("BPF_PROG_TYPE_SYSCALL", "5.14"),
     };
 
     // Helper ids from the kernel's uapi helper list (include/uapi/linux/bpf.h).

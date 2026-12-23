@@ -101,7 +101,7 @@ public static partial class UserRingMaps
     }
 }
 
-/// <summary>Inode storage, which the kernel lets LSM programs use. The compiler has no LSM programs, so this tracing program is only compiled.</summary>
+/// <summary>Inode storage, which the kernel lets LSM programs use. This tracing program is only compiled.</summary>
 [BpfObject(License = "GPL")]
 public static partial class InodeMaps
 {

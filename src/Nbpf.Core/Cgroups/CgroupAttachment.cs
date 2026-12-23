@@ -101,6 +101,9 @@ public enum CgroupAttachType : uint
 
     /// <summary>BPF_CGROUP_UNIX_GETSOCKNAME (cgroup_sock_addr, 6.7).</summary>
     UnixGetsockname = 53,
+    /// <summary>BPF_LSM_CGROUP (lsm, 6.0): the LSM hook the program was loaded for, for the processes of the cgroup. Returning 0 from a hook that decides something
+    /// denies it.</summary>
+    LsmCgroup = 43,
 }
 
 /// <summary>How a program is attached to a cgroup (DESIGN §4.6).</summary>
@@ -146,6 +149,9 @@ public sealed class CgroupAttachment : BpfAttachment
     private readonly CgroupDirHandle? _cgroup;
     private BpfProgHandle? _program;
     private bool _detached;
+
+    // The security hook of an lsm_cgroup program, which is the hook the attachment stays at.
+    private string? _securityHook;
 
     /// <summary>The cgroup directory, as given, e.g. "/sys/fs/cgroup/my.slice".</summary>
     public string CgroupPath { get; }
@@ -206,7 +212,7 @@ public sealed class CgroupAttachment : BpfAttachment
                     var link = new BpfLinkHandle();
                     link.SetFd(result);
                     cgroup.Dispose(); // the link holds the cgroup itself
-                    return new CgroupAttachment(cgroupPath, attachType, CgroupAttachMechanism.Link, link, null, null);
+                    return new CgroupAttachment(cgroupPath, attachType, CgroupAttachMechanism.Link, link, null, null) { _securityHook = program.TracingTarget?.Function };
                 }
 
                 int errno = -result;
@@ -225,7 +231,7 @@ public sealed class CgroupAttachment : BpfAttachment
             bool added = false;
             program.Handle.DangerousAddRef(ref added);
             return new CgroupAttachment(
-                cgroupPath, attachType, CgroupAttachMechanism.ProgAttach, null, cgroup, program.Handle);
+                cgroupPath, attachType, CgroupAttachMechanism.ProgAttach, null, cgroup, program.Handle) { _securityHook = program.TracingTarget?.Function };
         }
         catch
         {
@@ -241,6 +247,12 @@ public sealed class CgroupAttachment : BpfAttachment
             throw new ArgumentException(
                 $"The {attachType} cgroup hook takes {required} programs; this one is {program.Type}.",
                 nameof(program));
+        // An LSM program without the cgroup in its section is one for the whole system.
+        if (attachType == CgroupAttachType.LsmCgroup && program.CgroupAttachType != CgroupAttachType.LsmCgroup)
+            throw new ArgumentException(
+                "This LSM program was not loaded for a cgroup (section lsm_cgroup/<hook>); AttachTracing attaches it to the whole system.", nameof(program));
+        if (attachType == CgroupAttachType.LsmCgroup)
+            TracingAttachment.RequireActiveBpfLsm();
         // cgroup_sock, cgroup_sock_addr and cgroup_sockopt programs are verified for the one hook they
         // were loaded for, and the kernel attaches them nowhere else (EINVAL).
         if (program.CgroupAttachType is { } loadedFor && loadedFor != attachType &&
@@ -267,6 +279,7 @@ public sealed class CgroupAttachment : BpfAttachment
         CgroupAttachType.Udp4Recvmsg or CgroupAttachType.Udp6Recvmsg or CgroupAttachType.UnixRecvmsg or
         CgroupAttachType.Inet4Getpeername or CgroupAttachType.Inet6Getpeername or CgroupAttachType.UnixGetpeername or
         CgroupAttachType.Inet4Getsockname or CgroupAttachType.Inet6Getsockname or CgroupAttachType.UnixGetsockname => BpfProgType.CgroupSockAddr,
+        CgroupAttachType.LsmCgroup => BpfProgType.Lsm,
         _ => throw new ArgumentOutOfRangeException(nameof(attachType), attachType, "Not a cgroup attach type."),
     };
 
@@ -299,6 +312,7 @@ public sealed class CgroupAttachment : BpfAttachment
         CgroupAttachType.Inet4Getpeername or CgroupAttachType.Inet6Getpeername or
         CgroupAttachType.Inet4Getsockname or CgroupAttachType.Inet6Getsockname => "5.8",
         CgroupAttachType.InetSockRelease => "5.9",
+        CgroupAttachType.LsmCgroup => "6.0",
         CgroupAttachType.UnixConnect or CgroupAttachType.UnixSendmsg or CgroupAttachType.UnixRecvmsg or
         CgroupAttachType.UnixGetpeername or CgroupAttachType.UnixGetsockname => "6.7",
         _ => null,
@@ -345,6 +359,9 @@ public sealed class CgroupAttachment : BpfAttachment
         foreach (var (section, attachType) in Sections)
             if (section == sectionName)
                 return attachType;
+        // Unlike the others, an LSM section names the hook it is for, not a cgroup hook of its own.
+        if (sectionName.StartsWith("lsm_cgroup/", StringComparison.Ordinal))
+            return CgroupAttachType.LsmCgroup;
         return null;
     }
 
@@ -360,6 +377,9 @@ public sealed class CgroupAttachment : BpfAttachment
         ArgumentNullException.ThrowIfNull(program);
         Check(program, AttachType);
         ObjectDisposedException.ThrowIf(_detached, this);
+        if (_securityHook is not null && program.TracingTarget?.Function != _securityHook)
+            throw new ArgumentException(
+                $"The attachment is at the security hook '{_securityHook}', and the program was loaded for '{program.TracingTarget?.Function}'.", nameof(program));
         if (_link is not null)
         {
             base.Update(program);
@@ -430,7 +450,7 @@ public sealed class CgroupAttachment : BpfAttachment
         _detached = true;
     }
 
-    private static CgroupDirHandle OpenCgroup(string cgroupPath)
+    internal static CgroupDirHandle OpenCgroup(string cgroupPath)
     {
         int fd = Libc.open(cgroupPath, Libc.O_RDONLY | Libc.O_CLOEXEC);
         if (fd < 0)

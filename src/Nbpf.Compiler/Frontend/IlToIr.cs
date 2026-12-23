@@ -90,8 +90,8 @@ public sealed class IlToIr
                     passed[callee] = all = [];
                 for (var i = 0; i < call.Operands.Count; i++)
                 {
-                    // A kernel pointer and a packet pointer keep their kind through a call when every caller passes one.
-                    PtrKind? kind = call.Operands[i] is { Shape: IrShape.Ptr, Kind: PtrKind.KernelBtf or PtrKind.Packet or PtrKind.PacketEnd } pointer ? pointer.Kind : null;
+                    // A kernel pointer, a packet pointer and the context keep their kind through a call when every caller passes one.
+                    PtrKind? kind = call.Operands[i] is { Shape: IrShape.Ptr, Kind: PtrKind.KernelBtf or PtrKind.Packet or PtrKind.PacketEnd or PtrKind.Ctx } pointer ? pointer.Kind : null;
                     all[i] = all.TryGetValue(i, out var other) && other != kind ? null : kind;
                 }
             }

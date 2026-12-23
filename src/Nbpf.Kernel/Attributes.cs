@@ -274,6 +274,12 @@ public sealed class FentryAttribute(string function) : Attribute
 {
     public string Function { get; } = function;
 
+    /// <summary>
+    /// The function is one of a BPF program, not of the kernel: the program is named when the object is loaded (<c>BpfLoadOptions.AttachTargets</c>). The
+    /// parameters are then those of that function, declared as it has them (the compiler cannot check them; the loader does, against the target's BTF).
+    /// </summary>
+    public bool BpfProgram { get; init; }
+
     /// <summary>The program may sleep (<c>fentry.s</c>, Linux 5.10): it may then call <c>Bpf.CopyFromUser</c>. The kernel allows it on system calls and a few other functions.</summary>
     public bool Sleepable { get; init; }
 }
@@ -295,6 +301,12 @@ public sealed class UncheckedAttribute : Attribute;
 public sealed class FexitAttribute(string function) : Attribute
 {
     public string Function { get; } = function;
+
+    /// <summary>
+    /// The function is one of a BPF program, not of the kernel, as for <see cref="FentryAttribute.BpfProgram"/>. All the function's parameters are declared and
+    /// then what it returns; <see cref="FexitContext.ReturnValue"/> is not there, since where it is depends on how many the function has.
+    /// </summary>
+    public bool BpfProgram { get; init; }
 
     /// <summary>The program may sleep (<c>fentry.s</c>, Linux 5.10): it may then call <c>Bpf.CopyFromUser</c>. The kernel allows it on system calls and a few other functions.</summary>
     public bool Sleepable { get; init; }

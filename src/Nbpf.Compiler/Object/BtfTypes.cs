@@ -143,8 +143,8 @@ internal sealed class BtfTypes(BtfBuilder btf)
     }
 
     /// <summary>
-    /// A context structure the UAPI header does not have (<c>bpf_nf_ctx</c>), as the pinned kernel BTF lays it out: each member a pointer to a structure that is
-    /// only its name here.
+    /// A context structure that <c>linux/bpf.h</c> does not have (<c>bpf_nf_ctx</c>, <c>bpf_perf_event_data</c>), as the pinned kernel BTF lays it out. A
+    /// structure a member is, or points to, is only its name (and, for a member, its size) here.
     /// </summary>
     internal int KernelContext(string structure)
     {
@@ -154,9 +154,14 @@ internal sealed class BtfTypes(BtfBuilder btf)
         var layout = KernelPrototypes.Structure(structure);
         var members = layout.Members.Select(member =>
         {
-            var pointee = KernelPrototypes.Strip(KernelPrototypes.Strip(member.Type) is IBtfPtr pointer ? pointer.Pointee : null)
-                ?? throw new NotSupportedException($"{structure}.{member.Name} is not a pointer");
-            return new BtfMemberSpec(member.Name, btf.Pointer(Opaque(pointee.Name, 0)), (int)member.BitOffset);
+            var type = KernelPrototypes.Strip(member.Type) switch
+            {
+                IBtfPtr pointer when KernelPrototypes.Strip(pointer.Pointee) is { Name.Length: > 0 } pointee => btf.Pointer(Opaque(pointee.Name, 0)),
+                IBtfStruct inner => btf.Struct(inner.Name, KernelPrototypes.SizeOf(inner), []),
+                IBtfInt integer => btf.Int(integer.Name, (int)integer.SizeBytes, integer.IsSigned),
+                _ => throw new NotSupportedException($"{structure}.{member.Name} is of a type the compiler does not describe"),
+            };
+            return new BtfMemberSpec(member.Name, type, (int)member.BitOffset);
         }).ToList();
         return _contexts[structure] = btf.Struct(structure, KernelPrototypes.SizeOf(layout), members);
     }

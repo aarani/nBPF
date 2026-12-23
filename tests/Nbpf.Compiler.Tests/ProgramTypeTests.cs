@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Nbpf.Compiler.Tests;
 
-/// <summary>The programs on sockets, cgroups, tunnels and netfilter: the sections they are compiled into, what they may take and return.</summary>
+/// <summary>The programs on sockets, cgroups, tunnels and netfilter, and those that trace the kernel or implement its interfaces: the sections they are compiled into.</summary>
 public class ProgramTypeTests
 {
     private static (List<Diagnostic> Diagnostics, byte[]? Object) Compile(string name, string path)
@@ -31,6 +31,19 @@ public class ProgramTypeTests
     [InlineData("NetfilterPrograms", "netfilter")]
     [InlineData("SocketVerdicts", "sk_skb/stream_verdict")]
     [InlineData("ContextAccessorPrograms", "cgroup_skb/egress,cgroup/connect6,sockops,sk_msg,sk_lookup,cgroup/setsockopt")]
+    [InlineData("NewTaskTracepoints", "raw_tp/task_newtask,tp_btf/task_newtask")]
+    [InlineData("RefuseOpenByReturn", "fmod_ret/security_file_open")]
+    [InlineData("RefuseOpenByHook", "lsm.s/file_open,lsm/file_open,lsm/task_free")]
+    [InlineData("RefuseBind", "lsm_cgroup/socket_bind")]
+    [InlineData("FilterReplacement", "freplace/Filter,fentry/Filter,fexit/Filter")]
+    [InlineData("FailTestRuns", "raw_tp.w/bpf_test_finish,xdp")]
+    [InlineData("TaskIterator", "iter/task")]
+    [InlineData("MapIterators", "iter/bpf_map_elem,iter/bpf_map")]
+    [InlineData("Syscalls", "syscall")]
+    [InlineData("ClockSamples", "perf_event")]
+    [InlineData("CongestionControl", "struct_ops/init,struct_ops/cong_avoid,struct_ops/ssthresh,struct_ops/undo_cwnd,.struct_ops")]
+    [InlineData("LinkedCongestionControl", "struct_ops/init,struct_ops/cong_avoid,struct_ops/ssthresh,struct_ops/undo_cwnd,.struct_ops.link")]
+    [InlineData("PartialScheduler", "struct_ops.s/init,struct_ops/running,.struct_ops")]
     public void Each_attribute_puts_its_program_in_the_section_the_loader_reads(string type, string sections)
     {
         var (diagnostics, bytes) = Compile(type, IlCorpus.FixturesPath);

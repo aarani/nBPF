@@ -505,7 +505,7 @@ internal sealed partial class Selector
         var (baseReg, off) = Address(pointer, inst.Imm, size);
         var strict = StrictAlignment(pointer, baseReg);
         // The verifier takes a store to the context from a register only.
-        if (inst.Aux is not Frontend.ContextStore && TryImm(value, out var imm) && (!strict || off % size == 0))
+        if (inst.Aux is not Frontend.ContextStore && pointer.Kind != PtrKind.Ctx && TryImm(value, out var imm) && (!strict || off % size == 0))
             Emit(Isa.StoreImm(size), baseReg, off: off, imm: imm);
         else
             StoreSized(baseReg, off, Reg(value), size, strict);
@@ -515,11 +515,18 @@ internal sealed partial class Selector
     {
         var (baseReg, off) = Address(destination, 0);
         var remaining = size;
+        // The context is written from a register only.
+        var zero = destination.Kind == PtrKind.Ctx ? _m.NewVirtual() : -1;
+        if (zero >= 0)
+            MovImm(zero, 0, false);
         for (var at = 0; remaining > 0;)
         {
             var chunk = remaining >= 8 ? 8 : remaining >= 4 ? 4 : remaining >= 2 ? 2 : 1;
             Reach(ref baseReg, ref off, at);
-            Emit(Isa.StoreImm(chunk), baseReg, off: off + at, imm: 0);
+            if (zero >= 0)
+                Emit(Isa.Store(chunk), baseReg, zero, off + at);
+            else
+                Emit(Isa.StoreImm(chunk), baseReg, off: off + at, imm: 0);
             at += chunk;
             remaining -= chunk;
         }

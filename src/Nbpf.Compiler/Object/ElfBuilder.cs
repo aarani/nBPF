@@ -55,7 +55,7 @@ internal sealed class ElfBuilder
 {
     internal const uint ShtProgBits = 1, ShtSymTab = 2, ShtStrTab = 3, ShtNoBits = 8, ShtRel = 9;
     internal const ulong ShfWrite = 1, ShfAlloc = 2, ShfExec = 4, ShfInfoLink = 0x40;
-    internal const uint RBpf6464 = 1, RBpf6432 = 10;
+    internal const uint RBpf6464 = 1, RBpf64Abs64 = 2, RBpf6432 = 10;
     private const ushort MachineBpf = 247;
 
     private readonly List<ElfSection> _sections = [new("", 0, 0, 0, [])]; // index 0 is the null section
