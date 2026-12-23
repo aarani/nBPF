@@ -154,15 +154,17 @@ public sealed class TcAttachment : IDisposable
     /// <summary>Detaches the program: closes the TCX link, or deletes nBPF's filter.
     /// A filter that is already gone (the interface disappeared, or someone deleted it)
     /// is not an error.</summary>
+    /// <exception cref="BpfException">The netlink delete failed. The attachment is unchanged;
+    /// calling <see cref="Dispose"/> again retries.</exception>
     public void Dispose()
     {
         if (_detached)
             return;
-        _detached = true;
 
         if (_link is not null)
         {
             _link.Dispose();
+            _detached = true;
             return;
         }
 
@@ -176,6 +178,7 @@ public sealed class TcAttachment : IDisposable
                 (ack.Message is null ? "." : $": {ack.Message}.") +
                 " It is still attached; netlink tc filters outlive the process.",
                 ack.Errno);
+        _detached = true;
     }
 
     private static uint Parent(TcAttachType attachType)

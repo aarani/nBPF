@@ -206,7 +206,7 @@ public static class ObjectModelReader
                     diagnostics.Error(DiagnosticCodes.MapNeedsMaxEntries, $"map '{type.FullName}.{field.Name}' needs [MaxEntries(n)]: a BPF map has a fixed size.", null);
                 else
                     // No keys: the placeholder is never written out.
-                    model.Maps.Add(new MapInfo(field, KernelSurface.SequenceMaps[sequence.Generic.FullName].Kind, new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32), sequence.Arguments[0], count));
+                    model.Maps.Add(new MapInfo(field, KernelSurface.SequenceMaps[sequence.Generic.FullName].Kind, new PrimitiveSig(System.Reflection.Metadata.PrimitiveTypeCode.UInt32), sequence.Arguments[0], count) { Flags = MapFlagsOf(field) });
                 continue;
             }
 
@@ -237,10 +237,8 @@ public static class ObjectModelReader
                 }
 
                 // The creation flags the program asked for; a trie is refused by the kernel without BPF_F_NO_PREALLOC, so it has it whether the program said so or not.
-                var flagsAttribute = field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MapFlagsAttribute");
-                var flags = flagsAttribute is { FixedArguments.Length: 1 } ? Convert.ToUInt32(flagsAttribute.FixedArguments[0].Value) : 0u;
                 var added = model.Maps[^1];
-                added.Flags = added.Kind == MapKind.LpmTrie ? flags | 1u : flags;
+                added.Flags = added.Kind == MapKind.LpmTrie ? MapFlagsOf(field) | 1u : MapFlagsOf(field);
 
                 continue;
             }
@@ -304,6 +302,10 @@ public static class ObjectModelReader
             diagnostics.Error(DiagnosticCodes.UnsupportedType,
                 $"the data of the key of LPM trie '{type.FullName}.{field.Name}' is at byte {ordered[1].Value.Offset}, and the kernel looks for it at byte 4: pack the key, [StructLayout(LayoutKind.Sequential, Pack = 1)].", null);
     }
+
+    /// <summary>What <c>[MapFlags]</c> on a map field says, 0 without one.</summary>
+    private static uint MapFlagsOf(ClrField field) =>
+        field.CustomAttributes.FirstOrDefault(a => a.TypeName == "Nbpf.Kernel.MapFlagsAttribute") is { FixedArguments.Length: 1 } attribute ? Convert.ToUInt32(attribute.FixedArguments[0].Value) : 0u;
 
     internal static ProgramInfo? ProgramOf(ClrMethod method) => ProgramsOf(method).FirstOrDefault();
 

@@ -484,7 +484,7 @@ the real shape of the verifier problems is known.
   | NBPF2003 | exceptions | `throw`, `try`/`finally`/`using`/`lock`, `checked` arithmetic |
   | NBPF2004 | indirect calls | function pointers and delegates (but a static method given to a helper that calls it back), virtual and interface methods |
   | NBPF2005 | disallowed call | the framework, generic methods, instance methods of classes, a program called or given as a callback |
-  | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a map or `MapValue` passed or returned |
+  | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a map or `MapValue` passed or returned, a map chosen at run time |
   | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0 |
   | NBPF2008 | recursion | a function that reaches itself, with the cycle named |
   | NBPF2009 | stack | a call chain needing more than 512 bytes, with where they go |
@@ -1240,7 +1240,7 @@ Still to do, as work lands:
 
 One list, from the notes above and from the milestone sections. What a gap is and why is in the text that names it; this is only the inventory, so that nothing is lost between them.
 
-**Language.** On purpose: no floats, strings (but a literal given to a helper), exceptions, arrays, allocation or recursion; a struct is not copied by value (`NBPF2011`); a map is a static field and is not passed to a method.
+**Language.** On purpose: no floats, strings (but a literal given to a helper), exceptions, arrays, allocation or recursion; a struct is not copied by value (`NBPF2011`); a map is a static field, named at the call, and is not passed to a method or chosen at run time.
 Loops refused although the verifier would take
 them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged, loops that end on data. A warning for a loop body that branches on a value carried into the next iteration.
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.

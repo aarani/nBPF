@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 using Xunit;
@@ -168,6 +169,53 @@ public class CgroupAttachTests
         using var again = program.AttachCgroup(cgroup.Path, CgroupAttachMechanism.ProgAttach);
         Assert.Equal(cgroup.Path, again.CgroupPath);
     }
+
+    [KernelFeatureFact(ProgType = BpfProgType.CgroupSkb, Cgroup2 = true)]
+    public void A_prog_detach_the_kernel_refuses_can_be_retried()
+    {
+        using var cgroup = TestCgroup.Create();
+        using var obj = BpfObject.Load(DropObject);
+        var program = obj.Programs["drop_egress"];
+        using var attachment = program.AttachCgroup(cgroup.Path, CgroupAttachMechanism.ProgAttach);
+
+        // Point the attachment's cgroup fd at something that is no cgroup, then put it back.
+        int fd = Directory.EnumerateFileSystemEntries("/proc/self/fd")
+            .Where(entry => new FileInfo(entry).LinkTarget == cgroup.Path)
+            .Select(entry => int.Parse(Path.GetFileName(entry)))
+            .Single();
+        using (var devNull = File.OpenHandle("/dev/null"))
+        {
+            int saved = dup(fd);
+            Assert.True(saved >= 0);
+            try
+            {
+                Assert.Equal(fd, dup2((int)devNull.DangerousGetHandle(), fd));
+                var ex = Assert.Throws<BpfException>(attachment.Dispose);
+                Assert.Equal(9, ex.Errno); // EBADF
+            }
+            finally
+            {
+                Assert.Equal(fd, dup2(saved, fd));
+                close(saved);
+            }
+        }
+
+        // Still attached: the kernel refuses the same program twice.
+        Assert.Throws<BpfException>(
+            () => program.AttachCgroup(cgroup.Path, CgroupAttachMechanism.ProgAttach));
+
+        attachment.Dispose();
+        using var again = program.AttachCgroup(cgroup.Path, CgroupAttachMechanism.ProgAttach);
+    }
+
+    [DllImport("libc")]
+    private static extern int dup(int fd);
+
+    [DllImport("libc")]
+    private static extern int dup2(int oldFd, int newFd);
+
+    [DllImport("libc")]
+    private static extern int close(int fd);
 
     [KernelFeatureFact(ProgType = BpfProgType.CgroupSkb, Cgroup2 = true)]
     public void Auto_uses_a_link_exactly_when_the_kernel_has_cgroup_links()
