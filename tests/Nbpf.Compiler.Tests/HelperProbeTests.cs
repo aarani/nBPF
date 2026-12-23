@@ -27,11 +27,22 @@ public class HelperProbeTests
         .Where(t => t != BpfProgType.Unspec && KernelFeatures.CanProbeHelpers(t) && KernelFeatures.Running.HasProgramType(t))
         .ToList();
 
+    /// <summary>
+    /// What each program type may call, under the type's name; for a type whose hooks may not call the same helpers, that is the hook it is probed with,
+    /// and every other hook the kernel has is measured under a name of its own.
+    /// </summary>
     private static SortedDictionary<string, List<int>> Measure()
     {
+        var kernel = KernelFeatures.Running;
         var result = new SortedDictionary<string, List<int>>(StringComparer.Ordinal);
+        List<int> Loading(BpfProgType type, uint hook) => Enumerable.Range(1, ProbeUpTo).Where(id => kernel.HasHelper(type, hook, id)).ToList();
         foreach (var type in Types())
-            result[type.ToString()] = Enumerable.Range(1, ProbeUpTo).Where(id => KernelFeatures.Running.HasHelper(type, id)).ToList();
+        {
+            result[type.ToString()] = Loading(type, KernelFeatures.ProbeExpectedAttachType(type));
+            foreach (var hook in KernelFeatures.HelperHooks(type).Skip(1).Where(h => kernel.HasHook(type, h)))
+                result[KernelFeatures.HelperProbeName(type, hook)] = Loading(type, (uint)hook);
+        }
+
         return result;
     }
 
@@ -106,7 +117,7 @@ public class HelperProbeTests
         if (!File.Exists(path))
             return; // a kernel nobody has recorded (the CI runner's own, for one): nothing to compare
 
-        // A program type the loader learnt after the file was written has nothing recorded to compare with.
+        // A program type or a hook the probe learnt after the file was written has nothing recorded to compare with.
         var recorded = File.ReadAllText(path);
         var measured = Measure();
         foreach (var type in measured.Keys.Where(t => !recorded.Contains(t + ":", StringComparison.Ordinal)).ToList())

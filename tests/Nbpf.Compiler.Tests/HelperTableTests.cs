@@ -1,6 +1,7 @@
 using System.Reflection;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.Helpers;
+using Nbpf.Core;
 using Nbpf.Core.Native;
 using Xunit;
 
@@ -107,8 +108,8 @@ public class HelperTableTests
 
     /// <summary>The program's own context, which the stubs take as a parameter of its own type ("struct sk_buff *skb" is how the headers' doc comments name <c>__sk_buff</c>).</summary>
     private static Type? ContextType(string parameter) =>
-        System.Text.RegularExpressions.Regex.Match(parameter, @"^struct (?<struct>__sk_buff|sk_buff|xdp_md|xdp_buff|pt_regs) \*\w+$") is { Success: true } m
-            ? (m.Groups["struct"].Value == "pt_regs" ? typeof(Nbpf.Kernel.KprobeContext) : m.Groups["struct"].Value.Contains("sk_buff") ? typeof(Nbpf.Kernel.SkBuffContext) : typeof(Nbpf.Kernel.XdpContext))
+        System.Text.RegularExpressions.Regex.Match(parameter, @"^struct (?<struct>__sk_buff|sk_buff|xdp_md|xdp_buff|pt_regs|bpf_sock_ops|sk_msg_buff) \*\w+$") is { Success: true } m
+            ? (m.Groups["struct"].Value == "pt_regs" ? typeof(Nbpf.Kernel.KprobeContext) : m.Groups["struct"].Value == "bpf_sock_ops" ? typeof(Nbpf.Kernel.SockOpsContext) : m.Groups["struct"].Value == "sk_msg_buff" ? typeof(Nbpf.Kernel.SkMsgContext) : m.Groups["struct"].Value.Contains("sk_buff") ? typeof(Nbpf.Kernel.SkBuffContext) : typeof(Nbpf.Kernel.XdpContext))
             : null;
 
     private static bool IsExpressibleParameter(string parameter) => IsScalarParameter(parameter) || ContextType(parameter) is not null;
@@ -362,6 +363,40 @@ public class HelperTableTests
         Assert.Equal(HelperVerdict.WrongProgramType, HelperAvailability.Decide(helper, ProgramKind.Xdp, new(6, 6), never).Verdict);
 
         static (HelperVerdict, KernelVersion?) Pair(HelperDecision d) => (d.Verdict, d.Needs);
+    }
+
+    [Fact]
+    public void A_hook_nobody_measured_is_not_refused_for_what_another_hook_may_not_call()
+    {
+        var helper = HelperTable.FindByKernelName("bpf_setsockopt")!;
+        ProbedKernel Kernel(params (string Name, int[] Ids)[] lines) => new("5.15.0", new(5, 15), lines.ToDictionary(l => l.Name, l => (IReadOnlySet<int>)l.Ids.ToHashSet()));
+        HelperVerdict At(string section, ProbedKernel kernel) => HelperAvailability.Decide(helper, ProgramKind.CgroupSockopt, new(5, 15), [kernel], section).Verdict;
+
+        // A probe file from before hooks were measured apart has the type's line alone, measured on getsockopt.
+        var old = Kernel(("CgroupSockopt", []));
+        Assert.Equal(HelperVerdict.WrongProgramType, At("cgroup/getsockopt", old));
+        Assert.Equal(HelperVerdict.Allowed, At("cgroup/setsockopt", old));
+
+        Assert.Equal(HelperVerdict.Allowed, At("cgroup/setsockopt", Kernel(("CgroupSockopt", []), ("CgroupSockopt/setsockopt", [helper.Id]))));
+        Assert.Equal(HelperVerdict.WrongProgramType, At("cgroup/setsockopt", Kernel(("CgroupSockopt", []), ("CgroupSockopt/setsockopt", []))));
+
+        // And with the recorded files, whichever they have: the kernel lets this hook call it.
+        Assert.Equal(HelperVerdict.Allowed, HelperAvailability.Decide(helper, ProgramKind.CgroupSockopt, new(5, 15), section: "cgroup/setsockopt").Verdict);
+    }
+
+    [Fact]
+    public void The_compiler_and_the_probe_name_a_hooks_measurements_alike()
+    {
+        foreach (var (kind, type, sections) in new[]
+        {
+            (ProgramKind.CgroupSockAddr, BpfProgType.CgroupSockAddr, ProgramTypes.CgroupSockAddrSections),
+            (ProgramKind.CgroupSockopt, BpfProgType.CgroupSockopt, ProgramTypes.CgroupSockoptSections),
+        })
+        {
+            Assert.Equal(sections.Length, KernelFeatures.HelperHooks(type).Count);
+            foreach (var section in sections)
+                Assert.Equal(KernelFeatures.HelperProbeName(type, CgroupAttachment.ParseSection(section)!.Value), HelperAvailability.ProbeTypeOf(kind, section));
+        }
     }
 
     [Fact]

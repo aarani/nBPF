@@ -20,7 +20,8 @@ public sealed class KernelFeatures : IKernelFeatures
 
     private readonly ConcurrentDictionary<BpfMapType, bool> _maps = new();
     private readonly ConcurrentDictionary<BpfProgType, bool> _programs = new();
-    private readonly ConcurrentDictionary<(BpfProgType, int), bool> _helpers = new();
+    private readonly ConcurrentDictionary<(BpfProgType, uint, int), bool> _helpers = new();
+    private readonly ConcurrentDictionary<(BpfProgType, CgroupAttachType), bool> _hooks = new();
 
     private readonly ConcurrentDictionary<BpfBtfFeature, bool> _btf = new();
     private readonly ConcurrentDictionary<(BpfMapType, int), bool> _valueSizes = new();
@@ -97,8 +98,44 @@ public sealed class KernelFeatures : IKernelFeatures
         // The helper probe is a load of that program type, and a tracing program can't be
         // loaded without a real attach target: the load fails before the helper is looked at.
         RequireHelperProbeable(programType);
-        return _helpers.GetOrAdd((programType, helperId), key => ProbeHelper(key.Item1, key.Item2));
+        var hooks = HelperHooks(programType);
+        // Where the hooks of a type may not call the same helpers, the type has a helper that one of its hooks may call.
+        return hooks.Count == 0
+            ? HasHelper(programType, ProbeExpectedAttachType(programType), helperId)
+            : hooks.Any(hook => HasHook(programType, hook) && HasHelper(programType, (uint)hook, helperId));
     }
+
+    /// <summary>Whether a program of <paramref name="programType"/> loaded for <paramref name="expectedAttachType"/> may call the helper.</summary>
+    internal bool HasHelper(BpfProgType programType, uint expectedAttachType, int helperId) =>
+        _helpers.GetOrAdd((programType, expectedAttachType, helperId), key => ProbeHelper(key.Item1, key.Item2, key.Item3));
+
+    /// <summary>
+    /// The hooks of a program type whose helpers differ from hook to hook (only the setsockopt hook may call <c>bpf_setsockopt</c> of cgroup_sockopt,
+    /// only connect <c>bpf_bind</c> of cgroup_sock_addr): every hook of the type, the one a probe of the type alone loads with first. Empty for the
+    /// other types.
+    /// </summary>
+    internal static IReadOnlyList<CgroupAttachType> HelperHooks(BpfProgType type) => type is BpfProgType.CgroupSockAddr or BpfProgType.CgroupSockopt
+        ? [.. CgroupAttachment.Sections.Select(s => s.AttachType).Where(a => CgroupAttachment.ProgramTypeFor(a) == type)
+                                       .OrderBy(a => (uint)a != ProbeExpectedAttachType(type))]
+        : [];
+
+    /// <summary>
+    /// The name a helper probe file gives what was measured: the program type, and for a hook other than the one the type is probed with, the hook's
+    /// section after it (<c>CgroupSockopt/setsockopt</c>). The compiler looks a program's helpers up by the same name.
+    /// </summary>
+    internal static string HelperProbeName(BpfProgType type, CgroupAttachType hook) =>
+        (uint)hook == ProbeExpectedAttachType(type)
+            ? type.ToString()
+            : $"{type}/{CgroupAttachment.Sections.First(s => s.AttachType == hook).Section["cgroup/".Length..]}";
+
+    /// <summary>Whether the kernel has a hook: a program that only allows loads for it.</summary>
+    internal bool HasHook(BpfProgType type, CgroupAttachType hook) => _hooks.GetOrAdd((type, hook), static key =>
+    {
+        RequireLinux();
+        ReadOnlySpan<BpfInsn> allow = [Asm.MovImm(Reg.R0, 1), Asm.Exit()];
+        return Succeeded(BpfSyscall.TryLoadProgram(key.Item1, allow, "GPL", name: null, out _, withLog: false, (uint)key.Item2),
+                         $"probing the {key.Item2} hook");
+    });
 
     private static void RequireHelperProbeable(BpfProgType type)
     {
@@ -257,8 +294,9 @@ public sealed class KernelFeatures : IKernelFeatures
 
     /// <summary>The expected_attach_type a probe of <paramref name="type"/> loads with.
     /// cgroup sock_addr and sockopt programs don't load without one (any of their hooks will
-    /// do); every other probeable type takes 0.</summary>
-    private static uint ProbeExpectedAttachType(BpfProgType type) => type switch
+    /// do to tell whether the type is there; for helpers, see <see cref="HelperHooks"/>); every
+    /// other probeable type takes 0.</summary>
+    internal static uint ProbeExpectedAttachType(BpfProgType type) => type switch
     {
         BpfProgType.CgroupSockAddr => (uint)BpfAttachType.CgroupInet4Connect,
         BpfProgType.CgroupSockopt => (uint)CgroupAttachType.Getsockopt,
@@ -312,7 +350,7 @@ public sealed class KernelFeatures : IKernelFeatures
     /// helper id before the arguments, and a missing helper is "invalid func" /
     /// "unknown func" — any other rejection means the helper is there.
     /// </summary>
-    private bool ProbeHelper(BpfProgType programType, int helperId)
+    private bool ProbeHelper(BpfProgType programType, uint expectedAttachType, int helperId)
     {
         RequireLinux();
         if (!HasProgramType(programType))
@@ -320,7 +358,7 @@ public sealed class KernelFeatures : IKernelFeatures
 
         ReadOnlySpan<BpfInsn> insns = [Asm.CallHelper(helperId), Asm.Exit()];
         int result = BpfSyscall.TryLoadProgram(programType, insns, "GPL", name: null, out string log, withLog: true,
-                                               ProbeExpectedAttachType(programType));
+                                               expectedAttachType);
         if (result >= 0)
         {
             BpfFdHandle.CloseFd(result);

@@ -44,6 +44,9 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>The test attaches a sched_ext scheduler, so the kernel needs <c>CONFIG_SCHED_CLASS_EXT</c>.</summary>
     public bool SchedExt { get; set; }
 
+    /// <summary>The test reads the branch records of perf samples, which needs a CPU that keeps them.</summary>
+    public bool BranchSampling { get; set; }
+
     public override string? Skip
     {
         get => base.Skip
@@ -58,7 +61,8 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
             ?? (Cgroup2 && TestCgroup.Root is null ? "cgroup v2 is not mounted" : null)
             ?? (Ipv6Loopback ? KernelRequirement.Ipv6LoopbackSkipReason() : null)
             ?? (BpfLsm ? KernelRequirement.BpfLsmSkipReason() : null)
-            ?? (SchedExt && !Directory.Exists("/sys/kernel/sched_ext") ? "The running kernel has no sched_ext (CONFIG_SCHED_CLASS_EXT)." : null);
+            ?? (SchedExt && !Directory.Exists("/sys/kernel/sched_ext") ? "The running kernel has no sched_ext (CONFIG_SCHED_CLASS_EXT)." : null)
+            ?? (BranchSampling ? BranchSamplingEvent.SkipReason() : null);
         set => base.Skip = value;
     }
 }

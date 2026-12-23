@@ -118,6 +118,10 @@ public static partial class Bpf
     /// <summary><c>bpf_set_hash</c> (helper 48), added in Linux 4.13. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_set_hash/">bpf_set_hash on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long SetHash(SkBuffContext skb, uint hash) => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_setsockopt</c> (helper 49), added in Linux 4.13. The size of <paramref name="optval"/> is its type's. <paramref name="bpfSocket"/> is the program's context in <c>sockops</c> and socket address programs, and the context's socket (<c>ctx.Sk</c>) in a <c>cgroup/setsockopt</c> one. The level is <see cref="SockOptLevel.Socket"/> or a protocol (<see cref="IpProto.Tcp"/>), and the option a member of <see cref="SocketOption"/>, <see cref="TcpSocketOption"/>, <see cref="IpSocketOption"/> or <see cref="Ipv6SocketOption"/>. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_setsockopt/">bpf_setsockopt on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("setsockopt", "0,1,2,3,s3")]
+    public static long Setsockopt<TContext, T>(TContext bpfSocket, int level, int optname, in T optval) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_skb_adjust_room</c> (helper 50), added in Linux 4.13. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skb_adjust_room/">bpf_skb_adjust_room on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long SkbAdjustRoom(SkBuffContext skb, int lenDiff, AdjRoomMode mode, SkbAdjustRoomFlags flags) => throw KernelOnly.Exception();
 
@@ -128,8 +132,28 @@ public static partial class Bpf
     [HelperStub("perf_prog_read_value", "0,1,s1")]
     public static long PerfProgReadValue<T>(PerfEventContext ctx, ref T buf) where T : unmanaged => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_getsockopt</c> (helper 57), added in Linux 4.15. The size of <paramref name="optval"/> is its type's. <paramref name="bpfSocket"/> is the program's context in <c>sockops</c> and socket address programs, and the context's socket (<c>ctx.Sk</c>) in a <c>cgroup/setsockopt</c> one. The level is <see cref="SockOptLevel.Socket"/> or a protocol (<see cref="IpProto.Tcp"/>), and the option a member of <see cref="SocketOption"/>, <see cref="TcpSocketOption"/>, <see cref="IpSocketOption"/> or <see cref="Ipv6SocketOption"/>. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_getsockopt/">bpf_getsockopt on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("getsockopt", "0,1,2,3,s3")]
+    public static long Getsockopt<TContext, T>(TContext bpfSocket, int level, int optname, ref T optval) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_override_return</c> (helper 58), added in Linux 4.16. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_override_return/">bpf_override_return on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long OverrideReturn(KprobeContext regs, ulong rc) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_sock_ops_cb_flags_set</c> (helper 59), added in Linux 4.16. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sock_ops_cb_flags_set/">bpf_sock_ops_cb_flags_set on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    public static long SockOpsCbFlagsSet(SockOpsContext bpfSock, SockOpsCbFlags argval) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_msg_apply_bytes</c> (helper 61), added in Linux 4.17. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_msg_apply_bytes/">bpf_msg_apply_bytes on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    public static long MsgApplyBytes(SkMsgContext msg, uint bytes) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_msg_cork_bytes</c> (helper 62), added in Linux 4.17. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_msg_cork_bytes/">bpf_msg_cork_bytes on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    public static long MsgCorkBytes(SkMsgContext msg, uint bytes) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_msg_pull_data</c> (helper 63), added in Linux 4.17. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_msg_pull_data/">bpf_msg_pull_data on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    public static long MsgPullData(SkMsgContext msg, uint start, uint end, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_bind</c> (helper 64), added in Linux 4.17. The size of <paramref name="addr"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_bind/">bpf_bind on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("bind", "0,1,s1")]
+    public static long Bind<T>(SockAddrContext ctx, in T addr) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_xdp_adjust_tail</c> (helper 65), added in Linux 4.18. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_xdp_adjust_tail/">bpf_xdp_adjust_tail on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long XdpAdjustTail(XdpContext xdpMd, int delta) => throw KernelOnly.Exception();
@@ -150,8 +174,28 @@ public static partial class Bpf
     [HelperStub("fib_lookup", "0,1,s1,2")]
     public static long FibLookup<TContext, T>(TContext ctx, ref T @params, uint flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_lwt_push_encap</c> (helper 73), added in Linux 4.18. The size of <paramref name="hdr"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_lwt_push_encap/">bpf_lwt_push_encap on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("lwt_push_encap", "0,1,2,s2")]
+    public static long LwtPushEncap<T>(SkBuffContext skb, LwtEncapMode type, in T hdr) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_lwt_seg6_store_bytes</c> (helper 74), added in Linux 4.18. The size of <paramref name="from"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_lwt_seg6_store_bytes/">bpf_lwt_seg6_store_bytes on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("lwt_seg6_store_bytes", "0,1,2,s2")]
+    public static long LwtSeg6StoreBytes<T>(SkBuffContext skb, uint offset, in T from) where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_lwt_seg6_adjust_srh</c> (helper 75), added in Linux 4.18. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_lwt_seg6_adjust_srh/">bpf_lwt_seg6_adjust_srh on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long LwtSeg6AdjustSrh(SkBuffContext skb, uint offset, int delta) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_lwt_seg6_action</c> (helper 76), added in Linux 4.18. The size of <paramref name="param"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_lwt_seg6_action/">bpf_lwt_seg6_action on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("lwt_seg6_action", "0,1,2,s2")]
+    public static long LwtSeg6Action<T>(SkBuffContext skb, Seg6LocalAction action, in T param) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_rc_repeat</c> (helper 77), added in Linux 4.18. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_rc_repeat/">bpf_rc_repeat on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("rc_repeat", "0")]
+    public static long RcRepeat<TContext>(TContext ctx) where TContext : allows ref struct => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_rc_keydown</c> (helper 78), added in Linux 4.18. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_rc_keydown/">bpf_rc_keydown on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("rc_keydown", "0,1,2,3")]
+    public static long RcKeydown<TContext>(TContext ctx, RcProtocol protocol, ulong scancode, uint toggle) where TContext : allows ref struct => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_skb_cgroup_id</c> (helper 79), added in Linux 4.18. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skb_cgroup_id/">bpf_skb_cgroup_id on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static ulong SkbCgroupId(SkBuffContext skb) => throw KernelOnly.Exception();
@@ -173,6 +217,16 @@ public static partial class Bpf
     /// <summary><c>bpf_sk_release</c> (helper 86), added in Linux 4.20. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_release/">bpf_sk_release on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("sk_release", "0")]
     public static long SkRelease(BpfSocket sock) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_msg_push_data</c> (helper 90), added in Linux 4.20. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_msg_push_data/">bpf_msg_push_data on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    public static long MsgPushData(SkMsgContext msg, uint start, uint len, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_msg_pop_data</c> (helper 91), added in Linux 5.0. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_msg_pop_data/">bpf_msg_pop_data on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    public static long MsgPopData(SkMsgContext msg, uint start, uint len, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_rc_pointer_rel</c> (helper 92), added in Linux 5.0. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_rc_pointer_rel/">bpf_rc_pointer_rel on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("rc_pointer_rel", "0,1,2")]
+    public static long RcPointerRel<TContext>(TContext ctx, int relX, int relY) where TContext : allows ref struct => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_spin_lock</c> (helper 93), added in Linux 5.1. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_spin_lock/">bpf_spin_lock on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("spin_lock", "0")]
@@ -204,6 +258,22 @@ public static partial class Bpf
     /// <summary><c>bpf_tcp_check_syncookie</c> (helper 100), added in Linux 5.2. The size of <paramref name="iph"/> and <paramref name="th"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_tcp_check_syncookie/">bpf_tcp_check_syncookie on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("tcp_check_syncookie", "0,1,s1,2,s2")]
     public static long TcpCheckSyncookie<T, TTh>(BpfSocket sk, in T iph, in TTh th) where T : unmanaged where TTh : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_sysctl_get_name</c> (helper 101), added in Linux 5.2. The size of <paramref name="buf"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sysctl_get_name/">bpf_sysctl_get_name on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sysctl_get_name", "0,1,s1,2")]
+    public static long SysctlGetName<T>(SysctlContext ctx, ref T buf, SysctlGetNameFlags flags) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_sysctl_get_current_value</c> (helper 102), added in Linux 5.2. The size of <paramref name="buf"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sysctl_get_current_value/">bpf_sysctl_get_current_value on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sysctl_get_current_value", "0,1,s1")]
+    public static long SysctlGetCurrentValue<T>(SysctlContext ctx, ref T buf) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_sysctl_get_new_value</c> (helper 103), added in Linux 5.2. The size of <paramref name="buf"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sysctl_get_new_value/">bpf_sysctl_get_new_value on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sysctl_get_new_value", "0,1,s1")]
+    public static long SysctlGetNewValue<T>(SysctlContext ctx, ref T buf) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_sysctl_set_new_value</c> (helper 104), added in Linux 5.2. The size of <paramref name="buf"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sysctl_set_new_value/">bpf_sysctl_set_new_value on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sysctl_set_new_value", "0,1,s1")]
+    public static long SysctlSetNewValue<T>(SysctlContext ctx, in T buf) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_strtol</c> (helper 105), added in Linux 5.2. The size of <paramref name="buf"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_strtol/">bpf_strtol on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("strtol", "0,s0,1,2")]
@@ -282,6 +352,17 @@ public static partial class Bpf
 
     /// <summary><c>bpf_csum_level</c> (helper 135), added in Linux 5.8. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_csum_level/">bpf_csum_level on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long CsumLevel(SkBuffContext skb, CsumLevel level) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_load_hdr_opt</c> (helper 142), added in Linux 5.10. The size of <paramref name="searchbyRes"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_load_hdr_opt/">bpf_load_hdr_opt on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("load_hdr_opt", "0,1,s1,2")]
+    public static long LoadHdrOpt<T>(SockOpsContext skops, ref T searchbyRes, LoadHdrOptFlags flags) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_store_hdr_opt</c> (helper 143), added in Linux 5.10. The size of <paramref name="from"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_store_hdr_opt/">bpf_store_hdr_opt on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("store_hdr_opt", "0,1,s1,2")]
+    public static long StoreHdrOpt<T>(SockOpsContext skops, in T from, ulong flags) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_reserve_hdr_opt</c> (helper 144), added in Linux 5.10. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_reserve_hdr_opt/">bpf_reserve_hdr_opt on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    public static long ReserveHdrOpt(SockOpsContext skops, uint len, ulong flags) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_copy_from_user</c> (helper 148), added in Linux 5.10. The size of <paramref name="dst"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_copy_from_user/">bpf_copy_from_user on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("copy_from_user", "0,s0,1")]

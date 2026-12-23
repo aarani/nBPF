@@ -454,4 +454,45 @@ public static partial class PacketBounds
         var i = (int)(Bpf.KtimeGetNs() & 3);
         return eth.HDest[i] == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF2006
     }
+
+    // The helpers that move the packet though their descriptions in the header do not say so.
+
+    [SkMsg]
+    public static SkAction StaleAfterAMessagePush(SkMsgContext ctx)
+    {
+        var p = ctx.Packet;
+        if (!p.Has<uint>(0)) return SkAction.Pass;
+        Bpf.MsgPushData(ctx, 0, 2, 0);
+        return p.Has<uint>(0) ? SkAction.Drop : SkAction.Pass; // error NBPF1006
+    }
+
+    [SkMsg]
+    public static SkAction StaleAfterAMessagePop(SkMsgContext ctx)
+    {
+        var p = ctx.Packet;
+        if (!p.Has<uint>(0)) return SkAction.Pass;
+        Bpf.MsgPopData(ctx, 0, 2, 0);
+        return p.Has<uint>(0) ? SkAction.Drop : SkAction.Pass; // error NBPF1006
+    }
+
+    [SockOps]
+    public static int StaleAfterAHeaderOption(SockOpsContext ctx)
+    {
+        var p = ctx.Headers;
+        if (!p.Has<uint>(0)) return 1;
+        uint option = 0;
+        Bpf.StoreHdrOpt(ctx, in option, 0);
+        return p.Has<uint>(0) ? 1 : 0; // error NBPF1006
+    }
+
+    [MaxEntries(1)] static ProgramArray next;
+
+    [Xdp]
+    public static XdpAction StaleAfterATailCallThatFailed(XdpContext ctx)
+    {
+        var p = ctx.Packet;
+        if (!p.Has<Ethhdr>(0)) return XdpAction.Pass;
+        next.TailCall(ctx, 0);
+        return p.Has<Ethhdr>(0) ? XdpAction.Drop : XdpAction.Pass; // error NBPF1006
+    }
 }

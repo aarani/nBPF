@@ -179,6 +179,17 @@ public sealed class SockMap
     /// </summary>
     [HelperStub("sk_redirect_map", "1,0,2,3")]
     public SkAction Redirect(SkBuffContext ctx, uint key, RedirectFlags flags = 0) => throw KernelOnly.Exception();
+
+    /// <summary>
+    /// The same for an <c>sk_msg</c> program (<c>bpf_msg_redirect_map</c>): the message goes to the socket at <paramref name="key"/>. <c>Pass</c>, or <c>Drop</c> when
+    /// there is none.
+    /// </summary>
+    [HelperStub("msg_redirect_map", "1,0,2,3")]
+    public SkAction Redirect(SkMsgContext ctx, uint key, RedirectFlags flags = 0) => throw KernelOnly.Exception();
+
+    /// <summary>Puts the socket of a <c>sockops</c> program's connection into the map at <paramref name="key"/> (<c>bpf_sock_map_update</c>): 0, or a negative errno.</summary>
+    [HelperStub("sock_map_update", "1,0,2,3")]
+    public long Update(SockOpsContext ctx, in uint key, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 }
 
 /// <summary>A hash map of sockets (<c>BPF_MAP_TYPE_SOCKHASH</c>): <see cref="SockMap"/> with keys of any type.</summary>
@@ -193,9 +204,17 @@ public sealed class SockHash<TKey> where TKey : unmanaged
     /// <summary>Takes the socket at <paramref name="key"/> out of the map.</summary>
     public void Delete(in TKey key) => throw KernelOnly.Exception();
 
-    /// <summary>See <see cref="SockMap.Redirect"/> (<c>bpf_sk_redirect_hash</c>).</summary>
+    /// <summary>See <see cref="SockMap.Redirect(SkBuffContext, uint, RedirectFlags)"/> (<c>bpf_sk_redirect_hash</c>).</summary>
     [HelperStub("sk_redirect_hash", "1,0,2,3")]
     public SkAction Redirect(SkBuffContext ctx, in TKey key, RedirectFlags flags = 0) => throw KernelOnly.Exception();
+
+    /// <summary>See <see cref="SockMap.Redirect(SkMsgContext, uint, RedirectFlags)"/> (<c>bpf_msg_redirect_hash</c>).</summary>
+    [HelperStub("msg_redirect_hash", "1,0,2,3")]
+    public SkAction Redirect(SkMsgContext ctx, in TKey key, RedirectFlags flags = 0) => throw KernelOnly.Exception();
+
+    /// <summary>See <see cref="SockMap.Update"/> (<c>bpf_sock_hash_update</c>).</summary>
+    [HelperStub("sock_hash_update", "1,0,2,3")]
+    public long Update(SockOpsContext ctx, in TKey key, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 }
 
 /// <summary>
@@ -207,6 +226,13 @@ public sealed class SockHash<TKey> where TKey : unmanaged
 public sealed class ReusePortSockArray
 {
     private ReusePortSockArray() { }
+
+    /// <summary>
+    /// Has a <c>sk_reuseport</c> program's packet go to the socket at <paramref name="key"/> (<c>bpf_sk_select_reuseport</c>): 0, or a negative errno, in which case
+    /// the program may pass it to the kernel's own choice. The socket has to be of the reuseport group the program is attached to.
+    /// </summary>
+    [HelperStub("sk_select_reuseport", "1,0,2,3")]
+    public long Select(SkReuseportContext ctx, in uint key, ulong flags = 0) => throw KernelOnly.Exception();
 }
 
 /// <summary>

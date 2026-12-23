@@ -95,7 +95,7 @@ eng/test-linux.sh      Runs the Linux-only tests in a privileged container
 eng/container-runtime.sh  Picks Apple `container` (macOS) or docker for the above
 eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
-eng/fetch-uapi.sh      Downloads the kernel's bpf.h and a few other UAPI headers at every release (the helper table's input), and the networking ones of the
+eng/fetch-uapi.sh      Downloads the kernel's UAPI headers at every release (bpf.h for the helper table, others for constants), and the networking ones of the
                        newest release (--newest: only those of the newest)
 eng/gen-net-constants.cs  Generates the loader's networking constants and the netfilter enums from those headers, and CgroupIteratorOrder from the pinned
                        kernel BTF (dotnet run; CI runs it with --check)
@@ -1033,7 +1033,10 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   and the release that added each into `src/Nbpf.Compiler/Helpers`, plus a `Bpf.*` stub for the 20 whose
   arguments and result are integers. Which program types may call a helper is not in any header, so
   `eng/gen-helper-probes.sh` measures it on a running kernel (`eng/helper-probes`; recorded for 5.15.227,
-  6.8.12 and 6.18.64). The compiler targets Linux 5.15 unless told otherwise:
+  6.8.12 and 6.18.64). Where the hooks of a program type may call different helpers (`cgroup_sockopt`, `cgroup_sock_addr`), each
+  hook is measured. The recording of 6.8.12 is from before that and has only the getsockopt and connect4 hooks of
+  those types, so nothing is said about their other hooks on that release. The compiler targets
+  Linux 5.15 unless told otherwise:
 
   ```bash
   dotnet run --project src/Nbpf.Compiler -c Release -- obj <assembly.dll> --target-kernel 6.8
@@ -1096,9 +1099,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   **Map types** (COMPILER.md, "Map types beyond tables"): perf event array, stack trace, cgroup array, device, CPU and XSK maps (with
   `[XdpDevMap]` and `[XdpCpuMap]` programs), sockmap, sockhash, reuseport socket array, socket, inode, task and cgroup storage (and the
   legacy cgroup storage), maps of maps, bloom filter, user ring buffer and arena are declared as static fields like the others, with
-  their helpers as members; the skeleton types each map that has one view. The legacy cgroup storage's and inode storage's helpers are
-  for cgroup and LSM programs: those objects are compiled, not run. The rest are run in
-  QEMU on the CI kernels that have them.
+  their helpers as members; the skeleton types each map that has one view. They are run in
+  QEMU on the CI kernels that have them, the legacy cgroup storage from a cgroup program and inode storage from an LSM one.
 
   Verifier refusals (M12): when the kernel refuses a program, the compiler says why at the C# line.
 
@@ -1137,12 +1139,23 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   kprobe sessions (issue #76). Run on real kernels (`ExternTests`, `KernelKfuncTests`).
 
   **Helpers.** Every BPF helper is accounted for by `eng/gen-helpers.cs`: a `Bpf.*` stub (a buffer and its size are one `ref T` or `in T`), a `Vmlinux.*` one in
-  `Nbpf.Kernel.Types` for those that take or give kernel structures, a member of the maps (`ForEach`, `LookupOnCpu`, `InitTimer`, `SetTimerCallback`,
-  `RingBuffer.Query`), or listed as waiting for program types, externs or kfuncs (issue #73). Among them: probe reads and user memory, packet bytes and
+  `Nbpf.Kernel.Types` for those that take or give kernel structures, or a member of the maps (`ForEach`, `LookupOnCpu`, `InitTimer`, `SetTimerCallback`,
+  `RingBuffer.Query`, the socket maps' `Redirect` and `Update`, `ReusePortSockArray.Select`, ...). Among them: probe reads and user memory, packet bytes and
   tunnel keys, stacks, `TracePrintk`, `Snprintf`, `Strncmp` (literal format strings), `SnprintfBtf`, `Bpf.Loop` and the other callbacks (static methods named as
   delegates), socket lookups (`BpfSocket`), dynptrs, spin locks and timers in map values (`BpfSpinLock`, `BpfTimer`), and sleepable fentry/fexit programs for
   `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`); the structures some helpers take (`bpf_fib_lookup`, a socket tuple) are
   unmanaged structs the program declares.
+  The helpers of one kind of program take its context or kernel types: socket options (sockops and socket address programs
+  give their context, a `cgroup/setsockopt` program the context's socket, `ctx.Sk`), `bind` and `sysctl` for
+  cgroup programs, header options and callback flags for sockops, the sk_msg, lightweight tunnel, SRv6 and infrared ones, branch records for perf events, the
+  sequence file of iterators, `SysBpf`, BTF and symbol lookups for syscall programs, `bprm` flags and IMA digests for LSM programs and `TcpSendAck` for a
+  congestion control (`KernelProgramHelperTests`, `KernelProgramMapHelperTests`, `KernelSegmentRoutingTests`, `KernelTracingProgramTests`; reading
+  branch records that are there needs a CPU that keeps them, which the CI guests have not). The levels and option names of the socket
+  options are constants generated from the UAPI headers (`SockOptLevel`, `SocketOption`, `TcpSocketOption`, `IpSocketOption`,
+  `Ipv6SocketOption`), so any other number can be given too.
+  One kernel bug to know of: `Bpf.SysctlSetNewValue` returns success and the value written is applied instead on
+  Linux 5.18 to 7.1 unless the kernel has commit `2566c3b24219` ("bpf: Restore sysctl new-value from 1 to 0"); it is in 7.2 and in the 6.1.178, 6.6.145,
+  6.12.96, 6.18.39 and 7.1.4 stable releases, and distribution kernels may or may not carry it.
 
   **Tracing programs.** `[Fentry]` and `[Fexit]` (Linux 5.5) and `[Kprobe]` and `[Kretprobe]` programs take the probed function's arguments as parameters, after an
   optional `FentryContext`, `FexitContext` (`ctx.Arg(n)`, and `ctx.ReturnValue` for fexit) or `KprobeContext`: `static int Name(KPtr<Vmlinux.Sock> sk, ulong uaddr,
@@ -1372,8 +1385,9 @@ eng/qemu-test.sh artifacts/kernel/bzImage-7.0.14-nbpf
 filesystem is the runner's own, shared read-only over 9p, so the same .NET SDK
 and paths are there. The checkout is shared writable at its own path.
 `eng/qemu-init.sh`, the guest's init, mounts `/proc`, `/sys`, `/dev`, tracefs, cgroup v2 and tmpfs,
-brings up loopback (`dotnet test` talks to its test host over localhost), runs
-the prebuilt tests with `--no-build`, and powers off. The output is written to
+brings up loopback (`dotnet test` talks to its test host over localhost), gives
+IMA a policy that measures what is executed from tmpfs (for the LSM test that
+asks for a digest), runs the prebuilt tests with `--no-build`, and powers off. The output is written to
 `artifacts/qemu/output.log`, which the script prints, and the test exit code
 becomes the script's.
 

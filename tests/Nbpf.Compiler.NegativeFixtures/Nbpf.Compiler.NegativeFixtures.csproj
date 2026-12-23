@@ -16,6 +16,9 @@
     <ProjectReference Include="../../src/Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
     <!-- The fixtures build the packages of the kernel types; this is only for the order. -->
     <ProjectReference Include="../Nbpf.Compiler.Fixtures/Nbpf.Compiler.Fixtures.csproj" ReferenceOutputAssembly="false" />
+    <Reference Include="Nbpf.Kernel.Types.Misc">
+      <HintPath>$(MSBuildThisFileDirectory)../../artifacts/kernel-types/Nbpf.Kernel.Types.Misc.dll</HintPath>
+    </Reference>
     <Reference Include="Nbpf.Kernel.Types.Net">
       <HintPath>$(MSBuildThisFileDirectory)../../artifacts/kernel-types/Nbpf.Kernel.Types.Net.dll</HintPath>
     </Reference>

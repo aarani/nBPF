@@ -5,7 +5,10 @@ namespace Nbpf.Compiler.Helpers;
 /// <summary>One kernel whose helper availability was measured by loading a program that calls each helper.</summary>
 /// <param name="Release">The kernel's release string, such as <c>6.8.12-nbpf</c>.</param>
 /// <param name="Version">Its major and minor.</param>
-/// <param name="Available">Program type name (the loader's <c>BpfProgType</c>) to the helper ids that loaded.</param>
+/// <param name="Available">
+/// Program type name (the loader's <c>BpfProgType</c>) to the helper ids that loaded. Where the hooks of a type differ, the type's own entry is the hook
+/// it was probed with and each other hook measured has one of its own (<c>CgroupSockopt/setsockopt</c>).
+/// </param>
 internal sealed record ProbedKernel(string Release, KernelVersion Version, IReadOnlyDictionary<string, IReadOnlySet<int>> Available);
 
 /// <summary>What the helper table knows about whether a helper may be called, for one program kind and target kernel.</summary>
@@ -33,13 +36,20 @@ internal sealed record HelperDecision(HelperVerdict Verdict, KernelVersion? Need
 /// Decides whether a program of some kind may call a helper on the target kernel. A helper is too new when
 /// the target is older than the release whose header first listed it. Which program types may call a helper
 /// is not in any header; it was measured by loading real programs (<c>eng/helper-probes</c>), so it is only
-/// known for the kernels measured. Between two measured kernels the answer is "unknown", which allows.
+/// known for the kernels measured. Between two measured kernels the answer is "unknown", which allows. So is the
+/// answer for a hook no kernel was measured on: what one hook of a type may call says nothing of what another may.
 /// </summary>
 internal static class HelperAvailability
 {
-    /// <summary>The loader's program type name for a program kind, or null when it can't be probed (tracing programs need an attach target).</summary>
-    internal static string? ProbeTypeOf(ProgramKind kind) => kind switch
+    /// <summary>
+    /// The name the probe files have for a program kind in a section (the loader's program type name, and the hook where hooks differ), or null when it
+    /// can't be probed (tracing programs need an attach target).
+    /// </summary>
+    internal static string? ProbeTypeOf(ProgramKind kind, string? section = null) => kind switch
     {
+        // Which helpers these may call depends on the hook. The type's own entry was measured on the hook named here (the loader's probe).
+        ProgramKind.CgroupSockopt when section is not (null or "cgroup/getsockopt") => $"{kind}/{section["cgroup/".Length..]}",
+        ProgramKind.CgroupSockAddr when section is not (null or "cgroup/connect4") => $"{kind}/{section["cgroup/".Length..]}",
         ProgramKind.Xdp => "Xdp",
         ProgramKind.Tc => "SchedCls",
         ProgramKind.Tracepoint => "Tracepoint",
@@ -49,13 +59,13 @@ internal static class HelperAvailability
         _ => kind.ToString(), // the others are named as the loader names their program type
     };
 
-    internal static HelperDecision Decide(HelperInfo helper, ProgramKind kind, KernelVersion target, IReadOnlyList<ProbedKernel>? probed = null)
+    internal static HelperDecision Decide(HelperInfo helper, ProgramKind kind, KernelVersion target, IReadOnlyList<ProbedKernel>? probed = null, string? section = null)
     {
         if (helper.Since > target)
             return new HelperDecision(HelperVerdict.TooNew, helper.Since);
 
         probed ??= HelperTable.Probed;
-        if (ProbeTypeOf(kind) is not { } type)
+        if (ProbeTypeOf(kind, section) is not { } type)
             return HelperDecision.Ok;
 
         // A kernel older than the helper cannot say which program types may call it: it simply does not have it. Only the

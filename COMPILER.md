@@ -113,8 +113,8 @@ loader suite unchanged. STATUS and DESIGN must state that the two floors differ.
 - **Helpers are `Bpf.*`** (`Bpf.KtimeGetNs()`, `Bpf.GetCurrentPidTgid()`),
   PascalCase versions of the kernel names, generated (M7) from the kernel's own headers, with the release
   that added each one. Every helper is accounted for by the generator: a `Bpf.*` stub, a `Vmlinux.*` one in
-  `Nbpf.Kernel.Types`, a member of a map, or an entry in the list of helpers that wait for a program type or a map
-  type that does not exist yet (issue #73; "Helpers that take more than integers" below).
+  `Nbpf.Kernel.Types`, or a member of a map
+  ("Helpers that take more than integers" below).
 - **Atomics are `Atomic.*`,** not `Interlocked`. `Atomic.Add` returns nothing, so
   it emits a plain atomic add; `Atomic.FetchAdd` returns the old value.
 
@@ -702,7 +702,10 @@ the real shape of the verifier problems is known.
 - **Which program types may call a helper is not in any header.** It is kernel code (`*_func_proto`), so it is
   measured: `eng/gen-helper-probes.sh` loads a program that only calls each helper as each program type, through
   the loader's own `KernelFeatures.HasHelper`, and records the ids that load into `eng/helper-probes/<release>.txt`.
-  The generator folds those into `HelperPrograms.g.cs`. Recorded: **5.15.227, 6.8.12 and 6.18.64**, as a process with
+  The generator folds those into `HelperPrograms.g.cs`. Where the hooks of a type may call different helpers (`cgroup_sockopt`: only
+  setsockopt may set options; `cgroup_sock_addr`: only connect may bind), the type's line is one hook (getsockopt, connect4) and every
+  other hook has a line of its own (`CgroupSockopt/setsockopt`). A hook a recording has no line for (the one of 6.8.12 is from before the hooks were measured apart) is not measured there, and the compiler
+  refuses nothing on it: what another hook may call says nothing of it. Recorded: **5.15.227, 6.8.12 and 6.18.64**, as a process with
   every capability (an unprivileged one is refused more). They differ in ways that matter: XDP may call
   `bpf_get_current_pid_tgid` on 6.18 but not on 6.8, `bpf_ktime_get_coarse_ns` is refused to tracepoint and kprobe
   programs on both, `bpf_redirect_peer` to XDP on both. Tracing programs (fentry, fexit) cannot be probed, since
@@ -734,15 +737,15 @@ the real shape of the verifier problems is known.
   `HelperCalls` fixture runs in the kernel. Mutations that make a test fail: the wrong id in the call, the
   release comparison flipped, a helper dated after the kernel that has it, a probe table that differs from its file.
 - **Not done, and why.**
-  - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object. They have their C# forms now ("Helpers that take more than integers", below),
-    except those waiting for program types (kfuncs have their own section, below).
+  - **Helpers with pointers.** 161 of 211 helpers take a map, a buffer or a kernel object. They have their C# forms now ("Helpers that take more than integers", below;
+    kfuncs have their own section after it).
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
     reports it.
   - **5.4 program-type data.** Only 5.15, 6.8 and 6.18 are measured; the loader's 5.4 floor is below the compiler's.
 
 ### Helpers that take more than integers
 
-`eng/gen-helpers.cs` accounts for all 211 helpers: a stub, a member of the surface (the maps' methods, `RingBuffer`, ...), or the issue one waits for. It also
+`eng/gen-helpers.cs` accounts for all 211 helpers: a stub, or a member of the surface (the maps' methods, `RingBuffer`, ...). It also
 writes the UAPI structures the maps' members take and give (`MapStructs.g.cs`). It fails on a
 helper it cannot account for.
 
@@ -799,9 +802,8 @@ gives each type its kernel number and its BTF definition, and the object model, 
   and the JIT turn into the kernel's view. A program must reference the arena to cast, so the backend loads the map once in such a function.
 - **Arena pages** are kfuncs, generated with the rest: `Kfuncs.BpfArenaAllocPages`, `BpfArenaFreePages` and `BpfArenaReservePages` take the arena (an `Arena`, no
   other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
-- **What has no form yet.** The helpers that fill socket maps and pick from them (`bpf_sock_map_update`, `bpf_sock_hash_update`, `bpf_msg_redirect_map`,
-  `bpf_msg_redirect_hash` and `bpf_sk_select_reuseport`) have no stubs (issue #73). The legacy cgroup storage's and inode storage's programs are compiled by the
-  tests, not run.
+- **Socket maps.** The helpers that redirect to their sockets, fill them and pick from them are members: `SockMap.Redirect` and `SockHash.Redirect` (for `sk_skb`
+  and `sk_msg` programs), their `Update` (`sockops`) and `ReusePortSockArray.Select` (`sk_reuseport`).
 - **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
   are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)
@@ -1095,8 +1097,9 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   call when every caller passes one. `ctx.DataMeta` is the same kind of pointer, into the metadata before the packet (`xdp_md` at 8, `__sk_buff` at 140).
 - **The bounds analysis** (`Analysis/PacketBounds`) keeps, at each point, what the verifier would know: how many bytes from the start of the packet have been
   checked (every pointer made from it with constant offsets may use them), how many after each other checked pointer (a pointer moved by a value has its own
-  identity, and so does a `Has` at a variable offset), and which pointers were taken before a helper that moves the packet (the helpers whose header comment says
-  so, generated into the helper table, and the kfunc `bpf_xdp_pull_data`). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
+  identity, and so does a `Has` at a variable offset), and which pointers were taken before a helper that moves the packet (the kernel's
+  `bpf_helper_changes_pkt_data`, generated into the helper table from the header comments that say so plus the four the generator lists whose comments do
+  not, and the kfunc `bpf_xdp_pull_data`; a tail call is one of them, since the program it jumps to may move the packet). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
   `bool` made of several (`a && b`) adds what all the ways to it checked; callers give callees the least they checked. Reported: `NBPF1003` (a `RefAt` that
   no `Has` covers), `NBPF1004` (a raw read or write not proved inside the packet), `NBPF1005` (arithmetic on `DataEnd`, or by a value with no bound) and
   `NBPF1006` (a pointer or cursor used after a helper that moved the packet). `--no-packet-check` (`NbpfCheckPacketBounds`) turns them off. The metadata before the
@@ -1273,9 +1276,8 @@ Still to do, as work lands:
   grows with the paths and kernels prune differently. Needs a conservative rule so it does not fire on every loop.
 - **Surface completeness (decision 10).** The compiler reaches only part of what the kernel defines today.
   In the order I would close the gaps:
-  - **Helpers:** every one is generated, covered by a member of the surface, or listed against the issue it waits for (#47 map types, #46
-    externs and kfuncs); see "Helpers that take more than integers". **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`,
-    `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the checksum and VLAN ones...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again
+  - **Helpers:** every one is generated or covered by a member of the surface; see "Helpers that take more than integers". **A helper that changes the packet** (`SkbPullData`, `SkbChangeHead`, `SkbChangeTail`,
+    `SkbAdjustRoom`, `XdpAdjustHead`, `XdpAdjustTail`, the checksum, VLAN, `sk_msg` and header option ones, a tail call...) moves or invalidates what a `Packet` cursor points at: take `ctx.Packet` again
     after the call, as the kernel's verifier requires. The compiler reports a cursor or raw pointer used after one (`NBPF1006`; see "Packet headers, raw pointers and
     packet bounds").
   - **Program types:** **kprobes** (`[Kprobe("fn")]` and `[Kretprobe("fn")]`, `KprobeContext`: the context is a `struct pt_regs *`. `ctx.Arg0` to `Arg5`, `ctx.ReturnValue`,
@@ -1302,7 +1304,7 @@ Still to do, as work lands:
     command`): a map says what it is created with by `[MapFlags(MapCreateFlags.NoPrealloc)]`, which the compiler writes as the `map_flags` of the object's map definition (a trie always
     has `NoPrealloc`, which the kernel requires), `BpfObjectMap.Flags` says what the host's map has, and a combination the kernel does not allow for the map's type refuses the object
     when it is loaded (tested). `TcAction` is generated too, from the `TC_ACT_*` macros of `linux/pkt_cls.h` (`eng/fetch-uapi.sh` fetches that header at every release as it does `bpf.h`; its values are macros, so
-    the BTF test cannot check them, and the generator's reading of the header is what they come from). Not done: the enums of the program types that have no attribute yet (`bpf_sock_ops` flags, socket options) come with them; and an enum a helper has no stub for is generated only once there is one.
+    the BTF test cannot check them, and the generator's reading of the header is what they come from). Parameters whose values no comment ties to the helper are listed in the generator (`SockOpsCbFlags`, `LwtEncapMode`, `LoadHdrOptFlags`, `Seg6LocalAction` of `linux/seg6_local.h`, `RcProtocol` of `linux/lirc.h`). The **levels and options of the socket option helpers** are constants rather than enums (`SockOptLevel`, `SocketOption`, `TcpSocketOption`, `IpSocketOption`, `Ipv6SocketOption`), like `IpProto`: the helpers take any number, and `SockoptContext.Level` and `Optname` compare with them without a cast. An enum a helper has no stub for is generated only once there is one.
     **Pinned maps:** `[PinByName]` on a map field is libbpf's `__uint(pinning, LIBBPF_PIN_BY_NAME)`: the compiler writes the `pinning` member into the map's BTF definition,
     as clang does, and nothing into the program's code. Where the pin goes is the host's choice (`BpfLoadOptions.PinRootPath`), not the program's (DESIGN.md §9). On a field that
     is not a map it is a compile error rather than ignored.
@@ -1368,13 +1370,13 @@ struct_ops structures of kernel modules are not supported (module BTF is not rea
 
 **Context fields.** Reading a field newer than the target kernel is not a compile error (the verifier refuses it).
 
-**Helpers.** Those that need an extern or a kfunc that does not exist yet, and the socket maps' redirect and update helpers, have no stub. After a helper that changes the packet, a stale
+**Helpers.** Those that need an extern or a kfunc that does not exist yet have no stub. After a helper that changes the packet, a stale
 `Packet` cursor or packet pointer is a compile error (`NBPF1006`). Packet memory given to a helper (a `ref T` or `in T` argument, a map's key or value) has to be checked as a read does (`NBPF1004`). Helper availability is measured only on 5.15, 6.8 and 6.18 (the loader's 5.4 floor is not), and
 helpers that need a GPL license are not checked at compile time.
 
 **Maps.** Every map type has a declaration; a struct_ops map is written from a `[StructOps]` class. `Ipv6LpmKey` has no test.
 
-**Constants and enums.** The enums of program types that do not exist yet (`bpf_sock_ops` flags, socket options) are not generated. Everything a helper or a program type takes today is.
+**Constants and enums.** Everything a helper or a program type takes by name today is generated.
 
 **Kernel types and docs.** Not generated: floats, arrays of arrays, bit-fields of enum type, zero-length arrays, named members of an unnamed struct type. The pinned BTF is x86_64's, so arm64-only fields
 are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). The generated helper, map and program type docs link to docs.ebpf.io, and `eng/check-doc-links.sh` (the weekly `doc-links.yml` workflow) checks that the pages exist.

@@ -102,11 +102,20 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
 }
 text.AppendLine("    ];");
 text.AppendLine();
-// Which helpers move or change the packet: the headers say so in the helper's own comment, and the compiler forgets what it had proved about the packet at a call.
+// Which helpers move or change the packet, so that the compiler forgets what it had proved about the packet at a call. The headers say so in most of those helpers'
+// own comments. The kernel's own list is bpf_helper_changes_pkt_data() in net/core/filter.c: compare the two when the newest header moves on.
 var movers = ReadPacketMovers(File.ReadAllText(newest.Path), helpers.Values.Select(h => h.Name).ToHashSet());
 if (movers.Count < 15 || !movers.Contains("xdp_adjust_head") || !movers.Contains("skb_pull_data"))
     return Fail($"found {movers.Count} helpers that change the packet: the reading of the header is wrong");
-text.AppendLine("    /// <summary>The helpers whose header comment says they change the packet, so that every packet pointer taken before a call to one is invalid after it.</summary>");
+// What the kernel's list has and no comment says: these helpers' descriptions lack the warning, and a tail-called program could call any of the others.
+foreach (var unsaid in new[] { "msg_pop_data", "msg_push_data", "store_hdr_opt", "tail_call" })
+{
+    if (!helpers.Values.Any(h => h.Name == unsaid))
+        return Fail($"'{unsaid}' is listed as changing the packet and is no helper");
+    if (!movers.Add(unsaid))
+        return Fail($"the header now says that {unsaid} changes the packet: take it off the generator's list");
+}
+text.AppendLine("    /// <summary>The helpers that change the packet (the kernel's <c>bpf_helper_changes_pkt_data</c>), so that every packet pointer taken before a call to one is invalid after it.</summary>");
 text.AppendLine($"    internal static readonly IReadOnlySet<string> ChangesPacket = new HashSet<string> {{ {string.Join(", ", movers.Order(StringComparer.Ordinal).Select(m => Quote("bpf_" + m)))} }};");
 text.AppendLine("}");
 
@@ -193,6 +202,24 @@ if (verdicts.Members.Count < 6 || lircModes.Members.Count < 5)
     return Fail("NF_* or LIRC_MODE2_* macros not found");
 standalone.Add(("NfVerdict", "What a netfilter program returns (the <c>NF_*</c> verdicts of <c>linux/netfilter.h</c>); the kernel lets a BPF program drop or accept.", verdicts, false, "int"));
 standalone.Add(("LircMode2", "The kind of an infrared sample, its high byte (the <c>LIRC_MODE2_*</c> values of <c>linux/lirc.h</c>); <c>Mask</c> takes it from a sample and the rest is its length in microseconds.", lircModes, false, "uint"));
+// What helper parameters take that the headers tie to no helper in words, or define in a header of their own: the parameters are given these types below.
+var seg6Local = Path.Combine(uapi, $"seg6_local-{releases[^1].Tag}.h");
+if (!File.Exists(seg6Local))
+    return Fail($"no {Path.GetFileName(seg6Local)} in artifacts/kernel-uapi: run eng/fetch-uapi.sh");
+var rcProtocol = ReadNamedEnum(File.ReadAllText(lirc), "rc_proto");
+rcProtocol?.Members.RemoveAll(m => m.Name.EndsWith("_MAX", StringComparison.Ordinal));
+foreach (var (name, summary, found, flags, underlying) in new (string, string, FlagEnum?, bool, string)[]
+{
+    ("LwtEncapMode", "The header <c>Bpf.LwtPushEncap</c> pushes (<c>enum bpf_lwt_encap_mode</c>).", ReadNamedEnum(newestText, "bpf_lwt_encap_mode"), false, "uint"),
+    ("LoadHdrOptFlags", "The flags of <c>Bpf.LoadHdrOpt</c>.", ReadEnumWith(newestText, "BPF_LOAD_HDR_OPT_TCP_SYN"), true, "ulong"),
+    ("Seg6LocalAction", "The SRv6 behaviour <c>Bpf.LwtSeg6Action</c> applies (the <c>SEG6_LOCAL_ACTION_*</c> values of <c>linux/seg6_local.h</c>); the kernel's helper takes <c>EndX</c>, <c>EndT</c>, <c>EndDt6</c>, <c>EndB6</c> and <c>EndB6Encap</c>.", ReadEnumWith(File.ReadAllText(seg6Local), "SEG6_LOCAL_ACTION_END_BPF"), false, "uint"),
+    ("RcProtocol", "The protocol of a remote control's key, as <c>Bpf.RcKeydown</c> reports it (<c>enum rc_proto</c> of <c>linux/lirc.h</c>).", rcProtocol, false, "uint"),
+})
+{
+    if (found is null || found.Members.Count == 0)
+        return Fail($"the enum of {name} is not found in {releases[^1].Tag}");
+    standalone.Add((name, summary, found, flags, underlying));
+}
 
 // The numbers in a packet's headers: the EtherTypes of linux/if_ether.h and the IP protocols of linux/in.h and in6.h. Constants and not enums, so that one
 // compares with the field of a header (`eth.HProto == EtherType.Ip`, `ip.Protocol == IpProto.Tcp`) with no cast.
@@ -201,6 +228,11 @@ var numbers = new (string Name, string Prefix, string Type, string Summary)[]
 {
     ("EtherType", "ETH_P_", "ushort", "The protocol an Ethernet frame carries (the <c>ETH_P_*</c> values of <c>linux/if_ether.h</c>), in host order, as <c>Ethhdr.HProto</c> reads it."),
     ("IpProto", "IPPROTO_", "int", "IP protocol numbers (the <c>IPPROTO_*</c> values of <c>linux/in.h</c> and <c>linux/in6.h</c>), as <c>Iphdr.Protocol</c> and <c>Ipv6hdr.Nexthdr</c> hold them."),
+    ("SockOptLevel", "SOL_", "int", "The level of <c>Bpf.Setsockopt</c> and <c>Bpf.Getsockopt</c> that is no protocol (<c>SOL_SOCKET</c> of <c>asm-generic/socket.h</c>); a protocol's level is its number, <see cref=\"IpProto.Tcp\"/> and the others."),
+    ("SocketOption", "SO_", "int", "The options of <see cref=\"SockOptLevel.Socket\"/> (the <c>SO_*</c> values of <c>asm-generic/socket.h</c>). A helper takes only some of them: see its documentation."),
+    ("TcpSocketOption", "TCP_", "int", "The options of <see cref=\"IpProto.Tcp\"/> (the <c>TCP_*</c> options of <c>linux/tcp.h</c>, and the <c>TCP_BPF_*</c> ones of <c>linux/bpf.h</c> that only the helpers know)."),
+    ("IpSocketOption", "IP_", "int", "The options of <see cref=\"IpProto.Ip\"/> (the <c>IP_*</c> options of <c>linux/in.h</c>)."),
+    ("Ipv6SocketOption", "IPV6_", "int", "The options of <see cref=\"IpProto.Ipv6\"/> (the <c>IPV6_*</c> options of <c>linux/in6.h</c>)."),
 };
 var numberMembers = numbers.ToDictionary(n => n.Name, _ => new List<(string Name, ulong Value, string Comment)>());
 foreach (var (header, className) in numberHeaders)
@@ -223,6 +255,51 @@ foreach (var (header, className) in numberHeaders)
 if (numberMembers["EtherType"].Count < 50 || numberMembers["IpProto"].Count < 25)
     return Fail($"found {numberMembers["EtherType"].Count} EtherTypes and {numberMembers["IpProto"].Count} IP protocols: the reading of the headers is wrong");
 
+// The levels and options of the socket option helpers, constants too: one passes where the helper takes a number, and compares with SockoptContext.Level and Optname.
+// A header defines options' values under the same prefix, so what is read starts and ends where its block of options does, without the named groups of values.
+var socketNumbers = new (string Class, string Header, string Prefix, string? From, string? Until, string[] Values)[]
+{
+    ("SockOptLevel", "socket", "SOL_", null, null, []),
+    ("SocketOption", "socket", "SO_", null, null, []),
+    ("SocketOption", "bpf", "SK_BPF_CB_", null, null, ["SK_BPF_CB_TX_", "SK_BPF_CB_MASK"]),
+    ("TcpSocketOption", "tcp", "TCP_", "/* TCP socket options */", "#define TCP_REPAIR_ON", []),
+    ("TcpSocketOption", "bpf", "TCP_BPF_", null, null, []),
+    ("IpSocketOption", "in", "IP_", "#define IP_TOS", null, ["IP_PMTUDISC_", "IP_DEFAULT_"]),
+    ("Ipv6SocketOption", "in6", "IPV6_", "#define IPV6_ADDRFORM", null, ["IPV6_PMTUDISC_", "IPV6_PREFER_SRC_"]),
+};
+foreach (var (className, header, prefix, from, until, values) in socketNumbers)
+{
+    string At(string tag) => Path.Combine(uapi, $"{header}-{tag}.h");
+    if (!File.Exists(At(releases[^1].Tag)))
+        return Fail($"no {Path.GetFileName(At(releases[^1].Tag))} in artifacts/kernel-uapi: run eng/fetch-uapi.sh");
+    var body = File.ReadAllText(At(releases[^1].Tag));
+    if (from is not null)
+    {
+        var start = body.IndexOf(from, StringComparison.Ordinal);
+        if (start < 0)
+            return Fail($"{header}.h has no '{from}' to read the options of {className} from");
+        body = body[start..];
+    }
+    if (until is not null)
+    {
+        var end = body.IndexOf(until, StringComparison.Ordinal);
+        if (end < 0)
+            return Fail($"{header}.h has no '{until}' to end the options of {className} at");
+        body = body[..end];
+    }
+
+    foreach (var found in ReadNumbers(body, prefix, maxIsAName: true))
+        if (!values.Any(v => found.Name.StartsWith(v, StringComparison.Ordinal)) && !numberMembers[className].Any(m => m.Name == found.Name))
+            numberMembers[className].Add(found);
+    foreach (var release in releases)
+        if (File.Exists(At(release.Tag)))
+            foreach (Match d in Regex.Matches(File.ReadAllText(At(release.Tag)), $@"^(?:#define\s+|[ \t]*)(?<n>{prefix}[A-Z0-9_]+)\b", RegexOptions.Multiline))
+                flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
+}
+foreach (var (className, member) in new[] { ("SockOptLevel", "SOL_SOCKET"), ("SocketOption", "SO_PRIORITY"), ("TcpSocketOption", "TCP_NODELAY"), ("TcpSocketOption", "TCP_BPF_IW"), ("IpSocketOption", "IP_TOS"), ("Ipv6SocketOption", "IPV6_TCLASS") })
+    if (!numberMembers[className].Any(m => m.Name == member))
+        return Fail($"{className} has no {member}: the reading of the headers is wrong");
+
 var flagNames = ReadHelperEnums(newestText, helpers.Values.Select(h => h.Name).ToHashSet()).SelectMany(e => e.Members.Select(m => m.Name))
     .Concat(standalone.SelectMany(s => s.Enum.Members.Select(m => m.Name))).ToHashSet();
 foreach (var release in releases)
@@ -239,6 +316,15 @@ foreach (var release in releases)
         var at = Path.Combine(uapi, $"{header}-{release.Tag}.h");
         if (File.Exists(at))
             foreach (Match d in Regex.Matches(File.ReadAllText(at), $@"^#define\s+(?<n>{prefix}[A-Z0-9_]+)\b", RegexOptions.Multiline))
+                if (flagNames.Contains(d.Groups["n"].Value))
+                    flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
+    }
+foreach (var release in releases)
+    foreach (var (header, prefix) in new[] { ("lirc", "RC_PROTO_"), ("seg6_local", "SEG6_LOCAL_ACTION_") })
+    {
+        var at = Path.Combine(uapi, $"{header}-{release.Tag}.h");
+        if (File.Exists(at))
+            foreach (Match d in Regex.Matches(File.ReadAllText(at), $@"^[ \t]*(?<n>{prefix}[A-Z0-9_]+)\b", RegexOptions.Multiline))
                 if (flagNames.Contains(d.Groups["n"].Value))
                     flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
     }
@@ -298,7 +384,7 @@ foreach (var (key, e) in flagByParameter.OrderBy(k => k.Value.Order).ThenBy(k =>
 
 // Bpf.* stubs. A helper of integers (and the program's context) is one C# method with the same arguments. One that takes memory, a map or a kernel object has a method
 // whose [HelperStub] says which C# argument, or the size of which, fills each register: a buffer and its size are one `ref T` or `in T`. Every helper is generated here, or
-// listed as written by hand, covered by a member of the surface, or waiting for an issue; the generator fails on a helper that is none of these.
+// listed as written by hand or covered by a member of the surface; the generator fails on a helper that is none of these.
 var scalars = new Dictionary<string, string>
 {
     ["u8"] = "byte", ["u16"] = "ushort", ["u32"] = "uint", ["u64"] = "ulong",
@@ -327,53 +413,52 @@ var byHand = new Dictionary<string, string>
     ["sk_storage_get"] = "SkStorage", ["sk_storage_delete"] = "SkStorage.Delete", ["inode_storage_get"] = "InodeStorage", ["inode_storage_delete"] = "InodeStorage.Delete",
     ["task_storage_get"] = "TaskStorage", ["task_storage_delete"] = "TaskStorage.Delete", ["cgrp_storage_get"] = "CgrpStorage", ["cgrp_storage_delete"] = "CgrpStorage.Delete",
     ["get_local_storage"] = "CgroupStorage.Get and PerCpuCgroupStorage.Get", ["user_ringbuf_drain"] = "UserRingBuffer.Drain",
-    ["sk_redirect_map"] = "SockMap.Redirect", ["sk_redirect_hash"] = "SockHash.Redirect",
+    ["sk_redirect_map"] = "SockMap.Redirect", ["sk_redirect_hash"] = "SockHash.Redirect", ["msg_redirect_map"] = "SockMap.Redirect", ["msg_redirect_hash"] = "SockHash.Redirect",
+    ["sock_map_update"] = "SockMap.Update", ["sock_hash_update"] = "SockHash.Update", ["sk_select_reuseport"] = "ReusePortSockArray.Select",
 };
 
-// The issue each of these waits for: #43 program types.
-var waiting = new Dictionary<int, string[]>
-{
-    [43] =
-    [
-        "msg_apply_bytes", "msg_cork_bytes", "msg_pull_data", "msg_push_data", "msg_pop_data", "load_hdr_opt", "store_hdr_opt", "reserve_hdr_opt", "sock_ops_cb_flags_set", "bind",
-        "setsockopt", "getsockopt", "sysctl_get_name", "sysctl_get_current_value", "sysctl_get_new_value", "sysctl_set_new_value",
-        "rc_repeat", "rc_keydown", "rc_pointer_rel", "lwt_push_encap", "lwt_seg6_store_bytes", "lwt_seg6_action",
-        // These put sockets in socket maps and pick them from them, with the contexts of sock_ops, sk_msg and sk_reuseport programs.
-        "sock_map_update", "sock_hash_update", "msg_redirect_map", "msg_redirect_hash", "sk_select_reuseport",
-    ],
-};
 
 // Where the prototype does not say enough, the role of each parameter ("" is what the prototype says): ctx any context; skb; in/buf a buffer read/written whose size is the
 // next parameter (size); ref a structure of a fixed size; addr an address in user or kernel memory; sock a pointer to a socket of the kernel; perf a perf event program's
-// context; seq where an iterator writes.
+// context; seq where an iterator writes. Entries are added, not indexed, so that a helper listed twice stops the generator.
 var roles = new Dictionary<string, string[]>
 {
-    ["skb_load_bytes_relative"] = ["skb", "", "buf", "size", ""],
-    ["skb_set_tunnel_key"] = ["", "in", "size", ""],
-    ["skb_set_tunnel_opt"] = ["", "in", "size"],
-    ["xdp_store_bytes"] = ["", "", "in", "size"],
-    ["probe_write_user"] = ["addr", "in", "size"],
-    ["redirect_neigh"] = ["", "in", "size", ""],
-    ["tcp_raw_gen_syncookie_ipv4"] = ["ref", "buf", "size"],
-    ["tcp_raw_gen_syncookie_ipv6"] = ["ref", "buf", "size"],
-    ["dynptr_from_mem"] = ["buf", "size", "", "dynptr"],
-    ["ringbuf_reserve_dynptr"] = ["ringbuf", "", "", "dynptr"],
-    ["ringbuf_submit_dynptr"] = ["dynptr", ""],
-    ["ringbuf_discard_dynptr"] = ["dynptr", ""],
-    ["dynptr_read"] = ["buf", "size", "dynptr", "", ""],
-    ["dynptr_write"] = ["dynptr", "", "in", "size", ""],
-    ["dynptr_data"] = ["dynptr", "", "result-size"],
-    ["spin_lock"] = ["lock"], ["spin_unlock"] = ["lock"], ["timer_start"] = ["timer", "", ""], ["timer_cancel"] = ["timer"],
-    ["sk_lookup_tcp"] = ["", "in", "size", "", ""], ["sk_lookup_udp"] = ["", "in", "size", "", ""], ["skc_lookup_tcp"] = ["", "in", "size", "", ""],
-    ["sk_release"] = ["socket"], ["sk_fullsock"] = ["socket"], ["tcp_sock"] = ["socket"], ["get_listener_sock"] = ["socket"], ["sk_assign"] = ["", "socket", ""],
-    ["tcp_check_syncookie"] = ["socket", "in", "size", "in", "size"], ["tcp_gen_syncookie"] = ["socket", "in", "size", "in", "size"],
-    ["perf_prog_read_value"] = ["perf", "buf", "size"],
-    ["read_branch_records"] = ["perf", "buf", "size", ""],
-    ["seq_write"] = ["seq", "in", "size"],
-    ["bprm_opts_set"] = ["kptr", ""],
-    ["ima_inode_hash"] = ["kptr", "buf", "size"],
-    ["ima_file_hash"] = ["kptr", "buf", "size"],
-    ["tcp_send_ack"] = ["sock", ""],
+    { "skb_load_bytes_relative", ["skb", "", "buf", "size", ""] },
+    { "skb_set_tunnel_key", ["", "in", "size", ""] },
+    { "skb_set_tunnel_opt", ["", "in", "size"] },
+    { "bind", ["", "in", "size"] },
+    { "setsockopt", ["ctx", "", "", "in", "size"] },
+    { "getsockopt", ["ctx", "", "", "buf", "size"] },
+    { "lwt_push_encap", ["", "", "in", "size"] },
+    { "lwt_seg6_action", ["", "", "in", "size"] },
+    { "tcp_send_ack", ["sock", ""] },
+    { "xdp_store_bytes", ["", "", "in", "size"] },
+    { "probe_write_user", ["addr", "in", "size"] },
+    { "redirect_neigh", ["", "in", "size", ""] },
+    { "tcp_raw_gen_syncookie_ipv4", ["ref", "buf", "size"] },
+    { "tcp_raw_gen_syncookie_ipv6", ["ref", "buf", "size"] },
+    { "dynptr_from_mem", ["buf", "size", "", "dynptr"] },
+    { "ringbuf_reserve_dynptr", ["ringbuf", "", "", "dynptr"] },
+    { "ringbuf_submit_dynptr", ["dynptr", ""] },
+    { "ringbuf_discard_dynptr", ["dynptr", ""] },
+    { "dynptr_read", ["buf", "size", "dynptr", "", ""] },
+    { "dynptr_write", ["dynptr", "", "in", "size", ""] },
+    { "dynptr_data", ["dynptr", "", "result-size"] },
+    { "spin_lock", ["lock"] }, { "spin_unlock", ["lock"] }, { "timer_start", ["timer", "", ""] }, { "timer_cancel", ["timer"] },
+    { "sk_lookup_tcp", ["", "in", "size", "", ""] }, { "sk_lookup_udp", ["", "in", "size", "", ""] }, { "skc_lookup_tcp", ["", "in", "size", "", ""] },
+    { "sk_release", ["socket"] }, { "sk_fullsock", ["socket"] }, { "tcp_sock", ["socket"] }, { "get_listener_sock", ["socket"] }, { "sk_assign", ["", "socket", ""] },
+    { "tcp_check_syncookie", ["socket", "in", "size", "in", "size"] }, { "tcp_gen_syncookie", ["socket", "in", "size", "in", "size"] },
+    { "perf_prog_read_value", ["perf", "buf", "size"] },
+    { "read_branch_records", ["perf", "buf", "size", ""] },
+    { "seq_write", ["seq", "in", "size"] },
+    { "bprm_opts_set", ["kptr", ""] },
+    { "ima_inode_hash", ["kptr", "buf", "size"] },
+    { "ima_file_hash", ["kptr", "buf", "size"] },
+};
+// The structures the kernel's prototypes name a program's context by, and the context's C# type.
+var contextParameters = new Dictionary<string, string>
+{
+    ["sk_msg_buff"] = "SkMsgContext", ["bpf_sock_ops"] = "SockOpsContext", ["bpf_sock_addr"] = "SockAddrContext", ["bpf_sysctl"] = "SysctlContext",
 };
 var returns = new Dictionary<string, string> { ["task_pt_regs"] = "struct pt_regs *" };
 
@@ -398,9 +483,26 @@ stubs.AppendLine("{");
 typed.AppendLine("public static partial class Vmlinux");
 typed.AppendLine("{");
 
+// The values of these have no comment in a header that ties them to the helper.
+foreach (var (helper, parameter, type) in new[]
+{
+    ("sock_ops_cb_flags_set", "argval", "SockOpsCbFlags"), ("lwt_push_encap", "type", "LwtEncapMode"), ("load_hdr_opt", "flags", "LoadHdrOptFlags"),
+    ("lwt_seg6_action", "action", "Seg6LocalAction"), ("rc_keydown", "protocol", "RcProtocol"),
+})
+{
+    var declared = prototypes.TryGetValue(helper, out var proto) ? proto.Parameters.FirstOrDefault(p => ParameterName(p) == parameter) : null;
+    var underlying = standalone.FirstOrDefault(s => s.Name == type).Underlying;
+    if (declared is null || underlying is null || scalars.GetValueOrDefault(declared[..declared.LastIndexOf(' ')]) != underlying)
+        return Fail($"{type} is not the type of the {parameter} of bpf_{helper}");
+    flagTypeOf[(helper, parameter)] = type;
+}
+// What the prototype cannot say about how a helper is called, after its summary.
+const string SocketOptions = " <paramref name=\"bpfSocket\"/> is the program's context in <c>sockops</c> and socket address programs, and the context's socket (<c>ctx.Sk</c>) in a <c>cgroup/setsockopt</c> one. The level is <see cref=\"SockOptLevel.Socket\"/> or a protocol (<see cref=\"IpProto.Tcp\"/>), and the option a member of <see cref=\"SocketOption\"/>, <see cref=\"TcpSocketOption\"/>, <see cref=\"IpSocketOption\"/> or <see cref=\"Ipv6SocketOption\"/>.";
+var notes = new Dictionary<string, string> { { "setsockopt", SocketOptions }, { "getsockopt", SocketOptions } };
+
 var stubCount = 0;
-var accounted = new HashSet<string>(byHand.Keys.Concat(waiting.Values.SelectMany(w => w)));
-foreach (var unknown in accounted.Concat(roles.Keys).Concat(returns.Keys).Where(n => !helpers.Values.Any(h => h.Name == n)))
+var accounted = new HashSet<string>(byHand.Keys);
+foreach (var unknown in accounted.Concat(roles.Keys).Concat(returns.Keys).Concat(notes.Keys).Where(n => !helpers.Values.Any(h => h.Name == n)))
     return Fail($"'{unknown}' is listed in the generator and is no helper");
 
 foreach (var (id, info) in helpers.Where(h => h.Key != 0))
@@ -431,6 +533,7 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
         {
             role = !pointer ? (i > 0 && registers[^1] == "buffer" ? "size" : "scalar")
                 : type == "void" && cName == "ctx" ? "ctx"
+                : structure is not null && contextParameters.ContainsKey(structure) ? "context"
                 : structure is "__sk_buff" or "sk_buff" ? "skb"
                 : structure is "xdp_md" or "xdp_buff" ? "xdp"
                 : structure == "pt_regs" ? "kprobe"
@@ -464,6 +567,10 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
             case "ctx":
                 generics.Add(("TContext", "allows ref struct"));
                 declarations.Add($"TContext {name}");
+                registers.Add(index.ToString());
+                break;
+            case "context":
+                declarations.Add($"{contextParameters[structure!]} {name}");
                 registers.Add(index.ToString());
                 break;
             case "skb" or "xdp" or "kprobe":
@@ -548,7 +655,7 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
     var method = string.Concat(info.Name.Split('_').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
     var into = onTypes ? typed : stubs;
     var memory = buffers.Count == 0 ? "" : $" The size of {string.Join(" and ", buffers.Select(b => $"<paramref name=\"{b}\"/>"))} is its type's.";
-    into.AppendLine($"    /// <summary><c>bpf_{info.Name}</c> (helper {id}), added in Linux {info.Since.Major}.{info.Since.Minor}.{memory} See <see href=\"https://docs.ebpf.io/linux/helper-function/bpf_{info.Name}/\">bpf_{info.Name} on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>");
+    into.AppendLine($"    /// <summary><c>bpf_{info.Name}</c> (helper {id}), added in Linux {info.Since.Major}.{info.Since.Minor}.{memory}{notes.GetValueOrDefault(info.Name)} See <see href=\"https://docs.ebpf.io/linux/helper-function/bpf_{info.Name}/\">bpf_{info.Name} on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>");
     if (!registers.SequenceEqual(Enumerable.Range(0, declarations.Count).Select(n => n.ToString())) || onTypes || generics.Count > 0 || declarations.Any(d => d.StartsWith("ref ") || d.StartsWith("Bpf")))
         into.AppendLine($"    [HelperStub(\"{info.Name}\", \"{string.Join(",", registers)}\")]");
     var names = generics.Count == 0 ? "" : $"<{string.Join(", ", generics.Select(g => g.Name))}>";
@@ -809,7 +916,7 @@ layouts.AppendLine("    };");
 layouts.AppendLine("}");
 
 // Spellings the rules cannot find: words the kernel runs together, and a type named for the helper where the API names it for what it does.
-var spelledMembers = new Dictionary<string, string> { ["BPF_NOEXIST"] = "NoExist", ["BPF_F_LOCK"] = "Lock", ["ETH_P_8021Q"] = "Vlan8021Q", ["ETH_P_8021AD"] = "Vlan8021Ad" };
+var spelledMembers = new Dictionary<string, string> { ["BPF_NOEXIST"] = "NoExist", ["BPF_LOAD_HDR_OPT_TCP_SYN"] = "TcpSyn", ["BPF_F_LOCK"] = "Lock", ["ETH_P_8021Q"] = "Vlan8021Q", ["ETH_P_8021AD"] = "Vlan8021Ad" };
 // What the headers do not say about a value, in words, for the members whose meaning is a convention rather than something in the enum.
 var memberDocs = new Dictionary<string, string>
 {
@@ -1232,15 +1339,15 @@ static FlagEnum ReadMacroEnum(string header, string prefix)
 
 /// <summary>
 /// The names that start with <paramref name="prefix"/> and have a plain number: `#define NAME 0x0800` and the enum members `NAME = 6,`, each with the
-/// comment that follows it. `..._MAX` is a count, not a protocol.
+/// comment that follows it. `..._MAX` is a count, not a protocol, unless <paramref name="maxIsAName"/>: a socket option such as TCP_BPF_DELACK_MAX.
 /// </summary>
-static List<(string Name, ulong Value, string Comment)> ReadNumbers(string header, string prefix)
+static List<(string Name, ulong Value, string Comment)> ReadNumbers(string header, string prefix, bool maxIsAName = false)
 {
     var found = new List<(string Name, ulong Value, string Comment)>();
     foreach (Match m in Regex.Matches(header, $@"^(?:#define[ \t]+(?<n>{prefix}[A-Z0-9_]+)[ \t]+|[ \t]*(?<n>{prefix}[A-Z0-9_]+)[ \t]*=[ \t]*)(?<v>0x[0-9a-fA-F]+|\d+)[ \t]*,?[ \t]*(?:/\*(?<c>(?:(?!\*/)[\s\S])*)\*/)?", RegexOptions.Multiline))
     {
         var name = m.Groups["n"].Value;
-        if (name.EndsWith("_MAX", StringComparison.Ordinal))
+        if (!maxIsAName && name.EndsWith("_MAX", StringComparison.Ordinal))
             continue;
         var digits = m.Groups["v"].Value;
         var value = digits.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? Convert.ToUInt64(digits[2..], 16) : ulong.Parse(digits);
