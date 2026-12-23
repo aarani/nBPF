@@ -272,7 +272,7 @@ public class KernelTracingProgramTests
         var add = new SyscallProgram(obj.Programs["Add"]);
 
         var context = new SyscallSum { Left = 40, Right = 2, Cleared = 99 };
-        Assert.Equal(7u, add.Run(ref context));
+        Assert.Equal(7, add.Run(ref context));
         Assert.Equal((42ul, 1u, 0u), (context.Sum, context.Marked, context.Cleared));
         Assert.True(context.MapFd > 0, $"the program's map: {context.MapFd}");
         try
@@ -284,7 +284,8 @@ public class KernelTracingProgramTests
             close(context.MapFd);
         }
 
-        Assert.Equal(3u, new SyscallProgram(obj.Programs["Nothing"]).Run());
+        Assert.Equal(3, new SyscallProgram(obj.Programs["Nothing"]).Run());
+        Assert.Equal(-2, new SyscallProgram(obj.Programs["Refuses"]).Run()); // signed, as the program returned it
         Assert.Equal(EINVAL, Assert.Throws<BpfException>(() => add.Run()).Errno); // no context for a program that uses one
     }
 

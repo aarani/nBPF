@@ -1152,7 +1152,7 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   or BTF says, so `eng/gen-lsm-hooks.cs` reads it from the source of the pinned release), lsm_cgroup 0 or 1, and
   what the modules before an LSM program decided may be passed on.
 - **LSM sleepable and lsm_cgroup** are separate attributes and sections; which cgroup an lsm_cgroup program sees is the kernel's choice per hook.
-- **Syscall programs** take `ref` the host's struct: the context is that struct, and the host passes it with `RunSyscall`. `Bpf.SysBpf` gives the program
+- **Syscall programs** take `ref` the host's struct: the context is that struct, and the host passes it with `RunSyscall`, which gives back the `int` the program returns. `Bpf.SysBpf` gives the program
   BPF system calls, its attribute a struct the program declares.
 - **perf_event** programs read `struct bpf_perf_event_data`, whose registers differ by architecture: a CO-RE "field exists" relocation chooses, as for kprobes.
 - **struct_ops** is a static class nested in the object, `[StructOps("<structure>")]`: methods marked `[StructOpsMember]` are the members of the same name

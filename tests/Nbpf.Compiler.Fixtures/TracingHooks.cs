@@ -260,6 +260,10 @@ public static partial class Syscalls
 
     [Syscall]
     public static int Nothing() => 3;
+
+    /// <summary>A negative errno, as a syscall program says what went wrong.</summary>
+    [Syscall]
+    public static int Refuses() => -2;
 }
 
 /// <summary>

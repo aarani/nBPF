@@ -44,19 +44,20 @@ public sealed partial class BpfProgram
         => PerfEventProgramAttachment.Attach(this, perfEventFd, mechanism);
 
     /// <summary>
-    /// Runs this syscall program (BPF_PROG_TEST_RUN) with <paramref name="context"/> as its context and returns its return value. What the program
-    /// writes to the context is in <paramref name="context"/> afterwards. The program runs in this thread and may sleep.
+    /// Runs this syscall program (BPF_PROG_TEST_RUN) with <paramref name="context"/> as its context and returns its return value, an <c>int</c>
+    /// as the program returns it (by convention 0 or a negative errno). What the program writes to the context is in <paramref name="context"/>
+    /// afterwards. The program runs in this thread and may sleep.
     /// </summary>
-    public unsafe uint RunSyscall<TContext>(ref TContext context) where TContext : unmanaged
+    public unsafe int RunSyscall<TContext>(ref TContext context) where TContext : unmanaged
     {
         fixed (TContext* at = &context)
             return RunSyscall(at, (uint)sizeof(TContext));
     }
 
     /// <summary>Runs this syscall program without a context.</summary>
-    public unsafe uint RunSyscall() => RunSyscall(null, 0);
+    public unsafe int RunSyscall() => RunSyscall(null, 0);
 
-    private unsafe uint RunSyscall(void* context, uint size)
+    private unsafe int RunSyscall(void* context, uint size)
     {
         if (Type != BpfProgType.Syscall)
             throw new InvalidOperationException($"RunSyscall is for syscall programs; this one is {Type}.");
@@ -67,6 +68,6 @@ public sealed partial class BpfProgram
                 error);
         if (error != 0)
             throw BpfSyscall.TranslateError(error, "BPF_PROG_TEST_RUN");
-        return result;
+        return unchecked((int)result); // the kernel's attr.retval is the 32 bits the program returned
     }
 }

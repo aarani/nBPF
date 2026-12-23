@@ -66,10 +66,10 @@ public sealed class SyscallProgram
     public SyscallProgram(BpfProgram program) => Program = TypedProgram.Expect(program, "a syscall", BpfProgType.Syscall);
 
     /// <summary>Runs the program with <paramref name="context"/>, which holds what the program wrote to it afterwards; returns what it returned.</summary>
-    public uint Run<TContext>(ref TContext context) where TContext : unmanaged => Program.RunSyscall(ref context);
+    public int Run<TContext>(ref TContext context) where TContext : unmanaged => Program.RunSyscall(ref context);
 
     /// <summary>Runs the program without a context.</summary>
-    public uint Run() => Program.RunSyscall();
+    public int Run() => Program.RunSyscall();
 
     public static implicit operator BpfProgram(SyscallProgram program) => program.Program;
 }

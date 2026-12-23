@@ -854,7 +854,7 @@ told the release it needs (`BpfFeatureUnsupportedException`).
 | LSM | `lsm/`, `lsm.s/` | 5.7 | `AttachTracing()` |
 | lsm_cgroup | `lsm_cgroup/` | 6.0 | `AttachCgroup(path)` |
 | Iterator | `iter/`, `iter.s/` | 5.8 | `AttachIterator(options)` |
-| Syscall | `syscall` | 5.14 | `RunSyscall(ref context)` |
+| Syscall | `syscall` | 5.14 | `RunSyscall(ref context)`, which returns the program's `int` |
 | perf_event | `perf_event` | 4.9 | `AttachPerfEvent(options)` |
 | struct_ops | `struct_ops/`, `struct_ops.s/`; `.struct_ops`, `.struct_ops.link` | 5.6 | `BpfObject.StructOps[name].Attach()` |
 
