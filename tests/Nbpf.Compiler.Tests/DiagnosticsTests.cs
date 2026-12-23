@@ -179,7 +179,7 @@ public partial class DiagnosticsTests
         // UnknownHelper_is_reported_for_a_helper_that_is_not_in_the_table builds the IR by hand.
         var declarationRules = new[]
         {
-            DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal,
+            DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal, DiagnosticCodes.StaticProperty,
             DiagnosticCodes.BackendLimit, DiagnosticCodes.UnknownHelper,
             // An assembly built without optimizations has no line to mark: BuildIntegrationTests builds a real Debug one.
             DiagnosticCodes.UnoptimizedAssembly,
@@ -248,11 +248,12 @@ public partial class DiagnosticsTests
         new IlToIr(model, diagnostics).BuildModule();
 
         Assert.Equal(
-            [DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal],
+            [DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal, DiagnosticCodes.StaticProperty],
             diagnostics.Select(d => d.Code).Order());
         // The static constructor is code, so it has a line; a missing size and a bad type are declarations, so they have none.
         Assert.Equal(1, diagnostics.Count(d => d.Location is not null));
         Assert.Contains("needs [MaxEntries(n)]", diagnostics.Single(d => d.Code == DiagnosticCodes.MapNeedsMaxEntries).Message);
+        Assert.Contains("BadDeclarations.Count' is a property", diagnostics.Single(d => d.Code == DiagnosticCodes.StaticProperty).Message);
     }
 
     [Fact]

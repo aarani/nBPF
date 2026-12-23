@@ -514,6 +514,7 @@ the real shape of the verifier problems is known.
   | NBPF3007 | declarations | two `[BpfObject]` classes with one name (ignoring case), which would be written to one object file |
   | NBPF3008 | declarations | a `[BpfObject]` class that is not static (an instance program would take `this` first, and read its context from R2) |
   | NBPF3009 | declarations | two programs of one name (overloads), a method with two program attributes, or a program, map or global named as a kernel function the object calls: each is found by its name |
+  | NBPF3010 | declarations | a static auto-property in a `[BpfObject]` class (a map or global is a field, not the compiler-named one behind a property) |
 
 - **What may be called.** Intrinsics (`KernelSurface.Intrinsics`, plus `Bpf.*`); members of
   `Nbpf.Kernel` that have a body (inlined); static methods of the user's own code, which are

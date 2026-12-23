@@ -118,6 +118,9 @@ public static class DiagnosticCodes
     /// </summary>
     public const string AmbiguousName = "NBPF3009";
 
+    /// <summary>A static auto-property in a <c>[BpfObject]</c> class: a map or global is a field.</summary>
+    public const string StaticProperty = "NBPF3010";
+
     /// <summary>Signed division or remainder, which needs ISA v4 (kernel 6.6): v3 has only unsigned.</summary>
     public const string SignedDivision = "NBPF4001";
 

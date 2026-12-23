@@ -306,6 +306,14 @@ public static class ObjectModelReader
         // A const is a static field in IL with no storage, and the C# compiler has already put its value wherever it is used.
         foreach (var field in type.Fields.Where(f => f.IsStatic && !f.IsLiteral).Concat(RuntimeMaps(type)))
         {
+            // A static auto-property's storage is a field the C# compiler names '<Count>k__BackingField': no name for a map or a global, or for BTF.
+            if (field.Name.StartsWith('<'))
+            {
+                diagnostics.Error(DiagnosticCodes.StaticProperty,
+                    $"'{type.FullName}.{field.Name[1..field.Name.IndexOf('>')]}' is a property; a map or a global is a static field: declare it without '{{ get; set; }}'.", null);
+                continue;
+            }
+
             if (field.CustomAttributes.Any(a => a.TypeName == "Nbpf.Kernel.KsymAttribute"))
             {
                 if (field.FieldType is GenericInstSig { Generic.FullName: "Nbpf.Kernel.PercpuPtr`1" } perCpu)
