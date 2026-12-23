@@ -1,12 +1,11 @@
-using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.Ir;
 
 namespace Nbpf.Compiler.Analysis;
 
 /// <summary>
 /// Adds up the stack a program needs along its deepest call chain and reports the programs
-/// over BPF's 512 bytes (NBPF2009), with where the bytes go. Slots and the scratch the map
-/// calls need for their key and value are counted here; register spills are the backend's
+/// over BPF's 512 bytes (NBPF2009), with where the bytes go. Slots and the scratch a map
+/// call stores a key in are counted here; register spills are the backend's
 /// (M4), so this is a lower bound that errs toward accepting.
 /// </summary>
 public static class StackAccounting
@@ -45,23 +44,17 @@ public static class StackAccounting
     public static void Frame(IrFunction function)
     {
         var slots = function.Slots.Sum(s => RoundUp(s.Size));
-        var scratch = 0;
-        foreach (var inst in function.Instructions)
-        {
-            var map = inst.Aux as MapInfo;
-            scratch = Math.Max(scratch, inst.Op switch
-            {
-                Op.MapLookup or Op.MapDelete => RoundUp(Size(map?.Key)),
-                Op.MapUpdate => RoundUp(Size(map?.Key)) + RoundUp(Size(map?.Value)),
-                _ => 0,
-            });
-        }
+        var scratch = function.Instructions.Any(SpillsMapKey) ? 8 : 0; // such a key is at most 8 bytes, and the calls share the room
 
         function.TemporaryBytes = scratch;
         function.FrameBytes = slots + scratch;
     }
 
-    private static int Size(IL.TypeSig? type) => type is null ? 8 : TypeLayouts.Of(type, out _)?.Size ?? 8;
+    /// <summary>
+    /// True for a map call whose key is a number in a register, which the backend stores in the scratch area to have an address for the helper. A key that is
+    /// already in memory, and every value (the surface takes them by <c>in</c>), is passed by its address and needs none.
+    /// </summary>
+    internal static bool SpillsMapKey(IrInst inst) => inst.Op is Op.MapLookup or Op.MapUpdate or Op.MapDelete && inst.Operands[1].Shape != IrShape.Ptr;
 
     private static int RoundUp(int bytes) => (bytes + 7) / 8 * 8;
 

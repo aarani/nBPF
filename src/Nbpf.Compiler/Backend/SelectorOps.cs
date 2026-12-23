@@ -1,3 +1,4 @@
+using Nbpf.Compiler.Analysis;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.Ir;
@@ -686,7 +687,7 @@ internal sealed partial class Selector
         var keyAt = _m.ScratchOffset;
         // A key that is a struct arrives as the address of it (a trie's prefix and data are more than a register holds): the helper is given that address. A scalar key is
         // stored in the scratch area first, as the helper needs memory.
-        var keyIsAddress = key.Shape == IrShape.Ptr;
+        var keyIsAddress = !StackAccounting.SpillsMapKey(inst);
         if (!keyIsAddress)
         {
             var keySize = KeySize(map);
