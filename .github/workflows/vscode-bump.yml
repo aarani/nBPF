@@ -1,0 +1,53 @@
+name: VS Code bump
+
+# Monthly: moves the playground to VS Code's latest release, after building it and driving it with the headless browser, and opens a pull request. It tests
+# before it opens one because GitHub runs no workflows on a pull request a workflow opened. Needs "Allow GitHub Actions to create and approve pull requests"
+# in the repository's Actions settings.
+on:
+  schedule:
+    - cron: '41 5 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Look for a newer release
+        id: version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: dotnet run eng/bump-vscode.cs >> "$GITHUB_OUTPUT"
+      - name: Build the playground with it
+        if: steps.version.outputs.changed == 'true'
+        uses: ./.github/actions/playground
+      - name: Drive it with a headless browser
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          dotnet run eng/playground-browser-test.cs -- install
+          dotnet run eng/serve-static.cs -- "$PWD/artifacts/playground/site" 3000 > server.log 2>&1 &
+          for i in $(seq 120); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 2; done
+          dotnet run eng/playground-browser-test.cs -- 'http://localhost:3000/?sample={0}' artifacts/playground/screenshots
+      - name: Open a pull request
+        if: steps.version.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          branch="bump/vscode-$VERSION"
+          if git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then echo "$branch exists already"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -m "Playground: VS Code $VERSION" playground/vscode-version.txt
+          git push origin "$branch"
+          gh pr create --title "Playground: VS Code $VERSION" \
+            --body "Moves the playground to VS Code $VERSION. The workflow that opened this built it and passed the browser test with it: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
