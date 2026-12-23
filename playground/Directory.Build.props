@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    The browser playground (nbpf.io's "Open in VS Code"): not packaged and not part of nBPF.sln, since it needs the generated kernel types built first.
+    eng/build-playground.sh builds it; .github/workflows/playground.yml tests it.
+  -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <!-- Roslyn composes its services by reflection: nothing here is AOT-compatible in the analyzers' sense. The WebAssembly app keeps what it needs from trimming by name. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>
