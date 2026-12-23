@@ -22,7 +22,19 @@ public class ProgramTypeTests
         return ([.. diagnostics], bytes);
     }
 
+    [Fact]
+    public void The_format_of_a_sched_ext_message_is_in_writable_data()
+    {
+        // The kernel declares it a plain char *, which the verifier will not point at read-only data.
+        var (diagnostics, bytes) = Compile("SchedulerKfuncs", IlCorpus.FixturesPath);
+
+        Assert.Empty(diagnostics);
+        var data = Nbpf.Elf.ElfReader.Read(bytes!).FindSection(".data")!;
+        Assert.Contains("nbpf: no queue", Encoding.UTF8.GetString(data.Data));
+    }
+
     [Theory]
+
     [InlineData("CgroupPrograms", "cgroup_skb/egress,cgroup/sock_create,cgroup/connect4,cgroup/dev,cgroup/sysctl,cgroup/setsockopt")]
     [InlineData("SocketPrograms", "sockops,sk_msg,sk_skb/stream_parser,sk_skb/stream_verdict,sk_reuseport,sk_lookup")]
     [InlineData("MigratePrograms", "sk_reuseport/migrate")]

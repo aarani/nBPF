@@ -35,7 +35,7 @@ internal static class HelperStubs
     {
         if (register is "z" or "sR")
             return (register[^1], 0);
-        var kind = register.Length > 0 && "#sbilNtnv".Contains(register[0]) ? register[0] : '\0';
+        var kind = register.Length > 0 && "#sbilNtwnv".Contains(register[0]) ? register[0] : '\0';
         var style = kind == '#' ? NumberStyles.AllowLeadingSign : NumberStyles.None;
         return long.TryParse(register.AsSpan(kind == '\0' ? 0 : 1), style, CultureInfo.InvariantCulture, out var number) ? (kind, number) : null;
     }
@@ -62,6 +62,7 @@ internal sealed partial class FunctionBuilder
                 // The node of the object that argument is: the list or tree takes it by its link.
                 ('N', var n) => Offset(values[(int)n], NodeOffset(method, method.GenericArguments[0], stub.Node!), BinOp.Add),
                 ('t', var n) => Text(method, values[(int)n]),
+                ('w', var n) => WritableText(method, values[(int)n]),
                 ('n', var n) => Const(IrShape.I32, Text(method, values[(int)n]).Aux is GlobalInfo { Literal: { } bytes } ? bytes.Length : 0),
                 ('v', var n) => Listed(values[(int)n..], out listed),
                 ('z', _) => Const(IrShape.I32, listed),
@@ -182,6 +183,15 @@ internal sealed partial class FunctionBuilder
         value is { Op: Op.GlobalAddr, Aux: GlobalInfo { Literal: not null } }
             ? value
             : throw Unsupported(DiagnosticCodes.DisallowedCall, $"'{method.Name}' takes a string literal: the kernel reads the text from the program's read-only data.");
+
+    /// <summary>The address of a copy of a literal in the object's writable data.</summary>
+    private IrInst WritableText(MethodRef method, IrInst value)
+    {
+        var literal = (GlobalInfo)Text(method, value).Aux!;
+        var copy = Emit(Op.GlobalAddr, IrShape.Ptr);
+        copy.Aux = Object!.Literal(System.Text.Encoding.UTF8.GetString(literal.Literal!.AsSpan(0, literal.Literal!.Length - 1)), writable: true);
+        return copy;
+    }
 
     /// <summary>
     /// The arguments of a format string as an array of 8-byte values on the stack. With none it is null, given as the number 0: the same register, and not a pointer

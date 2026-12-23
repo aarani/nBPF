@@ -122,7 +122,7 @@ public static partial class ObjectWriter
         {
             var size = global.Literal?.Length ?? TypeLayouts.Of(global.Type!, out _)?.Size ?? 8;
             var alignment = global.Literal is null ? (ulong)size : 1;
-            var name = global.InArena ? ArenaSection : global.ReadOnly ? ".rodata" : global.Initial is not (null or 0) ? ".data" : ".bss";
+            var name = global.InArena ? ArenaSection : global.ReadOnly ? ".rodata" : global.Literal is not null || global.Initial is not (null or 0) ? ".data" : ".bss";
             var (bytes, align, current) = sections.GetValueOrDefault(name, ([], 1, 0));
             var offset = (int)((current + alignment - 1) / alignment * alignment);
             if (name != ".bss")

@@ -124,17 +124,18 @@ public class KernelKfuncProgramTests
         }
     }
 
-    [KernelFact(ProgType = BpfProgType.StructOps, NeedsKfunc = "hid_bpf_get_data")]
+    // The kfunc is older than hid_bpf_ops, which is a struct_ops from 6.11.
+    [KernelFact(ProgType = BpfProgType.StructOps, MinKernel = "6.11", NeedsKfunc = "hid_bpf_get_data")]
     public void The_verifier_takes_a_HID_filter_that_reads_its_report()
     {
         using var obj = Load("HidKfuncs");
-        Assert.Equal(BpfProgType.StructOps, obj.Programs["HidDeviceEvent"].Type);
+        Assert.Contains("Events", obj.StructOps.Keys); // loading is what has the verifier read the members' programs
     }
 
     [KernelFact(ProgType = BpfProgType.StructOps, NeedsKfunc = "bpf_qdisc_skb_drop")]
     public void The_verifier_takes_a_queueing_discipline_that_drops()
     {
         using var obj = Load("DroppingQueue");
-        Assert.Equal(BpfProgType.StructOps, obj.Programs["Enqueue"].Type);
+        Assert.Contains("Dropping", obj.StructOps.Keys);
     }
 }
