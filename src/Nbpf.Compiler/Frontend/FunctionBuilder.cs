@@ -71,6 +71,7 @@ internal sealed partial class FunctionBuilder
     private readonly Dictionary<IrInst, IrInst> _forward = [];
     private readonly Dictionary<Var, IrShape> _declared = [];
     private readonly List<ClrMethod> _inlining = [];
+    private readonly List<(IrInst Map, SourceLocation? Location)> _mapUses = [];
     private int _nextBlock;
     private int _nextInst;
     private int _nextFrame;
@@ -122,6 +123,7 @@ internal sealed partial class FunctionBuilder
             // Reading the parameters may have left the builder in a later block than the one it began in.
             EmitFrame(frame, _cur, args);
             Finish();
+            CheckMapsAreStatic();
             return true;
         }
         catch (UnsupportedException e)
@@ -129,6 +131,23 @@ internal sealed partial class FunctionBuilder
             _owner.Diagnostics.Error(e.Code, e.Message, _loc);
             return false;
         }
+    }
+
+    /// <summary>
+    /// A map is one map's address, put in the instruction by the loader: every call has to name one. A phi of maps that is
+    /// left over (one that is only compared, say) has no register to be in either.
+    /// </summary>
+    private void CheckMapsAreStatic()
+    {
+        var bad = _mapUses.Where(u => Canon(u.Map).Op != Op.MapRef).Select(u => u.Location)
+            .Concat(_fn.Instructions.Where(i => i is { Op: Op.Phi, Shape: IrShape.Map }).Select(i => i.Loc))
+            .ToList();
+        if (bad.Count == 0)
+            return;
+
+        _loc = bad[0];
+        throw Unsupported(DiagnosticCodes.UnsupportedType,
+            "which map this is is not known at compile time (it is chosen by a condition, or is null); name the map's static field at the call: branch on the condition and call each map in its own branch.");
     }
 
     // ------------------------------------------------------------------ frames
