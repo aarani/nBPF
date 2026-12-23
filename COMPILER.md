@@ -448,7 +448,7 @@ the real shape of the verifier problems is known.
 - **Null refinement.** A branch on `x.IsNull`, `x == null`, `!x.IsNull`, `x != 0`, or their
   negations records what is known about the pointer on each edge. In a block entered along
   one edge, every `MapValue` variable holding that pointer is rewritten to a `refine.nonnull`
-  copy. An edge into a join (or loop header) gets such a block of its own. Dominated code sees the copy,
+  copy. A checked edge into a join, and any into a loop header, gets such a block of its own. Dominated code sees the copy,
   a join reached only through checks is non-null, and one with an unchecked path merges back to "maybe null". `MapValue.Value` on a maybe-null pointer is NBPF1001, at the statement's line; the
   message names the map. *Limit:* only variables holding the pointer at the branch are
   refined, so `var b = a; if (!a.IsNull) use(b)` is rejected. The error says to check the
