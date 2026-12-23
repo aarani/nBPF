@@ -6,5 +6,5 @@
 
 <!-- The test that fails without the change, and what you ran. -->
 
-- [ ] STATUS.md, DESIGN.md and README.md still say what is true (AGENTS.md)
+- [ ] The documents still say what is true (AGENTS.md says which)
 - [ ] No AI attribution trailers in the commits or in this text

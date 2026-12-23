@@ -27,6 +27,9 @@ Specifically:
   update DESIGN.md — either revise the section or, if the plan itself
   changed, say so explicitly rather than leaving stale text.
 
+- **KERNELS.md** is the kernel support policy: which series are supported, and how one stops being. If you add or
+  remove a kernel in `.github/workflows/live-kernels.yml`, or move a floor, update KERNELS.md in the same change.
+
 Before finishing any change, re-read the files it touches and ask: does anything here
 now describe something that is no longer true? If yes, fix it before
 considering the change done. It's easy to lose track of these files

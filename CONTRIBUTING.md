@@ -5,7 +5,7 @@ first saves you work.
 
 ## Build and test
 
-You need the .NET 10 SDK. [STATUS.md](STATUS.md#testing) has the details of each kind of test.
+You need the .NET 10 SDK. [README.md](README.md#building-and-testing) says more about each kind of test.
 
 ```bash
 dotnet build
@@ -13,13 +13,13 @@ dotnet test tests/Nbpf.Btf.Tests tests/Nbpf.Elf.Tests tests/Nbpf.Compiler.Tests 
 eng/test-linux.sh                                                                 # the loader tests, in a privileged Linux container
 ```
 
-CI runs everything on your pull request, on the [supported kernels](STATUS.md#supported-kernels) booted in QEMU, so a
+CI runs everything on your pull request, on the [supported kernels](KERNELS.md) booted in QEMU, so a
 pull request does not need a kernel of your own.
 
 ## What a pull request needs
 
 - One change, small and focused, with a test that fails without it.
-- The documents kept true: [AGENTS.md](AGENTS.md) says which of STATUS.md, DESIGN.md and README.md to update, and its
+- The documents kept true: [AGENTS.md](AGENTS.md) says which to update with a change, and its
   rules bind people as they do AI agents (C# for code, C for fixtures, shell for glue, no Python).
 - No AI attribution trailers in commits or in the pull request text (`Co-Authored-By: Claude …` and the like): the
   disclosure in README.md covers it.
