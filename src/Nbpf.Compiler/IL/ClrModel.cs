@@ -118,6 +118,9 @@ public sealed class ClrField
 
     public bool IsStatic => (Attributes & FieldAttributes.Static) != 0;
 
+    /// <summary>True for <c>const</c> fields.</summary>
+    public bool IsLiteral => (Attributes & FieldAttributes.Literal) != 0;
+
     /// <summary>True for <c>readonly</c> fields.</summary>
     public bool IsInitOnly => (Attributes & FieldAttributes.InitOnly) != 0;
 
