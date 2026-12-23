@@ -28,15 +28,15 @@ public static partial class Kfuncs
 
     /// <summary>The kernel function <c>bpf_arena_alloc_pages</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.</summary>
     [KfuncStub("bpf_arena_alloc_pages", "0,1,2,3,4")]
-    public static ulong BpfArenaAllocPages<TMap>(TMap p, ulong addr, uint pageCnt, int nodeId, ulong flags) where TMap : class => throw KernelOnly.Exception();
+    public static ulong BpfArenaAllocPages(Arena arena, ulong addr, uint pageCnt, int nodeId, ulong flags) => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_arena_free_pages</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.</summary>
     [KfuncStub("bpf_arena_free_pages", "0,1,2")]
-    public static void BpfArenaFreePages<TMap>(TMap p, ulong ptr, uint pageCnt) where TMap : class => throw KernelOnly.Exception();
+    public static void BpfArenaFreePages(Arena arena, ulong ptr, uint pageCnt) => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_arena_reserve_pages</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.</summary>
     [KfuncStub("bpf_arena_reserve_pages", "0,1,2")]
-    public static int BpfArenaReservePages<TMap>(TMap p, ulong ptr, uint pageCnt) where TMap : class => throw KernelOnly.Exception();
+    public static int BpfArenaReservePages(Arena arena, ulong ptr, uint pageCnt) => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cgroup_acquire</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cgroup_acquire", "0")]

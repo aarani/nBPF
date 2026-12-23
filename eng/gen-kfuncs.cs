@@ -103,8 +103,14 @@ foreach (var function in kfuncs)
 
         if (name.EndsWith("__map", StringComparison.Ordinal))
         {
-            generics.Add(("TMap", "class"));
-            declarations.Add($"TMap {cName}");
+            // An arena's pages come from an arena: the verifier lets any map through, and the kernel then does nothing with it.
+            if (function.Name.StartsWith("bpf_arena_", StringComparison.Ordinal))
+                declarations.Add("Arena arena");
+            else
+            {
+                generics.Add(("TMap", "class"));
+                declarations.Add($"TMap {cName}");
+            }
             registers.Add(index.ToString());
             continue;
         }

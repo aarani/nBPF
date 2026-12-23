@@ -801,8 +801,8 @@ gives each type its kernel number and its BTF definition, and the object model, 
   libbpf does: at its end from Linux 7.0, and at its start before, when the verifier takes no offset of 512 MiB or more into a map's memory. An
   access to one, and `Ref<T>` of an address (an arena pointer as the host or the arena holds it), are `addr_space_cast`s to address space 0, which the verifier
   and the JIT turn into the kernel's view. A program must reference the arena to cast, so the backend loads the map once in such a function.
-- **Arena pages** are kfuncs, generated with the rest: `Kfuncs.BpfArenaAllocPages`, `BpfArenaFreePages` and `BpfArenaReservePages` take the arena and addresses
-  in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
+- **Arena pages** are kfuncs, generated with the rest: `Kfuncs.BpfArenaAllocPages`, `BpfArenaFreePages` and `BpfArenaReservePages` take the arena (an `Arena`, no
+  other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
 - **Where a program's type is not there yet.** The legacy cgroup storage's helper is for cgroup programs, inode storage's for LSM programs and the socket maps'
   `Redirect` for `sk_skb` programs, and the helpers that fill socket maps and pick from them take the contexts of `sock_ops`, `sk_msg` and `sk_reuseport` programs:
   the compiler has none of these program types (#43).

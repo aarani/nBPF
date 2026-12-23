@@ -120,6 +120,16 @@ public class MapKindObjectTests
     }
 
     [Fact]
+    public void The_arena_kfuncs_take_an_arena_and_no_other_map()
+    {
+        // The C# type is what refuses another map: the verifier lets one through, and the kernel then gives no page.
+        var kfuncs = typeof(Nbpf.Kernel.Kfuncs).GetMethods().Where(m => m.Name.StartsWith("BpfArena", StringComparison.Ordinal)).ToList();
+
+        Assert.NotEmpty(kfuncs);
+        Assert.All(kfuncs, m => Assert.Equal(typeof(Nbpf.Kernel.Arena), m.GetParameters()[0].ParameterType));
+    }
+
+    [Fact]
     public void An_arena_has_its_globals_in_the_arena_section()
     {
         var bytes = ObjectWriterTests.WriteObject("ArenaMaps");
