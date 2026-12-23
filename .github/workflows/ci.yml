@@ -32,6 +32,11 @@ jobs:
         run: |
           dotnet run eng/gen-vmlinux.cs -- --names
           eng/build-kernel-types.sh Release
+      # The loader's networking constants are generated from the kernel's UAPI headers, of which only the pinned release's are needed here.
+      - name: Check the generated network constants
+        run: |
+          eng/fetch-uapi.sh --newest
+          dotnet run eng/gen-net-constants.cs -- --check
       - name: Build
         run: dotnet build nBPF.sln -c Release
       - name: Test (no kernel required)

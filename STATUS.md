@@ -95,7 +95,9 @@ eng/test-linux.sh      Runs the Linux-only tests in a privileged container
 eng/container-runtime.sh  Picks Apple `container` (macOS) or docker for the above
 eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
-eng/fetch-uapi.sh      Downloads the kernel's bpf.h at every release (the helper table's input)
+eng/fetch-uapi.sh      Downloads the kernel's bpf.h and a few other UAPI headers at every release (the helper table's input), and the networking ones of the
+                       newest release (--newest: only those of the newest)
+eng/gen-net-constants.cs  Generates the loader's networking constants and the netfilter enums from those headers (dotnet run; CI runs it with --check)
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
 eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
 eng/gen-tracepoints.cs Generates the context types of the tracepoints from the formats in eng/tracefs/ and the pinned BTF (dotnet run; Group.csproj runs it)

@@ -2,27 +2,9 @@ using Nbpf.Core.Native;
 
 namespace Nbpf.Core;
 
-/// <summary>The protocol family of a netfilter hook (NFPROTO_*).</summary>
-public enum NetfilterFamily : uint
-{
-    IPv4 = 2,
-    IPv6 = 10,
-}
-
-/// <summary>A netfilter hook of the IP stack (NF_INET_*).</summary>
-public enum NetfilterHook : uint
-{
-    PreRouting = 0,
-    LocalIn = 1,
-    Forward = 2,
-    LocalOut = 3,
-    PostRouting = 4,
-}
-
 /// <summary>A netfilter program on a hook of the current network namespace (a bpf_link, Linux 6.4). <see cref="Dispose"/> detaches it.</summary>
 public sealed class NetfilterAttachment : BpfAttachment
 {
-    private const uint BPF_F_NETFILTER_IP_DEFRAG = 1;
     private const int EPERM = 1, EBUSY = 16, EINVAL = 22, EOPNOTSUPP = 95;
 
     private readonly BpfLinkHandle _link;
@@ -53,7 +35,7 @@ public sealed class NetfilterAttachment : BpfAttachment
         if (!Enum.IsDefined(hook))
             throw new ArgumentOutOfRangeException(nameof(hook), hook, "Not a netfilter hook.");
 
-        int result = BpfSyscall.TryCreateNetfilterLink(program.Handle, (uint)family, (uint)hook, priority, defragment ? BPF_F_NETFILTER_IP_DEFRAG : 0);
+        int result = BpfSyscall.TryCreateNetfilterLink(program.Handle, (uint)family, (uint)hook, priority, defragment ? NetUapi.BPF_F_NETFILTER_IP_DEFRAG : 0);
         if (result >= 0)
         {
             var link = new BpfLinkHandle();
