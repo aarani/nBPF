@@ -43,12 +43,12 @@ public sealed class SlotInitializationTests : IDisposable
             }
 
             [Xdp]
-            public static XdpAction Subtracted(XdpContext ctx)
+            public static XdpAction SteppedBack(XdpContext ctx)
             {
                 ulong x;
                 *(uint*)&x = 1;
                 var end = (byte*)&x + 8;
-                return *(end - 4) == 0 ? XdpAction.Pass : XdpAction.Drop;
+                return end[-4] == 0 ? XdpAction.Pass : XdpAction.Drop;
             }
 
             [Xdp]
@@ -94,7 +94,7 @@ public sealed class SlotInitializationTests : IDisposable
     [Theory]
     [InlineData("Indexed", 1)]
     [InlineData("Merged", 2)]
-    [InlineData("Subtracted", 1)]
+    [InlineData("SteppedBack", 1)]
     [InlineData("WrittenFirst", 0)]
     public void A_slot_is_zeroed_when_an_address_the_analysis_cannot_follow_is_made_before_it_is_written(string program, int zeroed)
     {
@@ -118,7 +118,7 @@ public sealed class SlotInitializationTests : IDisposable
         Assert.Empty(diagnostics);
 
         using var obj = BpfObject.Load(bytes!);
-        foreach (var program in new[] { "Indexed", "Merged", "Subtracted", "WrittenFirst" })
+        foreach (var program in new[] { "Indexed", "Merged", "SteppedBack", "WrittenFirst" })
             Assert.Equal(2u, obj.Programs[program].TestRun(new byte[64])); // XDP_PASS
     }
 }
