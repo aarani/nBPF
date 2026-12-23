@@ -368,16 +368,19 @@ internal sealed partial class FunctionBuilder
             case "KeyedMap::Update":
             {
                 var map = PopLike(args[0]);
-                var update = Emit(Op.MapUpdate, IrShape.Void, map, PopLike(args[1]), PopLike(args[2]), PopLike(args[3]));
+                // 0 or a negative errno, which is an int: kernels before 6.4 do not sign extend it, so only the low half is compared.
+                var update = Emit(Op.MapUpdate, IrShape.I32, map, PopLike(args[1]), PopLike(args[2]), PopLike(args[3]));
                 update.Aux = map.Aux;
+                result = Entry.Of(EmitCompare(CmpOp.Eq, update, Const(IrShape.I32, 0)));
                 return true;
             }
 
             case "KeyedMap::Delete":
             {
                 var map = PopLike(args[0]);
-                var delete = Emit(Op.MapDelete, IrShape.Void, map, PopLike(args[1]));
+                var delete = Emit(Op.MapDelete, IrShape.I32, map, PopLike(args[1]));
                 delete.Aux = map.Aux;
+                result = Entry.Of(EmitCompare(CmpOp.Eq, delete, Const(IrShape.I32, 0)));
                 return true;
             }
 

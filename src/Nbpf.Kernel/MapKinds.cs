@@ -170,8 +170,8 @@ public sealed class SockMap
     /// </summary>
     public BpfSocket Lookup(uint key) => throw KernelOnly.Exception();
 
-    /// <summary>Takes the socket at <paramref name="key"/> out of the map.</summary>
-    public void Delete(uint key) => throw KernelOnly.Exception();
+    /// <summary>Takes the socket at <paramref name="key"/> out of the map. True when there was one.</summary>
+    public bool Delete(uint key) => throw KernelOnly.Exception();
 
     /// <summary>
     /// The verdict of an <c>sk_skb</c> program that sends what it was given to the socket at <paramref name="key"/> (<c>bpf_sk_redirect_map</c>): <c>Pass</c>, or <c>Drop</c>
@@ -201,8 +201,8 @@ public sealed class SockHash<TKey> where TKey : unmanaged
     /// <summary>See <see cref="SockMap.Lookup"/>.</summary>
     public BpfSocket Lookup(in TKey key) => throw KernelOnly.Exception();
 
-    /// <summary>Takes the socket at <paramref name="key"/> out of the map.</summary>
-    public void Delete(in TKey key) => throw KernelOnly.Exception();
+    /// <summary>Takes the socket at <paramref name="key"/> out of the map. True when there was one.</summary>
+    public bool Delete(in TKey key) => throw KernelOnly.Exception();
 
     /// <summary>See <see cref="SockMap.Redirect(SkBuffContext, uint, RedirectFlags)"/> (<c>bpf_sk_redirect_hash</c>).</summary>
     [HelperStub("sk_redirect_hash", "1,0,2,3")]

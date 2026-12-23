@@ -49,8 +49,8 @@ public sealed class ArrayMap<TKey, TValue>
 
     public MapValue<TValue> Lookup(TKey key) => throw KernelOnly.Exception();
 
-    /// <summary>Stores <paramref name="value"/> at <paramref name="key"/> (<c>bpf_map_update_elem</c>). An array has every key from the start, so <see cref="MapUpdateFlags.NoExist"/> always fails.</summary>
-    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+    /// <summary>Stores <paramref name="value"/> at <paramref name="key"/> (<c>bpf_map_update_elem</c>). An array has every key from the start, so <see cref="MapUpdateFlags.NoExist"/> always fails. True when the value was stored.</summary>
+    public bool Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 }
 
 /// <summary>A hash map (<c>BPF_MAP_TYPE_HASH</c>), declared like <see cref="ArrayMap{TKey,TValue}"/>.</summary>
@@ -80,11 +80,12 @@ public sealed class HashMap<TKey, TValue>
 
     /// <summary>
     /// Stores <paramref name="value"/> at <paramref name="key"/> (<c>bpf_map_update_elem</c>): by default it creates or replaces the entry, <see cref="MapUpdateFlags.NoExist"/>
-    /// only creates it and <see cref="MapUpdateFlags.Exist"/> only replaces it. When the map is full a new key is not stored.
+    /// only creates it and <see cref="MapUpdateFlags.Exist"/> only replaces it. When the map is full a new key is not stored. True when the value was stored.
     /// </summary>
-    public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+    public bool Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
-    public void Delete(in TKey key) => throw KernelOnly.Exception();
+    /// <summary>Removes <paramref name="key"/> (<c>bpf_map_delete_elem</c>). True when it was in the map.</summary>
+    public bool Delete(in TKey key) => throw KernelOnly.Exception();
 }
 
 /// <summary>
@@ -113,8 +114,8 @@ public sealed class PerCpuArrayMap<TKey, TValue>
     [HelperStub("map_lookup_percpu_elem", "0,1,2")]
     public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
 
-    /// <summary>Stores <paramref name="value"/> as the running CPU's copy (<c>bpf_map_update_elem</c>); the other CPUs' copies are not touched.</summary>
-    public void Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+    /// <summary>Stores <paramref name="value"/> as the running CPU's copy (<c>bpf_map_update_elem</c>); the other CPUs' copies are not touched. True when it was stored.</summary>
+    public bool Update(TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 }
 
 /// <summary>
@@ -142,10 +143,11 @@ public sealed class PerCpuHashMap<TKey, TValue>
     [HelperStub("map_lookup_percpu_elem", "0,1,2")]
     public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
 
-    /// <summary>Stores <paramref name="value"/> as the running CPU's copy; a new key gets it on every CPU's copy that has not been written, which are zero.</summary>
-    public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+    /// <summary>Stores <paramref name="value"/> as the running CPU's copy; a new key gets it on every CPU's copy that has not been written, which are zero. True when the value was stored.</summary>
+    public bool Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
-    public void Delete(in TKey key) => throw KernelOnly.Exception();
+    /// <summary>Removes <paramref name="key"/> (<c>bpf_map_delete_elem</c>). True when it was in the map.</summary>
+    public bool Delete(in TKey key) => throw KernelOnly.Exception();
 }
 
 /// <summary>
@@ -176,9 +178,11 @@ public sealed class LruHashMap<TKey, TValue>
 
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
 
-    public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+    /// <summary>Stores <paramref name="value"/> at <paramref name="key"/> (<c>bpf_map_update_elem</c>). True when it was stored.</summary>
+    public bool Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
-    public void Delete(in TKey key) => throw KernelOnly.Exception();
+    /// <summary>Removes <paramref name="key"/> (<c>bpf_map_delete_elem</c>). True when it was in the map.</summary>
+    public bool Delete(in TKey key) => throw KernelOnly.Exception();
 }
 
 /// <summary>A per-CPU hash map that evicts the entry used least recently (<c>BPF_MAP_TYPE_LRU_PERCPU_HASH</c>): <see cref="LruHashMap{TKey,TValue}"/> with <see cref="PerCpuHashMap{TKey,TValue}"/>'s copies.</summary>
@@ -202,9 +206,11 @@ public sealed class LruPerCpuHashMap<TKey, TValue>
     [HelperStub("map_lookup_percpu_elem", "0,1,2")]
     public MapValue<TValue> LookupOnCpu(in TKey key, uint cpu) => throw KernelOnly.Exception();
 
-    public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+    /// <summary>Stores <paramref name="value"/> at <paramref name="key"/> (<c>bpf_map_update_elem</c>). True when it was stored.</summary>
+    public bool Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
-    public void Delete(in TKey key) => throw KernelOnly.Exception();
+    /// <summary>Removes <paramref name="key"/> (<c>bpf_map_delete_elem</c>). True when it was in the map.</summary>
+    public bool Delete(in TKey key) => throw KernelOnly.Exception();
 }
 
 /// <summary>
@@ -223,11 +229,11 @@ public sealed class LpmTrieMap<TKey, TValue>
     /// <summary>The value of the longest prefix in the map that matches the first <c>PrefixLength</c> bits of the key's data, or a missing one when none does. The key is taken by reference (<c>in</c>): it has more than a register's worth of bytes.</summary>
     public MapValue<TValue> Lookup(in TKey key) => throw KernelOnly.Exception();
 
-    /// <summary>Stores <paramref name="value"/> for exactly the prefix <paramref name="key"/> names.</summary>
-    public void Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
+    /// <summary>Stores <paramref name="value"/> for exactly the prefix <paramref name="key"/> names. True when it was stored.</summary>
+    public bool Update(in TKey key, in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
-    /// <summary>Removes exactly the prefix <paramref name="key"/> names.</summary>
-    public void Delete(in TKey key) => throw KernelOnly.Exception();
+    /// <summary>Removes exactly the prefix <paramref name="key"/> names. True when it was in the map.</summary>
+    public bool Delete(in TKey key) => throw KernelOnly.Exception();
 }
 
 /// <summary>
