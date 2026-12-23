@@ -19,8 +19,41 @@ public partial class MapKindTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
     private const uint XdpAborted = 0, XdpRedirect = 4;
 
+    /// <summary>A process id above any pid_max, so that getpgid of it just fails: the argument that marks the test's own calls.</summary>
+    private const int MagicPid = 0x6e424d31;
+
     [LibraryImport("libc")]
     private static partial int getpgid(int pid);
+
+    [LibraryImport("libc", SetLastError = true)]
+    private static unsafe partial int sched_getaffinity(int pid, nuint size, ulong* mask);
+
+    [LibraryImport("libc", SetLastError = true)]
+    private static unsafe partial int sched_setaffinity(int pid, nuint size, ulong* mask);
+
+    private const int CpuSetWords = 16; // cpu_set_t: 1024 bits
+
+    /// <summary>Keeps this thread on one of its CPUs while <paramref name="run"/> runs: a test run's program runs on the caller's CPU, and a perf buffer is per CPU.</summary>
+    private static unsafe void OnOneCpu(Action run)
+    {
+        var allowed = stackalloc ulong[CpuSetWords];
+        Assert.Equal(0, sched_getaffinity(0, CpuSetWords * sizeof(ulong), allowed));
+        var one = stackalloc ulong[CpuSetWords];
+        new Span<ulong>(one, CpuSetWords).Clear();
+        var first = 0;
+        while (allowed[first] == 0)
+            first++;
+        one[first] = allowed[first] & (~allowed[first] + 1); // its lowest CPU
+        Assert.Equal(0, sched_setaffinity(0, CpuSetWords * sizeof(ulong), one));
+        try
+        {
+            run();
+        }
+        finally
+        {
+            Assert.Equal(0, sched_setaffinity(0, CpuSetWords * sizeof(ulong), allowed));
+        }
+    }
 
     private static BpfObject Load(string name = "maps") => BpfObject.Load(MapKindPlanTests.Object(name));
 
@@ -82,12 +115,15 @@ public partial class MapKindTests
         Assert.Equal(new Emitted((uint)packet.Length, 0x6e627066), seen[0].Event);
         Assert.Equal(packet.AsSpan(0, 14).ToArray(), seen[0].After.AsSpan(0, 14).ToArray());
 
-        // More than a page holds: the rest is counted as lost, which the kernel says with the next record that fits.
-        obj.Programs["emit"].TestRun(packet, repeat: 1000);
-        var read = events.Poll((int _, scoped ref readonly Emitted _, ReadOnlySpan<byte> _) => { }, Timeout);
-        Assert.InRange(read, 1, 999);
-        obj.Programs["emit"].TestRun(packet, repeat: 1000);
-        events.Poll((int _, scoped ref readonly Emitted _, ReadOnlySpan<byte> _) => { }, Timeout);
+        // More than a page holds: the rest is counted as lost, which the kernel says with the next record that fits in the same CPU's buffer.
+        OnOneCpu(() =>
+        {
+            obj.Programs["emit"].TestRun(packet, repeat: 1000);
+            var read = events.Poll((int _, scoped ref readonly Emitted _, ReadOnlySpan<byte> _) => { }, Timeout);
+            Assert.InRange(read, 1, 999);
+            obj.Programs["emit"].TestRun(packet, repeat: 1000);
+            events.Poll((int _, scoped ref readonly Emitted _, ReadOnlySpan<byte> _) => { }, Timeout);
+        });
         Assert.True(events.LostCount > 0, "Nothing was counted as lost.");
     }
 
@@ -116,7 +152,7 @@ public partial class MapKindTests
     {
         using var obj = Load();
         using var cgroup = TestCgroup.Create();
-        obj.Global<int>("target_pid").Value = Environment.ProcessId;
+        obj.Global<ulong>("target_argument").Value = MagicPid;
         obj.Global<long>("target_syscall").Value = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? 155 : 121; // getpgid
         obj.Maps["counters"].AsPerfEventArray().OpenCounters(PerfSoftwareEvent.CpuClock);
         var cgroups = obj.Maps["cgroups"].AsCgroupArray();
@@ -124,7 +160,7 @@ public partial class MapKindTests
 
         using var attachment = obj.Programs["trace"].AttachTracepoint();
 
-        cgroup.Inside(() => getpgid(0));
+        cgroup.Inside(() => getpgid(MagicPid));
         Assert.Equal(1ul, Value(obj, "results", 1));
         var counter = (long)Value(obj, "results", 2);
         Assert.True(counter > 0, $"bpf_perf_event_read gave {counter}.");
@@ -146,7 +182,7 @@ public partial class MapKindTests
         Assert.NotEmpty(userFrames);
 
         // Outside the cgroup of the array the answer is no.
-        getpgid(0);
+        getpgid(MagicPid);
         Assert.Equal(0ul, Value(obj, "results", 1));
         Assert.True(cgroups.Remove(0));
     }

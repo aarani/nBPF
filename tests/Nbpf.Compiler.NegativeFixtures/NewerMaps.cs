@@ -27,11 +27,12 @@ public static partial class LegacyCgroupStorage
     }
 }
 
-/// <summary>Cgroup storage (Linux 6.2): the system calls of the test's process, counted in its cgroup's storage.</summary>
+/// <summary>Cgroup storage (Linux 6.2): the system calls of a thread the test has named, counted in its cgroup's storage.</summary>
 [BpfObject(License = "GPL")]
 public static partial class CgroupStorageMaps
 {
-    static readonly uint TargetPid = 0;
+    static readonly ulong ExpectedLow = 0;
+    static readonly ulong ExpectedHigh = 0;
 
     static CgrpStorage<ulong> perCgroup;
     static CgrpStorage<ulong> scratch;
@@ -40,7 +41,9 @@ public static partial class CgroupStorageMaps
     [Tracepoint("raw_syscalls", "sys_enter")]
     public static int OnSyscall(TracepointContext ctx)
     {
-        if ((uint)(Bpf.GetCurrentPidTgid() >> 32) != TargetPid)
+        Sixteen comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        if (comm.Low != ExpectedLow || comm.High != ExpectedHigh)
             return 0;
 
         var cgroup = Vmlinux.GetCurrentTaskBtf().Cgroups.DflCgrp;

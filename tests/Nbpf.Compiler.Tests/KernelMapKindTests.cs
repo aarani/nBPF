@@ -248,7 +248,7 @@ public partial class KernelMapKindTests
     [KernelFact(ProgType = BpfProgType.Tracing, MinKernel = "5.15", Tracefs = true, Cgroup2 = true)]
     public void Tracing_programs_use_stack_traces_counters_and_the_storage_of_tasks_and_sockets()
     {
-        using var obj = Load("TracingMaps", new() { ["TargetPid"] = Environment.ProcessId });
+        using var obj = Load("TracingMaps", KernelTracingTests.NameThisThread("nbpf-maps"));
         using var cgroup = TestCgroup.Create();
         obj.Maps["counters"].AsPerfEventArray().OpenCounters(PerfSoftwareEvent.CpuClock);
         obj.Maps["cgroups"].AsCgroupArray().Set(0, cgroup.Path);
@@ -357,7 +357,7 @@ public partial class KernelMapKindTests
     public void A_cgroups_storage_counts_what_its_tasks_do()
     {
         var bytes = MapKindObjectTests.Newer("CgroupStorageMaps", new CompilerOptions { TargetKernel = new KernelVersion(6, 2) });
-        using var obj = BpfObject.Load(bytes, new BpfLoadOptions { Constants = new Dictionary<string, long> { ["TargetPid"] = Environment.ProcessId } });
+        using var obj = BpfObject.Load(bytes, new BpfLoadOptions { Constants = KernelTracingTests.NameThisThread("nbpf-cgroups") });
         using var cgroup = TestCgroup.Create();
         using var syscalls = obj.Programs["OnSyscall"].AttachTracepoint();
 

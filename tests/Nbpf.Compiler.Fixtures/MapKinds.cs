@@ -171,15 +171,16 @@ public static partial class RedirectMaps
 }
 
 /// <summary>
-/// What tracing programs do with the maps: stack traces, perf counters, a cgroup array and the storage of tasks and sockets. Only the calls of the process the test
-/// names are counted. Slots of <c>results</c>: 0 the kernel stack's id, 1 whether the task is in the cgroup, 2 the counter by <c>Read</c>, 3 the user stack's id,
+/// What tracing programs do with the maps: stack traces, perf counters, a cgroup array and the storage of tasks and sockets. Only the calls of a thread the test has
+/// named are counted. Slots of <c>results</c>: 0 the kernel stack's id, 1 whether the task is in the cgroup, 2 the counter by <c>Read</c>, 3 the user stack's id,
 /// 4 the counter by <c>ReadValue</c>, 5 system calls counted in the task's storage, 6 connections counted in the socket's storage, 7 packets sent from fentry,
 /// 8 whether the task's storage was there to delete and was gone afterwards.
 /// </summary>
 [BpfObject(License = "GPL")]
 public static partial class TracingMaps
 {
-    static readonly uint TargetPid = 0;
+    static readonly ulong ExpectedLow = 0;
+    static readonly ulong ExpectedHigh = 0;
 
     [MaxEntries(64)] [StackDepth(32)] static StackTraceMap stacks;
     [MaxEntries(64)] [StackDepth(16)] [MapFlags(MapCreateFlags.StackBuildId)] static StackTraceMap userStacks;
@@ -190,7 +191,12 @@ public static partial class TracingMaps
     static SkStorage<ulong> perSocket;
     [MaxEntries(16)] static ArrayMap<uint, ulong> results;
 
-    private static bool IsTheTest() => (uint)(Bpf.GetCurrentPidTgid() >> 32) == TargetPid;
+    private static bool IsTheTest()
+    {
+        CommBytes comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        return comm.Low == ExpectedLow && comm.High == ExpectedHigh;
+    }
 
     private static void Store(uint slot, ulong value)
     {

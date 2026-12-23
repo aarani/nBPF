@@ -234,8 +234,10 @@ struct
     __type(value, u64);
 } results SEC(".maps");
 
-int target_pid;     // the process the tracepoint program looks at
-long target_syscall; // and the one system call of it
+// The system call the tracepoint program looks at, and the first argument that says it is the test's: a number no process has as its id, not the test's
+// own id, which a PID namespace (a container) makes differ from the one bpf_get_current_pid_tgid() reports.
+long target_syscall;
+unsigned long target_argument;
 
 static __attribute__((always_inline)) void result(u32 index, u64 value)
 {
@@ -293,18 +295,19 @@ int skb_cgroup(struct __sk_buff *skb)
     return bpf_skb_under_cgroup(skb, &cgroups, 0);
 }
 
-// struct trace_event_raw_sys_enter: the common fields, then the call's number.
+// struct trace_event_raw_sys_enter: the common fields, the call's number, then its arguments.
 struct sys_enter
 {
     u64 common;
     long id;
+    unsigned long args[6];
 };
 
 // Not a syscalls/sys_enter_* tracepoint, whose programs are given the user's registers, from which there is no kernel stack before 6.x.
 SEC("tracepoint/raw_syscalls/sys_enter")
 int trace(struct sys_enter *ctx)
 {
-    if ((bpf_get_current_pid_tgid() >> 32) != target_pid || ctx->id != target_syscall)
+    if (ctx->id != target_syscall || ctx->args[0] != target_argument)
         return 0;
     result(0, bpf_get_stackid(ctx, &stacks, 0));
     result(1, bpf_current_task_under_cgroup(&cgroups, 0));
