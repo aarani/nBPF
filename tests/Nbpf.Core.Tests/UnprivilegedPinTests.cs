@@ -10,12 +10,15 @@ namespace Nbpf.Core.Tests;
 /// <summary>
 /// The split-privilege model (DESIGN §9): what a process without any capability can do with what a privileged one pinned. The child drops to the user
 /// "nobody" and opens the pins. Before Linux 5.19 <c>kernel.unprivileged_bpf_disabled</c> refuses it every bpf(2) command, opening included; from
-/// 5.19 it refuses only creating maps and loading programs, and the pin's file mode decides.
+/// 5.19 it refuses only creating maps and loading programs, and the pin's file mode decides. No CI kernel before 5.19 boots with the sysctl set, so
+/// in the QEMU guest the test sets it for a second child and clears it again.
 /// </summary>
 [SupportedOSPlatform("linux")]
 public partial class UnprivilegedPinTests
 {
     private const int EPERM = 1, EACCES = 13;
+
+    private const string Sysctl = "/proc/sys/kernel/unprivileged_bpf_disabled";
 
     private const UnixFileMode Everyone = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite |
                                           UnixFileMode.OtherRead | UnixFileMode.OtherWrite;
@@ -55,17 +58,13 @@ public partial class UnprivilegedPinTests
         File.SetUnixFileMode(Pin("program"), Everyone);
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Pin("private")));
 
-        var seen = TestChildProcess.Run(TestChildProcess.OpenUnprivileged, Pin("shared"), Pin("private"), Pin("program"));
+        Dictionary<string, string> Child() => TestChildProcess.Run(TestChildProcess.OpenUnprivileged, Pin("shared"), Pin("private"), Pin("program"));
+        var seen = Child();
 
-        var disabled = File.ReadAllText("/proc/sys/kernel/unprivileged_bpf_disabled").Trim() != "0";
-        if (disabled && Environment.OSVersion.Version < new Version(5, 19))
+        var refusesAll = Environment.OSVersion.Version < new Version(5, 19);
+        if (refusesAll && File.ReadAllText(Sysctl).Trim() != "0")
         {
-            foreach (var attempt in new[] { "read", "write", "private", "program" })
-            {
-                Assert.StartsWith($"errno {EPERM}:", seen[attempt]);
-                Assert.Contains("unprivileged_bpf_disabled", seen[attempt]);
-            }
-
+            AssertRefused(seen);
             Assert.Equal(42UL, map[0]);
             return;
         }
@@ -75,7 +74,36 @@ public partial class UnprivilegedPinTests
         Assert.Equal(43UL, map[0]);
         Assert.StartsWith($"errno {EACCES}:", seen["private"]);
         Assert.Equal("Xdp", seen["program"]);
+
+        // The same again with the sysctl set, where it refuses everything and where changing it disturbs nothing: the QEMU guest, whose tests are
+        // all root's. 2 and not 1, which stays until the kernel boots again.
+        if (!refusesAll || !InQemuGuest)
+            return;
+        File.WriteAllText(Sysctl, "2");
+        try
+        {
+            AssertRefused(Child());
+        }
+        finally
+        {
+            File.WriteAllText(Sysctl, "0");
+        }
+
+        Assert.Equal(43UL, map[0]);
     }
+
+    /// <summary>Every attempt of the child was refused with EPERM, and the message names the sysctl.</summary>
+    private static void AssertRefused(Dictionary<string, string> seen)
+    {
+        foreach (var attempt in new[] { "read", "write", "private", "program" })
+        {
+            Assert.StartsWith($"errno {EPERM}:", seen[attempt]);
+            Assert.Contains("unprivileged_bpf_disabled", seen[attempt]);
+        }
+    }
+
+    /// <summary>eng/qemu-test.sh boots its guest with the checkout's path on the kernel command line.</summary>
+    private static bool InQemuGuest => File.ReadAllText("/proc/cmdline").Contains("NBPF_ROOT=", StringComparison.Ordinal);
 
     [LibraryImport("libc", EntryPoint = "mount", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int Mount(string source, string target, string type, nuint flags, IntPtr data);

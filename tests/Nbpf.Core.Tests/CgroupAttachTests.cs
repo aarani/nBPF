@@ -262,6 +262,15 @@ public class CgroupAttachTests
 
             attachment.Pin(pins["egress"]);
             Assert.False(attachment.DetachesOnProcessExit);
+
+            // Unpin gives the pin up again, and the attachment is this process's alone until it is pinned once more.
+            attachment.Unpin();
+            Assert.Null(attachment.PinnedPath);
+            Assert.True(attachment.DetachesOnProcessExit);
+            Assert.False(File.Exists(pins["egress"]));
+            Assert.Throws<InvalidOperationException>(attachment.Unpin);
+            attachment.Pin(pins["egress"]);
+            Assert.Equal(pins["egress"], attachment.PinnedPath);
         }
 
         // Disposed, and still attached.
