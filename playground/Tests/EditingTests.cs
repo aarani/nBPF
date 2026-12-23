@@ -27,7 +27,51 @@ public class EditingTests
         Assert.Contains(result.Items, i => i.Label == "Update");
         Assert.False(result.Incomplete);
         var index = result.Items.ToList().FindIndex(i => i.Label == "Lookup");
-        Assert.Contains("Lookup", await session.DescribeAsync(index));
+        Assert.Contains("Lookup", await session.DescribeAsync(result.List, index));
+    }
+
+    [Fact]
+    public async Task An_item_is_described_from_its_own_list_or_not_at_all()
+    {
+        var files = Workspace.Chapter("Counter");
+        var session = Open(files);
+        var (line, character) = Type(session, files, "Kernel/Counter.cs", "return 0;", "        byUser.");
+        var first = await session.CompleteAsync("Kernel/Counter.cs", line, character);
+        var lookup = first.Items.ToList().FindIndex(i => i.Label == "Lookup");
+
+        // The page's warm-up runs a completion of its own, and the list a visitor is looking at stays the last.
+        await session.WarmAsync("Kernel/Counter.cs");
+        Assert.Contains("Lookup", await session.DescribeAsync(first.List, lookup));
+
+        var second = await session.CompleteAsync("Kernel/Counter.cs", 0, 0);
+        Assert.NotEqual(first.List, second.List);
+        Assert.Equal("", await session.DescribeAsync(first.List, lookup));
+        Assert.NotEqual("", await session.DescribeAsync(second.List, 0));
+    }
+
+    [Fact]
+    public async Task Signature_help_survives_a_doc_comment_that_is_not_xml_yet()
+    {
+        var source = string.Join('\n',
+            "static class Sample",
+            "{",
+            "    /// <summary>Counts <b>execs</summary>",
+            "    static int Count(int by) => by;",
+            "",
+            "    /// <summary>Counts twice.</summary>",
+            "    static int Twice(int by) => by * 2;",
+            "",
+            "    static int Use() => Count(1) + Twice(2);",
+            "}");
+        var lines = source.Split('\n').ToList();
+        var line = lines.FindIndex(l => l.Contains("Use()", StringComparison.Ordinal));
+        var session = Open(new Dictionary<string, string> { ["Kernel/Sample.cs"] = source });
+
+        var broken = await session.SignatureHelpAsync("Kernel/Sample.cs", line, lines[line].IndexOf("Count(", StringComparison.Ordinal) + "Count(".Length);
+        Assert.Equal("", Assert.Single(broken!.Signatures).Documentation);
+
+        var whole = await session.SignatureHelpAsync("Kernel/Sample.cs", line, lines[line].IndexOf("Twice(", StringComparison.Ordinal) + "Twice(".Length);
+        Assert.Equal("Counts twice.", Assert.Single(whole!.Signatures).Documentation);
     }
 
     [Fact]

@@ -103,25 +103,52 @@ public sealed partial class PlaygroundSession
         var problems = new List<Problem>();
         var instructions = new Dictionary<string, string>(StringComparer.Ordinal);
         var kernel = (await _solution.GetProject(_kernel)!.GetCompilationAsync())!;
-        var errors = Add(problems, kernel.GetDiagnostics());
+        var errors = Add(problems, kernel.GetDiagnostics(), "Kernel/");
         // With C# errors there is nothing to compile: the host keeps the skeletons of the last kernel that built, as an editor does.
         if (!errors)
             CompileKernel(kernel, problems, instructions);
         if (_host is not null)
-            Add(problems, (await _solution.GetProject(_host)!.GetCompilationAsync())!.GetDiagnostics());
+        {
+            var host = _solution.GetProject(_host)!;
+            var compilation = (await host.GetCompilationAsync())!;
+            Add(problems, compilation.GetDiagnostics(), "Host/");
+            Add(problems, GeneratorDiagnostics(host, compilation), "Host/");
+        }
+
         return new CheckResult(problems, instructions);
     }
 
-    private bool Add(List<Problem> problems, IEnumerable<Microsoft.CodeAnalysis.Diagnostic> diagnostics)
+    /// <summary>
+    /// What the skeleton generator itself reports, such as a host struct that is not laid out as the object's: it stops a build, and a workspace's compilation
+    /// has the generator's files but not its diagnostics. So the generator runs once more, over the application as it was written and with what the workspace gave it.
+    /// </summary>
+    private IEnumerable<Microsoft.CodeAnalysis.Diagnostic> GeneratorDiagnostics(Project host, Compilation compilation)
+    {
+        if (_objects.Count == 0)
+            return [];
+
+        var written = compilation.RemoveSyntaxTrees(compilation.SyntaxTrees.Where(t => host.GetDocument(t) is SourceGeneratedDocument));
+        var options = host.AnalyzerOptions;
+        return CSharpGeneratorDriver.Create([new Nbpf.SourceGen.SkeletonGenerator().AsSourceGenerator()], options.AdditionalFiles, (CSharpParseOptions)host.ParseOptions!,
+            options.AnalyzerConfigOptionsProvider).RunGenerators(written).GetRunResult().Diagnostics;
+    }
+
+    /// <summary>
+    /// The C# compiler's diagnostics of one project (<paramref name="project"/> is its folder, <c>Kernel/</c> or <c>Host/</c>). An error that has no place in
+    /// the workspace's files (no entry point, or one in generated code) still fails the build, so it is shown at the top of the project's first file.
+    /// </summary>
+    private bool Add(List<Problem> problems, IEnumerable<Microsoft.CodeAnalysis.Diagnostic> diagnostics, string project)
     {
         var errors = false;
         foreach (var diagnostic in diagnostics.Where(d => d.Severity >= RoslynSeverity.Warning && !d.IsSuppressed))
         {
-            errors |= diagnostic.Severity == RoslynSeverity.Error;
+            var error = diagnostic.Severity == RoslynSeverity.Error;
+            errors |= error;
             var span = diagnostic.Location.GetLineSpan();
-            if (!diagnostic.Location.IsInSource || !_documents.ContainsKey(RelativePath(span.Path)))
+            var placed = diagnostic.Location.IsInSource && _documents.ContainsKey(RelativePath(span.Path));
+            if (!placed && (!error || First(project) is null))
                 continue;
-            problems.Add(new Problem(RelativePath(span.Path), ToRange(span.Span), diagnostic.Severity == RoslynSeverity.Error ? "error" : "warning",
+            problems.Add(new Problem(placed ? RelativePath(span.Path) : First(project)!, placed ? ToRange(span.Span) : Top, error ? "error" : "warning",
                 diagnostic.Id, diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)));
         }
 
@@ -130,14 +157,25 @@ public sealed partial class PlaygroundSession
 
     private static Range ToRange(LinePositionSpan span) => new(span.Start.Line, span.Start.Character, span.End.Line, span.End.Character);
 
+    /// <summary>Where a problem that has no place of its own is shown: the start of a file.</summary>
+    private static readonly Range Top = new(0, 0, 0, 1);
+
+    /// <summary>The first file of a project, by its folder.</summary>
+    private string? First(string project) => _documents.Keys.Where(p => p.StartsWith(project, StringComparison.Ordinal)).Order(StringComparer.Ordinal).FirstOrDefault();
+
     private void CompileKernel(Compilation kernel, List<Problem> problems, Dictionary<string, string> instructions)
     {
         var assembly = Path.Combine(_work, KernelAssembly + ".dll");
         using (var pe = File.Create(assembly))
         using (var pdb = File.Create(Path.ChangeExtension(assembly, ".pdb")))
         {
-            if (!kernel.Emit(pe, pdb, options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb)).Success)
+            var emitted = kernel.Emit(pe, pdb, options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb));
+            if (!emitted.Success)
+            {
+                // Some errors are only found when the assembly is written. The warnings among these were reported with the compilation's.
+                Add(problems, emitted.Diagnostics.Where(d => d.Severity == RoslynSeverity.Error), "Kernel/");
                 return;
+            }
         }
 
         // The object's line information quotes the source from the files the PDB names.
@@ -183,8 +221,7 @@ public sealed partial class PlaygroundSession
         if (diagnostic.Member is { } member && Find(kernel, member) is { } location)
             return new Problem(RelativePath(location.GetLineSpan().Path), ToRange(location.GetLineSpan().Span), severity, diagnostic.Code, diagnostic.Message);
 
-        var first = _documents.Keys.Where(p => p.StartsWith("Kernel/", StringComparison.Ordinal)).Order(StringComparer.Ordinal).First();
-        return new Problem(first, new Range(0, 0, 0, 1), severity, diagnostic.Code, diagnostic.Message);
+        return new Problem(First("Kernel/")!, Top, severity, diagnostic.Code, diagnostic.Message);
     }
 
     /// <summary>Where a type, or <c>Type.Member</c>, by its metadata name is declared.</summary>

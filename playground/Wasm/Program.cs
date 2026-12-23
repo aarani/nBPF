@@ -43,7 +43,10 @@ internal static partial class Exports
         JsonSerializer.Serialize(await Session.CompleteAsync(path, line, character), Json.Default.Suggestions);
 
     [JSExport]
-    internal static Task<string> Describe(int index) => Session.DescribeAsync(index);
+    internal static Task<string> Describe(int list, int index) => Session.DescribeAsync(list, index);
+
+    [JSExport]
+    internal static Task Warm(string path) => Session.WarmAsync(path);
 
     [JSExport]
     internal static async Task<string> Hover(string path, int line, int character) =>

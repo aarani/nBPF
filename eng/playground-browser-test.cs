@@ -38,7 +38,8 @@ await Sample("UnboundedLoop", async page =>
 {
     await Open(page, "Kernel", "UnboundedLoop.cs");
     await page.Keyboard.PressAsync("Control+Shift+M");
-    await page.GetByText("NBPF6001").First.WaitForAsync();
+    // In the Problems panel, not anywhere on the page: the sample's own line says "// error NBPF6001" in the editor.
+    await page.Locator(".markers-panel").GetByText("NBPF6001").First.WaitForAsync();
 });
 
 return failed == 0 ? 0 : 1;

@@ -7,6 +7,8 @@ Playground; it builds and runs the Tutorial, from the packages it has just packe
 
 Both ask for `0.1.0-preview.5`.
 
+`Mistakes/` is the exception: programs that are wrong on purpose, with no project to build them. See [Mistakes](#mistakes).
+
 ## Tutorial
 
 The code of the [tutorial on nbpf.io](https://nbpf.io/learn/tutorial/setup), which teaches eBPF and nBPF one small step at a time. `Kernel/` has one
@@ -32,6 +34,20 @@ sudo dotnet bin/Debug/net10.0/Host.dll
 
 `eng/tutorial-smoke.sh` builds all of it from `artifacts/packages`; with `--run` it runs each application for a few seconds as root and checks its output, which
 is what CI does.
+
+## Mistakes
+
+One C# file for each mistake the compiler catches, to look at in the [browser playground](../playground/README.md), which opens each as a kernel project
+of its own. There is no project here, and nothing builds them: every one is an error. The line that is wrong ends in `// error NBPF…`, and the
+playground's tests (`playground/Tests`) check that each file raises exactly the errors it is marked with.
+
+| File | The mistake | Error |
+|---|---|---|
+| `Allocation.cs` | An object created in a program | `NBPF2001` |
+| `MissingNullCheck.cs` | A map entry used without asking whether it is there | `NBPF1001` |
+| `TooMuchStack.cs` | More local variables than a program has room for | `NBPF2009` |
+| `UnboundedLoop.cs` | A loop the kernel could not know ends | `NBPF6001` |
+| `UncheckedPacket.cs` | A byte of a packet read without asking whether the packet is that long | `NBPF1003` |
 
 ## Playground
 

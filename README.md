@@ -228,7 +228,7 @@ src/Nbpf.Compiler.Tool/  the compiler's command line as a .NET tool (nbpf-compil
 src/Nbpf.Kernel.All/, src/Nbpf.Userspace.All/  the two meta packages: everything for writing programs, and everything for loading them
 tests/                one test project per library, plus the compiler's fixtures and, in tests/Interop, programs built with libbpf's headers
 examples/             programs built from the nuget.org packages alone, outside nBPF.sln (examples/README.md): the Playground, and the code of the
-                      website's tutorial
+                      website's tutorial; and Mistakes, programs the compiler refuses, which the browser playground shows
 eng/                  scripts: Linux test runner, kernel builds, generators, packaging, the interop checks
 playground/           the browser playground: C# in VS Code for the Web, with no server (playground/README.md)
 website/              the documentation site, https://nbpf.io (Docusaurus): pages for learning eBPF and nBPF (concepts, a tutorial), the API reference,

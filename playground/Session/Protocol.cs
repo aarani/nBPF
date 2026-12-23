@@ -11,8 +11,11 @@ public sealed record CheckResult(IReadOnlyList<Problem> Problems, IReadOnlyDicti
 
 public sealed record Suggestion(string Label, string Kind, string SortText);
 
-/// <summary>The completions at a position. <see cref="Incomplete"/> when the list was cut, so the editor asks again as more is typed.</summary>
-public sealed record Suggestions(IReadOnlyList<Suggestion> Items, bool Incomplete);
+/// <summary>
+/// The completions at a position. <see cref="List"/> names this list when the documentation of one of its items is asked for. <see cref="Incomplete"/> when
+/// the list was cut, so the editor asks again as more is typed.
+/// </summary>
+public sealed record Suggestions(int List, IReadOnlyList<Suggestion> Items, bool Incomplete);
 
 public sealed record Hover(string Signature, string Documentation);
 

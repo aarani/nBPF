@@ -1,3 +1,4 @@
+using System.Xml;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Completion;
@@ -14,7 +15,8 @@ public sealed partial class PlaygroundSession
     /// <summary>The most completions sent at once: the kernel's types alone are over ten thousand names.</summary>
     internal const int MostSuggestions = 300;
 
-    private (Document Document, CompletionService Service, List<CompletionItem> Items)? _last;
+    private (int List, Document Document, CompletionService Service, List<CompletionItem> Items)? _last;
+    private int _lists;
 
     private async Task<(Document, SourceText, int)> At(string path, int line, int character)
     {
@@ -44,8 +46,19 @@ public sealed partial class PlaygroundSession
             .ThenBy(i => i.SortText, StringComparer.OrdinalIgnoreCase)
             .ToList();
         var items = matching.Take(MostSuggestions).ToList();
-        _last = (document, service, items);
-        return new Suggestions([.. items.Select((item, index) => new Suggestion(item.DisplayText, Kind(item), index.ToString("D4")))], matching.Count > items.Count);
+        _last = (++_lists, document, service, items);
+        return new Suggestions(_lists, [.. items.Select((item, index) => new Suggestion(item.DisplayText, Kind(item), index.ToString("D4")))], matching.Count > items.Count);
+    }
+
+    /// <summary>
+    /// Pays for the first completion and the first quick info of a file, which are the slow ones, before a visitor asks. It leaves the last list of
+    /// completions alone: a visitor may already be looking at one.
+    /// </summary>
+    public async Task WarmAsync(string path)
+    {
+        var (document, _, position) = await At(path, 0, 0);
+        await CompletionService.GetService(document)!.GetCompletionsAsync(document, position);
+        await HoverAsync(path, 0, 8);
     }
 
     /// <summary>Whether the typed characters appear in order in a name that begins with the first of them, which is what the editor's own filter keeps.</summary>
@@ -75,10 +88,13 @@ public sealed partial class PlaygroundSession
 
     private static string Kind(CompletionItem item) => item.Tags.FirstOrDefault(Kinds.Contains) ?? "Text";
 
-    /// <summary>The documentation of one of the last completions, asked for when the editor shows it: it costs far more than the list.</summary>
-    public async Task<string> DescribeAsync(int index)
+    /// <summary>
+    /// The documentation of one of the last completions, asked for when the editor shows it: it costs far more than the list. Nothing for an item of a list
+    /// that is no longer the last (<see cref="Suggestions.List"/>): the same index there is another item.
+    /// </summary>
+    public async Task<string> DescribeAsync(int list, int index)
     {
-        if (_last is not { } last || index < 0 || index >= last.Items.Count)
+        if (_last is not { } last || last.List != list || index < 0 || index >= last.Items.Count)
             return "";
         return (await last.Service.GetDescriptionAsync(last.Document, last.Items[index]))?.Text ?? "";
     }
@@ -132,7 +148,17 @@ public sealed partial class PlaygroundSession
     {
         if (string.IsNullOrWhiteSpace(xml))
             return "";
-        var summary = XElement.Parse(xml).DescendantsAndSelf("summary").FirstOrDefault();
+        XElement? summary;
+        try
+        {
+            summary = XElement.Parse(xml).DescendantsAndSelf("summary").FirstOrDefault();
+        }
+        catch (XmlException)
+        {
+            // A doc comment that is being typed is not XML yet, and the compiler hands back a remark in its place.
+            return "";
+        }
+
         if (summary is null)
             return "";
         var text = string.Concat(summary.DescendantNodes().Select(n => n switch

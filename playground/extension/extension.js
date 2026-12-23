@@ -17,14 +17,17 @@ class Service {
             event.data.error ? current.reject(new Error(event.data.error)) : current.resolve(event.data.result);
             this.pump();
         };
+        // Nothing answers after this: what waits fails, and so does whatever is asked later, instead of waiting for good.
         this.worker.onerror = event => {
-            const error = new Error(event.message || 'the language service stopped');
-            for (const call of [this.current, ...this.queue]) call?.reject(error);
+            this.stopped = new Error(event.message || 'the language service stopped');
+            for (const call of [this.current, ...this.queue]) call?.reject(this.stopped);
+            this.current = undefined;
             this.queue = [];
         };
     }
 
     call(method, args, token) {
+        if (this.stopped) return Promise.reject(this.stopped);
         return new Promise((resolve, reject) => {
             this.queue.push({ id: ++this.next, method, args, token, resolve, reject });
             this.pump();
@@ -96,7 +99,9 @@ class Samples {
         return vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.root, name, path));
     }
 
-    writeFile(uri, content) {
+    async writeFile(uri, content) {
+        const { path, files } = await this.entries(uri);
+        if (!files.includes(path)) throw vscode.FileSystemError.NoPermissions('The samples are a fixed set of files.');
         this.edited.set(uri.path, { content, mtime: Date.now() });
         this.changed.fire([{ type: vscode.FileChangeType.Changed, uri }]);
     }
@@ -172,11 +177,19 @@ exports.activate = async context => {
         for (const [path, list] of byFile) diagnostics.set(uriOf(path), list);
         instructions.text = Object.entries(result.objects).map(([name, text]) => `; object ${name}\n\n${text}`).join('\n');
         instructions.changed.fire(instructionsUri);
+        // A check that worked takes back what an earlier failure said; while the page loads, the text is the loading one.
+        if (loaded) status.text = '$(check) nBPF ready';
     };
 
-    let timer;
+    let timer, loaded = false;
     const failed = error => { log.appendLine(error.stack ?? error.message); status.text = '$(error) nBPF: see the nBPF output'; status.show(); };
-    const checkSoon = () => { clearTimeout(timer); timer = setTimeout(() => check().catch(failed), 400); };
+
+    // One check runs and at most one waits: pauses in typing during a build ask for one more build, of the latest text, not for one each.
+    let checking, again = false;
+    const checkLatest = () => (checking ??= (async () => {
+        try { do { again = false; await check(); } while (again); } finally { checking = undefined; }
+    })());
+    const checkSoon = () => { clearTimeout(timer); timer = setTimeout(() => { if (checking) again = true; else checkLatest().catch(failed); }, 400); };
 
     // The worker learns of an edit before anything asked about it: calls are answered in order.
     context.subscriptions.push(vscode.workspace.onDidChangeTextDocument(event => {
@@ -198,13 +211,14 @@ exports.activate = async context => {
                 const items = result.items.map((s, index) => {
                     const item = new vscode.CompletionItem(s.label, vscode.CompletionItemKind[kinds[s.kind] ?? 'Text']);
                     item.sortText = s.sortText;
+                    item.list = result.list;
                     item.index = index;
                     return item;
                 });
                 return new vscode.CompletionList(items, result.incomplete);
             },
             async resolveCompletionItem(item, token) {
-                item.documentation = await service.call('Describe', [item.index], token);
+                item.documentation = await service.call('Describe', [item.list, item.index], token);
                 return item;
             },
         }, '.'),
@@ -241,15 +255,13 @@ exports.activate = async context => {
 
     // Everything slow happens now, not on the visitor's first keystroke: the runtime, the build, and the first completion and hover.
     try {
-        await check();
+        await checkLatest();
         const path = 'Kernel';
         const [first] = (await vscode.workspace.fs.readDirectory(uriOf(path))).filter(([name]) => name.endsWith('.cs'));
-        if (first) {
-            await service.call('Complete', [`${path}/${first[0]}`, 0, 0]);
-            await service.call('Hover', [`${path}/${first[0]}`, 0, 8]);
-        }
+        if (first) await service.call('Warm', [`${path}/${first[0]}`]);
         status.text = '$(check) nBPF ready';
     } catch (error) {
         failed(error);
     }
+    loaded = true;
 };
