@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Nbpf.Core;
 using Nbpf.Core.Native;
 using Nbpf.Core.Tests;
@@ -50,6 +51,9 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>A kernel function the test's programs call, which the running kernel's BTF has to have.</summary>
     public string? NeedsKfunc { get; set; }
 
+    /// <summary>The test probes usdt-target.so, which only an x86_64 process can load.</summary>
+    public bool UsdtTarget { get; set; }
+
     public override string? Skip
     {
         get => base.Skip
@@ -58,6 +62,7 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
                 : null)
             ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
             ?? (NeedsFile is { } file && !File.Exists(file) ? $"there is no {file}" : null)
+            ?? (UsdtTarget && RuntimeInformation.ProcessArchitecture != Architecture.X64 ? "usdt-target.so is an x86_64 library." : null)
             ?? KernelRequirement.SkipReason(ProgType)
             ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null)
             ?? (Pinning && !BpfFs.IsOnBpfFs(BpfFs.DefaultPath) ? $"bpffs is not mounted (mount -t bpf bpf {BpfFs.DefaultPath})." : null)

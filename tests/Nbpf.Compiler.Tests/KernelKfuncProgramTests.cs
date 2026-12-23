@@ -49,12 +49,9 @@ public class KernelKfuncProgramTests
     }
 
     // uprobe.session came a release after kprobe.session, with the same kfuncs.
-    [KernelFact(ProgType = BpfProgType.Kprobe, MinKernel = "6.13", NeedsKfunc = "bpf_session_cookie")]
+    [KernelFact(ProgType = BpfProgType.Kprobe, MinKernel = "6.13", NeedsKfunc = "bpf_session_cookie", UsdtTarget = true)]
     public void A_uprobe_session_runs_on_entry_and_on_return_and_keeps_its_cookie()
     {
-        if (RuntimeInformation.ProcessArchitecture != Architecture.X64)
-            return;
-
         using var obj = LoadForProbeThread("UprobeSessions");
         var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
         var function = UsdtTarget.Function<UsdtTarget.Unary>("nbpf_multi_one");
