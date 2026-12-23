@@ -172,7 +172,8 @@ public sealed class UsdtAttachment : BpfAttachment
             if (!known.TryGetValue(location.Arguments, out var id))
             {
                 var arguments = UsdtArguments.Parse(location.Arguments, probe.Machine);
-                id = maps.Add(UsdtArguments.Spec(arguments, cookie, register => UsdtArguments.RegisterOffset(btf.Value, probe.Machine, register)));
+                id = maps.Add(UsdtArguments.Spec(
+                    maps.Layout, arguments, cookie, register => UsdtArguments.RegisterOffset(btf.Value, probe.Machine, register)));
                 specs.Add(id);
                 known.Add(location.Arguments, id);
             }

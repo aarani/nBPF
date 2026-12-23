@@ -57,6 +57,8 @@
           Link="Fixtures/multi-probe.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/multi-cookie.bpf.o"
           Link="Fixtures/multi-cookie.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/usdt-1.7.bpf.o"
+          Link="Fixtures/usdt-1.7.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/usdt.bpf.o"
           Link="Fixtures/usdt.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/xdp-frags.bpf.o"

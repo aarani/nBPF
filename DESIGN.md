@@ -535,6 +535,15 @@ USDT, as built:
   registers' offsets from the kernel's BTF, and write `struct __bpf_usdt_spec` values
   into `__bpf_usdt_specs`. The map layout is libbpf's, so C objects built with
   `usdt.bpf.h` and C# `[Usdt]` programs are served by the same code.
+- **Two layouts of the spec, told apart by size.** Up to libbpf 1.6 an argument spec is
+  16 bytes and the map's value 208. libbpf 1.7 made the argument type a bit-field to add
+  an indexed argument's index register and scale, which moved what follows: 24 bytes and
+  304. The loader reads the value size of the object's map and writes the one it finds,
+  so objects built against the `usdt.bpf.h` of libbpf 0.8 to 1.6 and of 1.7 and newer
+  both load; any other size is refused. C# `[Usdt]` programs use 1.7's. The older
+  layout has nowhere for an index register: such an argument is written with its type
+  alone, for which that header's `bpf_usdt_arg` answers `-EINVAL`, and the probe's other
+  arguments are read.
 - **Spec ids** travel as the attach cookie (5.15), or before it by probe address
   (`__bpf_usdt_ip_to_spec_id`). The program's own USDT cookie is in the spec.
 - **libbpf's linkage rule.** `usdt.bpf.h`'s functions are global and `__hidden`, and

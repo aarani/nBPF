@@ -22,6 +22,19 @@ internal enum UsdtArgumentKind : byte
     Indexed = 3,
 }
 
+/// <summary>
+/// Which <c>struct __bpf_usdt_spec</c> an object's <c>__bpf_usdt_specs</c> map holds. libbpf 1.7 made the argument type a bit-field to add the
+/// index register and scale beside it, which moved every member after it: the two differ in size, and the size of the map's values tells them apart.
+/// </summary>
+internal enum UsdtSpecLayout
+{
+    /// <summary>The <c>usdt.bpf.h</c> of libbpf 0.8 to 1.6: 16 bytes an argument, 208 in all, and no indexed arguments.</summary>
+    Libbpf08,
+
+    /// <summary>That of libbpf 1.7 and newer, and of C# <c>[Usdt]</c> programs: 24 bytes an argument, 304 in all.</summary>
+    Libbpf17,
+}
+
 /// <summary>One argument of a USDT probe site.</summary>
 /// <param name="Kind">How it is got at.</param>
 /// <param name="Value">The constant, or the offset added to the register.</param>
@@ -44,8 +57,16 @@ internal static partial class UsdtArguments
     /// <summary>USDT_MAX_ARG_CNT.</summary>
     internal const int MaxArguments = 12;
 
-    /// <summary>The size of <c>struct __bpf_usdt_spec</c>: twelve 16-byte arguments, a cookie and a count.</summary>
-    internal const int SpecSize = 208;
+    /// <summary>The size of <c>struct __bpf_usdt_spec</c>: twelve arguments of 16 or 24 bytes, a cookie and a count.</summary>
+    internal static int SpecSize(UsdtSpecLayout layout) => layout == UsdtSpecLayout.Libbpf17 ? 304 : 208;
+
+    /// <summary>The layout of a <c>__bpf_usdt_specs</c> map whose values are <paramref name="valueSize"/> bytes, or null where it is neither.</summary>
+    internal static UsdtSpecLayout? LayoutOf(uint valueSize) => valueSize switch
+    {
+        208 => UsdtSpecLayout.Libbpf08,
+        304 => UsdtSpecLayout.Libbpf17,
+        _ => null,
+    };
 
     [GeneratedRegex(@"^(-?\d+)?\(%([a-z0-9]+),%([a-z0-9]+)(?:,([1248]))?\)$")]
     private static partial Regex X86Indexed();
@@ -90,28 +111,54 @@ internal static partial class UsdtArguments
     }
 
     /// <summary>
-    /// <c>struct __bpf_usdt_spec</c> for <paramref name="arguments"/>. <paramref name="registerOffset"/> gives where in <c>struct pt_regs</c>
-    /// a register is.
+    /// <c>struct __bpf_usdt_spec</c> for <paramref name="arguments"/>, as the <c>usdt.bpf.h</c> of <paramref name="layout"/> reads it.
+    /// <paramref name="registerOffset"/> gives where in <c>struct pt_regs</c> a register is.
     /// </summary>
-    internal static byte[] Spec(IReadOnlyList<UsdtArgument> arguments, ulong cookie, Func<string, int> registerOffset)
+    /// <remarks>
+    /// The offsets are those clang gives the two structures for the BPF target. Up to libbpf 1.6 an argument is 16 bytes: <c>val_off</c> at 0,
+    /// <c>arg_type</c> (an int) at 8, <c>reg_off</c> at 12, <c>arg_signed</c> at 14 and <c>arg_bitshift</c> at 15. From libbpf 1.7 it is 24:
+    /// <c>arg_type:8</c> at 8, <c>idx_reg_off:12</c> and <c>scale_bitshift:4</c> in the 16 bits at 10 (a bit-field does not straddle its type's
+    /// boundary, so they do not start at 9), <c>__reserved:8</c> at 12, <c>reg_off</c> at 14, <c>arg_signed</c> at 16 and <c>arg_bitshift</c>
+    /// at 17. Twelve of them are followed by <c>usdt_cookie</c> and <c>arg_cnt</c>.
+    /// </remarks>
+    internal static byte[] Spec(UsdtSpecLayout layout, IReadOnlyList<UsdtArgument> arguments, ulong cookie, Func<string, int> registerOffset)
     {
-        var spec = new byte[SpecSize];
+        var indexed = layout == UsdtSpecLayout.Libbpf17;
+        var size = indexed ? 24 : 16;
+        var spec = new byte[SpecSize(layout)];
         for (var i = 0; i < arguments.Count; i++)
         {
             var argument = arguments[i];
-            var entry = spec.AsSpan(i * 16, 16);
+            var entry = spec.AsSpan(i * size, size);
             BinaryPrimitives.WriteUInt64LittleEndian(entry, argument.Value);
-            entry[8] = (byte)argument.Kind;
-            if (argument.Index is not null) // idx_reg_off:12, scale_bitshift:4; zero otherwise, where older headers have the rest of arg_type
-                BinaryPrimitives.WriteUInt16LittleEndian(entry[9..], (ushort)(registerOffset(argument.Index) | argument.ScaleShift << 12));
+            if (indexed)
+            {
+                entry[8] = (byte)argument.Kind;
+                if (argument.Index is not null)
+                {
+                    var index = registerOffset(argument.Index);
+                    if (index is < 0 or > 0xFFF)
+                        throw new NotSupportedException($"Register '{argument.Index}' is at {index} in struct pt_regs, which the 12 bits of idx_reg_off do not hold.");
+                    BinaryPrimitives.WriteUInt16LittleEndian(entry[10..], (ushort)(index | argument.ScaleShift << 12));
+                }
+            }
+            else
+            {
+                // An indexed argument keeps its type, which the headers before libbpf 1.7 do not know: their bpf_usdt_arg answers -EINVAL for
+                // it and reads the probe's other arguments.
+                BinaryPrimitives.WriteUInt32LittleEndian(entry[8..], (uint)argument.Kind);
+            }
+
+            var tail = entry[(indexed ? 14 : 12)..];
             if (argument.Register is not null)
-                BinaryPrimitives.WriteInt16LittleEndian(entry[12..], (short)registerOffset(argument.Register));
-            entry[14] = argument.Signed ? (byte)1 : (byte)0;
-            entry[15] = (byte)(64 - argument.Size * 8);
+                BinaryPrimitives.WriteInt16LittleEndian(tail, (short)registerOffset(argument.Register));
+            tail[2] = argument.Signed ? (byte)1 : (byte)0;
+            tail[3] = (byte)(64 - argument.Size * 8);
         }
 
-        BinaryPrimitives.WriteUInt64LittleEndian(spec.AsSpan(192), cookie);
-        BinaryPrimitives.WriteInt16LittleEndian(spec.AsSpan(200), (short)arguments.Count);
+        var end = spec.AsSpan(MaxArguments * size);
+        BinaryPrimitives.WriteUInt64LittleEndian(end, cookie);
+        BinaryPrimitives.WriteInt16LittleEndian(end[8..], (short)arguments.Count);
         return spec;
     }
 

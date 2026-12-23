@@ -28,19 +28,28 @@ public readonly ref struct UsdtContext
     public bool TryArg(int index, out long value) => throw KernelOnly.Exception();
 }
 
-/// <summary>Where one argument of a USDT probe is: libbpf's <c>struct __bpf_usdt_arg_spec</c>, which the loader fills in.</summary>
+/// <summary>
+/// Where one argument of a USDT probe is: <c>struct __bpf_usdt_arg_spec</c> as libbpf 1.7 and newer have it, 24 bytes, which the loader fills in.
+/// The members are where clang puts that structure's for the BPF target; its bit-fields are whole members here.
+/// </summary>
 internal struct UsdtArgSpec
 {
     /// <summary>The constant itself, or the offset from a register's value.</summary>
     public ulong ValOff;
 
-    /// <summary>
-    /// The low byte is where the argument is (<see cref="UsdtRuntime"/>'s kinds); for an indexed one, bits 8 to 19 are the index register's offset
-    /// in <c>struct pt_regs</c> and bits 20 to 23 the scale, as a shift.
-    /// </summary>
-    public uint ArgType;
+    /// <summary>Where the argument is (<see cref="UsdtRuntime"/>'s kinds): <c>arg_type:8</c>, at byte 8.</summary>
+    public byte ArgType;
 
-    /// <summary>The register's offset in <c>struct pt_regs</c>.</summary>
+    /// <summary>
+    /// For an indexed argument, the index register's offset in <c>struct pt_regs</c> in the low 12 bits and the scale, as a shift, in the high
+    /// four: <c>idx_reg_off:12</c> and <c>scale_bitshift:4</c>, at byte 10.
+    /// </summary>
+    public ushort Index;
+
+    /// <summary><c>__reserved:8</c>, at byte 12.</summary>
+    public byte Reserved;
+
+    /// <summary>The register's offset in <c>struct pt_regs</c>, at byte 14.</summary>
     public short RegOff;
 
     public byte ArgSigned;
@@ -55,7 +64,7 @@ internal struct UsdtArgSpecs
     private UsdtArgSpec _element;
 }
 
-/// <summary>libbpf's <c>struct __bpf_usdt_spec</c>: the value of <c>__bpf_usdt_specs</c>.</summary>
+/// <summary>libbpf 1.7's <c>struct __bpf_usdt_spec</c>, 304 bytes: the value of <c>__bpf_usdt_specs</c>.</summary>
 internal struct UsdtSpec
 {
     public UsdtArgSpecs Args;
@@ -102,7 +111,7 @@ internal static class UsdtRuntime
             return false;
 
         ref var arg = ref ArgAt(ref spec, index);
-        var kind = arg.ArgType & 0xff;
+        uint kind = arg.ArgType;
         ulong val = 0;
         if (kind == Constant)
         {
@@ -117,9 +126,9 @@ internal static class UsdtRuntime
             if (kind == Indexed)
             {
                 ulong indexRegister = 0;
-                if (Bpf.ProbeReadKernel(ref indexRegister, registers + ((arg.ArgType >> 8) & 0xfff)) != 0)
+                if (Bpf.ProbeReadKernel(ref indexRegister, registers + (arg.Index & 0xfffu)) != 0)
                     return false;
-                val += indexRegister << (int)((arg.ArgType >> 20) & 0xf);
+                val += indexRegister << (arg.Index >> 12);
             }
 
             if (kind != Register && Bpf.ProbeReadUser(ref val, val + arg.ValOff) != 0)

@@ -9,12 +9,15 @@ using Xunit;
 namespace Nbpf.Core.Tests;
 
 /// <summary>
-/// USDT probes: the notes of usdt-target.so, the argument descriptions on x86_64 and arm64, and the usdt fixture, whose BPF side is
-/// libbpf's usdt.bpf.h, attached to the library this process has loaded.
+/// USDT probes: the notes of usdt-target.so, the argument descriptions on x86_64 and arm64, and the usdt fixtures, whose BPF side is
+/// libbpf's usdt.bpf.h (that of 1.6 and that of 1.7, which differ in layout), attached to the library this process has loaded.
 /// </summary>
 public class UsdtAttachTests
 {
     private static readonly byte[] UsdtObject = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "usdt.bpf.o"));
+
+    /// <summary>The same programs built against the usdt.bpf.h of libbpf 1.7.</summary>
+    private static readonly byte[] Usdt17Object = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "usdt-1.7.bpf.o"));
 
     [InlineArray(8)]
     private struct Longs
@@ -125,25 +128,70 @@ public class UsdtAttachTests
         => Assert.Throws<NotSupportedException>(
             () => UsdtArguments.Parse(string.Join(' ', Enumerable.Repeat("4@$1", 13)), UsdtArguments.EM_X86_64));
 
+    // The bytes below are where clang puts the members of the two structures for the BPF target (and gcc for x86_64, which libbpf's own usdt.c
+    // is built for): see UsdtArguments.Spec.
     [Fact]
-    public void A_spec_is_laid_out_as_libbpfs()
+    public void A_spec_is_laid_out_as_libbpf_17s()
     {
-        var arguments = UsdtArguments.Parse("-4@-8(%rbp,%rax,4) 8@$3", UsdtArguments.EM_X86_64);
+        var arguments = UsdtArguments.Parse("-4@-8(%rbp,%rax,4) 2@%rax", UsdtArguments.EM_X86_64);
 
-        var spec = UsdtArguments.Spec(arguments, cookie: 0x1122334455667788, register => register == "bp" ? 32 : 80);
+        var spec = UsdtArguments.Spec(UsdtSpecLayout.Libbpf17, arguments, cookie: 0x1122334455667788, register => register == "bp" ? 32 : 80);
+
+        Assert.Equal(304, spec.Length);
+        Assert.Equal(
+            new byte[]
+            {
+                0xF8, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, // val_off: -8
+                3, 0,                                           // arg_type:8, BPF_USDT_ARG_SIB, and the byte the next bit-field cannot start in
+                0x50, 0x20,                                     // idx_reg_off:12, 80, and scale_bitshift:4, 2
+                0, 0,                                           // __reserved:8 and padding
+                32, 0,                                          // reg_off
+                1,                                              // arg_signed
+                32,                                             // arg_bitshift of a 4-byte value
+                0, 0, 0, 0, 0, 0,
+            },
+            spec[..24]);
+        Assert.Equal(
+            new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, /* BPF_USDT_ARG_REG */ 1, 0, 0, 0, 0, 0, /* reg_off */ 80, 0, 0, /* 2 bytes */ 48, 0, 0, 0, 0, 0, 0 },
+            spec[24..48]);
+        Assert.All(spec[48..288], b => Assert.Equal(0, b));
+        Assert.Equal(0x1122334455667788ul, BinaryPrimitives.ReadUInt64LittleEndian(spec.AsSpan(288)));
+        Assert.Equal(2, BinaryPrimitives.ReadInt16LittleEndian(spec.AsSpan(296)));
+        Assert.All(spec[298..], b => Assert.Equal(0, b));
+    }
+
+    [Fact]
+    public void A_spec_is_laid_out_as_libbpf_16s_and_older()
+    {
+        var arguments = UsdtArguments.Parse("-4@-8(%rbp) 2@%rax 8@(%rcx,%rdx,8)", UsdtArguments.EM_X86_64);
+
+        var spec = UsdtArguments.Spec(UsdtSpecLayout.Libbpf08, arguments, cookie: 0x1122334455667788, register => register == "bp" ? 32 : 80);
 
         Assert.Equal(208, spec.Length);
-        Assert.Equal(-8L, BinaryPrimitives.ReadInt64LittleEndian(spec));
-        Assert.Equal(3, spec[8]);                                                        // arg_type: SIB
-        Assert.Equal(80 | 2 << 12, BinaryPrimitives.ReadUInt16LittleEndian(spec.AsSpan(9))); // index register and scale
-        Assert.Equal(32, BinaryPrimitives.ReadInt16LittleEndian(spec.AsSpan(12)));
-        Assert.Equal(1, spec[14]);
-        Assert.Equal(32, spec[15]);                                                      // bit shift of a 4-byte value
-        Assert.Equal(3L, BinaryPrimitives.ReadInt64LittleEndian(spec.AsSpan(16)));
-        Assert.Equal(0, spec[24]);                                                       // arg_type: constant
-        Assert.Equal(0, spec[31]);
+        Assert.Equal(
+            new byte[]
+            {
+                0xF8, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, // val_off: -8
+                2, 0, 0, 0,                                     // arg_type, an int: BPF_USDT_ARG_REG_DEREF
+                32, 0,                                          // reg_off
+                1,                                              // arg_signed
+                32,                                             // arg_bitshift of a 4-byte value
+            },
+            spec[..16]);
+        Assert.Equal(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, /* BPF_USDT_ARG_REG */ 1, 0, 0, 0, /* reg_off */ 80, 0, 0, /* 2 bytes */ 48 }, spec[16..32]);
+        // An indexed argument has nowhere to put its index register here: it keeps the type, which these headers answer -EINVAL for.
+        Assert.Equal(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 80, 0, 0, 0 }, spec[32..48]);
+        Assert.All(spec[48..192], b => Assert.Equal(0, b));
         Assert.Equal(0x1122334455667788ul, BinaryPrimitives.ReadUInt64LittleEndian(spec.AsSpan(192)));
-        Assert.Equal(2, BinaryPrimitives.ReadInt16LittleEndian(spec.AsSpan(200)));
+        Assert.Equal(3, BinaryPrimitives.ReadInt16LittleEndian(spec.AsSpan(200)));
+    }
+
+    [Fact]
+    public void The_size_of_a_spec_says_whose_it_is()
+    {
+        Assert.Equal(UsdtSpecLayout.Libbpf08, UsdtArguments.LayoutOf(208));
+        Assert.Equal(UsdtSpecLayout.Libbpf17, UsdtArguments.LayoutOf(304));
+        Assert.Null(UsdtArguments.LayoutOf(200));
     }
 
     [KernelBtfFact]
@@ -177,6 +225,27 @@ public class UsdtAttachTests
     public unsafe void Every_form_of_argument_reaches_the_program()
     {
         using var obj = BpfObject.Load(UsdtObject);
+        var errors = ReadArguments(obj);
+
+        // The indexed argument is one the header of libbpf 1.6 cannot read, and says so.
+        Assert.Equal(-22, errors[5]);
+    }
+
+    [AttachFeatureFact(UsdtTarget = true)]
+    public void The_header_of_libbpf_17_is_given_its_own_layout_and_reads_the_indexed_argument()
+    {
+        using var obj = BpfObject.Load(Usdt17Object);
+        Assert.Equal(304u, obj.Maps[UsdtMaps.SpecsMap].ValueSize);
+        var errors = ReadArguments(obj);
+
+        Assert.Equal(0, errors[5]);
+        var arguments = obj.Global<Longs>("arguments").Value;
+        Assert.Equal(30, arguments[5]); // array[2]
+    }
+
+    /// <summary>Fires nbpf:args with read_args attached, checks all but the indexed argument (the sixth), and returns the errors of each.</summary>
+    private static unsafe Longs ReadArguments(BpfObject obj)
+    {
         var fire = UsdtTarget.Function<UsdtTarget.Arguments>("nbpf_usdt_args");
         var pair = new Pair { First = 1, Second = -2, Third = -5 };
         ulong* array = stackalloc ulong[] { 10, 20, 30, 40 };
@@ -202,9 +271,8 @@ public class UsdtAttachTests
                 Assert.Equal(0, errors[i]);
         }
 
-        // The indexed argument is one libbpf 1.6's header cannot read, and says so.
-        Assert.Equal(-22, errors[5]);
         Assert.Equal(-2, errors[7]); // -ENOENT: there are seven
+        return errors;
     }
 
     [AttachFeatureFact(UsdtTarget = true)]

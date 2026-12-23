@@ -252,7 +252,8 @@ kprobe programs; the section is what tells them apart, and it is libbpf's.
   so a uprobe's parameters are integers, and a pointer is refused as a `KPtr<T>`: it is an address in another address space,
   read with `Bpf.ProbeReadUser`.
 - **USDT arguments are read by C# in `Nbpf.Kernel`** (`UsdtRuntime`, the counterpart of libbpf's `usdt.bpf.h`), inlined into
-  the program, with libbpf's map name and layout so one loader serves C and C# objects. The object gets the map only if it has a
+  the program, with libbpf's map name and the layout of libbpf 1.7 (a 304-byte `struct __bpf_usdt_spec`, which has the index
+  register and scale of an indexed argument) so one loader serves C and C# objects. The object gets the map only if it has a
   `[Usdt]` program. The spec id is the attach cookie, which the compiled programs' floor of 5.15 has, so there is no address map.
   An argument index is a constant: the offset into the map value is then fixed, and the verifier needs no bound proved.
 - A parameter of a `[Usdt]` program is the argument at its position; one the probe lacks or that cannot be read is 0, as

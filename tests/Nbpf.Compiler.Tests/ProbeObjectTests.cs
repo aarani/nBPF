@@ -34,7 +34,7 @@ public class ProbeObjectTests
         var elf = ElfReader.Read(ObjectWriterTests.WriteObject("UsdtProbes"));
         var specs = BtfMapDefReader.Read(BtfReader.Read(elf.FindSection(".BTF")!.Data)).Single(d => d.Name == "__bpf_usdt_specs");
 
-        Assert.Equal((4u, 208u, 256u), (specs.KeySize, specs.ValueSize, specs.MaxEntries));
+        Assert.Equal((4u, 304u, 256u), (specs.KeySize, specs.ValueSize, specs.MaxEntries)); // libbpf 1.7's struct __bpf_usdt_spec
     }
 
     [Fact]

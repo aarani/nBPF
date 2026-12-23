@@ -20,7 +20,7 @@
     <None Include="../Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" Link="Fixtures/global-sections.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <!-- The USDT and uprobe target the loader's tests use, and the libbpf programs whose reading of its arguments the compiled ones are compared with. -->
     <None Include="../Nbpf.Elf.Tests/Fixtures/usdt-target.so" Link="Fixtures/usdt-target.so" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../Nbpf.Elf.Tests/Fixtures/usdt.bpf.o" Link="Fixtures/usdt.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/usdt-1.7.bpf.o" Link="Fixtures/usdt-1.7.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Nbpf.Core.Tests/UsdtTarget.cs" Link="UsdtTarget.cs" />
     <Compile Include="../Nbpf.Core.Tests/ProbeThread.cs" Link="ProbeThread.cs" />
     <!-- What each recorded kernel lets each program type call (eng/gen-helper-probes.sh). -->

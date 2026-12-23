@@ -98,8 +98,8 @@ internal sealed partial class FunctionBuilder
 
     // ------------------------------------------------------------------ USDT
 
-    /// <summary>The most arguments a USDT probe has, and the bytes of the description of one: libbpf's.</summary>
-    private const int UsdtArguments = 12, UsdtArgSpecSize = 16;
+    /// <summary>The most arguments a USDT probe has, and the bytes of the description of one (Nbpf.Kernel's UsdtArgSpec): libbpf 1.7's.</summary>
+    private const int UsdtArguments = 12, UsdtArgSpecSize = 24;
 
     /// <summary>A method of Nbpf.Kernel's UsdtRuntime, inlined here.</summary>
     private Entry InlineUsdt(Frame frame, string name, params IrInst[] args)

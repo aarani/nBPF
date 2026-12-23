@@ -502,6 +502,12 @@ USDT probes:
   spec by attach cookie (5.15) or, before it, by address in
   `__bpf_usdt_ip_to_spec_id`. It uses a `uprobe_multi` link where the program was
   loaded for one, and uprobes otherwise.
+- **libbpf versions:** objects built against the `usdt.bpf.h` of libbpf 0.8 to
+  1.6 (a 208-byte `struct __bpf_usdt_spec`) and of libbpf 1.7 and newer (304
+  bytes, with the index register and scale of an indexed argument) are both
+  read; the size of the map's values says which, and another size is refused
+  at load. The older header cannot read an indexed argument, whoever loads it:
+  its `bpf_usdt_arg` returns `-EINVAL` for that one.
 - **Limits** are the kernel's and libbpf's: without BPF cookies, a probe in a
   shared library can only be attached in one process (its addresses differ from
   process to process), and two attachments of one object cannot be at the same
@@ -509,8 +515,10 @@ USDT probes:
 - A program opened from a pin takes no new USDT attachment: the specs belong to
   the object that was loaded.
 - **Tests** (`UsdtAttachTests`): the notes and argument specs of both
-  architectures, and live runs against `usdt-target.so` with a fixture built
-  against libbpf's own `usdt.bpf.h`. The live runs are x86_64 only.
+  architectures, both layouts of the spec byte for byte, and live runs against
+  `usdt-target.so` with two fixtures built against libbpf's own `usdt.bpf.h`,
+  that of 1.6 (`usdt.bpf.o`) and that of 1.7 (`usdt-1.7.bpf.o`). The live runs
+  are x86_64 only.
 
 Replacing an attached program:
 

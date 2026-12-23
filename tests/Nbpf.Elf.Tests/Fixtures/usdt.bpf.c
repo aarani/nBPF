@@ -1,9 +1,10 @@
 // Fixture for the USDT attach tests, written against libbpf's own usdt.bpf.h, so that what the loader fills in is what libbpf's BPF side
 // reads: bpf_usdt_arg_cnt, bpf_usdt_arg and bpf_usdt_cookie, through __bpf_usdt_specs and, on a kernel without BPF cookies,
-// __bpf_usdt_ip_to_spec_id. The probes are those of usdt-target.so (usdt-target.c). The indexed argument of nbpf:args is one that libbpf
-// 1.6's header does not read: its error is recorded like the others'.
+// __bpf_usdt_ip_to_spec_id. The probes are those of usdt-target.so (usdt-target.c). The indexed argument of nbpf:args is one that the
+// header of libbpf 1.6 and older does not read and that of 1.7 does: its error is recorded like the others'.
 //
-// Built against the system's libbpf and uapi headers. Regenerate with eng/gen-fixtures.sh — do not edit usdt.bpf.o by hand.
+// Built twice: usdt.bpf.o against the system's libbpf (1.6 or older) and uapi headers, and usdt-1.7.bpf.o against the usdt.bpf.h of libbpf
+// 1.7, whose struct __bpf_usdt_spec is laid out differently. Regenerate with eng/gen-fixtures.sh — do not edit either by hand.
 #include <stdbool.h>
 #include <linux/types.h>
 #include <linux/bpf.h>

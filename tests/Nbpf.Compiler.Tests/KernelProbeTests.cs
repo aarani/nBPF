@@ -180,7 +180,8 @@ public class KernelProbeTests
             return;
 
         using var obj = Load("UsdtProbes");
-        using var libbpf = BpfObject.Load(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "usdt.bpf.o")));
+        // The fixture built against libbpf 1.7's header, which reads the indexed argument (the sixth) as well.
+        using var libbpf = BpfObject.Load(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "usdt-1.7.bpf.o")));
         var fire = UsdtTarget.Function<UsdtTarget.Arguments>("nbpf_usdt_args");
         var pair = new Pair { First = 1, Second = -2, Third = -5 };
         ulong* array = stackalloc ulong[] { 10, 20, 30, 40 };
@@ -202,9 +203,6 @@ public class KernelProbeTests
         var errors = libbpf.Global<Longs>("errors").Value;
         for (var i = 0; i < 8; i++)
         {
-            // libbpf 1.6's header does not read the indexed argument (the sixth): that one is compared with the array instead.
-            if (i == 5)
-                continue;
             Assert.Equal(errors[i] == 0 ? 1ul : 0ul, read[(uint)i]);
             Assert.Equal(expected[i], arguments[(uint)i]);
         }

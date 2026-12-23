@@ -19,9 +19,13 @@ internal sealed class UsdtMaps
     private readonly Stack<int> _free = new();
     private int _next;
 
-    private UsdtMaps(BpfMapHandle specs, int capacity, BpfMapHandle? addresses)
+    /// <summary>Which libbpf's <c>struct __bpf_usdt_spec</c> the object's programs read: what <see cref="Add"/> takes.</summary>
+    internal UsdtSpecLayout Layout { get; }
+
+    private UsdtMaps(BpfMapHandle specs, UsdtSpecLayout layout, int capacity, BpfMapHandle? addresses)
     {
         _specs = specs;
+        Layout = layout;
         _capacity = capacity;
         _addresses = addresses;
     }
@@ -31,10 +35,12 @@ internal sealed class UsdtMaps
     {
         if (!maps.TryGetValue(SpecsMap, out var specs))
             return null;
-        if (specs.KeySize != 4 || specs.ValueSize != UsdtArguments.SpecSize)
+        if (specs.KeySize != 4 || UsdtArguments.LayoutOf(specs.ValueSize) is not { } layout)
             throw new InvalidDataException(
-                $"The object's {SpecsMap} map has {specs.KeySize}-byte keys and {specs.ValueSize}-byte values, not libbpf's 4 and {UsdtArguments.SpecSize}.");
-        return new UsdtMaps(specs.Handle, (int)specs.MaxEntries, maps.TryGetValue(AddressMap, out var addresses) ? addresses.Handle : null);
+                $"The object's {SpecsMap} map has {specs.KeySize}-byte keys and {specs.ValueSize}-byte values: neither those of libbpf 0.8 to 1.6 " +
+                $"(4 and {UsdtArguments.SpecSize(UsdtSpecLayout.Libbpf08)}) nor those of libbpf 1.7 and newer " +
+                $"(4 and {UsdtArguments.SpecSize(UsdtSpecLayout.Libbpf17)}).");
+        return new UsdtMaps(specs.Handle, layout, (int)specs.MaxEntries, maps.TryGetValue(AddressMap, out var addresses) ? addresses.Handle : null);
     }
 
     /// <summary>Writes <paramref name="spec"/> at an id of its own, which it returns.</summary>
