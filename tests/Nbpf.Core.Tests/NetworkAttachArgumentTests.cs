@@ -9,10 +9,14 @@ public class NetworkAttachArgumentTests
 {
     private static BpfProgram Program(BpfProgType type, string? section = null) => new(new BpfProgHandle(), type, section);
 
-    [Fact]
+    [LinuxFact]
     public void A_refused_sockmap_attach_gives_the_map_back()
     {
+        // Any fd will do to show who keeps it open, so no bpf(2) is needed.
+        var file = File.OpenHandle("/dev/null");
         var map = new BpfMapHandle();
+        map.SetFd((int)file.DangerousGetHandle());
+        file.SetHandleAsInvalid(); // the map handle owns the fd now
 
         Assert.Throws<ArgumentOutOfRangeException>(() => Program(BpfProgType.SkMsg).AttachSockMap(map, (TargetAttachMechanism)9));
 
