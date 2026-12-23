@@ -24,6 +24,17 @@ public enum XdpAction : int
     Redirect = 4,
 }
 
+/// <summary>What an <c>sk_lookup</c>, <c>sk_reuseport</c>, <c>sk_msg</c> or <c>sk_skb</c> verdict program returns (<c>enum sk_action</c>).</summary>
+public enum SkAction : int
+{
+    /// <summary><c>SK_DROP</c> = 0, added in Linux 4.14.</summary>
+    [KernelConstant("SK_DROP")]
+    Drop = 0,
+    /// <summary><c>SK_PASS</c> = 1, added in Linux 4.14.</summary>
+    [KernelConstant("SK_PASS")]
+    Pass = 1,
+}
+
 /// <summary>What a traffic control program returns (the <c>TC_ACT_*</c> values of <c>linux/pkt_cls.h</c>): what the kernel does with the packet next.</summary>
 public enum TcAction : int
 {

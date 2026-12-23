@@ -148,6 +148,10 @@ var xdpAction = ReadNamedEnum(newestText, "xdp_action");
 if (xdpAction is null)
     return Fail("no `enum xdp_action` in " + releases[^1].Tag);
 standalone.Add(("XdpAction", "What an XDP program returns (<c>enum xdp_action</c>): what the kernel does with the packet.", xdpAction, false, "int"));
+var skAction = ReadNamedEnum(newestText, "sk_action");
+if (skAction is null)
+    return Fail("no `enum sk_action` in " + releases[^1].Tag);
+standalone.Add(("SkAction", "What an <c>sk_lookup</c>, <c>sk_reuseport</c>, <c>sk_msg</c> or <c>sk_skb</c> verdict program returns (<c>enum sk_action</c>).", skAction, false, "int"));
 var mapCreate = ReadCommentedEnum(newestText, "flags for BPF_MAP_CREATE command");
 if (mapCreate is null)
     return Fail("no enum under the comment `flags for BPF_MAP_CREATE command` in " + releases[^1].Tag);
@@ -201,7 +205,7 @@ foreach (var release in releases)
                 flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
 }
 foreach (var release in releases)
-    foreach (Match d in Regex.Matches(File.ReadAllText(release.Path), @"^(?:#define\s+|\s*)(?<n>(?:BPF|BTF|XDP)_[A-Z0-9_]+)\b(?=\s*(?:=|,|\s|$))", RegexOptions.Multiline))
+    foreach (Match d in Regex.Matches(File.ReadAllText(release.Path), @"^(?:#define\s+|\s*)(?<n>(?:BPF|BTF|XDP|SK)_[A-Z0-9_]+)\b(?=\s*(?:=|,|\s|$))", RegexOptions.Multiline))
         if (flagNames.Contains(d.Groups["n"].Value))
             flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
 // A header names the helpers an enum is for, and names fewer of them over time (clone_redirect's flags became "bpf_redirect and bpf_redirect_map's"):
@@ -285,9 +289,10 @@ var byHand = new Dictionary<string, string>
     ["sk_storage_get"] = "SkStorage", ["sk_storage_delete"] = "SkStorage.Delete", ["inode_storage_get"] = "InodeStorage", ["inode_storage_delete"] = "InodeStorage.Delete",
     ["task_storage_get"] = "TaskStorage", ["task_storage_delete"] = "TaskStorage.Delete", ["cgrp_storage_get"] = "CgrpStorage", ["cgrp_storage_delete"] = "CgrpStorage.Delete",
     ["get_local_storage"] = "CgroupStorage.Get and PerCpuCgroupStorage.Get", ["user_ringbuf_drain"] = "UserRingBuffer.Drain",
+    ["sk_redirect_map"] = "SockMap.Redirect", ["sk_redirect_hash"] = "SockHash.Redirect",
 };
 
-// The issue each of these waits for: #43 program types, #47 map types.
+// The issue each of these waits for: #43 program types.
 var waiting = new Dictionary<int, string[]>
 {
     [43] =
@@ -296,10 +301,10 @@ var waiting = new Dictionary<int, string[]>
         "setsockopt", "getsockopt", "sysctl_get_name", "sysctl_get_current_value", "sysctl_get_new_value", "sysctl_set_new_value", "perf_prog_read_value", "read_branch_records",
         "rc_repeat", "rc_keydown", "rc_pointer_rel", "lwt_push_encap", "lwt_seg6_store_bytes", "lwt_seg6_action", "seq_printf", "seq_write", "seq_printf_btf", "sys_bpf",
         "btf_find_by_name_kind", "kallsyms_lookup_name", "bprm_opts_set", "ima_inode_hash", "ima_file_hash", "tcp_send_ack",
-    ],
 
-    // The socket map helpers take the contexts of the programs that call them (sock_ops, sk_skb, sk_msg and sk_reuseport), which #43 adds.
-    [47] = ["sk_redirect_map", "sock_map_update", "sk_redirect_hash", "sock_hash_update", "msg_redirect_map", "msg_redirect_hash", "sk_select_reuseport"],
+        // These put sockets in socket maps and pick them from them, with the contexts of sock_ops, sk_msg and sk_reuseport programs.
+        "sock_map_update", "sock_hash_update", "msg_redirect_map", "msg_redirect_hash", "sk_select_reuseport",
+    ],
 };
 
 // Where the prototype does not say enough, the role of each parameter ("" is what the prototype says): ctx any context; skb; in/buf a buffer read/written whose size is the

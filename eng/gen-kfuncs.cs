@@ -31,7 +31,6 @@ var unsupported = new (string Pattern, string Needs)[]
 {
     (@"^(scx_|hid_bpf_|bpf_qdisc_|bpf_skb_set_hash|bpf_kfunc_dst)", "a struct_ops program (#43)"),
     (@"^(tcp_|bbr_|cubictcp_|dctcp_)", "a struct_ops program: TCP congestion control (#43)"),
-    (@"^bpf_arena_", "arena maps and address spaces (#47)"),
 
     (@"^bpf_session_", "kprobe session programs (#76)"),
 };
@@ -168,6 +167,8 @@ foreach (var function in kfuncs)
         IBtfInt { IsBool: true } => "bool",
         IBtfInt i when scalars.TryGetValue(((int)i.SizeBytes, i.IsSigned), out var cs) => cs,
         IBtfEnum e when scalars.TryGetValue(((int)e.SizeBytes, false), out var enumCs) => enumCs,
+        // An address in an arena (void __arena *): the program reaches it with Arena.Ref.
+        IBtfPtr { Pointee: IBtfTypeTag { Name: "address_space(1)" } } => "ulong",
         IBtfPtr { Pointee: var to } when Strip(to) is (IBtfStruct or IBtfUnion or IBtfFwd) and var s && markers.TryGetValue(s!.Name, out var marker) => $"KPtr<Vmlinux.{marker}>",
         // Memory of the size a buffer says (bpf_dynptr_slice): nullable, like a map value.
         IBtfPtr { Pointee: var to } when Strip(to) is null && generics.Any(g => g.Name == "T") => "MapValue<T>",
@@ -183,6 +184,8 @@ foreach (var function in kfuncs)
     var generic_ = generics.Count == 0 ? "" : $"<{string.Join(", ", generics.Select(g => g.Name))}>";
     var constraints = string.Concat(generics.Select(g => $" where {g.Name} : {g.Constraint}"));
     var memory = generics.Any(g => g.Name is "T" or "TBuffer") ? " A buffer's size is its type's." : "";
+    if (proto.Params.Select(x => x.Type).Append(proto.ReturnType).Any(t => t is IBtfPtr { Pointee: IBtfTypeTag { Name: "address_space(1)" } }))
+        memory += " An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.";
     text.AppendLine($"    /// <summary>The kernel function <c>{function.Name}</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.{memory}</summary>");
     text.AppendLine($"    [KfuncStub(\"{function.Name}\", \"{string.Join(",", registers)}\")]");
     text.AppendLine($"    public static {result} {method}{generic_}({string.Join(", ", declarations)}){constraints} => throw KernelOnly.Exception();");

@@ -118,3 +118,20 @@ public static partial class InodeMaps
         return 0;
     }
 }
+
+/// <summary>The socket maps' verdicts, which are for <c>sk_skb</c> programs. The compiler has none, so this tc program is only compiled.</summary>
+[BpfObject]
+public static partial class SocketVerdicts
+{
+    [MaxEntries(4)] static SockMap socks;
+    [MaxEntries(4)] static SockHash<ulong> named;
+
+    [Tc]
+    public static TcAction Verdict(SkBuffContext ctx)
+    {
+        ulong name = 42;
+        if (socks.Redirect(ctx, 0, RedirectFlags.Ingress) == SkAction.Pass)
+            return (TcAction)(int)named.Redirect(ctx, in name);
+        return TcAction.Ok;
+    }
+}

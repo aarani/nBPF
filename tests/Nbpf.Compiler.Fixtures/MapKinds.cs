@@ -333,6 +333,50 @@ public static partial class PinnedMapKinds
     }
 }
 
+/// <summary>
+/// The arena's kfuncs (Linux 6.9): a page allocated and freed by sleepable programs, on the function the kernel has for testing them, for a thread the test has named.
+/// </summary>
+[BpfObject(License = "GPL")]
+public static partial class ArenaPages
+{
+    static readonly ulong ExpectedLow = 0;
+    static readonly ulong ExpectedHigh = 0;
+    static ulong page;
+
+    [MaxEntries(8)] static Arena memory;
+
+    private static bool IsTheTest()
+    {
+        CommBytes comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        return comm.Low == ExpectedLow && comm.High == ExpectedHigh;
+    }
+
+    [Fentry("bpf_fentry_test1", Sleepable = true)]
+    public static int Allocate(int a)
+    {
+        if (!IsTheTest() || page != 0)
+            return 0;
+
+        var address = Kfuncs.BpfArenaAllocPages(memory, 0, 1, -1, 0);
+        if (address == 0)
+            return 0;
+
+        ref var value = ref memory.Ref<ulong>(address);
+        value = 0x6e627066;
+        page = address;
+        return 0;
+    }
+
+    [Fentry("bpf_fentry_test1", Sleepable = true)]
+    public static int Free(int a)
+    {
+        if (IsTheTest() && page != 0)
+            Kfuncs.BpfArenaFreePages(memory, page, 1);
+        return 0;
+    }
+}
+
 /// <summary>A pinned arena (Linux 6.9), made at an address so that another process can map it too.</summary>
 [BpfObject(License = "GPL")]
 public static partial class PinnedArena
@@ -348,6 +392,39 @@ public static partial class PinnedArena
     {
         kept += 1;
         return TcAction.Ok;
+    }
+}
+
+/// <summary><c>bpf_arena_reserve_pages</c> (Linux 6.16): the page at an address the host picks is reserved, so that no allocation gets it.</summary>
+[BpfObject(License = "GPL")]
+public static partial class ArenaReserve
+{
+    static readonly ulong ExpectedLow = 0;
+    static readonly ulong ExpectedHigh = 0;
+    static ulong address;
+    static long first;
+    static long again;
+    static ulong allocated;
+
+    [MaxEntries(8)] static Arena memory;
+
+    private static bool IsTheTest()
+    {
+        CommBytes comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        return comm.Low == ExpectedLow && comm.High == ExpectedHigh;
+    }
+
+    [Fentry("bpf_fentry_test1", Sleepable = true)]
+    public static int Reserve(int a)
+    {
+        if (!IsTheTest())
+            return 0;
+
+        first = Kfuncs.BpfArenaReservePages(memory, address, 1);
+        again = Kfuncs.BpfArenaReservePages(memory, address, 1);
+        allocated = Kfuncs.BpfArenaAllocPages(memory, address, 1, -1, 0);
+        return 0;
     }
 }
 
