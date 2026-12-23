@@ -600,6 +600,193 @@ public class CoreReloResolverTests
         Assert.Equal(0ul, Resolve(local, ls, "0", BtfCoreReloKind.TypeMatches, different).NewValue);
     }
 
+    // ---- type matching and compatibility (libbpf's two relations) ----------------
+
+    private delegate int Shape(BtfBlobBuilder graph);
+
+    private static int Int(BtfBlobBuilder g, string name = "int", int size = 4, bool signed = true)
+        => g.AddInt(name, size, signed ? BtfBlobBuilder.IntEncoding.Signed : BtfBlobBuilder.IntEncoding.None);
+
+    /// <summary>Probes <c>s</c> on each side: struct s { T m; } for TypeMatches, and
+    /// typedef T s for the compatibility kinds, which do not look at members.</summary>
+    private static ulong Probe(Shape local, Shape target, BtfCoreReloKind kind = BtfCoreReloKind.TypeMatches)
+    {
+        (BtfBlobBuilder, int) Wrap(Shape member)
+        {
+            var graph = new BtfBlobBuilder();
+            var type = member(graph);
+            return (graph, kind == BtfCoreReloKind.TypeMatches
+                ? graph.AddStruct("s", 64, new Member("m", type, 0))
+                : graph.AddTypedef("s", type));
+        }
+
+        var (l, root) = Wrap(local);
+        var (t, _) = Wrap(target);
+        return Resolve(l, root, "0", kind, t).NewValue;
+    }
+
+    [Fact]
+    public void A_forward_declaration_behind_a_pointer_matches_its_own_kind_only()
+    {
+        Shape full = g => g.AddPtr(g.AddStruct("foo", 4, new Member("a", Int(g), 0)));
+        Shape fwd = g => g.AddPtr(g.AddFwd("foo", isUnion: false));
+        Shape unionFwd = g => g.AddPtr(g.AddFwd("foo", isUnion: true));
+
+        Assert.Equal(1ul, Probe(full, fwd));
+        Assert.Equal(1ul, Probe(fwd, full));
+        Assert.Equal(1ul, Probe(fwd, fwd));
+        Assert.Equal(0ul, Probe(full, unionFwd));
+        Assert.Equal(0ul, Probe(unionFwd, full));
+        Assert.Equal(0ul, Probe(g => g.AddFwd("foo", false), g => g.AddStruct("foo", 0)));
+    }
+
+    [Fact]
+    public void A_composite_behind_a_pointer_is_compared_by_name_only()
+    {
+        Shape one = g => g.AddPtr(g.AddStruct("foo", 4, new Member("a", Int(g), 0)));
+        Shape other = g => g.AddPtr(g.AddStruct("foo", 4, new Member("b", Int(g), 0)));
+        Shape renamed = g => g.AddPtr(g.AddStruct("bar", 4, new Member("a", Int(g), 0)));
+
+        Assert.Equal(1ul, Probe(one, other));
+        Assert.Equal(0ul, Probe(one, renamed));
+    }
+
+    [Fact]
+    public void Matching_ints_need_the_same_size_and_signedness_but_not_name()
+    {
+        Assert.Equal(0ul, Probe(g => Int(g), g => Int(g, signed: false)));
+        Assert.Equal(0ul, Probe(g => Int(g), g => Int(g, size: 8)));
+        Assert.Equal(1ul, Probe(g => Int(g, "long int", 8), g => Int(g, "long", 8)));
+        Assert.Equal(1ul, Probe(g => Int(g, "char", 1), g => Int(g, "char", 1, signed: false)));
+        Assert.Equal(0ul, Probe(g => Int(g, "char", 1), g => Int(g, "signed char", 1)));
+    }
+
+    [Fact]
+    public void Nested_ints_are_compared_at_any_depth()
+    {
+        static Shape Nested(int size) => g =>
+        {
+            var inner = g.AddStruct("inner", size, new Member("x", Int(g, size: size), 0));
+            return g.AddStruct("outer", size, new Member("in", inner, 0));
+        };
+
+        Assert.Equal(1ul, Probe(Nested(4), Nested(4)));
+        Assert.Equal(0ul, Probe(Nested(4), Nested(8)));
+    }
+
+    [Fact]
+    public void Matching_enums_need_the_size_and_every_local_value()
+    {
+        Shape small = g => g.AddEnum("e", 4, false, ("A", 0), ("B", 1));
+
+        Assert.Equal(1ul, Probe(small, g => g.AddEnum64("e", 4, false, ("A", 0), ("B", 1))));
+        Assert.Equal(0ul, Probe(small, g => g.AddEnum64("e", 8, false, ("A", 0), ("B", 1))));
+        Assert.Equal(0ul, Probe(small, g => g.AddEnum("e", 4, false, ("A", 0), ("C", 1))));
+        Assert.Equal(0ul, Probe(
+            g => g.AddEnum("e", 4, false, ("A", 0), ("A___x", 0)),
+            g => g.AddEnum("e", 4, false, ("A", 0))));
+    }
+
+    [Fact]
+    public void Matching_composites_ignore_order_extras_and_member_flavors()
+    {
+        Shape local = g => g.AddStruct("foo", 8, new Member("a", Int(g), 0), new Member("b___x", Int(g), 32));
+        Shape target = g => g.AddStruct("foo", 12,
+            new Member("b", Int(g), 0), new Member("extra", Int(g), 32), new Member("a", Int(g), 64));
+
+        Assert.Equal(1ul, Probe(local, target));
+    }
+
+    [Fact]
+    public void Matching_composites_cannot_have_more_members_than_the_target()
+        => Assert.Equal(0ul, Probe(
+            g => g.AddUnion("u", 4, new Member("a", Int(g), 0), new Member("a___x", Int(g), 0)),
+            g => g.AddUnion("u", 4, new Member("a", Int(g), 0))));
+
+    [Fact]
+    public void Typedef_chains_and_modifiers_are_transparent()
+    {
+        Shape wrapped = g => g.AddConst(g.AddVolatile(g.AddTypedef("a_t",
+            g.AddTypedef("b_t", g.AddRestrict(g.AddTypeTag("user", g.AddPtr(Int(g))))))));
+
+        Assert.Equal(1ul, Probe(wrapped, g => g.AddPtr(Int(g))));
+        Assert.Equal(1ul, Probe(wrapped, g => g.AddPtr(Int(g)), BtfCoreReloKind.TypeExists));
+    }
+
+    [Fact]
+    public void Floats_match_and_are_compatible_with_nothing()
+    {
+        Shape single = g => g.AddFloat("float", 4);
+
+        Assert.Equal(0ul, Probe(single, single));
+        Assert.Equal(0ul, Probe(single, single, BtfCoreReloKind.TypeExists));
+    }
+
+    [Fact]
+    public void Compatibility_ignores_int_shape_but_not_the_legacy_bit_offset()
+    {
+        Shape offset = g => g.AddInt("int", 4, bits: 8, offset: 8);
+
+        Assert.Equal(1ul, Probe(g => Int(g), g => Int(g, "u64", 8, false), BtfCoreReloKind.TypeExists));
+        Assert.Equal(0ul, Probe(g => g.AddPtr(Int(g)), g => g.AddPtr(offset(g)), BtfCoreReloKind.TypeExists));
+    }
+
+    [Fact]
+    public void Compatibility_follows_pointer_chains_and_prototypes_to_the_end()
+    {
+        Shape toInt = g => g.AddPtr(g.AddPtr(g.AddPtr(Int(g))));
+        Shape toStruct = g => g.AddPtr(g.AddPtr(g.AddPtr(g.AddStruct("x", 0))));
+        static Shape Proto(Shape parameter) => g => g.AddPtr(g.AddFuncProto(0, ("p", parameter(g))));
+
+        Assert.Equal(0ul, Probe(toInt, toStruct, BtfCoreReloKind.TypeExists));
+        Assert.Equal(1ul, Probe(Proto(toInt), Proto(toInt), BtfCoreReloKind.TypeExists));
+        Assert.Equal(0ul, Probe(Proto(toInt), Proto(toStruct), BtfCoreReloKind.TypeExists));
+        Assert.Equal(0ul, Probe(Proto(toInt), Proto(toStruct)));
+    }
+
+    [Theory]
+    [InlineData(BtfCoreReloKind.TypeMatches)]
+    [InlineData(BtfCoreReloKind.TypeExists)]
+    public void Going_past_the_depth_limit_fails_the_relocation(BtfCoreReloKind kind)
+    {
+        static Shape Pointers(int count) => g =>
+        {
+            var type = Int(g);
+            for (int i = 0; i < count; i++)
+                type = g.AddPtr(type);
+            return g.AddTypedef("p", type);
+        };
+
+        // A typedef root, so the chain is the whole comparison: 31 pointers and the int fit.
+        static ulong Root(Shape shape, BtfCoreReloKind kind)
+        {
+            var local = new BtfBlobBuilder();
+            var root = shape(local);
+            var target = new BtfBlobBuilder();
+            shape(target);
+            return Resolve(local, root, "0", kind, target).NewValue;
+        }
+
+        Assert.Equal(1ul, Root(Pointers(31), kind));
+        Assert.Throws<CoreReloException>(() => Root(Pointers(32), kind));
+    }
+
+    [Fact]
+    public void Matching_members_nested_past_the_depth_limit_fails_the_relocation()
+    {
+        static Shape Nested(int count) => g =>
+        {
+            var type = Int(g);
+            for (int i = 0; i < count; i++)
+                type = g.AddStruct("n", 4, new Member("x", type, 0));
+            return type;
+        };
+
+        // Probe's wrapper is one more level, and the int at the bottom another.
+        Assert.Equal(1ul, Probe(Nested(30), Nested(30)));
+        Assert.Throws<CoreReloException>(() => Probe(Nested(31), Nested(31)));
+    }
+
     // ---- flavors and candidates --------------------------------------------------
 
     [Fact]
