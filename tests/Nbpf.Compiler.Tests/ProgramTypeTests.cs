@@ -25,7 +25,8 @@ public class ProgramTypeTests
     [Theory]
     [InlineData("CgroupPrograms", "cgroup_skb/egress,cgroup/sock_create,cgroup/connect4,cgroup/dev,cgroup/sysctl,cgroup/setsockopt")]
     [InlineData("SocketPrograms", "sockops,sk_msg,sk_skb/stream_parser,sk_skb/stream_verdict,sk_reuseport,sk_lookup")]
-    [InlineData("PacketProgramTypes", "socket,flow_dissector,lwt_xmit,lirc_mode2")]
+    [InlineData("PacketProgramTypes", "socket,flow_dissector,lwt_xmit")]
+    [InlineData("LircPrograms", "lirc_mode2")]
     [InlineData("NetfilterPrograms", "netfilter")]
     public void Each_attribute_puts_its_program_in_the_section_the_loader_reads(string type, string sections)
     {

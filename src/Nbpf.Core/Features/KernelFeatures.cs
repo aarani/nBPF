@@ -201,6 +201,8 @@ public sealed class KernelFeatures : IKernelFeatures
     {
         BpfProgType.CgroupSockAddr => (uint)BpfAttachType.CgroupInet4Connect,
         BpfProgType.CgroupSockopt => (uint)CgroupAttachType.Getsockopt,
+        BpfProgType.SkLookup => (uint)BpfAttachType.SkLookup,
+        BpfProgType.Netfilter => (uint)BpfAttachType.Netfilter,
         _ => 0,
     };
 

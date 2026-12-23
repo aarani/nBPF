@@ -13,10 +13,11 @@ namespace Nbpf.Compiler.Tests;
 /// </summary>
 public class KernelObjectBtfTests
 {
-    /// <summary>The fixtures that use what a kernel newer than the compiled programs' floor brought: a map type or a kfunc.</summary>
+    /// <summary>The fixtures that use what a kernel newer than the compiled programs' floor brought: a map type, a kfunc or a program type.</summary>
     private static readonly Dictionary<string, Version> Since = new()
     {
         ["BloomMaps"] = new(5, 16), ["ArenaMaps"] = new(6, 9), ["PinnedArena"] = new(6, 9), ["ArenaPages"] = new(6, 9), ["ArenaReserve"] = new(6, 16),
+        ["NetfilterPrograms"] = new(6, 4),
     };
 
     public static TheoryData<string> Fixtures()
@@ -30,6 +31,8 @@ public class KernelObjectBtfTests
                 // xdp.frags and bpf_xdp_get_buff_len (KernelXdpFragsTests), and attach cookies, which USDT programs and MultiProbes read.
                 && !(type.Name.StartsWith("XdpFrags", StringComparison.Ordinal) && Environment.OSVersion.Version < new Version(5, 18))
                 && !((type.Name is "MultiProbes" or "UsdtProbes") && Environment.OSVersion.Version < new Version(5, 15))
+                // Not every kernel is built to decode infrared (the CI runner's is not).
+                && !(type.Name.StartsWith("Lirc", StringComparison.Ordinal) && KernelRequirement.SkipReason(Nbpf.Core.Native.BpfProgType.LircMode2) is not null)
                 && !(Since.TryGetValue(type.Name, out var since) && Environment.OSVersion.Version < since))
                 names.Add(type.Name);
         return names;

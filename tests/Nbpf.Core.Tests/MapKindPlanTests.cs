@@ -98,9 +98,9 @@ public class MapKindPlanTests
     [Fact]
     public void Programs_in_map_values_are_loaded_for_where_they_run()
     {
-        Assert.Equal(33u, ProgSections.XdpAttachType("xdp/devmap"));
-        Assert.Equal(35u, ProgSections.XdpAttachType("xdp/cpumap"));
-        Assert.Equal(0u, ProgSections.XdpAttachType("xdp"));
-        Assert.Equal(0u, ProgSections.XdpAttachType("xdp/devmap_stats"));
+        Assert.Equal(33u, ProgSections.ExpectedAttachType("xdp/devmap"));
+        Assert.Equal(35u, ProgSections.ExpectedAttachType("xdp/cpumap"));
+        Assert.Equal(0u, ProgSections.ExpectedAttachType("xdp"));
+        Assert.Equal(0u, ProgSections.ExpectedAttachType("xdp/devmap_stats"));
     }
 }

@@ -210,7 +210,7 @@ public sealed class CgroupProgram
     public BpfProgram Program { get; }
 
     public CgroupProgram(BpfProgram program) =>
-        Program = TypedProgram.Expect(program, "a cgroup", BpfProgType.CgroupSkb, BpfProgType.CgroupSock, BpfProgType.CgroupSockAddr, BpfProgType.CgroupDevice, BpfProgType.CgroupSysctl, BpfProgType.CgroupSockopt);
+        Program = TypedProgram.Expect(program, "a cgroup", BpfProgType.CgroupSkb, BpfProgType.CgroupSock, BpfProgType.CgroupSockAddr, BpfProgType.CgroupDevice, BpfProgType.CgroupSysctl, BpfProgType.SockOps, BpfProgType.CgroupSockopt);
 
     /// <summary>Attaches to the cgroup directory at the hook the section names; it then runs for every process in that cgroup and below. Dispose the result to detach.</summary>
     public CgroupAttachment Attach(string cgroupPath, CgroupAttachMechanism mechanism = CgroupAttachMechanism.Auto) => Program.AttachCgroup(cgroupPath, mechanism);

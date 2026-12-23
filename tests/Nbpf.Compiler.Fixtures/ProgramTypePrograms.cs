@@ -86,6 +86,11 @@ public static partial class SocketPrograms
 {
     [MaxEntries(8)] static ArrayMap<uint, ulong> seen;
 
+    /// <summary>The sockets the message and verdict programs are attached to.</summary>
+#pragma warning disable CS0169 // the programs are attached to the map; none reads it
+    [MaxEntries(2)] static SockMap sockets;
+#pragma warning restore CS0169
+
     private static void Set(uint slot, ulong value)
     {
         var entry = seen.Lookup(slot);
@@ -112,7 +117,11 @@ public static partial class SocketPrograms
     public static int Parse(SkBuffContext ctx) => (int)ctx.Len;
 
     [SkSkb(SkSkbHook.StreamVerdict)]
-    public static SkAction Verdict(SkBuffContext ctx) => ctx.Len > 1024 ? SkAction.Drop : SkAction.Pass;
+    public static SkAction Verdict(SkBuffContext ctx)
+    {
+        Set(3, ctx.Len);
+        return ctx.Len > 1024 ? SkAction.Drop : SkAction.Pass;
+    }
 
     [SkReuseport]
     public static SkAction Choose(SkReuseportContext ctx)
@@ -130,7 +139,7 @@ public static partial class SocketPrograms
     }
 }
 
-/// <summary>The programs on packets outside XDP and tc, and the infrared decoder.</summary>
+/// <summary>The programs on packets outside XDP and tc.</summary>
 [BpfObject]
 public static partial class PacketProgramTypes
 {
@@ -150,8 +159,8 @@ public static partial class PacketProgramTypes
         var keys = ctx.FlowKeys;
         keys.Nhoff = 14;
         keys.Thoff = 34;
-        keys.AddrProto = NetworkOrder.ToHost((ushort)ctx.Protocol);
-        keys.IpProto = 17;
+        keys.AddrProto = EtherType.Ip;
+        keys.IpProto = (byte)IpProto.Udp;
         keys.Sport = NetworkOrder.ToNetwork((ushort)1234);
         return BpfRetCode.Ok;
     }
@@ -164,11 +173,19 @@ public static partial class PacketProgramTypes
             count.Value += 1;
         return ctx.Len > 2000 ? BpfRetCode.Drop : BpfRetCode.Ok;
     }
+}
 
+/// <summary>The infrared decoder, an object of its own: kernels without <c>CONFIG_BPF_LIRC_MODE2</c> refuse it.</summary>
+[BpfObject]
+public static partial class LircPrograms
+{
+    [MaxEntries(1)] static ArrayMap<uint, ulong> seen;
+
+    /// <summary>Counts the pulses.</summary>
     [LircMode2]
     public static int Decode(LircContext ctx)
     {
-        var count = seen.Lookup(1);
+        var count = seen.Lookup(0);
         if (!count.IsNull && (LircMode2)(ctx.Sample & (uint)LircMode2.Mask) == LircMode2.Pulse)
             count.Value += 1;
         return 0;

@@ -69,6 +69,23 @@ public class ProgSectionsTests
     [InlineData("uretprobe.multi", BpfProgType.Kprobe)]
     [InlineData("usdt/usr/lib/libc.so.6:libc:setjmp", BpfProgType.Kprobe)]
     [InlineData("usdt", BpfProgType.Kprobe)]
+    [InlineData("sockops", BpfProgType.SockOps)]
+    [InlineData("socket", BpfProgType.SocketFilter)]
+    [InlineData("sk_msg", BpfProgType.SkMsg)]
+    [InlineData("sk_skb", BpfProgType.SkSkb)]
+    [InlineData("sk_skb/stream_parser", BpfProgType.SkSkb)]
+    [InlineData("sk_skb/stream_verdict", BpfProgType.SkSkb)]
+    [InlineData("sk_skb/verdict", BpfProgType.SkSkb)]
+    [InlineData("sk_reuseport", BpfProgType.SkReuseport)]
+    [InlineData("sk_reuseport/migrate", BpfProgType.SkReuseport)]
+    [InlineData("sk_lookup", BpfProgType.SkLookup)]
+    [InlineData("flow_dissector", BpfProgType.FlowDissector)]
+    [InlineData("lwt_in", BpfProgType.LwtIn)]
+    [InlineData("lwt_out", BpfProgType.LwtOut)]
+    [InlineData("lwt_xmit", BpfProgType.LwtXmit)]
+    [InlineData("lwt_seg6local", BpfProgType.LwtSeg6Local)]
+    [InlineData("lirc_mode2", BpfProgType.LircMode2)]
+    [InlineData("netfilter", BpfProgType.Netfilter)]
     public void Known_section_names_resolve_to_their_program_type(string section, BpfProgType expected)
     {
         Assert.True(ProgSections.TryResolve(section, out var type));
@@ -92,8 +109,9 @@ public class ProgSectionsTests
     [InlineData("cgroup_skb/forward")]
     [InlineData("cgroup")]
     [InlineData("cgroup/connect")]
-    // Program types nBPF does not load yet.
-    [InlineData("sockops")]
+    // Program types nBPF does not load yet, and look-alikes of the ones it does.
+    [InlineData("sockops/")]
+    [InlineData("sk_skb/stream")]
     [InlineData("tc/forward")]
     [InlineData("fmod_ret/do_unlinkat")]
     [InlineData("tcx")]
@@ -112,8 +130,10 @@ public class ProgSectionsTests
         Assert.Equal(
             "'xdp', 'xdp.frags', 'tc/ingress', 'tc/egress', 'tcx/ingress', 'tcx/egress', 'tc', 'classifier', " +
             "'kprobe', 'kretprobe', 'uprobe', 'uretprobe', 'kprobe.multi', 'kretprobe.multi', 'uprobe.multi', 'uretprobe.multi', 'usdt', " +
+            "'socket', 'sk_msg', 'sk_skb', 'sk_skb/stream_parser', 'sk_skb/stream_verdict', 'sk_skb/verdict', 'sk_reuseport', 'sk_reuseport/migrate', " +
+            "'sk_lookup', 'flow_dissector', 'lwt_in', 'lwt_out', 'lwt_xmit', 'lwt_seg6local', 'lirc_mode2', 'netfilter', " +
             "'cgroup_skb/ingress', 'cgroup_skb/egress', 'cgroup/sock_create', " +
-            "'cgroup/sock', 'cgroup/post_bind4', 'cgroup/post_bind6', 'cgroup/dev', 'cgroup/sysctl', " +
+            "'cgroup/sock', 'cgroup/post_bind4', 'cgroup/post_bind6', 'cgroup/dev', 'sockops', 'cgroup/sysctl', " +
             "'cgroup/bind4', 'cgroup/bind6', 'cgroup/connect4', 'cgroup/connect6', 'cgroup/sendmsg4', " +
             "'cgroup/sendmsg6', 'cgroup/recvmsg4', 'cgroup/recvmsg6', 'cgroup/sock_release', 'cgroup/getpeername4', " +
             "'cgroup/getpeername6', 'cgroup/getsockname4', 'cgroup/getsockname6', 'cgroup/connect_unix', 'cgroup/sendmsg_unix', " +

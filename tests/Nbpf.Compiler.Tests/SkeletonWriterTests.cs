@@ -148,7 +148,17 @@ public class SkeletonWriterTests
     [InlineData("fexit.s/do_sys_openat2", "TracingProgram")]
     [InlineData("cgroup_skb/egress", "CgroupProgram")]
     [InlineData("cgroup/connect4", "CgroupProgram")]
-    [InlineData("socket", null)]       // no wrapper for it: a plain BpfProgram
+    [InlineData("sockops", "CgroupProgram")]
+    [InlineData("socket", "SocketFilterProgram")]
+    [InlineData("sk_reuseport/migrate", "SkReuseportProgram")]
+    [InlineData("sk_msg", "SockMapProgram")]
+    [InlineData("sk_skb/verdict", "SockMapProgram")]
+    [InlineData("flow_dissector", "FlowDissectorProgram")]
+    [InlineData("sk_lookup", "SkLookupProgram")]
+    [InlineData("netfilter", "NetfilterProgram")]
+    [InlineData("lwt_seg6local", "LwtProgram")]
+    [InlineData("lirc_mode2", "LircProgram")]
+    [InlineData("action", null)]       // no wrapper for it: a plain BpfProgram
     [InlineData("xdpfoo", null)]       // a look-alike is not XDP
     [InlineData("tcp_something", null)]
     public void A_programs_kind_comes_from_its_section(string section, string? wrapper)
@@ -160,7 +170,7 @@ public class SkeletonWriterTests
     public void A_program_with_no_typed_kind_stays_a_plain_program()
     {
         var events = Describe("Events");
-        var text = SkeletonWriter.Write(events.WithPrograms(events.Programs.Append(new ProgramDescription("Sock", "socket")).ToList()), "Host", "Programs");
+        var text = SkeletonWriter.Write(events.WithPrograms(events.Programs.Append(new ProgramDescription("Sock", "action")).ToList()), "Host", "Programs");
 
         Assert.Contains("public global::Nbpf.Core.BpfProgram Sock => Loaded.Programs[\"Sock\"];", text);
     }

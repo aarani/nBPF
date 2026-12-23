@@ -20,6 +20,9 @@ public enum CgroupAttachType : uint
     /// created. Returning 0 fails socket(2) with EPERM.</summary>
     InetSockCreate = 2,
 
+    /// <summary>BPF_CGROUP_SOCK_OPS (sock_ops): the events of the TCP connections of the cgroup's sockets.</summary>
+    SockOps = 3,
+
     /// <summary>BPF_CGROUP_DEVICE (cgroup_device): a device node being opened or created
     /// (mknod). Returning 0 denies it with EPERM.</summary>
     Device = 6,
@@ -254,6 +257,7 @@ public sealed class CgroupAttachment : BpfAttachment
         CgroupAttachType.InetIngress or CgroupAttachType.InetEgress => BpfProgType.CgroupSkb,
         CgroupAttachType.InetSockCreate or CgroupAttachType.InetSockRelease or
         CgroupAttachType.Inet4PostBind or CgroupAttachType.Inet6PostBind => BpfProgType.CgroupSock,
+        CgroupAttachType.SockOps => BpfProgType.SockOps,
         CgroupAttachType.Device => BpfProgType.CgroupDevice,
         CgroupAttachType.Sysctl => BpfProgType.CgroupSysctl,
         CgroupAttachType.Getsockopt or CgroupAttachType.Setsockopt => BpfProgType.CgroupSockopt,
@@ -311,6 +315,7 @@ public sealed class CgroupAttachment : BpfAttachment
         ("cgroup/post_bind4", CgroupAttachType.Inet4PostBind),
         ("cgroup/post_bind6", CgroupAttachType.Inet6PostBind),
         ("cgroup/dev", CgroupAttachType.Device),
+        ("sockops", CgroupAttachType.SockOps),
         ("cgroup/sysctl", CgroupAttachType.Sysctl),
         ("cgroup/bind4", CgroupAttachType.Inet4Bind),
         ("cgroup/bind6", CgroupAttachType.Inet6Bind),

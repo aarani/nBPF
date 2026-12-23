@@ -29,6 +29,9 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>When set, the fact also needs this environment variable (it is a tool, not a check).</summary>
     public string? EnvironmentVariable { get; set; }
 
+    /// <summary>A file the test works with, such as a device only some kernels have.</summary>
+    public string? NeedsFile { get; set; }
+
     /// <summary>The oldest kernel the test can run on, such as "5.17".</summary>
     public string? MinKernel { get; set; }
 
@@ -39,6 +42,7 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
                 ? $"set {name} to run this"
                 : null)
             ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
+            ?? (NeedsFile is { } file && !File.Exists(file) ? $"there is no {file}" : null)
             ?? KernelRequirement.SkipReason(ProgType)
             ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null)
             ?? (Pinning && !BpfFs.IsOnBpfFs(BpfFs.DefaultPath) ? $"bpffs is not mounted (mount -t bpf bpf {BpfFs.DefaultPath})." : null)

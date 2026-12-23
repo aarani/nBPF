@@ -88,12 +88,24 @@ public enum BpfProgType : uint
     PerfEvent = 7,
     CgroupSkb = 8,
     CgroupSock = 9,
+    LwtIn = 10,
+    LwtOut = 11,
+    LwtXmit = 12,
+    SockOps = 13,
+    SkSkb = 14,
     CgroupDevice = 15,
+    SkMsg = 16,
     RawTracepoint = 17,
     CgroupSockAddr = 18,
+    LwtSeg6Local = 19,
+    LircMode2 = 20,
+    SkReuseport = 21,
+    FlowDissector = 22,
     CgroupSysctl = 23,
     CgroupSockopt = 25,
     Tracing = 26,
+    SkLookup = 30,
+    Netfilter = 32,
 }
 
 /// <summary>enum bpf_attach_type values, from linux/bpf.h. Only the ones nBPF
@@ -105,6 +117,33 @@ internal enum BpfAttachType : uint
 
     /// <summary>BPF_CGROUP_INET_EGRESS — a cgroup_skb program on packets a cgroup's sockets send.</summary>
     CgroupInetEgress = 1,
+
+    /// <summary>BPF_SK_SKB_STREAM_PARSER — a sk_skb program that cuts what a sockmap's sockets receive into messages.</summary>
+    SkSkbStreamParser = 4,
+
+    /// <summary>BPF_SK_SKB_STREAM_VERDICT — a sk_skb program that decides where each parsed message goes.</summary>
+    SkSkbStreamVerdict = 5,
+
+    /// <summary>BPF_SK_MSG_VERDICT — a sk_msg program on what a sockmap's sockets send.</summary>
+    SkMsgVerdict = 7,
+
+    /// <summary>BPF_LIRC_MODE2 — a decoder of infrared samples on a lirc device.</summary>
+    LircMode2 = 16,
+
+    /// <summary>BPF_FLOW_DISSECTOR — a flow dissector of a network namespace.</summary>
+    FlowDissector = 17,
+
+    /// <summary>BPF_SK_LOOKUP — a socket lookup of a network namespace (a bpf_link, 5.9+).</summary>
+    SkLookup = 36,
+
+    /// <summary>BPF_SK_SKB_VERDICT — a sk_skb verdict program with no parser (5.13+).</summary>
+    SkSkbVerdict = 38,
+
+    /// <summary>BPF_SK_REUSEPORT_SELECT_OR_MIGRATE — a reuseport program that also moves connections between sockets (5.14+).</summary>
+    SkReuseportSelectOrMigrate = 40,
+
+    /// <summary>BPF_NETFILTER — a program on a netfilter hook (a bpf_link, 6.4+).</summary>
+    Netfilter = 45,
 
     /// <summary>BPF_XDP_DEVMAP — an XDP program in a device map's value (5.8+).</summary>
     XdpDevMap = 33,
