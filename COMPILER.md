@@ -1189,9 +1189,9 @@ Still to do, as work lands:
     value is an array, one copy per possible CPU), and `AsTyped` refuses a per-CPU map, because the kernel would write a copy for every CPU into a one-value buffer.
     Tested in a real kernel (a per-CPU counter adds up over the CPUs, the host sets every copy, an LRU hash makes room where a plain hash refuses a new key). The **LPM trie** (`LpmTrieMap<TKey, TValue>`,
     longest-prefix match: the key is the kernel's `bpf_lpm_trie_key`, a `uint` prefix length and the data at byte 4, like `Ipv4LpmKey` and `Ipv6LpmKey`; the object asks for the
-    creation flag `BPF_F_NO_PREALLOC` the kernel requires, and a key whose first field is not 32 bits or whose data is not at byte 4 is a compile error). A struct key is passed
+    creation flag `BPF_F_NO_PREALLOC` the kernel requires, and a key whose first field is not 32 bits or whose data is not at byte 4 is a compile error). A struct key, of any size, is passed
     to the helper by its address, so the trie's `Lookup`, `Update` and `Delete` take it by `in`. Tested in a real kernel with IPv4 (the /24, then /16, then /8 wins, and no prefix gives
-    a miss; the program adds and removes prefixes); `Ipv6LpmKey` is the same shape and is not exercised yet. **Queue and stack** (`QueueMap<T>`, `StackMap<T>`: values in an order, no keys; `Push(in value, flags)`, `Pop(out value)` and
+    a miss; the program adds and removes prefixes), and IPv6 with `Ipv6LpmKey`. **Queue and stack** (`QueueMap<T>`, `StackMap<T>`: values in an order, no keys; `Push(in value, flags)`, `Pop(out value)` and
     `Peek(out value)` are the helpers `bpf_map_push_elem`, `bpf_map_pop_elem` and `bpf_map_peek_elem` and each says with a `bool` whether it worked; the object's map definition has a value and no
     key; `MapUpdateFlags.Exist` makes a push to a full map drop the oldest). The host gets a `BpfSequenceMap<T>` from `AsSequence<T>()` (`Push`, `TryPeek`, `TryPop` with the new
     `BPF_MAP_LOOKUP_AND_DELETE_ELEM`), and `AsTyped` refuses these maps. Tested in a real kernel (oldest first or newest first, a full queue, the program and the host taking from the same
@@ -1253,7 +1253,7 @@ helpers that need a GPL license are not checked at compile time.
 
 **Maps.** Done: array, hash, program array, ring buffer, per-CPU array and hash, LRU hash and per-CPU LRU hash, LPM trie, queue and stack. Not done: bloom filter, maps of maps, device, CPU and
 XSK maps, socket maps, perf event array, stack trace, the storage maps (task, inode, socket, cgroup), cgroup array, arena, user ring buffer. `RingBuffer.Output` returns nothing, so a program
-cannot tell that a full buffer dropped its event. `Ipv6LpmKey` has no test.
+cannot tell that a full buffer dropped its event.
 
 **Constants and enums.** The enums of program types that do not exist yet (`bpf_sock_ops` flags, socket options) are not generated. Everything a helper or a program type takes today is.
 

@@ -649,7 +649,6 @@ internal sealed partial class Selector
     private void SelectMapCall(IrInst inst, int helper, bool withValue)
     {
         var map = (MapInfo)(inst.Operands[0].Aux ?? inst.Aux)!;
-        var keySize = KeySize(map);
         var key = inst.Operands[1];
         var keyAt = _m.ScratchOffset;
         // A key that is a struct arrives as the address of it (a trie's prefix and data are more than a register holds): the helper is given that address. A scalar key is
@@ -657,6 +656,7 @@ internal sealed partial class Selector
         var keyIsAddress = key.Shape == IrShape.Ptr;
         if (!keyIsAddress)
         {
+            var keySize = KeySize(map);
             if (TryImm(key, out var imm))
                 Emit(Isa.StoreImm(keySize), Reg10, off: keyAt, imm: imm);
             else
