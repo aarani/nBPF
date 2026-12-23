@@ -1385,8 +1385,9 @@ eng/qemu-test.sh artifacts/kernel/bzImage-7.0.14-nbpf
 filesystem is the runner's own, shared read-only over 9p, so the same .NET SDK
 and paths are there. The checkout is shared writable at its own path.
 `eng/qemu-init.sh`, the guest's init, mounts `/proc`, `/sys`, `/dev`, tracefs, cgroup v2 and tmpfs,
-brings up loopback (`dotnet test` talks to its test host over localhost), runs
-the prebuilt tests with `--no-build`, and powers off. The output is written to
+brings up loopback (`dotnet test` talks to its test host over localhost), gives
+IMA a policy that measures what is executed from tmpfs (for the LSM test that
+asks for a digest), runs the prebuilt tests with `--no-build`, and powers off. The output is written to
 `artifacts/qemu/output.log`, which the script prints, and the test exit code
 becomes the script's.
 
