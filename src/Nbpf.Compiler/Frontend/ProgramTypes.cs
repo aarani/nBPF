@@ -34,6 +34,27 @@ internal static class ProgramTypes
     internal static readonly string[] SkSkbSections = ["sk_skb/stream_parser", "sk_skb/stream_verdict", "sk_skb/verdict"];
     internal static readonly string[] LwtSections = ["lwt_in", "lwt_out", "lwt_xmit", "lwt_seg6local"];
 
+    /// <summary>
+    /// What is wrong with an attribute given a hook its enum does not have (a cast number), or null. Such a program still gets a section from
+    /// <see cref="Of(ClrAttribute)"/>, the first hook's, so that the rest of it is checked; this is what keeps it from being compiled.
+    /// </summary>
+    internal static string? UnknownHook(ClrAttribute attribute)
+    {
+        var (sections, hooks) = attribute.TypeName switch
+        {
+            "Nbpf.Kernel.CgroupSkbAttribute" => (CgroupSkbSections, "CgroupSkbHook"),
+            "Nbpf.Kernel.CgroupSockAttribute" => (CgroupSockSections, "CgroupSockHook"),
+            "Nbpf.Kernel.CgroupSockAddrAttribute" => (CgroupSockAddrSections, "CgroupSockAddrHook"),
+            "Nbpf.Kernel.CgroupSockoptAttribute" => (CgroupSockoptSections, "CgroupSockoptHook"),
+            "Nbpf.Kernel.SkSkbAttribute" => (SkSkbSections, "SkSkbHook"),
+            "Nbpf.Kernel.LwtAttribute" => (LwtSections, "LwtHook"),
+            _ => (null, ""),
+        };
+        return sections is not null && attribute.FixedArguments[0].Value is int hook && (hook < 0 || hook >= sections.Length)
+            ? $"{hooks} has no value {hook}: its hooks are {string.Join(", ", sections)}."
+            : null;
+    }
+
     /// <summary>The kind and section of a program marked with one of these attributes, or null for any other attribute.</summary>
     internal static (ProgramKind Kind, string Section)? Of(ClrAttribute attribute)
     {

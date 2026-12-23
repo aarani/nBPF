@@ -502,7 +502,7 @@ the real shape of the verifier problems is known.
   | NBPF2004 | indirect calls | function pointers and delegates (but a static method given to a helper that calls it back), virtual and interface methods |
   | NBPF2005 | disallowed call | the framework, generic methods, instance methods of classes, a program called or given as a callback |
   | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a map or `MapValue` passed or returned, a map chosen at run time (but the one a map of maps holds) |
-  | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0 |
+  | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0; an attribute given a hook its enum does not have |
   | NBPF2008 | recursion | a function that reaches itself, with the cycle named |
   | NBPF2009 | stack | a call chain needing more than 512 bytes, with where they go |
   | NBPF2010 | static state | a static field outside the object, a map assigned, a readonly global written |

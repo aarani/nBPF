@@ -307,6 +307,18 @@ public static unsafe partial class Restrictions
     {
         return XdpAction.Pass; // error NBPF2007
     }
+
+    [CgroupSkb((CgroupSkbHook)5)]
+    public static int AHookItsEnumDoesNotHave(SkBuffContext ctx)
+    {
+        return 1; // error NBPF2007
+    }
+
+    [Lwt((LwtHook)9)]
+    public static BpfRetCode ATunnelHookItsEnumDoesNotHave(SkBuffContext ctx)
+    {
+        return BpfRetCode.Ok; // error NBPF2007
+    }
     // ------------------------------------------------------------ controls: all of these compile
 
     static int Add(int a, int b) => a + b;

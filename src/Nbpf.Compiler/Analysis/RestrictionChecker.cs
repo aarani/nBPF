@@ -161,6 +161,10 @@ public static class RestrictionChecker
                 return;
             }
 
+            foreach (var given in method.CustomAttributes)
+                if (ProgramTypes.UnknownHook(given) is { } problem)
+                    Report(method, -1, DiagnosticCodes.Signature, $"'{method.Name}': {problem}");
+
             if (ProgramTypes.Of(program.Kind) is { } type)
             {
                 CheckTypedSignature(method, type);
