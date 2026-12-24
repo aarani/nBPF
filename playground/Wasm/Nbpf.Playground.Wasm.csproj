@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <!--
+    The language service in the browser: the exports the extension's worker calls. eng/build-playground.sh publishes it; -p:RunAOTCompilation=true (which needs the
+    wasm-tools workload, and about 8 GB of memory) makes completion about four times faster.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Nbpf.Playground</RootNamespace>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <!-- Roslyn's and the composition library's own trim warnings; what they reach by reflection is kept whole below. -->
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <!-- The WebAssembly SDK strips parameter names, which Roslyn's composition reads. -->
+    <_ExtraTrimmerArgs>--keep-metadata parametername</_ExtraTrimmerArgs>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Session/Nbpf.Playground.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <TrimmerRootAssembly Include="Microsoft.CodeAnalysis" />
+    <TrimmerRootAssembly Include="Microsoft.CodeAnalysis.CSharp" />
+    <TrimmerRootAssembly Include="Microsoft.CodeAnalysis.Workspaces" />
+    <TrimmerRootAssembly Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <TrimmerRootAssembly Include="Microsoft.CodeAnalysis.Features" />
+    <TrimmerRootAssembly Include="Microsoft.CodeAnalysis.CSharp.Features" />
+    <TrimmerRootAssembly Include="Nbpf.Compiler" />
+    <TrimmerRootAssembly Include="Nbpf.SourceGen" />
+  </ItemGroup>
+</Project>

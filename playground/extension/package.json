@@ -1,0 +1,15 @@
+{
+  "name": "nbpf-playground",
+  "publisher": "nbpf",
+  "displayName": "nBPF playground",
+  "version": "1.0.0",
+  "license": "GPL-2.0-only",
+  "engines": { "vscode": "^1.100.0" },
+  "browser": "./extension.js",
+  "activationEvents": ["onFileSystem:nbpf", "onLanguage:csharp"],
+  "contributes": {
+    "commands": [{ "command": "nbpf.showInstructions", "title": "Show BPF instructions", "category": "nBPF", "icon": "$(file-binary)" }],
+    "menus": { "editor/title": [{ "command": "nbpf.showInstructions", "when": "resourceLangId == csharp", "group": "navigation" }] }
+  },
+  "capabilities": { "virtualWorkspaces": true, "untrustedWorkspaces": { "supported": true } }
+}

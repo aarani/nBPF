@@ -1,0 +1,63 @@
+name: Playground
+
+# The browser playground (playground/): the language service's tests, the extension built from them, and the extension driven in VS Code for the Web by a
+# headless browser. It compiles the sources, the compiler and the tutorial, so a change to any of them runs it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'playground/**'
+      - 'src/**'
+      - 'examples/**'
+      - 'eng/build-playground.sh'
+      - 'eng/playground-*'
+      - 'eng/build-kernel-types.sh'
+      - 'eng/vmlinux/**'
+      - '.github/workflows/playground.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playground-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playground:
+    # Pinned: Playwright has no Chromium for the Ubuntu that ubuntu-latest now is.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the kernel types
+        run: eng/build-kernel-types.sh Release
+      - name: Test the language service
+        run: dotnet test playground/Tests -c Release
+      - name: Build the extension
+        run: eng/build-playground.sh --skip-kernel-types
+      - name: Serve it in VS Code for the Web
+        run: |
+          mkdir -p "$RUNNER_TEMP/test-web" && cd "$RUNNER_TEMP/test-web"
+          npm install @vscode/test-web@0.0.81 --no-audit --no-fund
+          npx vscode-test-web --browser=none --quality stable --port 3000 \
+            --extensionDevelopmentPath "$GITHUB_WORKSPACE/artifacts/playground/extension" --folder-uri nbpf:/Counter > server.log 2>&1 &
+          for i in $(seq 120); do curl -sf -o /dev/null http://localhost:3000/ && exit 0; sleep 2; done
+          cat server.log; exit 1
+      - name: Drive it with a headless browser
+        run: |
+          dotnet run eng/playground-browser-test.cs -- install
+          dotnet run eng/playground-browser-test.cs -- 'http://localhost:3000/?folder=nbpf:/{0}' artifacts/playground/screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playground-screenshots
+          path: artifacts/playground/screenshots
+          if-no-files-found: ignore

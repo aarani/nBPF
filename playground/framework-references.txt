@@ -1,0 +1,10 @@
+# The framework reference assemblies the playground's two projects are compiled against (eng/build-playground.sh and the tests copy these).
+System.Collections
+System.Console
+System.Linq
+System.Memory
+System.Net.NetworkInformation
+System.Net.Primitives
+System.Runtime
+System.Runtime.InteropServices
+System.Threading

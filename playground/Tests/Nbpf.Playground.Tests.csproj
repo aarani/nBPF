@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Session/Nbpf.Playground.csproj" />
+    <!-- Built so that the tests can copy them to the reference folder, as eng/build-playground.sh does; the groups come from eng/build-kernel-types.sh. -->
+    <ProjectReference Include="../../src/Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
+    <ProjectReference Include="../../src/Nbpf.Core/Nbpf.Core.csproj" />
+  </ItemGroup>
+</Project>
