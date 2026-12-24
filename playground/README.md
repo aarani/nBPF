@@ -25,7 +25,8 @@ dotnet test playground/Tests            # needs eng/build-kernel-types.sh to hav
 
 ## The site
 
-`site/` is the page that boots VS Code for the Web with the extension, `vscode-version.txt` the version built from source (`eng/build-vscode-web.sh`), and
+`site/` is the page that boots VS Code for the Web with the extension, `vscode-version.txt` the version built from source (`eng/build-vscode-web.sh`, moved
+monthly by the VS Code bump workflow), and
 `eng/build-playground-site.sh` puts them together; `eng/serve-static.cs` serves the result. nbpf.io frames it on `/playground`.
 
 VS Code's build, the kernel types and the AOT-compiled extension are cached in CI on exactly what they are made from (`.github/actions/playground`), so a run

@@ -1,0 +1,109 @@
+name: VS Code bump
+
+# Monthly: moves the playground to VS Code's latest release, after building it and driving it with the headless browser, and opens a pull request from the
+# branch bump/vscode (or moves the one that is open to the newer release). It tests before it opens one because GitHub runs no workflows on a pull request
+# its own token opened.
+#
+# Once, in the repository's settings: either "Allow GitHub Actions to create and approve pull requests" (Actions), or a secret VSCODE_BUMP_TOKEN holding a
+# token that may write contents and pull requests. With the secret the pull request gets its checks like any other; without it, it says how to start them.
+on:
+  schedule:
+    - cron: '41 5 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Nothing here can write to the repository: VS Code's build installs the packages of a release nobody here has read.
+  build:
+    # Pinned: Playwright has no Chromium for the Ubuntu that ubuntu-latest now is.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      open: ${{ steps.version.outputs.changed == 'true' && steps.proposed.outputs.found != 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Look for a newer release
+        id: version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: dotnet run eng/bump-vscode.cs
+      # Before the build, which takes tens of minutes: a release that an open pull request proposes already is not built again.
+      - name: Look for a pull request that proposes it
+        id: proposed
+        if: steps.version.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh pr list --head bump/vscode --state open --json title --jq '.[].title' | grep -qxF "Playground: VS Code $VERSION"; then
+            echo "a pull request for VS Code $VERSION is open already"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build the playground with it
+        if: steps.version.outputs.changed == 'true' && steps.proposed.outputs.found != 'true'
+        uses: ./.github/actions/playground
+      - name: Drive it with a headless browser
+        if: steps.version.outputs.changed == 'true' && steps.proposed.outputs.found != 'true'
+        run: |
+          dotnet run eng/playground-browser-test.cs -- install
+          dotnet run eng/serve-static.cs -- "$PWD/artifacts/playground/site" 3000 > server.log 2>&1 &
+          for i in $(seq 120); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 2; done
+          curl -sf -o /dev/null http://localhost:3000/ || { cat server.log; exit 1; }
+          dotnet run eng/playground-browser-test.cs -- 'http://localhost:3000/?sample={0}' artifacts/playground/screenshots
+      # What the page looked like, for a release that fails the test: without it the build would have to be made again to see.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playground-screenshots
+          path: artifacts/playground/screenshots
+          if-no-files-found: ignore
+
+  # The only job that can write, and it runs nothing of VS Code's: it commits the one line and opens the pull request.
+  open:
+    needs: build
+    if: needs.build.outputs.open == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.VSCODE_BUMP_TOKEN || github.token }}
+      - name: Open the pull request, or move the open one
+        env:
+          GH_TOKEN: ${{ secrets.VSCODE_BUMP_TOKEN || github.token }}
+          OWN_TOKEN: ${{ secrets.VSCODE_BUMP_TOKEN != '' }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unexpected version '$VERSION'" >&2; exit 1; }
+          title="Playground: VS Code $VERSION"
+          body="Moves the playground to VS Code $VERSION. The workflow that opened this built it and passed the browser test with it: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ "$OWN_TOKEN" != true ]; then
+            body="$body"$'\n\n'"GitHub starts no checks on a pull request its own token opened or pushed to: close this one and reopen it to start them."
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # One branch for every release: an older proposal that was never merged is replaced, not left open beside this one.
+          git switch -c bump/vscode
+          echo "$VERSION" > playground/vscode-version.txt
+          git commit -m "$title" playground/vscode-version.txt
+          git push --force origin bump/vscode
+          number="$(gh pr list --head bump/vscode --state open --json number --jq '.[].number' | head -n 1)"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body "$body"
+          else
+            # Against the branch this ran on, which the commit was cut from: a run on another branch than the default proposes one line to that branch.
+            gh pr create --base "$GITHUB_REF_NAME" --head bump/vscode --title "$title" --body "$body"
+          fi
