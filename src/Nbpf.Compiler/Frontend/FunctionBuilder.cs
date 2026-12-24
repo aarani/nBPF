@@ -368,7 +368,7 @@ internal sealed partial class FunctionBuilder
     }
 
     private SourceLocation? Location(MethodBodyIL body, int offset) =>
-        body.SourceAt(offset) is { } point ? new SourceLocation(point.Document, point.StartLine, point.StartColumn) : null;
+        body.SourceAt(offset) is { } point ? SourceLocations.Of(point) : null;
 
     private static UnsupportedException Unsupported(string code, string message) => new(code, message);
 

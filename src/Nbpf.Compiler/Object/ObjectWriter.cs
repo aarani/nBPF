@@ -95,8 +95,12 @@ public static partial class ObjectWriter
             if (relocation.Kind == RelocKind.Kfunc && relocation.Target is string kfunc && !taken.Add(kfunc)
                 && (obj.Programs.Any(p => p.Name == kfunc) || obj.FindMap(kfunc) is not null || obj.FindGlobal(kfunc) is not null))
             {
+                // A map and a global have their field's name. A program of a [StructOps] class is named after the class and the method, which is in the class.
+                var program = obj.Programs.FirstOrDefault(p => p.Name == kfunc);
+                var member = program is null ? $"{obj.Name}.{kfunc}" : $"{program.Method.DeclaringType.FullName}.{program.Method.Name}";
+                var named = program is null || program.Method.Name == kfunc ? "has the name" : $"is the program '{kfunc}', which has the name";
                 diagnostics.Error(DiagnosticCodes.AmbiguousName,
-                    $"'{obj.Name}.{kfunc}' has the name of a kernel function the object calls, and one object cannot have both: rename it.", null);
+                    $"'{member}' {named} of a kernel function the object calls, and one object cannot have both: rename it.", null, member);
                 return null;
             }
 
@@ -242,7 +246,7 @@ public static partial class ObjectWriter
                     if (symbol is null)
                     {
                         diagnostics.Error(DiagnosticCodes.BackendLimit,
-                            $"'{function.Name}' refers to {relocation}, which is not part of the object being written.", null);
+                            $"'{function.Name}' refers to {relocation}, which is not part of the object being written.", null, obj.Name);
                         return null;
                     }
 
@@ -263,7 +267,7 @@ public static partial class ObjectWriter
         }
         catch (NotSupportedException e)
         {
-            diagnostics.Error(DiagnosticCodes.BackendLimit, $"cannot describe the object in BTF: {e.Message}", null);
+            diagnostics.Error(DiagnosticCodes.BackendLimit, $"cannot describe the object in BTF: {e.Message}", null, obj.Name);
             return null;
         }
 

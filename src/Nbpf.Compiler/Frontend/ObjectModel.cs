@@ -259,7 +259,7 @@ public static class ObjectModelReader
                 continue;
 
             if (type.CustomAttributes.Any(a => a.TypeName == StructOpsReader.ClassAttribute) && !IsNestedInObject(assembly, type))
-                diagnostics.Error(DiagnosticCodes.Signature, $"'{type.FullName}' is marked [StructOps] and is not nested in a [BpfObject] class, so nothing compiles it.", null);
+                diagnostics.Error(DiagnosticCodes.Signature, $"'{type.FullName}' is marked [StructOps] and is not nested in a [BpfObject] class, so nothing compiles it.", null, type.FullName);
 
             var marker = type.CustomAttributes.FirstOrDefault(a => a.TypeName == BpfObjectAttribute);
             if (marker is null)
@@ -297,7 +297,7 @@ public static class ObjectModelReader
         if ((type.Attributes & Static) != Static)
         {
             diagnostics.Error(DiagnosticCodes.NonStaticObject,
-                $"[BpfObject] class '{type.FullName}' must be declared 'static class': a program or callback has to be a static method (the first argument of an instance method is 'this', not the context), and a map or global a static field.", null);
+                $"[BpfObject] class '{type.FullName}' must be declared 'static class': a program or callback has to be a static method (the first argument of an instance method is 'this', not the context), and a map or global a static field.", null, type.FullName);
             return model;
         }
 
@@ -310,7 +310,7 @@ public static class ObjectModelReader
             if (field.Name.StartsWith('<'))
             {
                 diagnostics.Error(DiagnosticCodes.StaticProperty,
-                    $"'{type.FullName}.{field.Name[1..field.Name.IndexOf('>')]}' is a property; a map or a global is a static field: declare it without '{{ get; set; }}'.", null);
+                    $"'{type.FullName}.{field.Name[1..field.Name.IndexOf('>')]}' is a property; a map or a global is a static field: declare it without '{{ get; set; }}'.", null, $"{type.FullName}.{field.Name[1..field.Name.IndexOf('>')]}");
                 continue;
             }
 
@@ -319,7 +319,7 @@ public static class ObjectModelReader
                 if (field.FieldType is GenericInstSig { Generic.FullName: "Nbpf.Kernel.PercpuPtr`1" } perCpu)
                     model.KernelVariables.Add(new KernelVariable(field.Name, perCpu.Arguments[0]));
                 else
-                    diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}.{field.Name}' is [Ksym] and has type '{field.FieldType}'; a kernel variable is declared as a PercpuPtr<T>.", null);
+                    diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}.{field.Name}' is [Ksym] and has type '{field.FieldType}'; a kernel variable is declared as a PercpuPtr<T>.", null, $"{type.FullName}.{field.Name}");
                 continue;
             }
 
@@ -332,7 +332,7 @@ public static class ObjectModelReader
 
             if (field.CustomAttributes.Any(a => a.TypeName == PinByNameAttribute))
             {
-                diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}.{field.Name}' is [PinByName], which pins a map, and has type '{field.FieldType}', which is not one.", null);
+                diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}.{field.Name}' is [PinByName], which pins a map, and has type '{field.FieldType}', which is not one.", null, $"{type.FullName}.{field.Name}");
                 continue;
             }
 
@@ -340,7 +340,7 @@ public static class ObjectModelReader
             if (fieldClass.Kind != ClassKind.Scalar || fieldClass.Shape == Ir.IrShape.Ptr)
             {
                 diagnostics.Error(DiagnosticCodes.UnsupportedGlobal,
-                    $"global '{type.FullName}.{field.Name}' has type '{field.FieldType}'; BPF global data holds integers, bools and enums.", null);
+                    $"global '{type.FullName}.{field.Name}' has type '{field.FieldType}'; BPF global data holds integers, bools and enums.", null, $"{type.FullName}.{field.Name}");
                 continue;
             }
 
@@ -353,7 +353,7 @@ public static class ObjectModelReader
             map.PinByName = map.Field.CustomAttributes.Any(a => a.TypeName == PinByNameAttribute);
 
         if (model.Globals.Any(g => g.InArena) && model.Maps.Count(m => m.Kind == MapKind.Arena) != 1)
-            diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}' has [ArenaGlobal] fields, which live in the object's arena: declare exactly one 'static Arena' with [MaxEntries].", null);
+            diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}' has [ArenaGlobal] fields, which live in the object's arena: declare exactly one 'static Arena' with [MaxEntries].", null, type.FullName);
 
         StructOpsReader.Read(model, type, diagnostics);
 
@@ -365,7 +365,7 @@ public static class ObjectModelReader
 
             if (programs.Count > 1)
                 diagnostics.Error(DiagnosticCodes.AmbiguousName,
-                    $"'{type.FullName}.{method.Name}' is marked as {programs.Count} programs ({string.Join(", ", programs.Select(p => p.Describe()))}), and one method is one program: keep one attribute, and give each of the others its own method.", null);
+                    $"'{type.FullName}.{method.Name}' is marked as {programs.Count} programs ({string.Join(", ", programs.Select(p => p.Describe()))}), and one method is one program: keep one attribute, and give each of the others its own method.", null, $"{type.FullName}.{method.Name}");
             model.Programs.Add(programs[0]);
         }
 
@@ -373,7 +373,7 @@ public static class ObjectModelReader
         {
             var methods = same.Select(p => $"[{p.Kind}] {same.Key}({string.Join(", ", p.Method.Signature.Parameters.Select(t => t.ToString()!.Split('.', '+')[^1]))})");
             diagnostics.Error(DiagnosticCodes.AmbiguousName,
-                $"[BpfObject] class '{type.FullName}' has programs of one name, {string.Join(" and ", methods)}: a program is found by its method's name, so rename all but one.", null);
+                $"[BpfObject] class '{type.FullName}' has programs of one name, {string.Join(" and ", methods)}: a program is found by its method's name, so rename all but one.", null, type.FullName);
         }
 
         return model;
@@ -391,7 +391,8 @@ public static class ObjectModelReader
 
         var options = new MapSurface.Options(Number("MaxEntries"), Flags("MapFlags"), Number("StackDepth"), Number("BloomHashes"), Number("InnerMaxEntries"), Flags("InnerMapFlags"),
             Attribute("ArenaAddress") is { FixedArguments.Length: 1 } at && at.FixedArguments[0].Value is ulong address ? address : null);
-        var declared = MapSurface.Declare(field.Name, field.FieldType, options, diagnostics, $"{type.FullName}.{field.Name}");
+        var member = $"{type.FullName}.{field.Name}";
+        var declared = MapSurface.Declare(field.Name, field.FieldType, options, diagnostics, member, member);
         return declared?.Of(field);
     }
 
@@ -404,7 +405,7 @@ public static class ObjectModelReader
         var layout = TypeLayouts.Of(key, out var reason);
         if (layout is null)
         {
-            diagnostics.Error(DiagnosticCodes.UnsupportedType, $"the key of LPM trie '{type.FullName}.{field.Name}' is '{key}': {reason}.", null);
+            diagnostics.Error(DiagnosticCodes.UnsupportedType, $"the key of LPM trie '{type.FullName}.{field.Name}' is '{key}': {reason}.", null, $"{type.FullName}.{field.Name}");
             return;
         }
 
@@ -412,13 +413,13 @@ public static class ObjectModelReader
         if (ordered.Count < 2 || ordered[0].Value.Offset != 0 || ordered[0].Value.Type is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.UInt32 })
         {
             diagnostics.Error(DiagnosticCodes.UnsupportedType,
-                $"the key of LPM trie '{type.FullName}.{field.Name}' must start with a 32-bit prefix length (a uint), then the data: '{key}' does not (Ipv4LpmKey and Ipv6LpmKey do).", null);
+                $"the key of LPM trie '{type.FullName}.{field.Name}' must start with a 32-bit prefix length (a uint), then the data: '{key}' does not (Ipv4LpmKey and Ipv6LpmKey do).", null, $"{type.FullName}.{field.Name}");
             return;
         }
 
         if (ordered[1].Value.Offset != 4)
             diagnostics.Error(DiagnosticCodes.UnsupportedType,
-                $"the data of the key of LPM trie '{type.FullName}.{field.Name}' is at byte {ordered[1].Value.Offset}, and the kernel looks for it at byte 4: pack the key, [StructLayout(LayoutKind.Sequential, Pack = 1)].", null);
+                $"the data of the key of LPM trie '{type.FullName}.{field.Name}' is at byte {ordered[1].Value.Offset}, and the kernel looks for it at byte 4: pack the key, [StructLayout(LayoutKind.Sequential, Pack = 1)].", null, $"{type.FullName}.{field.Name}");
     }
 
     /// <summary>The maps of Nbpf.Kernel that the object's programs read: <c>__bpf_usdt_specs</c>, where one of them is on a USDT probe.</summary>
@@ -532,7 +533,7 @@ public static class ObjectModelReader
             {
                 diagnostics.Error(DiagnosticCodes.BadStaticConstructor,
                     $"the static constructor of '{type.FullName}' may only assign constants to fields (it becomes the initial value of .rodata/.data); found '{op.Name}'.",
-                    body.SourceAt(instruction.Offset) is { } point ? new SourceLocation(point.Document, point.StartLine, point.StartColumn) : null);
+                    body.SourceAt(instruction.Offset) is { } point ? SourceLocations.Of(point) : null);
                 break;
             }
         }

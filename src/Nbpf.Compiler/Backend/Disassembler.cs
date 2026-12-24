@@ -12,6 +12,18 @@ namespace Nbpf.Compiler.Backend;
 /// </summary>
 public static class Disassembler
 {
+    /// <summary>Writes the functions of a module, each followed by its relocations: what the <c>asm</c> command prints for an object.</summary>
+    public static void Write(CompiledModule module, TextWriter output, bool withLines = false, Func<CompiledFunction, bool>? include = null)
+    {
+        foreach (var function in module.Functions.Where(f => include is null || include(f)))
+        {
+            output.WriteLine();
+            output.Write(Format(function, withLines));
+            foreach (var reloc in function.Relocations)
+                output.WriteLine($"        ; {reloc}");
+        }
+    }
+
     public static string Format(CompiledFunction function, bool withLines = false)
     {
         var text = new StringBuilder();
