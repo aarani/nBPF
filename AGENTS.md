@@ -47,7 +47,9 @@ not shell that grows logic and not another language. Inside a container that nee
 ## Licensing
 
 The repository is GPL-2.0-only (`LICENSE`), stated for every file in `REUSE.toml`; new files need no header. Generated files that come
-from the Linux kernel (`src/Nbpf.Kernel.Types/Vmlinux.g.cs`) carry an SPDX line anyway, and the generator writes it. Do not add a
+from the Linux kernel (`src/Nbpf.Kernel.Types/Vmlinux.g.cs`) carry an SPDX line anyway, and the generator writes it. The one exception is
+`CLA.md`, the contributor agreement, which is CC-BY-3.0 like the template it adapts (`REUSE.toml` says so); a change to its substance
+needs `CLA_VERSION` raised in `.github/workflows/cla.yml`, so that contributors are asked to agree to the new text. Do not add a
 dependency whose license is incompatible with GPL-2.0-only (Apache-2.0 is) to anything under `src/`.
 
 ## Hard rule: no attribution trailers
