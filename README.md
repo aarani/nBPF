@@ -250,6 +250,7 @@ on KVM, and a kprobe and kretprobe on `kernel_clone`.
 - [AGENTS.md](AGENTS.md): rules for contributors and AI agents, including which docs to keep in sync.
 - [KERNELS.md](KERNELS.md): which kernels are supported, and how one stops being.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to build, test and send a pull request.
+- [CLA.md](CLA.md): the contributor agreement, which a first pull request asks you to agree to with one comment.
 - [SECURITY.md](SECURITY.md): how to report a vulnerability, privately.
 - [Releases](https://github.com/aarani/nBPF/releases): the changelog, as the notes of each release.
 
@@ -257,5 +258,6 @@ on KVM, and a kprobe and kretprobe on `kernel_clone`.
 
 GPL-2.0-only, see [LICENSE](LICENSE): the kernel's own license, so the generated kernel types
 (`src/Nbpf.Kernel.Types`, derived from the kernel's BTF) sit in the repository under the same terms as the rest. Per-file licensing is
-in [REUSE.toml](REUSE.toml). The `License = "GPL"` of a `[BpfObject]` is separate: it is the license the kernel sees on the compiled
+in [REUSE.toml](REUSE.toml); the only file under another license is the contributor agreement, [CLA.md](CLA.md), which is CC-BY-3.0 like
+the template it adapts. The `License = "GPL"` of a `[BpfObject]` is separate: it is the license the kernel sees on the compiled
 program, and what decides whether GPL-only helpers (reading kernel memory is one) are allowed.

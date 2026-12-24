@@ -1,0 +1,49 @@
+name: CLA
+
+# Asks the people who wrote a pull request to agree to the contributor agreement (CLA.md), records it when they do,
+# and reports the result as the commit status "CLA". eng/cla.cs does the work and says how.
+#
+# Both events run this file and the script as they are on the default branch, with a token that can write. So nothing
+# here checks out or runs the pull request's own code: the script only reads the event and calls the API.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write        # the signatures file, on the branch cla-signatures
+  pull-requests: write   # the comment that asks for the agreement
+  statuses: write        # the status "CLA" on the pull request's head commit
+
+# One run at a time for a pull request, so a signature and a push that arrive together are handled in order.
+concurrency:
+  group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
+
+jobs:
+  cla:
+    # A comment starts a run only on a pull request, and only when it signs or asks for a recheck.
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request &&
+       (contains(github.event.comment.body, 'I have read the Contributor License Agreement') ||
+        github.event.comment.body == 'recheck'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: eng/cla.cs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Check the contributor agreement
+        run: dotnet run eng/cla.cs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Raise this when CLA.md changes in substance: everyone is then asked to agree to the new version.
+          CLA_VERSION: '1'
+          # Accounts that are never asked, comma-separated. aarani is the other party to the agreement. Bots are skipped anyway.
+          CLA_ALLOWLIST: aarani
