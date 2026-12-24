@@ -13,6 +13,9 @@ tutorial's chapters, each with its kernel project and its application, and the d
 The application's `counter.` completes because the session does what `Nbpf.Core.targets` does in a build: it compiles the kernel project to objects and hands
 them to the skeleton generator. Loading a program needs a kernel, so nothing here runs one.
 
+A browser's first visit opens with a dialog that says what the page is: VS Code built from source, with this extension running Roslyn and the nBPF compiler
+as WebAssembly. The status bar item, or the command `nBPF: About this playground`, shows it again.
+
 ## Build and try
 
 ```bash

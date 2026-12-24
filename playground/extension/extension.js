@@ -117,9 +117,26 @@ const kinds = {
     Snippet: 'Snippet', TypeParameter: 'TypeParameter',
 };
 
+// What this page is made of, said before anything else: a visitor should know that the editor is VS Code and that the C# in it is the real compiler's.
+const about = () => vscode.window.showInformationMessage('This is Visual Studio Code with an extension made for nBPF', {
+    modal: true,
+    detail: 'You are looking at VS Code for the Web, built from Microsoft\'s source, with one extension added by the nBPF project. '
+        + 'The extension runs the usual C# compiler (Roslyn) and the nBPF compiler in your browser, as WebAssembly. '
+        + 'Completion, hover and errors come from them, as they would on your machine, and nothing you type leaves this page.\n\n'
+        + 'The programs are compiled as you type, and the button at the top right of an editor shows their BPF instructions. '
+        + 'Nothing is run: loading a BPF program needs a Linux kernel.',
+});
+
 exports.activate = async context => {
     const samples = new Samples(vscode.Uri.joinPath(context.extensionUri, 'projects'));
-    context.subscriptions.push(vscode.workspace.registerFileSystemProvider('nbpf', samples, { isCaseSensitive: true }));
+    context.subscriptions.push(vscode.workspace.registerFileSystemProvider('nbpf', samples, { isCaseSensitive: true }),
+        vscode.commands.registerCommand('nbpf.about', about));
+
+    // Once for a browser: every sample is a page load, and the status bar brings the explanation back. The service loads behind it meanwhile.
+    if (!context.globalState.get('nbpf.aboutShown')) {
+        context.globalState.update('nbpf.aboutShown', true);
+        about();
+    }
 
     const folder = vscode.workspace.workspaceFolders?.[0];
     if (!folder) return;
@@ -129,6 +146,8 @@ exports.activate = async context => {
     const diagnostics = vscode.languages.createDiagnosticCollection('nbpf');
     context.subscriptions.push(log, status, diagnostics);
     status.text = '$(loading~spin) nBPF: loading C#';
+    status.tooltip = 'About this playground';
+    status.command = 'nbpf.about';
     status.show();
 
     // The workspace's own path of a file ("Kernel/Counter.cs"), or undefined for a file that is not part of the build.
