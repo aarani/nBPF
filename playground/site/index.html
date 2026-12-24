@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>nBPF playground</title>
+    <link rel="stylesheet" href="vscode/out/vs/workbench/workbench.web.main.internal.css">
+</head>
+<body aria-label="">
+    <script>
+        // Where VS Code finds its own files.
+        globalThis._VSCODE_FILE_ROOT = new URL('vscode/out/', window.location.href).toString();
+    </script>
+    <script src="vscode/out/nls.messages.js"></script>
+    <script type="module" src="boot.js"></script>
+</body>
+</html>

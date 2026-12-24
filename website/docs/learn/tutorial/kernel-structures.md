@@ -6,6 +6,8 @@ sidebar_position: 4
 
 # 4. Read the kernel's structures
 
+[Open this chapter in VS Code, in your browser](/playground?sample=Family)
+
 Helpers answer a few fixed questions. For everything else, a tracing program can read the kernel's own data. In this chapter the
 program reports, for every new program, which process started it and which process started *that* one. No helper knows this, but
 the kernel's record of each process does.

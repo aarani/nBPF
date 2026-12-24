@@ -6,6 +6,8 @@ sidebar_position: 1
 
 # 1. Your first program
 
+[Open this chapter in VS Code, in your browser](/playground?sample=Hello)
+
 You will write a program that runs inside the kernel every time any process on the machine starts a new program, and counts.
 Your application will load it and print the count once a second.
 

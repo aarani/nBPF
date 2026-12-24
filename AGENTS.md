@@ -39,7 +39,7 @@ drifting from reality — do not let that happen silently.
 
 Everything that is code in this repository is C#. The exceptions: C, for the oracles and fixtures (the BPF programs
 `clang` compiles into `tests/`), shell scripts for glue (container runs, downloads, CI steps), and what a tool insists
-on (the Docusaurus site under `website/`, and the JavaScript of the VS Code extension in `playground/extension/`, which only passes calls to C#). No Python code, ever: not a script, not a heredoc, not a `python3 -c`.
+on (the Docusaurus site under `website/`, and the JavaScript of the playground: the VS Code extension in `playground/extension/`, which only passes calls to C#, and `playground/site/boot.js`, which only starts VS Code). No Python code, ever: not a script, not a heredoc, not a `python3 -c`.
 
 Anything more than glue is a C# script run with file-based execution, `dotnet run script.cs` (see `eng/gen-vmlinux.cs`),
 not shell that grows logic and not another language. Inside a container that needs it, use the .NET SDK image

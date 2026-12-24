@@ -1,0 +1,134 @@
+# The slow parts of the playground's site, each cached on exactly what it is made from and saved as soon as it is built, so that a later failure or a cancelled
+# run does not throw it away. Used by the Playground workflow (interpreted, for tests) and the Website workflow (AOT, for publishing).
+#
+#   VS Code from source   tens of minutes   rebuilt when playground/vscode-version.txt or its build script changes
+#   the kernel types      minutes           rebuilt when the BTF, the generators or Nbpf.Kernel change
+#   the AOT extension     about 20 minutes  rebuilt when what it is compiled from changes (aot: true only)
+#
+# Leaves the site in artifacts/playground/site.
+name: Build the playground
+description: VS Code for the Web and the nBPF extension, as a static site, from cache where nothing changed
+inputs:
+  aot:
+    description: Compile the extension ahead of time (needs wasm-tools and about 20 minutes on a miss)
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Keys
+      id: keys
+      shell: bash
+      # Sources only: bin/ and obj/ are left out, since a workflow may have built some of the libraries by now (the Website's API reference does), and
+      # what a build writes carries the commit. The extension embeds the kernel types, so its key holds theirs.
+      run: |
+        types=${{ hashFiles('eng/vmlinux/**', 'eng/tracefs/**', 'eng/gen-vmlinux.cs', 'eng/gen-tracepoints.cs', 'eng/build-kernel-types.sh', 'src/Nbpf.Kernel/**', 'src/Nbpf.Kernel.Types/**', 'src/Nbpf.Kernel.Types.Groups/**', 'Directory.Build.props', 'src/Directory.Build.props', '!**/bin/**', '!**/obj/**') }}
+        {
+          echo "types=kernel-types-$types"
+          echo "vscode=vscode-web-${{ hashFiles('playground/vscode-version.txt', 'eng/build-vscode-web.sh') }}"
+          echo "extension=playground-aot-${{ hashFiles('playground/Session/**', 'playground/Wasm/**', 'playground/extension/**', 'playground/framework-references.txt', 'playground/Directory.Build.props', 'examples/Tutorial/**', 'examples/Mistakes/**', 'src/**', 'eng/build-playground.sh', 'eng/playground-index.cs', 'Directory.Build.props', '!**/bin/**', '!**/obj/**') }}-$types"
+          echo "nuget=nuget-playground-${{ hashFiles('playground/**/*.csproj', 'src/**/*.csproj') }}"
+        } >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: ${{ steps.keys.outputs.nuget }}
+        restore-keys: nuget-playground-
+
+    - name: Restore the AOT extension
+      if: inputs.aot == 'true'
+      id: extension
+      uses: actions/cache/restore@v4
+      with:
+        path: artifacts/playground/extension
+        key: ${{ steps.keys.outputs.extension }}
+
+    - name: Restore the kernel types
+      id: types
+      uses: actions/cache/restore@v4
+      with:
+        path: artifacts/kernel-types
+        key: ${{ steps.keys.outputs.types }}
+
+    - name: Build the kernel types
+      if: steps.types.outputs.cache-hit != 'true' && steps.extension.outputs.cache-hit != 'true'
+      shell: bash
+      run: eng/build-kernel-types.sh Release
+
+    - name: Save the kernel types
+      if: steps.types.outputs.cache-hit != 'true' && steps.extension.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: artifacts/kernel-types
+        key: ${{ steps.keys.outputs.types }}
+
+    # GitHub drops a cache nothing has read for a week, and only a publish reads this one: the Playground workflow's scheduled run reads it too. The build
+    # below replaces what this restores.
+    - name: Keep the AOT extension's cache alive
+      if: inputs.aot != 'true' && github.event_name == 'schedule'
+      uses: actions/cache/restore@v4
+      with:
+        path: artifacts/playground/extension
+        key: ${{ steps.keys.outputs.extension }}
+
+    - name: Build the extension
+      if: steps.extension.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        if [ "${{ inputs.aot }}" = true ]; then
+          sudo env "PATH=$PATH" "DOTNET_ROOT=$DOTNET_ROOT" dotnet workload install wasm-tools
+          eng/build-playground.sh --skip-kernel-types --aot
+        else
+          eng/build-playground.sh --skip-kernel-types
+        fi
+
+    - name: Save the AOT extension
+      if: inputs.aot == 'true' && steps.extension.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: artifacts/playground/extension
+        key: ${{ steps.keys.outputs.extension }}
+
+    - name: Restore VS Code
+      id: vscode
+      uses: actions/cache/restore@v4
+      with:
+        path: artifacts/vscode-web
+        key: ${{ steps.keys.outputs.vscode }}
+
+    # The version VS Code's own .nvmrc asks for at the pinned release, which its build checks. This replaces the job's Node: a workflow that needs another
+    # sets it up after this action.
+    - name: Find the Node of VS Code's build
+      if: steps.vscode.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        mkdir -p artifacts/vscode-node
+        curl -fsSL "https://raw.githubusercontent.com/microsoft/vscode/$(cat playground/vscode-version.txt)/.nvmrc" -o artifacts/vscode-node/.nvmrc
+
+    - name: Node for VS Code's build
+      if: steps.vscode.outputs.cache-hit != 'true'
+      uses: actions/setup-node@v4
+      with:
+        node-version-file: artifacts/vscode-node/.nvmrc
+
+    - name: Build VS Code
+      if: steps.vscode.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q libkrb5-dev libx11-dev libxkbfile-dev libsecret-1-dev
+        eng/build-vscode-web.sh
+
+    - name: Save VS Code
+      if: steps.vscode.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: artifacts/vscode-web
+        key: ${{ steps.keys.outputs.vscode }}
+
+    - name: Assemble the site
+      shell: bash
+      run: eng/build-playground-site.sh

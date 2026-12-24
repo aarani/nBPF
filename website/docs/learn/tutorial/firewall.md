@@ -6,6 +6,8 @@ sidebar_position: 6
 
 # 6. Drop packets, with a setting
 
+[Open this chapter in VS Code, in your browser](/playground?sample=Firewall)
+
 So far the programs only watched. An XDP program can also decide. This one is a tiny firewall: it drops UDP datagrams sent to one
 port. Which port is a setting the application chooses. And you will test the program on packets made by hand, with no network
 involved.

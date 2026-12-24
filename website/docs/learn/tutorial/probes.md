@@ -6,6 +6,8 @@ sidebar_position: 7
 
 # 7. Probe a kernel function
 
+[Open this chapter in VS Code, in your browser](/playground?sample=Timing)
+
 Tracepoints exist only where the kernel's developers put them. A **kprobe** runs your program when almost any function inside the
 kernel is called, and a **kretprobe** when it returns. With the pair you can count calls, look at arguments and results, and
 measure how long the function took.

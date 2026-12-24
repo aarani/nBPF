@@ -6,6 +6,8 @@ sidebar_position: 5
 
 # 5. Look at network packets
 
+[Open this chapter in VS Code, in your browser](/playground?sample=Packets)
+
 Time for the other family of programs. An **XDP** program runs for every packet that arrives on a network interface, before the
 rest of the kernel has looked at it. This one reads each packet's headers and counts packets by protocol.
 
