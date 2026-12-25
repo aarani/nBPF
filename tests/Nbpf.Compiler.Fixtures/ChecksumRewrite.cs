@@ -34,8 +34,11 @@ public struct NatRule
     /// <summary>Flags added when a UDP checksum is replaced, as <see cref="L4CsumReplaceFlags"/>.</summary>
     public ulong UdpFlags;
 
-    /// <summary>Flags added when an IPv6 address changes a checksum, as <see cref="L4CsumReplaceFlags"/>.</summary>
+    /// <summary>Flags added when <c>NatByDiff</c> takes the change of an IPv6 address to a checksum, as <see cref="L4CsumReplaceFlags"/>.</summary>
     public ulong Ipv6Flags;
+
+    /// <summary>The flags an IPv6 address is stored with, as <see cref="SkbStoreBytesFlags"/>.</summary>
+    public ulong Ipv6StoreFlags;
 
     public NatFields Fields;
     public uint Source4;
@@ -78,7 +81,14 @@ public struct NatResult
 /// <c>rule</c> says, and fixes the IPv4 header checksum and the TCP, UDP, ICMP or ICMPv6 one with <c>bpf_l3_csum_replace</c> and <c>bpf_l4_csum_replace</c>.
 /// <c>Nat</c> gives the helpers the old and the new value (2 or 4 bytes at a time); <c>NatByDiff</c> sums the difference with <c>bpf_csum_diff</c> and gives
 /// them that (<c>from</c> 0, size 0). The address replacements say <see cref="L4CsumReplaceFlags.PseudoHdr"/>, since the address is part of the pseudo-header;
-/// those of ports and identifiers do not. Packets it has nothing to rewrite in pass as they are. <c>Errors</c> calls both helpers with arguments the kernel
+/// those of ports and identifiers do not. Packets it has nothing to rewrite in pass as they are.
+/// <para>
+/// On a packet the device has summed (CHECKSUM_COMPLETE) the helpers also keep that sum, and <c>PseudoHdr</c> makes them take the change to it, which is
+/// right for IPv4, whose header checksum changes too and stays out of it, and wrong for IPv6, which has none. Two things put it right for an IPv6 address:
+/// storing the address with <see cref="SkbStoreBytesFlags.RecomputeCsum"/>, on any kernel, or <see cref="L4CsumReplaceFlags.Ipv6"/> (Linux 6.16), which the
+/// kernel heeds for a difference only (size 0), so <c>Nat</c> has no use for it.
+/// </para>
+/// <c>Errors</c> calls both helpers with arguments the kernel
 /// refuses, and writes what each call returned to its slot of <c>errors</c>.
 /// </summary>
 [BpfObject]
@@ -113,7 +123,7 @@ public static partial class ChecksumRewrite
         ref var r = ref resultSlot.Value;
         var fields = ruleSlot.Value.Fields;
         var udpFlags = at.Protocol == IpProto.Udp ? (L4CsumReplaceFlags)ruleSlot.Value.UdpFlags : 0;
-        var addressFlags = L4CsumReplaceFlags.PseudoHdr | udpFlags | (at.Ipv6 ? (L4CsumReplaceFlags)ruleSlot.Value.Ipv6Flags : 0);
+        var addressFlags = L4CsumReplaceFlags.PseudoHdr | udpFlags;
         var pseudoHeader = at.Ipv6 || at.Protocol != IpProto.Icmp;
 
         if (at.Ipv6)
@@ -125,7 +135,7 @@ public static partial class ChecksumRewrite
                 if (Bpf.SkbLoadBytes(ctx, 22, ref was) != 0)
                     return TcAction.Ok;
                 Keep(ref r.L4Address, Words(ctx, at.Check, in was, in now, addressFlags));
-                Keep(ref r.Store, Bpf.SkbStoreBytes(ctx, 22, in now, 0));
+                Keep(ref r.Store, Bpf.SkbStoreBytes(ctx, 22, in now, (SkbStoreBytesFlags)ruleSlot.Value.Ipv6StoreFlags));
             }
 
             if ((fields & NatFields.DestAddress) != 0)
@@ -135,7 +145,7 @@ public static partial class ChecksumRewrite
                 if (Bpf.SkbLoadBytes(ctx, 38, ref was) != 0)
                     return TcAction.Ok;
                 Keep(ref r.L4Address, Words(ctx, at.Check, in was, in now, addressFlags));
-                Keep(ref r.Store, Bpf.SkbStoreBytes(ctx, 38, in now, 0));
+                Keep(ref r.Store, Bpf.SkbStoreBytes(ctx, 38, in now, (SkbStoreBytesFlags)ruleSlot.Value.Ipv6StoreFlags));
             }
         }
         else
@@ -241,7 +251,7 @@ public static partial class ChecksumRewrite
                 if (addresses < 0)
                     r.Diff = addresses;
                 changed = true;
-                Keep(ref r.Store, Bpf.SkbStoreBytes(ctx, 22, in now, 0));
+                Keep(ref r.Store, Bpf.SkbStoreBytes(ctx, 22, in now, (SkbStoreBytesFlags)ruleSlot.Value.Ipv6StoreFlags));
             }
 
             if ((fields & NatFields.DestAddress) != 0)
@@ -254,7 +264,7 @@ public static partial class ChecksumRewrite
                 if (addresses < 0)
                     r.Diff = addresses;
                 changed = true;
-                Keep(ref r.Store, Bpf.SkbStoreBytes(ctx, 38, in now, 0));
+                Keep(ref r.Store, Bpf.SkbStoreBytes(ctx, 38, in now, (SkbStoreBytesFlags)ruleSlot.Value.Ipv6StoreFlags));
             }
 
             if (changed)
