@@ -706,7 +706,7 @@ internal sealed class IrGenerator(int seed)
 
     private void Call()
     {
-        if (_fn.Name != "fuzz" || _callees.Count == 0)
+        if (_callees.Count == 0) // a function calls the ones made before it, so nothing recurses
             return;
 
         var callee = _callees[_random.Next(_callees.Count)];
