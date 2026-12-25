@@ -108,22 +108,28 @@ public static partial class Conntrack
 /// <summary>
 /// Programs on a function of a kernel module (<c>nf_conntrack</c>'s <c>bpf_skb_ct_lookup</c>): the fentry one names the module, as libbpf's
 /// <c>module:function</c> does, and the fexit one does not; both have their parameters checked against the module's prototype. <c>sizes</c> is the sum of the tuple
-/// sizes the process's lookups were given, <c>returns</c> how many of them returned.
+/// sizes the test thread's lookups were given, <c>returns</c> how many of them returned.
 /// </summary>
 [BpfObject(License = "GPL")]
 public static partial class ConntrackProbes
 {
-    static readonly int ExpectedProcess = 0;
+    static readonly ulong ExpectedLow = 0;
+    static readonly ulong ExpectedHigh = 0;
 
     static ulong sizes;
     static ulong returns;
 
-    private static bool Mine => (int)(Bpf.GetCurrentPidTgid() >> 32) == ExpectedProcess;
+    private static bool Mine()
+    {
+        CommBytes comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        return comm.Low == ExpectedLow && comm.High == ExpectedHigh;
+    }
 
     [Fentry("nf_conntrack:bpf_skb_ct_lookup")]
     public static int OnLookup(FentryContext ctx, KPtr<Vmlinux.UapiSkBuff> skb, KPtr<Vmlinux.BpfSockTuple> tuple, uint tupleSize)
     {
-        if (Mine)
+        if (Mine())
             Atomic.Add(ref sizes, tupleSize);
         return 0;
     }
@@ -131,7 +137,7 @@ public static partial class ConntrackProbes
     [Fexit("bpf_skb_ct_lookup")]
     public static int OnReturn(FexitContext ctx)
     {
-        if (Mine)
+        if (Mine())
             Atomic.Add(ref returns, 1);
         return 0;
     }

@@ -68,13 +68,15 @@ extern void bpf_ct_release(struct nf_conn *ct) __ksym;
 extern void bpf_nbpf_no_such_module_kfunc(void) __ksym __weak;
 
 static long (*bpf_probe_read_kernel)(void *dst, u32 size, const void *src) = (void *)113;
-static u64 (*bpf_get_current_pid_tgid)(void) = (void *)14;
+static long (*bpf_get_current_comm)(void *name, u32 size) = (void *)16;
 
-const volatile u32 expected_pid;
+// The name of the thread the test calls from (ProbeThread): a process id would be the host's here, and the test may see a container's.
+const volatile u64 expected_low;
+const volatile u64 expected_high;
 
 u64 found[2];  // whether the tc and the xdp programs found the entry
 u64 status;    // nf_conn.status, as tc read it
-u64 entries;   // calls of bpf_skb_ct_lookup the fentry program saw, by the expected process
+u64 entries;   // calls of bpf_skb_ct_lookup the fentry program saw, by the expected thread
 u64 returns;   // and the fexit program
 u64 sizes;     // the sum of their tuple__sz argument
 u64 relocated[5];
@@ -133,10 +135,17 @@ int look(struct xdp_md *ctx)
 	return 2; // XDP_PASS
 }
 
+static __attribute__((always_inline)) int mine(void)
+{
+	u64 name[2] = {};
+	bpf_get_current_comm(name, sizeof(name));
+	return name[0] == expected_low && name[1] == expected_high;
+}
+
 SEC("fentry/nf_conntrack:bpf_skb_ct_lookup")
 int entered(u64 *ctx)
 {
-	if (bpf_get_current_pid_tgid() >> 32 != expected_pid)
+	if (!mine())
 		return 0;
 	__sync_fetch_and_add(&entries, 1);
 	__sync_fetch_and_add(&sizes, (u32)ctx[2]);
@@ -146,7 +155,7 @@ int entered(u64 *ctx)
 SEC("fexit/bpf_skb_ct_lookup")
 int returned(u64 *ctx)
 {
-	if (bpf_get_current_pid_tgid() >> 32 == expected_pid)
+	if (mine())
 		__sync_fetch_and_add(&returns, 1);
 	return 0;
 }

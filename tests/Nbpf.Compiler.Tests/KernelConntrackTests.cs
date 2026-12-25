@@ -1,6 +1,7 @@
 using Nbpf.Btf;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
+using Nbpf.Core.Tests;
 using Nbpf.Elf;
 using Xunit;
 
@@ -52,13 +53,13 @@ public class KernelConntrackTests
     {
         using var probes = Load("ConntrackProbes", new BpfLoadOptions
         {
-            Constants = new Dictionary<string, long> { ["ExpectedProcess"] = Environment.ProcessId },
+            Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)ProbeThread.CommLow, ["ExpectedHigh"] = (long)ProbeThread.CommHigh },
         });
         using var entry = probes.Programs["OnLookup"].AttachTracing();
         using var exit = probes.Programs["OnReturn"].AttachTracing();
         using var obj = Load("Conntrack");
 
-        obj.Programs["Tc"].TestRun(new byte[64]);
+        ProbeThread.Run(() => obj.Programs["Tc"].TestRun(new byte[64]));
 
         // Once where the entry is there, twice where it is made: each lookup is given the 12 bytes of an IPv4 tuple.
         var returns = probes.Global<ulong>("returns").Value;

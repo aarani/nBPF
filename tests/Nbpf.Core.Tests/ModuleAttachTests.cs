@@ -21,7 +21,7 @@ public class ModuleAttachTests
 
     private static BpfObject Load() => BpfObject.Load(Fixture, new BpfLoadOptions
     {
-        Constants = new Dictionary<string, long> { ["expected_pid"] = Environment.ProcessId },
+        Constants = new Dictionary<string, long> { ["expected_low"] = (long)ProbeThread.CommLow, ["expected_high"] = (long)ProbeThread.CommHigh },
     });
 
     // The conntrack kfuncs take 16 bytes of options from Linux 6.11 (and make entries from 6.0).
@@ -33,8 +33,11 @@ public class ModuleAttachTests
         using var exit = obj.Programs["returned"].AttachTracing();
         var frame = new byte[64];
 
-        obj.Programs["track"].TestRun(frame);
-        obj.Programs["look"].TestRun(frame);
+        ProbeThread.Run(() =>
+        {
+            obj.Programs["track"].TestRun(frame);
+            obj.Programs["look"].TestRun(frame);
+        });
 
         var found = obj.Global<Pair>("found").Value;
         Assert.Equal((1UL, 1UL), (found.First, found.Second));
