@@ -34,4 +34,14 @@ internal static unsafe partial class BpfSyscall
             return result;
         }
     }
+
+    /// <summary>BPF_PROG_QUERY: 0, or the negated errno. The kernel writes its answer back into <paramref name="attr"/> and where its pointers lead.</summary>
+    internal static int TryProgQuery(ref KernelProgQueryAttr attr) => Invoke(BpfCmd.ProgQuery, ref attr);
+
+    /// <summary>BPF_LINK_CREATE naming descriptor <paramref name="progFd"/> as the program, for the probe of the command itself: the new fd, or the negated errno.</summary>
+    internal static int TryCreateLinkOfFd(int progFd)
+    {
+        var attr = new LinkCreateAttr { ProgFd = unchecked((uint)progFd) };
+        return Invoke(BpfCmd.LinkCreate, ref attr);
+    }
 }

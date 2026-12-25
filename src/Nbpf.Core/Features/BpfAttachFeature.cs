@@ -20,4 +20,10 @@ public enum BpfAttachFeature
 
     /// <summary>The same on user-space code, <c>uprobe.session</c> (Linux 6.13).</summary>
     UprobeSession,
+
+    /// <summary>bpf_link itself: <c>BPF_LINK_CREATE</c>, the attachment that ends with its file descriptor (Linux 5.7). Each kind of link has a release of its own.</summary>
+    BpfLink,
+
+    /// <summary>TCX: tc programs attached by a bpf_link, several on a hook (Linux 6.6).</summary>
+    Tcx,
 }
