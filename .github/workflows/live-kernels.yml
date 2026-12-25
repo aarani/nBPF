@@ -53,8 +53,6 @@ jobs:
             compiler-tests: true
           - kernel: 7.0.14
             compiler-tests: true
-          - kernel: "7.4" # TEMPORARY, reverted before merge: .percpu (7.3) and callx (7.4) on a kernel that has them
-            compiler-tests: false
     steps:
       - uses: actions/checkout@v4
 
