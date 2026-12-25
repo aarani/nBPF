@@ -14,7 +14,7 @@ public sealed class NetkitAttachment : BpfAttachment
 
     private readonly BpfLinkHandle _link;
 
-    /// <summary>The index of the pair's primary device, which the link is on.</summary>
+    /// <summary>The index of the pair's primary device, through which the program was attached.</summary>
     public int InterfaceIndex { get; }
 
     /// <summary>The primary device's name.</summary>
