@@ -7,6 +7,7 @@
 // eng/interop-libbpf-oracle.sh builds and runs it, and Nbpf.Core.Tests' LibbpfOracleTests reads what it writes, so the format is shared
 // with that file: a "btf" line, then for each object an "object" line followed by either an "error" line or its programs, each a
 // "program <name> <section>" line followed by one line per instruction.
+#include <bpf/btf.h>
 #include <bpf/libbpf.h>
 #include <linux/bpf.h>
 #include <stdarg.h>
@@ -37,6 +38,24 @@ static int print(enum libbpf_print_level level, const char *format, va_list args
 	return 0;
 }
 
+// The map of a global-data section by the section's name. libbpf calls some of them after the object too ("sample.bss"), and cuts that
+// to what the kernel takes, but finds any of them by the section's name, which the object's BTF has.
+static const char *section_name(struct bpf_object *obj, const struct bpf_map *map)
+{
+	const struct btf *btf = bpf_object__btf(obj);
+	__u32 id;
+
+	for (id = 1; btf && id < btf__type_cnt(btf); id++) {
+		const struct btf_type *type = btf__type_by_id(btf, id);
+		const char *name = btf__name_by_offset(btf, type->name_off);
+
+		if (btf_is_datasec(type) && name[0] == '.' && bpf_object__find_map_by_name(obj, name) == map)
+			return name;
+	}
+	// A section without variables (string literals) is not in the BTF, and libbpf calls its map by the section already.
+	return bpf_map__name(map);
+}
+
 // The name of the map behind a file descriptor, which is this process's own and means nothing to another.
 static const char *map_name(struct bpf_object *obj, int fd)
 {
@@ -44,7 +63,7 @@ static const char *map_name(struct bpf_object *obj, int fd)
 
 	bpf_object__for_each_map(map, obj)
 		if (bpf_map__fd(map) == fd)
-			return bpf_map__name(map);
+			return bpf_map__is_internal(map) ? section_name(obj, map) : bpf_map__name(map);
 	return NULL;
 }
 

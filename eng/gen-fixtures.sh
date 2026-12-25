@@ -89,7 +89,7 @@ compile "$elf_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/sample.bpf.o"
            "$root/tests/Nbpf.Elf.Tests/Fixtures/sample.bpf.o"
 
 # The externs fixture: kfuncs need ISA v3 kernels anyway.
-compile "$root/tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o" -mcpu=v3
+compile "$root/tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o" -mcpu=v3 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
 
 # The CO-RE fixture: an object whose .BTF.ext actually carries core_relo records, for
 # the resolver fixture tests and the end-to-end CO-RE load in the container tests.
