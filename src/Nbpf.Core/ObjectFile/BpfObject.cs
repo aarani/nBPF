@@ -94,6 +94,7 @@ public sealed class BpfObject : IDisposable
     public static BpfObject Load(byte[] objectFile, BpfLoadOptions? options = null)
     {
         var elf = ElfReader.Read(objectFile);
+        BpfLinker.Check(elf); // refused as a whole, before anything is read out of it or made in the kernel
         // What clang leaves out of its BTF is filled in first: the kernel wants it, and it is where the globals are.
         var rawBtf = elf.FindSection(".BTF") is { } btfSection
             ? BtfHiddenFunctions.Apply(BtfDatasecFixup.Apply(btfSection.Data, elf), elf)
