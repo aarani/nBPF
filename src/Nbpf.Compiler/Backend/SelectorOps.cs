@@ -1,3 +1,4 @@
+using System.Numerics;
 using Nbpf.Compiler.Analysis;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.Helpers;
@@ -206,6 +207,13 @@ internal sealed partial class Selector
     private void SelectBinary(IrInst inst)
     {
         var is32 = Is32(inst);
+        // C# divides a pointer difference by the size of the element, signed, even when that is 1, and a signed division by a power of two is shifts.
+        if (inst.BinOp == BinOp.SDiv && ShiftOf(inst.Operands[1]) is { } shift)
+        {
+            DivideByPowerOfTwo(inst, shift);
+            return;
+        }
+
         if (inst.BinOp is BinOp.SDiv or BinOp.SRem)
         {
             Fail(DiagnosticCodes.SignedDivision,
@@ -244,6 +252,34 @@ internal sealed partial class Selector
         {
             AluReg(op, dst, Reg(b), is32);
         }
+    }
+
+    /// <summary>The <c>k</c> of a constant <c>2^k</c>, possibly widened or narrowed, or null.</summary>
+    private static int? ShiftOf(IrInst divisor)
+    {
+        var constant = divisor is { Op: Op.Convert, ConvKind: ConvKind.SExt64 or ConvKind.ZExt64 or ConvKind.ToI32 } ? divisor.Operands[0] : divisor;
+        return constant.Op == Op.Const && constant.Imm > 0 && BitOperations.IsPow2(constant.Imm) ? BitOperations.Log2((ulong)constant.Imm) : null;
+    }
+
+    /// <summary>
+    /// <c>x / 2^k</c>, rounding toward zero as C# does: an arithmetic shift rounds down, so a negative <c>x</c> first has <c>2^k - 1</c> added, which is its
+    /// sign bit spread over the register and shifted down.
+    /// </summary>
+    private void DivideByPowerOfTwo(IrInst inst, int shift)
+    {
+        var is32 = Is32(inst);
+        var width = is32 ? 32 : 64;
+        var dst = Reg(inst);
+        LoadOperand(dst, inst.Operands[0], is32, zeroExtend: false);
+        if (shift == 0)
+            return;
+
+        var bias = _m.NewVirtual();
+        LoadOperand(bias, inst.Operands[0], is32, zeroExtend: false);
+        AluImm(Isa.ARSH, bias, width - 1, is32);
+        AluImm(Isa.RSH, bias, width - shift, is32);
+        AluReg(Isa.ADD, dst, bias, is32);
+        AluImm(Isa.ARSH, dst, shift, is32);
     }
 
     private void SelectUnary(IrInst inst)

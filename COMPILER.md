@@ -555,7 +555,8 @@ the real shape of the verifier problems is known.
   the tests pass 32-bit arguments with garbage above them. Sign extension is `lsh`/`arsh` (v3 has no
   `movsx`). A `Packet` is two registers. Byte swaps are `be16`/`be32`.
 - **ISA v3.** Signed division and remainder have no v3 encoding, as in clang, and are NBPF4001 with the fix
-  (divide unsigned values, or use v4, which the compiler does not offer yet). Atomics use the
+  (divide unsigned values, or use v4, which the compiler does not offer yet). A division by a constant power of two is shifts instead, which covers
+  a pointer difference, that C# divides by the element size (by 1 for `ctx.DataEnd - ctx.Data`). Atomics use the
   `BPF_ATOMIC` encoding; `Atomic.Add` is a plain `lock ... +=` and `FetchAdd` the fetching form. A helper call's id
   comes from the generated helper table by name; the map operations use 1 to 3. A name that is not in the
   table is NBPF4002, which no C# program can reach now that every stub is a table entry.
