@@ -27,7 +27,7 @@ public partial class DiagnosticsTests
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "InnerMapMisuse", "ContextIndexes", "ContextSockets", "TracingMisuse");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "ForeignInitializer", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "InnerMapMisuse", "ContextIndexes", "ContextSockets", "TracingMisuse");
 
     /// <summary>The kernel an object is compiled for, where it is not the default (5.15): the helper rules depend on it.</summary>
     private static CompilerOptions OptionsFor(string name) =>
@@ -179,7 +179,7 @@ public partial class DiagnosticsTests
         // UnknownHelper_is_reported_for_a_helper_that_is_not_in_the_table builds the IR by hand.
         var declarationRules = new[]
         {
-            DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal, DiagnosticCodes.StaticProperty,
+            DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.UnsupportedGlobal, DiagnosticCodes.StaticProperty,
             DiagnosticCodes.BackendLimit, DiagnosticCodes.UnknownHelper,
             // An assembly built without optimizations has no line to mark: BuildIntegrationTests builds a real Debug one.
             DiagnosticCodes.UnoptimizedAssembly,
@@ -277,6 +277,7 @@ public partial class DiagnosticsTests
     [InlineData("TwoAttributes", "is marked as 2 programs")]
     [InlineData("ProgramNamedAsKfunc", "ProgramNamedAsKfunc.bpf_rcu_read_lock' has the name of a kernel function")]
     [InlineData("StructOpsProgramNamedAsKfunc", "tcp_reno.ssthresh' is the program 'tcp_reno_ssthresh', which has the name of a kernel function")]
+    [InlineData("UsdtMapNameClash", "__bpf_usdt_specs' has the name of a map that Nbpf.Kernel adds")]
     public void A_name_that_would_mean_two_things_is_refused(string type, string expected)
     {
         using var set = new AssemblySet();
@@ -315,6 +316,19 @@ public partial class DiagnosticsTests
         Assert.Equal(
             names.Where(n => n.StartsWith("SharedNames_Add_", StringComparison.Ordinal)).Order(),
             BtfReader.Read(elf.FindSection(".BTF")!.Data).Types.OfType<IBtfFunc>().Select(f => f.Name).Where(n => n.StartsWith("SharedNames_", StringComparison.Ordinal)).Order());
+    }
+
+    [Fact]
+    public void A_static_constructor_gives_no_value_to_a_global_through_another_classs_field_of_the_same_name()
+    {
+        using var set = new AssemblySet();
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(set.Open(NegativePath), diagnostics, "ForeignInitializer");
+
+        var error = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticCodes.BadStaticConstructor, error.Code);
+        Assert.Contains("stores to 'Nbpf.Compiler.NegativeFixtures.OtherState.counter', which is not one of its own fields", error.Message);
+        Assert.Equal(0, Assert.Single(model.Globals).Initial);
     }
 
     [Fact]

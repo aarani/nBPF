@@ -513,25 +513,24 @@ public static class RestrictionChecker
             if (ins.Operand is not FieldRef field)
                 return;
 
-            var ours = obj is not null && field.DeclaringType is NamedSig named && named.FullName == obj.Type.FullName;
-            if (!ours)
+            if (obj is null || !obj.Declares(field))
             {
                 Report(method, ins.Offset, DiagnosticCodes.StaticState,
                     $"static field '{field.DeclaringType}.{field.Name}' is not part of this BPF object. A program may only use the maps and globals its [BpfObject] class declares.");
                 return;
             }
 
-            if (obj!.FindKernelVariable(field.Name) is not null)
+            if (obj.FindKernelVariable(field) is not null)
             {
                 if (stem != "ldsfld")
                     Report(method, ins.Offset, DiagnosticCodes.StaticState, $"kernel variable '{field.Name}' cannot be assigned or have its address taken.");
             }
-            else if (obj.FindMap(field.Name) is not null)
+            else if (obj.FindMap(field) is not null)
             {
                 if (stem != "ldsfld")
                     Report(method, ins.Offset, DiagnosticCodes.StaticState, $"map '{field.Name}' cannot be assigned or have its address taken; call its methods.");
             }
-            else if (obj.FindGlobal(field.Name) is { ReadOnly: true } && stem != "ldsfld" && method.Name != ".cctor")
+            else if (obj.FindGlobal(field) is { ReadOnly: true } && stem != "ldsfld" && method.Name != ".cctor")
             {
                 Report(method, ins.Offset, DiagnosticCodes.StaticState,
                     $"'{field.Name}' is readonly: its value is fixed when the program loads (it lives in .rodata). Remove 'readonly' if the program must change it.");

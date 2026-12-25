@@ -692,15 +692,13 @@ internal sealed partial class FunctionBuilder
         return add;
     }
 
-    private bool IsObjectField(FieldRef field) =>
-        Object is { } obj && field.DeclaringType is NamedSig named && named.FullName == obj.Type.FullName;
 
     private void StaticFieldAccess(string stem, FieldRef field, List<Entry> st)
     {
-        if (Object is not { } obj || (!IsObjectField(field) && field.DeclaringType is not NamedSig { FullName: KernelSurface.UsdtRuntime }))
+        if (Object is not { } obj || (!obj.Declares(field) && field.DeclaringType is not NamedSig { FullName: KernelSurface.UsdtRuntime }))
             throw Unsupported(DiagnosticCodes.StaticState, $"static field '{field.DeclaringType}.{field.Name}' is not part of this BPF object; only the object's own maps and globals can be used.");
 
-        if (obj.FindMap(field.Name) is { } map)
+        if (obj.FindMap(field) is { } map)
         {
             if (stem != "ldsfld")
                 throw Unsupported(DiagnosticCodes.StaticState, $"map '{field.Name}' cannot be assigned or have its address taken.");
@@ -710,7 +708,7 @@ internal sealed partial class FunctionBuilder
             return;
         }
 
-        if (obj.FindKernelVariable(field.Name) is { } variable)
+        if (obj.FindKernelVariable(field) is { } variable)
         {
             if (stem != "ldsfld")
                 throw Unsupported(DiagnosticCodes.StaticState, $"kernel variable '{field.Name}' cannot be assigned or have its address taken.");
@@ -720,7 +718,7 @@ internal sealed partial class FunctionBuilder
             return;
         }
 
-        var global = obj.FindGlobal(field.Name)
+        var global = obj.FindGlobal(field)
             ?? throw Unsupported(DiagnosticCodes.StaticState, $"'{field.Name}' is not a map or global of '{obj.Name}'.");
         var mem = MemOf(global.Type!, out var shape)
             ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"global '{global.Name}' has type '{global.Type}', which BPF global data cannot hold.");

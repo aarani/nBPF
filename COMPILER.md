@@ -106,7 +106,8 @@ loader suite unchanged. STATUS and DESIGN must state that the two floors differ.
   wrapping the R1 pointer.
 - **`.rodata` config is a `static readonly` field with an initializer,** set by
   the host before load (M11). This is the one static-constructor shape the
-  compiler recognizes, and only for constants.
+  compiler recognizes, and only for constants stored in the class's own fields. A map or global is found by which field
+  it is, never by the field's name alone.
 - **Kernel types are generated, not hand-written, and all of them are there:** `Vmlinux.Sock` and the like,
   from the pinned BTF by P3 (decisions 8, 10 and 11). Each field access emits a CO-RE
   relocation (M10), so the offsets in the generated struct are only defaults.
@@ -508,7 +509,7 @@ the real shape of the verifier problems is known.
   | NBPF2010 | static state | a static field outside the object, a map assigned, a readonly global written |
   | NBPF2011 | struct copy | `var copy = header`, a struct passed or returned by value |
   | NBPF2012 | other | `stackalloc`, `typeof`, `is`/`as` on objects |
-  | NBPF3001 to 3003 | declarations | a map without `[MaxEntries]`; a static constructor that is not constants; a global of an unfit type |
+  | NBPF3001 to 3003 | declarations | a map without `[MaxEntries]`; a static constructor that is not constants in the class's own fields; a global of an unfit type |
   | NBPF3005 | declarations | an assembly with BPF objects built without optimizations |
   | NBPF3006 | declarations (a warning) | parameters declared for a kernel function the pinned BTF does not have |
   | NBPF3007 | declarations | two `[BpfObject]` classes with one name (ignoring case), which would be written to one object file |
