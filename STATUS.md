@@ -127,8 +127,8 @@ eng/cla.cs             Checks that the authors of a pull request agreed to the c
                       commit status "CLA" (the CLA workflow, cla.yml; the record is signatures.json on the branch cla-signatures)
 eng/version.sh         The version of the checked-out commit, from the git tags (MinVer, in eng/version/); eng/check-release-tag.sh refuses a release tag that must not be published
 eng/build-kernel-types.sh  Builds the group packages (Nbpf.Kernel.Types.Net, ...) from it
-eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF (Ubuntu's kernel package, verified by apt and a pinned hash) to eng/vmlinux/
-eng/extract-vmlinux-btf.cs  Cuts the .BTF section out of a kernel boot image (`dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz> <out.btf>`); the two scripts above run it in the .NET SDK container
+eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF, and that of the modules with kfuncs (Ubuntu's kernel packages, verified by apt and pinned hashes), to eng/vmlinux/
+eng/extract-vmlinux-btf.cs  Cuts the .BTF section out of a kernel boot image or a module (`dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz or .ko.zst> <out.btf>`); the two scripts above run it in the .NET SDK container
 eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
 eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
 eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots eight of them
@@ -165,7 +165,9 @@ Phase 1 is complete:
   including bitfield members, signed/unsigned enums, `ENUM64`, datasecs, and
   decl/type tags. Handles both endiannesses and rejects malformed input with
   `BtfFormatException` rather than misparsing it. Verified against a checked-in
-  `.BTF` section produced by a real clang.
+  `.BTF` section produced by a real clang. A kernel module's BTF is split BTF,
+  whose type ids and string offsets continue the kernel's: `BtfReader.ReadSplit`
+  parses it on top of the kernel's, and is tested on Ubuntu's `nf_conntrack`.
 
 - **ELF reader** (`Nbpf.Elf`) — ELF64 relocatable objects: sections with their
   contents, symbols, and relocations already resolved back to the section they

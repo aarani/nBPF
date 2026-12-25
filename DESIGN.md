@@ -262,8 +262,10 @@ Also needed:
 outset so the slice never has to be retrofitted. Parsing is two-pass — decode records,
 then resolve ids — because BTF ids may point forward. Void is modelled as a null
 reference rather than a type entry, which is why `IBtfPtr.Pointee` and the qualifier
-targets are nullable: `const void *` really does encode as PTR → CONST → void.
-Sanitization and vmlinux BTF loading are in `Nbpf.Core`; module BTF is still outstanding.
+targets are nullable: `const void *` really does encode as PTR → CONST → void. A module's BTF is *split BTF*: its type ids and string
+offsets continue the kernel's, so `BtfReader.ReadSplit` parses it on top of the kernel's graph, without copying the kernel's types for
+every module (libbpf's `btf__new_split`).
+Sanitization and vmlinux BTF loading are in `Nbpf.Core`; module BTF loading is still outstanding.
 
 ### 4.4 Relocations
 

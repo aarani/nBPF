@@ -2,35 +2,54 @@ namespace Nbpf.Btf;
 
 /// <summary>
 /// Parses a raw <c>.BTF</c> section — from an ELF object or from <c>/sys/kernel/btf/*</c> —
-/// into a linked type graph.
+/// into a linked type graph. A kernel module's BTF is split BTF, which <see cref="ReadSplit"/> parses on top of the kernel's.
 /// </summary>
 public sealed class BtfReader : IBtfReader
 {
     /// <summary>Convenience entry point for callers that do not need the interface.</summary>
     public static IBtfTypeGraph Read(byte[] btf) => new BtfReader().Parse(btf);
 
-    public IBtfTypeGraph Parse(byte[] btf)
+    /// <summary>
+    /// Parses split BTF: the types a kernel module adds to the kernel's (<c>/sys/kernel/btf/&lt;module&gt;</c>, or the <c>.BTF</c> section of its
+    /// <c>.ko</c>). Its type ids and string offsets continue where those of <paramref name="baseGraph"/> end, and it refers to types and names of both.
+    /// </summary>
+    /// <param name="btf">The module's BTF.</param>
+    /// <param name="baseGraph">The BTF it is split from, parsed by this reader: the kernel's own, of the kernel the module was built for.</param>
+    public static IBtfTypeGraph ReadSplit(byte[] btf, IBtfTypeGraph baseGraph)
+    {
+        if (baseGraph is null)
+            throw new ArgumentNullException(nameof(baseGraph));
+        if (baseGraph is not BtfTypeGraph graph)
+            throw new ArgumentException("The base of split BTF is a type graph this reader parsed: its string offsets continue from the base's.", nameof(baseGraph));
+
+        return Parse(btf, graph);
+    }
+
+    public IBtfTypeGraph Parse(byte[] btf) => Parse(btf, null);
+
+    private static BtfTypeGraph Parse(byte[] btf, BtfTypeGraph? baseGraph)
     {
         if (btf is null)
             throw new ArgumentNullException(nameof(btf));
 
         var header = BtfHeader.Parse(btf);
-        var strings = new BtfStringTable(btf, header.StringStart, checked((int)header.StrLen));
+        var strings = new BtfStringTable(btf, header.StringStart, checked((int)header.StrLen), baseGraph?.Strings);
+        var startId = (baseGraph?.Types.Count ?? 0) + 1;
 
         var cursor = new BtfCursor(btf, header.TypeStart, header.TypeStart + (int)header.TypeLen, header.BigEndian);
 
-        // Pass 1: decode each record, keeping cross-references as raw ids. Ids are 1-based;
-        // id 0 is the implicit void and has no record.
+        // Pass 1: decode each record, keeping cross-references as raw ids. Ids are 1-based, after the base's
+        // for split BTF; id 0 is the implicit void and has no record.
         var nodes = new List<BtfTypeNode>();
         while (cursor.Remaining > 0)
-            nodes.Add(ReadType(cursor, strings, nodes.Count + 1));
+            nodes.Add(ReadType(cursor, strings, startId + nodes.Count));
 
         // Pass 2: turn raw ids into references. Separate pass because ids may point forward.
-        var graph = new BtfTypeGraph(nodes.ToArray());
+        var graph = new BtfTypeGraph(nodes.ToArray(), strings, baseGraph);
         foreach (var node in nodes)
             node.Link(graph);
 
-        RefuseCycles(nodes);
+        RefuseCycles(nodes, startId);
         return graph;
     }
 
@@ -38,34 +57,38 @@ public sealed class BtfReader : IBtfReader
     /// The kernel's "Loop detected": a type that contains itself with no pointer in between has no size, and whoever walks it
     /// never returns. Pointers and function prototypes end a chain, so their targets are not followed.
     /// </summary>
-    private static void RefuseCycles(List<BtfTypeNode> nodes)
+    private static void RefuseCycles(List<BtfTypeNode> nodes, int startId)
     {
         const byte OnPath = 1, Done = 2;
-        var state = new byte[nodes.Count + 1];
+        var state = new byte[nodes.Count];
         var path = new Stack<(BtfTypeNode Node, int Next)>(); // not recursion: a chain can be as long as the blob
         foreach (var root in nodes)
         {
-            if (state[root.Id] == Done)
+            if (state[root.Id - startId] == Done)
                 continue;
 
-            state[root.Id] = OnPath;
+            state[root.Id - startId] = OnPath;
             path.Push((root, 0));
             while (path.Count > 0)
             {
                 var (node, next) = path.Pop();
                 if (Contained(node, next) is not BtfTypeNode child)
                 {
-                    state[node.Id] = Done;
+                    state[node.Id - startId] = Done;
                     continue;
                 }
 
                 path.Push((node, next + 1));
-                if (state[child.Id] == OnPath)
+                // A type of the base was checked when the base was read, and contains none of these.
+                if (child.Id < startId)
+                    continue;
+
+                if (state[child.Id - startId] == OnPath)
                     throw new BtfFormatException($"BTF type {child} contains itself with no pointer in between");
 
-                if (state[child.Id] != Done)
+                if (state[child.Id - startId] != Done)
                 {
-                    state[child.Id] = OnPath;
+                    state[child.Id - startId] = OnPath;
                     path.Push((child, 0));
                 }
             }

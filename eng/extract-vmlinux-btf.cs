@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Cuts the .BTF section out of a Linux boot image (a bzImage / vmlinuz): what scripts/extract-vmlinux does (find a compressed stream that inflates to an ELF),
-// then reads that ELF's .BTF section by hand, because the tools in a container only read their own architecture and the image may be another.
+// Cuts the .BTF section out of a Linux boot image (a bzImage / vmlinuz) or a compressed module (.ko.zst): what scripts/extract-vmlinux does (find a
+// compressed stream that inflates to an ELF), then reads that ELF's .BTF section by hand, because the tools in a container only read their own
+// architecture and the file may be for another.
 //
-//   dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz> <output.btf>
+//   dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz or .ko.zst> <output.btf>
 //
 // Needs zstd, xz and gzip on the PATH for whichever the image uses.
 #:property PublishAot=false
@@ -13,15 +14,15 @@ using System.Diagnostics;
 using System.Text;
 
 if (args.Length != 2)
-    return Fail("usage: dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz> <output.btf>");
+    return Fail("usage: dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz or .ko.zst> <output.btf>");
 
 byte[] image = File.ReadAllBytes(args[0]);
 byte[]? elf = Vmlinux(image);
 if (elf is null)
-    return Fail($"no compressed vmlinux found in {args[0]}");
+    return Fail($"no compressed ELF found in {args[0]}");
 byte[]? btf = Section(elf, ".BTF");
 if (btf is null)
-    return Fail("vmlinux has no .BTF section");
+    return Fail($"{args[0]} has no .BTF section");
 File.WriteAllBytes(args[1], btf);
 return 0;
 
