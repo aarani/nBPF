@@ -111,20 +111,26 @@ public class KernelTunnelKeyTests
         using var net = TunnelTopology.Create("vxlan");
         using var sending = Load();
         using var receiving = Load();
-        Route(sending, 0x02, To(net.B.Address(ipv6), 5000, local: net.A.SecondAddress(ipv6)));
+        // Two addresses on the sending side and a route with each: whichever the kernel would take by itself, one of the two is not it.
+        var second = net.A.AddSecondAddress(ipv6);
+        Route(sending, 0x02, To(net.B.Address(ipv6), 5000, local: net.A.Address(ipv6)));
+        Route(sending, 0x03, To(net.B.Address(ipv6), 5001, local: second));
         using var egress = net.A.Attach(sending.Programs["EncapsulateWhole"], net.A.Tunnel, TcAttachType.Egress);
         using var ingress = net.B.Attach(receiving.Programs["DecapsulateWhole"], net.B.Tunnel, TcAttachType.Ingress);
         using var sender = net.A.Socket(net.A.Tunnel);
         using var wire = net.B.Socket(net.B.Underlay);
-        var frame = Frame(net.A.TunnelMac, net.B.TunnelMac, 1);
 
-        var sent = SendUntil(sender, wire, frame, f => Vxlan(f, ipv6) is { } v && v.Inner.SequenceEqual(frame) ? v : null, sending);
+        foreach (var (mac, id, source) in new (byte, uint, IPAddress)[] { (0x02, 5000, net.A.Address(ipv6)), (0x03, 5001, second) })
+        {
+            var frame = Frame(net.A.TunnelMac, [0x02, 0, 0, 0, 0x0B, mac], id);
+            var sent = SendUntil(sender, wire, frame, f => Vxlan(f, ipv6) is { } v && v.Inner.SequenceEqual(frame) ? v : null, sending);
 
-        Assert.Equal(net.A.SecondAddress(ipv6), sent.Source);
-        var read = Received(receiving, 5000);
-        Assert.Equal(0, read.Status);
-        Assert.Equal(net.A.SecondAddress(ipv6), Remote(read, ipv6));
-        Assert.Equal(net.B.Address(ipv6), Address(ipv6, read.Local0, read.Local1, read.Local2, read.Local3));
+            Assert.Equal(source, sent.Source);
+            var read = Received(receiving, id);
+            Assert.Equal(0, read.Status);
+            Assert.Equal(source, Remote(read, ipv6));
+            Assert.Equal(net.B.Address(ipv6), Address(ipv6, read.Local0, read.Local1, read.Local2, read.Local3));
+        }
     }
 
     [TunnelTheory(MinKernel = "6.1")]

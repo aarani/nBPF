@@ -99,8 +99,13 @@ internal sealed record TunnelEnd(TunnelNamespace Namespace, byte Number)
     public IPAddress Address6 => IPAddress.Parse($"fd00:9::{Number}");
     public IPAddress Address(bool ipv6) => ipv6 ? Address6 : Address4;
 
-    /// <summary>Another address of the underlay interface, which a route's lookup does not choose by itself (side 1 has one).</summary>
-    public IPAddress SecondAddress(bool ipv6) => IPAddress.Parse(ipv6 ? $"fd00:9::{Number}:2" : $"10.9.0.{Number + 100}");
+    /// <summary>Gives the underlay interface a second address, and returns it.</summary>
+    public IPAddress AddSecondAddress(bool ipv6)
+    {
+        var address = IPAddress.Parse(ipv6 ? $"fd00:9::{Number}:2" : $"10.9.0.{Number + 100}");
+        Namespace.Run(() => TestRoutes.AddAddress(Underlay, address, ipv6 ? 64 : 24));
+        return address;
+    }
 
     /// <summary>The address on the tunnel device: the network the tunnel makes.</summary>
     public IPAddress Overlay => IPAddress.Parse($"10.10.0.{Number}");
@@ -193,11 +198,6 @@ internal sealed class TunnelTopology : IDisposable
         TestRoutes.EnableIpv6("underlay");
         TestRoutes.AddAddress(end.Underlay, end.Address4, 24);
         TestRoutes.AddAddress(end.Underlay, end.Address6, 64);
-        if (end.Number == 1)
-        {
-            TestRoutes.AddAddress(end.Underlay, end.SecondAddress(ipv6: false), 24);
-            TestRoutes.AddAddress(end.Underlay, end.SecondAddress(ipv6: true), 64);
-        }
 
         CreateTunnel(kind, end.TunnelMac);
         end.Tunnel = NetworkInterfaces.IndexOf("tunnel");
