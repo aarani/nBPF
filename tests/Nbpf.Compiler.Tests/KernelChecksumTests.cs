@@ -16,7 +16,7 @@ namespace Nbpf.Compiler.Tests;
 /// <summary>
 /// <c>bpf_l3_csum_replace</c> and <c>bpf_l4_csum_replace</c> in a real kernel, on the rewrites a NAT makes (the <c>ChecksumRewrite</c> fixture). The expected
 /// packet is built here from scratch with the new fields, checksums included, and the kernel's has to be the same bytes. A test run hands the program a packet
-/// whose checksums are in it and which no device has summed. The last two tests cover the other states a packet can be in, where
+/// whose checksums are in it and which no device has summed. The last tests cover the other states a packet can be in, where
 /// <see cref="L4CsumReplaceFlags.PseudoHdr"/> and <see cref="L4CsumReplaceFlags.Ipv6"/> make their difference: one a device has summed (CHECKSUM_COMPLETE),
 /// whose sum the kernel checks after the run, and one whose TCP or UDP checksum is left to the device (CHECKSUM_PARTIAL).
 /// </summary>
@@ -70,8 +70,7 @@ public class KernelChecksumTests
             DestPort = NetworkOrder.ToNetwork(to.DestPort),
             EchoId = NetworkOrder.ToNetwork(to.EchoId),
             UdpFlags = (ulong)L4CsumReplaceFlags.MarkMangled0,
-            // Tells the kernel the address is an IPv6 one, which it needs on a CHECKSUM_COMPLETE packet; kernels before 6.16 refuse the flag.
-            Ipv6Flags = OperatingSystem.IsLinux() && Environment.OSVersion.Version >= new Version(6, 16) ? (ulong)L4CsumReplaceFlags.Ipv6 : 0,
+            Ipv6StoreFlags = (ulong)SkbStoreBytesFlags.RecomputeCsum, // for the sum of a CHECKSUM_COMPLETE packet, which IPv6 has no header checksum to balance
         };
         if (flow.Ipv6)
             (rule.Source6, rule.Dest6) = (Words(to.Source), Words(to.Dest));
@@ -381,34 +380,43 @@ public class KernelChecksumTests
     // ------------------------------------------------------------ a packet the device has summed
 
     // The run flag is newer than 6.6, the newest of the older kernels tested.
-    [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.12")]
-    public void On_a_CHECKSUM_COMPLETE_packet_the_sk_buffs_sum_stays_true_with_PseudoHdr_and_for_IPv6_with_the_Ipv6_flag()
+    [KernelTheory(ProgType = BpfProgType.SchedCls, MinKernel = "6.12")]
+    [InlineData("Nat")]
+    [InlineData("NatByDiff")]
+    public void On_a_CHECKSUM_COMPLETE_packet_the_sk_buffs_sum_stays_true(string program)
     {
         const NatFields fields = NatFields.SourceAddress | NatFields.DestAddress | NatFields.SourcePort | NatFields.DestPort;
-        foreach (var program in new[] { "Nat", "NatByDiff" })
+        foreach (var flow in new[] { V4(IpProto.Tcp), V4(IpProto.Udp), V4(IpProto.Icmp), V6(IpProto.Tcp), V6(IpProto.Udp), V6(IpProto.Icmpv6) })
         {
-            foreach (var flow in new[] { V4(IpProto.Tcp), V4(IpProto.Udp), V4(IpProto.Icmp) })
-            {
-                // The kernel sums the packet before the run and compares skb->csum with its sum after it: EBADMSG when they differ.
-                var (error, output, _) = TryRewrite(program, Build(flow), Rule(flow, fields | NatFields.Ttl), ChecksumComplete);
-                Assert.Equal(0, error);
-                Assert.Equal(Build(Translated(flow, fields | NatFields.Ttl)), output);
-            }
+            var all = flow.Ipv6 ? fields : fields | NatFields.Ttl;
 
-            foreach (var flow in new[] { V6(IpProto.Tcp), V6(IpProto.Udp), V6(IpProto.Icmpv6) })
-            {
-                var rule = Rule(flow, fields) with { Ipv6Flags = (ulong)L4CsumReplaceFlags.Ipv6 };
-                var (error, output, result) = TryRewrite(program, Build(flow), rule, ChecksumComplete);
+            // The kernel sums the packet before the run and compares skb->csum with its sum after it: EBADMSG when they differ.
+            var (error, output, _) = TryRewrite(program, Build(flow), Rule(flow, all), ChecksumComplete);
 
-                // The flag is of 6.16 and the stable kernels it was backported to; without it a kernel cannot keep the sum of an IPv6 packet true.
-                if (result.L4Address == Invalid && Environment.OSVersion.Version < new Version(6, 16))
-                    continue;
-                Assert.Equal((0L, 0L), (result.L4Address, error));
-                Assert.Equal(Build(Translated(flow, fields)), output);
+            Assert.Equal(0, error);
+            Assert.Equal(Build(Translated(flow, all)), output);
 
-                // Without the flag the kernel takes the address for part of an IPv4 packet and moves skb->csum, which nothing has made stale.
-                Assert.Equal(BadMessage, TryRewrite(program, Build(flow), rule with { Ipv6Flags = 0 }, ChecksumComplete).Error);
-            }
+            // An IPv6 address stored without RecomputeCsum leaves the sum where PseudoHdr moved it, with nothing to balance that.
+            if (flow.Ipv6)
+                Assert.Equal(BadMessage, TryRewrite(program, Build(flow), Rule(flow, all) with { Ipv6StoreFlags = 0 }, ChecksumComplete).Error);
+        }
+    }
+
+    [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.12")]
+    public void For_a_difference_the_Ipv6_flag_keeps_the_sum_of_an_IPv6_CHECKSUM_COMPLETE_packet_true()
+    {
+        const NatFields fields = NatFields.SourceAddress | NatFields.DestAddress;
+        foreach (var flow in new[] { V6(IpProto.Tcp), V6(IpProto.Udp), V6(IpProto.Icmpv6) })
+        {
+            var rule = Rule(flow, fields) with { Ipv6Flags = (ulong)L4CsumReplaceFlags.Ipv6, Ipv6StoreFlags = 0 };
+
+            var (error, output, result) = TryRewrite("NatByDiff", Build(flow), rule, ChecksumComplete);
+
+            // The flag is of 6.16 and of the stable kernels it was backported to.
+            if (result.L4Address == Invalid && Environment.OSVersion.Version < new Version(6, 16))
+                continue;
+            Assert.Equal((0L, 0L), (result.L4Address, error));
+            Assert.Equal(Build(Translated(flow, fields)), output);
         }
     }
 
