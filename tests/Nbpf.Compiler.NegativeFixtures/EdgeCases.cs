@@ -111,7 +111,7 @@ public static unsafe partial class EdgeRestrictions
     public static XdpAction TypedReference(XdpContext ctx)
     {
         var x = 1;
-        var r = __makeref(x); // error NBPF2012 NBPF2006
+        _ = __makeref(x); // error NBPF2012
         return XdpAction.Pass;
     }
 }
@@ -198,8 +198,7 @@ public static unsafe partial class EdgeTypes
     [Xdp]
     public static XdpAction SizeOfAStructWithNoLayout(XdpContext ctx)
     {
-        var n = sizeof(WithADate); // error NBPF2006
-        return XdpAction.Pass;
+        return (XdpAction)sizeof(WithADate); // error NBPF2006
     }
 
     [Xdp]
@@ -414,16 +413,16 @@ public static partial class EdgeValues
     [MaxEntries(1)] static ArrayMap<uint, ulong> counts;
     [MaxEntries(1)] static ArrayMap<uint, ListHolder> lists;
 
-    static Pair Make()
+    static Pair Make(ref Pair source)
     {
-        Pair p = default; // error NBPF2011
-        return p; // error NBPF2011
+        return source; // error NBPF2011
     }
 
     [Xdp]
     public static XdpAction AStructReturned(XdpContext ctx)
     {
-        _ = Make();
+        Pair p = default;
+        _ = Make(ref p);
         return XdpAction.Pass;
     }
 
@@ -432,7 +431,8 @@ public static partial class EdgeValues
     {
         Outer o = default;
         var inner = o.Inner; // error NBPF2011
-        return XdpAction.Pass;
+        o.Inner.A = 2; // the copy is of what was there before
+        return (XdpAction)inner.A;
     }
 
     [Tracepoint("sched", "sched_process_exit")]
