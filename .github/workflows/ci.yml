@@ -45,9 +45,21 @@ jobs:
         run: |
           eng/fetch-uapi.sh --newest
           dotnet run eng/gen-net-constants.cs -- --check
+      # The BTF of the kernels of the CO-RE portability matrix (eng/btf-matrix.tsv), each download pinned by its hash, is fetched once and kept.
+      - uses: actions/cache@v4
+        with:
+          path: artifacts/btf-matrix
+          key: btf-matrix-${{ hashFiles('eng/btf-matrix.tsv', 'eng/fetch-btf-matrix.sh', 'eng/extract-vmlinux-btf.cs') }}
+      - name: Fetch the kernels' BTF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libarchive-tools lz4 zstd
+          eng/fetch-btf-matrix.sh
       - name: Build
         run: dotnet build nBPF.sln -c Release
       - name: Test (no kernel required)
+        env:
+          NBPF_BTF_MATRIX_REQUIRED: 1
         run: |
           dotnet test tests/Nbpf.Btf.Tests -c Release --no-build
           dotnet test tests/Nbpf.Elf.Tests -c Release --no-build
@@ -117,7 +129,7 @@ jobs:
       - name: Tools (clang, libbpf's headers, bpftool)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang libbpf-dev bpftool libelf-dev zlib1g-dev
+          sudo apt-get install -y --no-install-recommends clang libbpf-dev bpftool libelf-dev zlib1g-dev libarchive-tools lz4 zstd
           command -v bpftool; bpftool version | head -2; uname -r
       - name: Build
         run: |
@@ -135,9 +147,19 @@ jobs:
         run: eng/interop-bpftool.sh
       - name: nBPF's loader runs objects built the libbpf way
         run: eng/interop-libbpf-objects.sh
+      - uses: actions/cache@v4
+        with:
+          path: artifacts/btf-matrix
+          key: btf-matrix-${{ hashFiles('eng/btf-matrix.tsv', 'eng/fetch-btf-matrix.sh', 'eng/extract-vmlinux-btf.cs') }}
       # Every clang-built object of the tests, relocated by libbpf and by nBPF against the same BTF, must come out as the same instructions.
       - name: libbpf and nBPF relocate alike (the differential oracle)
         run: eng/interop-libbpf-oracle.sh
+      # The portability matrix again, with the objects of tests/Interop, which only this job builds.
+      - name: CO-RE relocations of the libbpf-style programs resolve on every kernel of the matrix
+        env:
+          NBPF_BTF_MATRIX_REQUIRED: 1
+          NBPF_MATRIX_OBJECTS: artifacts/interop/theirs
+        run: dotnet test tests/Nbpf.Btf.Tests -c Release --no-build --filter "FullyQualifiedName~CoreReloMatrixTests"
 
   # The kernel matrix for a release. Pull requests and pushes to main run live-kernels.yml on their own, so only a tag calls it here.
   kernels:
