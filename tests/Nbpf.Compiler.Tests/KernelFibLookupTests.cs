@@ -53,15 +53,15 @@ public class KernelFibLookupTests
     private sealed record Family(
         byte Number, string Source, string Router, int PrefixLength, string OutAddress, string AltAddress, string Gateway, string Silent, string AltGateway,
         string OnLink, string Routed, string RoutedHost, string Unresolved, string UnresolvedHost, string Blackhole, string Unreachable, string Prohibit,
-        string Small, string Nowhere, uint Metric);
+        string Small, string Unlocked, string Nowhere, uint Metric);
 
     private static readonly Family V4 = new(
         2, "10.0.0.2", "10.0.0.1", 24, "10.1.0.1", "10.2.0.1", "10.1.0.2", "10.1.0.3", "10.2.0.2", "10.1.0.50",
-        "192.0.2.0/24", "192.0.2.5", "198.51.100.0/24", "198.51.100.5", "100.64.1", "100.64.2", "100.64.3", "100.64.4", "203.0.113.5", 0);
+        "192.0.2.0/24", "192.0.2.5", "198.51.100.0/24", "198.51.100.5", "100.64.1", "100.64.2", "100.64.3", "100.64.4", "100.64.6", "203.0.113.5", 0);
 
     private static readonly Family V6 = new(
         10, "fd00::2", "fd00::1", 64, "fd00:1::1", "fd00:2::1", "fd00:1::2", "fd00:1::3", "fd00:2::2", "fd00:1::50",
-        "2001:db8:1::/64", "2001:db8:1::5", "2001:db8:2::/64", "2001:db8:2::5", "2001:db8:b", "2001:db8:c", "2001:db8:d", "2001:db8:e", "2001:db8:f::5",
+        "2001:db8:1::/64", "2001:db8:1::5", "2001:db8:2::/64", "2001:db8:2::5", "2001:db8:b", "2001:db8:c", "2001:db8:d", "2001:db8:e", "2001:db8:6", "2001:db8:f::5",
         1024); // IPv6 gives a route added with no metric this one
 
     [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "5.10")]
@@ -294,7 +294,7 @@ public class KernelFibLookupTests
             Assert.Equal(IPAddress.Parse(destination), Address(report.Destination, family));
         }
 
-        // The route's MTU is 1280: a longer packet needs fragmenting.
+        // The route's MTU is locked at 1280: a longer packet needs fragmenting.
         var small = Host(family.Small);
         var fits = Look(router, family, small, length: 1280);
         Assert.Equal((FibLookupResult.Success, 1280u), (Result(fits), fits.Mtu));
@@ -304,6 +304,10 @@ public class KernelFibLookupTests
         // Given no length, XDP checks none; a tc program has the kernel check the packet against the device's MTU, which is 1500.
         var unsaid = Look(router, family, small, length: 1400, noLength: true);
         Assert.Equal((FibLookupResult.Success, xdp ? 1280u : 1500u), (Result(unsaid), unsaid.Mtu));
+
+        // A route's MTU that is not locked is one the lookup does not look at: it is the device's.
+        var unlocked = Look(router, family, Host(family.Unlocked), length: 1400);
+        Assert.Equal((FibLookupResult.Success, 1500u), (Result(unlocked), unlocked.Mtu));
 
         router.Namespace.Sysctl($"net/ipv{(family == V4 ? 4 : 6)}/conf/in0/forwarding", "0");
         Assert.Equal(FibLookupResult.FwdDisabled, Result(Look(router, family, family.RoutedHost)));
@@ -336,7 +340,8 @@ public class KernelFibLookupTests
                 TestNetlink.AddRoute(Prefix(family.Blackhole), type: NetUapi.RTN_BLACKHOLE);
                 TestNetlink.AddRoute(Prefix(family.Unreachable), type: NetUapi.RTN_UNREACHABLE);
                 TestNetlink.AddRoute(Prefix(family.Prohibit), type: NetUapi.RTN_PROHIBIT);
-                TestNetlink.AddRoute(Prefix(family.Small), "out0", family.Gateway, mtu: 1280);
+                TestNetlink.AddRoute(Prefix(family.Small), "out0", family.Gateway, mtu: 1280, lockMtu: true);
+                TestNetlink.AddRoute(Prefix(family.Unlocked), "out0", family.Gateway, mtu: 1280);
             }
         });
         return router;
