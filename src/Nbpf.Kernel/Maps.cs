@@ -252,10 +252,10 @@ public sealed class QueueMap<TValue> where TValue : unmanaged
     /// </summary>
     public bool Push(in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
-    /// <summary>Takes the oldest value out of the queue (<c>bpf_map_pop_elem</c>). False, and <paramref name="value"/> zero, when the queue is empty.</summary>
+    /// <summary>Takes the oldest value out of the queue (<c>bpf_map_pop_elem</c>). False, and <paramref name="value"/> zero, when the queue is empty or the kernel could not take its lock.</summary>
     public bool Pop(out TValue value) => throw KernelOnly.Exception();
 
-    /// <summary>Copies the oldest value without taking it out (<c>bpf_map_peek_elem</c>). False, and <paramref name="value"/> zero, when the queue is empty.</summary>
+    /// <summary>Copies the oldest value without taking it out (<c>bpf_map_peek_elem</c>). False, and <paramref name="value"/> zero, when the queue is empty or the kernel could not take its lock.</summary>
     public bool Peek(out TValue value) => throw KernelOnly.Exception();
 }
 
@@ -270,10 +270,10 @@ public sealed class StackMap<TValue> where TValue : unmanaged
     /// <summary>Adds <paramref name="value"/> on top (<c>bpf_map_push_elem</c>). False when the stack is full, unless <paramref name="flags"/> is <see cref="MapUpdateFlags.Exist"/>, which drops the bottom value.</summary>
     public bool Push(in TValue value, MapUpdateFlags flags = MapUpdateFlags.Any) => throw KernelOnly.Exception();
 
-    /// <summary>Takes the newest value off the stack (<c>bpf_map_pop_elem</c>). False, and <paramref name="value"/> zero, when the stack is empty.</summary>
+    /// <summary>Takes the newest value off the stack (<c>bpf_map_pop_elem</c>). False, and <paramref name="value"/> zero, when the stack is empty or the kernel could not take its lock.</summary>
     public bool Pop(out TValue value) => throw KernelOnly.Exception();
 
-    /// <summary>Copies the newest value without taking it off (<c>bpf_map_peek_elem</c>). False, and <paramref name="value"/> zero, when the stack is empty.</summary>
+    /// <summary>Copies the newest value without taking it off (<c>bpf_map_peek_elem</c>). False, and <paramref name="value"/> zero, when the stack is empty or the kernel could not take its lock.</summary>
     public bool Peek(out TValue value) => throw KernelOnly.Exception();
 }
 
