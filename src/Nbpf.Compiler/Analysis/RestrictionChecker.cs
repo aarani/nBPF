@@ -127,6 +127,10 @@ public static class RestrictionChecker
                         var (code, reason) = TypeProblem(type, cls);
                         Report(method, -1, code, $"parameter '{name}': {reason}");
                         break;
+                    // A reference is a pointer whatever it is to, but a struct with no layout cannot be read through it, nor given by the host.
+                    case var _ when Referenced(type) is NamedSig { IsValueType: true } referenced && TypeLayouts.Of(referenced, out var why) is null:
+                        Report(method, -1, DiagnosticCodes.UnsupportedType, $"parameter '{name}': {why}.");
+                        break;
                 }
             }
 
@@ -267,10 +271,20 @@ public static class RestrictionChecker
                 Report(method, -1, DiagnosticCodes.Signature, $"a {ProgramParameters.Attribute(program)} program returns an int; '{method.Name}' returns '{returns}'.");
         }
 
+        /// <summary>What a parameter passed by reference refers to, or null for one passed by value.</summary>
+        private static TypeSig? Referenced(TypeSig type) => type switch
+        {
+            ModifiedSig m => Referenced(m.Unmodified),
+            ByRefSig reference => reference.Element,
+            _ => null,
+        };
+
         private static bool IsContextReference(TypeSig type) => type switch
         {
             ModifiedSig m => IsContextReference(m.Unmodified),
-            ByRefSig reference => TypeClass.Classify(reference.Element) is { Kind: ClassKind.Aggregate } or { Kind: ClassKind.Scalar, Shape: not IrShape.Ptr },
+            // A struct with no layout is the right shape of parameter, and is said to be wrong for what it is, once, by CheckSignature.
+            ByRefSig reference => TypeClass.Classify(reference.Element) is { Kind: ClassKind.Aggregate } or { Kind: ClassKind.Scalar, Shape: not IrShape.Ptr }
+                || reference.Element is NamedSig { IsValueType: true } structure && TypeLayouts.Of(structure, out _) is null,
             _ => false,
         };
 

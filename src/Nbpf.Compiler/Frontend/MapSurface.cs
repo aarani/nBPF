@@ -224,7 +224,7 @@ internal static class MapSurface
                     return Fail(DiagnosticCodes.UnsupportedType, $"holds maps of type '{inner}': an inner map is a map type of Nbpf.Kernel other than a program array, an arena or a storage map.");
                 if (Find(NameOf(inner)!)!.Value.Kind is not MapKind.PerfEventArray && options.InnerMaxEntries is null)
                     return Fail(DiagnosticCodes.MapNeedsMaxEntries, "needs [InnerMaxEntries(n)]: the maps it holds have a fixed size too.");
-                map.Inner = Declare("inner map", inner, new Options(options.InnerMaxEntries, options.InnerFlags, null, options.BloomHashes, null, 0), diagnostics, where, member);
+                map.Inner = Declare("inner map", inner, new Options(options.InnerMaxEntries, options.InnerFlags, options.StackDepth, options.BloomHashes, null, 0), diagnostics, where, member);
                 if (map.Inner is null)
                     return null;
                 if (kind == MapKind.HashOfMaps)
@@ -234,6 +234,12 @@ internal static class MapSurface
                 map.HasValue = false;
                 break;
         }
+
+        // What the host and the programs both read and write must lie the same way for each: a key or value with no layout cannot.
+        if (map.HasKey && map.KeyBytes == 0 && TypeLayouts.Of(map.Key, out var keyProblem) is null)
+            return Fail(DiagnosticCodes.UnsupportedType, $"has keys of type '{map.Key}': {keyProblem}.");
+        if ((map.HasValue && map.ValueBytes == 0 || map.CarriesOneEvent) && TypeLayouts.Of(map.Value, out var valueProblem) is null)
+            return Fail(DiagnosticCodes.UnsupportedType, $"has values of type '{map.Value}': {valueProblem}.");
 
         return map;
     }
