@@ -41,13 +41,11 @@ internal static partial class VerifierAdvice
         }
 
         if (Unreleased().Match(reason) is { Success: true } leaked)
-            return new Advice(DiagnosticCodes.VerifierReference,
-                "this ring buffer record is reserved here and not submitted or discarded on every path before the program ends. " +
-                $"Call Submit or Discard on it before every return after the null check{kernel}.", int.Parse(leaked.Groups["insn"].Value));
+            return new Advice(DiagnosticCodes.VerifierReference, ExplainLeak(verdict.TakenBy) + kernel + ".", int.Parse(leaked.Groups["insn"].Value));
 
         if (reason.Contains("reference leak", StringComparison.Ordinal))
             return new Advice(DiagnosticCodes.VerifierReference,
-                $"a ring buffer record reserved earlier is still open when the program ends. Submit or Discard it on every path{kernel}.");
+                $"something acquired earlier (a ring buffer record, a socket) is still held when the program ends. Give it back on every path{kernel}.");
 
         if (InfiniteLoop().Match(reason) is { Success: true } infinite)
             return new Advice(DiagnosticCodes.VerifierLoop,
@@ -90,6 +88,23 @@ internal static partial class VerifierAdvice
 
         return new Advice(DiagnosticCodes.VerifierRefused,
             $"the kernel's verifier refused the program here: {(reason.Length > 0 ? reason : "no reason in its log")}.");
+    }
+
+    /// <summary>What was not given back, by the call that took it.</summary>
+    private static string ExplainLeak(string takenBy)
+    {
+        var call = CalledHelper().Match(takenBy) is { Success: true } called ? called.Groups["name"].Value : "";
+        return call switch
+        {
+            "bpf_ringbuf_reserve" or "bpf_ringbuf_reserve_dynptr" =>
+                "this ring buffer record is reserved here and not submitted or discarded on every path before the program ends. " +
+                "Call Submit or Discard on it before every return after the null check",
+            // The lookup helpers, and a lookup in a socket map, which is the one map lookup that hands out a reference.
+            "bpf_sk_lookup_tcp" or "bpf_sk_lookup_udp" or "bpf_skc_lookup_tcp" or "bpf_map_lookup_elem" =>
+                "this socket is looked up here and not released on every path before the program ends. " +
+                "Call Bpf.SkRelease on it before every return after the null check",
+            _ => "what is acquired here is not given back on every path before the program ends. Release it before every return after the null check",
+        };
     }
 
     private static Advice ExplainHelper(int id, AdviceContext context, string kernel)
