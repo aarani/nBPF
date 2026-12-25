@@ -1,3 +1,4 @@
+using System.Numerics;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.Ir;
 
@@ -11,75 +12,110 @@ namespace Nbpf.Compiler.Analysis;
 /// The path where the buffer was full holds no reference, so a record on the edge where it is known to be null
 /// is not open. It also reports submitting a record before checking it for null.
 /// </summary>
+/// <remarks>
+/// What an edge proves holds for the paths that take it, so paths that differ are not merged: a block can be entered with the record open and, along
+/// another edge, closed. Where records meet in one variable (<c>c ? a : b</c>), each path remembers which reservation the variable stands for on it, so
+/// submitting or testing the variable says nothing about the other one. One reservation is followed at a time, which keeps the paths apart few.
+/// </remarks>
 internal static class RecordReferences
 {
+    /// <summary>What one path to a point knows of one reservation: whether it is open, and which of the merged variables (a bit each) stand for it.</summary>
+    private readonly record struct Held(bool Open, BigInteger By);
+
     internal static void Run(IrFunction function, DiagnosticBag diagnostics)
     {
         var reserves = function.Instructions.Where(i => i.Op == Op.RingbufReserve).ToList();
         if (reserves.Count == 0)
             return;
 
-        // Forward, may-be-open: what is still open when each block is entered, joined by union over its predecessors.
-        var open = function.Blocks.ToDictionary(b => b, _ => new HashSet<IrInst>());
-        var order = function.Blocks.Select((b, i) => (b, i)).ToDictionary(p => p.b, p => p.i);
+        foreach (var submit in function.Instructions.Where(IsRelease).Where(i => Unchecked(i.Operands[0])))
+            diagnostics.Error(DiagnosticCodes.PossibleNullDereference,
+                "this ring buffer record is submitted or discarded before it has been checked for null: Reserve returns a record that is null when the buffer is full. Add `if (record.IsNull) return ...;` first.",
+                submit.Loc);
+
+        foreach (var reserve in reserves)
+        {
+            if (Leaks(function, reserve))
+                diagnostics.Error(DiagnosticCodes.UnreleasedRecord,
+                    "this ring buffer record is not submitted or discarded on every path before the program returns, and the kernel would refuse the program (\"Unreleased reference\"). " +
+                    "Call Submit or Discard on it before every return after the null check.",
+                    reserve.Loc);
+        }
+    }
+
+    private static bool IsRelease(IrInst inst) => inst is { Op: Op.CallHelper, Aux: "bpf_ringbuf_submit" or "bpf_ringbuf_discard" };
+
+    /// <summary>Whether some path reaches a return with <paramref name="reserve"/> open.</summary>
+    private static bool Leaks(IrFunction function, IrInst reserve)
+    {
+        // The variables that can stand for this reservation: the merges it reaches.
+        var merges = new Dictionary<IrInst, BigInteger>();
+        foreach (var phi in function.Instructions.Where(i => i.Op == Op.Phi && Origins(i).Contains(reserve)))
+            merges[phi] = BigInteger.One << merges.Count;
+
+        // Forward, over the set of what different paths know on entry to each block: it only grows, so this ends.
+        var entries = function.Blocks.ToDictionary(b => b, _ => new HashSet<Held>());
+        entries[function.Blocks[0]].Add(default);
         var changed = true;
-        var reported = new HashSet<IrInst>();
+        var leaks = false;
         while (changed)
         {
             changed = false;
             foreach (var block in function.Blocks)
             {
-                var state = new HashSet<IrInst>();
-                foreach (var pred in block.Preds)
-                    state.UnionWith(Out(pred, open[pred], diagnostics, reported, report: false));
-
-                // Entered along the edge where a checked pointer is null: that record was never handed out.
-                foreach (var fact in block.EntryFacts.Where(f => f.Fact == Fact.Null))
-                    state.ExceptWith(Origins(fact.Value));
-
-                if (!state.IsSubsetOf(open[block]))
+                foreach (var path in entries[block].ToList())
                 {
-                    open[block].UnionWith(state);
-                    changed = true;
+                    var held = path;
+                    foreach (var inst in block.Insts)
+                    {
+                        if (inst == reserve)
+                            held = new Held(true, BigInteger.Zero); // a new record: the variables of an earlier one do not stand for it
+                        else if (IsRelease(inst) && StandsFor(held, inst.Operands[0], reserve, merges))
+                            held = held with { Open = false };
+                        else if (inst.Op == Op.Return)
+                            leaks |= held.Open;
+                    }
+
+                    foreach (var successor in block.Successors.Distinct())
+                        changed |= entries[successor].Add(Along(held, block, successor, reserve, merges));
                 }
             }
         }
 
-        foreach (var block in function.Blocks)
-            Out(block, open[block], diagnostics, reported, report: true);
+        return leaks;
     }
 
-    /// <summary>Applies the block's instructions to the references open on entry; at a return, reports what is left (once).</summary>
-    private static HashSet<IrInst> Out(IrBlock block, HashSet<IrInst> entry, DiagnosticBag diagnostics, HashSet<IrInst> reported, bool report)
+    /// <summary>What a path knows after going from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    private static Held Along(Held held, IrBlock from, IrBlock to, IrInst reserve, Dictionary<IrInst, BigInteger> merges)
     {
-        var state = new HashSet<IrInst>(entry);
-        foreach (var inst in block.Insts)
+        // Entered along the edge where a checked pointer is null: that record was never handed out.
+        if (from.Terminator is { Op: Op.Branch } branch && branch.Targets[0] != branch.Targets[1])
         {
-            switch (inst.Op)
-            {
-                case Op.RingbufReserve:
-                    state.Add(inst);
-                    break;
-
-                case Op.CallHelper when inst.Aux is "bpf_ringbuf_submit" or "bpf_ringbuf_discard":
-                    if (report && Unchecked(inst.Operands[0]))
-                        diagnostics.Error(DiagnosticCodes.PossibleNullDereference,
-                            "this ring buffer record is submitted or discarded before it has been checked for null: Reserve returns a record that is null when the buffer is full. Add `if (record.IsNull) return ...;` first.",
-                            inst.Loc);
-                    state.ExceptWith(Origins(inst.Operands[0]));
-                    break;
-
-                case Op.Return when report:
-                    foreach (var leaked in state.Where(reported.Add))
-                        diagnostics.Error(DiagnosticCodes.UnreleasedRecord,
-                            "this ring buffer record is not submitted or discarded on every path before the program returns, and the kernel would refuse the program (\"Unreleased reference\"). " +
-                            "Call Submit or Discard on it before every return after the null check.",
-                            leaked.Loc);
-                    break;
-            }
+            var facts = new List<EdgeFact>();
+            FunctionBuilder.CollectFacts(branch.Operands[0], branch.Targets[0] == to, facts);
+            if (facts.Any(f => f.Fact == Fact.Null && StandsFor(held, f.Value, reserve, merges)))
+                held = held with { Open = false };
         }
 
-        return state;
+        // The merges of the block take what they are given on this edge, all at once.
+        var by = held.By;
+        var index = to.Preds.IndexOf(from);
+        foreach (var phi in to.Insts.TakeWhile(i => i.Op == Op.Phi))
+        {
+            if (!merges.TryGetValue(phi, out var bit))
+                continue;
+            by = StandsFor(held, phi.Operands[index], reserve, merges) ? by | bit : by & ~bit;
+        }
+
+        return held with { By = by };
+    }
+
+    /// <summary>Whether a value is this reservation's record on the path.</summary>
+    private static bool StandsFor(Held held, IrInst value, IrInst reserve, Dictionary<IrInst, BigInteger> merges)
+    {
+        while (value.Op == Op.Refine)
+            value = value.Operands[0];
+        return value == reserve || merges.TryGetValue(value, out var bit) && !(held.By & bit).IsZero;
     }
 
     /// <summary>Whether some path brings a reservation here with no null check on it: one is reached through merges alone.</summary>
