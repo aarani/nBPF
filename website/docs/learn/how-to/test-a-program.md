@@ -168,7 +168,7 @@ Assert.True(run.Packet.ChecksumsValid);
 | sk_lookup | the two ends and the protocol | `SkAction` and the socket chosen | 5.13 |
 | netfilter | a frame and a hook | `NfVerdict` | 6.4 |
 | raw tracepoint | the arguments, a CPU | the return value | 5.10 |
-| fentry, fexit, fmod_ret | nothing: the kernel calls its test functions | what the attached programs made of them | 5.5; fmod_ret 5.10, and before 6.6 only with `CONFIG_FUNCTION_ERROR_INJECTION` |
+| fentry, fexit, fmod_ret | nothing: the kernel calls its test functions | what the attached programs made of them | 5.5; fmod_ret 5.10, and before 6.2 only with `CONFIG_FUNCTION_ERROR_INJECTION` |
 | syscall | a context struct | the return value and the context | 5.14 |
 | struct_ops | the operation's arguments (the kernel's `bpf_dummy_ops` only) | the return value and the state | 5.16 |
 
