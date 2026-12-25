@@ -5,6 +5,12 @@ public class BpfException : Exception
 {
     public int Errno { get; }
 
+    /// <summary>
+    /// For an update or delete of many map elements that failed part way (<see cref="Maps.BpfMap{TKey,TValue}.UpdateBatch"/> and the like): how many elements, from
+    /// the start, were done before the one that failed. Null for any other error.
+    /// </summary>
+    public int? ElementsDone { get; internal set; }
+
     public BpfException(string message, int errno) : base(message) => Errno = errno;
 }
 

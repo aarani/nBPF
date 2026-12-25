@@ -34,4 +34,10 @@ public interface IKernelFeatures
     /// loader makes no map for such a section, and a program that reaches one of its variables is refused. An implementation that does not say
     /// answers as the running kernel does.</summary>
     bool HasPerCpuData => KernelFeatures.Running.HasPerCpuData;
+
+    /// <summary>
+    /// Whether the kernel has the batch map commands (<c>BPF_MAP_LOOKUP_BATCH</c> and the rest, 5.6); where it has not, the maps do the same one key at a time.
+    /// Which map types have them is another matter, which the kernel says when asked. An implementation that does not say answers as the running kernel does.
+    /// </summary>
+    bool HasMapBatchOperations => KernelFeatures.Running.HasMapBatchOperations;
 }

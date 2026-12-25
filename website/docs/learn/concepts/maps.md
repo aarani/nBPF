@@ -75,6 +75,18 @@ counter.ByUser.Delete(1000);
 foreach (var (uid, count) in counter.ByUser.Enumerate()) { }
 ```
 
+`Enumerate()` asks the kernel for one entry at a time. For a large map, or many changes at once, there are methods that move
+many entries in each call:
+
+```csharp
+var all = counter.ByUser.ReadAll();                 // every entry
+var taken = counter.ByUser.ReadAndClear();          // every entry, removing it: for counters read every so often
+counter.ByUser.UpdateMany(new Dictionary<uint, ulong> { [1000] = 0, [1001] = 0 });
+counter.ByUser.DeleteMany([1000, 1001]);
+```
+
+They use the kernel's batch commands (from Linux 5.6) and, on an older kernel, do the same one entry at a time.
+
 ## Global variables
 
 For a single number you do not need to declare a map. A `static` field of the class is a *global variable*. Behind the scenes the

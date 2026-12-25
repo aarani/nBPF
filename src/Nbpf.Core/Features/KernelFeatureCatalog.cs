@@ -83,6 +83,18 @@ internal static partial class KernelFeatureCatalog
         [BpfProgType.Syscall] = ("BPF_PROG_TYPE_SYSCALL", "5.14"),
     };
 
+    /// <summary>The batch commands of maps (<see cref="IKernelFeatures.HasMapBatchOperations"/>): hash maps and arrays got them first.</summary>
+    internal static readonly (string Name, string Since) MapBatchOperations = ("the batch map commands (BPF_MAP_LOOKUP_BATCH and the rest)", "5.6");
+
+    /// <summary>The release a map type's batch commands arrived in (the <c>map_*_batch</c> entries of its <c>bpf_map_ops</c>); null for a type without them.</summary>
+    internal static string? MapBatchSince(BpfMapType type) => type switch
+    {
+        BpfMapType.Hash or BpfMapType.LruHash or BpfMapType.PerCpuHash or BpfMapType.LruPerCpuHash or BpfMapType.Array => MapBatchOperations.Since,
+        BpfMapType.PerCpuArray or BpfMapType.LpmTrie => "5.13",
+        BpfMapType.ArrayOfMaps or BpfMapType.HashOfMaps => "5.19",
+        _ => null,
+    };
+
     // Helper ids from the kernel's uapi helper list (include/uapi/linux/bpf.h).
     internal const int ProbeRead = 4, ProbeReadStr = 45,
                        ProbeReadUser = 112, ProbeReadKernel = 113,
