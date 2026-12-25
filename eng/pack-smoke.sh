@@ -5,7 +5,7 @@
 #   eng/pack.sh && eng/pack-smoke.sh
 #
 # The program has a BPF program that reads fields from three packages (the core types, Nbpf.Kernel.Types.Fs and Nbpf.Kernel.Types.Mm), an XDP program that reads
-# generated packet headers (of the core and of Nbpf.Kernel.Types.Net), and an fentry,
+# generated packet headers, and an fentry,
 # a kprobe and a tracepoint program with typed parameters (Nbpf.Kernel.Types.Net and .Tracepoints among them).
 # It has to build to three object files, which proves the compiler and its targets arrive through Nbpf.Kernel.All, and the kernel types resolve across packages.
 #
@@ -13,6 +13,8 @@
 # own assembly: that is Nbpf.Core's targets arriving through the meta package (buildTransitive) and finding the first project's objects, which BpfObject.Load(typeof(Counter))
 # looks for, and the class the generator (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All) writes for each, which the application's code uses. The first project sets nothing for
 # being built as Debug by the application, and the application is not made optimized.
+#
+# Nbpf.Testing is what a program's tests reference: a third project, with that package alone, builds a packet with it and reads it back.
 #
 # Last, Nbpf.Compiler.Tool is installed as a .NET tool from the same feed, and its nbpf-compiler compiles the first project's assembly too.
 set -euo pipefail
@@ -45,7 +47,7 @@ cat > "$dir/Smoke.csproj" <<XML
     <NoWarn>CS0649;CS8618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="host/**" />
+    <Compile Remove="host/**;testing/**" />
     <PackageReference Include="Nbpf.Kernel.All" Version="$version" />
   </ItemGroup>
 </Project>
@@ -64,7 +66,7 @@ public static partial class Counter
     public static XdpAction Filter(XdpContext ctx)
     {
         var p = ctx.Packet;
-        // Headers from two packages: Ethhdr and Iphdr are in the core (Nbpf.Kernel.Types), Tcphdr in Nbpf.Kernel.Types.Net.
+        // Packet headers from the core (Nbpf.Kernel.Types).
         if (!p.TryRead(out Ethhdr eth) || eth.HProto != EtherType.Ip) return XdpAction.Pass;
         if (!p.TryRead(14, out Iphdr ip) || ip.Protocol != IpProto.Tcp) return XdpAction.Pass;
         if (!p.Has<Tcphdr>(34)) return XdpAction.Pass;
@@ -196,6 +198,34 @@ return 0;
 CS
 
 ( cd "$dir/host" && dotnet build --configfile ../nuget.config -nologo -v:m && dotnet bin/Debug/net10.0/Host.dll )
+
+# A program's tests: Nbpf.Testing alone, which needs no test framework.
+mkdir -p "$dir/testing"
+cat > "$dir/testing/Testing.csproj" <<XML
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Nbpf.Testing" Version="$version" />
+  </ItemGroup>
+</Project>
+XML
+
+cat > "$dir/testing/Program.cs" <<'CS'
+using Nbpf.Testing;
+
+var frame = new PacketBuilder().Ethernet().IPv4("10.0.0.1", "10.0.0.2").Udp(40000, 53).Payload("hello").Build();
+var packet = ParsedPacket.Parse(frame);
+if (packet.Udp?.DestinationPort != 53 || !packet.ChecksumsValid) { Console.Error.WriteLine("error: the packet read back is not the one built"); return 1; }
+Console.WriteLine($"ok: built and read a packet of {frame.Length} bytes");
+return 0;
+CS
+
+( cd "$dir/testing" && dotnet build --configfile ../nuget.config -nologo -v:m && dotnet bin/Debug/net10.0/Testing.dll )
 
 # The command line as a .NET tool (Nbpf.Compiler.Tool), installed from the same feed and run on the program as built beside the application, where the assemblies of
 # the packages it references are. Only commands that compile: verify would load the programs.
