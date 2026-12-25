@@ -17,7 +17,7 @@ internal static class TestNetlink
     // linux/if_link.h, linux/veth.h, linux/if.h, linux/neighbour.h, linux/rtnetlink.h, linux/fib_rules.h
     private const ushort IFLA_ADDRESS = 1, IFLA_IFNAME = 3, IFLA_LINKINFO = 18, IFLA_NET_NS_FD = 28, IFLA_INFO_KIND = 1, IFLA_INFO_DATA = 2, VETH_INFO_PEER = 1;
     private const uint IFF_UP = 1, IFF_RUNNING = 0x40;
-    private const ushort NDA_DST = 1, NDA_LLADDR = 2, NUD_PERMANENT = 0x80, RTAX_MTU = 2;
+    private const ushort NDA_DST = 1, NDA_LLADDR = 2, NUD_PERMANENT = 0x80, RTAX_LOCK = 1, RTAX_MTU = 2;
     private const ushort FRA_DST = 1, FRA_PRIORITY = 6, FRA_FWMARK = 10, FRA_TABLE = 15, FRA_OIFNAME = 17;
     private const byte FR_ACT_TO_TBL = 1, AF_INET = 2, AF_INET6 = 10;
 
@@ -91,10 +91,10 @@ internal static class TestNetlink
 
     /// <summary>
     /// <c>ip route add</c>. A <paramref name="gateway"/> of the other family is <c>via inet6</c>. <paramref name="type"/> is unicast unless said otherwise,
-    /// and a blackhole, unreachable or prohibit route has no interface.
+    /// and a blackhole, unreachable or prohibit route has no interface. <paramref name="lockMtu"/> is <c>mtu lock</c>.
     /// </summary>
     public static void AddRoute(string destination, string? device = null, string? gateway = null, byte table = RT_TABLE_MAIN, uint metric = 0,
-        byte type = RTN_UNICAST, uint mtu = 0)
+        byte type = RTN_UNICAST, uint mtu = 0, bool lockMtu = false)
     {
         var network = IPNetwork.Parse(destination);
         var sequence = RtNetlink.NextSequence();
@@ -129,6 +129,8 @@ internal static class TestNetlink
         {
             var metrics = message.BeginNested(RTA_METRICS);
             message.AddUInt32(RTAX_MTU, mtu);
+            if (lockMtu)
+                message.AddUInt32(RTAX_LOCK, 1u << RTAX_MTU);
             message.EndNested(metrics);
         }
 
