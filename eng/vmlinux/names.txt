@@ -145,3 +145,6 @@ value bpf_xdp_sock BpfXdpSockLayout
 value bpf_flow_keys BpfFlowKeysLayout
 # struct device_type, the driver core's: DeviceType is Nbpf.Kernel's kind of a device node.
 value device_type DeviceTypeLayout
+
+# nf_flow_table's struct id holds a VLAN id or PPPoE session id and the protocol: a member id of a type Id is not C#.
+member id.id EncapId
