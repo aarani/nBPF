@@ -3,6 +3,7 @@ using System.Reflection;
 using Nbpf.Core;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
+using Nbpf.Core.Tests;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -24,6 +25,7 @@ public class KernelObjectBtfTests
     {
         ["KprobeSessions"] = "bpf_session_cookie", ["UprobeSessions"] = "bpf_session_cookie", ["SchedulerKfuncs"] = "scx_bpf_dsq_insert",
         ["HidKfuncs"] = "hid_bpf_get_data", ["DroppingQueue"] = "bpf_qdisc_skb_drop", ["SchedulerSuffixedKfuncs"] = "scx_bpf_reenqueue_local___v2",
+        ["Conntrack"] = "bpf_ct_insert_entry", // in nf_conntrack, a module or built in
     };
 
     public static TheoryData<string> Fixtures()
@@ -46,7 +48,9 @@ public class KernelObjectBtfTests
                 && !(KfuncNeeded.TryGetValue(type.Name, out var kfunc) && !KernelRequirement.HasFunction(kfunc))
                 && !(type.Name == "UprobeSessions" && Environment.OSVersion.Version < new Version(6, 13))
                 // A sched_ext scheduler names a structure only kernels with sched_ext have.
-                && !(type.Name == "PartialScheduler" && !Directory.Exists("/sys/kernel/sched_ext")))
+                && !(type.Name == "PartialScheduler" && !Directory.Exists("/sys/kernel/sched_ext"))
+                // It names the module its function is in, so it loads only where conntrack is one.
+                && !(type.Name == "ConntrackProbes" && TestModules.SkipReason("nf_conntrack") is not null))
                 names.Add(type.Name);
         return names;
     }

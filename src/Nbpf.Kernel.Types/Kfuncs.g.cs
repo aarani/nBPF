@@ -6,8 +6,8 @@
 namespace Nbpf.Kernel;
 
 /// <summary>
-/// The kernel functions programs may call (kfuncs), 244 of the 272 the pinned kernel tags (28 more are written by hand). The loader resolves each by name in the running kernel's BTF, and says
-/// which the kernel lacks.
+/// The kernel functions programs may call (kfuncs), 274 of the 302 the pinned kernel and its modules tag (28 more are written by hand). The loader resolves each by name
+/// in the running kernel's BTF and its modules', and says which neither has.
 /// </summary>
 public static partial class Kfuncs
 {
@@ -22,6 +22,38 @@ public static partial class Kfuncs
     /// <summary>The kernel function <c>__scx_bpf_select_cpu_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("__scx_bpf_select_cpu_and", "0,1,2")]
     public static int ScxBpfSelectCpuAnd(KPtr<Vmlinux.TaskStruct> p, KPtr<Vmlinux.Cpumask> cpusAllowed, KPtr<Vmlinux.ScxBpfSelectCpuAndArgs> args) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bbr_cwnd_event</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bbr_cwnd_event", "0,1")]
+    public static void BbrCwndEvent(KPtr<Vmlinux.Sock> sk, uint @event) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bbr_init</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bbr_init", "0")]
+    public static void BbrInit(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bbr_main</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bbr_main", "0,1,2,3")]
+    public static void BbrMain(KPtr<Vmlinux.Sock> sk, uint ack, int flag, KPtr<Vmlinux.RateSample> rs) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bbr_min_tso_segs</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bbr_min_tso_segs", "0")]
+    public static uint BbrMinTsoSegs(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bbr_set_state</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bbr_set_state", "0,1")]
+    public static void BbrSetState(KPtr<Vmlinux.Sock> sk, byte newState) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bbr_sndbuf_expand</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bbr_sndbuf_expand", "0")]
+    public static uint BbrSndbufExpand(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bbr_ssthresh</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bbr_ssthresh", "0")]
+    public static uint BbrSsthresh(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bbr_undo_cwnd</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bbr_undo_cwnd", "0")]
+    public static uint BbrUndoCwnd(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_arena_alloc_pages</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.</summary>
     [KfuncStub("bpf_arena_alloc_pages", "0,1,2,3,4")]
@@ -202,6 +234,34 @@ public static partial class Kfuncs
     /// <summary>The kernel function <c>bpf_crypto_encrypt</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_crypto_encrypt", "0,1,2,3")]
     public static int BpfCryptoEncrypt(KPtr<Vmlinux.BpfCryptoCtx> ctx, in BpfDynptr src, in BpfDynptr dst, in BpfDynptr siv) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_ct_change_status</c> (a kfunc of the module <c>nf_conntrack</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_ct_change_status", "0,1")]
+    public static int BpfCtChangeStatus(KPtr<Vmlinux.NfConn> nfct, uint status) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_ct_change_timeout</c> (a kfunc of the module <c>nf_conntrack</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_ct_change_timeout", "0,1")]
+    public static int BpfCtChangeTimeout(KPtr<Vmlinux.NfConn> nfct, uint timeout) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_ct_insert_entry</c> (a kfunc of the module <c>nf_conntrack</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_ct_insert_entry", "0")]
+    public static KPtr<Vmlinux.NfConn> BpfCtInsertEntry(KPtr<Vmlinux.NfConnInit> nfctI) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_ct_release</c> (a kfunc of the module <c>nf_conntrack</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_ct_release", "0")]
+    public static void BpfCtRelease(KPtr<Vmlinux.NfConn> nfct) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_ct_set_nat_info</c> (a kfunc of the module <c>nf_nat</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>addr</c> is a <c>nf_inet_addr</c> (<c>Nbpf.Kernel.Structs.NfInetAddr</c>).</summary>
+    [KfuncStub("bpf_ct_set_nat_info", "0,1,2,3")]
+    public static int BpfCtSetNatInfo<TNfInetAddr>(KPtr<Vmlinux.NfConnInit> nfct, ref TNfInetAddr addr, int port, uint manip) where TNfInetAddr : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_ct_set_status</c> (a kfunc of the module <c>nf_conntrack</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_ct_set_status", "0,1")]
+    public static int BpfCtSetStatus(KPtr<Vmlinux.NfConnInit> nfct, uint status) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_ct_set_timeout</c> (a kfunc of the module <c>nf_conntrack</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_ct_set_timeout", "0,1")]
+    public static void BpfCtSetTimeout(KPtr<Vmlinux.NfConnInit> nfct, uint timeout) => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_dynptr_adjust</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_dynptr_adjust", "0,1,2")]
@@ -563,9 +623,33 @@ public static partial class Kfuncs
     [KfuncStub("bpf_sk_assign_tcp_reqsk", "0,1,2,s2")]
     public static int BpfSkAssignTcpReqsk<T>(SkBuffContext s, KPtr<Vmlinux.Sock> sk, ref T attrs) where T : unmanaged => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_skb_ct_alloc</c> (a kfunc of the module <c>nf_conntrack</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
+    [KfuncStub("bpf_skb_ct_alloc", "0,1,s1,2,s2")]
+    public static KPtr<Vmlinux.NfConnInit> BpfSkbCtAlloc<T, TBuffer>(SkBuffContext skbCtx, ref T bpfTuple, ref TBuffer opts) where T : unmanaged where TBuffer : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_skb_ct_lookup</c> (a kfunc of the module <c>nf_conntrack</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
+    [KfuncStub("bpf_skb_ct_lookup", "0,1,s1,2,s2")]
+    public static KPtr<Vmlinux.NfConn> BpfSkbCtLookup<T, TBuffer>(SkBuffContext skbCtx, ref T bpfTuple, ref TBuffer opts) where T : unmanaged where TBuffer : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_skb_get_fou_encap</c> (a kfunc of the module <c>fou</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>encap</c> is a <c>bpf_fou_encap</c> (<c>Nbpf.Kernel.Structs.BpfFouEncap</c>).</summary>
+    [KfuncStub("bpf_skb_get_fou_encap", "0,1")]
+    public static int BpfSkbGetFouEncap<TBpfFouEncap>(SkBuffContext skbCtx, ref TBpfFouEncap encap) where TBpfFouEncap : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_skb_get_hash</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_skb_get_hash", "0")]
     public static uint BpfSkbGetHash(KPtr<Vmlinux.SkBuff> skb) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_skb_get_xfrm_info</c> (a kfunc of the module <c>xfrm_interface</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>to</c> is a <c>bpf_xfrm_info</c> (<c>Nbpf.Kernel.Structs.BpfXfrmInfo</c>).</summary>
+    [KfuncStub("bpf_skb_get_xfrm_info", "0,1")]
+    public static int BpfSkbGetXfrmInfo<TBpfXfrmInfo>(SkBuffContext skbCtx, ref TBpfXfrmInfo to) where TBpfXfrmInfo : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_skb_set_fou_encap</c> (a kfunc of the module <c>fou</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>encap</c> is a <c>bpf_fou_encap</c> (<c>Nbpf.Kernel.Structs.BpfFouEncap</c>).</summary>
+    [KfuncStub("bpf_skb_set_fou_encap", "0,1,2")]
+    public static int BpfSkbSetFouEncap<TBpfFouEncap>(SkBuffContext skbCtx, ref TBpfFouEncap encap, int type) where TBpfFouEncap : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_skb_set_xfrm_info</c> (a kfunc of the module <c>xfrm_interface</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>from</c> is a <c>bpf_xfrm_info</c> (<c>Nbpf.Kernel.Structs.BpfXfrmInfo</c>).</summary>
+    [KfuncStub("bpf_skb_set_xfrm_info", "0,1")]
+    public static int BpfSkbSetXfrmInfo<TBpfXfrmInfo>(SkBuffContext skbCtx, in TBpfXfrmInfo from) where TBpfXfrmInfo : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_sock_addr_set_sun_path</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
     [KfuncStub("bpf_sock_addr_set_sun_path", "0,1,s1")]
@@ -687,6 +771,18 @@ public static partial class Kfuncs
     [KfuncStub("bpf_wq_start", "0,1")]
     public static int BpfWqStart(ref BpfWq wq, uint flags) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_xdp_ct_alloc</c> (a kfunc of the module <c>nf_conntrack</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
+    [KfuncStub("bpf_xdp_ct_alloc", "0,1,s1,2,s2")]
+    public static KPtr<Vmlinux.NfConnInit> BpfXdpCtAlloc<T, TBuffer>(XdpContext xdpCtx, ref T bpfTuple, ref TBuffer opts) where T : unmanaged where TBuffer : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_xdp_ct_lookup</c> (a kfunc of the module <c>nf_conntrack</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
+    [KfuncStub("bpf_xdp_ct_lookup", "0,1,s1,2,s2")]
+    public static KPtr<Vmlinux.NfConn> BpfXdpCtLookup<T, TBuffer>(XdpContext xdpCtx, ref T bpfTuple, ref TBuffer opts) where T : unmanaged where TBuffer : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_xdp_flow_lookup</c> (a kfunc of the module <c>nf_flow_table</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>fibTuple</c> is a <c>bpf_fib_lookup</c> (<c>Nbpf.Kernel.Structs.BpfFibLookup</c>). <c>opts</c> is a <c>bpf_flowtable_opts</c> (<c>Nbpf.Kernel.Structs.BpfFlowtableOpts</c>).</summary>
+    [KfuncStub("bpf_xdp_flow_lookup", "0,1,2,3")]
+    public static KPtr<Vmlinux.FlowOffloadTupleRhash> BpfXdpFlowLookup<TBpfFibLookup, TBpfFlowtableOpts>(XdpContext ctx, ref TBpfFibLookup fibTuple, ref TBpfFlowtableOpts opts, uint optsLen) where TBpfFibLookup : unmanaged where TBpfFlowtableOpts : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_xdp_get_xfrm_state</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
     [KfuncStub("bpf_xdp_get_xfrm_state", "0,1,s1")]
     public static KPtr<Vmlinux.XfrmState> BpfXdpGetXfrmState<T>(XdpContext ctx, ref T opts) where T : unmanaged => throw KernelOnly.Exception();
@@ -746,6 +842,30 @@ public static partial class Kfuncs
     /// <summary>The kernel function <c>cubictcp_state</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("cubictcp_state", "0,1")]
     public static void CubictcpState(KPtr<Vmlinux.Sock> sk, byte newState) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>dctcp_cwnd_event</c> (a kfunc of the module <c>tcp_dctcp</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("dctcp_cwnd_event", "0,1")]
+    public static void DctcpCwndEvent(KPtr<Vmlinux.Sock> sk, uint ev) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>dctcp_cwnd_undo</c> (a kfunc of the module <c>tcp_dctcp</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("dctcp_cwnd_undo", "0")]
+    public static uint DctcpCwndUndo(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>dctcp_init</c> (a kfunc of the module <c>tcp_dctcp</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("dctcp_init", "0")]
+    public static void DctcpInit(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>dctcp_ssthresh</c> (a kfunc of the module <c>tcp_dctcp</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("dctcp_ssthresh", "0")]
+    public static uint DctcpSsthresh(KPtr<Vmlinux.Sock> sk) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>dctcp_state</c> (a kfunc of the module <c>tcp_dctcp</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("dctcp_state", "0,1")]
+    public static void DctcpState(KPtr<Vmlinux.Sock> sk, byte newState) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>dctcp_update_alpha</c> (a kfunc of the module <c>tcp_dctcp</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("dctcp_update_alpha", "0,1")]
+    public static void DctcpUpdateAlpha(KPtr<Vmlinux.Sock> sk, uint flags) => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>hid_bpf_allocate_context</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("hid_bpf_allocate_context", "0")]

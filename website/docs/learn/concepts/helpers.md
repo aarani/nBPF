@@ -63,6 +63,8 @@ write `MapUpdateFlags.NoExist` and not `1`.
 
 Newer kernels add functionality as **kfuncs**: ordinary kernel functions marked as callable from eBPF. They are used like helpers
 but the kernel does not promise to keep them unchanged between versions. nBPF has C# forms for most of them, in `Nbpf.Kernel.Types`.
+Some belong to a kernel module rather than the kernel itself: connection tracking's `bpf_skb_ct_lookup` and `bpf_ct_release` come with the
+`nf_conntrack` module, which has to be loaded.
 You will not need one in the tutorial.
 
 Next: [kernel data](kernel-data.md).

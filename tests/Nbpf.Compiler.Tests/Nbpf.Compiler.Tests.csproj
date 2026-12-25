@@ -36,6 +36,7 @@
     <Compile Include="../Nbpf.Core.Tests/TestPacketSocket.cs" Link="Linux/TestPacketSocket.cs" />
     <Compile Include="../Nbpf.Core.Tests/TestXskSocket.cs" Link="Linux/TestXskSocket.cs" />
     <Compile Include="../Nbpf.Core.Tests/TestCgroup.cs" Link="Linux/TestCgroup.cs" />
+    <Compile Include="../Nbpf.Core.Tests/TestModules.cs" Link="Linux/TestModules.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />

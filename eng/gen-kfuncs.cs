@@ -1,6 +1,6 @@
-// Writes src/Nbpf.Kernel.Types/Kfuncs.g.cs: a typed stub for each kernel function the pinned BTF tags as a kfunc (bpf_kfunc), with the value types their
-// objects on the stack need. Every tagged function is generated or written by hand (KfuncsByHand.cs); the generator fails on one it cannot write. Run with the
-// .NET 10 SDK:
+// Writes src/Nbpf.Kernel.Types/Kfuncs.g.cs: a typed stub for each kernel function the pinned BTF tags as a kfunc (bpf_kfunc), the kernel's own BTF and its
+// modules', with the value types their objects on the stack need. Every tagged function is generated or written by hand (KfuncsByHand.cs); the generator fails
+// on one it cannot write. Run with the .NET 10 SDK:
 //
 //   dotnet run eng/gen-kfuncs.cs              rewrites the checked-in file
 //   dotnet run eng/gen-kfuncs.cs -- --check   fails if it is out of date
@@ -15,16 +15,32 @@ using Nbpf.Btf;
 
 var root = FindRoot(Directory.GetCurrentDirectory());
 var output = Path.Combine(root, "src", "Nbpf.Kernel.Types", "Kfuncs.g.cs");
-var bytes = new MemoryStream();
-using (var gzip = new GZipStream(File.OpenRead(Path.Combine(root, "eng", "vmlinux", "vmlinux-ubuntu-7.0.0-48-generic-amd64.btf.gz")), CompressionMode.Decompress))
-    gzip.CopyTo(bytes);
-var graph = BtfReader.Read(bytes.ToArray());
+var pinned = Path.Combine(root, "eng", "vmlinux");
+var graph = BtfReader.Read(Decompressed(Path.Combine(pinned, "vmlinux-ubuntu-7.0.0-48-generic-amd64.btf.gz")));
+// module-<name>-ubuntu-<release>-amd64.btf.gz
+var modules = Directory.GetFiles(pinned, "module-*.btf.gz").Order(StringComparer.Ordinal)
+    .Select(path => (Name: Path.GetFileName(path).Split('-')[1], Btf: BtfReader.ReadSplit(Decompressed(path), graph))).ToList();
 
 var markers = Regex.Matches(File.ReadAllText(Path.Combine(root, "src", "Nbpf.Kernel.Types", "Vmlinux.g.cs")), """\[KernelType\("(?<kernel>\w+)"\)\]\s*public (?:readonly )?struct (?<name>\w+)""")
     .ToDictionary(m => m.Groups["kernel"].Value, m => m.Groups["name"].Value);
 
-var kfuncs = graph.Types.OfType<IBtfDeclTag>().Where(t => t.Value == "bpf_kfunc" && t.ComponentIndex == -1).Select(t => t.Target).OfType<IBtfFunc>()
-    .OrderBy(f => f.Name, StringComparer.Ordinal).ToList();
+static IEnumerable<IBtfFunc> Tagged(IEnumerable<IBtfType> types) =>
+    types.OfType<IBtfDeclTag>().Where(t => t.Value == "bpf_kfunc" && t.ComponentIndex == -1).Select(t => t.Target).OfType<IBtfFunc>();
+
+// The module of each kfunc a module has.
+var moduleOf = new Dictionary<IBtfFunc, string>(ReferenceEqualityComparer.Instance);
+foreach (var (name, btf) in modules)
+{
+    foreach (var function in Tagged(btf.OwnTypes))
+        moduleOf[function] = name;
+}
+
+var kfuncs = Tagged(graph.Types).Concat(moduleOf.Keys).OrderBy(f => f.Name, StringComparer.Ordinal).ToList();
+if (kfuncs.GroupBy(f => f.Name).FirstOrDefault(g => g.Count() > 1) is { } twice)
+    return Fail($"'{twice.Key}' is a kfunc of more than one of the kernel and its modules");
+
+// Structures a module's kfunc takes that the caller fills (or the kfunc does), on its stack: taken by reference, not by the address of a kernel object.
+var callerStructs = new HashSet<string> { "bpf_fib_lookup", "bpf_flowtable_opts", "bpf_fou_encap", "bpf_xfrm_info", "nf_inet_addr" };
 
 // Written by hand (KfuncsByHand.cs): their signatures say less than what they take.
 var byHand = new HashSet<string>
@@ -56,6 +72,7 @@ foreach (var function in kfuncs)
     var declarations = new List<string>();
     var registers = new List<string>();
     var generics = new List<(string Name, string Constraint)>();
+    var callers = new List<string>();
     string? failed = null;
     var parameters = proto.Params;
     for (var i = 0; i < parameters.Count; i++)
@@ -144,6 +161,13 @@ foreach (var function in kfuncs)
             case IBtfPtr when pointee is IBtfInt target && scalars.TryGetValue(((int)target.SizeBytes, target.IsSigned), out var pointed):
                 declarations.Add($"ref {pointed} {cName}");
                 break;
+            // Its type, a structure of the kernel types packages or the program's own of the same layout, is the caller's to say.
+            case IBtfPtr when pointee is IBtfStruct or IBtfUnion && moduleOf.ContainsKey(function) && callerStructs.Contains(pointee!.Name):
+                var generic = "T" + Pascal(pointee.Name);
+                generics.Add((generic, "unmanaged"));
+                declarations.Add($"{(isConst ? "in" : "ref")} {generic} {cName}");
+                callers.Add($"<c>{cName}</c> is a <c>{pointee.Name}</c> (<c>Nbpf.Kernel.Structs.{Pascal(pointee.Name)}</c>).");
+                break;
             case IBtfPtr when pointee is IBtfStruct or IBtfUnion or IBtfFwd && markers.TryGetValue(pointee!.Name, out var marker):
                 declarations.Add($"KPtr<Vmlinux.{marker}> {cName}");
                 break;
@@ -193,7 +217,10 @@ foreach (var function in kfuncs)
     var memory = generics.Any(g => g.Name is "T" or "TBuffer") ? " A buffer's size is its type's." : "";
     if (proto.Params.Select(x => x.Type).Append(proto.ReturnType).Any(t => t is IBtfPtr { Pointee: IBtfTypeTag { Name: "address_space(1)" } }))
         memory += " An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.";
-    text.AppendLine($"    /// <summary>The kernel function <c>{function.Name}</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.{memory}</summary>");
+    var whose = moduleOf.TryGetValue(function, out var module) ? $"a kfunc of the module <c>{module}</c>, which has to be loaded" : "a kfunc";
+    foreach (var caller in callers)
+        memory += " " + caller;
+    text.AppendLine($"    /// <summary>The kernel function <c>{function.Name}</c> ({whose}); which program types may call it, and from which release, is the kernel's to say.{memory}</summary>");
     text.AppendLine($"    [KfuncStub(\"{function.Name}\", \"{string.Join(",", registers)}\")]");
     text.AppendLine($"    public static {result} {method}{generic_}({string.Join(", ", declarations)}){constraints} => throw KernelOnly.Exception();");
     text.AppendLine();
@@ -209,8 +236,8 @@ file.AppendLine("#nullable enable");
 file.AppendLine("namespace Nbpf.Kernel;");
 file.AppendLine();
 file.AppendLine("/// <summary>");
-file.AppendLine($"/// The kernel functions programs may call (kfuncs), {count} of the {kfuncs.Count} the pinned kernel tags ({byHand.Count} more are written by hand). The loader resolves each by name in the running kernel's BTF, and says");
-file.AppendLine("/// which the kernel lacks.");
+file.AppendLine($"/// The kernel functions programs may call (kfuncs), {count} of the {kfuncs.Count} the pinned kernel and its modules tag ({byHand.Count} more are written by hand). The loader resolves each by name");
+file.AppendLine("/// in the running kernel's BTF and its modules', and says which neither has.");
 file.AppendLine("/// </summary>");
 file.AppendLine("public static partial class Kfuncs");
 file.AppendLine("{");
@@ -250,6 +277,14 @@ string Camel(string name)
     var parts = name.Split('_', StringSplitOptions.RemoveEmptyEntries);
     var camel = parts.Length == 0 ? "arg" : parts[0] + string.Concat(parts.Skip(1).Select(p => char.ToUpperInvariant(p[0]) + p[1..]));
     return keywords.Contains(camel) ? "@" + camel : camel;
+}
+
+static byte[] Decompressed(string path)
+{
+    var bytes = new MemoryStream();
+    using (var gzip = new GZipStream(File.OpenRead(path), CompressionMode.Decompress))
+        gzip.CopyTo(bytes);
+    return bytes.ToArray();
 }
 
 static string Pascal(string name) => string.Concat(name.Split('_', StringSplitOptions.RemoveEmptyEntries).Select(p => char.ToUpperInvariant(p[0]) + p[1..]));

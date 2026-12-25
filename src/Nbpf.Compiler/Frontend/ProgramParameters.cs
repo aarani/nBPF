@@ -173,9 +173,9 @@ internal static class ProgramParameters
             }
 
             case ProgramKind.Lsm or ProgramKind.LsmCgroup:
-                return [.. KernelPrototypes.Find("bpf_lsm_" + name).Select(f => Of(f, 0))];
+                return [.. KernelPrototypes.Find("bpf_lsm_", name).Select(f => Of(f, 0))];
             case ProgramKind.Iterator:
-                return [.. KernelPrototypes.Find("bpf_iter_" + name)
+                return [.. KernelPrototypes.Find("bpf_iter_", name)
                     .Where(f => f.Proto.Params.Count > 0 && KernelPrototypes.Strip(f.Proto.Params[0].Type) is IBtfPtr p && KernelPrototypes.Strip(p.Pointee)?.Name == "bpf_iter_meta")
                     .Select(f => Of(f, 1))];
             default:

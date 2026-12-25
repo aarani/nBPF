@@ -3705,6 +3705,10 @@ public static partial class Vmlinux
     [KernelType("batch_u8")]
     public struct BatchU8;
 
+    /// <summary><c>struct bbr</c>.</summary>
+    [KernelType("bbr")]
+    public struct Bbr;
+
     /// <summary><c>struct bd_holder_disk</c>.</summary>
     [KernelType("bd_holder_disk")]
     public struct BdHolderDisk;
@@ -4369,6 +4373,10 @@ public static partial class Vmlinux
     [KernelType("bpf_crypto_type_list")]
     public struct BpfCryptoTypeList;
 
+    /// <summary><c>struct bpf_ct_opts</c>.</summary>
+    [KernelType("bpf_ct_opts")]
+    public struct BpfCtOpts;
+
     /// <summary><c>struct bpf_ctx_arg_aux</c>.</summary>
     [KernelType("bpf_ctx_arg_aux")]
     public struct BpfCtxArgAux;
@@ -4444,6 +4452,14 @@ public static partial class Vmlinux
     /// <summary><c>struct bpf_flow_keys</c>.</summary>
     [KernelType("bpf_flow_keys")]
     public struct BpfFlowKeys;
+
+    /// <summary><c>struct bpf_flowtable_opts</c>.</summary>
+    [KernelType("bpf_flowtable_opts")]
+    public struct BpfFlowtableOpts;
+
+    /// <summary><c>struct bpf_fou_encap</c>.</summary>
+    [KernelType("bpf_fou_encap")]
+    public struct BpfFouEncap;
 
     /// <summary><c>struct bpf_fsession_link</c>.</summary>
     [KernelType("bpf_fsession_link")]
@@ -5528,6 +5544,10 @@ public static partial class Vmlinux
     /// <summary><c>struct bpf_xdp_sock</c>.</summary>
     [KernelType("bpf_xdp_sock")]
     public struct BpfXdpSock;
+
+    /// <summary><c>struct bpf_xfrm_info</c>.</summary>
+    [KernelType("bpf_xfrm_info")]
+    public struct BpfXfrmInfo;
 
     /// <summary><c>struct bpf_xfrm_state</c>.</summary>
     [KernelType("bpf_xfrm_state")]
@@ -7237,6 +7257,10 @@ public static partial class Vmlinux
     [KernelType("configfs_subsystem")]
     public struct ConfigfsSubsystem;
 
+    /// <summary><c>struct conntrack_gc_work</c>.</summary>
+    [KernelType("conntrack_gc_work")]
+    public struct ConntrackGcWork;
+
     /// <summary><c>struct console</c>.</summary>
     [KernelType("console")]
     public struct Console;
@@ -8464,6 +8488,10 @@ public static partial class Vmlinux
     /// <summary><c>struct dcbnl_rtnl_ops</c>.</summary>
     [KernelType("dcbnl_rtnl_ops")]
     public struct DcbnlRtnlOps;
+
+    /// <summary><c>struct dctcp</c>.</summary>
+    [KernelType("dctcp")]
+    public struct Dctcp;
 
     /// <summary><c>struct dd_per_prio</c>.</summary>
     [KernelType("dd_per_prio")]
@@ -14281,9 +14309,41 @@ public static partial class Vmlinux
     [KernelType("flow_match_vlan")]
     public struct FlowMatchVlan;
 
+    /// <summary><c>struct flow_offload</c>.</summary>
+    [KernelType("flow_offload")]
+    public struct FlowOffload;
+
     /// <summary><c>struct flow_offload_action</c>.</summary>
     [KernelType("flow_offload_action")]
     public struct FlowOffloadAction;
+
+    /// <summary><c>struct flow_offload_tunnel</c>.</summary>
+    [KernelType("flow_offload_tunnel")]
+    public struct FlowOffloadTunnel;
+
+    /// <summary><c>struct flow_offload_tuple</c>.</summary>
+    [KernelType("flow_offload_tuple")]
+    public struct FlowOffloadTuple;
+
+    /// <summary><c>struct flow_offload_tuple_rhash</c>.</summary>
+    [KernelType("flow_offload_tuple_rhash")]
+    public struct FlowOffloadTupleRhash;
+
+    /// <summary><c>struct flow_offload_work</c>.</summary>
+    [KernelType("flow_offload_work")]
+    public struct FlowOffloadWork;
+
+    /// <summary><c>struct flow_offload_xdp</c>.</summary>
+    [KernelType("flow_offload_xdp")]
+    public struct FlowOffloadXdp;
+
+    /// <summary><c>struct flow_offload_xdp_ft</c>.</summary>
+    [KernelType("flow_offload_xdp_ft")]
+    public struct FlowOffloadXdpFt;
+
+    /// <summary><c>struct flow_ports</c>.</summary>
+    [KernelType("flow_ports")]
+    public struct FlowPorts;
 
     /// <summary><c>struct flow_rule</c>.</summary>
     [KernelType("flow_rule")]
@@ -14396,6 +14456,18 @@ public static partial class Vmlinux
     /// <summary><c>struct format_state</c>.</summary>
     [KernelType("format_state")]
     public struct FormatState;
+
+    /// <summary><c>struct fou</c>.</summary>
+    [KernelType("fou")]
+    public struct Fou;
+
+    /// <summary><c>struct fou_cfg</c>.</summary>
+    [KernelType("fou_cfg")]
+    public struct FouCfg;
+
+    /// <summary><c>struct fou_net</c>.</summary>
+    [KernelType("fou_net")]
+    public struct FouNet;
 
     /// <summary><c>struct fown_struct</c>.</summary>
     [KernelType("fown_struct")]
@@ -16077,6 +16149,10 @@ public static partial class Vmlinux
     [KernelType("gro_node")]
     public struct GroNode;
 
+    /// <summary><c>struct gro_remcsum</c>.</summary>
+    [KernelType("gro_remcsum")]
+    public struct GroRemcsum;
+
     /// <summary><c>struct group_data</c>.</summary>
     [KernelType("group_data")]
     public struct GroupData;
@@ -16124,6 +16200,10 @@ public static partial class Vmlinux
     /// <summary><c>struct gss_ctx</c>.</summary>
     [KernelType("gss_ctx")]
     public struct GssCtx;
+
+    /// <summary><c>struct guehdr</c>.</summary>
+    [KernelType("guehdr")]
+    public struct Guehdr;
 
     /// <summary><c>struct guest_domain_mapping_info</c>.</summary>
     [KernelType("guest_domain_mapping_info")]
@@ -17768,6 +17848,10 @@ public static partial class Vmlinux
     /// <summary><c>struct icmpv6msg_mib_device</c>.</summary>
     [KernelType("icmpv6msg_mib_device")]
     public struct Icmpv6msgMibDevice;
+
+    /// <summary><c>struct id</c>.</summary>
+    [KernelType("id")]
+    public struct Id;
 
     /// <summary><c>struct id_bitmap</c>.</summary>
     [KernelType("id_bitmap")]
@@ -19892,6 +19976,10 @@ public static partial class Vmlinux
     /// <summary><c>struct ip_beet_phdr</c>.</summary>
     [KernelType("ip_beet_phdr")]
     public struct IpBeetPhdr;
+
+    /// <summary><c>struct ip_comp_hdr</c>.</summary>
+    [KernelType("ip_comp_hdr")]
+    public struct IpCompHdr;
 
     /// <summary><c>struct ip_conntrack_stat</c>.</summary>
     [KernelType("ip_conntrack_stat")]
@@ -22725,6 +22813,10 @@ public static partial class Vmlinux
     [KernelType("mapped_device")]
     public struct MappedDevice;
 
+    /// <summary><c>struct masq_dev_work</c>.</summary>
+    [KernelType("masq_dev_work")]
+    public struct MasqDevWork;
+
     /// <summary><c>struct match_addr</c>.</summary>
     [KernelType("match_addr")]
     public struct MatchAddr;
@@ -24485,6 +24577,10 @@ public static partial class Vmlinux
     [KernelType("nat_keepalive_work_ctx")]
     public struct NatKeepaliveWorkCtx;
 
+    /// <summary><c>struct nat_net</c>.</summary>
+    [KernelType("nat_net")]
+    public struct NatNet;
+
     /// <summary><c>struct nbcon_context</c>.</summary>
     [KernelType("nbcon_context")]
     public struct NbconContext;
@@ -25557,17 +25653,65 @@ public static partial class Vmlinux
     [KernelType("nf_conn___init")]
     public struct NfConnInit;
 
+    /// <summary><c>struct nf_conn_acct</c>.</summary>
+    [KernelType("nf_conn_acct")]
+    public struct NfConnAcct;
+
+    /// <summary><c>struct nf_conn_counter</c>.</summary>
+    [KernelType("nf_conn_counter")]
+    public struct NfConnCounter;
+
+    /// <summary><c>struct nf_conn_help</c>.</summary>
+    [KernelType("nf_conn_help")]
+    public struct NfConnHelp;
+
     /// <summary><c>struct nf_conn_labels</c>.</summary>
     [KernelType("nf_conn_labels")]
     public struct NfConnLabels;
+
+    /// <summary><c>struct nf_conn_nat</c>.</summary>
+    [KernelType("nf_conn_nat")]
+    public struct NfConnNat;
+
+    /// <summary><c>struct nf_conn_seqadj</c>.</summary>
+    [KernelType("nf_conn_seqadj")]
+    public struct NfConnSeqadj;
+
+    /// <summary><c>struct nf_conn_synproxy</c>.</summary>
+    [KernelType("nf_conn_synproxy")]
+    public struct NfConnSynproxy;
+
+    /// <summary><c>struct nf_conn_timeout</c>.</summary>
+    [KernelType("nf_conn_timeout")]
+    public struct NfConnTimeout;
+
+    /// <summary><c>struct nf_conn_tstamp</c>.</summary>
+    [KernelType("nf_conn_tstamp")]
+    public struct NfConnTstamp;
 
     /// <summary><c>struct nf_conntrack</c>.</summary>
     [KernelType("nf_conntrack")]
     public struct NfConntrack;
 
+    /// <summary><c>struct nf_conntrack_ecache</c>.</summary>
+    [KernelType("nf_conntrack_ecache")]
+    public struct NfConntrackEcache;
+
     /// <summary><c>struct nf_conntrack_expect</c>.</summary>
     [KernelType("nf_conntrack_expect")]
     public struct NfConntrackExpect;
+
+    /// <summary><c>struct nf_conntrack_expect_policy</c>.</summary>
+    [KernelType("nf_conntrack_expect_policy")]
+    public struct NfConntrackExpectPolicy;
+
+    /// <summary><c>struct nf_conntrack_helper</c>.</summary>
+    [KernelType("nf_conntrack_helper")]
+    public struct NfConntrackHelper;
+
+    /// <summary><c>struct nf_conntrack_l4proto</c>.</summary>
+    [KernelType("nf_conntrack_l4proto")]
+    public struct NfConntrackL4proto;
 
     /// <summary><c>struct nf_conntrack_man</c>.</summary>
     [KernelType("nf_conntrack_man")]
@@ -25576,6 +25720,22 @@ public static partial class Vmlinux
     /// <summary><c>union nf_conntrack_man_proto</c>.</summary>
     [KernelType("nf_conntrack_man_proto")]
     public struct NfConntrackManProto;
+
+    /// <summary><c>union nf_conntrack_nat_help</c>.</summary>
+    [KernelType("nf_conntrack_nat_help")]
+    public struct NfConntrackNatHelp;
+
+    /// <summary><c>struct nf_conntrack_nat_helper</c>.</summary>
+    [KernelType("nf_conntrack_nat_helper")]
+    public struct NfConntrackNatHelper;
+
+    /// <summary><c>struct nf_conntrack_net</c>.</summary>
+    [KernelType("nf_conntrack_net")]
+    public struct NfConntrackNet;
+
+    /// <summary><c>struct nf_conntrack_net_ecache</c>.</summary>
+    [KernelType("nf_conntrack_net_ecache")]
+    public struct NfConntrackNetEcache;
 
     /// <summary><c>union nf_conntrack_proto</c>.</summary>
     [KernelType("nf_conntrack_proto")]
@@ -25597,6 +25757,10 @@ public static partial class Vmlinux
     [KernelType("nf_conntrack_zone")]
     public struct NfConntrackZone;
 
+    /// <summary><c>struct nf_ct_bridge_info</c>.</summary>
+    [KernelType("nf_ct_bridge_info")]
+    public struct NfCtBridgeInfo;
+
     /// <summary><c>struct nf_ct_event</c>.</summary>
     [KernelType("nf_ct_event")]
     public struct NfCtEvent;
@@ -25613,9 +25777,41 @@ public static partial class Vmlinux
     [KernelType("nf_ct_gre")]
     public struct NfCtGre;
 
+    /// <summary><c>struct nf_ct_gre_keymap</c>.</summary>
+    [KernelType("nf_ct_gre_keymap")]
+    public struct NfCtGreKeymap;
+
+    /// <summary><c>struct nf_ct_helper_expectfn</c>.</summary>
+    [KernelType("nf_ct_helper_expectfn")]
+    public struct NfCtHelperExpectfn;
+
     /// <summary><c>struct nf_ct_hook</c>.</summary>
     [KernelType("nf_ct_hook")]
     public struct NfCtHook;
+
+    /// <summary><c>struct nf_ct_iter_data</c>.</summary>
+    [KernelType("nf_ct_iter_data")]
+    public struct NfCtIterData;
+
+    /// <summary><c>struct nf_ct_pptp_master</c>.</summary>
+    [KernelType("nf_ct_pptp_master")]
+    public struct NfCtPptpMaster;
+
+    /// <summary><c>struct nf_ct_seqadj</c>.</summary>
+    [KernelType("nf_ct_seqadj")]
+    public struct NfCtSeqadj;
+
+    /// <summary><c>struct nf_ct_tcp_flags</c>.</summary>
+    [KernelType("nf_ct_tcp_flags")]
+    public struct NfCtTcpFlags;
+
+    /// <summary><c>struct nf_ct_timeout</c>.</summary>
+    [KernelType("nf_ct_timeout")]
+    public struct NfCtTimeout;
+
+    /// <summary><c>struct nf_ct_timeout_hooks</c>.</summary>
+    [KernelType("nf_ct_timeout_hooks")]
+    public struct NfCtTimeoutHooks;
 
     /// <summary><c>struct nf_ct_udp</c>.</summary>
     [KernelType("nf_ct_udp")]
@@ -25629,9 +25825,41 @@ public static partial class Vmlinux
     [KernelType("nf_exp_event")]
     public struct NfExpEvent;
 
+    /// <summary><c>struct nf_flow_key</c>.</summary>
+    [KernelType("nf_flow_key")]
+    public struct NfFlowKey;
+
+    /// <summary><c>struct nf_flow_match</c>.</summary>
+    [KernelType("nf_flow_match")]
+    public struct NfFlowMatch;
+
+    /// <summary><c>struct nf_flow_route</c>.</summary>
+    [KernelType("nf_flow_route")]
+    public struct NfFlowRoute;
+
+    /// <summary><c>struct nf_flow_rule</c>.</summary>
+    [KernelType("nf_flow_rule")]
+    public struct NfFlowRule;
+
     /// <summary><c>struct nf_flow_table_stat</c>.</summary>
     [KernelType("nf_flow_table_stat")]
     public struct NfFlowTableStat;
+
+    /// <summary><c>struct nf_flow_xmit</c>.</summary>
+    [KernelType("nf_flow_xmit")]
+    public struct NfFlowXmit;
+
+    /// <summary><c>struct nf_flowtable</c>.</summary>
+    [KernelType("nf_flowtable")]
+    public struct NfFlowtable;
+
+    /// <summary><c>struct nf_flowtable_ctx</c>.</summary>
+    [KernelType("nf_flowtable_ctx")]
+    public struct NfFlowtableCtx;
+
+    /// <summary><c>struct nf_flowtable_type</c>.</summary>
+    [KernelType("nf_flowtable_type")]
+    public struct NfFlowtableType;
 
     /// <summary><c>struct nf_generic_net</c>.</summary>
     [KernelType("nf_generic_net")]
@@ -25693,6 +25921,26 @@ public static partial class Vmlinux
     [KernelType("nf_nat_hook")]
     public struct NfNatHook;
 
+    /// <summary><c>struct nf_nat_hooks_net</c>.</summary>
+    [KernelType("nf_nat_hooks_net")]
+    public struct NfNatHooksNet;
+
+    /// <summary><c>struct nf_nat_lookup_hook_priv</c>.</summary>
+    [KernelType("nf_nat_lookup_hook_priv")]
+    public struct NfNatLookupHookPriv;
+
+    /// <summary><c>struct nf_nat_pptp</c>.</summary>
+    [KernelType("nf_nat_pptp")]
+    public struct NfNatPptp;
+
+    /// <summary><c>struct nf_nat_proto_clean</c>.</summary>
+    [KernelType("nf_nat_proto_clean")]
+    public struct NfNatProtoClean;
+
+    /// <summary><c>struct nf_nat_range2</c>.</summary>
+    [KernelType("nf_nat_range2")]
+    public struct NfNatRange2;
+
     /// <summary><c>struct nf_queue_entry</c>.</summary>
     [KernelType("nf_queue_entry")]
     public struct NfQueueEntry;
@@ -25708,6 +25956,10 @@ public static partial class Vmlinux
     /// <summary><c>struct nf_sockopt_ops</c>.</summary>
     [KernelType("nf_sockopt_ops")]
     public struct NfSockoptOps;
+
+    /// <summary><c>struct nf_tcp_invalid_log</c>.</summary>
+    [KernelType("nf_tcp_invalid_log")]
+    public struct NfTcpInvalidLog;
 
     /// <summary><c>struct nf_tcp_net</c>.</summary>
     [KernelType("nf_tcp_net")]
@@ -25980,6 +26232,26 @@ public static partial class Vmlinux
     /// <summary><c>struct nfstime4</c>.</summary>
     [KernelType("nfstime4")]
     public struct Nfstime4;
+
+    /// <summary><c>struct nft_flowtable</c>.</summary>
+    [KernelType("nft_flowtable")]
+    public struct NftFlowtable;
+
+    /// <summary><c>struct nft_forward_info</c>.</summary>
+    [KernelType("nft_forward_info")]
+    public struct NftForwardInfo;
+
+    /// <summary><c>struct nft_hook</c>.</summary>
+    [KernelType("nft_hook")]
+    public struct NftHook;
+
+    /// <summary><c>struct nft_pktinfo</c>.</summary>
+    [KernelType("nft_pktinfo")]
+    public struct NftPktinfo;
+
+    /// <summary><c>struct nft_table</c>.</summary>
+    [KernelType("nft_table")]
+    public struct NftTable;
 
     /// <summary><c>struct nh_config</c>.</summary>
     [KernelType("nh_config")]
@@ -29044,6 +29316,10 @@ public static partial class Vmlinux
     /// <summary><c>struct ppp_file</c>.</summary>
     [KernelType("ppp_file")]
     public struct PppFile;
+
+    /// <summary><c>struct ppp_hdr</c>.</summary>
+    [KernelType("ppp_hdr")]
+    public struct PppHdr;
 
     /// <summary><c>struct ppp_idle32</c>.</summary>
     [KernelType("ppp_idle32")]
@@ -42993,6 +43269,10 @@ public static partial class Vmlinux
     [KernelType("udp_mib")]
     public struct UdpMib;
 
+    /// <summary><c>struct udp_port_cfg</c>.</summary>
+    [KernelType("udp_port_cfg")]
+    public struct UdpPortCfg;
+
     /// <summary><c>struct udp_prod_queue</c>.</summary>
     [KernelType("udp_prod_queue")]
     public struct UdpProdQueue;
@@ -43036,6 +43316,10 @@ public static partial class Vmlinux
     /// <summary><c>struct udp_tunnel_nic_table_info</c>.</summary>
     [KernelType("udp_tunnel_nic_table_info")]
     public struct UdpTunnelNicTableInfo;
+
+    /// <summary><c>struct udp_tunnel_sock_cfg</c>.</summary>
+    [KernelType("udp_tunnel_sock_cfg")]
+    public struct UdpTunnelSockCfg;
 
     /// <summary><c>struct udp_tunnel_type_entry</c>.</summary>
     [KernelType("udp_tunnel_type_entry")]
@@ -46817,6 +47101,10 @@ public static partial class Vmlinux
     [KernelType("xfrm6_protocol")]
     public struct Xfrm6Protocol;
 
+    /// <summary><c>struct xfrm6_tunnel</c>.</summary>
+    [KernelType("xfrm6_tunnel")]
+    public struct Xfrm6Tunnel;
+
     /// <summary><c>struct xfrm_address_filter</c>.</summary>
     [KernelType("xfrm_address_filter")]
     public struct XfrmAddressFilter;
@@ -46865,6 +47153,10 @@ public static partial class Vmlinux
     [KernelType("xfrm_id")]
     public struct XfrmId;
 
+    /// <summary><c>struct xfrm_if</c>.</summary>
+    [KernelType("xfrm_if")]
+    public struct XfrmIf;
+
     /// <summary><c>struct xfrm_if_cb</c>.</summary>
     [KernelType("xfrm_if_cb")]
     public struct XfrmIfCb;
@@ -46872,6 +47164,10 @@ public static partial class Vmlinux
     /// <summary><c>struct xfrm_if_decode_session_result</c>.</summary>
     [KernelType("xfrm_if_decode_session_result")]
     public struct XfrmIfDecodeSessionResult;
+
+    /// <summary><c>struct xfrm_if_parms</c>.</summary>
+    [KernelType("xfrm_if_parms")]
+    public struct XfrmIfParms;
 
     /// <summary><c>struct xfrm_input_afinfo</c>.</summary>
     [KernelType("xfrm_input_afinfo")]
@@ -47021,6 +47317,10 @@ public static partial class Vmlinux
     [KernelType("xfrm_translator")]
     public struct XfrmTranslator;
 
+    /// <summary><c>struct xfrm_tunnel</c>.</summary>
+    [KernelType("xfrm_tunnel")]
+    public struct XfrmTunnel;
+
     /// <summary><c>struct xfrm_tunnel_skb_cb</c>.</summary>
     [KernelType("xfrm_tunnel_skb_cb")]
     public struct XfrmTunnelSkbCb;
@@ -47044,6 +47344,10 @@ public static partial class Vmlinux
     /// <summary><c>struct xfrmdev_ops</c>.</summary>
     [KernelType("xfrmdev_ops")]
     public struct XfrmdevOps;
+
+    /// <summary><c>struct xfrmi_net</c>.</summary>
+    [KernelType("xfrmi_net")]
+    public struct XfrmiNet;
 
     /// <summary><c>struct xfrmk_sadinfo</c>.</summary>
     [KernelType("xfrmk_sadinfo")]
@@ -62126,6 +62430,18 @@ namespace Nbpf.Kernel.Structs
         public ushort RtLifetime { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_RtLifetime); set => _RtLifetime = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
     }
 
+    /// <summary><c>struct id</c>, 4 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 4, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(4)]
+    public struct Id
+    {
+        /// <summary><c>id.id</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public ushort EncapId;
+        [global::System.Runtime.InteropServices.FieldOffset(2)] private ushort _Proto;
+        /// <summary><c>id.proto</c>, a <c>__be16</c> at byte 2: big-endian in memory, read and written in host order.</summary>
+        public ushort Proto { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Proto); set => _Proto = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+    }
+
     /// <summary><c>struct id_proc_event</c>, 16 bytes, as the pinned kernel lays it out.</summary>
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 16, Pack = 1)]
     [global::Nbpf.Kernel.KernelLayout(16)]
@@ -66224,6 +66540,35 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(64)] public int Priority;
     }
 
+    /// <summary><c>union nf_inet_addr</c>, 16 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 16, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(16)]
+    public struct NfInetAddr
+    {
+        /// <summary><c>nf_inet_addr.all</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.Array4<uint> All;
+        [global::System.Runtime.InteropServices.FieldOffset(0)] private uint _Ip;
+        /// <summary><c>nf_inet_addr.ip</c>, a <c>__be32</c> at byte 0: big-endian in memory, read and written in host order.</summary>
+        public uint Ip { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Ip); set => _Ip = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        /// <summary><c>nf_inet_addr.ip6</c>, <c>__be32</c> elements, at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.Array4<global::Nbpf.Kernel.Be32> Ip6;
+        /// <summary><c>nf_inet_addr.in</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.InAddr In;
+        /// <summary><c>nf_inet_addr.in6</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.In6Addr In6;
+    }
+
+    /// <summary><c>struct nf_nat_hooks_net</c>, 16 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 16, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(16)]
+    public struct NfNatHooksNet
+    {
+        /// <summary><c>nf_nat_hooks_net.nat_hook_ops</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.NfHookOps> NatHookOps;
+        /// <summary><c>nf_nat_hooks_net.users</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public uint Users;
+    }
+
     /// <summary><c>typedef struct { ... } nfs4_verifier</c>, 8 bytes, as the pinned kernel lays it out.</summary>
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8, Pack = 1)]
     [global::Nbpf.Kernel.KernelLayout(8)]
@@ -69408,6 +69753,15 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.RhashHead Rhead;
         /// <summary><c>rhlist_head.next</c> at byte 8.</summary>
         [global::System.Runtime.InteropServices.FieldOffset(8)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.RhlistHead> Next;
+    }
+
+    /// <summary><c>struct rhltable</c>, 136 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 136, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(136)]
+    public struct Rhltable
+    {
+        /// <summary><c>rhltable.ht</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.Rhashtable Ht;
     }
 
     /// <summary><c>struct rlimit</c>, 16 bytes, as the pinned kernel lays it out.</summary>
@@ -73370,6 +73724,20 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(20)] public ushort UserMss;
         /// <summary><c>tcp_options_received.mss_clamp</c> at byte 22.</summary>
         [global::System.Runtime.InteropServices.FieldOffset(22)] public ushort MssClamp;
+    }
+
+    /// <summary><c>struct tcp_plb_state</c>, 8 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(8)]
+    public struct TcpPlbState
+    {
+        [global::System.Runtime.InteropServices.FieldOffset(0)] private byte _bits0_1;
+        /// <summary><c>tcp_plb_state.consec_cong_rounds</c>, 5 bits at bit 0.</summary>
+        public byte ConsecCongRounds { readonly get => (byte)(_bits0_1 & 0x1F); set => _bits0_1 = (byte)((_bits0_1 & 0xE0) | ((int)value & 0x1F)); }
+        /// <summary><c>tcp_plb_state.unused</c>, 3 bits at bit 5.</summary>
+        public byte Unused { readonly get => (byte)((_bits0_1 >> 5) & 0x7); set => _bits0_1 = (byte)((_bits0_1 & 0x1F) | (((int)value & 0x7) << 5)); }
+        /// <summary><c>tcp_plb_state.pause_until</c> at byte 4.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(4)] public uint PauseUntil;
     }
 
     /// <summary><c>struct tcp_rack</c>, 24 bytes, as the pinned kernel lays it out.</summary>
@@ -77716,6 +78084,40 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.SeqNetPrivate P;
         /// <summary><c>udp_iter_state.bucket</c> at byte 8.</summary>
         [global::System.Runtime.InteropServices.FieldOffset(8)] public int Bucket;
+    }
+
+    /// <summary><c>struct udp_port_cfg</c>, 48 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 48, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(48)]
+    public struct UdpPortCfg
+    {
+        /// <summary><c>udp_port_cfg.family</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public byte Family;
+        /// <summary><c>udp_port_cfg.local_ip</c> at byte 4.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(4)] public global::Nbpf.Kernel.Structs.InAddr LocalIp;
+        /// <summary><c>udp_port_cfg.local_ip6</c> at byte 4.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(4)] public global::Nbpf.Kernel.Structs.In6Addr LocalIp6;
+        /// <summary><c>udp_port_cfg.peer_ip</c> at byte 20.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(20)] public global::Nbpf.Kernel.Structs.InAddr PeerIp;
+        /// <summary><c>udp_port_cfg.peer_ip6</c> at byte 20.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(20)] public global::Nbpf.Kernel.Structs.In6Addr PeerIp6;
+        [global::System.Runtime.InteropServices.FieldOffset(36)] private ushort _LocalUdpPort;
+        /// <summary><c>udp_port_cfg.local_udp_port</c>, a <c>__be16</c> at byte 36: big-endian in memory, read and written in host order.</summary>
+        public ushort LocalUdpPort { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_LocalUdpPort); set => _LocalUdpPort = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(38)] private ushort _PeerUdpPort;
+        /// <summary><c>udp_port_cfg.peer_udp_port</c>, a <c>__be16</c> at byte 38: big-endian in memory, read and written in host order.</summary>
+        public ushort PeerUdpPort { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_PeerUdpPort); set => _PeerUdpPort = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        /// <summary><c>udp_port_cfg.bind_ifindex</c> at byte 40.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(40)] public int BindIfindex;
+        [global::System.Runtime.InteropServices.FieldOffset(44)] private byte _bits44_1;
+        /// <summary><c>udp_port_cfg.use_udp_checksums</c>, 1 bit at bit 352.</summary>
+        public uint UseUdpChecksums { readonly get => (uint)(_bits44_1 & 0x1); set => _bits44_1 = (byte)((_bits44_1 & 0xFE) | ((int)value & 0x1)); }
+        /// <summary><c>udp_port_cfg.use_udp6_tx_checksums</c>, 1 bit at bit 353.</summary>
+        public uint UseUdp6TxChecksums { readonly get => (uint)((_bits44_1 >> 1) & 0x1); set => _bits44_1 = (byte)((_bits44_1 & 0xFD) | (((int)value & 0x1) << 1)); }
+        /// <summary><c>udp_port_cfg.use_udp6_rx_checksums</c>, 1 bit at bit 354.</summary>
+        public uint UseUdp6RxChecksums { readonly get => (uint)((_bits44_1 >> 2) & 0x1); set => _bits44_1 = (byte)((_bits44_1 & 0xFB) | (((int)value & 0x1) << 2)); }
+        /// <summary><c>udp_port_cfg.ipv6_v6only</c>, 1 bit at bit 355.</summary>
+        public uint Ipv6V6only { readonly get => (uint)((_bits44_1 >> 3) & 0x1); set => _bits44_1 = (byte)((_bits44_1 & 0xF7) | (((int)value & 0x1) << 3)); }
     }
 
     /// <summary><c>struct udp_sock</c>, 1344 bytes, as the pinned kernel lays it out.</summary>
