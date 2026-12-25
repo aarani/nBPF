@@ -42,6 +42,7 @@ public static class Asm
     // Full opcodes the relocation engine needs to recognize in clang output.
     internal const byte LdImm64OpCode = BPF_LD | BPF_IMM | BPF_DW;  // 0x18
     internal const byte CallOpCode = BPF_JMP | BPF_CALL;            // 0x85
+    internal const byte CallXOpCode = BPF_JMP | BPF_CALL | BPF_X;   // 0x8d, a call of the function a register points to
 
     // Helper function ids from the kernel's uapi helper list.
     public const int HelperMapLookupElem = 1;

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using Nbpf.Core.Insns;
 using Nbpf.Core.Native;
@@ -13,7 +14,20 @@ internal sealed record LinkedProgram(
     string SectionName,   // e.g. "tracepoint/syscalls/sys_enter_execve"
     BpfProgType Type,
     BpfInsn[] Insns,
-    IReadOnlyList<BpfInsnSegment> Segments); // where each run of Insns came from in the object
+    IReadOnlyList<BpfInsnSegment> Segments) // where each run of Insns came from in the object
+{
+    /// <summary>The read-only sections with pointers to functions that the program needs a copy of its own of.</summary>
+    public IReadOnlyList<FunctionPointers> FunctionPointers { get; init; } = [];
+}
+
+/// <summary>
+/// A read-only section that holds pointers to functions, as one program that calls through registers needs it: a function is at another place in
+/// every program, so the program gets a map of its own with those places in it, as libbpf makes it.
+/// </summary>
+/// <param name="Section">The section.</param>
+/// <param name="Loads">The program's <c>ld_imm64</c> instructions that load from the section: their map is the program's copy.</param>
+/// <param name="Values">What the copy holds at each pointer: the function's byte offset in the program, or 0 for one that is not in it.</param>
+internal sealed record FunctionPointers(string Section, IReadOnlyList<int> Loads, IReadOnlyList<(int Offset, ulong Value)> Values);
 
 /// <summary>
 /// A run of a linked program's instructions and where it came from in the object file: the program itself, then each
@@ -41,9 +55,11 @@ internal static class BpfLinker
     /// <see cref="BpfMapSpec.Name"/>: user maps by symbol name ("counts"), global
     /// data by section name (".rodata", ".data.foo"). CO-RE relocations are applied before this runs
     /// (<see cref="CoreRelocator"/>); <paramref name="externs"/> is what the object's externs resolved to.
+    /// <paramref name="notCreated"/> names the global-data sections this kernel cannot hold: what loads from one is poisoned.
     /// </summary>
     internal static IReadOnlyList<LinkedProgram> Link(
-        IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs = null, ArenaPlace? arena = null)
+        IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs = null, ArenaPlace? arena = null,
+        IReadOnlySet<string>? notCreated = null)
     {
         Check(elf);
         if (!BitConverter.IsLittleEndian)
@@ -62,7 +78,7 @@ internal static class BpfLinker
             foreach (var symbol in elf.Symbols)
             {
                 if (symbol.Type == ElfSymbolType.Func && symbol.SectionIndex == section.Index)
-                    programs.Add(LinkProgram(elf, mapFds, externs, arena, section, symbol, progType));
+                    programs.Add(LinkProgram(elf, mapFds, externs, arena, notCreated, section, symbol, progType));
             }
         }
 
@@ -99,7 +115,7 @@ internal static class BpfLinker
         elf.Sections.Where(s => s.Type == ElfSectionType.ProgBits && (s.Flags & ElfSectionFlags.Execute) != 0 && s.Name != ".text");
 
     private static LinkedProgram LinkProgram(
-        IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs, ArenaPlace? arena,
+        IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs, ArenaPlace? arena, IReadOnlySet<string>? notCreated,
         IElfSection section, in ElfSymbol program, BpfProgType progType)
     {
         var insns = new List<BpfInsn>();
@@ -115,49 +131,134 @@ internal static class BpfLinker
         // Functions already in the stream, by symbol index → combined start insn.
         var appended = new Dictionary<int, int> { [program.Index] = 0 };
 
-        while (pending.Count > 0)
+        // The ld_imm64 instructions that load from global data, and the section each loads from.
+        var loads = new List<(int Insn, IElfSection Section)>();
+
+        var programName = program.Name; // `in` parameters cannot be captured
+        void Relocate()
         {
-            var (index, pendingRelocation, callSection, callTarget) = pending.Dequeue();
-            if (pendingRelocation is not { } relocation)
+            while (pending.Count > 0)
             {
-                // A call clang resolved itself, inside one section.
-                Call(elf, program.Name, insns, index, callSection, callTarget, pending, appended, segments);
-                continue;
-            }
+                var (index, pendingRelocation, callSection, callTarget) = pending.Dequeue();
+                if (pendingRelocation is not { } relocation)
+                {
+                    // A call clang resolved itself, inside one section.
+                    Call(elf, programName, insns, index, callSection, callTarget, pending, appended, segments);
+                    continue;
+                }
 
-            var symbol = ResolveSymbol(elf, relocation);
-            // An extern (__ksym, __kconfig) is in no section of the object.
-            if (symbol.SectionIndex == 0 && externs is not null && externs.TryGet(symbol.Name, out var found))
-            {
-                PatchExtern(program.Name, insns, index, relocation.Type, symbol.Name, found, mapFds);
-                continue;
-            }
+                var symbol = ResolveSymbol(elf, relocation);
+                // An extern (__ksym, __kconfig) is in no section of the object.
+                if (symbol.SectionIndex == 0 && externs is not null && externs.TryGet(symbol.Name, out var found))
+                {
+                    PatchExtern(programName, insns, index, relocation.Type, symbol.Name, found, mapFds);
+                    continue;
+                }
 
-            var target = ResolveSection(elf, program.Name, symbol);
+                var target = ResolveSection(elf, programName, symbol);
 
-            switch (relocation.Type)
-            {
-                // The address of a function, for a helper that calls it back.
-                case BpfRelocationType.Bpf64_64 when target.Name == ".text":
-                    PatchFunctionAddress(elf, program.Name, insns, index, symbol, target, pending, appended, segments);
-                    break;
+                switch (relocation.Type)
+                {
+                    // The address of a function, for a helper that calls it back.
+                    case BpfRelocationType.Bpf64_64 when target.Name == ".text":
+                        PatchFunctionAddress(elf, programName, insns, index, symbol, target, pending, appended, segments);
+                        break;
 
-                case BpfRelocationType.Bpf64_64:
-                    PatchLdImm64(program.Name, insns, index, symbol, target, mapFds, arena);
-                    break;
+                    case BpfRelocationType.Bpf64_64:
+                        PatchLdImm64(programName, insns, index, symbol, target, mapFds, arena, notCreated);
+                        if (GlobalDataSections.Classify(target.Name) == GlobalDataKind.ReadOnly)
+                            loads.Add((index, target));
+                        break;
 
-                case BpfRelocationType.Bpf64_32:
-                    PatchCall(elf, program.Name, insns, index, symbol, target, pending, appended, segments);
-                    break;
+                    case BpfRelocationType.Bpf64_32:
+                        PatchCall(elf, programName, insns, index, symbol, target, pending, appended, segments);
+                        break;
 
-                default:
-                    throw new NotSupportedException(
-                        $"Program '{program.Name}': relocation type {relocation.Type} " +
-                        $"against '{symbol.Name}' is not supported.");
+                    default:
+                        throw new NotSupportedException(
+                            $"Program '{programName}': relocation type {relocation.Type} " +
+                            $"against '{symbol.Name}' is not supported.");
+                }
             }
         }
 
-        return new LinkedProgram(program.Name, section.Name, progType, insns.ToArray(), segments);
+        Relocate();
+
+        // As libbpf: only a program that calls through a register can call what its data points to. It gets every static function the sections it
+        // loads from point to (callx cannot call a global one), and what those load from is looked at too: the list grows as it is walked.
+        var pointers = new Dictionary<int, IReadOnlyList<(int Offset, long TextInsn)>>();
+        if (insns.Any(i => i.OpCode == Asm.CallXOpCode))
+        {
+            for (var next = 0; next < loads.Count; next++)
+            {
+                var data = loads[next].Section;
+                if (pointers.ContainsKey(data.Index))
+                    continue;
+                var found = pointers[data.Index] = PointersIn(elf, data);
+                foreach (var (_, textInsn) in found)
+                {
+                    var (text, function) = FunctionAt(elf, programName, textInsn);
+                    if (function.Binding != ElfSymbolBinding.Local)
+                        continue;
+                    Append(elf, programName, insns, text, textInsn, pending, appended, segments);
+                    Relocate();
+                }
+            }
+        }
+
+        var functionPointers = new List<FunctionPointers>();
+        foreach (var group in loads.GroupBy(l => l.Section.Index))
+        {
+            if (!pointers.TryGetValue(group.Key, out var found) || found.Count == 0)
+                continue;
+            var values = found.Select(p => (
+                p.Offset,
+                Value: appended.TryGetValue(FunctionAt(elf, programName, p.TextInsn).Function.Index, out var at) ? (ulong)at * 8 : 0UL)).ToList();
+            functionPointers.Add(new FunctionPointers(group.First().Section.Name, group.Select(l => l.Insn).ToList(), values));
+        }
+
+        return new LinkedProgram(program.Name, section.Name, progType, insns.ToArray(), segments) { FunctionPointers = functionPointers };
+    }
+
+    /// <summary>
+    /// The pointers to functions in a read-only section: its <c>R_BPF_64_ABS64</c> relocations against a function of <c>.text</c>, aligned as the
+    /// kernel looks for them, with the function's instruction. Other pointers in data are not relocated, by libbpf either.
+    /// </summary>
+    private static List<(int Offset, long TextInsn)> PointersIn(IElfObject elf, IElfSection data)
+    {
+        var pointers = new List<(int, long)>();
+        foreach (var relocation in data.Relocations)
+        {
+            if (relocation.Type != BpfRelocationType.Bpf64_Abs64)
+                continue;
+            var symbol = ResolveSymbol(elf, relocation);
+            // A static function is named by the section's symbol, a global or weak one by its own.
+            var subprogram = symbol.SectionIndex < elf.Sections.Count && elf.Sections[symbol.SectionIndex].Name == ".text" &&
+                (symbol.Binding == ElfSymbolBinding.Local ? symbol.Type == ElfSymbolType.Section : symbol.Type == ElfSymbolType.Func);
+            if (!subprogram || relocation.Offset % 8 != 0 || data.Data.Length < 8 || relocation.Offset > (ulong)data.Data.Length - 8)
+                continue;
+
+            var addend = BinaryPrimitives.ReadUInt64LittleEndian(data.Data.AsSpan((int)relocation.Offset));
+            var text = unchecked(symbol.Value + addend);
+            if (text % 8 == 0)
+                pointers.Add(((int)relocation.Offset, (long)(text / 8)));
+        }
+
+        return pointers;
+    }
+
+    /// <summary>The function of <c>.text</c> that begins at instruction <paramref name="textInsn"/>.</summary>
+    private static (IElfSection Text, ElfSymbol Function) FunctionAt(IElfObject elf, string programName, long textInsn)
+    {
+        if (elf.FindSection(".text") is { } text)
+        {
+            var function = FindFunction(elf, programName, text, textInsn);
+            if (function.Value == (ulong)textInsn * 8)
+                return (text, function);
+        }
+
+        throw new InvalidDataException(
+            $"Program '{programName}': a pointer in the object's data is to .text instruction {textInsn}, where no function begins.");
     }
 
     /// <summary>A call of a kfunc, or an ld_imm64 of a kernel function, variable, symbol or configuration value.</summary>
@@ -191,11 +292,15 @@ internal static class BpfLinker
     /// <summary>The helper number a call of a missing weak kfunc is given: none has it, so the verifier refuses it only if it can be reached.</summary>
     private const int MissingKfunc = 0x0bad2310;
 
+    /// <summary>The helper number both slots of an ld_imm64 of global data that was not made are given (libbpf's POISON_LDIMM64_MAP_BASE): none has
+    /// it, so the verifier refuses the program only if it can reach it.</summary>
+    internal const int NotCreatedMapLoad = 2001000000;
+
     /// <summary>Map and global-data references: a two-slot ld_imm64 whose imm gets
     /// the map fd — and, for data, whose high slot gets the offset into the value.</summary>
     private static void PatchLdImm64(
         string programName, List<BpfInsn> insns, int index, in ElfSymbol symbol,
-        IElfSection target, IReadOnlyDictionary<string, int> mapFds, ArenaPlace? arena)
+        IElfSection target, IReadOnlyDictionary<string, int> mapFds, ArenaPlace? arena, IReadOnlySet<string>? notCreated)
     {
         if (index + 1 >= insns.Count || insns[index].OpCode != Asm.LdImm64OpCode)
             throw new InvalidDataException(
@@ -214,6 +319,12 @@ internal static class BpfLinker
 
         if (GlobalDataSections.Classify(target.Name) is not null)
         {
+            if (notCreated?.Contains(target.Name) == true)
+            {
+                insns[index] = insns[index + 1] = Asm.CallHelper(NotCreatedMapLoad);
+                return;
+            }
+
             if (!mapFds.TryGetValue(target.Name, out int sectionFd))
                 throw new InvalidDataException(
                     $"Program '{programName}' references '{symbol.Name}' in '{target.Name}', " +

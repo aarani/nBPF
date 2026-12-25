@@ -263,6 +263,10 @@ internal static unsafe partial class BpfSyscall
                                         logBytes: 16 * 1024 * 1024, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
             if (result < 0 && log.Length > 0)
             {
+                // What the loader poisoned for global data this kernel cannot hold, and an instruction it does not know, are feature gaps too.
+                if (KernelFeatureCatalog.MissingInstruction(log) is { } gap)
+                    throw new BpfFeatureUnsupportedException(gap.Feature, gap.Since, -result) { VerifierLog = log };
+
                 // A helper this kernel lacks (or doesn't offer this program type) is a
                 // feature gap, not a program bug: say which, and since when.
                 if (KernelFeatureCatalog.RejectedHelper(log) is { } helper &&

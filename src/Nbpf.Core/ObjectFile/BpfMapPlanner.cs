@@ -71,7 +71,7 @@ internal static class BpfMapPlanner
             var datasec = btf?.Find(section.Name, BtfKind.Datasec);
             CheckGlobals(section, datasec as IBtfDatasec);
             // A global-data map has no key type; its one value is the whole section, which the DATASEC describes.
-            specs.Add(GlobalDataMap(section, kind == GlobalDataKind.ReadOnly) with { BtfValueTypeId = (uint)(datasec?.Id ?? 0) });
+            specs.Add(GlobalDataMap(section, kind) with { BtfValueTypeId = (uint)(datasec?.Id ?? 0) });
         }
 
         if (elf.FindSection(ArenaSection) is { Size: > 0 } arena)
@@ -203,20 +203,21 @@ internal static class BpfMapPlanner
         };
     }
 
-    private static BpfMapSpec GlobalDataMap(IElfSection section, bool isRodata)
+    private static BpfMapSpec GlobalDataMap(IElfSection section, GlobalDataKind kind)
     {
         // .bss is SHT_NOBITS — no bytes in the file, and none needed: the kernel
         // zero-initializes array map values.
         byte[]? initial = section.Type == ElfSectionType.NoBits ? null : section.Data;
+        var readOnly = kind == GlobalDataKind.ReadOnly;
 
         return new BpfMapSpec(
             section.Name,
-            BpfMapType.Array,
+            kind == GlobalDataKind.PerCpu ? BpfMapType.PerCpuArray : BpfMapType.Array,
             KeySize: 4,
             ValueSize: (uint)section.Size,
             MaxEntries: 1,
-            isRodata ? BpfMapCreateFlags.RdonlyProg : BpfMapCreateFlags.None,
+            readOnly ? BpfMapCreateFlags.RdonlyProg : BpfMapCreateFlags.None,
             initial,
-            Freeze: isRodata);
+            Freeze: readOnly);
     }
 }

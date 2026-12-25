@@ -296,6 +296,17 @@ as constants and prunes dead branches. **This is the mechanism behind
 `probe.Config.MinUid = 1000`** — it is not a runtime lookup, it is a compile-time
 constant from the verifier's point of view.
 
+`.percpu` and `.percpu.*` sections become a single-entry `BPF_MAP_TYPE_PERCPU_ARRAY` that starts with the section's
+bytes on every CPU (libbpf 1.8, Linux 7.3). On a kernel without it the map is not made, and a load from it is poisoned
+in both slots, so that only a program that can reach one is refused.
+
+**Relocations in data.** As libbpf 1.8, the only ones applied are pointers to functions in read-only data
+(`R_BPF_64_ABS64` against a function of `.text`): a program that calls through a register (`callx`, Linux 7.4) gets the
+static functions its data points to, and a frozen copy of the section holding their places in that program (0 for a
+global function it does not otherwise call). Every other pointer in data is left as the compiler wrote it, by libbpf
+too: an offset, not an address. One difference is deliberate: pointers in `__arena` variables (`.addr_space.1`) are
+refused, where libbpf 1.8 loads the object and leaves them 0.
+
 **3. Subprograms.** `BPF_PSEUDO_CALL` requires appending each referenced subprogram to
 the calling program's instruction stream and rewriting relative offsets. Static
 linking, essentially. A call between static functions of one section has no relocation,

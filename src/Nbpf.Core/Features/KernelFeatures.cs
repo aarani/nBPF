@@ -28,6 +28,20 @@ public sealed class KernelFeatures : IKernelFeatures
 
     private KernelFeatures() { }
 
+    private readonly Lazy<bool> _perCpuData = new(ProbePerCpuData, LazyThreadSafetyMode.PublicationOnly);
+
+    public bool HasPerCpuData => _perCpuData.Value;
+
+    /// <summary>libbpf's probe: a load that reads through a pointer into a per-CPU array's value, which only a kernel with per-CPU data takes.</summary>
+    private static bool ProbePerCpuData()
+    {
+        RequireLinux();
+        using var map = BpfSyscall.CreateMap(BpfMapType.PerCpuArray, keySize: 4, valueSize: 8, maxEntries: 1, flags: 0, name: null);
+        var (load, high) = Asm.LoadMapFd(Reg.R1, map.Fd);
+        BpfInsn[] insns = [load.WithSrcImm(Asm.PseudoMapValue, map.Fd), high, Asm.LoadDword(Reg.R0, Reg.R1, 0), Asm.Exit()];
+        return Succeeded(BpfSyscall.TryLoadProgram(BpfProgType.SocketFilter, insns, "GPL", name: null, out _, withLog: false), "probing per-CPU global data");
+    }
+
     public bool HasBtfFeature(BpfBtfFeature feature) => _btf.GetOrAdd(feature, ProbeBtfFeature);
 
     private static bool ProbeBtfFeature(BpfBtfFeature feature)
