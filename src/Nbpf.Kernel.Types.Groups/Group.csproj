@@ -7,6 +7,7 @@
     <BaseIntermediateOutputPath>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', 'artifacts', 'obj', 'groups', '$(Group)'))</BaseIntermediateOutputPath>
   </PropertyGroup>
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <Import Project="../PinnedCompiler.props" />
   <!--
     One package of the generated kernel types: the accessors of the kernel's structures in a group (Net, Fs, Mm, ...), named for what is in it.
     The same project builds every group: Group=Name sets the group and the assembly's name (Nbpf.Kernel.Types.Name). Which structure is in which
