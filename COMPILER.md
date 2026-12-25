@@ -370,7 +370,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end. **Done on 5.15, 6.8 and 6.18**. See "What M11 settled" |
 | **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error. **Done on 5.15, 6.8 and 6.18**. See "What M12 settled" |
 | **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI) | `dotnet build` produces a loadable object; unchanged builds skip work. **Done**; the verify step runs on 6.8 and 6.18, and the build tests are not in the 5.15 job. See "What M13 settled" |
-| **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure. ☑ golden outputs ☑ fuzzing ☐ selftest shapes ☐ negative review. See "What M14 settled" |
+| **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure. ☑ golden outputs ☑ fuzzing ☑ selftest shapes ☐ negative review. See "What M14 settled" |
 
 M0 to M6 is the first usable slice. Pause and review the plan at M6: by then
 the real shape of the verifier problems is known.
@@ -1223,6 +1223,22 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   runs are frames of 4 KiB, since the 512-byte limit is checked elsewhere and is not what this is about. CI runs a fixed range of seeds; a failure prints
   the seed, the IR and the instructions, and `NBPF_FUZZ_SEEDS=<seed or first-last>` replays or widens the run. Pointers in registers are aligned to 8 in
   the generated programs; the misaligned case is [#194](https://github.com/aarani/nBPF/issues/194).
+- **Selftest shapes.** `tests/Nbpf.Compiler.Fixtures/Selftests` rewrites programs of the kernel's `tools/testing/selftests/bpf/progs` (GPL-2.0, as this
+  repository) at one tag, v6.12, a kernel of the matrix; each class names the file and program it follows. **The rule for choosing:** a program is taken
+  for a shape the verifier has to prove about what the compiler emits, and one C# can say. A part the compiler refuses by design is left out, and the
+  fixture says so: a variable offset into a map value, a loop that ends on data (`loop2.c`, `loop5.c`), a loop whose walk is over the compiler's estimate
+  of the verifier's budget (`loop1.c` runs to 250, not 300). `KernelSelftestTests` loads them, so every kernel of the matrix from 5.15 verifies them, and
+  runs those it can with `BPF_PROG_TEST_RUN` or by attaching.
+
+  | Shape | Selftest | Fixture |
+  |---|---|---|
+  | bounded loops | `loop1.c`, `loop4.c` | `SelftestLoop1`, `SelftestLoop4` |
+  | packet access after bounds checks, subprogram calls, stack depth across them | `test_pkt_access.c` | `SelftestPktAccess` |
+  | map value bounds (helper writes into parts of a value) | `test_get_stack_rawtp.c` | `SelftestGetStack` |
+  | stack spills and fills | `verifier_spill_fill.c` | `SelftestSpillFill` |
+  | ring buffer reserve, submit and discard | `test_ringbuf.c` | `SelftestRingbuf` |
+  | socket lookup and release (reference tracking) | `test_sk_lookup_kern.c` | `SelftestSkLookup` |
+  | tail calls, and tail calls in a subprogram | `tailcall3.c`, `tailcall_bpf2bpf2.c` | `SelftestTailCall3`, `SelftestTailCallInSubprogram` |
 
 ## 8. Design rules to hold throughout
 
@@ -1431,7 +1447,7 @@ helpers that need a GPL license are not checked at compile time.
 **Kernel types and docs.** Not generated: floats, arrays of arrays, bit-fields of enum type, zero-length arrays, named members of an unnamed struct type. The pinned BTF is x86_64's, so arm64-only fields
 are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). The generated helper, map and program type docs link to docs.ebpf.io, and `eng/check-doc-links.sh` (the weekly `doc-links.yml` workflow) checks that the pages exist.
 
-**Quality and infrastructure.** Of M14 (hardening), not done: the review of the negative suite and kernel-selftest programs as shape tests. Interop beyond the first programs (the libbpf features listed under Interop in §14, and the older kernels of the matrix). M13's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
+**Quality and infrastructure.** Of M14 (hardening), not done: the review of the negative suite. Interop beyond the first programs (the libbpf features listed under Interop in §14, and the older kernels of the matrix). M13's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
 untested. M12's advice covers ten kinds of refusal, and the verifier's line is not always where the mistake is. The weekly workflow that refreshes the pinned kernel BTF and the helper tables is not built.
 
 **Host side.** Typed, generated access to maps and programs from host code has a first slice, the skeleton generator (`Nbpf.SourceGen`: programs, maps and integer globals; STATUS.md says what it covers). The rest of the design-time surface (DESIGN.md §6.2 to §6.4) is not built.
