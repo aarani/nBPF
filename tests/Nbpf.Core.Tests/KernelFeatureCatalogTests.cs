@@ -26,6 +26,16 @@ public class KernelFeatureCatalogTests
     }
 
     [Fact]
+    public void Every_attach_feature_has_a_name_and_a_release()
+    {
+        foreach (var feature in Enum.GetValues<BpfAttachFeature>())
+        {
+            var missing = KernelFeatureCatalog.Unsupported(feature, errno: 22);
+            Assert.False(string.IsNullOrEmpty(missing.Feature), $"{feature}");
+            Assert.True(Version.TryParse(missing.MinimumKernel, out _), $"{feature}: {missing.MinimumKernel}");
+        }
+    }
+    [Fact]
     public void Known_features_carry_their_release()
     {
         var e = KernelFeatureCatalog.Unsupported(BpfMapType.RingBuf, errno: 22);

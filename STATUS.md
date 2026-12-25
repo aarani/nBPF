@@ -57,7 +57,7 @@ src/Nbpf.Core/        Core library: syscalls, program/map wrappers, ring buffer
   ObjectFile/            .bpf.o loader: map planning, relocations, BpfObject
   Features/              Kernel feature probes and the fallbacks built on them
   Pinning/               Pins on bpffs: BpfFs, pinned maps, programs and links
-  Introspection/         What the kernel holds: its programs, maps, BTF and links, listed and opened by id
+  Introspection/         What the kernel holds: its programs, maps, BTF and links, listed and opened by id, and what is attached where
   PerfEvents/            Tracepoint, kprobe and uprobe attachments, one at a time or many at once
   Usdt/                  USDT probes: their notes, argument descriptions and attachments
   Network/               Attaching to sockets, sockmaps, network namespaces, routes, netfilter hooks and lirc devices
@@ -767,7 +767,9 @@ Pinning to bpffs ([DESIGN.md §9](DESIGN.md#9-deployment-and-privileges)): maps,
 programs and links can be pinned and opened again, by this process or another.
 Without a pin, `BpfProgram.List()`, `BpfObjectMap.List()`, `BpfLink.List()` and
 `BpfBtfInfo.List()` say what the kernel holds, and `OpenById` opens one
-(CAP_SYS_ADMIN; [DESIGN.md §4.6](DESIGN.md#46-attachment)).
+(CAP_SYS_ADMIN; [DESIGN.md §4.6](DESIGN.md#46-attachment)). `InterfaceAttachments.Query`
+says what is attached to a network interface, and `BpfQuery` what is attached to a
+cgroup, network namespace, sockmap or lirc device (CAP_NET_ADMIN).
 
 - **The file system** is usually mounted at `/sys/fs/bpf` (`BpfFs.DefaultPath`);
   where it isn't, `mount -t bpf bpf /sys/fs/bpf` mounts it. Pinning to or opening

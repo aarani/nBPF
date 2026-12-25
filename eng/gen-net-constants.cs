@@ -30,7 +30,7 @@ if (tag is null)
     return Fail("no bpf.h in artifacts/kernel-uapi: run eng/fetch-uapi.sh");
 
 var headers = new Dictionary<string, List<(string Name, ulong Value)>>();
-foreach (var header in new[] { "bpf", "netfilter", "lwtunnel", "seg6_local", "rtnetlink", "netlink", "socket" })
+foreach (var header in new[] { "bpf", "netfilter", "lwtunnel", "seg6_local", "rtnetlink", "netlink", "socket", "pkt_cls", "pkt_sched", "if_link" })
 {
     var path = Path.Combine(uapi, $"{header}-{tag}.h");
     if (!File.Exists(path))
@@ -55,6 +55,13 @@ var groups = new (string Header, string Prefix, string Type)[]
     ("socket", "SO_", "int"),
     ("socket", "SOL_", "int"),
     ("bpf", "BPF_F_NETFILTER_", "uint"),
+    ("bpf", "BPF_F_QUERY_", "uint"),
+    ("rtnetlink", "TCA_(KIND|OPTIONS|CHAIN)$", "ushort"),
+    ("pkt_cls", "TCA_BPF_", "ushort"),
+    ("pkt_sched", "TC_H_", "uint"),
+    ("if_link", "IFLA_(IFNAME|LINK|LINK_NETNSID|LINKINFO|INFO_KIND|INFO_DATA|XDP|NETKIT_PRIMARY)$", "ushort"),
+    ("if_link", "IFLA_XDP_", "ushort"),
+    ("if_link", "XDP_ATTACHED_", "byte"),
 };
 
 var text = new StringBuilder();

@@ -216,10 +216,9 @@ public sealed class CgroupAttachment : BpfAttachment
                 }
 
                 int errno = -result;
-                if (errno == EINVAL && mechanism == CgroupAttachMechanism.Link)
-                    throw new BpfFeatureUnsupportedException(
-                        "cgroup bpf_link (BPF_LINK_CREATE on a cgroup)", "5.7", errno);
-                if (errno != EINVAL)
+                if (errno == EINVAL && mechanism == CgroupAttachMechanism.Link && !KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.BpfLink))
+                    throw KernelFeatureCatalog.Unsupported(BpfAttachFeature.BpfLink, errno);
+                if (errno != EINVAL || mechanism == CgroupAttachMechanism.Link)
                     throw AttachError("BPF_LINK_CREATE", errno, target, cgroupPath);
                 // 5.4–5.6: no cgroup links (BPF_LINK_CREATE itself is 5.7). Fall back.
             }

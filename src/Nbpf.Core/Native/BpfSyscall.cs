@@ -300,7 +300,7 @@ internal static unsafe partial class BpfSyscall
         if (errno == EINVAL && CgroupAttachment.MissingHook(type, expectedAttachType, errno) is { } missingHook)
             throw missingHook;
         if (errno == EINVAL && (progFlags & KernelFeatures.XdpHasFragsFlag) != 0 && !KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.XdpFrags))
-            throw new BpfFeatureUnsupportedException("XDP programs that take packets in several buffers (xdp.frags)", "5.18", errno);
+            throw KernelFeatureCatalog.Unsupported(BpfAttachFeature.XdpFrags, errno);
         throw TranslateError(errno, $"BPF_PROG_LOAD ({type})");
     }
 

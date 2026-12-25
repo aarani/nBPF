@@ -83,6 +83,25 @@ internal static partial class KernelFeatureCatalog
         [BpfProgType.Syscall] = ("BPF_PROG_TYPE_SYSCALL", "5.14"),
     };
 
+    private static readonly Dictionary<BpfAttachFeature, (string Name, string Since)> AttachFeatures = new()
+    {
+        [BpfAttachFeature.BpfLink] = ("bpf_link (BPF_LINK_CREATE)", "5.7"),
+        [BpfAttachFeature.PerfLinkCookie] = ("a cookie on a perf-event bpf_link (bpf_get_attach_cookie)", "5.15"),
+        [BpfAttachFeature.KprobeMulti] = ("kprobe_multi links (CONFIG_FPROBE)", "5.18"),
+        [BpfAttachFeature.XdpFrags] = ("XDP programs that take packets in several buffers (xdp.frags)", "5.18"),
+        [BpfAttachFeature.UprobeMulti] = ("uprobe_multi links", "6.6"),
+        [BpfAttachFeature.Tcx] = ("TCX (BPF_LINK_CREATE with BPF_TCX_INGRESS/EGRESS)", "6.6"),
+        [BpfAttachFeature.KprobeSession] = ("kprobe.session programs", "6.12"),
+        [BpfAttachFeature.UprobeSession] = ("uprobe.session programs", "6.13"),
+    };
+
+    internal static string Describe(BpfAttachFeature feature) => AttachFeatures[feature].Name;
+
+    internal static string Since(BpfAttachFeature feature) => AttachFeatures[feature].Since;
+
+    internal static BpfFeatureUnsupportedException Unsupported(BpfAttachFeature feature, int errno) =>
+        new(Describe(feature), Since(feature), errno);
+
     // Helper ids from the kernel's uapi helper list (include/uapi/linux/bpf.h).
     internal const int ProbeRead = 4, ProbeReadStr = 45,
                        ProbeReadUser = 112, ProbeReadKernel = 113,
