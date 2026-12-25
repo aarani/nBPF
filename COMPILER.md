@@ -792,7 +792,11 @@ gives each type its kernel number and its BTF definition, and the object model, 
 - **What the compiler refuses and what the kernel does.** A declaration that every kernel would refuse is a compile error where the compiler checks it: a size of
   no entries, an array or per-CPU array whose key is not 4 bytes, a ring buffer (either way round) whose size is not a power of two of at least 4096 bytes, `[StackDepth]` outside 1 to 655360, more than 15
   `[BloomHashes]`, an arena over 4 GB, an `[ArenaAddress]` that is not 4096-byte aligned or puts the arena across a 4 GB boundary, and the value and inner map
-  types a map cannot have. A limit of the machine the object is loaded on is not guessed at, and the kernel refuses the map as the object loads: where pages are
+  types a map cannot have. So are keys and values larger than the kernel creates the map with (`Analysis/MapLimits`, from each type's `map_alloc_check`): a hash
+  map's key and value of 4 MiB less 48 bytes together, a per-CPU value over 32768 bytes, a queue's, stack's or bloom filter's value over 4 MiB (and an array's
+  on a target before 6.0), a trie's key over 260 bytes or a value within 280 bytes of 4 MiB (264 from 6.13), a sockhash key over 512 bytes and a storage map's
+  value over 65407 bytes. Where such a limit follows the page size it is x86_64's, the architecture the kernels are tested on. A limit of the machine the object
+  is loaded on is not guessed at, and the kernel refuses the map as the object loads: where pages are
   larger than 4096 bytes (some arm64 and others), a ring's size and an arena's address are multiples of that page and an arena's `max_entries` counts it; and
   `[StackDepth]` is at most `kernel.perf_event_max_stack`, 127 unless it was raised.
 - **Maps of maps.** The definition has a `values` member that points at the inner map's definition, as libbpf's idiom does. `Lookup` gives an `InnerMap<TMap>`,

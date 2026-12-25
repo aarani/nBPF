@@ -33,6 +33,9 @@ public sealed class IlToIr
     {
         var module = new IrModule(_object ?? throw new InvalidOperationException("BuildModule needs an object model.")) { TargetKernel = Options.TargetKernel };
 
+        if (Options.CheckMapSizes)
+            MapLimits.Check(_object, Options.TargetKernel, Diagnostics);
+
         // Every restriction is reported first, for every program, so a program with three problems
         // gets three diagnostics. A program with any is not compiled further.
         var failed = RestrictionChecker.Check(_object.Programs.Select(p => (p.Method, (ProgramInfo?)p)), _object, Diagnostics);

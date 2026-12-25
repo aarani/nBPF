@@ -219,6 +219,28 @@ public static partial class LoopBounds
     }
 
     [Xdp]
+    public static XdpAction ShiftedBoundThatWraps(XdpContext ctx)
+    {
+        // n is at most 0x4000000000000001, which shifted by two wraps to 4. A smaller n shifts to any multiple of four, so the loop has no bound.
+        ulong n = Bpf.KtimeGetNs() & 0x7FFFFFFFFFFFFFFF;
+        if (n > 0x4000000000000001) return XdpAction.Pass;
+        ulong sum = 0;
+        for (ulong i = 0; i < n << 2; i++) sum += i; // error NBPF6001
+        sink = sum;
+        return XdpAction.Pass;
+    }
+
+    [Xdp]
+    public static XdpAction ShiftedBoundThatFits(XdpContext ctx)
+    {
+        ulong n = Bpf.KtimeGetNs() & 15;
+        ulong sum = 0;
+        for (ulong i = 0; i < n << 2; i++) sum += i;
+        sink = sum;
+        return XdpAction.Pass;
+    }
+
+    [Xdp]
     public static XdpAction Doubling(XdpContext ctx)
     {
         ulong sum = 0;

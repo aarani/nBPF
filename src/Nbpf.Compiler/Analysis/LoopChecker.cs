@@ -639,7 +639,8 @@ internal sealed class FunctionLoops
                         case BinOp.Mul: return checked(a.Hi * b.Hi) <= max ? (a.Lo * b.Lo, a.Hi * b.Hi) : full;
                         case BinOp.Sub: return a.Lo >= b.Hi ? (a.Lo - b.Hi, a.Hi - b.Lo) : full;
                         case BinOp.UShr when b.Lo == b.Hi && b.Lo is >= 0 and < 63: return (a.Lo >> (int)b.Lo, a.Hi >> (int)b.Lo);
-                        case BinOp.Shl when b.Lo == b.Hi && b.Lo is >= 0 and < 31 && checked(a.Hi << (int)b.Lo) <= max: return (a.Lo << (int)b.Lo, a.Hi << (int)b.Lo);
+                        // A shift never throws, checked or not: the bound is compared before shifting, so that what would wrap is no bound.
+                        case BinOp.Shl when b.Lo == b.Hi && b.Lo is >= 0 and < 31 && a.Hi <= max >> (int)b.Lo: return (a.Lo << (int)b.Lo, a.Hi << (int)b.Lo);
                         case BinOp.URem when b.Lo == b.Hi && b.Lo > 0: return (0, Math.Min(a.Hi, b.Lo - 1));
                         case BinOp.UDiv when b.Lo == b.Hi && b.Lo > 0: return (a.Lo / b.Lo, a.Hi / b.Lo);
                         case BinOp.Or or BinOp.Xor:
