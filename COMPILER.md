@@ -9,7 +9,7 @@ objects on 6.8 and 5.15) are done; M7 (the helper table) is mostly done: a progr
 not (kfuncs are done); M8 (subprograms and tail calls), M9 (bounded loops), M11 (events and host-set constants) and M12 (verifier refusals
 at the C# line) are done on 5.15, 6.8 and 6.18 (the first 5.15 run found three differences, see "What the 5.15 run settled"); M10
 (CO-RE and the generated kernel types) is done; M13 (MSBuild integration) is done on the host and on 6.8 and 6.18, its verify step not yet
-run on 5.15; M14 (hardening) is not started. Programs can be written for XDP, TC, tracepoints, kprobes, fentry and fexit, with typed maps, flags, generated kernel types,
+run on 5.15; M14 (hardening) is under way (see "What M14 settled"). Programs can be written for XDP, TC, tracepoints, kprobes, fentry and fexit, with typed maps, flags, generated kernel types,
 parameters typed from the kernel function's prototype and a context type for each tracepoint; packet
 headers generated for every structure, raw packet pointers and a packet bounds analysis came after M13 ("Packet headers, raw pointers and packet bounds"); [Everything that remains](#everything-that-remains) at the end of §14 lists what is not done. Written after phase 3 of the
 nBPF runtime loader was completed. [DESIGN.md §11.1](DESIGN.md#111-parallel-track-compiling-c-to-bpf)
@@ -370,7 +370,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end. **Done on 5.15, 6.8 and 6.18**. See "What M11 settled" |
 | **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error. **Done on 5.15, 6.8 and 6.18**. See "What M12 settled" |
 | **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI) | `dotnet build` produces a loadable object; unchanged builds skip work. **Done**; the verify step runs on 6.8 and 6.18, and the build tests are not in the 5.15 job. See "What M13 settled" |
-| **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure |
+| **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure. ☑ golden outputs ☐ fuzzing ☐ selftest shapes ☐ negative review. See "What M14 settled" |
 
 M0 to M6 is the first usable slice. Pause and review the plan at M6: by then
 the real shape of the verifier problems is known.
@@ -1204,6 +1204,14 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   program can implement are the `list` links of `tcp_congestion_ops` and `hid_bpf_ops`, which are the kernel's own. A class, not an interface implementation: a structure's members are all optional, and there are
   hundreds of structures to stay generic over.
 
+### What M14 settled
+
+- **Golden outputs.** `tests/Nbpf.Compiler.Tests/Goldens` holds what the `asm` command prints for the fixtures, one file per `[BpfObject]` class, and
+  `GoldenTests` compares the compiler's output with it and prints a unified diff. A change that alters the instructions on purpose is recorded with
+  `NBPF_UPDATE_GOLDENS=1 dotnet test tests/Nbpf.Compiler.Tests --filter FullyQualifiedName~GoldenTests`, and the diff of the goldens is reviewed with the
+  change. The listing is the same on every machine: it has no paths or C# line numbers, offsets come from the pinned BTF, and it is the same from a Debug
+  and a Release build of the compiler. Its input is the IL Roslyn writes, so an SDK whose compiler emits other IL changes it too.
+
 ## 8. Design rules to hold throughout
 
 1. **Verifier-friendly by construction.** Null check immediately after a
@@ -1411,7 +1419,7 @@ helpers that need a GPL license are not checked at compile time.
 **Kernel types and docs.** Not generated: floats, arrays of arrays, bit-fields of enum type, zero-length arrays, named members of an unnamed struct type. The pinned BTF is x86_64's, so arm64-only fields
 are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). The generated helper, map and program type docs link to docs.ebpf.io, and `eng/check-doc-links.sh` (the weekly `doc-links.yml` workflow) checks that the pages exist.
 
-**Quality and infrastructure.** M14 (hardening: a negative suite, golden outputs, an IR interpreter to fuzz the allocator and encoder, kernel-selftest programs as shape tests) is not started. Interop beyond the first programs (the libbpf features listed under Interop in §14, and the older kernels of the matrix). M13's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
+**Quality and infrastructure.** Of M14 (hardening), not done: the review of the negative suite, the IR interpreter fuzzing the allocator and encoder, and kernel-selftest programs as shape tests. Interop beyond the first programs (the libbpf features listed under Interop in §14, and the older kernels of the matrix). M13's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
 untested. M12's advice covers ten kinds of refusal, and the verifier's line is not always where the mistake is. The weekly workflow that refreshes the pinned kernel BTF and the helper tables is not built.
 
 **Host side.** Typed, generated access to maps and programs from host code has a first slice, the skeleton generator (`Nbpf.SourceGen`: programs, maps and integer globals; STATUS.md says what it covers). The rest of the design-time surface (DESIGN.md §6.2 to §6.4) is not built.
