@@ -127,7 +127,10 @@ public sealed class FlowDissectorRunResult : ProgramRunResult
     internal FlowDissectorRunResult(uint returnValue, uint duration, BpfFlowKeysLayout keys)
         : base(returnValue, duration) => Keys = keys;
 
-    /// <summary><c>BPF_OK</c>, <c>BPF_DROP</c>, or <c>BPF_FLOW_DISSECTOR_CONTINUE</c> (leave it to the kernel).</summary>
+    /// <summary>
+    /// <c>BPF_OK</c>, <c>BPF_DROP</c>, or <c>BPF_FLOW_DISSECTOR_CONTINUE</c> (leave it to the kernel). Before Linux 6.1 the kernel says only whether the program
+    /// returned <c>BPF_OK</c>, and anything else is <c>BPF_DROP</c> here.
+    /// </summary>
     public BpfRetCode Verdict => (BpfRetCode)ReturnValue;
 
     /// <summary>The keys, ports and addresses as <c>struct bpf_flow_keys</c> holds them.</summary>
