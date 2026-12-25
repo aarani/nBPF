@@ -1,5 +1,6 @@
 using Nbpf.Compiler.Backend;
 using Nbpf.Compiler.Frontend;
+using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Object;
 using Nbpf.Core;
@@ -15,20 +16,23 @@ public class KernelRecordReferenceTests
     /// <summary>Compiles one program of the negative fixture <c>RingBufferMisuse</c>, whatever the analysis says of it.</summary>
     private static byte[] Compile(string program, out DiagnosticBag diagnostics)
     {
+        // For the running kernel, whose verifier is the one asked.
+        var running = Environment.OSVersion.Version;
+        var options = new CompilerOptions { TargetKernel = new KernelVersion(running.Major, running.Minor) };
         using var set = new AssemblySet();
         var assembly = set.Open(typeof(Nbpf.Compiler.NegativeFixtures.NullChecks).Assembly.Location);
         diagnostics = new DiagnosticBag();
         var model = Assert.Single(ObjectModelReader.Read(assembly, diagnostics, t => t.FullName.EndsWith(".RingBufferMisuse", StringComparison.Ordinal)));
         model.Programs.RemoveAll(p => p.Method.Name != program);
         Assert.Single(model.Programs);
-        var module = new IlToIr(model, diagnostics).BuildModule();
+        var module = new IlToIr(model, diagnostics, options).BuildModule();
         return ObjectWriter.Write(BackendCompiler.Compile(module, diagnostics), model, diagnostics)!;
     }
 
     [KernelTheory]
     [InlineData("SubmitsOnEveryPath")]
     [InlineData("DiscardsWhereItIsNotNull")]
-    [InlineData("ReservesAgainWhenFull")]
+
     [InlineData("KeepsTheNewestRecord")]
     [InlineData("OneRecordPerIteration")]
     public void The_verifier_accepts_what_the_analysis_accepts(string program)
@@ -38,6 +42,27 @@ public class KernelRecordReferenceTests
 
         using var obj = BpfObject.Load(bytes);
         obj.Programs[program].TestRun(new byte[64]);
+    }
+
+    /// <summary>A second test of a record: from 6.4 the verifier knows which way it goes, and before that it walks both.</summary>
+    [KernelTheory]
+    [InlineData("ReservesAgainWhenFull")]
+    [InlineData("TestsTwice")]
+    public void A_record_tested_twice_is_accepted_from_6_4_and_refused_before(string program)
+    {
+        var bytes = Compile(program, out var diagnostics);
+
+        if (Environment.OSVersion.Version >= new Version(6, 4))
+        {
+            Assert.Empty(diagnostics);
+            using var obj = BpfObject.Load(bytes);
+            obj.Programs[program].TestRun(new byte[64]);
+        }
+        else
+        {
+            Assert.Equal(DiagnosticCodes.UnreleasedRecord, Assert.Single(diagnostics).Code);
+            Assert.Throws<BpfVerifierException>(() => BpfObject.Load(bytes).Dispose());
+        }
     }
 
     [KernelTheory]

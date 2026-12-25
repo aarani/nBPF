@@ -110,15 +110,27 @@ public static partial class RingBufferMisuse
         return XdpAction.Drop;
     }
 
+    // Every path releases, but the second test is of a record already found not to be null where the first reservation worked, and the default target (5.15)
+    // forgets that: it walks the null side with the record held.
     [Xdp]
     public static XdpAction ReservesAgainWhenFull(XdpContext ctx)
     {
-        var record = events.Reserve<Item>();
+        var record = events.Reserve<Item>(); // error NBPF1002
         if (record.IsNull) record = events.Reserve<Item>();
         if (record.IsNull) return XdpAction.Aborted;
         ref var item = ref record.Value;
         item.Value = 1;
         item.Flags = 0;
+        events.Submit(record);
+        return XdpAction.Drop;
+    }
+
+    [Xdp]
+    public static XdpAction TestsTwice(XdpContext ctx)
+    {
+        var record = events.Reserve<Item>(); // error NBPF1002
+        if (record.IsNull) return XdpAction.Aborted;
+        if (record.IsNull) return XdpAction.Aborted;
         events.Submit(record);
         return XdpAction.Drop;
     }

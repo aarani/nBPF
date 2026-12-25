@@ -957,7 +957,9 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
   reached with it open at the `Reserve` call. A record is not open on the edge where it is known to be null, which says
   nothing of the other edges into the same block: paths that differ are not merged, so `if (x == 3 || record.IsNull)
   return ...;` leaves the record open when `x` is 3. Where two records meet in one variable (`c ? a : b`), each path keeps
-  which of them it stands for, so releasing or testing it says nothing of the other. A record
+  which of them it stands for, so releasing or testing it says nothing of the other. Before 6.4 the verifier forgets that a
+  record it has seen tested is not null, and walks the null side of a second test with the record held, so for such a
+  target that is NBPF1002 too; from 6.4 the second test goes one way. A record
   submitted before its null check is NBPF1001. It stays inside one function: a record cannot be passed to another.
 - **Host side** (new in `Nbpf.Core`). `BpfLoadOptions.Constants` writes values for read-only globals, by name, into
   `.rodata` before the map is frozen and before any program is verified, so the verifier sees constants and

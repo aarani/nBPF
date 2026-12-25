@@ -1,5 +1,6 @@
 using System.Numerics;
 using Nbpf.Compiler.Frontend;
+using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.Ir;
 
 namespace Nbpf.Compiler.Analysis;
@@ -16,13 +17,21 @@ namespace Nbpf.Compiler.Analysis;
 /// What an edge proves holds for the paths that take it, so paths that differ are not merged: a block can be entered with the record open and, along
 /// another edge, closed. Where records meet in one variable (<c>c ? a : b</c>), each path remembers which reservation the variable stands for on it, so
 /// submitting or testing the variable says nothing about the other one. One reservation is followed at a time, which keeps the paths apart few.
+/// Before 6.4 the verifier forgets that a record it has seen checked is not null (<c>PTR_TO_MEM</c> is not among the types it knows of as such), so a second
+/// test of one sends it down the null side too, with the record still held: for a target before 6.4 that side is followed, and reported.
 /// </remarks>
 internal static class RecordReferences
 {
-    /// <summary>What one path to a point knows of one reservation: whether it is open, and which of the merged variables (a bit each) stand for it.</summary>
-    private readonly record struct Held(bool Open, BigInteger By);
+    /// <summary>
+    /// What one path to a point knows of one reservation: whether it is open, whether it has been found not to be null, and which of the merged variables
+    /// (a bit each) stand for it.
+    /// </summary>
+    private readonly record struct Held(bool Open, bool NotNull, BigInteger By);
 
-    internal static void Run(IrFunction function, DiagnosticBag diagnostics)
+    /// <summary>6.4 put <c>PTR_TO_MEM</c>, a record, among the types a test against null is decided for.</summary>
+    private static readonly KernelVersion RemembersRecords = new(6, 4);
+
+    internal static void Run(IrFunction function, KernelVersion target, DiagnosticBag diagnostics)
     {
         var reserves = function.Instructions.Where(i => i.Op == Op.RingbufReserve).ToList();
         if (reserves.Count == 0)
@@ -33,20 +42,28 @@ internal static class RecordReferences
                 "this ring buffer record is submitted or discarded before it has been checked for null: Reserve returns a record that is null when the buffer is full. Add `if (record.IsNull) return ...;` first.",
                 submit.Loc);
 
+        var remembers = target >= RemembersRecords;
         foreach (var reserve in reserves)
         {
-            if (Leaks(function, reserve))
-                diagnostics.Error(DiagnosticCodes.UnreleasedRecord,
-                    "this ring buffer record is not submitted or discarded on every path before the program returns, and the kernel would refuse the program (\"Unreleased reference\"). " +
-                    "Call Submit or Discard on it before every return after the null check.",
-                    reserve.Loc);
+            if (!Leaks(function, reserve, remembers))
+                continue;
+
+            // Released on every path that can be taken, and held only down the side of a second test that the older verifier walks all the same?
+            diagnostics.Error(DiagnosticCodes.UnreleasedRecord,
+                !remembers && !Leaks(function, reserve, remembers: true)
+                    ? $"this ring buffer record is tested for null again after it was found not to be, and a kernel before {RemembersRecords} (--target-kernel {target}) " +
+                      "takes it that it may be null there too: the path where it is leaves it held, and the program is refused (\"Unreleased reference\"). " +
+                      "Test each record once, right after Reserve."
+                    : "this ring buffer record is not submitted or discarded on every path before the program returns, and the kernel would refuse the program (\"Unreleased reference\"). " +
+                      "Call Submit or Discard on it before every return after the null check.",
+                reserve.Loc);
         }
     }
 
     private static bool IsRelease(IrInst inst) => inst is { Op: Op.CallHelper, Aux: "bpf_ringbuf_submit" or "bpf_ringbuf_discard" };
 
-    /// <summary>Whether some path reaches a return with <paramref name="reserve"/> open.</summary>
-    private static bool Leaks(IrFunction function, IrInst reserve)
+    /// <summary>Whether some path the verifier walks reaches a return with <paramref name="reserve"/> open.</summary>
+    private static bool Leaks(IrFunction function, IrInst reserve, bool remembers)
     {
         // The variables that can stand for this reservation: the merges it reaches.
         var merges = new Dictionary<IrInst, BigInteger>();
@@ -69,7 +86,7 @@ internal static class RecordReferences
                     foreach (var inst in block.Insts)
                     {
                         if (inst == reserve)
-                            held = new Held(true, BigInteger.Zero); // a new record: the variables of an earlier one do not stand for it
+                            held = new Held(true, false, BigInteger.Zero); // a new record: the variables of an earlier one do not stand for it
                         else if (IsRelease(inst) && StandsFor(held, inst.Operands[0], reserve, merges))
                             held = held with { Open = false };
                         else if (inst.Op == Op.Return)
@@ -77,7 +94,8 @@ internal static class RecordReferences
                     }
 
                     foreach (var successor in block.Successors.Distinct())
-                        changed |= entries[successor].Add(Along(held, block, successor, reserve, merges));
+                        if (Along(held, block, successor, reserve, merges, remembers) is { } there)
+                            changed |= entries[successor].Add(there);
                 }
             }
         }
@@ -85,16 +103,22 @@ internal static class RecordReferences
         return leaks;
     }
 
-    /// <summary>What a path knows after going from <paramref name="from"/> to <paramref name="to"/>.</summary>
-    private static Held Along(Held held, IrBlock from, IrBlock to, IrInst reserve, Dictionary<IrInst, BigInteger> merges)
+    /// <summary>What a path knows after going from <paramref name="from"/> to <paramref name="to"/>, or null when the verifier does not go that way.</summary>
+    private static Held? Along(Held held, IrBlock from, IrBlock to, IrInst reserve, Dictionary<IrInst, BigInteger> merges, bool remembers)
     {
-        // Entered along the edge where a checked pointer is null: that record was never handed out.
         if (from.Terminator is { Op: Op.Branch } branch && branch.Targets[0] != branch.Targets[1])
         {
             var facts = new List<EdgeFact>();
             FunctionBuilder.CollectFacts(branch.Operands[0], branch.Targets[0] == to, facts);
-            if (facts.Any(f => f.Fact == Fact.Null && StandsFor(held, f.Value, reserve, merges)))
-                held = held with { Open = false };
+            foreach (var fact in facts.Where(f => StandsFor(held, f.Value, reserve, merges)))
+            {
+                if (fact.Fact == Fact.NonNull)
+                    held = held with { NotNull = true };
+                else if (!held.NotNull)
+                    held = held with { Open = false }; // entered along the edge where the record is null: it was never handed out
+                else if (remembers)
+                    return null;
+            }
         }
 
         // The merges of the block take what they are given on this edge, all at once.

@@ -43,7 +43,7 @@ public sealed class IlToIr
         PacketBounds.Run(AnalyzeKinds(module.Functions), Diagnostics, Options.CheckPacketBounds);
         foreach (var function in module.Functions)
         {
-            RecordReferences.Run(function, Diagnostics);
+            RecordReferences.Run(function, Options.TargetKernel, Diagnostics);
             KernelLoads.Lower(function);
         }
         ProgramReturns.Check(module, Diagnostics);
