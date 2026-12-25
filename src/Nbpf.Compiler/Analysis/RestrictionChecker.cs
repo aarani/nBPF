@@ -99,13 +99,15 @@ public static class RestrictionChecker
         private void Report(ClrMethod method, int offset, string code, string message)
         {
             var location = method.Body is { } body ? SourceLocations.At(body, Math.Max(0, offset)) : null;
+            // A method with no body has no line: an editor finds it by name.
+            var member = location is null ? $"{method.DeclaringType.FullName}.{method.Name}" : null;
             // One report per rule per line: a statement that breaks a rule twice (two floating-point
             // operations in one expression) is one problem to fix.
-            if (!_reported.Add((code, location?.File, location?.Line ?? 0)))
+            if (!_reported.Add((code, location?.File ?? member, location?.Line ?? 0)))
                 return;
 
             _errors[method] = _errors.GetValueOrDefault(method) + 1;
-            diagnostics.Error(code, message, location);
+            diagnostics.Error(code, message, location, member);
         }
 
         // ------------------------------------------------------------ signatures
@@ -510,7 +512,8 @@ public static class RestrictionChecker
 
         private void CheckStatic(ClrMethod method, Instruction ins, string stem)
         {
-            if (ins.Operand is not FieldRef field)
+            // Where C# keeps a lambda's delegate: the lambda is what is wrong, and is reported as that.
+            if (ins.Operand is not FieldRef field || field.DeclaringType is NamedSig { FullName: var declaring } && declaring.EndsWith("+<>c", StringComparison.Ordinal))
                 return;
 
             var ours = obj is not null && field.DeclaringType is NamedSig named && named.FullName == obj.Type.FullName;
@@ -606,6 +609,13 @@ public static class RestrictionChecker
             {
                 Report(caller, ins.Offset, DiagnosticCodes.DisallowedCall,
                     $"'{display}' is a program, which only the kernel runs; it cannot be called. Move the shared code into a static method without a program attribute, and call that from both.");
+                return;
+            }
+
+            // Said at the call: the method itself has no line.
+            if (target.Body is null)
+            {
+                Report(caller, ins.Offset, DiagnosticCodes.DisallowedCall, $"'{display}' has no body to compile (abstract, extern or runtime-implemented).");
                 return;
             }
 
