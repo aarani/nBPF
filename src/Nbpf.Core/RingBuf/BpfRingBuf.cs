@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks.Sources;
 using Nbpf.Core.Native;
 
@@ -75,6 +76,23 @@ public sealed class BpfRingBuf<TEvent> : IDisposable where TEvent : unmanaged
     /// than the one that loaded the programs, or the next run of it, and it goes on where the last one stopped.
     /// </summary>
     public static BpfRingBuf<TEvent> Open(string path) => ObjectFile.BpfObjectMap.Open(path, BpfMapAccess.ReadWrite, map => map.AsRingBuf<TEvent>(ownsHandle: true));
+
+    /// <summary>
+    /// Opens the ring buffer <paramref name="map"/> is a descriptor of, to consume it, as <see cref="ObjectFile.BpfObjectMap.Open(SafeHandle)"/> does: the result
+    /// owns a duplicate of it, and the caller keeps <paramref name="map"/>. A consumer writes its position, so the descriptor has to be one for reading and writing.
+    /// </summary>
+    /// <exception cref="BpfPermissionException">The descriptor is read-only or write-only.</exception>
+    public static BpfRingBuf<TEvent> Open(SafeHandle map) => ObjectFile.BpfObjectMap.Open(map, opened =>
+    {
+        if (opened.Type == BpfMapType.RingBuf && opened.Handle.Access != BpfMapAccess.ReadWrite)
+        {
+            const int EPERM = 1;
+            throw new BpfPermissionException("Consuming a ring buffer", EPERM,
+                $"The descriptor is {(opened.Handle.Access == BpfMapAccess.ReadOnly ? "read" : "write")}-only; a consumer writes its position, so it needs one for both.");
+        }
+
+        return opened.AsRingBuf<TEvent>(ownsHandle: true);
+    });
 
     private readonly bool _ownsHandle;
     private Action? _onReleased; // tells the map it may be consumed again

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 
@@ -229,8 +230,19 @@ public sealed unsafe class BpfMap<TKey, TValue> : IDisposable
     });
 
     /// <summary>
-    /// Closes the map's fd, for a map made by <see cref="Create"/> or opened by <see cref="Open"/>; on a view of a <see cref="BpfObject"/>'s map it
-    /// does nothing. A pin or a program that uses the map keeps it.
+    /// Opens the map <paramref name="map"/> is a descriptor of, as <see cref="BpfObjectMap.Open(SafeHandle)"/> does: the result owns a duplicate of it, and the
+    /// caller keeps <paramref name="map"/>. The type and sizes are checked as for <see cref="Open(string, BpfMapAccess)"/>.
+    /// </summary>
+    public static BpfMap<TKey, TValue> Open(SafeHandle map) => BpfObjectMap.Open(map, opened =>
+    {
+        var view = opened.AsTyped<TKey, TValue>();
+        view.OwnsHandle = true;
+        return view;
+    });
+
+    /// <summary>
+    /// Closes the map's fd, for a map made by <see cref="Create"/> or opened by <see cref="Open(string, BpfMapAccess)"/> or <see cref="Open(SafeHandle)"/>; on a
+    /// view of a <see cref="BpfObject"/>'s map it does nothing. A pin or a program that uses the map keeps it.
     /// </summary>
     public void Dispose()
     {
