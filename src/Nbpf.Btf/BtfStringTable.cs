@@ -4,22 +4,28 @@ namespace Nbpf.Btf;
 
 /// <summary>
 /// The BTF string section: a run of NUL-terminated UTF-8 strings addressed by byte offset.
-/// Offset 0 is always the empty string, which BTF uses to mean "anonymous".
+/// Offset 0 is always the empty string, which BTF uses to mean "anonymous". The section of split BTF
+/// continues its base's: an offset below the base's length is a string of the base.
 /// </summary>
 internal sealed class BtfStringTable
 {
     private readonly byte[] _data;
     private readonly int _start;
     private readonly int _length;
+    private readonly BtfStringTable? _base;
+    private readonly uint _baseLength;
     private readonly Dictionary<uint, string> _cache = new();
 
-    internal BtfStringTable(byte[] data, int start, int length)
+    internal BtfStringTable(byte[] data, int start, int length, BtfStringTable? baseStrings = null)
     {
         _data = data;
         _start = start;
         _length = length;
+        _base = baseStrings;
+        _baseLength = baseStrings is null ? 0 : checked(baseStrings._baseLength + (uint)baseStrings._length);
 
-        if (length > 0 && data[start] != 0)
+        // Split BTF has no empty string of its own: offset 0 is the base's.
+        if (baseStrings is null && length > 0 && data[start] != 0)
             throw new BtfFormatException("BTF string section does not begin with a NUL byte");
     }
 
@@ -28,14 +34,17 @@ internal sealed class BtfStringTable
         if (offset == 0)
             return string.Empty;
 
-        if (offset >= (uint)_length)
+        if (offset < _baseLength)
+            return _base!.Get(offset);
+
+        if (offset - _baseLength >= (uint)_length)
             throw new BtfFormatException(
-                $"BTF string offset {offset} is outside the {_length}-byte string section");
+                $"BTF string offset {offset} is outside the {_baseLength + (uint)_length}-byte string section");
 
         if (_cache.TryGetValue(offset, out var cached))
             return cached;
 
-        var begin = _start + (int)offset;
+        var begin = _start + (int)(offset - _baseLength);
         var end = begin;
         var limit = _start + _length;
         while (end < limit && _data[end] != 0)

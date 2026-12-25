@@ -3,39 +3,61 @@ namespace Nbpf.Btf;
 /// <inheritdoc cref="IBtfTypeGraph"/>
 internal sealed class BtfTypeGraph : IBtfTypeGraph
 {
+    /// <summary>This graph's own types; split BTF's ids start after the base's.</summary>
     private readonly BtfTypeNode[] _types;
+
+    private readonly BtfTypeGraph? _base;
+
+    /// <summary>The number of types of the base: the own type of id <c>n</c> is at <c>n - _baseCount - 1</c>.</summary>
+    private readonly int _baseCount;
 
     /// <summary>Built on first use — CO-RE looks types up by name constantly, but a plain load never does.</summary>
     private Dictionary<(string Name, BtfKind Kind), IBtfType>? _byName;
 
-    internal BtfTypeGraph(BtfTypeNode[] types)
+    internal BtfTypeGraph(BtfTypeNode[] types, BtfStringTable strings, BtfTypeGraph? baseGraph)
     {
         _types = types;
-        Types = Array.AsReadOnly(types);
+        _base = baseGraph;
+        _baseCount = baseGraph?.Types.Count ?? 0;
+        Strings = strings;
+        OwnTypes = Array.AsReadOnly(types);
+        Types = baseGraph is null ? OwnTypes : new SplitTypes(baseGraph.Types, OwnTypes);
     }
 
+    /// <summary>The strings, which split BTF on top of this graph continues.</summary>
+    internal BtfStringTable Strings { get; }
+
     public IReadOnlyList<IBtfType> Types { get; }
+
+    public IReadOnlyList<IBtfType> OwnTypes { get; }
+
+    public IBtfTypeGraph? BaseGraph => _base;
 
     public IBtfType this[int id] =>
         TryGetType(id, out var type)
             ? type
             : throw new ArgumentOutOfRangeException(nameof(id), id,
-                $"BTF type id out of range; this blob has ids 1..{_types.Length}" +
+                $"BTF type id out of range; this blob has ids 1..{Types.Count}" +
                 (id == 0 ? " and id 0 is void, which is not a type entry" : string.Empty));
 
     public bool TryGetType(int id, out IBtfType type)
     {
-        if (id >= 1 && id <= _types.Length)
+        if (id > _baseCount && id - _baseCount <= _types.Length)
         {
-            type = _types[id - 1];
+            type = _types[id - _baseCount - 1];
             return true;
         }
+
+        if (id <= _baseCount && _base is not null)
+            return _base.TryGetType(id, out type);
 
         type = null!;
         return false;
     }
 
-    public IBtfType? Find(string name, BtfKind kind)
+    public IBtfType? Find(string name, BtfKind kind) => _base?.Find(name, kind) ?? FindOwn(name, kind);
+
+    public IBtfType? FindOwn(string name, BtfKind kind)
     {
         if (name.Length == 0)
             return null;
@@ -90,9 +112,21 @@ internal sealed class BtfTypeGraph : IBtfTypeGraph
 
         if (id > int.MaxValue || !TryGetType((int)id, out var type))
             throw new BtfFormatException(owner is null
-                ? $"BTF type id {id} is out of range; this blob has ids 1..{_types.Length}"
-                : $"{owner} {what} refers to type id {id}, which is out of range 1..{_types.Length}");
+                ? $"BTF type id {id} is out of range; this blob has ids 1..{Types.Count}"
+                : $"{owner} {what} refers to type id {id}, which is out of range 1..{Types.Count}");
 
         return type;
+    }
+
+    /// <summary>The types of split BTF, the base's and then its own, without a copy of the base's for every module.</summary>
+    private sealed class SplitTypes(IReadOnlyList<IBtfType> baseTypes, IReadOnlyList<IBtfType> own) : IReadOnlyList<IBtfType>
+    {
+        public int Count => baseTypes.Count + own.Count;
+
+        public IBtfType this[int index] => index < baseTypes.Count ? baseTypes[index] : own[index - baseTypes.Count];
+
+        public IEnumerator<IBtfType> GetEnumerator() => Enumerable.Concat(baseTypes, own).GetEnumerator();
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }
