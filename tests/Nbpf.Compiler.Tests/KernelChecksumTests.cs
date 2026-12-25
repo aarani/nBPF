@@ -16,13 +16,15 @@ namespace Nbpf.Compiler.Tests;
 /// <summary>
 /// <c>bpf_l3_csum_replace</c> and <c>bpf_l4_csum_replace</c> in a real kernel, on the rewrites a NAT makes (the <c>ChecksumRewrite</c> fixture). The expected
 /// packet is built here from scratch with the new fields, checksums included, and the kernel's has to be the same bytes. A test run hands the program a packet
-/// whose checksums are complete; the last test sends one whose TCP or UDP checksum is left to the device, which is where
-/// <see cref="L4CsumReplaceFlags.PseudoHdr"/> makes its difference.
+/// whose checksums are in it and which no device has summed. The last two tests cover the other states a packet can be in, where
+/// <see cref="L4CsumReplaceFlags.PseudoHdr"/> and <see cref="L4CsumReplaceFlags.Ipv6"/> make their difference: one a device has summed (CHECKSUM_COMPLETE),
+/// whose sum the kernel checks after the run, and one whose TCP or UDP checksum is left to the device (CHECKSUM_PARTIAL).
 /// </summary>
 public class KernelChecksumTests
 {
     private const int EthernetLength = 14;
-    private const long Invalid = -22, Fault = -14; // EINVAL, EFAULT
+    private const long Invalid = -22, Fault = -14, BadMessage = -74; // EINVAL, EFAULT, EBADMSG
+    private const uint ChecksumComplete = 1u << 2; // BPF_F_TEST_SKB_CHECKSUM_COMPLETE
 
     private static readonly Lazy<byte[]> Object = new(() => ObjectWriterTests.WriteObject("ChecksumRewrite"));
 
@@ -199,24 +201,36 @@ public class KernelChecksumTests
 
     // ------------------------------------------------------------ running
 
-    /// <summary>BPF_PROG_TEST_RUN, with the packet the program leaves.</summary>
-    private static (uint Action, byte[] Frame) TestRun(BpfProgram program, byte[] frame)
+    /// <summary>The attributes of BPF_PROG_TEST_RUN with the flags after them, which the loader has no use for.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FlaggedTestRun
+    {
+        public ProgTestRunAttr Run;
+        public uint Flags;
+    }
+
+    /// <summary>BPF_PROG_TEST_RUN, with the packet the program leaves, or the negative errno the run ends with (and no packet).</summary>
+    private static (long Error, uint Action, byte[] Frame) TestRun(BpfProgram program, byte[] frame, uint flags = 0)
     {
         var output = new byte[frame.Length + 256];
         var input = GCHandle.Alloc(frame, GCHandleType.Pinned);
         var pinned = GCHandle.Alloc(output, GCHandleType.Pinned);
         try
         {
-            var attr = new ProgTestRunAttr
+            var attr = new FlaggedTestRun
             {
-                ProgFd = (uint)program.Handle.Fd,
-                DataSizeIn = (uint)frame.Length,
-                DataIn = (ulong)input.AddrOfPinnedObject(),
-                DataSizeOut = (uint)output.Length,
-                DataOut = (ulong)pinned.AddrOfPinnedObject(),
+                Run = new ProgTestRunAttr
+                {
+                    ProgFd = (uint)program.Handle.Fd,
+                    DataSizeIn = (uint)frame.Length,
+                    DataIn = (ulong)input.AddrOfPinnedObject(),
+                    DataSizeOut = (uint)output.Length,
+                    DataOut = (ulong)pinned.AddrOfPinnedObject(),
+                },
+                Flags = flags,
             };
-            Assert.Equal(0, BpfSyscall.Invoke(BpfCmd.ProgTestRun, ref attr));
-            return (attr.Retval, output[..(int)attr.DataSizeOut]);
+            var error = BpfSyscall.Invoke(BpfCmd.ProgTestRun, ref attr);
+            return error < 0 ? (error, 0, []) : (0, attr.Run.Retval, output[..(int)attr.Run.DataSizeOut]);
         }
         finally
         {
@@ -227,16 +241,23 @@ public class KernelChecksumTests
 
     private static (byte[] Frame, NatResult Result) Rewrite(string program, byte[] frame, NatRule rule)
     {
+        var (error, output, result) = TryRewrite(program, frame, rule);
+        Assert.Equal(0, error);
+        return (output, result);
+    }
+
+    private static (long Error, byte[] Frame, NatResult Result) TryRewrite(string program, byte[] frame, NatRule rule, uint flags = 0)
+    {
         using var obj = BpfObject.Load(Object.Value);
         obj.Maps["rule"].AsTyped<uint, NatRule>()[0u] = rule;
         var results = obj.Maps["results"].AsTyped<uint, NatResult>();
         const long not = NatResult.NotCalled;
         results[0u] = new NatResult { L3 = not, L4Address = not, L4Port = not, Store = not, Diff = not };
 
-        var (action, output) = TestRun(obj.Programs[program], frame);
+        var (error, action, output) = TestRun(obj.Programs[program], frame, flags);
 
-        Assert.Equal((uint)TcAction.Ok, action);
-        return (output, results[0u]);
+        Assert.Equal((uint)TcAction.Ok, action); // 0, which a run that failed leaves too
+        return (error, output, results[0u]);
     }
 
     // ------------------------------------------------------------ the rewrites
@@ -348,13 +369,47 @@ public class KernelChecksumTests
         using var obj = BpfObject.Load(Object.Value);
         var frame = Build(V4(IpProto.Tcp));
 
-        var (action, output) = TestRun(obj.Programs["Errors"], frame);
+        var (error, action, output) = TestRun(obj.Programs["Errors"], frame);
 
-        Assert.Equal((uint)TcAction.Ok, action);
+        Assert.Equal((0L, (uint)TcAction.Ok), (error, action));
         Assert.Equal(frame, output);
         var errors = obj.Maps["errors"].AsTyped<uint, long>();
         long[] expected = [Invalid, Invalid, Fault, Fault, Fault, Invalid, Invalid, Invalid, Fault, Fault, Fault, Invalid];
         Assert.Equal(expected, Enumerable.Range(0, expected.Length).Select(i => errors[(uint)i]));
+    }
+
+    // ------------------------------------------------------------ a packet the device has summed
+
+    // The run flag is newer than 6.6, the newest of the older kernels tested.
+    [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.12")]
+    public void On_a_CHECKSUM_COMPLETE_packet_the_sk_buffs_sum_stays_true_with_PseudoHdr_and_for_IPv6_with_the_Ipv6_flag()
+    {
+        const NatFields fields = NatFields.SourceAddress | NatFields.DestAddress | NatFields.SourcePort | NatFields.DestPort;
+        foreach (var program in new[] { "Nat", "NatByDiff" })
+        {
+            foreach (var flow in new[] { V4(IpProto.Tcp), V4(IpProto.Udp), V4(IpProto.Icmp) })
+            {
+                // The kernel sums the packet before the run and compares skb->csum with its sum after it: EBADMSG when they differ.
+                var (error, output, _) = TryRewrite(program, Build(flow), Rule(flow, fields | NatFields.Ttl), ChecksumComplete);
+                Assert.Equal(0, error);
+                Assert.Equal(Build(Translated(flow, fields | NatFields.Ttl)), output);
+            }
+
+            foreach (var flow in new[] { V6(IpProto.Tcp), V6(IpProto.Udp), V6(IpProto.Icmpv6) })
+            {
+                var rule = Rule(flow, fields) with { Ipv6Flags = (ulong)L4CsumReplaceFlags.Ipv6 };
+                var (error, output, result) = TryRewrite(program, Build(flow), rule, ChecksumComplete);
+
+                // The flag is of 6.16 and the stable kernels it was backported to; without it a kernel cannot keep the sum of an IPv6 packet true.
+                if (result.L4Address == Invalid && Environment.OSVersion.Version < new Version(6, 16))
+                    continue;
+                Assert.Equal((0L, 0L), (result.L4Address, error));
+                Assert.Equal(Build(Translated(flow, fields)), output);
+
+                // Without the flag the kernel takes the address for part of an IPv4 packet and moves skb->csum, which nothing has made stale.
+                Assert.Equal(BadMessage, TryRewrite(program, Build(flow), rule with { Ipv6Flags = 0 }, ChecksumComplete).Error);
+            }
+        }
     }
 
     // ------------------------------------------------------------ a checksum left to the device
