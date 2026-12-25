@@ -265,6 +265,14 @@ internal sealed class IrGenerator(int seed)
 
     private IrInst Binary(IrShape shape)
     {
+        // Signed division has a form only by a constant power of two.
+        if (Chance(6))
+        {
+            var dividend = Value(shape);
+            var divisor = Const(shape, 1L << _random.Next(shape == IrShape.I32 ? 31 : 63));
+            return Emit(Op.Binary, shape, sub: (int)BinOp.SDiv, operands: [dividend, divisor]);
+        }
+
         var op = Pick(BinOp.Add, BinOp.Sub, BinOp.Mul, BinOp.UDiv, BinOp.URem, BinOp.And, BinOp.Or, BinOp.Xor, BinOp.Shl, BinOp.SShr, BinOp.UShr);
         var left = Value(shape);
         // C# shifts a long by an int.
