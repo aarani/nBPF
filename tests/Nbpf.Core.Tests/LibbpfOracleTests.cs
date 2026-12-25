@@ -129,12 +129,8 @@ public class LibbpfOracleTests
                 if (spec.ArenaData is { } data)
                     arena = new ArenaPlace(fds[spec.Name], (long)BpfObject.ArenaDataOffset(spec.MaxEntries * (ulong)Environment.SystemPageSize, (ulong)data.Length));
 
-            var implemented = StructOpsObject.Read(opened.Elf, opened.Btf).SelectMany(d => d.Programs.Values).ToHashSet(StringComparer.Ordinal);
             foreach (var linked in BpfLinker.Link(opened.Elf, fds, opened.Externs, arena))
             {
-                // As the loader and libbpf both: a struct_ops program no structure names is not loaded.
-                if (linked.Type == BpfProgType.StructOps && !implemented.Contains(linked.Name))
-                    continue;
                 HelperFallbacks.Apply(linked.Type, linked.Insns, KernelFeatures.Running);
                 relocated.Programs.Add(linked.Name, new Program(linked.SectionName, linked.Insns.Select(i => Format(i, maps)).ToList()));
             }

@@ -115,7 +115,7 @@ static void relocate(const char *btf, const char *path)
 		printf("error prepare (%d): %s\n", err, reason);
 	} else {
 		bpf_object__for_each_program(prog, obj)
-			// libbpf leaves out what it will not load, such as a struct_ops program that no structure names.
+			// libbpf relocates nothing of a program it has been told not to load.
 			if (bpf_program__autoload(prog))
 				dump_program(obj, prog);
 	}
