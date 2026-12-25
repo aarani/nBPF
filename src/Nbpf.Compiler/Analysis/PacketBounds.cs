@@ -13,9 +13,13 @@ internal sealed record PacketCover(IrInst Check, long Delta);
 /// <summary>
 /// Proves that every access to packet memory is inside the packet on the path to it, the way the verifier will, so that what it would refuse is an error at
 /// the C# line. <para>The verifier learns a packet pointer's range only from a comparison with <c>data_end</c>, and for a pointer made with a variable offset, only
-/// for that pointer (and the ones made from it with constants). So this keeps, at each point of a function: how many bytes from the start of the packet have
-/// been checked (which every pointer made from it with constant offsets may use), how many from each other checked pointer, and which pointers were taken
-/// before a helper that may move the packet. A <c>Has</c> or <c>TryRead</c> that succeeded checks; so does a comparison of a raw pointer with <c>DataEnd</c>.</para>
+/// for that pointer (and the ones made from it with constants). And what it learns belongs to the registers that hold the pointer when the comparison runs: a
+/// <c>ctx.Data</c> or <c>ctx.Packet</c> loaded afterwards is unchecked. So this keeps, at each point of a function: for every pointer and cursor loaded from the
+/// context (or passed in), how many bytes from the start of the packet have been checked of it (which every pointer made from it with constant offsets may use),
+/// how many from each other checked pointer, and which pointers were taken before a helper that may move the packet. A <c>Has</c> or <c>TryRead</c> that succeeded
+/// checks; so does a comparison of a raw pointer with <c>DataEnd</c>.</para>
+/// <para>A load after a check, of a field that was already loaded on every path to it, is given that earlier load's register (<see cref="IrInst.Reuses"/>)
+/// instead of reading the context again, so that <c>if (ctx.Data + 14 > ctx.DataEnd) return; var data = ctx.Data;</c> uses what it checked.</para>
 /// <para>Reported: a <c>RefAt</c> that no check covers (<see cref="DiagnosticCodes.UncheckedRefAt"/>), an access through a raw pointer that is not proved
 /// (<see cref="DiagnosticCodes.UncheckedPacketAccess"/>), pointer arithmetic the verifier refuses (<see cref="DiagnosticCodes.BadPacketArithmetic"/>), and a
 /// pointer or cursor used after a helper moved the packet (<see cref="DiagnosticCodes.StalePacketPointer"/>). What it cannot follow (a pointer read back from
@@ -33,7 +37,10 @@ internal static class PacketBounds
 
     private const long Unbounded = long.MaxValue / 4;
 
-    /// <summary>The start of the metadata before the packet, as the base of the pointers into it (a null base is the start of the packet).</summary>
+    /// <summary>The start of the packet, as the base of the pointers made from a loaded one.</summary>
+    private static readonly IrInst PacketStart = new(Op.Undef, IrShape.Ptr);
+
+    /// <summary>The start of the metadata before the packet, as the base of the pointers into it.</summary>
     private static readonly IrInst MetadataStart = new(Op.Undef, IrShape.Ptr);
 
     /// <summary>Analyses functions in call order, callers before what they call. With <paramref name="report"/> false nothing is reported, but each <c>RefAt</c> is still given what covers it.</summary>
@@ -64,12 +71,13 @@ internal static class PacketBounds
         || (inst.Op == Op.CallKfunc && inst.Aux is KfuncCall kfunc && KfuncsThatChangePacket.Contains(kfunc.Name))
         || (inst.Op is Op.Call or Op.FuncAddr && inst.Aux is IrFunction callee && moves.Contains(callee)); // a callback the helper runs moves it too
 
-    /// <summary>What every call of a function passes: the least checked from the packet's start, and after each pointer parameter.</summary>
+    /// <summary>What every call of a function passes: the least checked after each pointer parameter, and from the start of what each cursor parameter is over.</summary>
     private sealed class Entry
     {
-        internal long Start { get; set; }
-        internal long MetadataStart { get; set; }
         internal Dictionary<int, long> Parameters { get; } = [];
+
+        /// <summary>Whether some call comes after a check.</summary>
+        internal bool Checked { get; set; }
 
         /// <summary>The parameters that every call gives a pointer or a cursor into the metadata.</summary>
         internal HashSet<int> Metadata { get; } = [];
@@ -80,8 +88,11 @@ internal static class PacketBounds
 
     private sealed class State
     {
-        /// <summary>Bytes from the start of the packet that are known to be there.</summary>
-        internal long Start;
+        /// <summary>
+        /// For every load of a packet pointer or cursor, and every cursor passed in or merged: the bytes known to be there from the start of the packet (of the
+        /// metadata, for one into the metadata) in the register that holds it.
+        /// </summary>
+        internal Dictionary<IrInst, long> Roots = [];
 
         /// <summary>Bytes known to be there after a checked pointer: a raw pointer's instruction, or the <c>Has</c> with a variable offset.</summary>
         internal Dictionary<IrInst, long> Bytes = [];
@@ -89,12 +100,20 @@ internal static class PacketBounds
         /// <summary>Pointers and cursors taken before a helper moved the packet.</summary>
         internal HashSet<IrInst> Stale = [];
 
-        internal State Copy() => new() { Start = Start, Bytes = new(Bytes), Stale = [.. Stale] };
+        /// <summary>The load of each field of the context that every path to here has made, and no helper has moved the packet since.</summary>
+        internal Dictionary<(IrInst Context, long Offset), IrInst> Loads = [];
+
+        /// <summary>Whether a comparison with the end has run on some path, which is when a new load stops being as good as an old one.</summary>
+        internal bool Checked;
+
+        internal State Copy() => new() { Roots = new(Roots), Bytes = new(Bytes), Stale = [.. Stale], Loads = new(Loads), Checked = Checked };
 
         /// <summary>What holds on either of two paths: the least of what was checked, and whatever either made stale.</summary>
         internal void Meet(State other)
         {
-            Start = Math.Min(Start, other.Start);
+            // What only one path loaded cannot be used after the two meet, except as that path's side of a merge.
+            foreach (var (root, known) in other.Roots)
+                Roots[root] = Roots.TryGetValue(root, out var mine) ? Math.Min(mine, known) : known;
             foreach (var key in Bytes.Keys.ToList())
             {
                 if (other.Bytes.TryGetValue(key, out var checkedThere))
@@ -103,11 +122,22 @@ internal static class PacketBounds
                     Bytes.Remove(key);
             }
 
+            foreach (var (field, load) in Loads.ToList())
+            {
+                if (!other.Loads.TryGetValue(field, out var there) || there != load)
+                    Loads.Remove(field);
+            }
+
             Stale.UnionWith(other.Stale);
+            Checked |= other.Checked;
         }
 
         internal bool Same(State other) =>
-            Start == other.Start && Stale.SetEquals(other.Stale) && Bytes.Count == other.Bytes.Count && Bytes.All(p => other.Bytes.TryGetValue(p.Key, out var v) && v == p.Value);
+            Checked == other.Checked && Stale.SetEquals(other.Stale) && Same(Roots, other.Roots) && Same(Bytes, other.Bytes)
+            && Loads.Count == other.Loads.Count && Loads.All(p => other.Loads.TryGetValue(p.Key, out var v) && v == p.Value);
+
+        private static bool Same(Dictionary<IrInst, long> a, Dictionary<IrInst, long> b) =>
+            a.Count == b.Count && a.All(p => b.TryGetValue(p.Key, out var v) && v == p.Value);
     }
 
     private sealed class Analysis
@@ -119,6 +149,12 @@ internal static class PacketBounds
         private readonly FunctionLoops _ranges;
         private readonly Dictionary<IrBlock, State> _out = [];
         private readonly List<IrInst> _roots;
+
+        /// <summary>The pointers and cursors there are when each check runs, which are those it says something of.</summary>
+        private readonly Dictionary<IrInst, HashSet<IrInst>> _heldAt = [];
+
+        /// <summary>The loads made after a check with no earlier load to take the register of, for what a message says of them.</summary>
+        private readonly HashSet<IrInst> _late = [];
 
         internal Analysis(IrFunction function, HashSet<IrFunction> moves, Entry? entry, DiagnosticBag? diagnostics)
         {
@@ -164,6 +200,9 @@ internal static class PacketBounds
                     Check(inst, state);
                     if (inst is { Op: Op.Call, Aux: IrFunction callee })
                         Pass(callee, inst, state, entries);
+                    // With nothing checked a new load is as good as an old one, and costs no register kept across what is between them.
+                    if (FieldOf(inst) is { } field && state.Checked && state.Loads.TryGetValue(field, out var earlier) && earlier != inst)
+                        inst.Reuses = earlier;
                     Transfer(inst, state);
                 }
             }
@@ -173,12 +212,13 @@ internal static class PacketBounds
         {
             if (block == _function.Entry)
             {
-                var first = new State { Start = _entry?.Start ?? 0 };
-                if (_entry is { MetadataStart: > 0 })
-                    first.Bytes[MetadataStart] = _entry.MetadataStart;
-                foreach (var parameter in _function.Instructions.Where(i => i.Op == Op.Param && i.Kind == PtrKind.Packet))
-                    if (_entry is not null && _entry.Parameters.TryGetValue((int)parameter.Imm, out var passed))
-                        first.Bytes[parameter] = passed;
+                var first = new State { Checked = _entry?.Checked ?? false };
+                foreach (var parameter in _function.Instructions.Where(i => i.Op == Op.Param && (i.Shape == IrShape.Packet || i.Kind == PtrKind.Packet)))
+                {
+                    var passed = _entry?.Parameters.GetValueOrDefault((int)parameter.Imm) ?? 0;
+                    (parameter.Shape == IrShape.Packet ? first.Roots : first.Bytes)[parameter] = passed;
+                }
+
                 return first;
             }
 
@@ -204,6 +244,19 @@ internal static class PacketBounds
             var state = left.Copy();
             if (pred.Terminator is { Op: Op.Branch } branch && branch.Targets[0] != branch.Targets[1])
                 Learn(state, branch.Operands[0], branch.Targets[0] == block, pred, seen ?? []);
+
+            // A merged cursor is a register of its own, holding what this edge gives it.
+            var from = block.Preds.IndexOf(pred);
+            var merged = block.Insts.TakeWhile(i => i.Op == Op.Phi).Where(p => p.Shape == IrShape.Packet)
+                .Select(p => (Phi: p, Given: p.Operands[from], Known: state.Roots.GetValueOrDefault(p.Operands[from]))).ToList();
+            foreach (var (phi, given, known) in merged)
+            {
+                if (given.Op == Op.Undef)
+                    state.Roots.Remove(phi); // never used where this is what it holds
+                else
+                    state.Roots[phi] = known;
+            }
+
             return state;
         }
 
@@ -249,7 +302,9 @@ internal static class PacketBounds
 
                     if (common is null)
                         break;
-                    state.Start = Math.Max(state.Start, common.Start);
+                    foreach (var (root, bytes) in common.Roots)
+                        if (state.Roots.TryGetValue(root, out var here))
+                            state.Roots[root] = Math.Max(here, bytes);
                     foreach (var (key, bytes) in common.Bytes)
                         state.Bytes[key] = Math.Max(state.Bytes.GetValueOrDefault(key), bytes);
                     break;
@@ -268,18 +323,23 @@ internal static class PacketBounds
             if (variable is not null)
                 state.Bytes[check] = Math.Max(state.Bytes.GetValueOrDefault(check), check.Imm);
             else if (constant >= 0 && constant + check.Imm <= MaxPacketOffset)
-                FromStart(state, Metadata(check.Operands[0]) ? MetadataStart : null, constant + check.Imm);
+                FromStart(state, check, Metadata(check.Operands[0]), constant + check.Imm);
         }
 
-        /// <summary>How many bytes are known to be there after a base: the start of the packet (null), of the metadata, or a checked pointer.</summary>
-        private static long Known(State state, IrInst? from) => from is null ? state.Start : state.Bytes.GetValueOrDefault(from);
+        /// <summary>How many bytes are known to be there after a pointer's base: in the register it is made from the start of, or after a checked pointer.</summary>
+        private static long Known(State state, (IrInst Base, IrInst? Root, long Offset) pointer) =>
+            pointer.Root is { } root ? state.Roots.GetValueOrDefault(root) : state.Bytes.GetValueOrDefault(pointer.Base);
 
-        private static void FromStart(State state, IrInst? from, long bytes)
+        /// <summary>
+        /// A check at a constant offset from the start: the verifier gives the range to every register there is then that holds a pointer at such an offset.
+        /// </summary>
+        private void FromStart(State state, IrInst check, bool metadata, long bytes)
         {
-            if (from is null)
-                state.Start = Math.Max(state.Start, bytes);
-            else
-                state.Bytes[from] = Math.Max(state.Bytes.GetValueOrDefault(from), bytes);
+            if (!_heldAt.TryGetValue(check, out var held))
+                return;
+            foreach (var (root, known) in state.Roots.ToList())
+                if (held.Contains(root) && Metadata(root) == metadata)
+                    state.Roots[root] = Math.Max(known, bytes);
         }
 
         /// <summary>Whether a pointer or a cursor is into the metadata before the packet: all of what it is made from is.</summary>
@@ -297,7 +357,7 @@ internal static class PacketBounds
         /// <summary>Whether a pointer is <c>ctx.Data</c> itself, the only one the verifier learns about the metadata from.</summary>
         private bool IsPacketStart(IrInst pointer) =>
             Is(pointer, PtrKind.Packet) && !Metadata(pointer)
-            && (pointer.Op == Op.Param ? _entry?.PacketStarts.Contains((int)pointer.Imm) == true : Raw(pointer) is (null, 0));
+            && (pointer.Op == Op.Param ? _entry?.PacketStarts.Contains((int)pointer.Imm) == true : Raw(pointer) is var (from, _, offset) && from == PacketStart && offset == 0);
 
         /// <summary>Whether comparing <paramref name="pointer"/> with <paramref name="end"/> says where the pointer is: <c>DataEnd</c> ends the packet, its start the metadata.</summary>
         private bool Ends(IrInst end, IrInst pointer) => Is(pointer, PtrKind.Packet) && (Metadata(pointer) ? IsPacketStart(end) : Is(end, PtrKind.PacketEnd));
@@ -312,7 +372,7 @@ internal static class PacketBounds
             var op = compare.CmpOp;
             if (Ends(left, right))
                 (left, right, op) = (right, left, op switch { CmpOp.Ult => CmpOp.Ugt, CmpOp.Ugt => CmpOp.Ult, CmpOp.Ule => CmpOp.Uge, CmpOp.Uge => CmpOp.Ule, _ => op });
-            if (!Ends(right, left) || Stale(state, left) || Stale(state, right) || Decompose(state, left) is not { } pointer)
+            if (!Ends(right, left) || Stale(state, left) || Stale(state, right) || Decompose(left) is not { } pointer)
                 return;
             if (!truth)
                 op = op switch { CmpOp.Ult => CmpOp.Uge, CmpOp.Uge => CmpOp.Ult, CmpOp.Ule => CmpOp.Ugt, CmpOp.Ugt => CmpOp.Ule, _ => op };
@@ -321,7 +381,10 @@ internal static class PacketBounds
             var upTo = op switch { CmpOp.Ult => pointer.Offset + 1, CmpOp.Ule => pointer.Offset, _ => -1 };
             if (upTo < 0 || Highest(pointer.Base) + upTo > MaxPacketOffset)
                 return;
-            FromStart(state, pointer.Base, upTo);
+            if (pointer.Root is not null)
+                FromStart(state, compare, pointer.Base == MetadataStart, upTo);
+            else
+                state.Bytes[pointer.Base] = Math.Max(state.Bytes.GetValueOrDefault(pointer.Base), upTo);
         }
 
         private static bool Is(IrInst value, PtrKind kind) => value.Shape == IrShape.Ptr && value.Kind == kind;
@@ -362,45 +425,43 @@ internal static class PacketBounds
         }
 
         /// <summary>
-        /// A packet pointer as a base (null for the start of the packet, <see cref="PacketBounds.MetadataStart"/> for that of the metadata, else a pointer the verifier
-        /// gives an identity of its own) and a constant offset from it.
+        /// A packet pointer as a base (<see cref="PacketBounds.PacketStart"/> or <see cref="PacketBounds.MetadataStart"/> with the load or cursor it is made from,
+        /// else a pointer the verifier gives an identity of its own) and a constant offset from it.
         /// </summary>
-        private (IrInst? Base, long Offset)? Decompose(State state, IrInst pointer)
+        private (IrInst Base, IrInst? Root, long Offset)? Decompose(IrInst pointer)
         {
             switch (pointer.Op)
             {
                 case Op.PacketData:
-                    return (Metadata(pointer) ? MetadataStart : null, 0);
+                    return (Metadata(pointer) ? MetadataStart : PacketStart, pointer, 0);
                 case Op.Refine:
-                    return Decompose(state, pointer.Operands[0]);
+                    return Decompose(pointer.Operands[0]);
                 case Op.Binary when pointer.Shape == IrShape.Ptr && pointer.BinOp is BinOp.Add or BinOp.Sub:
                 {
                     var (from, by) = pointer.Operands[0].Shape == IrShape.Ptr ? (pointer.Operands[0], pointer.Operands[1]) : (pointer.Operands[1], pointer.Operands[0]);
                     if (Constant(by) is not { } step)
-                        return (pointer, 0);
-                    return Decompose(state, from) is { } start ? (start.Base, start.Offset + (pointer.BinOp == BinOp.Add ? step : -step)) : null;
+                        return (pointer, null, 0);
+                    return Decompose(from) is { } start ? (start.Base, start.Root, start.Offset + (pointer.BinOp == BinOp.Add ? step : -step)) : null;
                 }
 
                 case Op.PacketRefAt:
                 {
                     var (variable, constant) = Offset(pointer.Operands[1]);
                     if (variable is null)
-                        return (Metadata(pointer) ? MetadataStart : null, constant);
-                    return pointer.Aux is PacketCover cover ? (cover.Check, cover.Delta) : null;
+                        return (Metadata(pointer) ? MetadataStart : PacketStart, pointer.Operands[0], constant);
+                    return pointer.Aux is PacketCover cover ? (cover.Check, null, cover.Delta) : null;
                 }
 
                 case Op.Phi or Op.Param:
-                    return (pointer, 0);
+                    return (pointer, null, 0);
                 default:
                     return null;
             }
         }
 
         /// <summary>The most the variable part of a base pointer can be.</summary>
-        private long Highest(IrInst? pointer, HashSet<IrInst>? seen = null)
+        private long Highest(IrInst pointer, HashSet<IrInst>? seen = null)
         {
-            if (pointer is null)
-                return 0;
             seen ??= [];
             if (!seen.Add(pointer))
                 return 0; // a loop that moves a pointer by constants: the variable part does not grow
@@ -423,7 +484,7 @@ internal static class PacketBounds
             }
         }
 
-        private (IrInst? Base, long Offset)? Raw(IrInst pointer) => Decompose(new State(), pointer);
+        private (IrInst Base, IrInst? Root, long Offset)? Raw(IrInst pointer) => Decompose(pointer);
 
         /// <summary>The pointers and cursors a value is made from.</summary>
         private IEnumerable<IrInst> Roots(IrInst value)
@@ -447,14 +508,40 @@ internal static class PacketBounds
 
         // ------------------------------------------------------------------ instructions
 
+        /// <summary>The field of the context that holds the pointer a load gives: of a cursor's two, the pointer is the first.</summary>
+        private static (IrInst Context, long Offset)? FieldOf(IrInst inst) =>
+            inst.Op is Op.PacketData or Op.PacketOf ? (inst.Operands[0], inst.Imm) : null;
+
         private void Transfer(IrInst inst, State state)
         {
             if (IsRoot(inst))
                 state.Stale.Remove(inst);
+            if (FieldOf(inst) is { } field)
+            {
+                // Loaded again with the earlier load still there: its register, if it is reused, and else one that nothing has been checked of.
+                if (state.Loads.TryGetValue(field, out var earlier) && earlier != inst)
+                    state.Roots[inst] = state.Roots.GetValueOrDefault(earlier);
+                else
+                {
+                    (state.Roots[inst], state.Loads[field]) = (0, inst);
+                    if (state.Checked)
+                        _late.Add(inst);
+                }
+            }
+
+            if (inst.Op is Op.PacketHas or Op.PacketTryRead
+                || inst.Op == Op.Compare && (Ends(inst.Operands[0], inst.Operands[1]) || Ends(inst.Operands[1], inst.Operands[0])))
+            {
+                _heldAt[inst] = [.. state.Roots.Keys];
+                state.Checked = true;
+            }
+
             if (!Moves(inst, _moves))
                 return;
-            state.Start = 0;
+            state.Roots.Clear();
             state.Bytes.Clear();
+            state.Loads.Clear();
+            state.Checked = false;
             state.Stale.UnionWith(_roots);
         }
 
@@ -529,12 +616,13 @@ internal static class PacketBounds
             var metadata = Metadata(refAt.Operands[0]);
             if (variable is null)
             {
-                var known = Known(state, metadata ? MetadataStart : null);
+                var known = state.Roots.GetValueOrDefault(refAt.Operands[0]);
                 if (constant >= 0 && constant + size <= known)
                     return;
                 Error(DiagnosticCodes.UncheckedRefAt,
                     $"RefAt reads {size} bytes at offset {constant} of the {(metadata ? "metadata" : "packet")}, and no Has on every path to it covers them (they would need the first " +
-                    $"{constant + size} bytes; {(known == 0 ? "none have" : $"{known} have")} been checked). Call p.Has<T>({constant}) first and return when it is false, or use TryRead.", refAt.Loc);
+                    $"{constant + size} bytes; {(known == 0 ? "none have" : $"{known} have")} been checked). Call p.Has<T>({constant}) first and return when it is false, or use TryRead." +
+                    Late(refAt.Operands[0]), refAt.Loc);
                 return;
             }
 
@@ -566,21 +654,28 @@ internal static class PacketBounds
             }
 
             // A field of what a RefAt refers to is covered where the RefAt is (and an uncovered RefAt is reported once, there).
-            if (InRefAt(pointer, offset, size) || Proved(pointer, offset, size, state, []) || Decompose(state, pointer) is not { } at)
+            if (InRefAt(pointer, offset, size) || Proved(pointer, offset, size, state, []) || Decompose(pointer) is not { } at)
                 return;
             var total = at.Offset + offset;
             var metadata = Metadata(pointer);
-            var where = at.Base is null ? $"at byte {total} of the packet"
+            var where = at.Base == PacketStart ? $"at byte {total} of the packet"
                 : at.Base == MetadataStart ? $"at byte {total} of the metadata"
                 : $"at {(total < 0 ? "" : "+")}{total} from a pointer into the {(metadata ? "metadata" : "packet")}";
             var (end, what) = metadata ? ("Data, where the metadata ends,", "data") : ("DataEnd", "end");
-            var why = at.Base is not null && Highest(at.Base) > MaxPacketOffset
+            var why = Highest(at.Base) > MaxPacketOffset
                 ? $"The offset added to that pointer is not bounded by {MaxPacketOffset}, so no comparison with {end} can prove it: mask it (`n & 0xfff`) or check its range first."
-                : at.Base is null || at.Base == MetadataStart
-                    ? $"Compare with {end} first: `if ({(metadata ? "meta" : "data")} + {Math.Max(total + size, 0)} > {what}) return ...;` (or `p.Has<T>(offset)`)."
+                : at.Root is not null
+                    ? $"Compare with {end} first: `if ({(metadata ? "meta" : "data")} + {Math.Max(total + size, 0)} > {what}) return ...;` (or `p.Has<T>(offset)`)." + Late(at.Root)
                     : $"Compare this very pointer with {end} first: `if (p + 1 > {what}) return ...;`. A check of another pointer, or of the same sum computed again, does not count.";
             Error(DiagnosticCodes.UncheckedPacketAccess, $"this {does} {size} byte{(size == 1 ? "" : "s")} {where}, and nothing on every path to it has checked that they are there. {why}", use.Loc);
         }
+
+        /// <summary>What a message about a load adds when it came after a check that could not be of it.</summary>
+        private string Late(IrInst root) =>
+            _late.Contains(root)
+                ? " A check covers only the pointers and cursors there were when it was made, and this one was loaded afterwards, where no one load before the check " +
+                  "stands for it (each branch loaded its own, or a called function reads the context itself): load ctx.Data or ctx.Packet once, before the check, and use that."
+                : "";
 
         private static bool InRefAt(IrInst pointer, long offset, long size)
         {
@@ -591,16 +686,16 @@ internal static class PacketBounds
 
         private bool Proved(IrInst pointer, long offset, long size, State state, HashSet<IrInst> seen)
         {
-            if (Decompose(state, pointer) is not { } at)
+            if (Decompose(pointer) is not { } at)
                 return true; // nothing is known of this pointer, and nothing is claimed
             var from = at.Offset + offset;
-            if (from >= 0 && from + size <= Known(state, at.Base))
+            if (from >= 0 && from + size <= Known(state, at))
                 return true;
 
             // A pointer chosen between others, as after `p = x ? data + 14 : data + 18`: proved if each of them is. Only for constant offsets into the packet:
             // a pointer with a variable part may be the one a loop made in its last round, whose check this round's says nothing about.
             return at.Base is { Op: Op.Phi } phi && seen.Add(phi)
-                && phi.Operands.All(o => Decompose(state, o) is (var start, _) && (start is null or { Op: Op.Phi } || start == MetadataStart) && Proved(o, from, size, state, seen));
+                && phi.Operands.All(o => Decompose(o) is (var start, _, _) && (start == PacketStart || start == MetadataStart || start.Op == Op.Phi) && Proved(o, from, size, state, seen));
         }
 
         /// <summary>What the verifier refuses when the pointer is computed, whether or not it is used.</summary>
@@ -627,25 +722,21 @@ internal static class PacketBounds
             var first = !entries.TryGetValue(callee, out var entry);
             if (first)
                 entries[callee] = entry = new Entry();
-            entry!.Start = first ? state.Start : Math.Min(entry.Start, state.Start);
-            var metadataStart = Known(state, MetadataStart);
-            entry.MetadataStart = first ? metadataStart : Math.Min(entry.MetadataStart, metadataStart);
+            entry!.Checked |= state.Checked;
             var (metadata, starts) = (new HashSet<int>(), new HashSet<int>());
             for (var i = 0; i < call.Operands.Count; i++)
             {
                 var argument = call.Operands[i];
-                if (argument.Shape == IrShape.Packet || argument is { Shape: IrShape.Ptr, Kind: PtrKind.Packet })
-                {
-                    if (Metadata(argument))
-                        metadata.Add(i);
-                    else if (IsPacketStart(argument))
-                        starts.Add(i);
-                }
-
-                if (argument is not { Shape: IrShape.Ptr, Kind: PtrKind.Packet } pointer)
+                if (argument.Shape != IrShape.Packet && argument is not { Shape: IrShape.Ptr, Kind: PtrKind.Packet })
                     continue;
-                var available = Decompose(state, pointer) is { } at && at.Offset >= 0 && !Stale(state, pointer)
-                    ? Math.Max(0, Known(state, at.Base) - at.Offset)
+                if (Metadata(argument))
+                    metadata.Add(i);
+                else if (IsPacketStart(argument))
+                    starts.Add(i);
+
+                var available = Stale(state, argument) ? 0
+                    : argument.Shape == IrShape.Packet ? state.Roots.GetValueOrDefault(argument)
+                    : Decompose(argument) is { } at && at.Offset >= 0 ? Math.Max(0, Known(state, at) - at.Offset)
                     : 0;
                 entry.Parameters[i] = entry.Parameters.TryGetValue(i, out var other) ? Math.Min(other, available) : available;
             }

@@ -237,7 +237,87 @@ public static partial class PacketBounds
         return Tag(meta, at) == 0 ? XdpAction.Drop : XdpAction.Pass;
     }
 
+    // ------------------------------------------------------------ loaded again after the check
+
+    [Xdp]
+    public static unsafe XdpAction RawReload(XdpContext ctx)
+    {
+        if (ctx.Data + 14 > ctx.DataEnd) return XdpAction.Pass;
+        var data = ctx.Data;
+        return data[13] == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
+    [Xdp]
+    public static XdpAction CursorReload(XdpContext ctx)
+    {
+        if (!ctx.Packet.Has<Iphdr>(14)) return XdpAction.Pass;
+        return ctx.Packet.RefAt<Iphdr>(14).Ttl == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
+    /// <summary>The pointer a cursor checked is the one <c>ctx.Data</c> gives, and the other way round.</summary>
+    [Xdp]
+    public static unsafe XdpAction CursorThenPointerThenCursor(XdpContext ctx)
+    {
+        if (!ctx.Packet.Has<Ethhdr>(0)) return XdpAction.Pass;
+        var first = ctx.Data[13];
+        if (ctx.Data + 15 > ctx.DataEnd) return XdpAction.Pass;
+        return ctx.Packet.RefAt<byte>(14) == first ? XdpAction.Drop : XdpAction.Pass;
+    }
+
+    /// <summary>The checked register has to live through a helper call and a loop to be there for the loads after them.</summary>
+    [Xdp]
+    public static unsafe XdpAction ReloadAfterAHelperAndInALoop(XdpContext ctx)
+    {
+        if (ctx.Data + 18 > ctx.DataEnd) return XdpAction.Pass;
+        ulong sum = Bpf.KtimeGetNs() & 1;
+        for (var i = 0; i < 4; i++)
+            sum += (ulong)(ctx.Data[14] + ctx.Data[17]);
+        return sum + ctx.Data[13] == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
+    [Xdp]
+    public static XdpAction CursorAssignedAgain(XdpContext ctx)
+    {
+        var p = ctx.Packet;
+        if (!p.Has<Ethhdr>(0)) return XdpAction.Pass;
+        if (ctx.IngressIfindex == 0) p = ctx.Packet;
+        return p.RefAt<Ethhdr>(0).HProto == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
+    [Xdp]
+    public static unsafe XdpAction MetadataReload(XdpContext ctx)
+    {
+        if (ctx.DataMeta + 4 > ctx.Data) return XdpAction.Pass;
+        return *(uint*)ctx.DataMeta == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
+
     // ------------------------------------------------------------ refused
+
+    /// <summary>Each branch loaded and checked its own pointer, and there is no one register the load after them could use.</summary>
+    [Xdp]
+    public static unsafe XdpAction EachBranchChecksItsOwn(XdpContext ctx)
+    {
+        if (ctx.IngressIfindex == 0)
+        {
+            if (ctx.Data + 14 > ctx.DataEnd) return XdpAction.Pass;
+        }
+        else
+        {
+            if (ctx.Data + 14 > ctx.DataEnd) return XdpAction.Tx;
+        }
+
+        return ctx.Data[13] == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1004
+    }
+
+    private static unsafe byte Thirteenth(XdpContext ctx) => ctx.Data[13]; // error NBPF1004
+
+    /// <summary>A called function reads the context for itself, so what its caller checked is not of the pointer it gets.</summary>
+    [Xdp]
+    public static unsafe XdpAction LoadedByTheCallee(XdpContext ctx)
+    {
+        if (ctx.Data + 14 > ctx.DataEnd) return XdpAction.Pass;
+        return Thirteenth(ctx) == 0 ? XdpAction.Drop : XdpAction.Pass;
+    }
 
     [Xdp]
     public static unsafe XdpAction MetadataUnchecked(XdpContext ctx) => *(uint*)ctx.DataMeta == 0 ? XdpAction.Drop : XdpAction.Pass; // error NBPF1004

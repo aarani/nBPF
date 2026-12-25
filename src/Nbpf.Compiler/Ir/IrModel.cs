@@ -205,6 +205,13 @@ public sealed class IrInst
 
     public IrBlock Block { get; internal set; } = null!;
 
+    /// <summary>
+    /// For a <see cref="Op.PacketData"/> or <see cref="Op.PacketOf"/>: an earlier load of the same field, on every path to here, whose register holds the pointer
+    /// this one is given instead of reading the context again. The verifier knows the packet range of the register, which a check made since the earlier load gave
+    /// it. Set by <c>PacketBounds</c>.
+    /// </summary>
+    internal IrInst? Reuses { get; set; }
+
     /// <summary>For a helper call: the operands that are memory the helper reads or writes, and how many bytes of each.</summary>
     internal IReadOnlyList<(int Operand, int Size)>? Buffers { get; set; }
 

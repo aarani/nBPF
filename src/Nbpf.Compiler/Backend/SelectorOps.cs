@@ -9,6 +9,15 @@ internal sealed partial class Selector
 {
     private const int MaxPacketOffset = 0xFFFF;
 
+    /// <summary>A pointer the context holds: read from it, or copied from an earlier read the bounds analysis says to use (<see cref="IrInst.Reuses"/>).</summary>
+    private void ContextPointer(IrInst inst, int dst)
+    {
+        if (inst.Reuses is { } earlier)
+            Mov(dst, Reg(earlier), false);
+        else
+            Emit(Isa.Load(inst.Sub), dst, Reg(inst.Operands[0]), (int)inst.Imm);
+    }
+
     private void Select(IrInst inst, IrBlock block)
     {
         switch (inst.Op)
@@ -93,7 +102,7 @@ internal sealed partial class Selector
                 break;
             case Op.PacketOf:
                 var data = RegsOf(inst);
-                Emit(Isa.Load(inst.Sub), data[0], Reg(inst.Operands[0]), (int)inst.Imm); // the first of the context's two pointers
+                ContextPointer(inst, data[0]); // the first of the context's two pointers
                 // One past the end: the next field, or for the metadata before a packet the packet's start.
                 Emit(Isa.Load(inst.Sub), data[1], Reg(inst.Operands[0]), inst.Aux is Frontend.PacketMetadata metadata ? metadata.End : (int)inst.Imm + inst.Sub);
                 break;
@@ -101,7 +110,7 @@ internal sealed partial class Selector
                 SelectPacketCheck(inst, block);
                 break;
             case Op.PacketData or Op.PacketDataEnd:
-                Emit(Isa.Load(inst.Sub), Reg(inst), Reg(inst.Operands[0]), (int)inst.Imm);
+                ContextPointer(inst, Reg(inst));
                 break;
             case Op.PacketRefAt:
                 var cursor = RegsOf(inst.Operands[0]);
