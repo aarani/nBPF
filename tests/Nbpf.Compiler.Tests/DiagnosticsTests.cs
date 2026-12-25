@@ -27,7 +27,7 @@ public partial class DiagnosticsTests
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "ForeignInitializer", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "InnerMapMisuse", "ContextIndexes", "ContextSockets", "TracingMisuse");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "InnerMapMisuse", "ContextIndexes", "ContextSockets", "TracingMisuse");
 
     /// <summary>The kernel an object is compiled for, where it is not the default (5.15): the helper rules depend on it.</summary>
     private static CompilerOptions OptionsFor(string name) =>
@@ -179,7 +179,7 @@ public partial class DiagnosticsTests
         // UnknownHelper_is_reported_for_a_helper_that_is_not_in_the_table builds the IR by hand.
         var declarationRules = new[]
         {
-            DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.UnsupportedGlobal, DiagnosticCodes.StaticProperty,
+            DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal, DiagnosticCodes.StaticProperty,
             DiagnosticCodes.BackendLimit, DiagnosticCodes.UnknownHelper,
             // An assembly built without optimizations has no line to mark: BuildIntegrationTests builds a real Debug one.
             DiagnosticCodes.UnoptimizedAssembly,

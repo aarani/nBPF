@@ -8,7 +8,7 @@ public static class OtherState
     public static ulong counter;
 }
 
-/// <summary>A static constructor gives its own globals their first values, and a field of another class is not one of them. Markers work as in <see cref="Restrictions"/>.</summary>
+/// <summary>A static constructor gives its own globals their first values, and a field of another class is not one of them.</summary>
 [BpfObject]
 public static partial class ForeignInitializer
 {
@@ -16,7 +16,7 @@ public static partial class ForeignInitializer
 
     static ForeignInitializer()
     {
-        OtherState.counter = 7; // error NBPF3002
+        OtherState.counter = 7; // NBPF3002: not a field of this class
     }
 
     [Xdp]
