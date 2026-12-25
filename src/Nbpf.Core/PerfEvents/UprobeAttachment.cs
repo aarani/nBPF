@@ -80,9 +80,7 @@ public sealed class UprobeAttachment : BpfAttachment
         if (!Enum.IsDefined(mechanism))
             throw new ArgumentOutOfRangeException(nameof(mechanism), mechanism, "Not a perf-event attach mechanism.");
 
-        // The kernel resolves the path itself, relative to its own idea of the current
-        // directory, so hand it an absolute one.
-        string path = Path.GetFullPath(binaryPath);
+        string path = ProbeBinary.Resolve(binaryPath);
         ulong fileOffset = function is null ? offset : ElfSymbols.FileOffsetOf(path, function) + offset;
 
         var (pmuType, retprobeBit) = PerfEvent.ProbePmu("uprobe");

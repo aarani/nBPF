@@ -479,6 +479,8 @@ Uprobes:
   `uprobe/<path>:<function>[+<offset>]` or `uretprobe/<path>:<function>`. Plain
   `SEC("uprobe")` and `SEC("uretprobe")` load too, for programs attached by
   hand.
+- **Which file:** a binary without a slash (`uprobe/libc.so.6:malloc`) is searched for as libbpf does, in
+  `LD_LIBRARY_PATH` and the library directories for a shared library and in `PATH` for a program; the same for USDT.
 - **Which processes:** a probe fires in every process that maps the binary,
   unless `processId` limits it to one.
 - **Under the hood:** it's the kprobe route with the uprobe perf PMU (4.17+):

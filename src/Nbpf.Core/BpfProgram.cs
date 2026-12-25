@@ -259,7 +259,11 @@ public sealed partial class BpfProgram : IDisposable
     /// tables: a bare name is the default version, <c>name@VERSION</c> another), <paramref name="offset"/> bytes in. It fires in every process that maps the
     /// binary, or only in <paramref name="processId"/>. The probe is created through the
     /// uprobe perf PMU (4.17+) and removed when this process exits.
+    /// <para>A <paramref name="binaryPath"/> without a slash is searched for as libbpf searches, here, in a <c>uprobe</c> or <c>usdt</c> section and in
+    /// the other methods that take one: a shared library (<c>libc.so.6</c>) in <c>LD_LIBRARY_PATH</c> and the system's library directories, a program
+    /// in <c>PATH</c>, <c>/usr/bin</c> and <c>/usr/sbin</c>. Write <c>./name</c> for a file of the current directory.</para>
     /// </summary>
+    /// <exception cref="FileNotFoundException">No directory searched has the file.</exception>
     public UprobeAttachment AttachUprobe(
         string binaryPath, string function, ulong offset = 0, int? processId = null,
         PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)

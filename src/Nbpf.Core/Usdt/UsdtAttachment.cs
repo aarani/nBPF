@@ -95,7 +95,7 @@ public sealed class UsdtAttachment : BpfAttachment
         if (mechanism == MultiProbeMechanism.PerProbe && multiProgram)
             throw new InvalidOperationException("The kernel attaches a program loaded for a uprobe_multi link with nothing else.");
 
-        var path = Path.GetFullPath(binaryPath);
+        var path = ProbeBinary.Resolve(binaryPath);
         var probe = UsdtNotes.Read(path, provider, name);
         var offsets = probe.Locations.Select(l => l.FileOffset).ToArray();
 

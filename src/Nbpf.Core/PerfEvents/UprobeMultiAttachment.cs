@@ -62,7 +62,7 @@ public sealed class UprobeMultiAttachment : BpfAttachment
     {
         ArgumentException.ThrowIfNullOrEmpty(binaryPath);
         ArgumentException.ThrowIfNullOrEmpty(pattern);
-        var path = Path.GetFullPath(binaryPath);
+        var path = ProbeBinary.Resolve(binaryPath);
         if (!ProbePatterns.IsPattern(pattern))
             return Attach(program, path, [pattern], cookies: null, returnProbe, processId, mechanism);
 
@@ -81,7 +81,7 @@ public sealed class UprobeMultiAttachment : BpfAttachment
         ArgumentNullException.ThrowIfNull(functions);
         if (functions.Count == 0)
             throw new ArgumentException("Name at least one function.", nameof(functions));
-        var path = Path.GetFullPath(binaryPath);
+        var path = ProbeBinary.Resolve(binaryPath);
         foreach (var function in functions)
         {
             ArgumentException.ThrowIfNullOrEmpty(function, nameof(functions));

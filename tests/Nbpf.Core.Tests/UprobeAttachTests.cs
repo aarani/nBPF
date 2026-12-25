@@ -93,6 +93,19 @@ public class UprobeAttachTests
         Assert.Contains("nbpf_no_such_function", ex.Message);
     }
 
+    [KernelFeatureFact(ProgType = BpfProgType.Kprobe)]
+    public void A_library_named_without_a_path_is_probed_where_it_is_found()
+    {
+        using var obj = BpfObject.Load(CountObject);
+
+        using var attachment = obj.Programs[ForThisArchitecture.Entry].AttachUprobe("libc.so.6", "getpgid", processId: Environment.ProcessId);
+
+        Assert.True(Path.IsPathRooted(attachment.BinaryPath), attachment.BinaryPath);
+        for (int i = 0; i < Calls; i++)
+            TracepointAttachTests.getpgid(MagicPid);
+        Assert.Equal((ulong)Calls, Hits(obj, 0));
+    }
+
     [KernelFeatureTheory(ProgType = BpfProgType.Kprobe)]
     [InlineData(PerfEventAttachMechanism.Auto)]
     [InlineData(PerfEventAttachMechanism.Ioctl)]
