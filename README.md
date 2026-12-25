@@ -208,8 +208,10 @@ eng/test-linux.sh --filter FullyQualifiedName~RingBufTests
 ```
 
 CI boots eight kernels in QEMU, from 5.4 to 7.0, and runs the loader suite on all of them and the compiled-program
-tests on 5.15 and newer. Another job has libbpf's `bpftool` load every object the compiler writes, and has the loader run
-programs built with libbpf's headers. `eng/` has the scripts, and [STATUS.md](STATUS.md) has the details of each kind of test.
+tests on 5.15 and newer. Another job has libbpf's `bpftool` load every object the compiler writes, has the loader run
+programs built with libbpf's headers, and checks that libbpf and the loader relocate the same objects into the same
+instructions. CO-RE relocations are also resolved against the BTF of two dozen distribution kernels, without loading
+anything. `eng/` has the scripts, and [STATUS.md](STATUS.md) has the details of each kind of test.
 
 ## Where things are
 

@@ -14,3 +14,5 @@ Supported means tested: the kernel series the **Live kernels** workflow
   and boot it: distributions go on shipping these kernels.
 - Dropping a series or raising a floor is a decision, and the release notes of the release before say so.
 - A series is added when CI boots it.
+- The CO-RE relocations of the test programs are also resolved, without loading, against the BTF of distribution kernels
+  ([eng/btf-matrix.tsv](eng/btf-matrix.tsv)); it has a kernel of every series above, and a test fails if it does not.

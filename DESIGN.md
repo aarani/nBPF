@@ -10,8 +10,9 @@ real clang tracepoint object loads end to end. Phase 2's CO-RE engine is
 built: `.BTF.ext` parsing, the resolver, the instruction patcher, and vmlinux
 BTF loading, wired into `BpfObject.Load` and verified end to end in the
 container tests against a suite pinning libbpf's semantics. Its offline
-cross-kernel check is in place: relocations resolve correctly against real
-5.4 and 6.8 vmlinux BTF (see [§8.3](#83-co-re-portability-matrix-in-ci)). The feature probe
+cross-kernel check is in place: every relocation of the fixtures is resolved
+against the BTF of distribution kernels from 5.4 to 7.0, and checked against libbpf's
+answers (see [§8.3](#83-co-re-portability-matrix-in-ci)). The feature probe
 module is built (§4.5), and the exit criterion holds on booted kernels: the Linux
 suite, including CO-RE against the running kernel's own BTF, passes on 6.8.12
 under Apple `container` and on 5.4.302 in QEMU in CI (§8.4). That completes
@@ -1049,8 +1050,9 @@ commit and built by the script) through `bpf_object__prepare`, which applies eve
 relocation and makes the maps but loads no program, so an object is compared even where
 the verifier of the kernel at hand would refuse it. `LibbpfOracleTests` takes the loader's
 own steps up to the linking, with made-up descriptors for the maps, and compares. CO-RE's
-target is the BTF pinned in `eng/vmlinux`, and the cross-kernel fixture is relocated against
-the 5.4 and 6.8 BTF of §8.3 too. What cannot be the same is compared by what it stands for:
+target is the BTF pinned in `eng/vmlinux`, and every object that has CO-RE relocations is
+relocated against the BTF of each kernel of the matrix of §8.3 too, which is where the answers
+differ and some relocations have none. What cannot be the same is compared by what it stands for:
 a map's descriptor by the map's name, and the invalid call left where an instruction cannot
 be relocated without its number. A difference either fails the job, with a diff of the
 program, or is listed with its issue in `eng/oracle-expected-differences.txt`.
@@ -1061,24 +1063,29 @@ every kernel CI boots.
 
 ### 8.3 CO-RE portability matrix in CI
 
-Pull BTF blobs from [BTFHub](https://github.com/aquasecurity/btfhub) for ~40 distro
-kernels and, for each, resolve all relocations **without loading**.
+Take the BTF of many distribution kernels and, for each, resolve all relocations **without
+loading**. You catch "this breaks on RHEL 9" at build time, on a GitHub runner, without booting
+a single VM. Nothing else in the ecosystem makes this as easy as it could be here — lean on it
+hard.
 
-You catch "this breaks on RHEL 8" at build time, on a GitHub runner, without booting a
-single VM. Nothing else in the ecosystem makes this as easy as it could be here — lean
-on it hard.
+**Built.** `eng/btf-matrix.tsv` lists two dozen x86_64 kernels, from 5.4 to 7.0, of Ubuntu,
+Debian, CentOS, Oracle, Rocky, Fedora, openSUSE and Azure Linux, at least one of every series
+[KERNELS.md](KERNELS.md) supports. Kernels that shipped without BTF come from
+[BTFHub's archive](https://github.com/aquasecurity/btfhub-archive), which stops at 5.11; a newer
+distribution kernel carries its own, cut out of the distribution's kernel package. Each download
+is pinned by URL and sha256, fetched and cached by `eng/fetch-btf-matrix.sh` and never checked in.
+`CoreReloMatrixTests` (in `Nbpf.Btf.Tests`, so in the `build` job) resolves every relocation of
+every fixture and patches it as the loader does. One a kernel cannot satisfy — its instruction
+poisoned, or a type's value 0 — is listed with its reason in
+`eng/btf-matrix-expected-failures.txt`, and one listed there that resolves fails too. The `interop`
+job runs it again with the programs of `tests/Interop`, and the oracle of §8.2 has libbpf answer
+for the same kernels.
 
-**Built so far (phase 2):** two kernels, Ubuntu 5.4.0-26 (BTFHub) and 6.8.0-31
-(BTF cut from Ubuntu's own kernel package), resolved against
-`core-kernels.bpf.c` in `Nbpf.Btf.Tests`. Rather than committing megabytes per
-kernel, `eng/gen-kernel-btf.sh` minimizes each blob with `bpftool gen
-min_core_btf` to just the types and members the object touches, a few hundred
-bytes each. That minimization runs libbpf's own candidate matching, so it doubles as
-a libbpf cross-check: on 5.4.0-26 it surfaced two identical `task_struct`
-definitions (a pahole dedup leftover) that make `TYPE_ID_TARGET` on
-`task_struct` genuinely ambiguous. Every field relocation still agrees across
-both copies. Growing this to the ~40-kernel matrix means more pinned sources in
-that script, plus probably a fixture per feature area instead of one object.
+Two smaller fixtures remain for the tests that need exact values without a download:
+Ubuntu 5.4.0-26's and 6.8.0-31's BTF, cut down with `bpftool gen min_core_btf`
+(`eng/gen-kernel-btf.sh`) to what `core-kernels.bpf.c` touches. On 5.4.0-26 that surfaced two
+identical `task_struct` definitions (a pahole dedup leftover) that make `TYPE_ID_TARGET` on
+`task_struct` genuinely ambiguous, for libbpf as for nBPF.
 
 ### 8.4 Live-kernel integration tests
 
@@ -1205,7 +1212,7 @@ use — **resist the temptation to start there.**
 | **5** | **P3** kernel types + `PROG_TEST_RUN` contexts | `Vmlinux.XdpMd` test input; the whole UAPI surface is generated with docs and license; the internal-type package size is measured and the shipping form chosen; the compiler track's CO-RE (M10) uses the same types | — |
 | **6** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |
 | **7** | **P2** attach surface, demand-driven | Typo'd tracepoint name is a compile error | — |
-| **8** | NativeAOT, perf hardening, BTFHub matrix, benchmarks | Single static binary; ringbuf throughput within 15% of `cilium/ebpf` | — |
+| **8** | NativeAOT, perf hardening, benchmarks | Single static binary; ringbuf throughput within 15% of `cilium/ebpf` | — |
 
 **P4 is deliberately ahead of P2** — it is a smaller build and it changes day-to-day
 experience more.
@@ -1304,7 +1311,8 @@ corrupting field reads on some kernels."
 
 *Mitigation:* the libbpf differential oracle from day one
 ([§8.2](#82-the-libbpf-differential-oracle)) — relocate the same object with both
-engines and assert byte-identical instruction streams across the whole BTFHub matrix.
+engines and assert identical instruction streams across the whole kernel matrix of
+[§8.3](#83-co-re-portability-matrix-in-ci).
 
 *Fallback if it slips badly:* ship phases 1, 3, and 4 with build-time-pinned kernel
 targets. Still useful for fleets running one kernel version.
@@ -1361,7 +1369,7 @@ If the team has any F# tolerance, it is the better front end for
 | [`aya`](https://github.com/aya-rs/aya) | Rust | Pure-Rust loader + BPF programs in Rust. Relevant to [§11.1](#111-parallel-track-compiling-c-to-bpf). |
 | [`bcc`](https://github.com/iovisor/bcc) | Python/C++ | Runtime compilation model — the thing CO-RE replaced. Instructive as a counterexample. |
 | [`bpftool`](https://github.com/libbpf/bpftool) | C | Feature-probe logic and BTF dumping worth mirroring. |
-| [BTFHub](https://github.com/aquasecurity/btfhub) | — | Distro BTF blobs for the CI matrix. |
+| [BTFHub](https://github.com/aquasecurity/btfhub) | — | BTF of distribution kernels that shipped without, for the matrix of §8.3. |
 
 ## Appendix B: glossary
 

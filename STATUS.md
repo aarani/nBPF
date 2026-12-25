@@ -136,6 +136,9 @@ eng/gen-helper-probes.sh  Records which helpers each program type may call, on t
 eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots eight of them
 eng/helper-probes/     The recorded results per kernel
 eng/gen-kernel-btf.sh  Regenerates the minimized 5.4/6.8 kernel BTF fixtures
+eng/btf-matrix.tsv     The distribution kernels of the CO-RE portability matrix (DESIGN.md 8.3): where their BTF is downloaded from, pinned by sha256
+eng/btf-matrix-expected-failures.txt  The CO-RE relocations of the fixtures a kernel of the matrix cannot satisfy, and why
+eng/fetch-btf-matrix.sh  Downloads that BTF to artifacts/btf-matrix (CI caches it)
 eng/build-kernel.sh    Builds BPF-capable kernels: arm64 for Apple `container`, x86_64 for QEMU
 eng/kernel/            Their base config (Apple's default kernel) and config fragments
 eng/qemu-test.sh       Boots a kernel in QEMU and runs the Linux tests inside it (CI)
@@ -1288,6 +1291,11 @@ The BTF and ELF tests are pure parsing with no syscalls, so they run anywhere:
 ```bash
 dotnet test tests/Nbpf.Btf.Tests tests/Nbpf.Elf.Tests
 ```
+
+The CO-RE portability matrix is among them and is skipped until the kernels' BTF is there:
+`eng/fetch-btf-matrix.sh` downloads it (a few hundred megabytes of kernel packages, once; it needs
+`dpkg-deb`, `bsdtar`, `zstd`, `xz` and `lz4`, so Linux). CI's `build` job fetches it and requires it.
+A new relocation that some kernel cannot satisfy goes in `eng/btf-matrix-expected-failures.txt`.
 
 The C# compiler track's tests also run anywhere:
 
