@@ -535,7 +535,8 @@ netkit attach, as built:
   `CONFIG_NETKIT`), loaded from a `netkit/primary` or `netkit/peer` section with that
   expected attach type, or written in C# with `[Netkit]`. `AttachNetkit` creates a
   `BPF_LINK_TYPE_NETKIT` link through the pair's primary device (the kernel takes both
-  ends there), ordered as TCX links are; it updates, pins and detaches like any link.
+  ends there), ordered as TCX links are; it updates, pins and detaches like any link. The
+  link's information gives the device of the end the program is on, not the primary's.
   There is no older mechanism to fall back to: an older kernel gets
   `BpfFeatureUnsupportedException` naming 6.7.
 

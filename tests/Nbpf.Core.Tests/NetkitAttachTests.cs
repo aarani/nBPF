@@ -96,7 +96,7 @@ public class NetkitAttachTests
 
             var link = Assert.Single(BpfLink.List(), l => l.Id == listed.LinkId);
             Assert.Equal(
-                (BpfLinkType.Netkit, (int?)pair.Index, (BpfAttachType?)(end == NetkitAttachType.Primary ? BpfAttachType.NetkitPrimary : BpfAttachType.NetkitPeer)),
+                (BpfLinkType.Netkit, (int?)from, (BpfAttachType?)(end == NetkitAttachType.Primary ? BpfAttachType.NetkitPrimary : BpfAttachType.NetkitPeer)),
                 (link.Type, link.InterfaceIndex, link.AttachType));
 
             // The peer, in the same namespace, is asked about through its primary.
