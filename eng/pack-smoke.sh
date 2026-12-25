@@ -14,7 +14,8 @@
 # looks for, and the class the generator (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All) writes for each, which the application's code uses. The first project sets nothing for
 # being built as Debug by the application, and the application is not made optimized.
 #
-# Nbpf.Testing is what a program's tests reference: a third project, with that package alone, builds a packet with it and reads it back.
+# Nbpf.Testing is what a program's tests reference: a third project, with that package alone (which has to bring the loader), builds a packet with it, reads it
+# back, asks a requirement and compiles against a test run.
 #
 # Last, Nbpf.Compiler.Tool is installed as a .NET tool from the same feed, and its nbpf-compiler compiles the first project's assembly too.
 set -euo pipefail
@@ -216,11 +217,17 @@ cat > "$dir/testing/Testing.csproj" <<XML
 XML
 
 cat > "$dir/testing/Program.cs" <<'CS'
+using Nbpf.Core;
+using Nbpf.Kernel;
 using Nbpf.Testing;
 
 var frame = new PacketBuilder().Ethernet().IPv4("10.0.0.1", "10.0.0.2").Udp(40000, 53).Payload("hello").Build();
 var packet = ParsedPacket.Parse(frame);
 if (packet.Udp?.DestinationPort != 53 || !packet.ChecksumsValid) { Console.Error.WriteLine("error: the packet read back is not the one built"); return 1; }
+// Not run here, only compiled: a test run of an XDP program loads it, which needs privileges.
+Func<XdpProgram, XdpAction> run = program => program.Run(frame).Action;
+GC.KeepAlive(run);
+if (Requirements.KernelVersion("999.0") is null) { Console.Error.WriteLine("error: no kernel is that new"); return 1; }
 Console.WriteLine($"ok: built and read a packet of {frame.Length} bytes");
 return 0;
 CS
