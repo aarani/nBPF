@@ -26,7 +26,7 @@ public class ModuleResolutionTests
         public int FirstTracepoint { get; }
         public KernelTypes Types { get; }
 
-        public Kernel(string? unavailable = null)
+        public Kernel(string? unavailable = null, bool old = false)
         {
             var vmlinux = new BtfBlobBuilder();
             var i32 = vmlinux.AddInt("int", 4, BtfBlobBuilder.IntEncoding.Signed);
@@ -50,7 +50,7 @@ public class ModuleResolutionTests
                 new("first_module", BtfReader.ReadSplit(first.Build(), Vmlinux), FirstFd),
                 new("second_module", BtfReader.ReadSplit(second.Build(), Vmlinux), SecondFd),
             ];
-            Types = new KernelTypes(() => Vmlinux, _ => unavailable is null ? new(modules, null) : new([], unavailable));
+            Types = new KernelTypes(() => Vmlinux, _ => unavailable is null ? new(modules, null) : new([], unavailable, old));
         }
 
         public (uint Id, int ModuleFd) Resolve(string section)
@@ -116,6 +116,16 @@ public class ModuleResolutionTests
         using var kernel = new Kernel(unavailable: "listing the kernel's BTF objects needs CAP_SYS_ADMIN");
 
         Assert.Contains("needs CAP_SYS_ADMIN", Assert.Throws<InvalidOperationException>(() => kernel.Resolve("fentry/module_fn")).Message);
+    }
+
+    [Fact]
+    public void A_kernel_that_does_not_name_modules_is_told_the_release_that_does()
+    {
+        using var kernel = new Kernel(unavailable: "the kernel does not say which module a BTF object is of", old: true);
+
+        var error = Assert.Throws<BpfFeatureUnsupportedException>(() => kernel.Resolve("fentry/first_module:module_fn"));
+
+        Assert.Equal("5.11", error.MinimumKernel);
     }
 
     [Theory]
