@@ -45,7 +45,7 @@ public class ExternTests
             b.AddFunc(name, proto, BtfLinkage.Global);
         var kernel = BtfReader.Read(b.Build());
 
-        var resolved = Externs.KernelFunction(declared, kernel, weak: false);
+        var resolved = Externs.KernelFunction(declared, new KernelTypes(() => kernel, _ => new([], null)), weak: false);
 
         Assert.Equal(found, kernel[resolved.BtfId].Name);
     }

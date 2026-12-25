@@ -10,10 +10,10 @@ namespace Nbpf.Core.ObjectFile;
 
 internal enum ExternKind
 {
-    /// <summary>A kernel function the program calls (a kfunc), by its id in the running kernel's BTF.</summary>
+    /// <summary>A kernel function the program calls (a kfunc), by its id in the running kernel's BTF, or a module's.</summary>
     Function,
 
-    /// <summary>A kernel variable with a type, by its id in the running kernel's BTF.</summary>
+    /// <summary>A kernel variable with a type, by its id in the running kernel's BTF, or a module's.</summary>
     Variable,
 
     /// <summary>A kernel symbol of no type (<c>extern const void</c>), by its address.</summary>
@@ -23,12 +23,16 @@ internal enum ExternKind
     Config,
 }
 
-/// <summary>One extern of the object, resolved against the running kernel. <see cref="Missing"/> is a weak one the kernel does not have.</summary>
-internal readonly record struct Extern(ExternKind Kind, int BtfId = 0, ulong Address = 0, int Offset = 0, bool Missing = false);
+/// <summary>
+/// One extern of the object, resolved against the running kernel. <see cref="Missing"/> is a weak one the kernel does not have. For a function or a variable of a
+/// module, <see cref="ModuleFd"/> is the module's BTF and <see cref="FdIndex"/> its place in the program's fd array, which a call names it by; both 0 for
+/// the kernel's own.
+/// </summary>
+internal readonly record struct Extern(ExternKind Kind, int BtfId = 0, ulong Address = 0, int Offset = 0, bool Missing = false, int ModuleFd = 0, short FdIndex = 0);
 
 /// <summary>
-/// What the object declares with <c>__ksym</c> and <c>__kconfig</c> (libbpf's externs), resolved: kernel functions and variables against the running kernel's BTF,
-/// untyped symbols against <c>/proc/kallsyms</c>, and configuration values against the kernel's configuration.
+/// What the object declares with <c>__ksym</c> and <c>__kconfig</c> (libbpf's externs), resolved: kernel functions and variables against the running kernel's BTF
+/// and its modules', untyped symbols against <c>/proc/kallsyms</c>, and configuration values against the kernel's configuration.
 /// </summary>
 internal sealed class Externs
 {
@@ -44,7 +48,12 @@ internal sealed class Externs
 
     internal bool TryGet(string name, out Extern found) => _byName.TryGetValue(name, out found);
 
-    internal static Externs Resolve(IElfObject elf, IBtfTypeGraph? btf, Lazy<IBtfTypeGraph> kernelBtf)
+    /// <summary>The fds of the modules whose kfuncs the object calls, from index 1 (0 is the kernel itself), or null when it calls none.</summary>
+    internal int[]? FdArray => _moduleFds.Count == 0 ? null : [0, .. _moduleFds];
+
+    private readonly List<int> _moduleFds = [];
+
+    internal static Externs Resolve(IElfObject elf, IBtfTypeGraph? btf, KernelTypes kernel, IKernelFeatures features)
     {
         var externs = new Externs();
         if (btf is null)
@@ -56,18 +65,19 @@ internal sealed class Externs
         if (btf.Find(Ksyms, BtfKind.Datasec) is IBtfDatasec ksyms)
         {
             foreach (var function in ksyms.Functions)
-                externs._byName[function.Name] = KernelFunction(function.Name, kernelBtf.Value, weak.Contains(function.Name));
+                externs._byName[function.Name] = externs.Callable(function.Name, KernelFunction(function.Name, kernel, weak.Contains(function.Name)), kernel, features, weak.Contains(function.Name));
             var untyped = new List<string>();
             foreach (var variable in ksyms.Variables.Select(v => v.Variable))
             {
                 if (Strip(variable.Type) is null)
                     untyped.Add(variable.Name);
                 else
-                    externs._byName[variable.Name] = kernelBtf.Value.Find(variable.Name, BtfKind.Var) is { } found
-                        ? new Extern(ExternKind.Variable, BtfId: found.Id)
+                    externs._byName[variable.Name] = kernel.Find(variable.Name, BtfKind.Var) is var (found, module)
+                        ? new Extern(ExternKind.Variable, BtfId: found.Id, ModuleFd: module?.Fd ?? 0)
                         : weak.Contains(variable.Name)
                             ? new Extern(ExternKind.Variable, Missing: true)
-                            : throw new InvalidOperationException($"the running kernel's BTF has no variable '{variable.Name}', which the object declares as a typed __ksym.");
+                            : throw new InvalidOperationException(
+                                $"the running kernel's BTF has no variable '{variable.Name}', which the object declares as a typed __ksym. {kernel.ModulesSearched}");
             }
 
             externs.ResolveAddresses(untyped, weak);
@@ -80,20 +90,54 @@ internal sealed class Externs
     }
 
     /// <summary>
-    /// The function of the kernel's BTF that an extern of this name is: as libbpf, the name without its "___flavour" suffix, and nothing else, so
-    /// an object means the same to both (<c>scx_bpf_dsq_insert___v2___compat</c> is <c>scx_bpf_dsq_insert___v2</c>).
+    /// The function of the kernel's BTF, or else of a module's, that an extern of this name is: as libbpf, the name without its "___flavour" suffix, so
+    /// an object means the same to both (<c>scx_bpf_dsq_insert___v2___compat</c> is <c>scx_bpf_dsq_insert___v2</c>). <see cref="Extern.ModuleFd"/> says
+    /// which module's it is.
     /// </summary>
-    internal static Extern KernelFunction(string name, IBtfTypeGraph kernel, bool weak)
+    internal static Extern KernelFunction(string name, KernelTypes kernel, bool weak)
     {
         var essential = EssentialName(name);
         // A kfunc whose last argument the verifier fills in itself was named "..._impl" before 7.0 hid that argument (bpf_wq_set_callback): the call is the same.
-        return (kernel.Find(essential, BtfKind.Func) ?? kernel.Find(essential + "_impl", BtfKind.Func)) is { } found
-            ? new Extern(ExternKind.Function, BtfId: found.Id)
+        // As libbpf, the modules are searched only when the kernel itself has no such function.
+        var found = kernel.Vmlinux.Find(essential, BtfKind.Func) is { } own ? (own, null)
+            : kernel.Vmlinux.Find(essential + "_impl", BtfKind.Func) is { } implementation ? (implementation, null)
+            : kernel.FindInModules(essential, BtfKind.Func) ?? kernel.FindInModules(essential + "_impl", BtfKind.Func);
+        return found is var (function, module)
+            ? new Extern(ExternKind.Function, BtfId: function.Id, ModuleFd: module?.Fd ?? 0)
             : weak
                 ? new Extern(ExternKind.Function, Missing: true)
-                : throw new InvalidOperationException($"the running kernel has no kfunc '{essential}' (its BTF has no function of that name): it needs a newer kernel, or one built with the feature.");
+                : throw new InvalidOperationException(
+                    $"the running kernel has no kfunc '{essential}' (its BTF has no function of that name): it needs a newer kernel, or one built with the feature, " +
+                    $"or the module that has it loaded. {kernel.ModulesSearched}");
     }
 
+    /// <summary>
+    /// Gives a module's kfunc its place in the fd array, or, on a kernel that cannot call one, says so: a weak one is left missing, for the program's own
+    /// check (<c>bpf_ksym_exists</c>) to skip.
+    /// </summary>
+    private Extern Callable(string name, Extern function, KernelTypes kernel, IKernelFeatures features, bool weak)
+    {
+        const int EINVAL = 22; // what a kernel without module kfuncs answers such a call
+        if (function.ModuleFd == 0)
+            return function;
+
+        if (!features.HasAttachFeature(BpfAttachFeature.ModuleKfunc))
+        {
+            return weak
+                ? new Extern(ExternKind.Function, Missing: true)
+                : throw new BpfFeatureUnsupportedException(
+                    $"calling '{name}', a kfunc of the kernel module '{kernel.Modules.First(m => m.Fd == function.ModuleFd).Name}',", "5.16", EINVAL);
+        }
+
+        var index = _moduleFds.IndexOf(function.ModuleFd);
+        if (index < 0)
+        {
+            _moduleFds.Add(function.ModuleFd);
+            index = _moduleFds.Count - 1;
+        }
+
+        return function with { FdIndex = checked((short)(index + 1)) };
+    }
     /// <summary>libbpf's <c>bpf_core_essential_name_len</c>: a name up to its last "___" that has something other than an underscore on each side.</summary>
     private static string EssentialName(string name)
     {
@@ -113,14 +157,16 @@ internal sealed class Externs
         {
             // "address type name" and, for a module's symbol, "[module]".
             var parts = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 3 && wanted.Contains(parts[2]) && ulong.TryParse(parts[0], NumberStyles.HexNumber, null, out var address) && address != 0)
+            if (parts.Length >= 3 && wanted.Contains(parts[2]) && ulong.TryParse(parts[0], NumberStyles.HexNumber, null, out var address) && address != 0)
             {
+                // As libbpf: a name at two addresses could mean either.
+                if (_byName.TryGetValue(parts[2], out var found) && found.Address != address)
+                    throw new InvalidOperationException($"/proc/kallsyms has '{parts[2]}' at two addresses, 0x{found.Address:x} and 0x{address:x}: the __ksym is ambiguous.");
                 _byName[parts[2]] = new Extern(ExternKind.Address, Address: address);
-                wanted.Remove(parts[2]);
             }
         }
 
-        foreach (var name in wanted)
+        foreach (var name in wanted.Where(n => !_byName.ContainsKey(n)))
         {
             _byName[name] = weak.Contains(name)
                 ? new Extern(ExternKind.Address, Missing: true)

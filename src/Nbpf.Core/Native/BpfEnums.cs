@@ -20,6 +20,7 @@ internal enum BpfCmd
     BtfLoad = 18,
     BtfGetFdById = 19,
     MapFreeze = 22,
+    BtfGetNextId = 23,
     LinkCreate = 28,
     LinkDetach = 34,
     LinkUpdate = 29,

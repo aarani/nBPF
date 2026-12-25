@@ -111,6 +111,8 @@ internal unsafe struct ProgLoadAttr
     public uint LineInfoCnt;
     public uint AttachBtfId;     // fentry/fexit: the kernel function's id in vmlinux BTF (5.5)
     public uint AttachBtfObjFd;  // 0 = vmlinux; a module's BTF fd otherwise (5.11)
+    public uint CoreReloCnt;     // the kernel's own CO-RE, which this loader does not use
+    public ulong FdArray;        // int[]: the module BTF fds a kfunc call's offset indexes (5.14)
 }
 
 /// <summary>Attr for BPF_BTF_GET_FD_BY_ID.</summary>

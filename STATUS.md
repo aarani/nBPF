@@ -740,6 +740,13 @@ fentry/fexit:
   `BpfProgram.LoadTracing(type, function, insns)` does the same for
   hand-assembled programs, and `BpfProgram.TracingTarget` says what each
   program was loaded for.
+- **In a module:** a function the kernel's BTF has not is looked for in the
+  loaded modules' (`/sys/kernel/btf/<module>`), and the program is loaded with
+  that module's BTF (`attach_btf_obj_fd`, 5.11); `SEC("fentry/<module>:<function>")`
+  names the module, as libbpf does, and `vmlinux:` keeps to the kernel. The same
+  holds for `fexit`, `fmod_ret`, `tp_btf` and LSM targets, `LoadTracing` and
+  CO-RE: a type the kernel has not is relocated against the modules' own.
+  Listing the modules' BTF needs `CAP_SYS_ADMIN`.
 - **Attaching:** `BpfProgram.AttachTracing()` attaches it with
   `BPF_RAW_TRACEPOINT_OPEN`, as libbpf does. That works wherever fentry does
   (5.5+), and returns a file descriptor, so the program detaches when the
@@ -759,6 +766,10 @@ fentry/fexit:
   - A hand-assembled fentry program loads, attaches and reattaches.
   - An unknown function is refused.
   - On a kernel without fentry, the load reports what's missing.
+  - Targets, kfuncs and CO-RE in a module (`ModuleAttachTests`,
+    `KernelConntrackTests`) use conntrack, which `ci.yml`'s `linux-tests` job
+    loads first; how each is found is also tested on BTF built in the test
+    (`ModuleResolutionTests`, `CoreReloModuleTests`).
 
   On 6.18 the fentry tests run for real. On 5.4.302 in QEMU the probe says no,
   they skip, and the load reports "needs 5.5".
@@ -1152,8 +1163,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   it can be turned off and a program the compiler refuses stops the host's build), unit tests of the lookup, a Linux test that loads by type, and `eng/pack-smoke.sh` (an application that gets the targets through `Nbpf.Userspace.All`). The typed skeleton over it (names and types as C# members) is the skeleton generator above. **Packaging** (built; `0.1.0-preview.5` is on nuget.org): `eng/pack.sh` makes the packages and `eng/pack-smoke.sh` builds a program from them (see below). **Versions and releases:** the git tags are the only place a version is written. A tag `v<major>.<minor>.<patch>[-<prerelease>]` is that version (`v0.1.0-preview.2` is 0.1.0-preview.2, `v0.1.0` is stable; a suffix makes it a prerelease on nuget.org), and `eng/version.sh` works it out with MinVer (`eng/version/Nbpf.Version.csproj`, the only project that uses it): a commit after a tag is `<tag>.<commits since>` (0.1.0-preview.2.5), before any tag 0.1.0-preview.0.<commits>, and after a stable tag the next patch as `0.1.1-preview.0.<commits>`. `eng/pack.sh` passes that version to every pack and writes it to `artifacts/version.txt`; an ordinary build is 0.0.0-dev. To release: tag a commit of `main` and push the tag (`git tag v0.1.0-preview.2 && git push origin v0.1.0-preview.2`). **Publishing to nuget.org:** the tag runs `ci.yml`, whose `packages` job first runs `eng/check-release-tag.sh` (the tag is a version, its commit is on `main`, and the version worked out from the checkout is exactly the tag's, so nothing follows it), and its `publish` job, after build, packages, linux-tests, interop and the whole kernel matrix (`live-kernels.yml`, which `ci.yml` calls for a tag) pass, pushes every `.nupkg` and `.snupkg` with `dotnet nuget push --skip-duplicate`. There is no API key: the job runs in the `package` environment with `id-token: write`, and `NuGet/login` trades its OIDC token for a short-lived key under a trusted publishing policy on nuget.org (owner is the nuget.org user in the repository variable `NUGET_USER`, patterns `nBPF*` and `Nbpf.*`, repository `aarani/nBPF`, workflow `ci.yml`, environment `package`). Each package carries `PACKAGE.md` as its readme, its XML documentation (for what an editor shows; not the compiler's), a symbols package (none for the metas and the compiler, which have no assembly), and a deterministic build; `eng/pack.sh` turns on `ContinuousIntegrationBuild` in CI only (it rewrites the PDBs' source paths to `/_/`, which the tests, reading sources by those paths, cannot have).
 
   **Externs and kfuncs.** The loader resolves what an object declares with `__ksym` and `__kconfig` (libbpf's externs): kernel functions by name in the running
-  kernel's BTF (without a `___flavour` suffix, as libbpf), typed variables likewise, untyped symbols from `/proc/kallsyms`, and configuration values into a read-only map (weak ones the kernel lacks are
-  zero). In C#, `Kfuncs.*` in `Nbpf.Kernel.Types` has a stub for each of the 272 kernel functions the pinned kernel tags (`eng/gen-kfuncs.cs`): task, cgroup and
+  kernel's BTF, or else a loaded module's (without a `___flavour` suffix, as libbpf; a module's kfunc is called through the program's fd array, 5.16), typed variables likewise, untyped symbols from `/proc/kallsyms`, and configuration values into a read-only map (weak ones the kernel lacks are
+  zero). In C#, `Kfuncs.*` in `Nbpf.Kernel.Types` has a stub for each of the 302 kernel functions the pinned kernel and its modules tag (`eng/gen-kfuncs.cs`): conntrack, task, cgroup and
   cpumask references, RCU locks, dynptrs, packet slices, open-coded iterators, crypto, work queues, casts, allocated objects in linked lists and red-black trees
   (`Kptr<T>` and `PercpuKptr<T>` in map values), arena pages and more. A per-CPU kernel variable is declared `[Ksym]` and read through `Bpf.ThisCpuPtr` and its siblings. Those of struct_ops interfaces (sched_ext,
   TCP congestion control, HID-BPF, qdiscs) are called from `[StructOps]` members. Run on real kernels (`ExternTests`, `KernelKfuncTests`,

@@ -20,4 +20,10 @@ public enum BpfAttachFeature
 
     /// <summary>The same on user-space code, <c>uprobe.session</c> (Linux 6.13).</summary>
     UprobeSession,
+
+    /// <summary>The kernel says which module a BTF object is of, so that types and functions of modules are found and programs attach to them (Linux 5.11).</summary>
+    ModuleBtf,
+
+    /// <summary>A program calls a kfunc of a kernel module (Linux 5.16).</summary>
+    ModuleKfunc,
 }

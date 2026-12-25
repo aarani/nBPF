@@ -94,6 +94,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Which kernel is this
         run: uname -r
+      # The module BTF tests use conntrack's kfuncs, functions and types, a module on this kernel. NBPF_EXPECT_MODULES makes them run, and fail where it is
+      # not there after all, rather than skip.
+      - name: Load nf_conntrack
+        run: |
+          sudo modprobe nf_conntrack
+          ls -l /sys/kernel/btf/nf_conntrack
+          echo "NBPF_EXPECT_MODULES=nf_conntrack" >> "$GITHUB_ENV"
       - name: Test in privileged Linux container
         run: ./eng/test-linux.sh
       # The C# to BPF compiler's output, loaded into this runner's kernel (the 7.0 leg of
@@ -131,6 +138,9 @@ jobs:
           name: tracefs-formats
           path: tracefs-*.formats.gz
           retention-days: 14
+      # Two of the objects are on conntrack's functions and kfuncs, which are in a module here.
+      - name: Load nf_conntrack
+        run: sudo modprobe nf_conntrack
       - name: libbpf and bpftool load the objects nBPF's compiler writes
         run: eng/interop-bpftool.sh
       - name: nBPF's loader runs objects built the libbpf way

@@ -147,7 +147,8 @@ internal static class BpfLinker
             if (insns[index].OpCode != Asm.CallOpCode || found.Kind != ExternKind.Function)
                 throw new InvalidDataException($"Program '{programName}': the call of '{name}' is not a call of a kernel function.");
             // A weak kfunc the kernel lacks leaves a call that no verifier takes, to be skipped by the program's own check (bpf_ksym_exists).
-            insns[index] = found.Missing ? insns[index].WithSrcImm(0, MissingKfunc) : insns[index].WithSrcImm(Asm.PseudoKfuncCall, found.BtfId);
+            // The offset of a module's kfunc is where in the program's fd array the module's BTF is.
+            insns[index] = found.Missing ? insns[index].WithSrcImm(0, MissingKfunc) : insns[index].WithSrcImm(Asm.PseudoKfuncCall, found.BtfId).WithOffset(found.FdIndex);
             return;
         }
 
@@ -158,7 +159,7 @@ internal static class BpfLinker
         var (source, low, high) = found.Kind switch
         {
             _ when found.Missing => ((byte)0, 0, 0),
-            ExternKind.Function or ExternKind.Variable => (Asm.PseudoBtfId, found.BtfId, 0),
+            ExternKind.Function or ExternKind.Variable => (Asm.PseudoBtfId, found.BtfId, found.ModuleFd),
             ExternKind.Address => ((byte)0, unchecked((int)(found.Address + (ulong)addend)), unchecked((int)((found.Address + (ulong)addend) >> 32))),
             _ => (Asm.PseudoMapValue, mapFds[".kconfig"], found.Offset + addend),
         };

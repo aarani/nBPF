@@ -101,14 +101,14 @@ public sealed class BpfObject : IDisposable
         var btf = rawBtf is null ? null : BtfReader.Read(rawBtf);
         var extInfo = ReadBtfExt(elf);
 
-        // Parsed at most once, and only if CO-RE or a BTF-typed program needs it.
-        var kernelBtf = new Lazy<IBtfTypeGraph>(TracingAttachment.LoadKernelBtf);
-
-        ApplyCoreRelocations(elf, btf, extInfo, options, kernelBtf);
-        // __ksym and __kconfig, against the running kernel.
-        var externs = Externs.Resolve(elf, btf, kernelBtf);
-
         var features = options?.Features ?? KernelFeatures.Running;
+        // Parsed at most once, and only if CO-RE or a BTF-typed program needs it; the modules' only for what the kernel's own has not.
+        using var kernel = KernelTypes.Running(features);
+
+        ApplyCoreRelocations(elf, btf, extInfo, options, kernel);
+        // __ksym and __kconfig, against the running kernel.
+        var externs = Externs.Resolve(elf, btf, kernel, features);
+
         var maps = new Dictionary<string, BpfObjectMap>();
         var programs = new Dictionary<string, BpfProgram>();
         var pins = new LoadPins(options);
@@ -175,7 +175,7 @@ public sealed class BpfObject : IDisposable
                     throw new ArgumentException($"The object has no program named '{name}' (BpfLoadOptions.AttachTargets).");
             var usdt = UsdtMaps.Of(maps);
             // A struct_ops program is loaded for the structure and member that name it, which the object's struct_ops variables say.
-            var (structOps, slots) = LayOutStructOps(elf, btf, linkedPrograms, kernelBtf, features);
+            var (structOps, slots) = LayOutStructOps(elf, btf, linkedPrograms, kernel, features);
             // A struct_ops map is made with the object's BTF, unlike other maps, which only describe themselves with it.
             if (structOps.Count > 0 && btfHandle is null)
                 throw new BpfException($"A struct_ops map needs the object's BTF, which the kernel refused: {btfError ?? "the object has none"}", 22);
@@ -200,13 +200,14 @@ public sealed class BpfObject : IDisposable
                 // An freplace program, and an fentry or fexit program given a target, are loaded for a function of another program instead.
                 var onProgram = ResolveProgramTarget(linked, tracing, options, btf, features);
                 if (onProgram is not null && tracing is not null)
-                    tracing = tracing with { Function = onProgram.Function };
-                var (expectedAttachType, attachBtfId) = onProgram is not null
-                    ? (tracing is null ? 0u : (uint)TracingAttachment.AttachTypeFor(tracing.AttachType), onProgram.BtfId)
+                    tracing = tracing with { Function = onProgram.Function, Module = null };
+                // A target in a module is named with the module's BTF.
+                var (expectedAttachType, attachBtfId, moduleFd) = onProgram is not null
+                    ? (tracing is null ? 0u : (uint)TracingAttachment.AttachTypeFor(tracing.AttachType), onProgram.BtfId, 0)
                     : tracing is not null
-                    ? TracingAttachment.ResolveForLoad(tracing, () => kernelBtf.Value, features)
-                    : linked.Type == BpfProgType.StructOps ? (slot.Member, slot.BtfId)
-                    : (cgroupHook is { } hook ? (uint)hook : ProgSections.ExpectedAttachType(linked.SectionName), 0u);
+                    ? TracingAttachment.ResolveForLoad(tracing, kernel, features)
+                    : linked.Type == BpfProgType.StructOps ? (slot.Member, slot.BtfId, 0)
+                    : (cgroupHook is { } hook ? (uint)hook : ProgSections.ExpectedAttachType(linked.SectionName), 0u, 0);
                 // A program of a multi-probe section is loaded for the multi link where the kernel has it, and as a plain kprobe where not.
                 BpfAttachType? multi = linked.Type != BpfProgType.Kprobe ? null
                     : ProgSections.IsKprobeMulti(linked.SectionName) && features.HasAttachFeature(BpfAttachFeature.KprobeMulti) ? BpfAttachType.TraceKprobeMulti
@@ -237,7 +238,7 @@ public sealed class BpfObject : IDisposable
                 {
                     handle = BpfSyscall.LoadProgram(
                         linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId, programBtf,
-                        flags, onProgram?.Program.Handle.Fd ?? 0);
+                        flags, onProgram?.Program.Handle.Fd ?? moduleFd, externs.FdArray);
                 }
                 catch (BpfVerifierException refused)
                 {
@@ -315,7 +316,7 @@ public sealed class BpfObject : IDisposable
 
     /// <summary>The object's struct_ops variables laid out for the running kernel, and for each program they name, the structure and member it is loaded for.</summary>
     private static (List<(StructOpsDefinition Definition, StructOpsLayout Layout)>, Dictionary<string, (uint Member, uint BtfId)>) LayOutStructOps(
-        IElfObject elf, IBtfTypeGraph? btf, IReadOnlyList<LinkedProgram> programs, Lazy<IBtfTypeGraph> kernelBtf, IKernelFeatures features)
+        IElfObject elf, IBtfTypeGraph? btf, IReadOnlyList<LinkedProgram> programs, KernelTypes kernel, IKernelFeatures features)
     {
         var definitions = new List<(StructOpsDefinition, StructOpsLayout)>();
         var slots = new Dictionary<string, (uint Member, uint BtfId)>();
@@ -329,7 +330,7 @@ public sealed class BpfObject : IDisposable
 
         foreach (var definition in read)
         {
-            var layout = StructOpsObject.Layout(definition, kernelBtf.Value);
+            var layout = StructOpsObject.Layout(definition, kernel.Vmlinux);
             definitions.Add((definition, layout));
             foreach (var (_, program, member) in layout.Functions)
             {
@@ -390,15 +391,17 @@ public sealed class BpfObject : IDisposable
 
     /// <summary>CO-RE, applied before any linking (DESIGN §4.4 step 4). Kernel BTF is
     /// only loaded when the object actually carries relocations, so non-CO-RE objects
-    /// keep loading on kernels without <c>/sys/kernel/btf/vmlinux</c>.</summary>
+    /// keep loading on kernels without <c>/sys/kernel/btf/vmlinux</c>. A type the kernel's
+    /// BTF has not is looked for in the modules', unless the caller gave a target BTF (as libbpf).</summary>
     private static void ApplyCoreRelocations(
-        IElfObject elf, IBtfTypeGraph? btf, IBtfExtInfo? extInfo, BpfLoadOptions? options, Lazy<IBtfTypeGraph> kernelBtf)
+        IElfObject elf, IBtfTypeGraph? btf, IBtfExtInfo? extInfo, BpfLoadOptions? options, KernelTypes kernel)
     {
         if (extInfo is null || extInfo.CoreRelos.Count == 0)
             return;
 
-        var target = options?.TargetBtf ?? kernelBtf.Value;
-        CoreRelocator.Apply(elf, btf!, extInfo, target, new CoreReloResolver()); // ReadBtfExt: there is .BTF
+        var target = options?.TargetBtf ?? kernel.Vmlinux;
+        Func<IReadOnlyList<IBtfTypeGraph>>? modules = options?.TargetBtf is null ? () => [.. kernel.Modules.Select(m => m.Btf)] : null;
+        CoreRelocator.Apply(elf, btf!, extInfo, target, new CoreReloResolver(), modules); // ReadBtfExt: there is .BTF
     }
 
     /// <summary>A read-only section's spec with the host's values written over what the object was compiled with.</summary>

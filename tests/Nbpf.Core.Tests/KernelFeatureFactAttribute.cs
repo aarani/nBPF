@@ -27,10 +27,14 @@ public sealed class KernelFeatureFactAttribute : FactAttribute
     /// <summary>The oldest kernel the test can run on, such as "5.8".</summary>
     public string? MinKernel { get; set; }
 
+    /// <summary>A kernel module the test needs loaded, with its BTF (<see cref="TestModules"/>).</summary>
+    public string? NeedsModule { get; set; }
+
     public override string? Skip
     {
         get => base.Skip
             ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
+            ?? (NeedsModule is { } module ? TestModules.SkipReason(module) : null)
             ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback, Pinning);
         set => base.Skip = value;
     }
@@ -45,10 +49,15 @@ public sealed class KernelFeatureTheoryAttribute : TheoryAttribute
     public bool Cgroup2 { get; set; }
     public bool Ipv6Loopback { get; set; }
     public bool Pinning { get; set; }
+    public string? MinKernel { get; set; }
+    public string? NeedsModule { get; set; }
 
     public override string? Skip
     {
-        get => base.Skip ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback, Pinning);
+        get => base.Skip
+            ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
+            ?? (NeedsModule is { } module ? TestModules.SkipReason(module) : null)
+            ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback, Pinning);
         set => base.Skip = value;
     }
 }
