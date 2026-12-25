@@ -57,25 +57,22 @@ internal static class CoreRelocator
 
     /// <summary>
     /// Patches the single instruction at <paramref name="index"/> with a resolved
-    /// relocation. A poisoned result replaces the instruction (both slots of an
-    /// ld_imm64) with the invalid call. Otherwise the patched field follows from the instruction class: the 16-bit
-    /// offset of a memory access (LDX/ST/STX), the imm of an ALU/ALU64 op, or the
-    /// 64-bit imm spread across a two-slot ld_imm64. A memory access whose field has
-    /// another size on the target also gets that width, or is poisoned where that would
-    /// change the value (<see cref="CoreReloResult.PoisonAccess"/>). Anything else — or a value that
-    /// does not fit the field, or a validated mismatch against
-    /// <see cref="CoreReloResult.OldValue"/> — is an <see cref="InvalidDataException"/>.
+    /// relocation, by libbpf's rules (bpf_core_patch_insn). The patched field follows from
+    /// the instruction class: the 16-bit offset of a memory access (LDX/ST/STX), the imm
+    /// of an ALU/ALU64 op with an immediate operand, or the 64-bit imm spread across a
+    /// two-slot ld_imm64. A poisoned result replaces the instruction (both slots of an
+    /// ld_imm64) with the invalid call, and so does an ALU value that the 32-bit imm
+    /// cannot carry. A memory access whose field has another size on the target also gets
+    /// that width, or is poisoned where that would change the value
+    /// (<see cref="CoreReloResult.PoisonAccess"/>). Any other instruction, an ld_imm64 of
+    /// another shape than the compiler emits, an offset that does not fit its field, or a
+    /// validated mismatch against <see cref="CoreReloResult.OldValue"/> is an
+    /// <see cref="InvalidDataException"/>.
     /// </summary>
     internal static void Patch(Span<BpfInsn> insns, int index, in CoreReloResult result)
     {
         if (index < 0 || index >= insns.Length)
             throw new ArgumentOutOfRangeException(nameof(index), index, "Instruction index out of range");
-
-        if (result.Poison)
-        {
-            PoisonInstruction(insns, index);
-            return;
-        }
 
         var insn = insns[index];
         var opCode = insn.OpCode;
@@ -85,6 +82,12 @@ internal static class CoreRelocator
             case Asm.BPF_LDX:
             case Asm.BPF_ST:
             case Asm.BPF_STX:
+                if (result.Poison)
+                {
+                    PoisonInstruction(insns, index);
+                    break;
+                }
+
                 if (result.Validate && insn.Offset != unchecked((short)result.OldValue))
                     throw new InvalidDataException($"Expected baked-in offset {result.OldValue} at index {index}, but the instruction carries {insn.Offset}");
 
@@ -104,21 +107,43 @@ internal static class CoreRelocator
 
                 insns[index] = insn.WithOffset((short)result.NewValue);
                 break;
-            case Asm.BPF_ALU:
-            case Asm.BPF_ALU64:
+            case Asm.BPF_ALU or Asm.BPF_ALU64 when (opCode & Asm.BPF_X) == 0: // an immediate operand, not a register
+                if (result.Poison)
+                {
+                    PoisonInstruction(insns, index);
+                    break;
+                }
+
                 if (result.Validate && insn.Imm != unchecked((int)result.OldValue))
                     throw new InvalidDataException($"Expected baked-in immediate {result.OldValue} at index {index}, but the instruction carries {insn.Imm}");
 
-                if (result.NewValue > uint.MaxValue)
-                    throw new InvalidDataException($"Relocated immediate {result.NewValue} does not fit in 32 bits");
+                // ALU zero-extends its imm and ALU64 sign-extends it. A value it cannot carry fails only the paths that reach this instruction.
+                var fits = (opCode & Asm.ClassMask) == Asm.BPF_ALU
+                    ? result.NewValue <= uint.MaxValue
+                    : unchecked((long)result.NewValue) is >= int.MinValue and <= int.MaxValue;
+                if (!fits)
+                {
+                    PoisonInstruction(insns, index);
+                    break;
+                }
 
                 insns[index] = insn.WithImm(unchecked((int)result.NewValue));
                 break;
             case Asm.BPF_LD when opCode == Asm.LdImm64OpCode:
+                // Checked before anything is written: the second slot of a malformed pair is another instruction.
                 if (index + 1 >= insns.Length)
                     throw new InvalidDataException($"Instruction at index {index} is a two-slot ld_imm64, but the next slot is missing");
 
                 var nextSlot = insns[index + 1];
+                if (insn.Src != Reg.R0 || insn.Offset != 0 || nextSlot.OpCode != 0 || nextSlot.Regs != 0 || nextSlot.Offset != 0)
+                    throw new InvalidDataException($"The ld_imm64 at index {index} is not of the form a CO-RE relocation patches: a plain immediate in two slots.");
+
+                if (result.Poison)
+                {
+                    PoisonInstruction(insns, index);
+                    break;
+                }
+
                 var currentValue = (uint)insn.Imm | ((ulong)(uint)nextSlot.Imm << 32);
 
                 if (result.Validate && currentValue != result.OldValue)

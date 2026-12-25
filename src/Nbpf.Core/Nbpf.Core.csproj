@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The raw BTF passes the source generator needs too (it is netstandard2.0 and cannot reference this library). -->
+    <Compile Include="../Shared/EssentialNames.cs" Link="Shared/EssentialNames.cs" />
     <Compile Include="../Shared/BtfRecords.cs" Link="Shared/BtfRecords.cs" />
     <Compile Include="../Shared/BtfDatasecFixup.cs" Link="Shared/BtfDatasecFixup.cs" />
     <Compile Include="../Shared/GlobalDataSections.cs" Link="Shared/GlobalDataSections.cs" />

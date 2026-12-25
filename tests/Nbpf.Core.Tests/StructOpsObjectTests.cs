@@ -110,6 +110,19 @@ public class StructOpsObjectTests
         Assert.Contains("does not fit its section", Assert.Throws<InvalidDataException>(() => Read(btf, held, declared: 8)).Message);
     }
 
+    // libbpf cuts a flavour suffix at the last "___" with something other than an underscore on each side.
+    [Theory]
+    [InlineData("some_ops", "some_ops")]
+    [InlineData("some_ops___local", "some_ops")]
+    [InlineData("some_ops___v2___local", "some_ops___v2")]
+    [InlineData("___some_ops", "___some_ops")]
+    public void A_structure_is_the_variables_type_without_its_flavour_suffix(string declared, string structure)
+    {
+        var btf = Object((builder, integer) => builder.AddStruct(declared, 8, new BtfBlobBuilder.Member("flags", integer, 0)));
+
+        Assert.Equal(structure, Assert.Single(Read(btf)).Structure);
+    }
+
     /// <summary>An object that is its <c>.struct_ops</c> section.</summary>
     private sealed class OneSection(byte[] data, ulong size) : IElfObject, IElfSection
     {

@@ -299,7 +299,11 @@ only the distance, and is followed all the same.
 
 **4. CO-RE.** Driven by `.BTF.ext`'s `core_relo` records. Each relocation is a "spec" —
 an access string like `0:1:2` against a local type — re-resolved against target vmlinux
-BTF by structural name matching, then patched into the instruction immediate.
+BTF by structural name matching, then patched into the instruction immediate. What cannot be made right is poisoned
+as libbpf poisons it (the invalid call the verifier refuses only where it is reachable): a missing field or enum value,
+an access whose size cannot change, a value an ALU instruction's immediate cannot carry. Names are matched without
+their `___flavour` suffix, cut at the last one, here and wherever else a program declares a kernel name of its own
+(struct_ops, externs).
 
 Implement in this order:
 
