@@ -33,8 +33,7 @@ public static partial class AutoLayoutUse
     [Xdp]
     public static XdpAction Local(XdpContext ctx)
     {
-        AutoLayoutMaps.Shuffled key = default; // error NBPF2006
-        return key.Tag == 0 ? XdpAction.Pass : XdpAction.Drop; // error NBPF2006
+        AutoLayoutMaps.Shuffled key = default; key.Value = ctx.IngressIfindex; return key.Value == 0 ? XdpAction.Pass : XdpAction.Drop; // error NBPF2006
     }
 
     [Syscall]
