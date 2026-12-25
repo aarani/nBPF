@@ -27,7 +27,7 @@ public enum BpfLinkType : uint
 /// A bpf_link this process holds a file descriptor of, without having attached it: one opened from its pin. The link, and so the program's attachment,
 /// lasts while something holds it, a pin included; disposing this only gives up this process's hold.
 /// </summary>
-public sealed class BpfLink : IDisposable
+public sealed partial class BpfLink : IDisposable
 {
     private const int EINVAL = 22, EOPNOTSUPP = 95;
 
@@ -40,12 +40,12 @@ public sealed class BpfLink : IDisposable
     public uint Id { get; }
 
     /// <summary>The id of the program the link runs; 0 before 5.8.</summary>
-    public uint ProgramId => BpfLinkInfo.TryRead(Handle)?.ProgramId ?? 0;
+    public uint ProgramId => TryReadBasic(Handle)?.ProgramId ?? 0;
 
     private BpfLink(BpfLinkHandle handle)
     {
         Handle = handle;
-        if (BpfLinkInfo.TryRead(handle) is { } info)
+        if (TryReadBasic(handle) is { } info)
         {
             Type = info.Type;
             Id = info.Id;

@@ -14,18 +14,20 @@ public sealed partial class BpfProgram
     /// program attaches to, and what <c>Attach</c> methods without arguments read. A kprobe or uprobe session program is told apart without it.
     /// </summary>
     /// <exception cref="ArgumentException">The section is one of another program type than the pinned program's.</exception>
-    public static BpfProgram Open(string path, string? sectionName = null)
+    public static BpfProgram Open(string path, string? sectionName = null) =>
+        FromHandle(BpfFs.Get(path, BpfObjectKind.Program, new BpfProgHandle()), sectionName, $"The program pinned at '{path}'");
+
+    /// <summary>A program nBPF did not load, of which it knows the handle and, if the caller says, the section. Takes the handle over.</summary>
+    private static BpfProgram FromHandle(BpfProgHandle handle, string? sectionName, string what)
     {
-        var handle = BpfFs.Get(path, BpfObjectKind.Program, new BpfProgHandle());
         try
         {
-            var type = BpfProgInfo.Read(handle).Type;
+            var type = BpfProgramInfo.Read(handle).Type;
             if (sectionName is null)
                 return new BpfProgram(handle, type) { LoadedForMulti = null };
 
             if (ProgSections.TryResolve(sectionName, out var expected) && expected != type)
-                throw new ArgumentException(
-                    $"The program pinned at '{path}' is a {type} program, and section '{sectionName}' is a {expected} one.", nameof(sectionName));
+                throw new ArgumentException($"{what} is a {type} program, and section '{sectionName}' is a {expected} one.", nameof(sectionName));
             return new BpfProgram(
                 handle, type, sectionName,
                 type is BpfProgType.Tracing or BpfProgType.Lsm ? TracingAttachment.ParseSection(sectionName) : null,
