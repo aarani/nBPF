@@ -101,6 +101,17 @@ public class DataSectionTests
         elf.Relocate(section, (ulong)plain * 8, rodataSymbol);
         elf.Relocate(rodata, 0, textSymbol, BpfRelocationType.Bpf64_Abs64);
         elf.Relocate(rodata, 8, one, BpfRelocationType.Bpf64_Abs64);
+
+        // As clang's objects have it: the kernel learns of a function that only data refers to from the program's func_info.
+        var btf = new BtfBlobBuilder();
+        var proto = btf.AddFuncProto(btf.AddInt("int", 4, BtfBlobBuilder.IntEncoding.Signed));
+        uint Function(string name, BtfLinkage linkage) => (uint)btf.AddFunc(name, proto, linkage);
+        var ext = new BtfExtBlobBuilder(btf);
+        ext.AddFuncSection(".text", (0, Function("one", BtfLinkage.Global)), (16, Function("seven", BtfLinkage.Static)));
+        ext.AddFuncSection("xdp", (0, Function("call", BtfLinkage.Global)), ((uint)plain * 8, Function("plain", BtfLinkage.Global)));
+        var records = ext.Build(); // before the BTF: its section names are strings there
+        elf.Data(".BTF", btf.Build(), ElfSectionFlags.None);
+        elf.Data(".BTF.ext", records, ElfSectionFlags.None);
         elf.Data("license", "GPL\0"u8.ToArray());
         return elf.Build();
     }
@@ -174,13 +185,6 @@ public class DataSectionTests
         Assert.Empty(plain.FunctionPointers);
     }
 
-    [Theory]
-    [InlineData("12: (85) call unknown#2001000000\ninvalid func unknown#2001000000\n", "7.3")]
-    [InlineData("unknown opcode 8d\n", "7.4")]
-    [InlineData("invalid func unknown#195896080\n", null)] // CO-RE's poison stays a verifier error
-    public void The_verifiers_words_for_what_the_kernel_lacks_are_recognized(string log, string? since) =>
-        Assert.Equal(since, KernelFeatureCatalog.MissingInstruction(log)?.Since);
-
     // ---- in the kernel -----------------------------------------------------------
 
     private sealed class WithoutPerCpuData : IKernelFeatures
@@ -213,6 +217,7 @@ public class DataSectionTests
         if (!KernelFeatures.Running.HasPerCpuData)
         {
             Assert.Equal("7.3", Assert.Throws<BpfFeatureUnsupportedException>(() => BpfObject.Load(PerCpuObject("read"))).MinimumKernel);
+            Assert.True(Environment.OSVersion.Version < new Version(7, 3), "a 7.3 kernel has per-CPU global data");
             return;
         }
 

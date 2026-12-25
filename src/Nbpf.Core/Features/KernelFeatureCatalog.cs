@@ -1,7 +1,5 @@
 using System.Text.RegularExpressions;
-using Nbpf.Core.Insns;
 using Nbpf.Core.Native;
-using Nbpf.Core.ObjectFile;
 
 namespace Nbpf.Core;
 
@@ -135,19 +133,6 @@ internal static partial class KernelFeatureCatalog
 
     internal static BpfFeatureUnsupportedException Unsupported(BpfProgType type, int helperId, int errno) =>
         new($"{DescribeHelper(helperId)} in {Describe(type)} programs", HelperSince(helperId), errno);
-
-    /// <summary>
-    /// The feature the verifier's log shows the program to need where that is not a helper, and the release it came in, or null: the call that
-    /// stands for a load of global data this kernel holds none of, and an indirect call, which is an opcode it does not know.
-    /// </summary>
-    internal static (string Feature, string Since)? MissingInstruction(string verifierLog)
-    {
-        if (RejectedHelper(verifierLog) == BpfLinker.NotCreatedMapLoad)
-            return ("per-CPU global data (the object's .percpu variables, which the program reads or writes)", "7.3");
-        return verifierLog.Contains($"unknown opcode {Asm.CallXOpCode:x2}", StringComparison.Ordinal)
-            ? ("calls through a function pointer (callx)", "7.4")
-            : null;
-    }
 
     /// <summary>
     /// The helper id the verifier refused as missing, or null if the log says
