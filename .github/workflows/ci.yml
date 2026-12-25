@@ -45,6 +45,7 @@ jobs:
         run: |
           eng/fetch-uapi.sh --newest
           dotnet run eng/gen-net-constants.cs -- --check
+          dotnet run eng/gen-bpf-uapi.cs -- --check
       - name: Build
         run: dotnet build nBPF.sln -c Release
       - name: Test (no kernel required)

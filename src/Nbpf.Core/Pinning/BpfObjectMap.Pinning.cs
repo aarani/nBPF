@@ -25,11 +25,17 @@ public sealed partial class BpfObjectMap : IDisposable
             throw new ArgumentOutOfRangeException(nameof(access), access, "Not a map access.");
         var handle = BpfFs.Get(path, BpfObjectKind.Map, new BpfMapHandle(), (uint)access);
         handle.Access = access;
+        return Adopt(handle, Path.GetFullPath(path));
+    }
+
+    /// <summary>A map nBPF did not make, of which it asks the kernel the rest. Takes the handle over, and closes it with the map.</summary>
+    private static BpfObjectMap Adopt(BpfMapHandle handle, string? pinnedPath)
+    {
         try
         {
             var info = BpfMapInfo.Read(handle);
             var spec = new BpfMapSpec(info.Name, info.Type, info.KeySize, info.ValueSize, info.MaxEntries, (BpfMapCreateFlags)info.Flags, InitialValue: null, Freeze: false) { MapExtra = info.MapExtra };
-            return new BpfObjectMap(spec, handle) { _ownsHandle = true, PinnedPath = Path.GetFullPath(path) };
+            return new BpfObjectMap(spec, handle) { _ownsHandle = true, PinnedPath = pinnedPath };
         }
         catch
         {

@@ -629,6 +629,20 @@ Replacing an attached program, as built:
   Where the older kernel has no atomic form, the new program is in before the old one
   is out. Perf-event, tracing and probe attachments refuse.
 
+Listing what the kernel holds, as built:
+
+- **By id.** `BPF_{PROG,MAP,BTF,LINK}_GET_NEXT_ID` and the matching `GET_FD_BY_ID`
+  (CAP_SYS_ADMIN, links from 5.8, BTF from 5.4) behind `List`, `ListIds` and `OpenById`
+  on `BpfProgram`, `BpfObjectMap`, `BpfLink` and `BpfBtfInfo`. `List` leaves out an
+  object freed between the two calls.
+- **What each is** comes from `BPF_OBJ_GET_INFO_BY_FD`. A link's is a record of its kind
+  (`BpfCgroupLinkInfo`, `BpfPerfEventLinkInfo` and the rest) with where it is attached:
+  the interface and attach type of XDP, TCX and netkit links, the cgroup, namespace,
+  map or function of the others. Names and lists come with a second request, no longer
+  than the first says the kernel's structure is, since a pointer past that is refused.
+- **The layouts are generated** from the pinned kernel BTF (`eng/gen-bpf-uapi.cs`), as
+  the attach types and commands of bpf(2) are.
+
 **Multi-buffer XDP** is a load flag: `BPF_F_XDP_HAS_FRAGS` for `xdp.frags` sections
 (5.18), refused by name on older kernels, since the program would load as a different
 thing without it.

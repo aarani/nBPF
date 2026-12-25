@@ -57,6 +57,7 @@ src/Nbpf.Core/        Core library: syscalls, program/map wrappers, ring buffer
   ObjectFile/            .bpf.o loader: map planning, relocations, BpfObject
   Features/              Kernel feature probes and the fallbacks built on them
   Pinning/               Pins on bpffs: BpfFs, pinned maps, programs and links
+  Introspection/         What the kernel holds: its programs, maps, BTF and links, listed and opened by id
   PerfEvents/            Tracepoint, kprobe and uprobe attachments, one at a time or many at once
   Usdt/                  USDT probes: their notes, argument descriptions and attachments
   Network/               Attaching to sockets, sockmaps, network namespaces, routes, netfilter hooks and lirc devices
@@ -108,6 +109,7 @@ eng/fetch-uapi.sh      Downloads the kernel's UAPI headers at every release (bpf
                        newest release (--newest: only those of the newest)
 eng/gen-net-constants.cs  Generates the loader's networking constants and the netfilter enums from those headers, and CgroupIteratorOrder from the pinned
                        kernel BTF (dotnet run; CI runs it with --check)
+eng/gen-bpf-uapi.cs    Generates the loader's bpf(2) commands, attach types and info structures from the pinned kernel BTF (dotnet run; CI runs it with --check)
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
 eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool, from the pinned release's kernel/bpf/bpf_lsm.c, which it downloads
                        once and checks against a pinned sha256 (dotnet run; CI runs it with --check)
@@ -763,6 +765,9 @@ fentry/fexit:
 
 Pinning to bpffs ([DESIGN.md §9](DESIGN.md#9-deployment-and-privileges)): maps,
 programs and links can be pinned and opened again, by this process or another.
+Without a pin, `BpfProgram.List()`, `BpfObjectMap.List()`, `BpfLink.List()` and
+`BpfBtfInfo.List()` say what the kernel holds, and `OpenById` opens one
+(CAP_SYS_ADMIN; [DESIGN.md §4.6](DESIGN.md#46-attachment)).
 
 - **The file system** is usually mounted at `/sys/fs/bpf` (`BpfFs.DefaultPath`);
   where it isn't, `mount -t bpf bpf /sys/fs/bpf` mounts it. Pinning to or opening
