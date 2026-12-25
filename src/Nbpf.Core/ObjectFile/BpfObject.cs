@@ -50,13 +50,17 @@ public sealed class BpfObject : IDisposable
 
     private readonly Dictionary<string, GlobalVariable> _globals;
 
+    /// <summary>The BTF of the modules whose structures the object implements, which their maps are made with.</summary>
+    private readonly IReadOnlyList<BpfBtfHandle> _moduleBtfs;
+
     /// <summary>Where a global variable is: the section it is in, and its place there.</summary>
     internal readonly record struct GlobalVariable(BpfObjectMap Section, int Offset, int Size);
 
     private BpfObject(
         Dictionary<string, BpfObjectMap> maps, Dictionary<string, BpfProgram> programs, Dictionary<string, BpfStructOps> structOps,
-        Dictionary<string, GlobalVariable> globals, BpfBtfHandle? btf, string? btfError)
+        Dictionary<string, GlobalVariable> globals, BpfBtfHandle? btf, string? btfError, IReadOnlyList<BpfBtfHandle> moduleBtfs)
     {
+        _moduleBtfs = moduleBtfs;
         Maps = maps;
         Programs = programs;
         StructOps = structOps;
@@ -104,6 +108,7 @@ public sealed class BpfObject : IDisposable
         var features = options?.Features ?? KernelFeatures.Running;
         // Parsed at most once, and only if CO-RE or a BTF-typed program needs it; the modules' only for what the kernel's own has not.
         using var kernel = KernelTypes.Running(features);
+        var moduleBtfs = new List<BpfBtfHandle>(); // what a struct_ops map is made with after the load, which the object keeps
 
         ApplyCoreRelocations(elf, btf, extInfo, options, kernel);
         // __ksym and __kconfig, against the running kernel.
@@ -176,12 +181,15 @@ public sealed class BpfObject : IDisposable
             var usdt = UsdtMaps.Of(maps);
             // A struct_ops program is loaded for the structure and member that name it, which the object's struct_ops variables say.
             var (structOps, slots) = LayOutStructOps(elf, btf, linkedPrograms, kernel, features);
+            foreach (var (_, layout) in structOps)
+                if (layout.Module is { } module && kernel.Keep(module) is { } kept)
+                    moduleBtfs.Add(kept);
             // A struct_ops map is made with the object's BTF, unlike other maps, which only describe themselves with it.
             if (structOps.Count > 0 && btfHandle is null)
                 throw new BpfException($"A struct_ops map needs the object's BTF, which the kernel refused: {btfError ?? "the object has none"}", 22);
             foreach (var linked in linkedPrograms)
             {
-                var slot = default((uint Member, uint BtfId));
+                var slot = default((uint Member, uint BtfId, int ModuleFd));
                 // As libbpf: a struct_ops program no variable names has nothing to implement, and is not loaded.
                 if (linked.Type == BpfProgType.StructOps && !slots.TryGetValue(linked.Name, out slot))
                     continue;
@@ -206,7 +214,7 @@ public sealed class BpfObject : IDisposable
                     ? (tracing is null ? 0u : (uint)TracingAttachment.AttachTypeFor(tracing.AttachType), onProgram.BtfId, 0)
                     : tracing is not null
                     ? TracingAttachment.ResolveForLoad(tracing, kernel, features)
-                    : linked.Type == BpfProgType.StructOps ? (slot.Member, slot.BtfId, 0)
+                    : linked.Type == BpfProgType.StructOps ? (slot.Member, slot.BtfId, slot.ModuleFd)
                     : (cgroupHook is { } hook ? (uint)hook : ProgSections.ExpectedAttachType(linked.SectionName), 0u, 0);
                 // A program of a multi-probe section is loaded for the multi link where the kernel has it, and as a plain kprobe where not.
                 BpfAttachType? multi = linked.Type != BpfProgType.Kprobe ? null
@@ -271,7 +279,7 @@ public sealed class BpfObject : IDisposable
             pins.PinPrograms(programs);
 
             var implementations = structOps.ToDictionary(o => o.Definition.Name, o => new BpfStructOps(o.Definition, o.Layout, programs, btfHandle!));
-            return new BpfObject(maps, programs, implementations, GlobalsOf(btf, maps), btfHandle, btfError);
+            return new BpfObject(maps, programs, implementations, GlobalsOf(btf, maps), btfHandle, btfError, moduleBtfs);
         }
         catch
         {
@@ -279,6 +287,7 @@ public sealed class BpfObject : IDisposable
             foreach (var program in programs.Values) program.Dispose();
             foreach (var map in maps.Values) map.Release();
             btfHandle?.Dispose();
+            foreach (var module in moduleBtfs) module.Dispose();
             throw;
         }
     }
@@ -315,11 +324,11 @@ public sealed class BpfObject : IDisposable
     }
 
     /// <summary>The object's struct_ops variables laid out for the running kernel, and for each program they name, the structure and member it is loaded for.</summary>
-    private static (List<(StructOpsDefinition Definition, StructOpsLayout Layout)>, Dictionary<string, (uint Member, uint BtfId)>) LayOutStructOps(
+    private static (List<(StructOpsDefinition Definition, StructOpsLayout Layout)>, Dictionary<string, (uint Member, uint BtfId, int ModuleFd)>) LayOutStructOps(
         IElfObject elf, IBtfTypeGraph? btf, IReadOnlyList<LinkedProgram> programs, KernelTypes kernel, IKernelFeatures features)
     {
         var definitions = new List<(StructOpsDefinition, StructOpsLayout)>();
-        var slots = new Dictionary<string, (uint Member, uint BtfId)>();
+        var slots = new Dictionary<string, (uint Member, uint BtfId, int ModuleFd)>();
         var read = StructOpsObject.Read(elf, btf);
         if (read.Count == 0)
             return (definitions, slots);
@@ -330,13 +339,16 @@ public sealed class BpfObject : IDisposable
 
         foreach (var definition in read)
         {
-            var layout = StructOpsObject.Layout(definition, kernel.Vmlinux);
+            var layout = StructOpsObject.Layout(definition, kernel);
+            if (layout.Module is { } module && !features.HasAttachFeature(BpfAttachFeature.ModuleStructOps))
+                throw new BpfFeatureUnsupportedException(
+                    $"implementing 'struct {definition.Structure}' of the kernel module '{module.Name}' with BPF (struct_ops)", "6.9", EINVAL);
             definitions.Add((definition, layout));
             foreach (var (_, program, member) in layout.Functions)
             {
                 if (!programs.Any(p => p.Name == program && p.Type == BpfProgType.StructOps))
                     throw new InvalidDataException($"'{definition.Name}' names '{program}', which is not a struct_ops program of the object.");
-                var slot = ((uint)member, (uint)layout.KernelTypeId);
+                var slot = ((uint)member, (uint)layout.KernelTypeId, layout.Module?.Fd ?? 0);
                 if (slots.TryGetValue(program, out var taken) && taken != slot)
                     throw new InvalidDataException($"The struct_ops program '{program}' is named for two members; a program implements one.");
                 slots[program] = slot;
@@ -622,5 +634,6 @@ public sealed class BpfObject : IDisposable
         foreach (var program in Programs.Values) program.Dispose();
         foreach (var map in Maps.Values) map.Release();
         BtfHandle?.Dispose();
+        foreach (var module in _moduleBtfs) module.Dispose();
     }
 }

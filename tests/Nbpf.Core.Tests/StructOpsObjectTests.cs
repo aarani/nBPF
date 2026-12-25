@@ -40,7 +40,7 @@ public class StructOpsObjectTests
     private static InvalidDataException LayoutRefuses(Func<BtfBlobBuilder, int, int> type)
     {
         var definition = Assert.Single(Read(Object(type)));
-        return Assert.Throws<InvalidDataException>(() => StructOpsObject.Layout(definition, Kernel()));
+        return Assert.Throws<InvalidDataException>(() => StructOpsObject.Layout(definition, new KernelTypes(Kernel, _ => new([], null))));
     }
 
     // One more than is followed (StructOpsObject.MaxTypeDepth, libbpf's MAX_RESOLVE_DEPTH). A type that contains itself never gets this far: the BTF reader refuses it.

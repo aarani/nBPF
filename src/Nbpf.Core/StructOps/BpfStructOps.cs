@@ -71,14 +71,15 @@ public sealed class BpfStructOps
         }
 
         ObjectDisposedException.ThrowIf(_btf.IsClosed, this);
+        var moduleFd = _layout.Module?.Fd ?? 0; // the object holds it, as it does its own BTF
         MemlockLimit.EnsureRaised();
         var kernelName = Name.Length > 15 ? Name[..15] : Name;
         var link = mechanism != StructOpsAttachMechanism.Map;
-        int fd = BpfSyscall.TryCreateStructOpsMap((uint)value.Length, (uint)_layout.ValueTypeId, link ? BpfFLink : 0, kernelName, _btf);
+        int fd = BpfSyscall.TryCreateStructOpsMap((uint)value.Length, (uint)_layout.ValueTypeId, link ? BpfFLink : 0, kernelName, _btf, moduleFd);
         if (fd < 0 && link && TriesWithoutLink(-fd, mechanism, RequiresLink))
         {
             // Before 6.4 the flag is unknown, and 6.4 refuses it for a structure it cannot link. Whether that is all that is wrong shows without it.
-            int plain = BpfSyscall.TryCreateStructOpsMap((uint)value.Length, (uint)_layout.ValueTypeId, 0, kernelName, _btf);
+            int plain = BpfSyscall.TryCreateStructOpsMap((uint)value.Length, (uint)_layout.ValueTypeId, 0, kernelName, _btf, moduleFd);
             if (plain >= 0 && (mechanism == StructOpsAttachMechanism.Link || RequiresLink))
             {
                 BpfFdHandle.CloseFd(plain);
