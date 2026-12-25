@@ -1079,7 +1079,9 @@ every fixture and patches it as the loader does. One a kernel cannot satisfy —
 poisoned, or a type's value 0 — is listed with its reason in
 `eng/btf-matrix-expected-failures.txt`, and one listed there that resolves fails too. The `interop`
 job runs it again with the programs of `tests/Interop`, and the oracle of §8.2 has libbpf answer
-for the same kernels.
+for the same kernels. One thing that run shows: the BTF of 5.4 kernels has no `struct xdp_md`,
+so an XDP program built with `vmlinux.h`, whose context accesses are CO-RE relocations, is
+poisoned there, under libbpf as under nBPF.
 
 Two smaller fixtures remain for the tests that need exact values without a download:
 Ubuntu 5.4.0-26's and 6.8.0-31's BTF, cut down with `bpftool gen min_core_btf`

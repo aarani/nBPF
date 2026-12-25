@@ -11,3 +11,5 @@ tests/Nbpf.Elf.Tests/Fixtures/core-relos.bpf.o task_struct.__state <5.14 the fie
 tests/Nbpf.Elf.Tests/Fixtures/core-relos.bpf.o task_struct.pid * the fixture declares pid as a long on purpose: the kernel's is 4 bytes, and a signed access cannot be resized
 tests/Nbpf.Elf.Tests/Fixtures/core-relos.bpf.o bpf_map_type::BPF_MAP_TYPE_RINGBUF <5.8 ring buffers are new in 5.8
 tests/Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o kernfs_node.id <5.5 kernfs_node's id is a union before 5.5, not a number
+artifacts/interop/theirs/xdp_firewall.bpf.o xdp_md.data <5.6 the 5.4 kernels' BTF has no struct xdp_md: the kernel itself does not use the type
+artifacts/interop/theirs/xdp_firewall.bpf.o xdp_md.data_end <5.6 the 5.4 kernels' BTF has no struct xdp_md: the kernel itself does not use the type
