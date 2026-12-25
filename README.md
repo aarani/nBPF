@@ -226,7 +226,7 @@ src/Nbpf.SourceGen/   the skeleton generator: a typed class for each program an 
 src/Nbpf.Compiler/    the C# to BPF compiler and its MSBuild targets
 src/Nbpf.Compiler.Tool/  the compiler's command line as a .NET tool (nbpf-compiler)
 src/Nbpf.Kernel.All/, src/Nbpf.Userspace.All/  the two meta packages: everything for writing programs, and everything for loading them
-tests/                one test project per library, plus the compiler's fixtures and, in tests/Interop, programs built with libbpf's headers
+tests/                one test project per library, plus the compiler's fixtures and, in tests/Interop, programs built with libbpf's headers and libbpf's side of the differential oracle
 examples/             programs built from the nuget.org packages alone, outside nBPF.sln (examples/README.md): the Playground, and the code of the
                       website's tutorial; and Mistakes, programs the compiler refuses, which the browser playground shows
 eng/                  scripts: Linux test runner, kernel builds, generators, packaging, the interop checks

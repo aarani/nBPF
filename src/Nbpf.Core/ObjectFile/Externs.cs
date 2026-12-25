@@ -130,7 +130,7 @@ internal sealed class Externs
 
     private void ResolveConfig(IBtfDatasec section, HashSet<string> weak)
     {
-        var values = new List<(string Name, byte[] Bytes)>();
+        var values = new List<(string Name, byte[] Bytes, int Align)>();
         Dictionary<string, string>? config = null;
         foreach (var variable in section.Variables.Select(v => v.Variable))
         {
@@ -162,14 +162,14 @@ internal sealed class Externs
                     ? $"the object reads '{name}', and the kernel's configuration cannot be read (/proc/config.gz or /boot/config-<release>)."
                     : $"the running kernel has no value for '{name}'; declare it __weak to read 0.");
 
-            values.Add((name, bytes));
+            values.Add((name, bytes, AlignOf(type)));
         }
 
-        // Each value aligned to its size, in the order declared.
+        // libbpf's layout (cmp_externs), so that a program reads each value at the same offset under both: by alignment, the largest
+        // first, then by size, the smallest first, then by name.
         var offset = 0;
-        foreach (var (name, bytes) in values)
+        foreach (var (name, bytes, align) in values.OrderByDescending(v => v.Align).ThenBy(v => v.Bytes.Length).ThenBy(v => v.Name, StringComparer.Ordinal))
         {
-            var align = bytes.Length is 1 or 2 or 4 or 8 ? bytes.Length : 1;
             offset = (offset + align - 1) / align * align;
             ConfigLayout[name] = (offset, bytes.Length);
             _byName[name] = new Extern(ExternKind.Config, Offset: offset);
@@ -177,9 +177,12 @@ internal sealed class Externs
         }
 
         Config = new byte[offset];
-        foreach (var (name, bytes) in values)
+        foreach (var (name, bytes, _) in values)
             bytes.CopyTo(Config, ConfigLayout[name].Offset);
     }
+
+    /// <summary>The alignment of a <c>.kconfig</c> value's type, as libbpf's <c>btf__align_of</c>: a number's size, and an array's element's.</summary>
+    private static int AlignOf(IBtfType type) => type is IBtfArray array ? AlignOf(Strip(array.ElementType)!) : Math.Min(SizeOf(type), 8);
 
     private static void Encode(string name, IBtfType type, string value, byte[] into)
     {

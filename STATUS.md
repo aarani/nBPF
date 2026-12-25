@@ -122,6 +122,8 @@ eng/pack-smoke.sh      Builds a program from those packages, restored from that 
 eng/tutorial-smoke.sh  Builds examples/Tutorial from those packages; with --run, runs each chapter's application as root and checks what it prints
 eng/interop-bpftool.sh, eng/interop-libbpf-objects.sh  Interop with libbpf in both directions (CI's `interop` job): bpftool loads every object our compiler writes; our loader runs the libbpf-style programs of tests/Interop
 eng/interop-expected-failures.txt  The objects the first of them expects libbpf or the verifier to refuse
+eng/interop-libbpf-oracle.sh  The differential oracle (DESIGN.md 8.2, same job): libbpf and our loader relocate every clang-built object of the tests, and the instructions are compared
+eng/oracle-expected-differences.txt  Where the two are known to differ, with the issue that tracks it
 eng/check-doc-links.sh  Checks that every docs.ebpf.io link in the sources is a page that exists (the weekly doc-links.yml workflow)
 eng/cla.cs             Checks that the authors of a pull request agreed to the contributor agreement (CLA.md), records it when one signs with a comment, and sets the
                       commit status "CLA" (the CLA workflow, cla.yml; the record is signatures.json on the branch cla-signatures)

@@ -26,6 +26,41 @@ public class KernelPinnedMapTests
         Assert.Equal([0u, 1u, 1u, 1u], ours.Select(d => d.Item7));
     }
 
+    /// <summary>What two runs of <c>Count</c> return and leave in every map, in a pin directory of the object's own.</summary>
+    private static string Run(byte[] bytes)
+    {
+        var root = Path.Combine(Core.BpfFs.DefaultPath, $"nbpf-test-{Guid.NewGuid():N}");
+        try
+        {
+            using var obj = BpfObject.Load(bytes, new BpfLoadOptions { PinRootPath = root });
+            var program = obj.Programs["Count"];
+            var actions = new[] { program.TestRun(new byte[64]), program.TestRun(new byte[64]) };
+
+            var queued = new List<ulong>();
+            var recent = obj.Maps["recent"].AsSequence<ulong>();
+            while (recent.TryPop(out var value))
+                queued.Add(value);
+
+            return $"returned {string.Join(",", actions)}; shared {obj.Maps["shared_counts"].AsTyped<uint, ulong>()[0]}; " +
+                $"sparse {obj.Maps["sparse"].AsTyped<uint, ulong>()[0]}; own {obj.Maps["own_count"].AsTyped<uint, ulong>()[0]}; " +
+                $"recent {string.Join(",", queued)}";
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [KernelFact(Pinning = true)]
+    public void The_compiled_program_agrees_with_clang_in_the_kernel()
+    {
+        var expected = Run(Clang);
+
+        Assert.Equal("returned 2,2; shared 2; sparse 1; own 2; recent 1,1", expected);
+        Assert.Equal(expected, Run(ObjectWriterTests.WriteObject("PinnedMaps")));
+    }
+
     [KernelFact(Pinning = true)]
     public void The_pinned_maps_are_taken_again_by_the_next_load()
     {

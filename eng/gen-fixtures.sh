@@ -41,6 +41,7 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o   CO-RE object for the cross-kernel tests
 #   tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf     .BTF of the cross-kernel object
 #   tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf.ext .BTF.ext of the cross-kernel object
+#   tests/Nbpf.Elf.Tests/Fixtures/core-relos.bpf.o     the other CO-RE relocation kinds and instruction forms, for the differential oracle
 #
 # The minimized 5.4/6.8 kernel BTF those cross-kernel tests resolve against is derived
 # from core-kernels.bpf.o, so after changing core-kernels.bpf.c also rerun
@@ -199,6 +200,9 @@ compile "$kernels_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o"
            --dump-section .BTF.ext="$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf.ext" \
            "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o"
 
+# The other CO-RE relocation kinds and forms: relocated by the differential oracle, never loaded.
+compile "$root/tests/Nbpf.Elf.Tests/Fixtures/core-relos.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/core-relos.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+
 # The map type fixtures, one object for each kernel an object needs: maps (5.4), maps-progs (5.9), maps-storage (5.10), maps-task-storage (5.11),
 # maps-bloom (5.16), maps-new (6.1), arena and arena-big (6.9).
 for name in maps maps-progs maps-storage maps-task-storage maps-bloom; do
@@ -242,6 +246,7 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf" \
-         "$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf.ext"; do
+         "$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf.ext" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/core-relos.bpf.o"; do
     echo "wrote ${f#"$root/"} ($(wc -c < "$f" | tr -d ' ') bytes)"
 done

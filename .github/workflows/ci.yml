@@ -117,7 +117,7 @@ jobs:
       - name: Tools (clang, libbpf's headers, bpftool)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang libbpf-dev bpftool
+          sudo apt-get install -y --no-install-recommends clang libbpf-dev bpftool libelf-dev zlib1g-dev
           command -v bpftool; bpftool version | head -2; uname -r
       - name: Build
         run: |
@@ -135,6 +135,9 @@ jobs:
         run: eng/interop-bpftool.sh
       - name: nBPF's loader runs objects built the libbpf way
         run: eng/interop-libbpf-objects.sh
+      # Every clang-built object of the tests, relocated by libbpf and by nBPF against the same BTF, must come out as the same instructions.
+      - name: libbpf and nBPF relocate alike (the differential oracle)
+        run: eng/interop-libbpf-oracle.sh
 
   # The kernel matrix for a release. Pull requests and pushes to main run live-kernels.yml on their own, so only a tag calls it here.
   kernels:

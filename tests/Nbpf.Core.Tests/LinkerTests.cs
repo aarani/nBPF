@@ -102,6 +102,20 @@ public class LinkerTests
     }
 
     [Fact]
+    public void Subprograms_are_appended_in_the_order_libbpf_appends_them()
+    {
+        // handle_exec calls read_left and then read_right, and read_left calls read_leaf: libbpf appends a function as it reaches the
+        // first call of it, and finishes it before its caller goes on, so read_leaf comes before read_right.
+        var elf = ElfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "core-relos.bpf.o")));
+        var program = Assert.Single(BpfLinker.Link(elf, new Dictionary<string, int> { [".bss"] = 100 }));
+
+        var names = program.Segments.Select(segment => elf.Symbols
+            .Single(s => s.Type == ElfSymbolType.Func && elf.Sections[s.SectionIndex].Name == segment.Section && s.Value == (ulong)segment.SectionInsn * 8)
+            .Name);
+        Assert.Equal(["handle_exec", "read_left", "read_leaf", "read_right"], names);
+    }
+
+    [Fact]
     public void Instructions_without_relocations_are_untouched()
     {
         var section = ObjectFixture.Elf.FindSection("tracepoint/syscalls/sys_enter_openat")!;
