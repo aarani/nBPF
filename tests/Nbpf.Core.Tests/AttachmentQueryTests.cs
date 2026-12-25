@@ -129,9 +129,9 @@ public class AttachmentQueryTests
     {
         using var veth = TestVethPair.Create();
         using var program = Trivial(BpfProgType.SchedCls);
+        using var another = Trivial(BpfProgType.SchedCls);
         var before = BpfQuery.Tcx(veth.Index, TcAttachType.Ingress);
         Assert.Empty(before.Programs);
-        ulong attachedAt;
 
         using (program.AttachTc(veth.Name, TcAttachType.Ingress, TcAttachMechanism.Tcx))
         {
@@ -141,12 +141,22 @@ public class AttachmentQueryTests
             Assert.Equal(listed.LinkId, Assert.Single(BpfLink.List(), l => l.ProgramId == listed.ProgramId).Id);
             Assert.Empty(attached.Egress.Tcx!.Programs);
             Assert.Empty(attached.Ingress.Filters);
-            attachedAt = attached.Ingress.Tcx.Revision;
-            Assert.True(attachedAt > before.Revision);
+            var one = attached.Ingress.Tcx.Revision;
+            Assert.True(one > before.Revision);
+
+            using (another.AttachTc(veth.Name, TcAttachType.Ingress, TcAttachMechanism.Tcx))
+            {
+                var two = BpfQuery.Tcx(veth.Index, TcAttachType.Ingress);
+                Assert.Equal([Id(program), Id(another)], two.Programs.Select(p => p.ProgramId));
+                Assert.True(two.Revision > one);
+                one = two.Revision;
+            }
+
+            DetachSettle.Until(() => BpfQuery.Tcx(veth.Index, TcAttachType.Ingress).Programs.Count == 1, "the second program is still listed");
+            Assert.True(BpfQuery.Tcx(veth.Index, TcAttachType.Ingress).Revision > one);
         }
 
         DetachSettle.Until(() => BpfQuery.Tcx(veth.Index, TcAttachType.Ingress).Programs.Count == 0, "the program is still listed");
-        Assert.True(BpfQuery.Tcx(veth.Index, TcAttachType.Ingress).Revision > attachedAt);
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.6")]
@@ -233,7 +243,8 @@ public class AttachmentQueryTests
             }
 
             Assert.Empty(BpfQuery.Cgroup(cgroup.Path, hook).Programs);
-            Assert.Empty(BpfQuery.Cgroup(cgroup.Path, hook, effective: true).Programs);
+            // What runs for the cgroup includes what is attached to those above it, as systemd does, so it need not be empty.
+            Assert.Equal(0u, BpfQuery.Cgroup(cgroup.Path, hook, effective: true).AttachFlags);
         }
     }
 

@@ -655,7 +655,8 @@ Asking what is attached, as built:
   cgroup hooks, attached or effective (4.15); lirc devices (4.18); a network
   namespace's flow dissector (5.0) and sk_lookup programs (5.9); the parts of a
   sockmap (5.18); TCX (6.6) and netkit (6.7). The answer has the programs in the order
-  they run, the hook's flags and its revision, and link ids for TCX and netkit, the
+  they run, the hook's flags and its revision (which a TCX hook loses with its last
+  program), and link ids for TCX and netkit, the
   only hooks the kernel gives them for.
 - **`InterfaceAttachments.Query`** is everything on one interface: for ingress and
   egress the TCX programs and the `cls_bpf` filters of a netlink dump
