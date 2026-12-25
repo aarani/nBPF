@@ -3,7 +3,7 @@
 #
 #   eng/pack.sh [Debug|Release]
 #
-# The libraries (Nbpf.Btf, .Elf, .Core, .Kernel, .Kernel.Types), the skeleton generator (Nbpf.SourceGen: an analyzer, with the two parsers it reads objects with), the compiler (Nbpf.Compiler: the tool and its MSBuild targets), one package for each group of
+# The libraries (Nbpf.Btf, .Elf, .Core, .Kernel, .Kernel.Types), the skeleton generator (Nbpf.SourceGen: an analyzer, with the two parsers it reads objects with), the compiler (Nbpf.Compiler: the tool and its MSBuild targets), Nbpf.Testing (for a program's tests), one package for each group of
 # generated kernel types (Nbpf.Kernel.Types.Net, ... : their source is generated here from the pinned BTF), and the two meta packages, which only depend on others:
 #
 #   Nbpf.Kernel.All      the kernel side, code that runs in the kernel: Nbpf.Kernel, Nbpf.Compiler and every kernel types package
@@ -24,7 +24,7 @@ echo "version $version"
 extra=("-p:Version=$version")
 if [ "${GITHUB_ACTIONS:-}" = true ]; then extra+=("-p:ContinuousIntegrationBuild=true"); fi
 
-for project in Nbpf.Btf Nbpf.Elf Nbpf.SourceGen Nbpf.Core Nbpf.Kernel Nbpf.Kernel.Types Nbpf.Compiler Nbpf.Compiler.Tool; do
+for project in Nbpf.Btf Nbpf.Elf Nbpf.SourceGen Nbpf.Core Nbpf.Kernel Nbpf.Kernel.Types Nbpf.Testing Nbpf.Compiler Nbpf.Compiler.Tool; do
     dotnet pack "src/$project" -c "$configuration" -o "$out" -nologo -v:q "${extra[@]}"
 done
 

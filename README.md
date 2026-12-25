@@ -33,6 +33,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Load a C# program from the host by its type, `BpfObject.Load(typeof(XdpDrop))` | Works: the host's build embeds the objects of the projects it references |
 | A struct shared by the program and the host (declared once, in a project or a package both reference): map values, events, hash and longest-prefix keys | Works. `RingBuffer<TEvent>` types a ring buffer's events |
 | A generated class for a program, with its programs, maps and read-only globals as typed C# members: `XdpDropSkeleton.Load(new() { BlockedPort = 9999 })` | **Experimental.** Programs, maps (typed by their BTF) and integer globals, read-only and writable; typed ring buffers; programs typed by kind, with their own `Attach` |
+| Build and read packets in your own tests (`Nbpf.Testing`) | Ethernet, VLAN, ARP, IPv4, IPv6 and its extension headers, TCP, UDP, ICMP, ICMPv6, VXLAN and Geneve, with lengths and checksums computed (each can be set wrong), and a reader that says whether each checksum is right. No test framework needed |
 
 It is early software. Nothing here has a stable API.
 
@@ -75,7 +76,7 @@ The packages are on nuget.org. The current release, `0.1.0-preview.5`, is a prev
 | `Nbpf.Kernel.All` | in the kernel (BPF programs written in C#) | `Nbpf.Kernel` (the authoring surface), `Nbpf.Compiler` (the build tool, which compiles on `dotnet build`), `Nbpf.Kernel.Types` and every `Nbpf.Kernel.Types.*` package (the kernel's structures: `.Net`, `.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, `.Virt`, `.Arch`, `.Misc`) |
 | `Nbpf.Userspace.All` | in your program (loading and talking to BPF programs) | `Nbpf.Core` (the loader), `Nbpf.Btf`, `Nbpf.Elf`, and `Nbpf.SourceGen` (a build-time generator of a typed class for each program the project embeds) |
 
-`Nbpf.Compiler.Tool` is the compiler's command line as a .NET tool (`dotnet tool install -g Nbpf.Compiler.Tool` gives `nbpf-compiler`, with `dump`, `ir`, `asm`, `obj`, `verify` and the rest); it is not in either meta package. Reference the individual packages instead to take only what you use: a program that reads no kernel structures or packet headers needs `Nbpf.Kernel` and `Nbpf.Compiler`, one that reads `task_struct` fields or an `Ethhdr` needs `Nbpf.Kernel.Types` as well, and one that reads a `Udphdr` or `Tcphdr` needs `Nbpf.Kernel.Types.Net`.
+`Nbpf.Compiler.Tool` is the compiler's command line as a .NET tool (`dotnet tool install -g Nbpf.Compiler.Tool` gives `nbpf-compiler`, with `dump`, `ir`, `asm`, `obj`, `verify` and the rest); it is not in either meta package. Reference the individual packages instead to take only what you use: a program that reads no kernel structures or packet headers needs `Nbpf.Kernel` and `Nbpf.Compiler`, one that reads `task_struct` fields or a packet header (`Ethhdr`, `Udphdr`, `Tcphdr`, ...) needs `Nbpf.Kernel.Types` as well, and one that reads the fields of a socket through a kernel pointer needs `Nbpf.Kernel.Types.Net`. `Nbpf.Testing` is for a program's tests: it builds packets and reads the packets a program sends out.
 
 ## Quick start: write the program in C#
 
@@ -197,7 +198,7 @@ dotnet build
 Tests that need no kernel run anywhere:
 
 ```bash
-dotnet test tests/Nbpf.Btf.Tests tests/Nbpf.Elf.Tests tests/Nbpf.Compiler.Tests
+dotnet test tests/Nbpf.Btf.Tests tests/Nbpf.Elf.Tests tests/Nbpf.Testing.Tests tests/Nbpf.Compiler.Tests
 ```
 
 The loader tests need a Linux kernel with BPF. On a Mac, `eng/test-linux.sh` runs them in a privileged Linux container
@@ -223,6 +224,7 @@ src/Nbpf.Kernel.Types/ the generated kernel structures (task_struct and so on), 
                       for what is in them (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...), built from the pinned kernel BTF by eng/build-kernel-types.sh, as is the
                       context type of each tracepoint (Nbpf.Kernel.Types.Tracepoints)
 src/Nbpf.SourceGen/   the skeleton generator: a typed class for each program an application embeds (an analyzer, run by the C# compiler)
+src/Nbpf.Testing/     for a program's tests: packet builders and a packet reader
 src/Nbpf.Compiler/    the C# to BPF compiler and its MSBuild targets
 src/Nbpf.Compiler.Tool/  the compiler's command line as a .NET tool (nbpf-compiler)
 src/Nbpf.Kernel.All/, src/Nbpf.Userspace.All/  the two meta packages: everything for writing programs, and everything for loading them

@@ -11,3 +11,22 @@ sk_buff
 hlist_node
 # the register file a kprobe is given (ctx.Regs()): x86_64's fields (di, si, dx, cx, r8, r9 and ax), because the pinned BTF is x86_64's
 pt_regs
+# The packet headers and the contexts BPF_PROG_TEST_RUN takes: Nbpf.Testing writes and reads packets and contexts with their value types, so they are in the core.
+ethhdr
+vlan_hdr
+arphdr
+iphdr
+ipv6hdr
+ipv6_opt_hdr
+ipv6_rt_hdr
+frag_hdr
+tcphdr
+udphdr
+icmphdr
+icmp6hdr
+geneve_opt
+xdp_md
+__sk_buff
+bpf_flow_keys
+bpf_sk_lookup
+nf_hook_state

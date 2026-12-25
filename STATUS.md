@@ -64,6 +64,7 @@ src/Nbpf.Btf/         BTF parser and type graph (netstandard2.0)
 src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
 src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
                       helper stubs, XDP context, packet cursor, header constants (net10.0)
+src/Nbpf.Testing/     For a program's tests: packet builders and a packet reader (net10.0; no test framework)
 src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinned BTF by eng/gen-vmlinux.cs): every structure's marker type and the
                       curated accessors, its own assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
 src/Nbpf.SourceGen/   A Roslyn incremental generator (netstandard2.0) that writes a typed skeleton class for each BPF object a host embeds (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All)
@@ -95,6 +96,7 @@ website/               The documentation site (https://nbpf.io): a Docusaurus (R
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
+tests/Nbpf.Testing.Tests/ xUnit tests for the packet builders and reader, against bytes tcpdump reads (run on any host)
 tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler, each with a
                       clang-built C twin (its oracle) in Oracles/
 tests/Nbpf.Compiler.NegativeFixtures/  C# programs that are wrong on purpose (an unchecked map lookup, a
@@ -1281,10 +1283,10 @@ the source set to GitHub Actions and the custom domain, and the DNS needs to poi
 
 ## Testing
 
-The BTF and ELF tests are pure parsing with no syscalls, so they run anywhere:
+The BTF and ELF tests are pure parsing with no syscalls, and the packet builder tests are pure bytes, so they run anywhere:
 
 ```bash
-dotnet test tests/Nbpf.Btf.Tests tests/Nbpf.Elf.Tests
+dotnet test tests/Nbpf.Btf.Tests tests/Nbpf.Elf.Tests tests/Nbpf.Testing.Tests
 ```
 
 The C# compiler track's tests also run anywhere:
