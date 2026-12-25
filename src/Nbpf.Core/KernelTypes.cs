@@ -10,8 +10,8 @@ namespace Nbpf.Core;
 /// </summary>
 internal sealed record ModuleBtf(string Name, IBtfTypeGraph Btf, int Fd, BpfBtfHandle? Handle = null);
 
-/// <summary>The modules' BTF, or why there is none to look in.</summary>
-internal readonly record struct ModuleBtfs(IReadOnlyList<ModuleBtf> Modules, string? Unavailable);
+/// <summary>The modules' BTF, or why there is none to look in; <paramref name="NeedsNewerKernel"/> where that is the kernel's release.</summary>
+internal readonly record struct ModuleBtfs(IReadOnlyList<ModuleBtf> Modules, string? Unavailable, bool NeedsNewerKernel = false);
 
 /// <summary>
 /// The types of the running kernel as one load looks them up, as libbpf does: the kernel's own BTF, and then that of each loaded module, read once, when
@@ -42,6 +42,9 @@ internal sealed class KernelTypes : IDisposable
 
     /// <summary>The loaded modules that have BTF, in the order of their BTF objects' ids.</summary>
     internal IReadOnlyList<ModuleBtf> Modules => Read().Modules;
+
+    /// <summary>Whether the kernel is too old for any module's BTF to be found (<see cref="ModulesSince"/>).</summary>
+    internal bool ModulesNeedNewerKernel => Read().NeedsNewerKernel;
 
     /// <summary>The end of a message about something that is in neither the kernel's BTF nor a module's: what was looked in, or why the modules were not.</summary>
     internal string ModulesSearched => Read().Unavailable is { } why
@@ -75,7 +78,7 @@ internal sealed class KernelTypes : IDisposable
     {
         const string Privilege = "listing the kernel's BTF objects needs CAP_SYS_ADMIN";
         if (!features.HasAttachFeature(BpfAttachFeature.ModuleBtf))
-            return new([], $"the kernel does not say which module a BTF object is of, which needs Linux {ModulesSince}");
+            return new([], $"the kernel does not say which module a BTF object is of, which needs Linux {ModulesSince}", NeedsNewerKernel: true);
 
         var modules = new List<ModuleBtf>();
         try

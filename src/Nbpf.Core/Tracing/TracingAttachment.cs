@@ -276,6 +276,9 @@ public sealed class TracingAttachment : BpfAttachment
         };
         if (target.Module is { } module && module != Vmlinux)
         {
+            if (kernel.ModulesNeedNewerKernel)
+                return new BpfFeatureUnsupportedException(
+                    $"{ToSectionPrefix(target.AttachType)} programs on a function of the kernel module '{module}'", KernelTypes.ModulesSince, EINVAL);
             return kernel.Modules.Any(m => m.Name == module)
                 ? new InvalidOperationException($"The kernel module '{module}' has no {what} in its BTF.")
                 : new InvalidOperationException($"The kernel module '{module}' is not loaded, or has no BTF. {kernel.ModulesSearched}");
