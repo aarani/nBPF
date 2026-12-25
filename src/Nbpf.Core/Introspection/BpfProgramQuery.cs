@@ -14,7 +14,8 @@ public sealed record BpfAttachedProgram(uint ProgramId, uint LinkId, uint Attach
 /// <param name="Programs">The programs, in the order they run.</param>
 /// <param name="AttachFlags">For a cgroup hook, <c>BPF_F_ALLOW_OVERRIDE</c> or <c>BPF_F_ALLOW_MULTI</c> as it was attached; 0 for an effective query.</param>
 /// <param name="Revision">
-/// A count that changes with every change of the hook, for TCX and netkit (from 1) and, from Linux 6.17, cgroup hooks; 0 where the kernel has none.
+/// A count that goes up with every change of the hook's programs, for TCX and netkit (from 1) and, from Linux 6.17, cgroup hooks; 0 where the
+/// kernel has none. The kernel forgets a TCX hook that empties, whose count then starts at 1 again.
 /// </param>
 public sealed record BpfProgramQueryResult(BpfAttachType AttachType, IReadOnlyList<BpfAttachedProgram> Programs, uint AttachFlags, ulong Revision);
 
