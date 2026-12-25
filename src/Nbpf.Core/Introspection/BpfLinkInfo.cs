@@ -50,7 +50,7 @@ public sealed record BpfTracingLinkInfo : BpfLinkInfo
     /// <summary>The function's type id in it.</summary>
     public required uint TargetBtfId { get; init; }
 
-    /// <summary>The value the program reads with <c>bpf_get_attach_cookie</c> (6.x), 0 for none.</summary>
+    /// <summary>The value the program reads with <c>bpf_get_attach_cookie</c> (6.17), 0 for none.</summary>
     public required ulong Cookie { get; init; }
 }
 
@@ -104,7 +104,7 @@ public sealed record BpfNetfilterLinkInfo : BpfLinkInfo
     public required uint Flags { get; init; }
 }
 
-/// <summary>A kprobe_multi link (6.8).</summary>
+/// <summary>A kprobe_multi link, described from Linux 6.6.</summary>
 public sealed record BpfKprobeMultiLinkInfo : BpfLinkInfo
 {
     public required uint Count { get; init; }
@@ -121,7 +121,7 @@ public sealed record BpfKprobeMultiLinkInfo : BpfLinkInfo
     public required IReadOnlyList<ulong> Cookies { get; init; }
 }
 
-/// <summary>A uprobe_multi link (6.8).</summary>
+/// <summary>A uprobe_multi link, described from Linux 6.8.</summary>
 public sealed record BpfUprobeMultiLinkInfo : BpfLinkInfo
 {
     /// <summary>The binary the probes are in.</summary>
