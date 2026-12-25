@@ -250,6 +250,22 @@ static void CondenseKernelTypes(string dir)
         changed = structLink.Replace(changed, m => structs.TryGetValue(m.Groups["name"].Value, out var row) ? $"](structs.md#{row}" : m.Value);
         if (changed != text) File.WriteAllText(file, changed);
     }
+
+    // The other libraries' pages link to these types too (Nbpf.Testing hands back a value type), so their links go to the rows as well.
+    var outside = new Regex(@"\]\(\.\./Nbpf\.Kernel\.Types/(?<name>[A-Za-z0-9_.]+)\.md(#[^)\s]*)?");
+    foreach (var file in Directory.EnumerateDirectories(Path.GetDirectoryName(dir)!).Where(d => d != dir).SelectMany(d => Directory.EnumerateFiles(d, "*.md")))
+    {
+        var text = File.ReadAllText(file);
+        var changed = outside.Replace(text, m =>
+        {
+            var name = m.Groups["name"].Value;
+            if (structs.TryGetValue(name, out var row)) return $"](../Nbpf.Kernel.Types/structs.md#{row}";
+            return name.StartsWith("Vmlinux.", StringComparison.Ordinal) && names.Contains(name["Vmlinux.".Length..])
+                ? $"](../Nbpf.Kernel.Types/structures.md#{name["Vmlinux.".Length..]}"
+                : m.Value;
+        });
+        if (changed != text) File.WriteAllText(file, changed);
+    }
 }
 
 // Nbpf.Kernel.Structs has the layout of a structure for nearly every marker that no other package embeds, and a page for each would be as large a site again. They are
