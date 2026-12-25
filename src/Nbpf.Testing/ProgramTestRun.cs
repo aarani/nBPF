@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Nbpf.Core;
+using Nbpf.Core.Insns;
 using Nbpf.Core.Native;
 using Nbpf.Kernel;
 using Nbpf.Kernel.Structs;
@@ -27,6 +28,16 @@ public static class ProgramTestRun
 
     // AF_INET and AF_INET6 as Linux numbers them.
     private const uint AfInet = 2, AfInet6 = 10;
+
+    // Before 6.1 the kernel reports of a flow dissector's run only whether it returned BPF_OK, as 1 or 0. The kernel is asked once which it does, with a
+    // program that returns BPF_OK, rather than its version: a distribution may have taken the change into an older one.
+    private static readonly Lazy<bool> FlowDissectorRunsSayWhetherOk = new(
+        () =>
+        {
+            using var program = BpfProgram.Load(BpfProgType.FlowDissector, [Asm.MovImm(Reg.R0, (int)BpfRetCode.Ok), Asm.Exit()]);
+            return program.TestRun(new byte[EthernetHeaderLength]) == 1;
+        },
+        LazyThreadSafetyMode.PublicationOnly);
 
     /// <summary>Runs an XDP program on a frame.</summary>
     /// <exception cref="BpfException">The kernel refused the run: a frame shorter than an Ethernet header, or longer than a page for a program without
@@ -184,7 +195,10 @@ public static class ProgramTestRun
         });
         var bytes = new byte[Unsafe.SizeOf<BpfFlowKeysLayout>()];
         result.Data.CopyTo(bytes, 0);
-        return new FlowDissectorRunResult(result.ReturnValue, result.DurationNanoseconds, MemoryMarshal.Read<BpfFlowKeysLayout>(bytes));
+        var returned = result.ReturnValue;
+        if (FlowDissectorRunsSayWhetherOk.Value)
+            returned = (uint)(returned == 1 ? BpfRetCode.Ok : BpfRetCode.Drop);
+        return new FlowDissectorRunResult(returned, result.DurationNanoseconds, MemoryMarshal.Read<BpfFlowKeysLayout>(bytes));
     }
 
     /// <summary>Asks an sk_lookup program about a lookup (Linux 5.13 for the test run).</summary>

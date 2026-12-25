@@ -164,7 +164,7 @@ Assert.True(run.Packet.ChecksumsValid);
 | XDP | a frame; ingress interface, queue, metadata, repeat, live frames | `XdpAction`, the frame, the metadata | 5.4; context 5.15; live frames 5.18 |
 | tc | a frame; mark, priority, `cb` and the rest of `__sk_buff`, repeat | `TcAction`, the frame, the context | 5.4; most context fields 5.10 |
 | socket filter, cgroup_skb, lwt | a frame, as for tc | bytes kept, allowed or not, `BpfRetCode`; the packet from its network header | 5.4 |
-| flow dissector | a frame and flags | the verdict and the flow keys | 5.4 |
+| flow dissector | a frame and flags | the verdict (before 6.1, `Ok` or `Drop` only) and the flow keys | 5.4 |
 | sk_lookup | the two ends and the protocol | `SkAction` and the socket chosen | 5.13 |
 | netfilter | a frame and a hook | `NfVerdict` | 6.4 |
 | raw tracepoint | the arguments, a CPU | the return value | 5.10 |

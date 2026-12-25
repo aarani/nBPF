@@ -31,7 +31,8 @@ public sealed record BpfTestRunOptions
 }
 
 /// <summary>What one <c>BPF_PROG_TEST_RUN</c> handed back.</summary>
-/// <param name="ReturnValue">What the program returned, as the 32 bits the kernel reports; its meaning is the program type's.</param>
+/// <param name="ReturnValue">What the program returned, as the 32 bits the kernel reports; its meaning is the program type's. Of a flow dissector, a kernel
+/// before 6.1 reports 1 for <c>BPF_OK</c> and 0 for anything else.</param>
 /// <param name="Data">The data after the run; empty when none was asked for or the program type hands none back.</param>
 /// <param name="Context">The context after the run, as long as the kernel's structure or the room given, whichever is less; empty when none was asked for.</param>
 /// <param name="DurationNanoseconds">How long one run took, the mean of the repeats; 0 for a program type the kernel does not time.</param>
