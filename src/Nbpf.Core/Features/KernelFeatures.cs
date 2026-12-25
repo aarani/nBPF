@@ -86,6 +86,10 @@ public sealed class KernelFeatures : IKernelFeatures
             RequireAnswer(answer, $"probing {feature}");
             return answer == -EBADF;
         }
+        if (feature == BpfAttachFeature.ModuleBtf)
+            return ProbeModuleBtf();
+        if (feature == BpfAttachFeature.ModuleKfunc)
+            return ProbeModuleKfunc();
         ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
         if (feature == BpfAttachFeature.XdpFrags)
             return Succeeded(BpfSyscall.TryLoadProgram(BpfProgType.Xdp, insns, "GPL", name: null, out _, withLog: false, progFlags: XdpHasFragsFlag),
@@ -149,6 +153,41 @@ public sealed class KernelFeatures : IKernelFeatures
             BpfFdHandle.CloseFd(result);
         RequireAnswer(result, $"probing {feature}");
         return result == -noSuchDevice;
+    }
+
+    /// <summary>
+    /// As libbpf's <c>probe_module_btf</c>: whether this kernel's <c>struct bpf_btf_info</c> is long enough to have the name, which came with modules'
+    /// BTF. Every error throws, so nothing is cached of a request the kernel did not answer.
+    /// </summary>
+    private static unsafe bool ProbeModuleBtf()
+    {
+        var operation = $"probing {BpfAttachFeature.ModuleBtf}";
+        int fd = BpfSyscall.TryLoadBtf(BtfProbes.Int(), out _, withLog: false);
+        RequireAnswer(fd, operation);
+        if (fd < 0)
+            return false;
+
+        using var btf = new BpfBtfHandle();
+        btf.SetFd(fd);
+        var info = new KernelBtfInfo();
+        return KernelObjects.ReadInfo(btf, ref info) >= sizeof(KernelBtfInfo);
+    }
+
+    /// <summary>
+    /// A call of a kfunc of the module at index 1 of an fd array that is not given: a kernel with module kfuncs says the array is missing, and one without
+    /// them reads the call as one of its own function of id 1, which is none.
+    /// </summary>
+    private static bool ProbeModuleKfunc()
+    {
+        ReadOnlySpan<BpfInsn> insns = [Asm.CallHelper(1).WithSrcImm(Asm.PseudoKfuncCall, 1).WithOffset(1), Asm.Exit()];
+        int result = BpfSyscall.TryLoadProgram(BpfProgType.SchedCls, insns, "GPL", name: null, out var log, withLog: true);
+        if (result >= 0)
+        {
+            BpfFdHandle.CloseFd(result);
+            return false;
+        }
+        RequireAnswer(result, $"probing {BpfAttachFeature.ModuleKfunc}");
+        return log.Contains("without fd_array", StringComparison.Ordinal);
     }
 
     /// <summary>BPF_F_XDP_HAS_FRAGS.</summary>

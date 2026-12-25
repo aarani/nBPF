@@ -29,4 +29,10 @@ public enum BpfAttachFeature
 
     /// <summary>netkit: the BPF-programmable device pair and the links on it (Linux 6.7, CONFIG_NETKIT).</summary>
     Netkit,
+
+    /// <summary>The kernel says which module a BTF object is of, so that types and functions of modules are found and programs attach to them (Linux 5.11).</summary>
+    ModuleBtf,
+
+    /// <summary>A program calls a kfunc of a kernel module (Linux 5.16).</summary>
+    ModuleKfunc,
 }
