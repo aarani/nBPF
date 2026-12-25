@@ -1128,7 +1128,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 
   compiles each object, loads it into the running kernel (Linux, with BPF privileges; use `eng/test-linux.sh` from a
   Mac), and prints a refusal as `file(line,col): error NBPF7nnn: ...` with advice (a helper this kernel or program type
-  lacks, a GPL-only helper in a non-GPL object, a loop the verifier gives up on, a record never released, and
+  lacks, a GPL-only helper in a non-GPL object, a loop the verifier gives up on, a record or a socket never released, and
   others), keeping the kernel's own words at the end. It works from the object's line info; the source lines the kernel's log has
   since the loader passes that info are left out of the reason. Tested on 5.15.227, 6.8.12 and 6.18.64 with hand-assembled refusals and compiled C#. The line
   is where the verifier stopped, which is not always where the mistake was made.
@@ -1162,7 +1162,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   `RingBuffer.Query`, the socket maps' `Redirect` and `Update`, `ReusePortSockArray.Select`, ...). Among them: probe reads and user memory, packet bytes and
   tunnel keys, stacks, `TracePrintk`, `Snprintf`, `Strncmp` (literal format strings), `SnprintfBtf`, `Bpf.Loop` and the other callbacks (static methods named as
   delegates), socket lookups (`BpfSocket`), dynptrs, spin locks and timers in map values (`BpfSpinLock`, `BpfTimer`), and sleepable fentry/fexit programs for
-  `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`); the structures some helpers take (`bpf_fib_lookup`, a tunnel key, a socket tuple) are
+  `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`; `SkAssign` steering TCP and UDP flows to a proxy's sockets in `KernelSkAssignTests`); the structures some helpers take (`bpf_fib_lookup`, a tunnel key, a socket tuple) are
   generated from the UAPI header into `Nbpf.Kernel.Structs`, with an overload that takes the size for a kernel that had a shorter one.
   The helpers of one kind of program take its context or kernel types: socket options (sockops and socket address programs
   give their context, a `cgroup/setsockopt` program the context's socket, `ctx.Sk`), `bind` and `sysctl` for

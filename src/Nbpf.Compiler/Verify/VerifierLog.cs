@@ -10,6 +10,9 @@ internal sealed record VerifierVerdict(int? Insn, string InsnText, IReadOnlyList
 {
     /// <summary>The reason as one line.</summary>
     internal string ReasonText => string.Join(" ", Reason);
+
+    /// <summary>The instruction that took the reference the refusal says was not released (<c>call bpf_skc_lookup_tcp#99</c>), or empty when it names none or the log has lost it.</summary>
+    internal string TakenBy { get; init; } = "";
 }
 
 /// <summary>
@@ -51,9 +54,19 @@ internal static partial class VerifierLog
             reason.Add(line);
         }
 
-        // The refusals that name an instruction of their own: where a loop was found, where a reference was taken.
-        return new VerifierVerdict(insn, text, reason);
+        // The refusals that name an instruction of their own: where a loop was found, where a reference was taken. For a reference, what took it says what it is,
+        // so that instruction's text is kept too.
+        var taken = "";
+        if (AllocInsn().Match(string.Join(" ", reason)) is { Success: true } alloc)
+            foreach (var line in lines)
+                if (InstructionLine().Match(line) is { Success: true } at && at.Groups["n"].Value == alloc.Groups["insn"].Value)
+                    taken = at.Groups["text"].Value.Split(';')[0].Trim();
+
+        return new VerifierVerdict(insn, text, reason) { TakenBy = taken };
     }
+
+    [GeneratedRegex(@"Unreleased reference id=\d+ alloc_insn=(?<insn>\d+)")]
+    private static partial Regex AllocInsn();
 
     /// <summary><c>12: (61) r4 = *(u32 *)(r3 +8) ; state</c>. The first line of a log, <c>0: R1=ctx()</c>, is state, not an instruction.</summary>
     [GeneratedRegex(@"^(?<n>\d+): \([0-9a-f]{2}\) (?<text>.*)$")]
