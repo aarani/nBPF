@@ -20,7 +20,7 @@ namespace Nbpf.Core.ObjectFile;
 /// <see cref="BpfProgram.AttachTracepoint(PerfEventAttachMechanism)"/>,
 /// <see cref="BpfProgram.AttachKprobe(PerfEventAttachMechanism)"/>,
 /// <see cref="BpfProgram.AttachCgroup(string, CgroupAttachMechanism)"/>,
-/// <see cref="BpfProgram.AttachTc(string, TcAttachMechanism)"/>,
+/// <see cref="BpfProgram.AttachTc(string, TcAttachMechanism, BpfAttachOrder)"/>,
 /// <see cref="BpfProgram.AttachTracing"/> or
 /// <see cref="BpfProgram.AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>

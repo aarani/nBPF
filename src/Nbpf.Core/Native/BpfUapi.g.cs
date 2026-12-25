@@ -565,4 +565,103 @@ namespace Nbpf.Core.Native
         [FieldOffset(48)] public ulong LinkAttachFlags;
         [FieldOffset(56)] public ulong Revision;
     }
+
+    /// <summary><c>union bpf_attr</c>'s <c>link_create</c>.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 64)]
+    internal unsafe struct KernelLinkCreateAttr
+    {
+        [FieldOffset(0)] public uint ProgFd;
+        [FieldOffset(0)] public uint MapFd;
+        [FieldOffset(4)] public uint TargetFd;
+        [FieldOffset(4)] public uint TargetIfindex;
+        [FieldOffset(8)] public uint AttachType;
+        [FieldOffset(12)] public uint Flags;
+        [FieldOffset(16)] public uint TargetBtfId;
+        [FieldOffset(16)] public ulong IterInfo;
+        [FieldOffset(24)] public uint IterInfoLen;
+        [FieldOffset(16)] public PerfEventData PerfEvent;
+        [FieldOffset(16)] public KprobeMultiData KprobeMulti;
+        [FieldOffset(16)] public TracingData Tracing;
+        [FieldOffset(16)] public NetfilterData Netfilter;
+        [FieldOffset(16)] public TcxData Tcx;
+        [FieldOffset(16)] public UprobeMultiData UprobeMulti;
+        [FieldOffset(16)] public NetkitData Netkit;
+        [FieldOffset(16)] public CgroupData Cgroup;
+
+        /// <summary>The <c>perf_event</c> member.</summary>
+        [StructLayout(LayoutKind.Explicit, Size = 8)]
+        public unsafe struct PerfEventData
+        {
+            [FieldOffset(0)] public ulong BpfCookie;
+        }
+
+        /// <summary>The <c>kprobe_multi</c> member.</summary>
+        [StructLayout(LayoutKind.Explicit, Size = 32)]
+        public unsafe struct KprobeMultiData
+        {
+            [FieldOffset(0)] public uint Flags;
+            [FieldOffset(4)] public uint Cnt;
+            [FieldOffset(8)] public ulong Syms;
+            [FieldOffset(16)] public ulong Addrs;
+            [FieldOffset(24)] public ulong Cookies;
+        }
+
+        /// <summary>The <c>tracing</c> member.</summary>
+        [StructLayout(LayoutKind.Explicit, Size = 16)]
+        public unsafe struct TracingData
+        {
+            [FieldOffset(0)] public uint TargetBtfId;
+            [FieldOffset(8)] public ulong Cookie;
+        }
+
+        /// <summary>The <c>netfilter</c> member.</summary>
+        [StructLayout(LayoutKind.Explicit, Size = 16)]
+        public unsafe struct NetfilterData
+        {
+            [FieldOffset(0)] public uint Pf;
+            [FieldOffset(4)] public uint Hooknum;
+            [FieldOffset(8)] public int Priority;
+            [FieldOffset(12)] public uint Flags;
+        }
+
+        /// <summary>The <c>tcx</c> member.</summary>
+        [StructLayout(LayoutKind.Explicit, Size = 16)]
+        public unsafe struct TcxData
+        {
+            [FieldOffset(0)] public uint RelativeFd;
+            [FieldOffset(0)] public uint RelativeId;
+            [FieldOffset(8)] public ulong ExpectedRevision;
+        }
+
+        /// <summary>The <c>uprobe_multi</c> member.</summary>
+        [StructLayout(LayoutKind.Explicit, Size = 48)]
+        public unsafe struct UprobeMultiData
+        {
+            [FieldOffset(0)] public ulong Path;
+            [FieldOffset(8)] public ulong Offsets;
+            [FieldOffset(16)] public ulong RefCtrOffsets;
+            [FieldOffset(24)] public ulong Cookies;
+            [FieldOffset(32)] public uint Cnt;
+            [FieldOffset(36)] public uint Flags;
+            [FieldOffset(40)] public uint Pid;
+        }
+
+        /// <summary>The <c>netkit</c> member.</summary>
+        [StructLayout(LayoutKind.Explicit, Size = 16)]
+        public unsafe struct NetkitData
+        {
+            [FieldOffset(0)] public uint RelativeFd;
+            [FieldOffset(0)] public uint RelativeId;
+            [FieldOffset(8)] public ulong ExpectedRevision;
+        }
+
+        /// <summary>The <c>cgroup</c> member.</summary>
+        [StructLayout(LayoutKind.Explicit, Size = 16)]
+        public unsafe struct CgroupData
+        {
+            [FieldOffset(0)] public uint RelativeFd;
+            [FieldOffset(0)] public uint RelativeId;
+            [FieldOffset(8)] public ulong ExpectedRevision;
+        }
+    }
 }

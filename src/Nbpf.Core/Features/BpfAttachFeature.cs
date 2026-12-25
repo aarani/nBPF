@@ -26,4 +26,7 @@ public enum BpfAttachFeature
 
     /// <summary>TCX: tc programs attached by a bpf_link, several on a hook (Linux 6.6).</summary>
     Tcx,
+
+    /// <summary>netkit: the BPF-programmable device pair and the links on it (Linux 6.7, CONFIG_NETKIT).</summary>
+    Netkit,
 }

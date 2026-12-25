@@ -47,6 +47,7 @@ A `BpfProgram` has a method for each kind of hook:
 |---|---|
 | XDP | `AttachXdp("eth0")` |
 | tc | `AttachTc("eth0")` |
+| netkit | `AttachNetkit("nk0")` |
 | Tracepoint | `AttachTracepoint()` |
 | Kprobe, kretprobe | `AttachKprobe()` |
 | Uprobe | `AttachUprobe()` |
