@@ -38,7 +38,7 @@ public class NetkitAttachTests
         using var receiver = new TestPacketSocket(to);
         using var sender = new TestPacketSocket(from);
         var frame = Frame(mark);
-        sender.Send(frame);
+        sender.SendThatMayBeDropped(frame);
         return receiver.WaitFor(frame, TimeSpan.FromMilliseconds(300));
     }
 

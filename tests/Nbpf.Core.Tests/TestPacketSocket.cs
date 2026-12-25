@@ -12,7 +12,7 @@ namespace Nbpf.Core.Tests;
 /// </summary>
 internal sealed partial class TestPacketSocket : IDisposable
 {
-    private const int AF_PACKET = 17, SOCK_RAW = 3, MSG_DONTWAIT = 0x40, EAGAIN = 11;
+    private const int AF_PACKET = 17, SOCK_RAW = 3, MSG_DONTWAIT = 0x40, EAGAIN = 11, ENOBUFS = 105;
     private const ushort ETH_P_ALL = 0x0003;
 
     private readonly int _fd;
@@ -43,6 +43,16 @@ internal sealed partial class TestPacketSocket : IDisposable
     {
         if (send(_fd, frame, frame.Length, 0) != frame.Length)
             throw new IOException($"send(AF_PACKET) failed with errno {Marshal.GetLastPInvokeError()}.");
+    }
+
+    /// <summary>
+    /// Sends <paramref name="frame"/> out of a device that may drop it on the way and say so: netkit tells the sender of a frame its program
+    /// dropped (ENOBUFS). Whether the frame arrived is the receiver's to say.
+    /// </summary>
+    public void SendThatMayBeDropped(byte[] frame)
+    {
+        if (send(_fd, frame, frame.Length, 0) != frame.Length && Marshal.GetLastPInvokeError() is var errno && errno != ENOBUFS)
+            throw new IOException($"send(AF_PACKET) failed with errno {errno}.");
     }
 
     /// <summary>
