@@ -552,7 +552,11 @@ The other tracing and interface types, as built:
   `bpf_struct_ops_<structure>` value type, loads each program for its member (the
   structure's BTF id and the member's index), and at attach writes the program fds
   and data members into a map created with the object's BTF. Nothing is special to
-  one structure. Structures of kernel modules wait on module BTF (phase 8). A link
+  one structure. A structure of a kernel module is found as libbpf finds it: the
+  module whose BTF has the value type has the structure, the programs are loaded
+  with that BTF (`attach_btf_obj_fd`), and the map is made with it too
+  (`value_type_btf_obj_fd` and `BPF_F_VTYPE_BTF_OBJ_FD`, 6.9), so the object keeps
+  the module's BTF open. A link
   is used where there is one, so that a crashed process leaves nothing registered.
 
 tc attach details, as built:
@@ -1262,8 +1266,11 @@ guest config plus the same BPF fragments. Old kernels get an old builder image:
 with the checkout writable, and `eng/qemu-init.sh` runs the prebuilt tests as
 the guest's init. The tests are built once for the whole matrix, by a job the
 kernel jobs depend on, and reach them as an artifact of the run: their `bin/`
-alone, since running a built test DLL evaluates no project. Bring-up lessons,
-each now a comment in the scripts:
+alone, since running a built test DLL evaluates no project. From 6.1 the kernel
+build makes a module too (`eng/kernel/testmod`), as the kernel's selftests have
+`bpf_testmod`, which the guest loads: distribution kernels ship no module that
+defines a struct_ops, and QEMU's kernels have conntrack built in. Bring-up
+lessons, each now a comment in the scripts:
 - The guest's mounts over 9p directories vanish unless the root share uses the
   default cache mode and `multidevs=remap`.
 - `dotnet test` needs loopback up.

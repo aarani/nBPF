@@ -36,8 +36,15 @@ gcc -O2 -g -Wall -Wextra -Werror -I"$build/root/usr/include" tests/Interop/libbp
 sudo=""
 [ "$(id -u)" = 0 ] || sudo="sudo"
 
-# Every clang-built object of the tests: the loader's C fixtures, tests/Interop, and the compiler's oracles.
-objects=(tests/Nbpf.Elf.Tests/Fixtures/*.bpf.o "$theirs"/*.bpf.o tests/Nbpf.Compiler.Fixtures/Oracles/*.bpf.o)
+# Every clang-built object of the tests: the loader's C fixtures, tests/Interop, and the compiler's oracles. Not those on the tests' module
+# (eng/kernel/testmod), which only the QEMU kernels have: neither side can resolve their kfuncs, variables or structures on this runner.
+objects=()
+for object in tests/Nbpf.Elf.Tests/Fixtures/*.bpf.o "$theirs"/*.bpf.o tests/Nbpf.Compiler.Fixtures/Oracles/*.bpf.o; do
+    case "${object##*/}" in
+        module-testmod.bpf.o | module-struct-ops.bpf.o) ;;
+        *) objects+=("$object") ;;
+    esac
+done
 
 # The target of CO-RE is the BTF the kernel types are generated from, the same on both sides whatever kernel this runs on.
 gzip -dc eng/vmlinux/vmlinux-*.btf.gz > "$out/vmlinux-pinned.btf"

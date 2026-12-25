@@ -90,6 +90,8 @@ public sealed class KernelFeatures : IKernelFeatures
             return ProbeModuleBtf();
         if (feature == BpfAttachFeature.ModuleKfunc)
             return ProbeModuleKfunc();
+        if (feature == BpfAttachFeature.ModuleStructOps)
+            return ProbeModuleStructOps();
         ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
         if (feature == BpfAttachFeature.XdpFrags)
             return Succeeded(BpfSyscall.TryLoadProgram(BpfProgType.Xdp, insns, "GPL", name: null, out _, withLog: false, progFlags: XdpHasFragsFlag),
@@ -188,6 +190,23 @@ public sealed class KernelFeatures : IKernelFeatures
         }
         RequireAnswer(result, $"probing {BpfAttachFeature.ModuleKfunc}");
         return log.Contains("without fd_array", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A struct_ops map whose value type is named in a module's BTF, with no such BTF: a kernel with them says the descriptor is bad, and one without them
+    /// refuses the flag.
+    /// </summary>
+    private static bool ProbeModuleStructOps()
+    {
+        const int EBADF = 9;
+        int result = BpfSyscall.TryCreateStructOpsMap(valueSize: 4, btfValueTypeId: 1, flags: 0, name: null, btf: null, moduleFd: -1);
+        if (result >= 0)
+        {
+            BpfFdHandle.CloseFd(result);
+            return true;
+        }
+        RequireAnswer(result, $"probing {BpfAttachFeature.ModuleStructOps}");
+        return -result == EBADF;
     }
 
     /// <summary>BPF_F_XDP_HAS_FRAGS.</summary>

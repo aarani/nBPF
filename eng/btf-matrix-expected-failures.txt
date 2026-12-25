@@ -15,3 +15,5 @@ artifacts/interop/theirs/xdp_firewall.bpf.o xdp_md.data <5.6 the 5.4 kernels' BT
 artifacts/interop/theirs/xdp_firewall.bpf.o xdp_md.data_end <5.6 the 5.4 kernels' BTF has no struct xdp_md: the kernel itself does not use the type
 tests/Nbpf.Elf.Tests/Fixtures/module-conntrack.bpf.o bpf_ct_opts___core * the fixture's type is a module's: no kernel here has it in its own BTF (conntrack is a module, or predates its BPF kfuncs), and the matrix has no modules' BTF
 tests/Nbpf.Elf.Tests/Fixtures/module-conntrack.bpf.o bpf_ct_opts___core.dir * the fixture's type is a module's: no kernel here has it in its own BTF
+tests/Nbpf.Elf.Tests/Fixtures/module-testmod.bpf.o nbpf_testmod_args___core * the structure of the tests' module (eng/kernel/testmod), which no distribution kernel has
+tests/Nbpf.Elf.Tests/Fixtures/module-testmod.bpf.o nbpf_testmod_args___core.b * the structure of the tests' module (eng/kernel/testmod), which no distribution kernel has

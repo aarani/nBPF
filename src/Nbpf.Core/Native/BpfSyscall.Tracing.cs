@@ -85,8 +85,14 @@ internal static unsafe partial class BpfSyscall
         return Invoke(BpfCmd.IterCreate, ref attr);
     }
 
-    /// <summary>BPF_MAP_CREATE of a struct_ops map, whose one value is <paramref name="btfValueTypeId"/> of the kernel's BTF: the new fd, or the negated errno.</summary>
-    internal static int TryCreateStructOpsMap(uint valueSize, uint btfValueTypeId, uint flags, string? name, BpfBtfHandle? btf)
+    /// <summary>BPF_F_VTYPE_BTF_OBJ_FD: the value type is of the module whose BTF the attr names.</summary>
+    private const uint ValueTypeBtfObjFdFlag = 1u << 15;
+
+    /// <summary>
+    /// BPF_MAP_CREATE of a struct_ops map, whose one value is <paramref name="btfValueTypeId"/> of the kernel's BTF, or of the module's whose BTF is
+    /// <paramref name="moduleFd"/> (0 for the kernel's): the new fd, or the negated errno.
+    /// </summary>
+    internal static int TryCreateStructOpsMap(uint valueSize, uint btfValueTypeId, uint flags, string? name, BpfBtfHandle? btf, int moduleFd = 0)
     {
         var attr = new MapCreateAttr
         {
@@ -98,6 +104,11 @@ internal static unsafe partial class BpfSyscall
             BtfVmlinuxValueTypeId = btfValueTypeId,
             BtfFd = btf is null ? 0 : (uint)btf.Fd,
         };
+        if (moduleFd != 0)
+        {
+            attr.MapFlags |= ValueTypeBtfObjFdFlag;
+            attr.ValueTypeBtfObjFd = moduleFd;
+        }
         CopyName(name, attr.MapName);
         return Invoke(BpfCmd.MapCreate, ref attr);
     }

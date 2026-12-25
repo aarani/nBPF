@@ -25,6 +25,7 @@ internal unsafe struct MapCreateAttr
     public uint BtfValueTypeId;
     public uint BtfVmlinuxValueTypeId; // a struct_ops map's value: bpf_struct_ops_<name> in the kernel's BTF (5.6)
     public ulong MapExtra;       // bloom filter: hashes; arena: user address (5.16)
+    public int ValueTypeBtfObjFd; // the module's BTF the value type is in, with BPF_F_VTYPE_BTF_OBJ_FD (6.9)
 }
 
 /// <summary>Attr for BPF_BTF_LOAD.</summary>

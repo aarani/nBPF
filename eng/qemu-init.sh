@@ -48,6 +48,17 @@ state="$NBPF_ROOT/artifacts/qemu"
 echo "nbpf guest: kernel $(uname -r)"
 
 . "$state/env"
+
+# The module of the module BTF tests, which eng/build-kernel.sh builds beside the kernels that take what it registers. Where there is one, the tests that need
+# it run, and fail if it did not load, rather than skip.
+testmod="$NBPF_ROOT/artifacts/kernel/nbpf_testmod-$(uname -r).ko"
+if [ -f "$testmod" ]; then
+    export NBPF_EXPECT_MODULES=nbpf_testmod
+    if ! insmod "$testmod"; then
+        echo "nbpf guest: error: insmod $testmod failed" >&2
+        dmesg | tail -n 20 >&2
+    fi
+fi
 export HOME=/tmp/home DOTNET_CLI_HOME=/tmp/home TMPDIR=/tmp
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 mkdir -p "$HOME"
