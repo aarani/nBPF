@@ -43,10 +43,10 @@ public sealed record BpfProgramInfo
     /// <summary>The id of the BTF it was loaded with (5.0), 0 for none.</summary>
     public uint BtfId { get; init; }
 
-    /// <summary>For a program of a kernel function (fentry, LSM and the rest), the function's type id in the BTF it was found in (5.5).</summary>
+    /// <summary>For a program of a kernel function (fentry, LSM and the rest), the function's type id in the BTF it was found in (6.0).</summary>
     public uint AttachBtfId { get; init; }
 
-    /// <summary>The id of the BTF, or the program, <see cref="AttachBtfId"/> is in; 0 for the kernel's own.</summary>
+    /// <summary>The id of the BTF, or the program, <see cref="AttachBtfId"/> is in (6.0).</summary>
     public uint AttachBtfObjectId { get; init; }
 
     /// <summary>How many instructions the verifier walked (5.16).</summary>

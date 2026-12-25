@@ -171,9 +171,9 @@ public class ObjectEnumerationTests
 
         var link = LinkOf<BpfTracingLinkInfo>(program);
         Assert.Equal((BpfAttachType?)BpfAttachType.TraceFentry, link.AttachType);
-        // The function's id is in the program's information too, from where the link's was taken.
+        // The function's id in the kernel's BTF, which the link's description has from 5.13.
         if (Environment.OSVersion.Version >= new Version(5, 13))
-            Assert.Equal(program.GetInfo().AttachBtfId, link.TargetBtfId);
+            Assert.Equal((uint)KernelBtf.LoadVmlinux().Find("bpf_fentry_test1", Nbpf.Btf.BtfKind.Func)!.Id, link.TargetBtfId);
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Tracing, MinKernel = "5.9")]
