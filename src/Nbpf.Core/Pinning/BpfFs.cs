@@ -136,6 +136,22 @@ public static partial class BpfFs
         throw UnknownKind(full, name);
     }
 
+    /// <summary>That <paramref name="fd"/>, a descriptor somebody gave, is one of a map.</summary>
+    internal static void RequireMap(int fd)
+    {
+        var name = FdName(fd);
+        var kind = KindOf(name);
+        if (kind == BpfObjectKind.Map)
+            return;
+        if (kind is { } other)
+            throw new BpfException($"The descriptor is of a {Describe(other)}, not a map.", 0);
+        throw name is null
+            ? new BpfException(
+                "Whether the descriptor is of a map is read from /proc/self/fd, which is not there. " +
+                "Mount /proc where this process runs (mount -t proc proc /proc): a container or chroot may lack it.", 0)
+            : new BpfException($"The descriptor is not one of a map (the kernel calls it '{name}').", 0);
+    }
+
     /// <summary>What the kernel's name of an fd says the object is, or null.</summary>
     internal static BpfObjectKind? KindOf(string? fdName) => fdName switch
     {
@@ -191,7 +207,7 @@ public static partial class BpfFs
     }
 
     /// <summary>Why a kernel refuses bpf(2) altogether, which for a process without CAP_BPF is <c>kernel.unprivileged_bpf_disabled</c>.</summary>
-    private static string PermissionHint()
+    internal static string PermissionHint()
     {
         const string Sysctl = "/proc/sys/kernel/unprivileged_bpf_disabled";
         string value;

@@ -36,6 +36,13 @@ internal static unsafe partial class Libc
     [LibraryImport("libc", SetLastError = true)]
     internal static partial int close(int fd);
 
+    // fcntl(2); the values are the same on x86-64 and arm64.
+    internal const int F_GETFL = 3, F_DUPFD_CLOEXEC = 1030, O_ACCMODE = 3, O_WRONLY = 1;
+
+    /// <summary>fcntl(2) of the commands that take an int or nothing (the third argument is then ignored).</summary>
+    [LibraryImport("libc", SetLastError = true)]
+    internal static partial int fcntl(int fd, int command, int argument);
+
     /// <summary>RLIMIT_MEMLOCK (asm-generic/resource.h; the same on x86-64 and arm64).</summary>
     internal const int RLIMIT_MEMLOCK = 8;
 

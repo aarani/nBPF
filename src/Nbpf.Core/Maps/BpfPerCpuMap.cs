@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 
@@ -284,7 +285,7 @@ public sealed unsafe class BpfPerCpuMap<TKey, TValue> : IDisposable
     /// <summary>Pins the map at <paramref name="path"/> on a BPF filesystem (see <see cref="BpfFs"/>), which keeps it and what it holds.</summary>
     public void Pin(string path) => BpfFs.Pin(Handle, path);
 
-    /// <summary>Opens the per-CPU map pinned at <paramref name="path"/>; the sizes are checked as for <see cref="BpfMap{TKey,TValue}.Open"/>.</summary>
+    /// <summary>Opens the per-CPU map pinned at <paramref name="path"/>; the sizes are checked as for <see cref="BpfMap{TKey,TValue}.Open(string, BpfMapAccess)"/>.</summary>
     public static BpfPerCpuMap<TKey, TValue> Open(string path, BpfMapAccess access = BpfMapAccess.ReadWrite) => BpfObjectMap.Open(path, access, map =>
     {
         var view = map.AsPerCpu<TKey, TValue>();
@@ -292,7 +293,18 @@ public sealed unsafe class BpfPerCpuMap<TKey, TValue> : IDisposable
         return view;
     });
 
-    /// <summary>Closes the map's fd, for a map opened by <see cref="Open"/>; a view of a map of an object leaves it to the object.</summary>
+    /// <summary>
+    /// Opens the per-CPU map <paramref name="map"/> is a descriptor of, as <see cref="BpfObjectMap.Open(SafeHandle)"/> does: the result owns a duplicate of it,
+    /// and the caller keeps <paramref name="map"/>. The type and sizes are checked as for <see cref="Open(string, BpfMapAccess)"/>.
+    /// </summary>
+    public static BpfPerCpuMap<TKey, TValue> Open(SafeHandle map) => BpfObjectMap.Open(map, opened =>
+    {
+        var view = opened.AsPerCpu<TKey, TValue>();
+        view.OwnsHandle = true;
+        return view;
+    });
+
+    /// <summary>Closes the map's fd, for a map opened by <c>Open</c>; a view of a map of an object leaves it to the object.</summary>
     public void Dispose()
     {
         if (OwnsHandle)
