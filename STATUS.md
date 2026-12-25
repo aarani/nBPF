@@ -787,6 +787,11 @@ programs and links can be pinned and opened again, by this process or another.
   `BpfMapAccess.ReadOnly` and `WriteOnly` open for less. An opened view or map
   owns its fd and is disposed by the caller. A typed view taken from a loaded
   object's map doesn't, and disposing it leaves the object's map open.
+- **Maps from a descriptor:** the same classes also open from a `SafeHandle` of a
+  map, one this process holds or was passed over a Unix socket (`SCM_RIGHTS`):
+  `BpfObjectMap.Open(handle)`, `BpfMap<K,V>.Open(handle)` and so on. They check
+  the same things as `Open(path)`, work on a duplicate (the caller keeps the
+  handle) and keep the read-only or write-only of what was passed.
 - **Programs:** `BpfProgram.Pin(path)` and `BpfProgram.Open(path, sectionName)`.
   The kernel keeps a program's type but not what it was loaded for, so a cgroup
   tracing or LSM program needs its section name to be attached again.
@@ -830,12 +835,14 @@ programs and links can be pinned and opened again, by this process or another.
   **Before 5.19**, a nonzero `kernel.unprivileged_bpf_disabled` (the default where
   the kernel is built with `CONFIG_BPF_UNPRIV_DEFAULT_OFF`) refuses every
   `bpf(2)` command to a process without `CAP_BPF` (`CAP_SYS_ADMIN` before 5.8),
-  opening a pin and reading a map included. **From 5.19** it only refuses
-  creating maps and loading programs, and the pin's file mode decides.
+  opening a pin and reading a map included, passed descriptors too. **From 5.19**
+  it only refuses creating maps and loading programs: the pin's file mode decides
+  who opens a pin, and whoever is passed a descriptor uses it.
 - **Tests:** `PinningTests` (with the `pinning.bpf.o` fixture), `LoadPinsTests`
   (what needs no kernel: pin paths and fd names), the pinned-link tests in each
-  attach test class, and `UnprivilegedPinTests`, which starts a child process as
-  uid 65534 against its own bpffs mount. No CI kernel before 5.19 boots with
+  attach test class, `MapDescriptorTests`, and `UnprivilegedPinTests`, which starts
+  a child process as uid 65534 against its own bpffs mount, and another that is
+  passed map descriptors. No CI kernel before 5.19 boots with
   `kernel.unprivileged_bpf_disabled` set, so in the QEMU guest that test sets it
   to 2 for a second child and clears it again.
 

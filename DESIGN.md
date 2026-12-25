@@ -1155,8 +1155,12 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
   C# service opens them by path (`BpfMap<,>.Open`, `BpfLink.Open` and so on). It
   makes rolling app restarts non-disruptive, since a pinned link keeps its program
   attached and a pinned map keeps its entries. Who may open a pin is its file mode
-  and its directories'. How little privilege the service needs depends on the
-  kernel:
+  and its directories'. Instead of pins, a privileged helper may pass the service
+  map descriptors over a Unix socket (`SCM_RIGHTS`; the socket is the
+  application's), which `BpfMap<,>.Open(SafeHandle)` and the other map classes
+  take. They duplicate the descriptor, so ownership stays with the caller, check it
+  as a pin is checked, and use it as it was opened (a read-only one stays
+  read-only). How little privilege the service needs depends on the kernel:
   - From 5.19, `kernel.unprivileged_bpf_disabled` only refuses creating maps and
     loading programs, so the service needs no capability at all.
   - Before 5.19, a nonzero value refuses every `bpf(2)` command without
