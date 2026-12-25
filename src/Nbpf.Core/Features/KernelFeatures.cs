@@ -95,6 +95,22 @@ public sealed class KernelFeatures : IKernelFeatures
     /// <summary>BPF_F_XDP_HAS_FRAGS.</summary>
     internal const uint XdpHasFragsFlag = 1u << 5;
 
+    // PublicationOnly: a probe that threw (EPERM) is asked again, not remembered.
+    private readonly Lazy<bool> _mapBatch = new(ProbeMapBatch, LazyThreadSafetyMode.PublicationOnly);
+
+    public bool HasMapBatchOperations => _mapBatch.Value;
+
+    private static bool ProbeMapBatch()
+    {
+        const int EBADF = 9;
+        RequireLinux();
+        // Asked of no map, so that it needs no privileges and makes nothing: a kernel with the command gets as far as looking for the map.
+        var result = BpfSyscall.TryMapBatchOnNoMap();
+        if (result == -EPERM)
+            throw new BpfPermissionException($"probing {KernelFeatureCatalog.MapBatchOperations.Name}", EPERM);
+        return result == -EBADF;
+    }
+
     public bool HasMapType(BpfMapType type) => _maps.GetOrAdd(type, ProbeMapType);
 
     public bool HasProgramType(BpfProgType type) => _programs.GetOrAdd(type, ProbeProgramType);

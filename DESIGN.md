@@ -360,9 +360,16 @@ EPERM is never read as "unsupported": a probe that can't run says so.
   struct_ops load and map creation that name no structure, which a kernel that has
   them answers with `ENOTSUPP`. The attach types newer than their program type
   (fmod_ret, iter, lsm_cgroup) are asked the way fentry is.
-- **Gaps.** `EXT` needs the same treatment once built. `bpf_link`, TCX
-  and batch ops wait on the code that would use them; each lands with its
-  consumer, so every probe ships with its fallback or error.
+- **Batch map operations** (5.6). `LOOKUP_BATCH` is asked of no map, so the probe
+  needs no privileges: a kernel with the command answers `EBADF`, one without it
+  `EINVAL` (`HasMapBatchOperations`). Which map types have which command is the
+  kernel's to say, with `ENOTSUPP`, at the first call (hash maps and arrays 5.6,
+  per-CPU arrays and LPM tries 5.13, maps of maps 5.19; arrays have no delete or
+  lookup-and-delete, LPM tries no lookup-and-delete). The fallback for both is the
+  per-key commands, with the same results (§5.3).
+- **Gaps.** `EXT` needs the same treatment once built. `bpf_link` and TCX
+  wait on the code that would use them; each lands with its consumer, so every
+  probe ships with its fallback or error.
 
 ### 4.6 Attachment
 
@@ -703,7 +710,16 @@ public sealed class BpfMap<TKey, TValue>
     public void Update(in TKey key, in TValue value, MapUpdateFlags flags);
     public bool Delete(in TKey key);
     public IEnumerable<KeyValuePair<TKey, TValue>> Enumerate();   // GET_NEXT_KEY
-    public int LookupBatch(Span<TKey> keys, Span<TValue> values); // BPF_MAP_LOOKUP_BATCH
+
+    // BPF_MAP_*_BATCH, or the same one key at a time
+    public int LookupBatch(BpfBatchCursor cursor, Span<TKey> keys, Span<TValue> values);
+    public int LookupAndDeleteBatch(BpfBatchCursor cursor, Span<TKey> keys, Span<TValue> values);
+    public void UpdateBatch(ReadOnlySpan<TKey> keys, ReadOnlySpan<TValue> values, MapUpdateFlags flags);
+    public int DeleteBatch(ReadOnlySpan<TKey> keys);
+    public List<KeyValuePair<TKey, TValue>> ReadAll();
+    public List<KeyValuePair<TKey, TValue>> ReadAndClear();
+    public void UpdateMany(IEnumerable<KeyValuePair<TKey, TValue>> entries, MapUpdateFlags flags);
+    public int DeleteMany(IEnumerable<TKey> keys);
 }
 ```
 
@@ -727,7 +743,21 @@ type from user space and nothing else: a device map takes an interface and a pro
 what the value belongs to, a map of maps another map. **Built.**
 
 **Batch ops matter more than they look.** Iterating a 100k-entry map one `GET_NEXT_KEY`
-at a time is two syscalls per entry.
+at a time is two syscalls per entry. **Built** for `BpfMap`, `BpfPerCpuMap` (the copies of
+all elements in one span, `CpuCount` for each) and `BpfMapOfMaps` (ids out, maps in); the
+other map types have no batch commands in any supported kernel. The contract is the
+kernel's, with these choices:
+- A read's position is an opaque `BpfBatchCursor`. A hash map's is a bucket number (4
+  bytes, whatever the keys are), any other map's a key, and `ENOENT` ends the read with a
+  last partial count.
+- A hash bucket with more elements than the buffer is `ENOSPC`: the span forms say so and
+  lose nothing, and `ReadAll` and `ReadAndClear` grow the buffer and go on.
+- A failed update or delete says how many elements were done before the one refused
+  (`BpfException.ElementsDone`). Deleting skips keys that are not there.
+- The batch update takes no `BPF_NOEXIST` or `BPF_EXIST`, so those go one at a time.
+- Older kernels end an array-of-maps lookup with `EINTR` at an empty slot; the rest is
+  then read key by key.
+- Nothing is atomic. On the per-key path, lookup-and-delete is a lookup and then a delete.
 
 ---
 
