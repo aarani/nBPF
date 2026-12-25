@@ -1210,7 +1210,9 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   `GoldenTests` compares the compiler's output with it and prints a unified diff. A change that alters the instructions on purpose is recorded with
   `NBPF_UPDATE_GOLDENS=1 dotnet test tests/Nbpf.Compiler.Tests --filter FullyQualifiedName~GoldenTests`, and the diff of the goldens is reviewed with the
   change. The listing is the same on every machine: it has no paths or C# line numbers, offsets come from the pinned BTF, and it is the same from a Debug
-  and a Release build of the compiler. Its input is the IL Roslyn writes, so an SDK whose compiler emits other IL changes it too.
+  and a Release build of the compiler. Its input is the IL Roslyn writes, and versions of Roslyn differ in it (the USDT runtime's inlined code did between
+  the compilers of SDK 10.0.1xx and 10.0.4xx), so the projects whose IL is compiled (`Nbpf.Kernel`, the kernel types and the fixtures) build with a
+  pinned compiler, `src/PinnedCompiler.props`, whatever the SDK.
 
 ## 8. Design rules to hold throughout
 
@@ -1288,7 +1290,7 @@ Still to do, as work lands:
 | BTF writer fiddliness | Gates M5 onward | Build against the reader's round trip first; compare with clang output on fixtures |
 | Allocator and the 512-byte stack | Spills plus call chains can overflow | Frame accounting (slots and scratch in M3, spills in M4), breakdown diagnostics |
 | Scope growth | Breadth milestones are open-ended | Fixed milestone list, each with an observable exit criterion |
-| IL variance (Debug vs Release, Roslyn versions) | Fragile pattern recognition | **Release is enforced** (NBPF3005, and an MSBuild guard); pin and record the compiler version; golden-test relied-on IL shapes |
+| IL variance (Debug vs Release, Roslyn versions) | Fragile pattern recognition | **Release is enforced** (NBPF3005, and an MSBuild guard); the compiler version is pinned (`src/PinnedCompiler.props`); golden outputs cover the relied-on IL shapes |
 | Kernel-version drift | Helper and verifier behavior changes | Generated tables with version metadata; CI matrix |
 | 5.15 kernel not yet in CI | Floor would be untested | Pinned in `eng/build-kernel.sh` and run by `live-kernels.yml` as of M6; built and passing |
 | CI's clang differs from the checked-in oracles' | Oracles are built per run, so shapes can drift between machines | Compare structure and behavior, never bytes; tolerate known differences (§4, "What M0 settled") |
