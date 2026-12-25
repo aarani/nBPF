@@ -29,7 +29,7 @@ public static unsafe partial class StackArithmetic
         var p = (byte*)&x;
         var back = Back(ctx);
         *(p + 7 - back) = 100;
-        return Answer((uint)(*(p + 7 - back) + *(p + 4 - back) + p[7]));
+        return Answer((uint)(*(p + 7 - back) + *(p + 4 - back)));
     }
 
     [Xdp]
