@@ -199,28 +199,29 @@ __attribute__((section("socket"), used)) int keep_ipv4(struct __sk_buff *skb)
     return first >> 4 == 4 ? skb->len : 0;
 }
 
-// An IPv4 flow dissector.
+// An IPv4 flow dissector. It reads the packet through data and data_end: in a test run there is no socket buffer, so bpf_skb_load_bytes fails.
 __attribute__((section("flow_dissector"), used)) int dissect_ipv4(struct __sk_buff *skb)
 {
     struct bpf_flow_keys *keys = skb->flow_keys;
-    if (keys->n_proto != __builtin_bswap16(ETH_P_IP))
+    void *data = (void *)(long)skb->data;
+    void *data_end = (void *)(long)skb->data_end;
+    // The kernel asks about what follows the Ethernet header.
+    if (keys->n_proto != __builtin_bswap16(ETH_P_IP) || keys->nhoff != ETH_HLEN)
         return BPF_DROP;
 
-    u32 offset = keys->nhoff;
-    struct iphdr ip;
-    if (bpf_skb_load_bytes(skb, offset, &ip, sizeof(ip)))
+    struct iphdr *ip = data + ETH_HLEN;
+    if ((void *)(ip + 1) > data_end)
         return BPF_DROP;
-    offset += (ip.version_ihl & 0x0F) * 4;
-
-    u16 ports[2];
-    if (bpf_skb_load_bytes(skb, offset, ports, sizeof(ports)))
+    u32 header_length = (ip->version_ihl & 0x0F) * 4;
+    u16 *ports = (void *)ip + header_length;
+    if ((void *)(ports + 2) > data_end)
         return BPF_DROP;
 
     keys->addr_proto = ETH_P_IP;
-    keys->ipv4_src = ip.saddr;
-    keys->ipv4_dst = ip.daddr;
-    keys->ip_proto = ip.protocol;
-    keys->thoff = offset;
+    keys->ipv4_src = ip->saddr;
+    keys->ipv4_dst = ip->daddr;
+    keys->ip_proto = ip->protocol;
+    keys->thoff = ETH_HLEN + header_length;
     keys->sport = ports[0];
     keys->dport = ports[1];
     // The flags the test run was given, where the test can see them.
