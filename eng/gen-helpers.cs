@@ -186,6 +186,8 @@ foreach (var (name, summary, found, flags, underlying) in new (string, string, F
     ("TcpState", "The states of a TCP connection, as <c>SockOpsContext.Args</c> gives them to a <c>StateCb</c> event.", ReadCommentedEnum(newestText, "List of TCP states"), false, "uint"),
     ("DeviceAccess", "What is asked of a device node: the high 16 bits of <c>CgroupDevContext.AccessType</c>.", ReadEnumWith(newestText, "BPF_DEVCG_ACC_MKNOD"), true, "uint"),
     ("DeviceType", "The kind of a device node: the low 16 bits of <c>CgroupDevContext.AccessType</c>.", ReadEnumWith(newestText, "BPF_DEVCG_DEV_BLOCK"), false, "uint"),
+    ("FibLookupFlags", "The flags of <c>Bpf.FibLookup</c> (the <c>BPF_FIB_LOOKUP_*</c> values).", ReadEnumWith(newestText, "BPF_FIB_LOOKUP_DIRECT"), true, "uint"),
+    ("FibLookupResult", "What <c>Bpf.FibLookup</c> answers when it does not fail with a negative errno (the <c>BPF_FIB_LKUP_RET_*</c> values).", ReadEnumWith(newestText, "BPF_FIB_LKUP_RET_SUCCESS"), false, "int"),
 })
 {
     if (found is null)
@@ -562,7 +564,7 @@ typed.AppendLine("{");
 foreach (var (helper, parameter, type) in new[]
 {
     ("sock_ops_cb_flags_set", "argval", "SockOpsCbFlags"), ("lwt_push_encap", "type", "LwtEncapMode"), ("load_hdr_opt", "flags", "LoadHdrOptFlags"),
-    ("lwt_seg6_action", "action", "Seg6LocalAction"), ("rc_keydown", "protocol", "RcProtocol"),
+    ("lwt_seg6_action", "action", "Seg6LocalAction"), ("rc_keydown", "protocol", "RcProtocol"), ("fib_lookup", "flags", "FibLookupFlags"),
 })
 {
     var declared = prototypes.TryGetValue(helper, out var proto) ? proto.Parameters.FirstOrDefault(p => ParameterName(p) == parameter) : null;
