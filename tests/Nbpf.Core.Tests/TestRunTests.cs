@@ -353,7 +353,7 @@ public class TracingTestRunTests
         Assert.Equal(2ul, obj.Maps["hits"].AsTyped<uint, ulong>()[0u]);
     }
 
-    [KernelFeatureFact(ProgType = BpfProgType.Tracing, MinKernel = "5.10")]
+    [ModifyReturnTestFact]
     public void An_fmod_ret_program_takes_the_place_of_the_test_function()
     {
         using var obj = Load("test-run-modify-return");
@@ -366,6 +366,35 @@ public class TracingTestRunTests
             var attached = program.Run();
             Assert.Equal(before.TestFunctionsThatRan - 1, attached.TestFunctionsThatRan);
             Assert.NotEqual(before.TestFunctionsReturned, attached.TestFunctionsReturned);
+        }
+    }
+}
+
+/// <summary>
+/// A fact that attaches an fmod_ret program to <c>bpf_modify_return_test</c>: skipped where the kernel does not let one take its place. Kernels up to
+/// 6.1 do only with error injection (<c>CONFIG_FUNCTION_ERROR_INJECTION</c>); later ones list the function as one to take over.
+/// </summary>
+internal sealed class ModifyReturnTestFactAttribute : FactAttribute
+{
+    public override string? Skip
+    {
+        get => base.Skip
+            ?? KernelFeatureRequirement.SkipReason(BpfMapType.Unspec, BpfProgType.Tracing)
+            ?? Requirements.All(Requirements.KernelVersion("5.10"), Requirements.KernelBtf())
+            ?? Refused();
+        set => base.Skip = value;
+    }
+
+    private static string? Refused()
+    {
+        try
+        {
+            BpfObject.Load(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "test-run-modify-return.bpf.o"))).Dispose();
+            return null;
+        }
+        catch (BpfVerifierException e) when (e.VerifierLog.Contains("is not modifiable", StringComparison.Ordinal))
+        {
+            return "The running kernel does not let fmod_ret take bpf_modify_return_test's place (it needs CONFIG_FUNCTION_ERROR_INJECTION).";
         }
     }
 }
