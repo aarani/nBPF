@@ -438,7 +438,10 @@ the real shape of the verifier problems is known.
   (`XdpContext`, `Packet`, `MapValue<T>`) are *scalar-replaced*: a local of that type is an SSA
   variable, and `ldloca` of it is only legal as the receiver of one of its own methods, which
   reads that variable. A `Packet` is its own IR shape (a `(data, data_end)` pair, two registers at
-  lowering); a map is a compile-time handle.
+  lowering); a map is a compile-time handle, with no value in a register: comparing one, or testing it for null (`?.` too), is NBPF2006. A field of a
+  struct cannot hold a context or a `Packet` either (NBPF2006). `BpfSocket` and `BpfTcpSocket` are the exception, being pointers the verifier follows
+  through memory: a field of a `ref struct` keeps one, and a member asked of the field loads the pointer from it. The compiler's own null check
+  (NBPF1001) follows variables, so for a socket read from a field it is the verifier that refuses an unchecked use.
 - **Kernel surface.** Calls into `Nbpf.Kernel` are of two kinds. Intrinsics become IR operations:
   `get_Packet`, `Packet.TryRead/Has/RefAt`, `MapValue.IsNull/Value`, `ArrayMap/HashMap.Lookup/
   Update/Delete`, `Atomic.Add/FetchAdd`, `NetworkOrder.*`, and any `Bpf.X`, which becomes a
@@ -761,7 +764,7 @@ helper it cannot account for.
   A buffer that is one of the kernel's structures has a second stub with a `size` of the program's choosing (`"0,1,c2,3"`: `c` is the argument as it is,
   refused when it is a constant beyond what the buffer's type holds).
 - **Kernel pointers** are `KPtr<T>`; stubs that name kernel structures are in `Nbpf.Kernel.Types` (`Vmlinux.*`). The socket helpers give `BpfSocket` and
-  `BpfTcpSocket`, the UAPI's structures, checked for null like a map value and then read with plain loads.
+  `BpfTcpSocket`, the UAPI's structures, checked for null like a map value and then read with plain loads. A `ref struct` of the program's may keep them in fields.
 - **Strings** are literals only, kept in `.rodata` (`__str<n>`, which the generated host classes leave out): `TracePrintk`, `Snprintf`, `Strncmp`.
 - **Callbacks** are static methods named where a delegate with `[BpfCallback]` is wanted (`Bpf.Loop`, a map's `ForEach` and `SetTimerCallback`, `Vmlinux.FindVma`).
   The C# compiler's delegate cache is taken out of the IL; the method is compiled as a function, and its address is a `BPF_PSEUDO_FUNC` `ld_imm64` that the
