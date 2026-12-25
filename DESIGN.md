@@ -1022,16 +1022,17 @@ differentiator.
 ### 8.1 Unit tests via `BPF_PROG_TEST_RUN`
 
 Makes XDP, TC, and socket programs testable with synthetic packets, and works for
-fentry/raw_tp on recent kernels:
+fentry/raw_tp on recent kernels. `Nbpf.Testing` builds the packets, has a typed run for every
+program type the kernel can test-run, and reads what comes out:
 
 ```csharp
-[Fact]
-public void DropsIcmpFromBlockedSubnet()
+[BpfFact]   // the test's own attribute: its Skip comes from Requirements
+public void DropsTheBlockedPort()
 {
-    using var p = new Firewall(); p.Load();
-    p.BlockList[Ip("10.0.0.0/8")] = true;
-    var r = p.Programs.XdpFilter.TestRun(PacketBuilder.Icmp(from: "10.1.2.3"));
-    Assert.Equal(XdpAction.Drop, r.ReturnCode);
+    using var firewall = FirewallSkeleton.Load(new() { BlockedPort = 9999 });
+    var frame = new PacketBuilder().Ethernet().IPv4("10.0.0.1", "10.0.0.2").Udp(40000, 9999).Build();
+    var run = firewall.Filter.Run(frame);
+    Assert.Equal(XdpAction.Drop, run.Action);
 }
 ```
 
@@ -1158,7 +1159,7 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
 | `Nbpf.Build` | MSBuild targets, clang orchestration, `vmlinux.h`. Not built: the targets that exist ship inside `Nbpf.Compiler` (compile on build) and `Nbpf.Core` (embed the objects in the host). | — |
 | `Nbpf.SourceGen` | incremental generator — P1, P2, P3. **Built (first slice of P1, the skeleton).** | netstandard2.0 |
 | `Nbpf.Analyzers` | design-time verifier — P4. Not built (#59). | netstandard2.0 |
-| `Nbpf.Testing` | for a program's tests: packet builders and a packet reader, over the header structures of `Nbpf.Kernel.Types` and the constants of `Nbpf.Kernel`, which it depends on. It references no test framework (xunit is Apache-2.0, incompatible with GPL-2.0-only). **Built:** the builders and the reader. `PROG_TEST_RUN` helpers and requirement checks are not (#51). | net10.0+ |
+| `Nbpf.Testing` | for a program's tests: packet builders and a packet reader, over the header structures of `Nbpf.Kernel.Types` and the constants of `Nbpf.Kernel`, which it depends on. It references no test framework (xunit is Apache-2.0, incompatible with GPL-2.0-only). Also typed `PROG_TEST_RUN` for every program type the kernel can test-run (over `BpfProgram.TestRun` of `Nbpf.Core`, which it depends on too) and framework-neutral requirement checks, which a test's own attribute turns into a skip. **Built.** | net10.0+ |
 | `Nbpf.Tool` | `dotnet nbpf` global tool. Not built (#51). | net10.0+ |
 | `Nbpf.LibBpf` | libbpf P/Invoke backend — bootstrap, then permanent test oracle. Not built (#65). | net10.0+ |
 | *(the website)* | not a package: `website/`, a Docusaurus site at nbpf.io that holds pages written for people learning eBPF and nBPF (concepts, a tutorial whose code is `examples/Tutorial`, how-to pages), the project pages (these Markdown files), a blog, the API reference generated from the libraries' XML documentation, an availability matrix by kernel built from `eng/helper-probes`, and the browser playground (`playground/`, VS Code for the Web with an nBPF extension, framed on `/playground`). Published to GitHub Pages by `.github/workflows/pages.yml`. The kernel structures in its API reference carry the GPL-2.0-only notice of `Nbpf.Kernel.Types`. | Docusaurus (Node) |
@@ -1185,7 +1186,7 @@ use — **resist the temptation to start there.**
 | **2** | CO-RE field relos, vmlinux BTF, feature probes | Same binary runs on 5.4 and 6.8 unmodified | ✅ done — the suite passes on booted 6.8.12 (Apple `container`) and 5.4.302 (QEMU in CI); the attachment-dependent probes move to phase 3 |
 | **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | ✅ done. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, through `PROG_TEST_RUN`, and in native mode on a veth pair, which meets the exit criterion. Tracepoints, kprobes and uprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. Every cgroup hook 5.4 has (cgroup_skb, sock, sock_addr, device, sysctl) attaches by cgroup bpf_link (5.7+) or `BPF_PROG_ATTACH`. tc attaches by TCX (6.6+) or netlink clsact + cls_bpf. fentry/fexit load against kernel BTF and attach by `BPF_RAW_TRACEPOINT_OPEN` (5.5+). Deferred: the attach feature probes and XDP on a physical NIC |
 | **4** | **P1** skeleton generator + MSBuild + templates | The [§3](#3-target-ux) snippet is the complete program | Started: the build embeds the objects of referenced projects in the host's assembly and `BpfObject.Load(typeof(XdpDrop))` finds them (no file name); structs shared by both sides (declared in a project or a package that both reference) and `RingBuffer<TEvent>` work; the generator that types maps, programs and read-only globals as C# members has its first slice (`src/Nbpf.SourceGen`: programs, typed maps and read-only globals, packaged and run in a kernel; it reads the embedded object, not the program's assembly). Writable globals are properties too (mapped into the host on 5.5 and later). A typed ring buffer is a `BpfRingBuf<TEvent>` (the event type travels in a BTF decl tag). A program is typed by kind (`XdpProgram`, `TracepointProgram`, ...), chosen from its section, with only that kind's ways of attaching. The attach *surface* of §6.2 (every tracepoint and kprobe target as a type) is separate and not started. For programs written in C# its input can be the embedded object itself: the names, kinds, types and defaults of the globals are in its BTF and `.rodata` |
-| **5** | **P3** kernel types + `PROG_TEST_RUN` contexts | `Vmlinux.XdpMd` test input; the whole UAPI surface is generated with docs and license; the internal-type package size is measured and the shipping form chosen; the compiler track's CO-RE (M10) uses the same types | — |
+| **5** | **P3** kernel types + `PROG_TEST_RUN` contexts | `Vmlinux.XdpMd` test input; the whole UAPI surface is generated with docs and license; the internal-type package size is measured and the shipping form chosen; the compiler track's CO-RE (M10) uses the same types | Started: the `PROG_TEST_RUN` contexts are the generated structures (`XdpMd`, `__sk_buff` and the others), which `Nbpf.Testing`'s runs take and hand back |
 | **6** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |
 | **7** | **P2** attach surface, demand-driven | Typo'd tracepoint name is a compile error | — |
 | **8** | NativeAOT, perf hardening, BTFHub matrix, benchmarks | Single static binary; ringbuf throughput within 15% of `cilium/ebpf` | — |

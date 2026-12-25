@@ -24,6 +24,7 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/xdp-frags.bpf.o         a multi-buffer XDP program
 #   tests/Nbpf.Elf.Tests/Fixtures/cgroup-newer.bpf.o      cgroup programs of the hooks newer than 5.4
 #   tests/Nbpf.Elf.Tests/Fixtures/cgroup-sockopt.bpf.o    cgroup_sockopt programs
+#   tests/Nbpf.Elf.Tests/Fixtures/test-run*.bpf.o         programs Nbpf.Testing's test runs are tested with, by the kernel each object needs
 #   tests/Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o       cgroup programs of the unix socket hooks
 #   tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o           a map pinned by name, for the pinning tests
 #   tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o        a TCP congestion control, for the struct_ops tests
@@ -153,6 +154,11 @@ done
 # The cgroup hooks newer than 5.4 and sockopt, and the unix socket ones (6.7) apart: a kernel without a hook does not load its program.
 for name in cgroup-newer cgroup-sockopt cgroup-unix; do
     compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2
+done
+
+# The programs the test runs of Nbpf.Testing are tested with, likewise, apart by the kernel each needs.
+for name in test-run test-run-sk-lookup test-run-netfilter test-run-modify-return test-run-struct-ops; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
 done
 
 # The network attach fixtures, likewise: sockmaps, sockets and the flow dissector; lightweight tunnels; and SRv6, which not every kernel takes.

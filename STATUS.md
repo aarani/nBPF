@@ -64,7 +64,8 @@ src/Nbpf.Btf/         BTF parser and type graph (netstandard2.0)
 src/Nbpf.Elf/         ELF64 reader for BPF objects (netstandard2.0)
 src/Nbpf.Kernel/      Authoring surface for BPF programs in C#: attributes, typed maps,
                       helper stubs, XDP context, packet cursor, header constants (net10.0)
-src/Nbpf.Testing/     For a program's tests: packet builders and a packet reader (net10.0; no test framework)
+src/Nbpf.Testing/     For a program's tests: packet builders, a packet reader, typed BPF_PROG_TEST_RUN and checks that say why a test must be skipped
+                      (net10.0; no test framework). The repository's own test attributes are built on the checks
 src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinned BTF by eng/gen-vmlinux.cs): every structure's marker type and the
                       curated accessors, its own assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
 src/Nbpf.SourceGen/   A Roslyn incremental generator (netstandard2.0) that writes a typed skeleton class for each BPF object a host embeds (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All)
@@ -83,7 +84,8 @@ examples/              Programs that use the published nuget.org packages, as an
                       of four C# BPF objects (Loops, Wire, Sched, Hypervisor: XDP, tracepoints, a kprobe and a kretprobe); Host/ is the application that
                       references it, loads each through its generated skeleton class and checks them; run-linux.sh runs it in a container (not built by CI).
                       examples/Tutorial: the code of the website's tutorial, a Kernel/ library with one small object for each chapter and one
-                      application for each (Host.Hello, Host.Counter, ...); CI builds and runs it from the packed packages (eng/tutorial-smoke.sh).
+                      application for each (Host.Hello, Host.Counter, ...), and Tests/, the xunit tests of the website's page on testing a program; CI builds and
+                      runs it from the packed packages (eng/tutorial-smoke.sh).
                       examples/Mistakes: one C# file for each mistake the compiler catches (an unbounded loop, a lookup used before its null check, ...),
                       with the errors marked on their lines; they have no project and are not meant to build: the browser playground opens them, and
                       its tests check that each raises exactly the errors it is marked with
@@ -96,7 +98,8 @@ website/               The documentation site (https://nbpf.io): a Docusaurus (R
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
-tests/Nbpf.Testing.Tests/ xUnit tests for the packet builders and reader, against bytes tcpdump reads (run on any host)
+tests/Nbpf.Testing.Tests/ xUnit tests for the packet builders and reader, against bytes tcpdump reads (run on any host; the test runs are tested in
+                      Nbpf.Core.Tests)
 tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler, each with a
                       clang-built C twin (its oracle) in Oracles/
 tests/Nbpf.Compiler.NegativeFixtures/  C# programs that are wrong on purpose (an unchecked map lookup, a
@@ -121,7 +124,7 @@ eng/gen-site-docs.sh   Writes the website's generated pages: the API reference (
                       matrix, and checks that every code sample of the learning pages is the file of examples/Tutorial it names
 eng/pack.sh            Makes every NuGet package into artifacts/packages (a local feed; the release job in ci.yml publishes them)
 eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone, and runs the tool package on it
-eng/tutorial-smoke.sh  Builds examples/Tutorial from those packages; with --run, runs each chapter's application as root and checks what it prints
+eng/tutorial-smoke.sh  Builds examples/Tutorial from those packages; with --run, runs each chapter's application and the tests as root and checks them
 eng/interop-bpftool.sh, eng/interop-libbpf-objects.sh  Interop with libbpf in both directions (CI's `interop` job): bpftool loads every object our compiler writes; our loader runs the libbpf-style programs of tests/Interop
 eng/interop-expected-failures.txt  The objects the first of them expects libbpf or the verifier to refuse
 eng/check-doc-links.sh  Checks that every docs.ebpf.io link in the sources is a page that exists (the weekly doc-links.yml workflow)
@@ -158,7 +161,8 @@ Phase 0 of the plan in [DESIGN.md](DESIGN.md#11-phasing) is complete:
 - `bpf(2)` syscall layer with typed exceptions for common `errno`s
 - Map create/read/update/delete
 - Loading a hand-assembled instruction array (`BpfProgram.Load`)
-- `BPF_PROG_TEST_RUN` support
+- `BPF_PROG_TEST_RUN` support: `BpfProgram.TestRun`, with data and context in and out, repeat count and flags
+  (`BpfTestRunOptions`); `Nbpf.Testing` has a typed run for every program type the kernel can test-run
 - Ring buffer consumer (mmap + epoll)
 
 Phase 1 is complete:

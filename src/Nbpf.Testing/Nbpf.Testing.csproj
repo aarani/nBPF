@@ -1,11 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>For testing eBPF programs from .NET: packet builders (Ethernet, VLAN, ARP, IPv4, IPv6, TCP, UDP, ICMP, VXLAN, Geneve) with correct lengths and checksums, each overridable, and a reader for the packet a program sends out. Works with any test framework.</Description>
+    <Description>For testing eBPF programs from .NET: packet builders (Ethernet, VLAN, ARP, IPv4, IPv6, TCP, UDP, ICMP, VXLAN, Geneve) with correct lengths and checksums, a reader for the packet a program sends out, typed BPF_PROG_TEST_RUN for every program type that has one, and checks that say why a test must be skipped. Works with any test framework.</Description>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Nbpf.Testing</RootNamespace>
   </PropertyGroup>
   <!-- No test framework is referenced, and none may be: xunit is Apache-2.0, which is not compatible with GPL-2.0-only (AGENTS.md). -->
   <ItemGroup>
+    <!-- Loading and BPF_PROG_TEST_RUN. -->
+    <ProjectReference Include="../Nbpf.Core/Nbpf.Core.csproj" />
     <!-- The verdicts, EtherType and IpProto, and the layouts of the packet headers, so a test names them as the program does. -->
     <ProjectReference Include="../Nbpf.Kernel/Nbpf.Kernel.csproj" />
     <ProjectReference Include="../Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />

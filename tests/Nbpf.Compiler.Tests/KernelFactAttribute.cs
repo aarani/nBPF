@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Nbpf.Core;
 using Nbpf.Core.Native;
 using Nbpf.Core.Tests;
+using Nbpf.Testing;
 using Xunit;
 using Xunit.Abstractions;
 using Xunit.Sdk;
@@ -60,14 +61,14 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
             ?? (EnvironmentVariable is { } name && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))
                 ? $"set {name} to run this"
                 : null)
-            ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
+            ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() ? Requirements.KernelVersion(oldest) : null)
             ?? (NeedsFile is { } file && !File.Exists(file) ? $"there is no {file}" : null)
-            ?? (UsdtTarget && RuntimeInformation.ProcessArchitecture != Architecture.X64 ? "usdt-target.so is an x86_64 library." : null)
+            ?? (UsdtTarget && Requirements.Architecture(Architecture.X64) is { } other ? $"usdt-target.so is an x86_64 library. {other}" : null)
             ?? KernelRequirement.SkipReason(ProgType)
-            ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null)
-            ?? (Pinning && !BpfFs.IsOnBpfFs(BpfFs.DefaultPath) ? $"bpffs is not mounted (mount -t bpf bpf {BpfFs.DefaultPath})." : null)
-            ?? (Cgroup2 && TestCgroup.Root is null ? "cgroup v2 is not mounted" : null)
-            ?? (Ipv6Loopback ? KernelRequirement.Ipv6LoopbackSkipReason() : null)
+            ?? (Tracefs ? Requirements.Tracefs() : null)
+            ?? (Pinning ? Requirements.BpfFs() : null)
+            ?? (Cgroup2 ? Requirements.Cgroup2() : null)
+            ?? (Ipv6Loopback ? Requirements.Ipv6Loopback() : null)
             ?? (BpfLsm ? KernelRequirement.BpfLsmSkipReason() : null)
             ?? (SchedExt && !Directory.Exists("/sys/kernel/sched_ext") ? "The running kernel has no sched_ext (CONFIG_SCHED_CLASS_EXT)." : null)
             ?? (BranchSampling ? BranchSamplingEvent.SkipReason() : null)
@@ -115,40 +116,8 @@ internal static class KernelRequirement
             : "The bpf LSM is not active (or securityfs is not mounted), so LSM programs would not run.";
     }
 
-    /// <summary>Tracepoint ids are read from tracefs; containers start without it mounted (eng/test-linux.sh mounts it when it can).</summary>
-    internal static string? TracefsSkipReason() =>
-        Directory.Exists("/sys/kernel/tracing/events") || Directory.Exists("/sys/kernel/debug/tracing/events")
-            ? null
-            : "tracefs is not mounted, so tracepoint ids cannot be read";
-
-    internal static string? Ipv6LoopbackSkipReason()
-    {
-        try
-        {
-            using var socket = new System.Net.Sockets.Socket(
-                System.Net.Sockets.AddressFamily.InterNetworkV6, System.Net.Sockets.SocketType.Dgram, System.Net.Sockets.ProtocolType.Udp);
-            socket.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.IPv6Loopback, 0));
-            return null;
-        }
-        catch (System.Net.Sockets.SocketException)
-        {
-            return "IPv6 loopback (::1) is unavailable.";
-        }
-    }
-
-    internal static string? SkipReason(BpfProgType progType)
-    {
-        if (!OperatingSystem.IsLinux())
-            return "bpf(2) requires Linux: run eng/test-linux.sh with TEST_PROJECT=tests/Nbpf.Compiler.Tests";
-        try
-        {
-            return KernelFeatures.Running.HasProgramType(progType)
-                ? null
-                : $"The running kernel has no {KernelFeatureCatalog.Describe(progType)}.";
-        }
-        catch (BpfPermissionException e)
-        {
-            return $"Can't probe kernel features without BPF privileges: {e.Message}";
-        }
-    }
+    internal static string? SkipReason(BpfProgType progType) =>
+        Requirements.Linux() is { } reason
+            ? $"{reason} Run eng/test-linux.sh with TEST_PROJECT=tests/Nbpf.Compiler.Tests."
+            : Requirements.ProgramType(progType);
 }

@@ -44,6 +44,8 @@
     <ProjectReference Include="../../src/Nbpf.Elf/Nbpf.Elf.csproj" />
     <ProjectReference Include="../../src/Nbpf.Btf/Nbpf.Btf.csproj" />
     <ProjectReference Include="../../src/Nbpf.SourceGen/Nbpf.SourceGen.csproj" />
+    <!-- The kernel test attributes are built on its requirement checks. -->
+    <ProjectReference Include="../../src/Nbpf.Testing/Nbpf.Testing.csproj" />
     <ProjectReference Include="../Nbpf.Compiler.Fixtures/Nbpf.Compiler.Fixtures.csproj" />
     <ProjectReference Include="../Nbpf.Compiler.NegativeFixtures/Nbpf.Compiler.NegativeFixtures.csproj" />
   </ItemGroup>

@@ -17,6 +17,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Core/Nbpf.Core.csproj" />
+    <!-- The test attributes are built on its requirement checks, and its packets and test runs are what some tests use. -->
+    <ProjectReference Include="../../src/Nbpf.Testing/Nbpf.Testing.csproj" />
     <ProjectReference Include="../../src/Nbpf.Elf/Nbpf.Elf.csproj" />
     <ProjectReference Include="../../src/Nbpf.Btf/Nbpf.Btf.csproj" />
   </ItemGroup>
@@ -99,6 +101,8 @@
           Link="Fixtures/arena.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/arena-big.bpf.o"
           Link="Fixtures/arena-big.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/test-run*.bpf.o"
+          LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
     <!-- What the build would embed for a program class named EmbeddedProgram (EmbeddedObjectsTests): Nbpf/<assembly>/<Type>.bpf.o. -->
     <EmbeddedResource Include="../Nbpf.Elf.Tests/Fixtures/xdp-drop.bpf.o" Type="Non-Resx" WithCulture="false"
                       LogicalName="Nbpf/Nbpf.Core.Tests/EmbeddedProgram.bpf.o" />

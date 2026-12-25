@@ -136,6 +136,18 @@ public sealed partial class BpfProgram : IDisposable
         => BpfSyscall.ProgTestRun(Handle, dataIn, repeat);
 
     /// <summary>
+    /// Runs the program via BPF_PROG_TEST_RUN with everything it takes: data and context, in and out, repeat count and flags. <c>Nbpf.Testing</c> has typed
+    /// runs for each program type that can be test-run.
+    /// </summary>
+    /// <exception cref="BpfFeatureUnsupportedException">The kernel has no test run for this program type.</exception>
+    /// <exception cref="BpfException">The kernel refused the run: EINVAL for what the program type does not take, ENOSPC when an output does not fit its room.</exception>
+    public BpfTestRunResult TestRun(BpfTestRunOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return BpfSyscall.ProgTestRun(Handle, options);
+    }
+
+    /// <summary>
     /// Runs this fentry/fexit program's BPF_PROG_TEST_RUN, which takes no input. The kernel
     /// calls its bpf_fentry_test* functions; programs attached to them (this one included,
     /// if it is attached to one) run as those calls happen. Returns the test run's retval.
