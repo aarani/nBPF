@@ -4,7 +4,7 @@ namespace Nbpf.Compiler.NegativeFixtures;
 
 /// <summary>A map is always there, and is not a value: asking for it in any of the ways C# has is refused. Markers work as in <see cref="Restrictions"/>.</summary>
 [BpfObject]
-public static partial class MapNullChecks
+public static partial class MapAsValue
 {
     [MaxEntries(4)] static ArrayMap<uint, ulong> counts;
     [MaxEntries(4)] static ArrayMap<uint, ulong> others;

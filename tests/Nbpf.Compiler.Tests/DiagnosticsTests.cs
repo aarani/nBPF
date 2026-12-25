@@ -35,7 +35,7 @@ public partial class DiagnosticsTests
 
     [Theory]
     [MemberData(nameof(Objects))]
-    [InlineData("MapNullChecks")]
+    [InlineData("MapAsValue")]
     [InlineData("WrapperFields")]
     public void Diagnostics_are_reported_at_exactly_the_marked_lines_with_the_marked_codes(string name)
     {
