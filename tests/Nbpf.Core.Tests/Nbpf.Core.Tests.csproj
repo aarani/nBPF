@@ -14,6 +14,7 @@
   <ItemGroup>
     <!-- The hand-built BTF blobs of the parser tests, for the sanitizer. -->
     <Compile Include="../Nbpf.Btf.Tests/BtfBlobBuilder.cs" Link="BtfBlobBuilder.cs" />
+    <Compile Include="../Nbpf.Btf.Tests/BtfExtBlobBuilder.cs" Link="BtfExtBlobBuilder.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Core/Nbpf.Core.csproj" />

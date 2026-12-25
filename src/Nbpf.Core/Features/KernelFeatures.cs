@@ -42,6 +42,20 @@ public sealed class KernelFeatures : IKernelFeatures
         return Succeeded(BpfSyscall.TryLoadProgram(BpfProgType.SocketFilter, insns, "GPL", name: null, out _, withLog: false), "probing per-CPU global data");
     }
 
+    private readonly Lazy<bool> _indirectCalls = new(ProbeIndirectCalls, LazyThreadSafetyMode.PublicationOnly);
+
+    /// <summary>Whether the verifier knows <c>callx</c>, a call of the function a register points to (7.4).</summary>
+    internal bool HasIndirectCalls => _indirectCalls.Value;
+
+    /// <summary>A call through a number is refused by every kernel: one that knows the instruction does not call it an unknown opcode.</summary>
+    private static bool ProbeIndirectCalls()
+    {
+        RequireLinux();
+        BpfInsn[] insns = [Asm.MovImm(Reg.R0, 0), new(Asm.CallXOpCode, Reg.R0, 0, 0, 0), Asm.Exit()];
+        var loaded = BpfSyscall.TryLoadProgram(BpfProgType.SocketFilter, insns, "GPL", name: null, out var log, withLog: true);
+        return Succeeded(loaded, "probing callx") || !log.Contains($"unknown opcode {Asm.CallXOpCode:x2}", StringComparison.Ordinal);
+    }
+
     public bool HasBtfFeature(BpfBtfFeature feature) => _btf.GetOrAdd(feature, ProbeBtfFeature);
 
     private static bool ProbeBtfFeature(BpfBtfFeature feature)

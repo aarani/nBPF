@@ -252,20 +252,34 @@ internal static unsafe partial class BpfSyscall
         uint expectedAttachType = 0, uint attachBtfId = 0, ProgramBtfInfo btf = default, uint progFlags = 0, int attachProgFd = 0)
     {
         MemlockLimit.EnsureRaised();
-        int result = TryLoadProgram(type, insns, license, name, out _, withLog: false, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
-        if (result < 0 && -result is EACCES or EINVAL or EFAULT)
+        // The kernel looks for a program's functions in a map of its data for the first load that uses the map, and a second load would complain of
+        // not finding them. A program that calls through a register is asked for its log at once, in a buffer large enough to need no second try.
+        var callsThroughRegisters = false;
+        foreach (var insn in insns)
+            callsThroughRegisters |= insn.OpCode == Asm.CallXOpCode;
+        string log = "";
+        int result = callsThroughRegisters
+            ? TryLoadProgram(type, insns, license, name, out log, withLog: true, expectedAttachType, attachBtfId,
+                             logBytes: 16 * 1024 * 1024, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd)
+            : TryLoadProgram(type, insns, license, name, out _, withLog: false, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
+        if (result < 0 && (-result is EACCES or EINVAL or EFAULT || (callsThroughRegisters && -result == ENOSPC)))
         {
             // Retry with the verifier log enabled so the exception can carry it.
-            result = TryLoadProgram(type, insns, license, name, out string log, withLog: true, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
+            if (!callsThroughRegisters)
+                result = TryLoadProgram(type, insns, license, name, out log, withLog: true, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
             // Before 6.4 a log that does not fit is cut off at its end, where the reason is, and line info makes logs long: ask for a bigger one.
-            if (result == -ENOSPC)
+            if (result == -ENOSPC && !callsThroughRegisters)
                 result = TryLoadProgram(type, insns, license, name, out log, withLog: true, expectedAttachType, attachBtfId,
                                         logBytes: 16 * 1024 * 1024, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
             if (result < 0 && log.Length > 0)
             {
-                // What the loader poisoned for global data this kernel cannot hold, and an instruction it does not know, are feature gaps too.
-                if (KernelFeatureCatalog.MissingInstruction(log) is { } gap)
-                    throw new BpfFeatureUnsupportedException(gap.Feature, gap.Since, -result) { VerifierLog = log };
+                // What an older kernel says of such a program depends on what it looks at first: ask it whether it knows the instruction.
+                if (callsThroughRegisters && !KernelFeatures.Running.HasIndirectCalls)
+                    throw new BpfFeatureUnsupportedException("calls through a function pointer (callx)", "7.4", -result) { VerifierLog = log };
+                // What the loader poisoned for global data this kernel cannot hold is a feature gap too.
+                if (KernelFeatureCatalog.RejectedHelper(log) == BpfLinker.NotCreatedMapLoad)
+                    throw new BpfFeatureUnsupportedException(
+                        "per-CPU global data (the object's .percpu variables, which the program reads or writes)", "7.3", -result) { VerifierLog = log };
 
                 // A helper this kernel lacks (or doesn't offer this program type) is a
                 // feature gap, not a program bug: say which, and since when.
@@ -293,8 +307,10 @@ internal static unsafe partial class BpfSyscall
         {
             // The log says whether the program is long or too much work to verify.
             // A verifier that gave up has walked a lot: ask for a log big enough to hold a good part of it.
-            TryLoadProgram(type, insns, license, name, out string tooBigLog, withLog: true, expectedAttachType, attachBtfId, logBytes: 8 * 1024 * 1024, btf: btf, progFlags: progFlags,
-                           attachProgFd: attachProgFd);
+            var tooBigLog = log;
+            if (!callsThroughRegisters)
+                TryLoadProgram(type, insns, license, name, out tooBigLog, withLog: true, expectedAttachType, attachBtfId, logBytes: 8 * 1024 * 1024, btf: btf,
+                               progFlags: progFlags, attachProgFd: attachProgFd);
             throw new BpfProgramTooLargeException(insns.Length, errno, tooBigLog);
         }
         // An unknown program type is rejected with EINVAL before the verifier runs,
