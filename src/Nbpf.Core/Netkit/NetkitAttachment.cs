@@ -5,7 +5,8 @@ namespace Nbpf.Core;
 /// <summary>
 /// A program on one end of a netkit pair (Linux 6.7), a bpf_link on the pair's primary device. <see cref="Dispose"/> detaches it, unless it is
 /// pinned. The program is of the tc type (<c>SchedCls</c>) and returns a netkit verdict: <c>NETKIT_PASS</c> (0), <c>NETKIT_DROP</c> (2),
-/// <c>NETKIT_REDIRECT</c> (7) or <c>NETKIT_NEXT</c> (-1), which leaves the packet to the program after it.
+/// <c>NETKIT_REDIRECT</c> (7) or <c>NETKIT_NEXT</c> (-1), which leaves the packet to the program after it. A drop is reported to whoever sent the
+/// packet: a <c>send</c> on the device fails with ENOBUFS.
 /// </summary>
 public sealed class NetkitAttachment : BpfAttachment
 {

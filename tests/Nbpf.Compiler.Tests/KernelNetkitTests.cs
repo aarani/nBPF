@@ -51,7 +51,7 @@ public class KernelNetkitTests
         frame[12] = 0x88;
         frame[13] = 0xB5;
         frame.AsSpan(14).Fill(mark);
-        sender.Send(frame);
+        sender.SendThatMayBeDropped(frame);
         return receiver.WaitFor(frame, TimeSpan.FromMilliseconds(300));
     }
 }
