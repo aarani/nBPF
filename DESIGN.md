@@ -1273,7 +1273,7 @@ it in an interpreter against the real C# methods and by C# programs that mark th
 expected error lines ("What M2 settled"). Each restriction rule has a negative fixture that
 marks its own line, and a test fails if a diagnostic code has none ("What M3 settled"). The oracles are checked in, and CI rebuilds them before it
 runs the tests (`eng/gen-oracles.sh`). One negative test per diagnostic, golden instruction
-output, and selected kernel selftests as verifier-shape tests.
+output, random IR compiled and run against its interpreter, and selected kernel selftests as verifier-shape tests.
 
 ---
 

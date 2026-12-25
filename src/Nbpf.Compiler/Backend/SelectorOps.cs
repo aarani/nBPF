@@ -442,6 +442,15 @@ internal sealed partial class Selector
     private bool StrictAlignment(IrInst pointer, int baseReg) =>
         baseReg == Reg10 || pointer.Kind is PtrKind.Stack or PtrKind.Mixed;
 
+    /// <summary>The widest access, of 8 bytes or less, that <paramref name="left"/> bytes at <paramref name="offset"/> can start with.</summary>
+    private static int Chunk(int left, int offset, bool strict)
+    {
+        var chunk = left >= 8 ? 8 : left >= 4 ? 4 : left >= 2 ? 2 : 1;
+        while (strict && offset % chunk != 0)
+            chunk /= 2;
+        return chunk;
+    }
+
     private void LoadSized(int dst, int baseReg, int off, int size, bool strict)
     {
         if (!strict || off % size == 0)
@@ -517,6 +526,7 @@ internal sealed partial class Selector
     private void Zero(IrInst destination, int size)
     {
         var (baseReg, off) = Address(destination, 0);
+        var strict = StrictAlignment(destination, baseReg);
         var remaining = size;
         // The context is written from a register only.
         var zero = destination.Kind == PtrKind.Ctx ? _m.NewVirtual() : -1;
@@ -524,7 +534,7 @@ internal sealed partial class Selector
             MovImm(zero, 0, false);
         for (var at = 0; remaining > 0;)
         {
-            var chunk = remaining >= 8 ? 8 : remaining >= 4 ? 4 : remaining >= 2 ? 2 : 1;
+            var chunk = Chunk(remaining, off + at, strict);
             Reach(ref baseReg, ref off, at);
             if (zero >= 0)
                 Emit(Isa.Store(chunk), baseReg, zero, off + at);
@@ -640,11 +650,11 @@ internal sealed partial class Selector
     private void CopyFromPacket(int source, IrInst destination, int size)
     {
         var (baseReg, off) = Address(destination, 0);
+        var strict = StrictAlignment(destination, baseReg);
         var sourceOff = 0;
         for (var at = 0; at < size;)
         {
-            var left = size - at;
-            var chunk = left >= 8 ? 8 : left >= 4 ? 4 : left >= 2 ? 2 : 1;
+            var chunk = Chunk(size - at, off + at, strict);
             var temp = _m.NewVirtual();
             Reach(ref source, ref sourceOff, at);
             Reach(ref baseReg, ref off, at);
