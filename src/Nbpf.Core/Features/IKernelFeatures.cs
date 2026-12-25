@@ -29,4 +29,9 @@ public interface IKernelFeatures
     /// <summary>Whether the kernel can load or attach programs the way <paramref name="feature"/> says; where it cannot, the loader does without.
     /// An implementation that does not say answers as the running kernel does.</summary>
     bool HasAttachFeature(BpfAttachFeature feature) => KernelFeatures.Running.HasAttachFeature(feature);
+
+    /// <summary>Whether the kernel holds global data that every CPU has its own copy of (<c>.percpu</c> sections, Linux 7.3); where it cannot, the
+    /// loader makes no map for such a section, and a program that reaches one of its variables is refused. An implementation that does not say
+    /// answers as the running kernel does.</summary>
+    bool HasPerCpuData => KernelFeatures.Running.HasPerCpuData;
 }
