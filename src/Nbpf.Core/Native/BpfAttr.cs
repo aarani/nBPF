@@ -61,6 +61,20 @@ internal struct MapElemAttr
     public ulong Flags;
 }
 
+/// <summary>Attr for BPF_MAP_{LOOKUP,LOOKUP_AND_DELETE,UPDATE,DELETE}_BATCH: <c>union bpf_attr</c>'s <c>batch</c>.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct MapBatchAttr
+{
+    public ulong InBatch;   // user-space pointer to where the last batch ended; 0 for the first
+    public ulong OutBatch;  // user-space pointer the kernel writes where this one ended to
+    public ulong Keys;      // user-space pointer
+    public ulong Values;    // user-space pointer
+    public uint Count;      // in: how many there is room for, or to do; out: how many were done
+    public uint MapFd;
+    public ulong ElemFlags; // BPF_F_LOCK
+    public ulong Flags;
+}
+
 /// <summary>Attr for BPF_MAP_FREEZE — just the fd of the map to freeze.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct MapFreezeAttr
