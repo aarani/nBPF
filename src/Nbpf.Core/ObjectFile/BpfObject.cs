@@ -171,7 +171,7 @@ public sealed class BpfObject : IDisposable
             foreach (var linked in linkedPrograms)
             {
                 var slot = default((uint Member, uint BtfId));
-                // As libbpf: a struct_ops program no variable names has nothing to implement, and is not loaded.
+                // A struct_ops program no variable names has nothing to implement, and is not loaded (libbpf refuses the object, #157).
                 if (linked.Type == BpfProgType.StructOps && !slots.TryGetValue(linked.Name, out slot))
                     continue;
 
