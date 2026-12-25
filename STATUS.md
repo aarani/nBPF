@@ -108,7 +108,7 @@ eng/fetch-uapi.sh      Downloads the kernel's UAPI headers at every release (bpf
                        newest release (--newest: only those of the newest)
 eng/gen-net-constants.cs  Generates the loader's networking constants and the netfilter enums from those headers, and CgroupIteratorOrder from the pinned
                        kernel BTF (dotnet run; CI runs it with --check)
-eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
+eng/gen-helpers.cs     Generates the compiler's helper table, the Bpf.* stubs and the layouts of the structures helpers take (dotnet run)
 eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool, from the pinned release's kernel/bpf/bpf_lsm.c, which it downloads
                        once and checks against a pinned sha256 (dotnet run; CI runs it with --check)
 eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
@@ -1162,8 +1162,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   `RingBuffer.Query`, the socket maps' `Redirect` and `Update`, `ReusePortSockArray.Select`, ...). Among them: probe reads and user memory, packet bytes and
   tunnel keys, stacks, `TracePrintk`, `Snprintf`, `Strncmp` (literal format strings), `SnprintfBtf`, `Bpf.Loop` and the other callbacks (static methods named as
   delegates), socket lookups (`BpfSocket`), dynptrs, spin locks and timers in map values (`BpfSpinLock`, `BpfTimer`), and sleepable fentry/fexit programs for
-  `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`); the structures some helpers take (`bpf_fib_lookup`, a socket tuple) are
-  unmanaged structs the program declares.
+  `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`); the structures some helpers take (`bpf_fib_lookup`, a tunnel key, a socket tuple) are
+  generated from the UAPI header into `Nbpf.Kernel.Structs`, with an overload that takes the size for a kernel that had a shorter one.
   The helpers of one kind of program take its context or kernel types: socket options (sockops and socket address programs
   give their context, a `cgroup/setsockopt` program the context's socket, `ctx.Sk`), `bind` and `sysctl` for
   cgroup programs, header options and callback flags for sockops, the sk_msg, lightweight tunnel, SRv6 and infrared ones, branch records for perf events, the

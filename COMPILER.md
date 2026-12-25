@@ -755,6 +755,8 @@ helper it cannot account for.
 - **What fills each register** is on the stub: `[HelperStub("probe_read", "0,s0,1")]` is the first C# argument, the size of what it refers to, then the second.
   A buffer and its size are so one `ref T` or `in T`, sized by its type. The compiler lowers every such stub the same way. Argument roles come from the prototypes,
   with a small table in the generator where the header only says `void *`.
+  A buffer that is one of the kernel's structures has a second stub with a `size` of the program's choosing (`"0,1,c2,3"`: `c` is the argument as it is,
+  refused when it is a constant beyond what the buffer's type holds).
 - **Kernel pointers** are `KPtr<T>`; stubs that name kernel structures are in `Nbpf.Kernel.Types` (`Vmlinux.*`). The socket helpers give `BpfSocket` and
   `BpfTcpSocket`, the UAPI's structures, checked for null like a map value and then read with plain loads.
 - **Strings** are literals only, kept in `.rodata` (`__str<n>`, which the generated host classes leave out): `TracePrintk`, `Snprintf`, `Strncmp`.
@@ -1108,7 +1110,8 @@ the loader suite 339 of 339, the compiled-program step 202 of 203 (one is the pr
 
 The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet memory (issue #41).
 
-- **A value type for every structure of the pinned BTF**, in `Nbpf.Kernel.Structs`, written by `eng/gen-vmlinux.cs` next to the accessors: the kernel's
+- **A value type for every structure of the pinned BTF**, in `Nbpf.Kernel.Structs`, written by `eng/gen-vmlinux.cs` next to the accessors (except those a
+  helper takes on the stack, which `eng/gen-helpers.cs` writes from the UAPI header: [DESIGN.md §6.3](DESIGN.md)): the kernel's
   size and offsets as an explicit layout, unions as overlapping fields, anonymous members flattened, a member of an unnamed struct type as a nested type, an array
   as an `Array{n}<T>` (an `[InlineArray]`), a pointer as a `KPtr<T>`, a bit-field as a property over the bytes that hold it, and a `__be16`, `__be32` or `__be64`
   (which BTF keeps as typedefs) read and written in host order (in an array, its elements are `Be16`, `Be32` or `Be64` with a `Value`). A structure is in the

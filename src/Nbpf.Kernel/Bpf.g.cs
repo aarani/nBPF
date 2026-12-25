@@ -50,9 +50,17 @@ public static partial class Bpf
     [HelperStub("skb_get_tunnel_key", "0,1,s1,2")]
     public static long SkbGetTunnelKey<T>(SkBuffContext skb, ref T key, SkbGetTunnelKeyFlags flags) where T : unmanaged => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_skb_get_tunnel_key</c> (helper 20), added in Linux 4.3, with the size of <paramref name="key"/> given: the helper is handed its first <paramref name="size"/> bytes, no more than its type has. The overload without one passes the whole type. The kernel takes the structure's size at its own release, or at an older one: see the <c>SizeFromLinux</c> constants of <c>Nbpf.Kernel.Structs.BpfTunnelKey</c>. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skb_get_tunnel_key/">bpf_skb_get_tunnel_key on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("skb_get_tunnel_key", "0,1,c2,3")]
+    public static long SkbGetTunnelKey<T>(SkBuffContext skb, ref T key, uint size, SkbGetTunnelKeyFlags flags) where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_skb_set_tunnel_key</c> (helper 21), added in Linux 4.3. The size of <paramref name="key"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skb_set_tunnel_key/">bpf_skb_set_tunnel_key on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("skb_set_tunnel_key", "0,1,s1,2")]
     public static long SkbSetTunnelKey<T>(SkBuffContext skb, in T key, SkbSetTunnelKeyFlags flags) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skb_set_tunnel_key</c> (helper 21), added in Linux 4.3, with the size of <paramref name="key"/> given: the helper is handed its first <paramref name="size"/> bytes, no more than its type has. The overload without one passes the whole type. The kernel takes the structure's size at its own release, or at an older one: see the <c>SizeFromLinux</c> constants of <c>Nbpf.Kernel.Structs.BpfTunnelKey</c>. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skb_set_tunnel_key/">bpf_skb_set_tunnel_key on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("skb_set_tunnel_key", "0,1,c2,3")]
+    public static long SkbSetTunnelKey<T>(SkBuffContext skb, in T key, uint size, SkbSetTunnelKeyFlags flags) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_redirect</c> (helper 23), added in Linux 4.4. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_redirect/">bpf_redirect on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long Redirect(uint ifindex, RedirectFlags flags) => throw KernelOnly.Exception();
@@ -162,6 +170,10 @@ public static partial class Bpf
     [HelperStub("skb_get_xfrm_state", "0,1,2,s2,3")]
     public static long SkbGetXfrmState<T>(SkBuffContext skb, uint index, ref T xfrmState, ulong flags) where T : unmanaged => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_skb_get_xfrm_state</c> (helper 66), added in Linux 4.18, with the size of <paramref name="xfrmState"/> given: the helper is handed its first <paramref name="size"/> bytes, no more than its type has. The overload without one passes the whole type. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skb_get_xfrm_state/">bpf_skb_get_xfrm_state on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("skb_get_xfrm_state", "0,1,2,c3,4")]
+    public static long SkbGetXfrmState<T>(SkBuffContext skb, uint index, ref T xfrmState, uint size, ulong flags) where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_get_stack</c> (helper 67), added in Linux 4.18. The size of <paramref name="buf"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_stack/">bpf_get_stack on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("get_stack", "0,1,s1,2")]
     public static long GetStack<TContext, T>(TContext ctx, ref T buf, GetStackFlags flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
@@ -173,6 +185,10 @@ public static partial class Bpf
     /// <summary><c>bpf_fib_lookup</c> (helper 69), added in Linux 4.18. The size of <paramref name="params"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_fib_lookup/">bpf_fib_lookup on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("fib_lookup", "0,1,s1,2")]
     public static long FibLookup<TContext, T>(TContext ctx, ref T @params, uint flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_fib_lookup</c> (helper 69), added in Linux 4.18, with the size of <paramref name="params"/> given: the helper is handed its first <paramref name="size"/> bytes, no more than its type has. The overload without one passes the whole type. The kernel refuses a size smaller than its own <c>struct bpf_fib_lookup</c>. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_fib_lookup/">bpf_fib_lookup on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("fib_lookup", "0,1,c2,3")]
+    public static long FibLookup<TContext, T>(TContext ctx, ref T @params, int size, uint flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_lwt_push_encap</c> (helper 73), added in Linux 4.18. The size of <paramref name="hdr"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_lwt_push_encap/">bpf_lwt_push_encap on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("lwt_push_encap", "0,1,2,s2")]
@@ -210,9 +226,17 @@ public static partial class Bpf
     [HelperStub("sk_lookup_tcp", "0,1,s1,2,3")]
     public static BpfSocket SkLookupTcp<TContext, T>(scoped TContext ctx, scoped in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_sk_lookup_tcp</c> (helper 84), added in Linux 4.20, with the size of <paramref name="tuple"/> given: the helper is handed its first <paramref name="size"/> bytes, no more than its type has. The overload without one passes the whole type. The size says which of the tuple's two members is meant: that of <c>Ipv4</c> or that of <c>Ipv6</c>. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_lookup_tcp/">bpf_sk_lookup_tcp on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sk_lookup_tcp", "0,1,c2,3,4")]
+    public static BpfSocket SkLookupTcp<TContext, T>(scoped TContext ctx, scoped in T tuple, uint size, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_sk_lookup_udp</c> (helper 85), added in Linux 4.20. The size of <paramref name="tuple"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_lookup_udp/">bpf_sk_lookup_udp on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("sk_lookup_udp", "0,1,s1,2,3")]
     public static BpfSocket SkLookupUdp<TContext, T>(scoped TContext ctx, scoped in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_sk_lookup_udp</c> (helper 85), added in Linux 4.20, with the size of <paramref name="tuple"/> given: the helper is handed its first <paramref name="size"/> bytes, no more than its type has. The overload without one passes the whole type. The size says which of the tuple's two members is meant: that of <c>Ipv4</c> or that of <c>Ipv6</c>. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_lookup_udp/">bpf_sk_lookup_udp on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sk_lookup_udp", "0,1,c2,3,4")]
+    public static BpfSocket SkLookupUdp<TContext, T>(scoped TContext ctx, scoped in T tuple, uint size, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_sk_release</c> (helper 86), added in Linux 4.20. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_release/">bpf_sk_release on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("sk_release", "0")]
@@ -254,6 +278,10 @@ public static partial class Bpf
     /// <summary><c>bpf_skc_lookup_tcp</c> (helper 99), added in Linux 5.2. The size of <paramref name="tuple"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skc_lookup_tcp/">bpf_skc_lookup_tcp on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("skc_lookup_tcp", "0,1,s1,2,3")]
     public static BpfSocket SkcLookupTcp<TContext, T>(scoped TContext ctx, scoped in T tuple, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_skc_lookup_tcp</c> (helper 99), added in Linux 5.2, with the size of <paramref name="tuple"/> given: the helper is handed its first <paramref name="size"/> bytes, no more than its type has. The overload without one passes the whole type. The size says which of the tuple's two members is meant: that of <c>Ipv4</c> or that of <c>Ipv6</c>. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_skc_lookup_tcp/">bpf_skc_lookup_tcp on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("skc_lookup_tcp", "0,1,c2,3,4")]
+    public static BpfSocket SkcLookupTcp<TContext, T>(scoped TContext ctx, scoped in T tuple, uint size, ulong netns, ulong flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_tcp_check_syncookie</c> (helper 100), added in Linux 5.2. The size of <paramref name="iph"/> and <paramref name="th"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_tcp_check_syncookie/">bpf_tcp_check_syncookie on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("tcp_check_syncookie", "0,1,s1,2,s2")]
@@ -324,6 +352,10 @@ public static partial class Bpf
     [HelperStub("get_ns_current_pid_tgid", "0,1,2,s2")]
     public static long GetNsCurrentPidTgid<T>(ulong dev, ulong ino, ref T nsdata) where T : unmanaged => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_get_ns_current_pid_tgid</c> (helper 120), added in Linux 5.7, with the size of <paramref name="nsdata"/> given: the helper is handed its first <paramref name="size"/> bytes, no more than its type has. The overload without one passes the whole type. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_ns_current_pid_tgid/">bpf_get_ns_current_pid_tgid on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("get_ns_current_pid_tgid", "0,1,2,c3")]
+    public static long GetNsCurrentPidTgid<T>(ulong dev, ulong ino, ref T nsdata, uint size) where T : unmanaged => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_get_netns_cookie</c> (helper 122), added in Linux 5.7. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_netns_cookie/">bpf_get_netns_cookie on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("get_netns_cookie", "0")]
     public static ulong GetNetnsCookie<TContext>(TContext ctx) where TContext : allows ref struct => throw KernelOnly.Exception();
@@ -374,6 +406,10 @@ public static partial class Bpf
     /// <summary><c>bpf_redirect_neigh</c> (helper 152), added in Linux 5.10. The size of <paramref name="params"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_redirect_neigh/">bpf_redirect_neigh on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("redirect_neigh", "0,1,s1,2")]
     public static long RedirectNeigh<T>(uint ifindex, in T @params, ulong flags) where T : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_redirect_neigh</c> (helper 152), added in Linux 5.10, with the size of <paramref name="params"/> given: the helper is handed its first <paramref name="size"/> bytes, no more than its type has. The overload without one passes the whole type. A size of 0 gives no next hop: the kernel takes it from the packet's route. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_redirect_neigh/">bpf_redirect_neigh on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("redirect_neigh", "0,1,c2,3")]
+    public static long RedirectNeigh<T>(uint ifindex, in T @params, int size, ulong flags) where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_redirect_peer</c> (helper 155), added in Linux 5.10. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_redirect_peer/">bpf_redirect_peer on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static long RedirectPeer(uint ifindex, ulong flags) => throw KernelOnly.Exception();
