@@ -15,6 +15,7 @@ internal static class ProgramKinds
         if (section is "xdp/devmap" or "xdp/cpumap" or "xdp.frags/devmap" or "xdp.frags/cpumap") return null;
         if (Is("xdp") || Is("xdp.frags")) return "XdpProgram";
         if (Is("tc") || Is("tcx") || section == "classifier") return "TcProgram";
+        if (Is("netkit")) return "NetkitProgram";
         if (Is("tracepoint") || Is("tp")) return "TracepointProgram";
         if (Is("kprobe") || Is("kretprobe")) return "KprobeProgram";
         if (Is("uprobe") || Is("uretprobe")) return "UprobeProgram";

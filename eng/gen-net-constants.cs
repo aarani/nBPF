@@ -56,10 +56,12 @@ var groups = new (string Header, string Prefix, string Type)[]
     ("socket", "SOL_", "int"),
     ("bpf", "BPF_F_NETFILTER_", "uint"),
     ("bpf", "BPF_F_QUERY_", "uint"),
+    ("bpf", "BPF_F_(BEFORE|AFTER|ID|LINK)$", "uint"),
     ("rtnetlink", "TCA_(KIND|OPTIONS|CHAIN)$", "ushort"),
     ("pkt_cls", "TCA_BPF_", "ushort"),
     ("pkt_sched", "TC_H_", "uint"),
-    ("if_link", "IFLA_(IFNAME|LINK|LINK_NETNSID|LINKINFO|INFO_KIND|INFO_DATA|XDP|NETKIT_PRIMARY)$", "ushort"),
+    ("if_link", "IFLA_(IFNAME|LINK|LINK_NETNSID|LINKINFO|INFO_KIND|INFO_DATA|XDP|NETKIT_PEER_INFO|NETKIT_PRIMARY|NETKIT_MODE)$", "ushort"),
+    ("if_link", "NETKIT_(L2|L3)$", "uint"),
     ("if_link", "IFLA_XDP_", "ushort"),
     ("if_link", "XDP_ATTACHED_", "byte"),
 };

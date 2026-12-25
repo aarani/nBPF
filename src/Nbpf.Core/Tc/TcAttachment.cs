@@ -84,7 +84,7 @@ public sealed class TcAttachment : BpfAttachment
     }
 
     internal static TcAttachment Attach(
-        BpfProgram program, int interfaceIndex, TcAttachType attachType, TcAttachMechanism mechanism)
+        BpfProgram program, int interfaceIndex, TcAttachType attachType, TcAttachMechanism mechanism, BpfAttachOrder? order = null)
     {
         ArgumentNullException.ThrowIfNull(program);
         if (program.Type != BpfProgType.SchedCls)
@@ -95,6 +95,9 @@ public sealed class TcAttachment : BpfAttachment
             throw new ArgumentOutOfRangeException(nameof(attachType), attachType, "Not a tc attach type.");
         if (!Enum.IsDefined(mechanism))
             throw new ArgumentOutOfRangeException(nameof(mechanism), mechanism, "Not a tc attach mechanism.");
+        // A netlink filter's place is its priority, which the kernel picks: it has none of these.
+        if (order is not null && order != BpfAttachOrder.Last && mechanism == TcAttachMechanism.Netlink)
+            throw new ArgumentException("A netlink filter takes no place among TCX programs: only a TCX link is ordered.", nameof(order));
 
         // Checked first, so that an EINVAL from BPF_LINK_CREATE below can only mean the
         // kernel has no TCX, not that the interface doesn't exist.
@@ -104,7 +107,7 @@ public sealed class TcAttachment : BpfAttachment
         if (mechanism != TcAttachMechanism.Netlink)
         {
             var tcxType = attachType == TcAttachType.Ingress ? BpfAttachType.TcxIngress : BpfAttachType.TcxEgress;
-            int result = BpfSyscall.TryCreateLink(program.Handle, (uint)interfaceIndex, tcxType, flags: 0);
+            int result = BpfAttachOrder.TryCreateLink(program.Handle, interfaceIndex, tcxType, order);
             if (result >= 0)
             {
                 var link = new BpfLinkHandle();
@@ -115,8 +118,14 @@ public sealed class TcAttachment : BpfAttachment
             int errno = -result;
             // Before 6.6 (and before 5.7, with no BPF_LINK_CREATE at all) the kernel answers EINVAL. One with TCX that says it has another reason.
             if (errno != EINVAL || KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.Tcx))
+            {
+                if (order is not null && BpfAttachOrder.Refusal(errno) is { } reason)
+                    throw new BpfException($"BPF_LINK_CREATE on {target} failed with errno {errno}: {reason}", errno);
                 throw AttachError("BPF_LINK_CREATE", errno, null, target);
-            if (mechanism == TcAttachMechanism.Tcx)
+            }
+
+            // There is no order to keep on a kernel that has no TCX, so asking for one is asking for TCX.
+            if (mechanism == TcAttachMechanism.Tcx || (order is not null && order != BpfAttachOrder.Last))
                 throw KernelFeatureCatalog.Unsupported(BpfAttachFeature.Tcx, errno);
             // Fall back to clsact + cls_bpf.
         }

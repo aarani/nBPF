@@ -362,7 +362,7 @@ EPERM is never read as "unsupported": a probe that can't run says so.
 - **Attach features.** `HasAttachFeature` answers for what attaching needs: `bpf_link`
   itself (`BPF_LINK_CREATE` on no program: `EBADF` where the command exists), TCX (a
   link on an interface there is none of: `ENODEV`), `kprobe_multi`, `uprobe_multi` and
-  their session forms, a perf-event link's cookie and `xdp.frags`. The attach code asks
+  their session forms, netkit (as TCX), a perf-event link's cookie and `xdp.frags`. The attach code asks
   after an `EINVAL`, falls back where the feature is missing and there is another way,
   and otherwise throws `BpfFeatureUnsupportedException` with the release from the
   catalog. An `EINVAL` from a kernel that has TCX is reported as it is.
@@ -386,6 +386,7 @@ EPERM is never read as "unsupported": a probe that can't run says so.
 | struct_ops | struct_ops map with `BPF_F_LINK` + `BPF_LINK_CREATE` (6.4+) | the map's update alone |
 | XDP | `BPF_LINK_CREATE` | netlink `IFLA_XDP` |
 | tc | TCX link (6.6+) | netlink `clsact` qdisc + filter |
+| netkit | netkit link (6.7+) | — |
 | cgroup | `BPF_LINK_CREATE` with cgroup dirfd | `BPF_PROG_ATTACH` |
 
 The netlink fallbacks are the unpleasant part. Get an `AF_NETLINK` socket by
@@ -522,6 +523,21 @@ tc attach details, as built:
   attach tests run in their own xunit collection with parallelization disabled.
 - **Verdicts.** `TC_ACT_OK` (0) and `TC_ACT_SHOT` (2) mean `TCX_PASS` and `TCX_DROP`
   under TCX, so one program serves both mechanisms.
+- **Order.** A TCX link takes a place among the hook's programs (`BpfAttachOrder`: first,
+  last, before or after a program or link, by object or id) and may require the hook's
+  revision (`BPF_F_BEFORE`, `BPF_F_AFTER`, `BPF_F_ID`, `BPF_F_LINK`,
+  `expected_revision`). A netlink filter has a priority the kernel picks and no such
+  order, so asking for one there is refused.
+
+netkit attach, as built:
+
+- A netkit program is a tc (`SchedCls`) program on one end of a netkit pair (6.7,
+  `CONFIG_NETKIT`), loaded from a `netkit/primary` or `netkit/peer` section with that
+  expected attach type, or written in C# with `[Netkit]`. `AttachNetkit` creates a
+  `BPF_LINK_TYPE_NETKIT` link through the pair's primary device (the kernel takes both
+  ends there), ordered as TCX links are; it updates, pins and detaches like any link.
+  There is no older mechanism to fall back to: an older kernel gets
+  `BpfFeatureUnsupportedException` naming 6.7.
 
 cgroup attach details, as built:
 

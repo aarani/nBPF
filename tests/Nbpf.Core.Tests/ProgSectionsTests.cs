@@ -47,6 +47,8 @@ public class ProgSectionsTests
     [InlineData("tcx/egress", BpfProgType.SchedCls)]
     [InlineData("tc", BpfProgType.SchedCls)]
     [InlineData("classifier", BpfProgType.SchedCls)]
+    [InlineData("netkit/primary", BpfProgType.SchedCls)]
+    [InlineData("netkit/peer", BpfProgType.SchedCls)]
     [InlineData("xdp.frags", BpfProgType.Xdp)]
     [InlineData("xdp.frags/drop_udp", BpfProgType.Xdp)]
     [InlineData("cgroup/sock_release", BpfProgType.CgroupSock)]
@@ -154,6 +156,8 @@ public class ProgSectionsTests
 
     [Theory]
     [InlineData("sk_lookup", (uint)BpfAttachType.SkLookup)]
+    [InlineData("netkit/primary", (uint)BpfAttachType.NetkitPrimary)]
+    [InlineData("netkit/peer", (uint)BpfAttachType.NetkitPeer)]
     [InlineData("netfilter", (uint)BpfAttachType.Netfilter)]
     [InlineData("sk_reuseport/migrate", (uint)BpfAttachType.SkReuseportSelectOrMigrate)]
     // The kernel fills in the plain reuseport one, and the parts of a sockmap and a cgroup_skb with no direction are named where they are attached.
@@ -174,7 +178,7 @@ public class ProgSectionsTests
             "'lsm/', 'lsm.s/', 'lsm_cgroup/', 'struct_ops/', 'struct_ops.s/', 'freplace/'",
             ProgSections.SupportedPrefixes);
         Assert.Equal(
-            "'xdp', 'xdp.frags', 'tc/ingress', 'tc/egress', 'tcx/ingress', 'tcx/egress', 'tc', 'classifier', " +
+            "'xdp', 'xdp.frags', 'tc/ingress', 'tc/egress', 'tcx/ingress', 'tcx/egress', 'tc', 'classifier', 'netkit/primary', 'netkit/peer', " +
             "'kprobe', 'kretprobe', 'uprobe', 'uretprobe', 'kprobe.multi', 'kprobe.session', 'uprobe.session', 'kretprobe.multi', 'uprobe.multi', 'uretprobe.multi', 'usdt', " +
             "'socket', 'sk_msg', 'sk_skb', 'sk_skb/stream_parser', 'sk_skb/stream_verdict', 'sk_skb/verdict', 'sk_reuseport', 'sk_reuseport/migrate', " +
             "'sk_lookup', 'flow_dissector', 'lwt_in', 'lwt_out', 'lwt_xmit', 'lwt_seg6local', 'lirc_mode2', 'netfilter', 'cgroup/skb', " +

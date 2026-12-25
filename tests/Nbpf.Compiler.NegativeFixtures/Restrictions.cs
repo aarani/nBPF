@@ -351,4 +351,18 @@ public static unsafe partial class Restrictions
     {
         return (int)XdpAction.Pass;
     }
+
+    // ------------------------------------------------------------ NBPF2007 a netkit program's verdict is netkit's, not tc's
+
+    [Netkit]
+    public static TcAction NetkitWithATcVerdict(SkBuffContext ctx)
+    {
+        return TcAction.Ok; // error NBPF2007
+    }
+
+    [Netkit(Peer = true)]
+    public static NetkitAction NetkitThatIsRight(SkBuffContext ctx)
+    {
+        return NetkitAction.Next;
+    }
 }

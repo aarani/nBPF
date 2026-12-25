@@ -45,6 +45,8 @@ internal static class ProgSections
         ("tcx/egress", BpfProgType.SchedCls),
         ("tc", BpfProgType.SchedCls),
         ("classifier", BpfProgType.SchedCls),
+        ("netkit/primary", BpfProgType.SchedCls),
+        ("netkit/peer", BpfProgType.SchedCls),
         ("kprobe", BpfProgType.Kprobe),
         ("kretprobe", BpfProgType.Kprobe),
         ("uprobe", BpfProgType.Kprobe),
@@ -109,6 +111,8 @@ internal static class ProgSections
         "sk_lookup" => (uint)BpfAttachType.SkLookup,
         "sk_reuseport/migrate" => (uint)BpfAttachType.SkReuseportSelectOrMigrate,
         "netfilter" => (uint)BpfAttachType.Netfilter,
+        "netkit/primary" => (uint)BpfAttachType.NetkitPrimary,
+        "netkit/peer" => (uint)BpfAttachType.NetkitPeer,
         // An XDP program that runs where a device or CPU map sends a frame, rather than on an interface (libbpf's names, multi-buffer forms too).
         "xdp/devmap" or "xdp.frags/devmap" => (uint)BpfAttachType.XdpDevMap,
         "xdp/cpumap" or "xdp.frags/cpumap" => (uint)BpfAttachType.XdpCpuMap,

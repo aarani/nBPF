@@ -58,6 +58,18 @@ public sealed class XdpAttribute : Attribute
 public sealed class TcAttribute : Attribute;
 
 /// <summary>
+/// A program on a netkit device (<c>BPF_PROG_TYPE_SCHED_CLS</c>, section <c>netkit/primary</c>, or <c>netkit/peer</c> with <see cref="Peer"/>;
+/// Linux 6.7). Signature: <c>NetkitAction Name(SkBuffContext ctx)</c>.
+/// </summary>
+/// <seealso href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_SCHED_CLS/"/>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class NetkitAttribute : Attribute
+{
+    /// <summary>The program is for the peer end of the pair, the one usually in a container: it runs on what the peer sends. Without it, for the primary's.</summary>
+    public bool Peer { get; init; }
+}
+
+/// <summary>
 /// Where a field of a program context lives, and the kernel release that added it (written by <c>eng/gen-helpers.cs</c> from the kernel's UAPI headers, which is where
 /// a context's layout is defined: the kernel rewrites accesses at these offsets for each kernel).
 /// </summary>

@@ -43,6 +43,9 @@ public enum ProgramKind
     Syscall,
     PerfEvent,
     StructOps,
+
+    /// <summary>A program on a netkit device, on the primary or the peer end (the section says which).</summary>
+    Netkit,
 }
 
 /// <summary>A method marked as a BPF program entry point.</summary>
@@ -464,6 +467,9 @@ public static class ObjectModelReader
                 return new ProgramInfo(method, ProgramKind.Xdp, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Frags").Value is true ? "xdp.frags/cpumap" : "xdp/cpumap");
             case "Nbpf.Kernel.TcAttribute":
                 return new ProgramInfo(method, ProgramKind.Tc, "tc");
+            case "Nbpf.Kernel.NetkitAttribute":
+                return new ProgramInfo(method, ProgramKind.Netkit, attribute.NamedArguments.FirstOrDefault(n => n.Name == "Peer").Value is true ? "netkit/peer" : "netkit/primary");
+
             case "Nbpf.Kernel.TracepointAttribute":
                 return new ProgramInfo(method, ProgramKind.Tracepoint, $"tracepoint/{Text(0)}/{Text(1)}");
             case "Nbpf.Kernel.KprobeAttribute":

@@ -51,7 +51,7 @@ internal static class HelperAvailability
         ProgramKind.CgroupSockopt when section is not (null or "cgroup/getsockopt") => $"{kind}/{section["cgroup/".Length..]}",
         ProgramKind.CgroupSockAddr when section is not (null or "cgroup/connect4") => $"{kind}/{section["cgroup/".Length..]}",
         ProgramKind.Xdp => "Xdp",
-        ProgramKind.Tc => "SchedCls",
+        ProgramKind.Tc or ProgramKind.Netkit => "SchedCls",
         ProgramKind.Tracepoint => "Tracepoint",
         ProgramKind.Kprobe => "Kprobe",
         ProgramKind.Fentry or ProgramKind.Fexit or ProgramKind.Freplace or ProgramKind.BtfTracepoint or ProgramKind.FmodRet or ProgramKind.Iterator => null,

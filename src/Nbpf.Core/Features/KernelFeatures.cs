@@ -59,8 +59,8 @@ public sealed class KernelFeatures : IKernelFeatures
             return Succeeded(BpfSyscall.TryLoadProgram(BpfProgType.Xdp, insns, "GPL", name: null, out _, withLog: false, progFlags: XdpHasFragsFlag),
                              "probing xdp.frags");
 
-        if (feature == BpfAttachFeature.Tcx)
-            return ProbeTcx(insns, ENODEV);
+        if (feature is BpfAttachFeature.Tcx or BpfAttachFeature.Netkit)
+            return ProbeDeviceLink(feature, insns, feature == BpfAttachFeature.Tcx ? BpfAttachType.TcxIngress : BpfAttachType.NetkitPrimary, ENODEV);
 
         var expected = feature switch
         {
@@ -102,19 +102,19 @@ public sealed class KernelFeatures : IKernelFeatures
     }
 
     /// <summary>
-    /// A TCX link on an interface that there is none of: a kernel with TCX looks for the interface (ENODEV), one without it refuses the attach type
-    /// (EINVAL), as does one built without it.
+    /// A TCX or netkit link on an interface that there is none of: a kernel with it looks for the interface (ENODEV), one without it refuses the
+    /// attach type (EINVAL), as does one built without it.
     /// </summary>
-    private static bool ProbeTcx(ReadOnlySpan<BpfInsn> insns, int noSuchDevice)
+    private static bool ProbeDeviceLink(BpfAttachFeature feature, ReadOnlySpan<BpfInsn> insns, BpfAttachType attachType, int noSuchDevice)
     {
         int loaded = BpfSyscall.TryLoadProgram(BpfProgType.SchedCls, insns, "GPL", name: null, out _, withLog: false);
         if (loaded == -EPERM)
-            throw new BpfPermissionException($"probing {BpfAttachFeature.Tcx}", EPERM);
+            throw new BpfPermissionException($"probing {feature}", EPERM);
         if (loaded < 0)
             return false;
         using var program = new BpfProgHandle();
         program.SetFd(loaded);
-        int result = BpfSyscall.TryCreateLink(program, int.MaxValue, BpfAttachType.TcxIngress, flags: 0);
+        int result = BpfSyscall.TryCreateLink(program, int.MaxValue, attachType, flags: 0);
         if (result >= 0)
             BpfFdHandle.CloseFd(result);
         return result == -noSuchDevice;
