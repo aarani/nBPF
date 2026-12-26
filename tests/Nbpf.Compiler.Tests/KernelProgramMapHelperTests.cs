@@ -238,7 +238,7 @@ public class KernelProgramMapHelperTests
         var file = Path.GetTempFileName();
         try
         {
-            using var attachment = new LsmProgram(obj.Programs["OnPermission"]).Attach();
+            using var attachment = new LsmProgram(obj.Programs["OnOpen"]).Attach();
             ProbeThread.Run(() =>
             {
                 for (var i = 0; i < 3; i++)
@@ -247,7 +247,7 @@ public class KernelProgramMapHelperTests
 
             // What the storage of the file's inode counted: every open of the three.
             var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
-            Assert.True(seen[0u] >= 3, $"{seen[0u]} checks of 3 opens");
+            Assert.True(seen[0u] >= 3, $"{seen[0u]} counted of 3 opens");
         }
         finally
         {
