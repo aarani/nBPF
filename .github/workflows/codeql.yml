@@ -1,0 +1,33 @@
+name: CodeQL
+
+# Replaces GitHub's CodeQL "default setup", which has to be off in the repository's code security settings: GitHub rejects
+# the results of this workflow while it is on. The default setup analyses every push to every pull request; this analyses
+# main only, to save those runner minutes, so an alert on new code appears after the merge.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write # to upload the results to code scanning
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # one language failing to analyze says nothing about the others
+      matrix:
+        # The default setup's languages. Its query suite was the default one, which is what init uses when given none.
+        language: [c-cpp, csharp, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          # All three are analyzed from the sources, without building them.
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          # The default setup's category names, so that its alerts carry over instead of being listed again.
+          category: /language:${{ matrix.language }}
