@@ -1,0 +1,41 @@
+name: CodeQL
+
+# Replaces GitHub's CodeQL "default setup", which has to be off in the repository's code security settings: GitHub rejects
+# the results of this workflow while it is on. The default setup analyses every push to every pull request; this analyses
+# main only, to save those runner minutes, so an alert on new code appears after the merge. It runs on each push to main,
+# and weekly because CodeQL's queries are updated over time and find new kinds of problem in code that has not changed.
+#
+# The languages are a deliberate list: c-cpp, csharp and javascript-typescript. actions (the analysis of the workflow files)
+# is left out on purpose. Do not add it, or any other language.
+on:
+  push:
+    branches: [main]
+  # A scheduled run is of the default branch. Wednesdays, off the hour and apart from the other scheduled workflows.
+  schedule:
+    - cron: '37 3 * * 3'
+
+permissions:
+  contents: read
+  security-events: write # to upload the results to code scanning
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # one language failing to analyze says nothing about the others
+      max-parallel: 1 # one language at a time, so a run takes one runner
+      matrix:
+        # The default setup's query suite was the default one, which is what init uses when given none.
+        language: [c-cpp, csharp, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          # All three are analyzed from the sources, without building them.
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          # The default setup's category names, so that its alerts carry over instead of being listed again.
+          category: /language:${{ matrix.language }}
