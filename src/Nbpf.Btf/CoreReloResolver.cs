@@ -1,4 +1,5 @@
 using System.Globalization;
+using Nbpf.Shared;
 
 namespace Nbpf.Btf;
 
@@ -15,7 +16,7 @@ namespace Nbpf.Btf;
 ///
 /// <para><b>Candidates.</b> Target candidates are the target types whose kind is
 /// compatible with the local root's and whose <em>essential name</em> matches — the name
-/// with any "___flavor" suffix stripped, on both sides. Every candidate that matches the
+/// without its "___flavor" suffix (from the last one, as libbpf cuts it), on both sides. Every candidate that matches the
 /// spec must agree on the resulting values; disagreement is a
 /// <see cref="CoreReloException"/>. Matching walks the spec by member <em>name</em>
 /// (recursing into anonymous target members), rechecking array bounds, and requires
@@ -460,13 +461,11 @@ public sealed class CoreReloResolver : ICoreReloResolver
             newValue = value;
         }
 
-        // Type relocations never poison: a missing type resolves to zero.
-        if (newValue is null)
-            return new CoreReloResult(oldValue, 0, Poison: false, Validate: true);
-
-        // Target ids drift during linking, so TypeIdTarget is never validated.
+        // Type ids drift during linking, so TypeIdTarget is never validated, whether or not the target has the type (libbpf).
         bool validate = relo.Kind != BtfCoreReloKind.TypeIdTarget;
-        return new CoreReloResult(oldValue, newValue.Value, Poison: false, Validate: validate);
+
+        // Type relocations never poison: a missing type resolves to zero.
+        return new CoreReloResult(oldValue, newValue ?? 0, Poison: false, Validate: validate);
     }
 
     /// <summary>libbpf's __bpf_core_types_are_compat, the loose relation behind
@@ -676,12 +675,7 @@ public sealed class CoreReloResolver : ICoreReloResolver
         }
     }
 
-    /// <summary>The name with any "___flavor" suffix stripped.</summary>
-    private static string EssentialName(string name)
-    {
-        int flavor = name.IndexOf("___", StringComparison.Ordinal);
-        return flavor < 0 ? name : name.Substring(0, flavor);
-    }
+    private static string EssentialName(string name) => EssentialNames.Of(name);
 
     private static bool EssentialNamesAgree(IBtfType a, IBtfType b)
     {
@@ -711,12 +705,12 @@ public sealed class CoreReloResolver : ICoreReloResolver
         _ => null,
     };
 
-    /// <summary>Enum values with 32-bit ones sign-extended, so -1 compares and patches
-    /// the same whether it came from an ENUM or an ENUM64.</summary>
+    /// <summary>Enum values widened to 64 bits as libbpf widens them: a signed enum's 32-bit values are sign-extended, so -1 compares and patches
+    /// the same whether it came from an ENUM or an ENUM64, and an unsigned one's are zero-extended, as in the ld_imm64 that carries them.</summary>
     private static List<(string Name, ulong Value)>? EnumValuesOf(IBtfType? t)
         => SkipModsAndTypedefs(t) switch
         {
-            IBtfEnum e => e.Values.Select(v => (v.Name, (ulong)(long)v.Value)).ToList(),
+            IBtfEnum e => e.Values.Select(v => (v.Name, e.IsSigned ? (ulong)(long)v.Value : (uint)v.Value)).ToList(),
             IBtfEnum64 e => e.Values.Select(v => (v.Name, v.Value)).ToList(),
             _ => null,
         };

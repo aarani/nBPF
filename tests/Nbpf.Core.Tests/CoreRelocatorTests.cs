@@ -178,13 +178,49 @@ public class CoreRelocatorTests
             CoreRelocator.Patch(insns, 0, new CoreReloResult(4, 40_000, Poison: false, Validate: true)));
     }
 
-    [Fact]
-    public void An_immediate_that_does_not_fit_thirty_two_bits_throws()
+    // ALU64 sign-extends its imm and ALU zero-extends it: a value the instruction cannot carry poisons it alone, so a guarded branch that
+    // is never taken still loads.
+    [Theory]
+    [InlineData(0xb7, 0x7FFF_FFFFul, true)]   // r = imm, 64-bit
+    [InlineData(0xb7, 0x8000_0000ul, false)]
+    [InlineData(0xb7, 5_000_000_000ul, false)]
+    [InlineData(0xb7, ulong.MaxValue, true)]  // -1
+    [InlineData(0xb4, 0xFFFF_FFFFul, true)]   // w = imm, 32-bit
+    [InlineData(0xb4, 5_000_000_000ul, false)]
+    [InlineData(0xb4, ulong.MaxValue, false)]
+    public void An_immediate_the_instruction_cannot_carry_poisons_it(byte opCode, ulong value, bool fits)
     {
-        var insns = new[] { Asm.AddImm(Reg.R3, 4) };
+        var insns = new[] { new BpfInsn(opCode, Reg.R3, 0, 0, 4), Asm.Exit() };
+
+        CoreRelocator.Patch(insns, 0, new CoreReloResult(4, value, Poison: false, Validate: true));
+
+        var expected = fits ? new BpfInsn(opCode, Reg.R3, 0, 0, unchecked((int)value)) : Asm.CallHelper(CoreRelocator.PoisonCallImm);
+        Assert.Equal([expected, Asm.Exit()], insns);
+    }
+
+    [Fact]
+    public void An_alu_op_of_two_registers_cannot_be_relocated()
+    {
+        var insns = new[] { Asm.MovReg(Reg.R1, Reg.R2) };
 
         Assert.Throws<InvalidDataException>(() =>
-            CoreRelocator.Patch(insns, 0, new CoreReloResult(4, 5_000_000_000, Poison: false, Validate: true)));
+            CoreRelocator.Patch(insns, 0, new CoreReloResult(0, 1, Poison: false, Validate: true)));
+    }
+
+    // What follows a ld_imm64 has to be its second slot before anything is written to it, poisoned or not.
+    [Theory]
+    [InlineData(0, 0x95, 0, false)] // the next instruction is an exit
+    [InlineData(0, 0, 1, false)]    // the second slot names a register
+    [InlineData(1, 0, 0, false)]    // the first is already a map reference
+    [InlineData(0, 0x95, 0, true)]
+    public void A_ld_imm64_of_another_shape_is_refused_and_left_alone(byte src, byte nextOpCode, byte nextRegs, bool poison)
+    {
+        var insns = new[] { new BpfInsn(0x18, Reg.R1, (Reg)src, 0, 4), new BpfInsn(nextOpCode, (Reg)nextRegs, 0, 0, 7) };
+        var before = insns.ToArray();
+
+        Assert.Throws<InvalidDataException>(() =>
+            CoreRelocator.Patch(insns, 0, new CoreReloResult(4, 8, poison, Validate: false)));
+        Assert.Equal(before, insns);
     }
 
     [Fact]

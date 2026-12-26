@@ -1,6 +1,7 @@
 using Nbpf.Btf;
 using Nbpf.Core.Native;
 using Nbpf.Elf;
+using Nbpf.Shared;
 
 namespace Nbpf.Core.ObjectFile;
 
@@ -52,8 +53,7 @@ internal static class StructOpsObject
                 }
 
                 // As libbpf: "tcp_congestion_ops___local" is a program's own declaration of tcp_congestion_ops.
-                var flavor = type.Name.IndexOf("___", StringComparison.Ordinal);
-                var structure = flavor > 0 ? type.Name[..flavor] : type.Name;
+                var structure = EssentialNames.Of(type.Name);
                 definitions.Add(new StructOpsDefinition(variableName, structure, link, type, data, programs));
             }
         }

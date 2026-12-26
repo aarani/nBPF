@@ -5,6 +5,7 @@ using System.Text;
 using Nbpf.Btf;
 using Nbpf.Core.Native;
 using Nbpf.Elf;
+using Nbpf.Shared;
 
 namespace Nbpf.Core.ObjectFile;
 
@@ -85,22 +86,13 @@ internal sealed class Externs
     /// </summary>
     internal static Extern KernelFunction(string name, IBtfTypeGraph kernel, bool weak)
     {
-        var essential = EssentialName(name);
+        var essential = EssentialNames.Of(name);
         // A kfunc whose last argument the verifier fills in itself was named "..._impl" before 7.0 hid that argument (bpf_wq_set_callback): the call is the same.
         return (kernel.Find(essential, BtfKind.Func) ?? kernel.Find(essential + "_impl", BtfKind.Func)) is { } found
             ? new Extern(ExternKind.Function, BtfId: found.Id)
             : weak
                 ? new Extern(ExternKind.Function, Missing: true)
                 : throw new InvalidOperationException($"the running kernel has no kfunc '{essential}' (its BTF has no function of that name): it needs a newer kernel, or one built with the feature.");
-    }
-
-    /// <summary>libbpf's <c>bpf_core_essential_name_len</c>: a name up to its last "___" that has something other than an underscore on each side.</summary>
-    private static string EssentialName(string name)
-    {
-        for (var i = name.Length - 5; i >= 0; i--)
-            if (name[i] != '_' && name.AsSpan(i + 1, 3) is "___" && name[i + 4] != '_')
-                return name[..(i + 1)];
-        return name;
     }
 
     private void ResolveAddresses(List<string> names, HashSet<string> weak)
