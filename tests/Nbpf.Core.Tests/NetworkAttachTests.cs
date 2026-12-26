@@ -166,4 +166,45 @@ public class NetworkAttachTests
         using var again = program.AttachFlowDissector();
         Assert.Equal(expected, again.Mechanism);
     }
+
+    // Whether there is a link is what Auto found, not what the release number says: the refusal has to agree with it.
+    [KernelFeatureFact(ProgType = BpfProgType.FlowDissector)]
+    public void A_flow_dissector_link_to_what_is_no_namespace_is_refused_for_the_reason_the_kernel_has()
+    {
+        using var obj = Load();
+        var program = obj.Programs["dissect"];
+        bool hasLink;
+        using (var attachment = program.AttachFlowDissector())
+            hasLink = attachment.Mechanism == TargetAttachMechanism.Link;
+
+        var refused = Assert.ThrowsAny<BpfException>(() => program.AttachFlowDissector("/proc/self/status").Dispose());
+        AssertRefusedLink(refused, hasLink, "is not a network namespace", "5.8");
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.SkMsg)]
+    public void A_sockmap_link_to_another_map_is_refused_for_the_reason_the_kernel_has()
+    {
+        using var obj = Load();
+        var program = obj.Programs["first_message"];
+        bool hasLink;
+        using (var attachment = program.AttachSockMap(obj.Maps["sockets"].AsSockMap<uint>().Handle))
+            hasLink = attachment.Mechanism == TargetAttachMechanism.Link;
+
+        var refused = Assert.ThrowsAny<BpfException>(
+            () => program.AttachSockMap(obj.Maps["seen"].AsTyped<uint, ulong>().Handle, TargetAttachMechanism.Link).Dispose());
+        AssertRefusedLink(refused, hasLink, "is not a sockmap or sockhash", "6.10");
+    }
+
+    private static void AssertRefusedLink(BpfException refused, bool hasLink, string wrongTarget, string since)
+    {
+        if (hasLink)
+        {
+            Assert.IsNotType<BpfFeatureUnsupportedException>(refused);
+            Assert.Contains(wrongTarget, refused.Message);
+        }
+        else
+        {
+            Assert.Equal(since, Assert.IsType<BpfFeatureUnsupportedException>(refused).MinimumKernel);
+        }
+    }
 }

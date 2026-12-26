@@ -116,9 +116,7 @@ public sealed class TargetAttachment : BpfAttachment
                     throw Error("BPF_LINK_CREATE", errno, target, attachType);
                 // EINVAL is what a kernel without the link says, and also what one with it says of a wrong target.
                 if (mechanism == TargetAttachMechanism.Link || !progAttach)
-                    throw Environment.OSVersion.Version < Version.Parse(linkSince)
-                        ? new BpfFeatureUnsupportedException($"a bpf_link for {attachType} on {target}", linkSince, errno)
-                        : Error("BPF_LINK_CREATE", errno, target, attachType);
+                    throw LinkRefusal(AskWithoutTarget(program.Handle, attachType), target, attachType, linkSince);
                 // A kernel with no link for this target: fall back.
             }
 
@@ -138,6 +136,33 @@ public sealed class TargetAttachment : BpfAttachment
             if (!keep)
                 held?.Dispose();
         }
+    }
+
+    /// <summary>
+    /// BPF_LINK_CREATE once more, for the same program and attach type but no target (-1 is no descriptor): a kernel with a link for it gets as far as
+    /// looking the target up and says EBADF, one without refuses the request with EINVAL. The kernel is asked, not its release number: a distribution's
+    /// kernel may have a link that upstream's of that number does not.
+    /// </summary>
+    private static int AskWithoutTarget(BpfProgHandle program, BpfAttachType attachType)
+    {
+        int result = BpfSyscall.TryCreateLink(program, uint.MaxValue, attachType, flags: 0);
+        if (result >= 0)
+            BpfFdHandle.CloseFd(result);
+        return result;
+    }
+
+    /// <summary>
+    /// What an EINVAL of BPF_LINK_CREATE on <paramref name="target"/> means, given what the kernel answered to <see cref="AskWithoutTarget"/>: that it has
+    /// no such link (which <paramref name="linkSince"/> added upstream), or that the target is wrong.
+    /// </summary>
+    internal static BpfException LinkRefusal(int withoutTarget, string target, BpfAttachType attachType, string linkSince)
+    {
+        const string operation = "BPF_LINK_CREATE";
+        // EPERM and the like say nothing about the link.
+        KernelFeatures.RequireAnswer(withoutTarget, operation);
+        return withoutTarget == -EINVAL
+            ? new BpfFeatureUnsupportedException($"a bpf_link for {attachType} on {target}", linkSince, EINVAL)
+            : Error(operation, EINVAL, target, attachType);
     }
 
     /// <summary>What an errno of attaching means for this kind of target (sock_map.c, net_namespace.c, bpf-lirc.c).</summary>

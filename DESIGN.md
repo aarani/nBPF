@@ -352,6 +352,15 @@ in the log. libbpf's `libbpf_probe_bpf_helper` reads any failure whose log does
 not name the helper as "supported"; nBPF differs here, because it keeps the
 answer for the life of the process.
 
+**The kernel is asked, not its release number.** A distribution's kernel has features
+its release says it cannot have (RHEL 8's reports 4.18), so the loader decides by a
+probe, or by the errno and log of a real call. A release named in a
+`BpfFeatureUnsupportedException` is information for whoever reads it. One decision still
+reads it: where the probe for memcg accounting is refused, `MemlockLimit` takes a release
+of 5.11 or newer to mean the kernel has it, and anything older to mean nothing either way.
+(`LINUX_KERNEL_VERSION` in a `.kconfig` section is the release itself, handed to the
+program that asks for it.)
+
 - **Errors.** Map creation and program load consult the probes only after an
   `EINVAL` or a verifier rejection. They turn it into
   `BpfFeatureUnsupportedException` with the feature's name and the release that
@@ -573,6 +582,9 @@ Sockets, tunnels and netfilter, as built:
 - **One method per kind of target** (`AttachSockMap`, `AttachSocket`, `AttachSkLookup`, `AttachFlowDissector`, `AttachNetfilter`, `AttachLwtRoute`,
   `AttachLirc`), each giving a `BpfAttachment`. Where the kernel has a bpf_link for the target it is used, with `BPF_PROG_ATTACH` as the fallback
   where there is one (sockmap, flow dissector); socket programs are socket options.
+- **A refused link is asked about once more.** `BPF_LINK_CREATE` answers `EINVAL` both where the kernel has no link for the target and where the
+  target is wrong (a file that is no network namespace). Where nBPF has to say which, it repeats the request with no target (descriptor -1): a kernel
+  with the link looks the target up and answers `EBADF`.
 - **The older mechanisms are not exclusive**, and nBPF does not pretend they are. `BPF_PROG_ATTACH` on a sockmap replaces the program there, as
   `SO_ATTACH_BPF` and `SO_ATTACH_REUSEPORT_EBPF` do on a socket; detaching names the program where the kernel honours it (a flow dissector and a
   sockmap from 5.8, lirc), and removes whatever is there where it cannot (the same two before 5.8, and sockets on every kernel). The XML docs of
