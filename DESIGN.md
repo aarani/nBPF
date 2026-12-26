@@ -1181,8 +1181,10 @@ keyring (7.4). `shirudo-build` takes a `.bpf.o`, so nBPF's objects go to it as t
 
 **Checked.** In the kernels of CI from 6.18 on, every compiled fixture that the loader loads from its object, and that can be signed, is also loaded from
 its signed loader with the same maps and programs, and a changed or unknown signature is refused; the certificate is added to a keyring at run time, so
-the CI kernels need no configuration for it (RSA). Shirudo's builder, at a pinned commit, signs a compiled program in CI, and openssl verifies the
-signature. A `.upatch` is not loaded in CI: that takes ML-DSA in the kernel, Shirudo's kernel patches and a TPM.
+the CI kernels need no configuration for it (RSA). Each kernel is signed for in the form it takes, so the form of 7.3 on is loaded in a kernel only
+where the matrix has one that new; its signature is also checked with openssl in the build tests. Shirudo's builder, at a pinned commit, signs a
+compiled program in CI, and openssl verifies the signature. A `.upatch` is not loaded in CI: that takes ML-DSA in the kernel, Shirudo's kernel patches
+and a TPM.
 
 ---
 
