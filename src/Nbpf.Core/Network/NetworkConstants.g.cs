@@ -384,5 +384,60 @@ namespace Nbpf.Core.Native
         internal const int SOL_SOCKET = 1;
 
         internal const uint BPF_F_NETFILTER_IP_DEFRAG = 1;
+
+        internal const uint BPF_F_QUERY_EFFECTIVE = 1;
+
+        internal const ushort TCA_KIND = 1;
+        internal const ushort TCA_OPTIONS = 2;
+        internal const ushort TCA_CHAIN = 11;
+
+        internal const ushort TCA_BPF_FLAG_ACT_DIRECT = 1;
+        internal const ushort TCA_BPF_UNSPEC = 0;
+        internal const ushort TCA_BPF_ACT = 1;
+        internal const ushort TCA_BPF_POLICE = 2;
+        internal const ushort TCA_BPF_CLASSID = 3;
+        internal const ushort TCA_BPF_OPS_LEN = 4;
+        internal const ushort TCA_BPF_OPS = 5;
+        internal const ushort TCA_BPF_FD = 6;
+        internal const ushort TCA_BPF_NAME = 7;
+        internal const ushort TCA_BPF_FLAGS = 8;
+        internal const ushort TCA_BPF_FLAGS_GEN = 9;
+        internal const ushort TCA_BPF_TAG = 10;
+        internal const ushort TCA_BPF_ID = 11;
+
+        internal const uint TC_H_MAJ_MASK = 4294901760;
+        internal const uint TC_H_MIN_MASK = 65535;
+        internal const uint TC_H_UNSPEC = 0;
+        internal const uint TC_H_ROOT = 4294967295;
+        internal const uint TC_H_INGRESS = 4294967281;
+        internal const uint TC_H_CLSACT = 4294967281;
+        internal const uint TC_H_MIN_PRIORITY = 65504;
+        internal const uint TC_H_MIN_INGRESS = 65522;
+        internal const uint TC_H_MIN_EGRESS = 65523;
+
+        internal const ushort IFLA_IFNAME = 3;
+        internal const ushort IFLA_LINK = 5;
+        internal const ushort IFLA_LINKINFO = 18;
+        internal const ushort IFLA_LINK_NETNSID = 37;
+        internal const ushort IFLA_XDP = 43;
+        internal const ushort IFLA_INFO_KIND = 1;
+        internal const ushort IFLA_INFO_DATA = 2;
+        internal const ushort IFLA_NETKIT_PRIMARY = 2;
+
+        internal const ushort IFLA_XDP_UNSPEC = 0;
+        internal const ushort IFLA_XDP_FD = 1;
+        internal const ushort IFLA_XDP_ATTACHED = 2;
+        internal const ushort IFLA_XDP_FLAGS = 3;
+        internal const ushort IFLA_XDP_PROG_ID = 4;
+        internal const ushort IFLA_XDP_DRV_PROG_ID = 5;
+        internal const ushort IFLA_XDP_SKB_PROG_ID = 6;
+        internal const ushort IFLA_XDP_HW_PROG_ID = 7;
+        internal const ushort IFLA_XDP_EXPECTED_FD = 8;
+
+        internal const byte XDP_ATTACHED_NONE = 0;
+        internal const byte XDP_ATTACHED_DRV = 1;
+        internal const byte XDP_ATTACHED_SKB = 2;
+        internal const byte XDP_ATTACHED_HW = 3;
+        internal const byte XDP_ATTACHED_MULTI = 4;
     }
 }

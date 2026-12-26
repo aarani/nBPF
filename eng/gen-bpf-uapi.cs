@@ -54,7 +54,7 @@ if (graph.Find("bpf_attr", BtfKind.Union) is not IBtfUnion attributes)
     return Fail($"no union bpf_attr in {Path.GetFileName(pinned)}");
 
 // The arguments of one command are a member of union bpf_attr: named for the newer commands, unnamed for the older, which are told apart by a field of theirs.
-foreach (var (member, field, name) in new[] { ((string?)null, "next_id", "KernelObjIdAttr") })
+foreach (var (member, field, name) in new[] { ((string?)null, "next_id", "KernelObjIdAttr"), ("query", "", "KernelProgQueryAttr") })
 {
     var found = attributes.Members.FirstOrDefault(m => member is null
         ? m.Name.Length == 0 && Strip(m.Type) is IBtfStruct s && s.Members.Any(f => f.Name == field)
