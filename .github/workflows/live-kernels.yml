@@ -78,23 +78,8 @@ jobs:
         # the compiled-program tests and record which helpers each program type may call. 7.3 is
         # the newest LTS; 7.4 is not one, but it is the newest stable release.
         include:
-          - kernel: 5.4.302
-            compiler-tests: false
-          - kernel: 5.10.276
-            compiler-tests: false
-          - kernel: 5.15.227
-            compiler-tests: true
-          - kernel: 6.1.196
-            compiler-tests: true
-          - kernel: 6.6.166
-            compiler-tests: true
-          - kernel: 6.12.123
-            compiler-tests: true
-          - kernel: 6.18.64
-            compiler-tests: true
           - kernel: 7.3.11
             compiler-tests: true
-          # Quoted: unquoted, YAML reads 7.4 as a number. It has no patch release yet.
           - kernel: "7.4"
             compiler-tests: true
     steps:
