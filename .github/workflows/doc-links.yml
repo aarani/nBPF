@@ -11,6 +11,6 @@ jobs:
   links:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check every docs.ebpf.io link in the sources
         run: eng/check-doc-links.sh

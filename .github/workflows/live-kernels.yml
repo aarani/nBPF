@@ -34,9 +34,9 @@ jobs:
     outputs:
       workspace: ${{ steps.pack.outputs.workspace }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
@@ -53,7 +53,7 @@ jobs:
           echo "workspace=$PWD" >> "$GITHUB_OUTPUT"
 
       - name: Upload tests
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: kernel-tests
           path: ${{ runner.temp }}/kernel-tests.tar.gz
@@ -95,9 +95,9 @@ jobs:
           - kernel: 7.0.14
             compiler-tests: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
@@ -109,7 +109,7 @@ jobs:
       # passes, so every failing test run would rebuild it.
       - name: Restore kernel
         id: kernel-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: artifacts/kernel
           key: qemu-kernel-${{ matrix.kernel }}-${{ hashFiles('eng/build-kernel.sh', 'eng/kernel/**') }}
@@ -144,7 +144,7 @@ jobs:
 
       - name: Upload kernel
         if: steps.kernel-artifact.outputs.run == ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.kernel-artifact.outputs.name }}
           path: artifacts/kernel/
@@ -152,7 +152,7 @@ jobs:
 
       - name: Save kernel
         if: steps.kernel-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: artifacts/kernel
           key: ${{ steps.kernel-cache.outputs.cache-primary-key }}
@@ -168,7 +168,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Download tests
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: kernel-tests
           path: ${{ runner.temp }}
@@ -222,7 +222,7 @@ jobs:
 
       - name: Upload helper probes
         if: always() && matrix.compiler-tests
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: helper-probes-${{ matrix.kernel }}
           path: artifacts/helper-probes/
