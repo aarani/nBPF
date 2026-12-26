@@ -234,7 +234,11 @@ internal sealed partial class Selector
 
         var dst = Reg(inst);
         LoadOperand(dst, a, is32, zeroExtend: false);
-        if (TryImm(b, out var imm))
+        if (op == Isa.SUB && inst is { Shape: IrShape.Ptr, Kind: PtrKind.Stack or PtrKind.Mixed })
+        {
+            MoveBack(dst, b);
+        }
+        else if (TryImm(b, out var imm))
         {
             if (op is Isa.LSH or Isa.RSH or Isa.ARSH)
                 imm &= is32 ? 31 : 63;
@@ -245,6 +249,35 @@ internal sealed partial class Selector
             AluReg(op, dst, Reg(b), is32);
         }
     }
+
+    /// <summary>
+    /// Moves a pointer into the stack back by <paramref name="by"/>. The verifier refuses a subtraction from a stack pointer ("subtraction from stack
+    /// pointer prohibited"), so the negated value is added: a constant as an immediate, and another value as what subtracting it from zero gives, which is how
+    /// the verifier keeps its bounds (it forgets those of a negated register before 6.x). A pointer of mixed kinds, such as a callee's parameter, may be into
+    /// the stack; a packet pointer is left alone, whose checked range a subtraction keeps and an addition of an unknown value does not.
+    /// </summary>
+    private void MoveBack(int pointer, IrInst by)
+    {
+        if (ConstantOf(by) is { } constant && constant is > int.MinValue and <= int.MaxValue)
+        {
+            AluImm(Isa.ADD, pointer, (int)-constant, false);
+            return;
+        }
+
+        var negated = _m.NewVirtual();
+        MovImm(negated, 0, false);
+        AluReg(Isa.SUB, negated, Reg(by), false);
+        AluReg(Isa.ADD, pointer, negated, false);
+    }
+
+    /// <summary>The value of a constant, through the conversions C# widens one with.</summary>
+    private static long? ConstantOf(IrInst value) => value.Op switch
+    {
+        Op.Const => value.Shape == IrShape.I32 ? (int)value.Imm : value.Imm,
+        Op.Convert when value.ConvKind is ConvKind.SExt64 => ConstantOf(value.Operands[0]),
+        Op.Convert when value.ConvKind is ConvKind.ZExt64 => ConstantOf(value.Operands[0]) is { } inner ? (uint)inner : null,
+        _ => null,
+    };
 
     private void SelectUnary(IrInst inst)
     {

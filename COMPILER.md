@@ -582,6 +582,9 @@ the real shape of the verifier problems is known.
   unbounded register. A read whose result only feeds the next branch jumps straight to the branch's
   targets. A failed `TryRead` zeroes its destination on the way to `fail`, as `value = default` does on
   the host. The 6.8.12 and 5.15.227 verifiers accept the variable-offset sequence as written (M6).
+- **Moving a stack pointer back** (`p - n`) is compiled to an addition of the negated value, an immediate or
+  `0 - n` in a register: the verifier refuses a subtraction from a stack pointer ("subtraction from stack
+  pointer prohibited"). The same goes for a pointer of mixed kinds, which a callee's parameter is.
 - **Patterns the selector applies** (selection, not optimization): compare feeding a branch becomes one
   jump; packet check feeding a branch becomes direct jumps; constant conversions and returns become
   immediates; constants and stack addresses fold into immediates and `r10 + offset`; self-moves and jumps
