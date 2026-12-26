@@ -40,6 +40,14 @@ internal sealed record TypeClass(
 
     internal static TypeClass Unsupported(string reason) => new(ClassKind.Unsupported, Reason: reason);
 
+    /// <summary>True for the sockets, which are a pointer that may be null and, unlike the other wrappers of one, can be kept in a field of a struct.</summary>
+    internal static bool IsSocket(TypeSig type) => type switch
+    {
+        ModifiedSig m => IsSocket(m.Unmodified),
+        NamedSig { FullName: "Nbpf.Kernel.BpfSocket" or "Nbpf.Kernel.BpfTcpSocket" } => true,
+        _ => false,
+    };
+
     internal static TypeClass Classify(TypeSig type)
     {
         switch (type)

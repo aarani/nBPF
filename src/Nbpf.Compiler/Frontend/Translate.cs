@@ -537,8 +537,21 @@ internal sealed partial class FunctionBuilder
         return false;
     }
 
+    /// <summary>A map is a name the object file relocates, not a value in a register: nothing can be asked of it but what its methods do.</summary>
+    private static UnsupportedException MapAsValue(IrInst map, IrInst? other)
+    {
+        var name = map.Aux is MapInfo info ? $"map '{info.Name}'" : "a map";
+        return Unsupported(DiagnosticCodes.UnsupportedType, other is null or { Op: Op.Const, Imm: 0 }
+            ? $"{name} is tested for null, and a map is always there in a program: remove the test (and a '?.' on the map). A lookup's result is what may be missing, which IsNull tests."
+            : $"{name} is compared, and a map is not a value a program has: each is a field named where it is used. Compare what tells which one is meant instead.");
+    }
+
     private IrInst EmitCompare(CmpOp op, IrInst left, IrInst right)
     {
+        if (left.Shape == IrShape.Map)
+            throw MapAsValue(left, right);
+        if (right.Shape == IrShape.Map)
+            throw MapAsValue(right, left);
         (left, right) = Unify(left, right);
         var inst = Emit(Op.Compare, IrShape.I32, left, right);
         inst.Sub = (int)op;
@@ -557,6 +570,8 @@ internal sealed partial class FunctionBuilder
 
     private void EmitBranch(Frame f, IlBlock il, List<Entry> st, IrInst condition, bool jumpIfTrue)
     {
+        if (condition.Shape == IrShape.Map) // `if (map == null)` and `map?.Member` are a branch on the map itself
+            throw MapAsValue(condition, null);
         Spill(f, st);
         var whenTrue = il.Successors[jumpIfTrue ? 0 : 1];
         var whenFalse = il.Successors[jumpIfTrue ? 1 : 0];
@@ -667,6 +682,12 @@ internal sealed partial class FunctionBuilder
 
         var (offset, type) = FieldOffset(field);
 
+        // A wrapper (a map value, a context, a Packet) is a variable of the compiler's and not memory, so a field cannot hold one, and its address is not where
+        // one is: `holder.value.IsNull` would test the field's address. A kernel pointer and a socket are pointers, which memory holds.
+        if (TypeClass.Classify(type).Kind == ClassKind.Wrapper && !TypeClass.IsSocket(type) && type is not GenericInstSig { Generic.FullName: "Nbpf.Kernel.KPtr`1" })
+            throw Unsupported(DiagnosticCodes.UnsupportedType,
+                $"field '{field.Name}' is a {type}, which cannot be kept in a struct: keep it in a local variable, and give it to the functions that need it as a parameter.");
+
         // `outer.inner.x` loads the inner struct only to read a field of it: keep the address.
         if (stem == "ldfld" && next?.OpCode.Name == "ldfld" && TypeClass.Classify(type).Kind == ClassKind.Aggregate)
             stem = "ldflda";
@@ -677,8 +698,9 @@ internal sealed partial class FunctionBuilder
             return;
         }
 
-        var mem = MemOf(type, out var shape)
-            ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"field '{field.Name}' has type '{type}', which cannot be read or written in place.");
+        var (mem, shape) = TypeClass.IsSocket(type) ? (MemType.U64, IrShape.Ptr)
+            : MemOf(type, out var scalar) is { } plain ? (plain, scalar)
+            : throw Unsupported(DiagnosticCodes.UnsupportedType, $"field '{field.Name}' has type '{type}', which cannot be read or written in place.");
         if (stem == "ldfld")
             st.Add(Entry.Of(Load(pointer, mem, shape, offset)));
         else

@@ -58,6 +58,9 @@ public static class TypeLayouts
                 return new TypeLayout(8, 8, EmptyFields);
             case GenericInstSig { Generic.FullName: "Nbpf.Kernel.BpfListHead`1" or "Nbpf.Kernel.BpfRbRoot`1" }:
                 return new TypeLayout(16, 8, EmptyFields);
+            // A socket is the pointer to it, in a struct as in a register.
+            case NamedSig { FullName: "Nbpf.Kernel.BpfSocket" or "Nbpf.Kernel.BpfTcpSocket" }:
+                return new TypeLayout(8, 8, EmptyFields);
             case NamedSig { Definition: { } definition, IsValueType: true }:
                 return Cached(definition, [], out reason);
             case GenericInstSig { Generic: { Definition: { } definition, IsValueType: true } } generic when InlineArrayLength(definition) is not null:

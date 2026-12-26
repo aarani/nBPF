@@ -169,6 +169,11 @@ internal sealed partial class FunctionBuilder
             return false;
         var owner = KernelSurface.OwnerOf(method)!;
 
+        // A member of a socket is called on where the socket is. A local is a variable, read below; anywhere else (a field, a reference to one) it is memory
+        // that holds the pointer, which is what the member is of.
+        if (method.Signature.HasThis && TypeClass.IsSocket(method.DeclaringType) && args[0].Value is { } held)
+            args[0] = Entry.Of(Load(held, MemType.U64, IrShape.Ptr, 0));
+
         if (ContextFields.Find(method) is { } contextField)
         {
             result = EmitContextField(method, args, contextField);
