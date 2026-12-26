@@ -133,6 +133,15 @@ internal struct LinkCreateTargetAttr
     public uint TargetBtfId;
 }
 
+/// <summary>Attr for BPF_PROG_BIND_MAP (5.10).</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct ProgBindMapAttr
+{
+    public uint ProgFd;
+    public uint MapFd;
+    public uint Flags;
+}
+
 /// <summary>Attr for BPF_RAW_TRACEPOINT_OPEN. With a null name it attaches a BTF-typed
 /// tracing program (fentry/fexit) to the target it was loaded for, and returns a link
 /// fd (5.5+; the fd became a full bpf_link in 5.7).</summary>

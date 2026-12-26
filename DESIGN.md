@@ -488,7 +488,12 @@ The other tracing and interface types, as built:
   (5.10+), else `BPF_RAW_TRACEPOINT_OPEN`, which fentry and fexit always use: the
   kernel retargets only freplace. The kernel compares signatures for freplace
   alone, so for a C# fentry or fexit the compiler records the declared parameters
-  in a decl tag, and the loader compares them.
+  in a decl tag, and the loader compares them. From 5.10 such an fentry or fexit
+  attaches once (the first attach forgets the target), and some kernels, upstream
+  5.13 to 6.7 before their fix and RHEL 8.10's, dereference a null pointer on the
+  second attach instead of refusing it. So the loader refuses it itself, keyed by
+  the kernel's program id so that views opened from pins in this process share the
+  answer; a pin of another process's program is not tracked.
 - **Load-time targets.** As for fentry, the section names what the program is for,
   and the loader finds it in the running kernel's BTF as libbpf does: a tracepoint
   by the typedef `btf_trace_<name>`, a hook by `bpf_lsm_<hook>`, an iterator by

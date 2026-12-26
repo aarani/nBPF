@@ -26,6 +26,7 @@ internal enum BpfCmd
     IterCreate = 33,
     MapLookupBatch = 24,
     MapUpdateBatch = 26,
+    ProgBindMap = 35,
 }
 
 /// <summary>BPF_MAP_CREATE map_flags bits. Values from linux/bpf.h.</summary>

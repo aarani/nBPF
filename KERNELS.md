@@ -24,5 +24,7 @@ kernel stands in for RHEL's: it is a rebuild of the same source, and its package
 
 This is a measurement, **not a support claim**. RHEL 8 is not a supported kernel: the job is green when the measurement
 was taken, whatever the tests said, its helper data is not part of the compiler's table, and its release number is below
-both floors above. What it has found so far includes a kernel panic (a NULL dereference in `btf_obj_id`) when a program
-attached to another program's function is attached a second time, which newer kernels refuse.
+both floors above. What it has found so far includes a kernel panic (a NULL dereference in `btf_obj_id`) when an fentry
+or fexit program on another program's function is attached a second time. Upstream refuses that attach only from 6.8
+and in the long-term releases that took the fix (5.15.148, 6.1.75, 6.6.14); earlier releases from 5.13 on have the
+crash too. nBPF refuses the attach itself ([STATUS.md](STATUS.md)).

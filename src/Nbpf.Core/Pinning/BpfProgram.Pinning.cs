@@ -19,7 +19,8 @@ public sealed partial class BpfProgram
         var handle = BpfFs.Get(path, BpfObjectKind.Program, new BpfProgHandle());
         try
         {
-            var type = BpfProgInfo.Read(handle).Type;
+            var info = BpfProgInfo.Read(handle);
+            var type = info.Type;
             if (sectionName is null)
                 return new BpfProgram(handle, type) { LoadedForMulti = null };
 
@@ -29,7 +30,8 @@ public sealed partial class BpfProgram
             return new BpfProgram(
                 handle, type, sectionName,
                 type is BpfProgType.Tracing or BpfProgType.Lsm ? TracingAttachment.ParseSection(sectionName) : null,
-                CgroupAttachment.ParseSection(sectionName)) { LoadedForMulti = null };
+                CgroupAttachment.ParseSection(sectionName))
+            { LoadedForMulti = null, OnProgram = OnProgramAttach.Find(info.Id) };
         }
         catch
         {

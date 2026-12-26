@@ -113,6 +113,13 @@ internal static unsafe partial class BpfSyscall
         }
     }
 
+    /// <summary>BPF_PROG_BIND_MAP (5.10): 0, or the negated errno.</summary>
+    internal static int TryBindMap(int programFd, int mapFd)
+    {
+        var attr = new ProgBindMapAttr { ProgFd = unchecked((uint)programFd), MapFd = unchecked((uint)mapFd) };
+        return Invoke(BpfCmd.ProgBindMap, ref attr);
+    }
+
     /// <summary>BPF_LINK_CREATE of an freplace program on the function <paramref name="targetBtfId"/> of the program <paramref name="targetFd"/>: the new link fd, or the negated errno.</summary>
     internal static int TryCreateFreplaceLink(BpfProgHandle prog, int targetFd, uint targetBtfId)
     {

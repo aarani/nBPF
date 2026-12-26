@@ -27,8 +27,8 @@ env:
   COMPILER_TESTS: tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
   # Tests of the loader suite that panic this kernel, which would end the run and everything after them: left out of
   # it, and each run alone in a boot of its own, so that the report says whether it still does. Separated by spaces.
-  LOADER_PANICS: >-
-    Nbpf.Core.Tests.ProgramOnProgramTests.Fentry_and_fexit_programs_count_the_runs_of_a_programs_function_until_detached
+  # None does now.
+  LOADER_PANICS: ''
 
 jobs:
   measure:

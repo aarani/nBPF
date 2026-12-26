@@ -262,6 +262,7 @@ public sealed class BpfObject : IDisposable
                 {
                     LoadedForMulti = multi is not null,
                     ProgramTarget = onProgram,
+                    OnProgram = onProgram is not null && tracing is not null ? OnProgramAttach.Track(BpfSyscall.GetProgramId(handle)) : null,
                     Usdt = linked.Type == BpfProgType.Kprobe ? usdt : null,
                 });
             }
