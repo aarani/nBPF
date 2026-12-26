@@ -145,7 +145,7 @@ public static class DiagnosticCodes
     /// <summary>A helper added in a release newer than the kernel the object targets.</summary>
     public const string HelperTooNew = "NBPF5001";
 
-    /// <summary>A helper the kernels measured do not let this program type call.</summary>
+    /// <summary>A helper the kernels measured do not let this program type call, or a delete from a socket map the target kernel does not let it make.</summary>
     public const string HelperWrongProgramType = "NBPF5002";
 
     /// <summary>A helper the program type may call only from a release newer than the target.</summary>

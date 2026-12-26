@@ -726,7 +726,8 @@ the real shape of the verifier problems is known.
   `asm` and `obj`, default **5.15**. `HelperChecker` runs after the IR is built, for every program and
   everything it calls, at the C# line of the call:
   - **NBPF5001**: the helper was added after the target. The message names the release.
-  - **NBPF5002**: every measured kernel at or below the target refuses this program type the helper.
+  - **NBPF5002**: every measured kernel at or below the target refuses this program type the helper. Also a `Delete` from a `SockMap` or `SockHash` in an
+    XDP, tc, socket filter or flow dissector program where the target is 7.3 or newer, whose verifier refuses the program.
   - **NBPF5003**: refused on the measured kernel at or below the target and allowed on a newer one: it names that
     release.
   - **NBPF5004** (a warning): the helper is given a structure's size, as a constant, that is larger than the structure was on the
@@ -829,7 +830,8 @@ gives each type its kernel number and its BTF definition, and the object model, 
 - **Arena pages** are kfuncs, generated with the rest: `Kfuncs.BpfArenaAllocPages`, `BpfArenaFreePages` and `BpfArenaReservePages` take the arena (an `Arena`, no
   other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
 - **Socket maps.** The helpers that redirect to their sockets, fill them and pick from them are members: `SockMap.Redirect` and `SockHash.Redirect` (for `sk_skb`
-  and `sk_msg` programs), their `Update` (`sockops`) and `ReusePortSockArray.Select` (`sk_reuseport`).
+  and `sk_msg` programs), their `Update` (`sockops`) and `ReusePortSockArray.Select` (`sk_reuseport`). From Linux 7.3 the verifier refuses a `Delete` in XDP,
+  tc, socket filter and flow dissector programs; `sockops`, `sk_lookup`, `sk_reuseport` and iterator programs may, and the host's `Remove` as before.
 - **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
   are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)
