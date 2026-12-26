@@ -140,7 +140,7 @@ eng/qemu-test.sh       Boots a kernel in QEMU and runs the Linux tests inside it
 eng/qemu-init.sh       The QEMU guest's init: mounts, runs the tests, powers off
 eng/qemu-initramfs-init.sh  The initramfs's init, for a kernel that has virtiofs as a module: loads it, mounts the root, hands over to qemu-init.sh
 eng/rhel8-kernel.sh    Fetches the stock RHEL 8 kernel (Rocky Linux 8's build, pinned by sha256) and builds its initramfs and module tree
-eng/rhel8-test.sh      Runs a test project on it, with the tests' release-number gates off (the RHEL 8 kernel workflow)
+eng/rhel8-test.sh      Runs a test project on it, with the tests' release-number gates off (the RHEL 8 job of Live kernels)
 eng/rhel8-report.cs    Sums up those runs, and fails only if one did not get to its end
 ```
 
@@ -1440,8 +1440,9 @@ least one extra argument (`--nologo` will do): given none, the script passes an 
 
 ### The stock RHEL 8 kernel (CI)
 
-The **RHEL 8 kernel** workflow (`.github/workflows/rhel8-kernel.yml`) boots RHEL 8.10's kernel as the distribution
-ships it, on every push to `main` and every PR, and records the helper probe file, both test suites' results and the
+The **Live kernels** workflow also calls `.github/workflows/rhel8-kernel.yml`, a job outside its matrix that boots RHEL
+8.10's kernel as the distribution ships it, on every push to `main` and every PR (not on a release tag, which publishing
+waits on). It runs the tests the workflow's build job built, and records the helper probe file, both test suites' results and the
 guest's kernel log as an artifact, `rhel8-results`. It is a measurement, not a support claim
 ([KERNELS.md](KERNELS.md)): failed tests do not fail the job. Rocky Linux 8's build stands in for RHEL's.
 

@@ -6,22 +6,25 @@ name: RHEL 8 kernel
 # not boot, a suite did not run to its end, a result is missing), and failed tests are its report. The kernel reports
 # 4.18 but has much of a newer BPF subsystem backported, so the tests' release-number gates are off
 # (NBPF_IGNORE_KERNEL_RELEASE); the gates that probe the kernel stay.
+#
+# live-kernels.yml calls it, as a job of its own run, to use the tests that run built once. So it has no triggers of its
+# own, and no concurrency group: the caller's covers it, and the same group here would deadlock the two.
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_call:
+    inputs:
+      workspace:
+        description: Where the kernel-tests artifact of this run was built
+        required: true
+        type: string
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   RESULTS: artifacts/rhel8/results
+  LOADER_TESTS: tests/Nbpf.Core.Tests/bin/Release/net10.0/Nbpf.Core.Tests.dll
+  COMPILER_TESTS: tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
   # Tests of the loader suite that panic this kernel, which would end the run and everything after them: left out of
   # it, and each run alone in a boot of its own, so that the report says whether it still does. Separated by spaces.
   LOADER_PANICS: >-
@@ -29,7 +32,7 @@ env:
 
 jobs:
   measure:
-    name: measure (stock RHEL 8 kernel)
+    name: measure (stock kernel)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -53,10 +56,22 @@ jobs:
       - name: Fetch the stock kernel
         run: ./eng/rhel8-kernel.sh
 
-      - name: Build tests
+      - name: Download tests
+        uses: actions/download-artifact@v4
+        with:
+          name: kernel-tests
+          path: ${{ runner.temp }}
+
+      # Built output runs only at the path it was built in: the PDBs name the sources by it, and tests open them.
+      - name: Unpack tests
+        env:
+          BUILT_IN: ${{ inputs.workspace }}
         run: |
-          dotnet build tests/Nbpf.Core.Tests -c Release
-          dotnet build tests/Nbpf.Compiler.Tests -c Release
+          if [ "$BUILT_IN" != "$PWD" ]; then
+            echo "::error::The tests were built in $BUILT_IN and this checkout is in $PWD: built output runs only at the path it was built in."
+            exit 1
+          fi
+          tar -xzf "$RUNNER_TEMP/kernel-tests.tar.gz"
           mkdir -p "$RESULTS/helper-probes"
 
       # Each of the runs below boots the kernel afresh. A failed test is a result, so none of these steps fails:
@@ -65,20 +80,20 @@ jobs:
         run: |
           filter=""
           for test in $LOADER_PANICS; do filter+="${filter:+&}FullyQualifiedName!=$test"; done
-          ./eng/rhel8-test.sh loader tests/Nbpf.Core.Tests ${filter:+--filter "$filter"}
+          ./eng/rhel8-test.sh loader "$LOADER_TESTS" ${filter:+--filter "$filter"}
 
       - name: Run the tests that panic the kernel, each alone
         if: '!cancelled()'
         run: |
           for test in $LOADER_PANICS; do
-            ./eng/rhel8-test.sh "panic-${test##*.}" tests/Nbpf.Core.Tests --filter "FullyQualifiedName=$test"
+            ./eng/rhel8-test.sh "panic-${test##*.}" "$LOADER_TESTS" --filter "FullyQualifiedName=$test"
           done
 
       # The same selection as the Live kernels workflow runs on 5.15 and later.
       - name: Run the compiled-program tests
         if: '!cancelled()'
         run: >-
-          ./eng/rhel8-test.sh compiler tests/Nbpf.Compiler.Tests
+          ./eng/rhel8-test.sh compiler "$COMPILER_TESTS"
           --filter "(Category=Kernel&FullyQualifiedName!~BuildIntegrationTests)|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests"
 
       # The file eng/gen-helper-probes.sh would write. Not checked in and not fed to the compiler's helper table.
@@ -86,7 +101,7 @@ jobs:
         if: '!cancelled()'
         run: >-
           NBPF_DUMP_HELPER_PROBES=$PWD/$RESULTS/helper-probes
-          ./eng/rhel8-test.sh probes tests/Nbpf.Compiler.Tests
+          ./eng/rhel8-test.sh probes "$COMPILER_TESTS"
           --filter "FullyQualifiedName~HelperProbeTests.Dump"
 
       - name: Show helper probes
@@ -103,6 +118,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rhel8-results
+          overwrite: true
           path: |
             artifacts/rhel8/results/
             artifacts/rhel8/config

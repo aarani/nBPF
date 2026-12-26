@@ -4,7 +4,7 @@
 # TRX file, test output, console log and kernel log are kept as artifacts/rhel8/results/<name>.*. Each test's start
 # and end are written to the kernel log, which says what was running when the kernel said something.
 #
-#   eng/rhel8-test.sh <name> <test project, built with -c Release> [extra dotnet test args...]
+#   eng/rhel8-test.sh <name> <test project built with -c Release, or its built DLL> [extra dotnet test args...]
 #
 # Exits 0 whatever the tests said, and also when the guest did not get to the end: eng/rhel8-report.cs tells those
 # apart from what was left behind.
