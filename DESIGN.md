@@ -1191,7 +1191,8 @@ indistinguishable from "silently corrupting field reads on some kernels."
 
 **Built** (`eng/interop-libbpf-oracle.sh`, in CI's `interop` job). The objects are every
 clang-built one of the tests: the loader's C fixtures, `tests/Interop` and the compiler's
-oracles. `tests/Interop/libbpf-relocate.c` relocates them with libbpf (a release pinned by
+oracles. Those on the tests' module (`eng/kernel/testmod`) are left out: the runner has no such
+module, so neither side can resolve their kfuncs or structures. `tests/Interop/libbpf-relocate.c` relocates them with libbpf (a release pinned by
 commit and built by the script) through `bpf_object__prepare`, which applies every
 relocation and makes the maps but loads no program, so an object is compared even where
 the verifier of the kernel at hand would refuse it. `LibbpfOracleTests` takes the loader's
