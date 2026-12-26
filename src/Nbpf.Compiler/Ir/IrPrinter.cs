@@ -115,6 +115,8 @@ public static class IrPrinter
             Op.Store => $"store.{inst.MemType.ToString().ToLowerInvariant()} [{Name(inst.Operands[0], names)}{Offset(inst)}], {Name(inst.Operands[1], names)}",
             Op.MemZero => $"memzero {Operands()}, {inst.Imm}",
             Op.Refine => $"refine.nonnull {Operands()}",
+            Op.PacketData when inst.Reuses is { } earlier => $"packetdata reuses {Name(earlier, names)}",
+            Op.PacketOf when inst.Reuses is { } earlier => $"packet.of {Operands()}, reuses {Name(earlier, names)}",
             Op.PacketOf => $"packet.of {Operands()}",
             Op.PacketHas => $"packet.has {Operands()}, size {inst.Imm}",
             Op.PacketRefAt => $"packet.refat {Operands()}, size {inst.Imm}",

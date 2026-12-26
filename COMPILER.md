@@ -1138,15 +1138,22 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
 - **Raw pointers.** `ctx.Data` and `ctx.DataEnd` are one 32-bit load of the context each (`xdp_md` at 0 and 4, `__sk_buff` at 76 and 80), typed in the IR as
   a packet pointer and the packet's end, and pointer arithmetic, comparison and loads and stores are the ordinary ones. A packet pointer keeps its kind through a
   call when every caller passes one. `ctx.DataMeta` is the same kind of pointer, into the metadata before the packet (`xdp_md` at 8, `__sk_buff` at 140).
-- **The bounds analysis** (`Analysis/PacketBounds`) keeps, at each point, what the verifier would know: how many bytes from the start of the packet have been
-  checked (every pointer made from it with constant offsets may use them), how many after each other checked pointer (a pointer moved by a value has its own
+- **The bounds analysis** (`Analysis/PacketBounds`) keeps, at each point, what the verifier would know. The verifier gives a checked range to the registers that
+  hold a packet pointer when the comparison runs, so a `ctx.Data` or `ctx.Packet` loaded afterwards is unchecked: the analysis keeps, for each load of the context
+  and each cursor passed in, how many bytes from the start of the packet have been checked of it (every pointer made from it with constant offsets may use them),
+  how many after each other checked pointer (a pointer moved by a value has its own
   identity, and so does a `Has` at a variable offset), and which pointers were taken before a helper that moves the packet (the kernel's
   `bpf_helper_changes_pkt_data`, generated into the helper table from the header comments that say so plus the four the generator lists whose comments do
   not, and the kfunc `bpf_xdp_pull_data`; a tail call is one of them, since the program it jumps to may move the packet). A successful `Has` or `TryRead`, or a comparison of a pointer with `DataEnd`, adds to it, along the edge where it is true; a
-  `bool` made of several (`a && b`) adds what all the ways to it checked; callers give callees the least they checked. Reported: `NBPF1003` (a `RefAt` that
+  `bool` made of several (`a && b`) adds what all the ways to it checked; callers give callees the least they checked of each pointer and cursor they pass, and
+  nothing of what a callee loads itself. Reported: `NBPF1003` (a `RefAt` that
   no `Has` covers), `NBPF1004` (a raw read or write not proved inside the packet), `NBPF1005` (arithmetic on `DataEnd`, or by a value with no bound) and
   `NBPF1006` (a pointer or cursor used after a helper that moved the packet). `--no-packet-check` (`NbpfCheckPacketBounds`) turns them off. The metadata before the
   packet is kept apart: it ends at `Data`, which a raw pointer into it is compared with, and what is checked of the one region says nothing of the other.
+- **A load after a check reuses the checked register.** Where the same field was loaded on every path to a later `ctx.Data`, `ctx.DataMeta` or `ctx.Packet`, and a
+  check has run since, the later one is given the earlier load's register instead of reading the context again, as clang does with `ctx->data`, so
+  `if (ctx.Data + 14 > ctx.DataEnd) return ...; var data = ctx.Data;` loads. Where there is no one earlier load (each branch checked a pointer of its own, or a
+  called function reads the context itself), the access is `NBPF1003` or `NBPF1004`.
 - **A `RefAt` at a variable offset** must be given the same value its `Has` was (`var at = ...; p.Has<T>(at); p.RefAt<T>(at)`): the backend computes the
   pointer the `Has` compared and uses it again, because the verifier knows the range of that pointer only. A `TryRead` or `Has` at a variable offset is guarded to
   `0xFFFF - size`, not `0xFFFF`: past the verifier's `MAX_PACKET_OFF` a comparison teaches it nothing.
