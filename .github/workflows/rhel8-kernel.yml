@@ -22,6 +22,10 @@ concurrency:
 
 env:
   RESULTS: artifacts/rhel8/results
+  # Tests of the loader suite that panic this kernel, which would end the run and everything after them: left out of
+  # it, and each run alone in a boot of its own, so that the report says whether it still does. Separated by spaces.
+  LOADER_PANICS: >-
+    Nbpf.Core.Tests.ProgramOnProgramTests.Fentry_and_fexit_programs_count_the_runs_of_a_programs_function_until_detached
 
 jobs:
   measure:
@@ -55,10 +59,20 @@ jobs:
           dotnet build tests/Nbpf.Compiler.Tests -c Release
           mkdir -p "$RESULTS/helper-probes"
 
-      # Each of the three runs below boots the kernel afresh. A failed test is a result, so none of these steps fails:
+      # Each of the runs below boots the kernel afresh. A failed test is a result, so none of these steps fails:
       # the report at the end says whether each run got to its end.
       - name: Run the loader suite
-        run: ./eng/rhel8-test.sh loader tests/Nbpf.Core.Tests
+        run: |
+          filter=""
+          for test in $LOADER_PANICS; do filter+="${filter:+&}FullyQualifiedName!=$test"; done
+          ./eng/rhel8-test.sh loader tests/Nbpf.Core.Tests ${filter:+--filter "$filter"}
+
+      - name: Run the tests that panic the kernel, each alone
+        if: '!cancelled()'
+        run: |
+          for test in $LOADER_PANICS; do
+            ./eng/rhel8-test.sh "panic-${test##*.}" tests/Nbpf.Core.Tests --filter "FullyQualifiedName=$test"
+          done
 
       # The same selection as the Live kernels workflow runs on 5.15 and later.
       - name: Run the compiled-program tests

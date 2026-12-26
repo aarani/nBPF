@@ -24,6 +24,7 @@
     <None Include="../Nbpf.Elf.Tests/Fixtures/usdt-target.so" Link="Fixtures/usdt-target.so" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/usdt-1.7.bpf.o" Link="Fixtures/usdt-1.7.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Nbpf.Core.Tests/KernelReleaseGate.cs" Link="KernelReleaseGate.cs" />
+    <Compile Include="../Nbpf.Core.Tests/KernelLogTestNames.cs" Link="KernelLogTestNames.cs" />
     <Compile Include="../Nbpf.Core.Tests/UsdtTarget.cs" Link="UsdtTarget.cs" />
     <Compile Include="../Nbpf.Core.Tests/ProbeThread.cs" Link="ProbeThread.cs" />
     <Compile Include="../Nbpf.Core.Tests/DetachSettle.cs" Link="DetachSettle.cs" />

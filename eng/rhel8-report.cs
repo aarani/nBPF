@@ -4,9 +4,11 @@
 //   dotnet run eng/rhel8-report.cs -- artifacts/rhel8/results
 //
 // The directory holds, for each run in the guest (loader, compiler, probes), its TRX file, console log and kernel
-// log, and the helper probe file under helper-probes/. The summary goes to standard output and, on GitHub, to the
-// step summary. It exits 1 only if the measurement did not happen: something is missing, or a suite did not run to
-// its end. Failed tests are the result, not an error.
+// log, and the helper probe file under helper-probes/; and, for each test the workflow runs alone because it panics
+// the kernel (panic-<test>), the console log, and the others only where the guest got to the end. The summary goes
+// to standard output and, on GitHub, to the step summary. It exits 1 only if the measurement did not happen:
+// something is missing, or a suite did not run to its end. Failed tests, and a test that panics the kernel where one
+// was expected to, are the result, not an error.
 #:property PublishAot=false
 #:property TreatWarningsAsErrors=false
 #:property NuGetAudit=false
@@ -46,7 +48,8 @@ foreach (var (run, suite) in new[] { ("loader", "Loader"), ("compiler", "Compile
     var file = Path.Combine(results, run + ".trx");
     if (!File.Exists(file))
     {
-        missing.Add($"{run}: the test results (the suite did not end)");
+        var panicked = Panic(run);
+        missing.Add($"{run}: the test results (the suite did not end)" + (panicked is null ? "" : $": {panicked}"));
         summary.AppendLine($"| {suite} | did not run to its end | | |");
         continue;
     }
@@ -80,9 +83,28 @@ foreach (var (run, suite) in new[] { ("loader", "Loader"), ("compiler", "Compile
 
 summary.Append(failures);
 
+// The tests left out of the loader suite because they panic the kernel, each run alone.
+var alone = Directory.GetFiles(results, "panic-*.console.log").Order(StringComparer.Ordinal).ToList();
+if (alone.Count > 0)
+{
+    summary.AppendLine().AppendLine("### Tests run alone, since they panic the kernel").AppendLine();
+    foreach (var file in alone)
+    {
+        var run = Path.GetFileName(file)[..^".console.log".Length];
+        var results_ = Path.Combine(results, run + ".trx");
+        var outcome = Panic(run) is { } panic ? $"panicked: {panic}"
+            : File.Exists(results_)
+                ? "did not panic: " + string.Join(", ", XDocument.Load(results_).Descendants(trx + "UnitTestResult").Select(r => (string)r.Attribute("outcome")!))
+                : null;
+        if (outcome is null)
+            missing.Add($"{run}: neither a result nor a panic");
+        summary.AppendLine($"- `{run["panic-".Length..]}` {outcome ?? "did not run"}");
+    }
+}
+
 var warnings = Directory.GetFiles(results, "*.dmesg.log")
     .SelectMany(file => File.ReadLines(file).Select(line => (Run: Path.GetFileName(file).Split('.')[0], Line: line)))
-    .Where(l => Regex.IsMatch(l.Line, @"WARNING: |BUG: |Oops|general protection fault|Kernel panic"))
+    .Where(l => Regex.IsMatch(l.Line, @"WARNING: CPU:|BUG: |Oops|general protection fault"))
     .ToList();
 if (warnings.Count > 0)
 {
@@ -103,3 +125,31 @@ Console.Write(summary);
 if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } step)
     File.AppendAllText(step, summary.ToString());
 return missing.Count == 0 ? 0 : 1;
+
+// What the console says of a run's panic, if it had one: what the kernel tripped on, where, and the tests that had
+// started and not ended (tests/Nbpf.Core.Tests/KernelLogTestNames.cs).
+string? Panic(string run)
+{
+    var console = Path.Combine(results, run + ".console.log");
+    if (!File.Exists(console))
+        return null;
+    var lines = File.ReadAllLines(console);
+    if (!lines.Any(line => line.Contains("Kernel panic")))
+        return null;
+
+    string? Find(string pattern) => lines.Select(line => Regex.Match(line, pattern)).FirstOrDefault(m => m.Success)?.Groups[1].Value.Trim();
+    var running = new List<string>();
+    foreach (var line in lines)
+    {
+        var match = Regex.Match(line, @"nbpf test (start|end): (\S+)");
+        if (!match.Success)
+            continue;
+        if (match.Groups[1].Value == "start")
+            running.Add(match.Groups[2].Value);
+        else
+            running.Remove(match.Groups[2].Value);
+    }
+
+    return $"{Find(@"(BUG: .*|general protection fault.*)") ?? "Kernel panic"}, RIP {Find(@"RIP: 0010:(\S+)") ?? "unknown"}" +
+           $"; running then: {(running.Count == 0 ? "no test" : string.Join(", ", running))}";
+}

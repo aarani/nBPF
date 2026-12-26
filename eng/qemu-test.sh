@@ -42,7 +42,9 @@ rm -f "$state/exit" "$state/output.log" "$state/console.log" "$state/dmesg.log"
     printf 'export DOTNET_ROOT=%q\n' "${DOTNET_ROOT:-$(dirname "$(readlink -f "$(command -v dotnet)")")}"
     # Where eng/gen-helper-probes.sh asks the guest to write the helper probe file.
     if [ -n "${NBPF_DUMP_HELPER_PROBES:-}" ]; then printf 'export NBPF_DUMP_HELPER_PROBES=%q\n' "$NBPF_DUMP_HELPER_PROBES"; fi
-    if [ -n "${NBPF_IGNORE_KERNEL_RELEASE:-}" ]; then printf 'export NBPF_IGNORE_KERNEL_RELEASE=%q\n' "$NBPF_IGNORE_KERNEL_RELEASE"; fi
+    for name in NBPF_IGNORE_KERNEL_RELEASE NBPF_LOG_TESTS_TO_KMSG; do
+        if [ -n "${!name:-}" ]; then printf 'export %s=%q\n' "$name" "${!name}"; fi
+    done
 } > "$state/env"
 {
     printf 'cd %q\n' "$root"
@@ -82,8 +84,8 @@ if [ -z "${QEMU_INITRD:-}" ]; then
     console=(cat)
 else
     # NBPF_SHARE tells eng/qemu-init.sh how to mount the checkout, and NBPF_DMESG to save the kernel log, which
-    # the larger buffer keeps all of.
-    append+=" NBPF_SHARE=virtiofs NBPF_DMESG=1 log_buf_len=16M"
+    # the larger buffer keeps all of, with nothing dropped of what a process writes to it (the names of the tests).
+    append+=" NBPF_SHARE=virtiofs NBPF_DMESG=1 log_buf_len=16M printk.devkmsg=on"
     if [ -n "${QEMU_MODULES:-}" ]; then append+=" NBPF_MODULES=$(cd "$QEMU_MODULES" && pwd)"; fi
     boot=(-initrd "$QEMU_INITRD")
 

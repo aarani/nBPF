@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # One run of a test project on the stock RHEL 8 kernel eng/rhel8-kernel.sh fetched, with the tests' release-number
 # gates off (the kernel says 4.18 and has much of a newer BPF subsystem; the gates that probe the kernel stay). Its
-# TRX file, test output, console log and kernel log are kept as artifacts/rhel8/results/<name>.*.
+# TRX file, test output, console log and kernel log are kept as artifacts/rhel8/results/<name>.*. Each test's start
+# and end are written to the kernel log, which says what was running when the kernel said something.
 #
 #   eng/rhel8-test.sh <name> <test project, built with -c Release> [extra dotnet test args...]
 #
@@ -20,7 +21,7 @@ mkdir -p "$results"
 # A test that hangs would take the whole run with it: after 10 minutes without a test ending, the run is aborted and
 # the log says which one it was.
 status=0
-NBPF_IGNORE_KERNEL_RELEASE=1 TEST_PROJECT="$project" QEMU_TIMEOUT="${QEMU_TIMEOUT:-2700}" \
+NBPF_IGNORE_KERNEL_RELEASE=1 NBPF_LOG_TESTS_TO_KMSG=1 TEST_PROJECT="$project" QEMU_TIMEOUT="${QEMU_TIMEOUT:-2700}" \
     QEMU_INITRD=artifacts/rhel8/initramfs.cpio.gz QEMU_MODULES=artifacts/rhel8/modules/lib/modules \
     ./eng/qemu-test.sh artifacts/rhel8/vmlinuz \
     -l "trx;LogFileName=$name.trx" --results-directory "$PWD/$results" \
