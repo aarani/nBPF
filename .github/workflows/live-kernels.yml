@@ -60,6 +60,16 @@ jobs:
           retention-days: 7
           overwrite: true
 
+  # The stock RHEL 8 kernel, measured with the same built tests and not part of the matrix: it is not a supported kernel
+  # (KERNELS.md). Not for a release tag, which publishing waits on.
+  rhel8:
+    name: RHEL 8
+    needs: build
+    if: ${{ !cancelled() && !startsWith(github.ref, 'refs/tags/') }}
+    uses: ./.github/workflows/rhel8-kernel.yml
+    with:
+      workspace: ${{ needs.build.outputs.workspace }}
+
   test:
     name: test (${{ matrix.kernel }})
     needs: build

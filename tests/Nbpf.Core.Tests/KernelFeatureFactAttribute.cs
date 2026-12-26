@@ -30,7 +30,7 @@ public sealed class KernelFeatureFactAttribute : FactAttribute
     public override string? Skip
     {
         get => base.Skip
-            ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
+            ?? (MinKernel is { } oldest && KernelReleaseGate.IsOlderThan(oldest) ? $"needs Linux {oldest}" : null)
             ?? KernelFeatureRequirement.SkipReason(MapType, ProgType, Tracefs, Cgroup2, Ipv6Loopback, Pinning);
         set => base.Skip = value;
     }

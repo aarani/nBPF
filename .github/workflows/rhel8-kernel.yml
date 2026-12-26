@@ -1,0 +1,125 @@
+name: RHEL 8 kernel
+
+# Boots the stock RHEL 8.10 kernel, as Rocky Linux rebuilds it, unmodified in QEMU/KVM, and measures what nBPF does on
+# it: which helpers each program type may call, and what the loader and compiled-program tests do. It is a
+# measurement, not a support claim (KERNELS.md): the job fails only if the measurement did not happen (the kernel did
+# not boot, a suite did not run to its end, a result is missing), and failed tests are its report. The kernel reports
+# 4.18 but has much of a newer BPF subsystem backported, so the tests' release-number gates are off
+# (NBPF_IGNORE_KERNEL_RELEASE); the gates that probe the kernel stay.
+#
+# live-kernels.yml calls it, as a job of its own run, to use the tests that run built once. So it has no triggers of its
+# own, and no concurrency group: the caller's covers it, and the same group here would deadlock the two.
+
+on:
+  workflow_call:
+    inputs:
+      workspace:
+        description: Where the kernel-tests artifact of this run was built
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  RESULTS: artifacts/rhel8/results
+  LOADER_TESTS: tests/Nbpf.Core.Tests/bin/Release/net10.0/Nbpf.Core.Tests.dll
+  COMPILER_TESTS: tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
+  # Tests of the loader suite that panic this kernel, which would end the run and everything after them: left out of
+  # it, and each run alone in a boot of its own, so that the report says whether it still does. Separated by spaces.
+  LOADER_PANICS: >-
+    Nbpf.Core.Tests.ProgramOnProgramTests.Fentry_and_fexit_programs_count_the_runs_of_a_programs_function_until_detached
+
+jobs:
+  measure:
+    name: measure (stock kernel)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install QEMU and enable KVM
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            qemu-system-x86 virtiofsd busybox-static libarchive-tools cpio xz-utils kmod >/dev/null
+          # Hosted runners have KVM, but /dev/kvm isn't open to the runner user.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Fetch the stock kernel
+        run: ./eng/rhel8-kernel.sh
+
+      - name: Download tests
+        uses: actions/download-artifact@v4
+        with:
+          name: kernel-tests
+          path: ${{ runner.temp }}
+
+      # Built output runs only at the path it was built in: the PDBs name the sources by it, and tests open them.
+      - name: Unpack tests
+        env:
+          BUILT_IN: ${{ inputs.workspace }}
+        run: |
+          if [ "$BUILT_IN" != "$PWD" ]; then
+            echo "::error::The tests were built in $BUILT_IN and this checkout is in $PWD: built output runs only at the path it was built in."
+            exit 1
+          fi
+          tar -xzf "$RUNNER_TEMP/kernel-tests.tar.gz"
+          mkdir -p "$RESULTS/helper-probes"
+
+      # Each of the runs below boots the kernel afresh. A failed test is a result, so none of these steps fails:
+      # the report at the end says whether each run got to its end.
+      - name: Run the loader suite
+        run: |
+          filter=""
+          for test in $LOADER_PANICS; do filter+="${filter:+&}FullyQualifiedName!=$test"; done
+          ./eng/rhel8-test.sh loader "$LOADER_TESTS" ${filter:+--filter "$filter"}
+
+      - name: Run the tests that panic the kernel, each alone
+        if: '!cancelled()'
+        run: |
+          for test in $LOADER_PANICS; do
+            ./eng/rhel8-test.sh "panic-${test##*.}" "$LOADER_TESTS" --filter "FullyQualifiedName=$test"
+          done
+
+      # The same selection as the Live kernels workflow runs on 5.15 and later.
+      - name: Run the compiled-program tests
+        if: '!cancelled()'
+        run: >-
+          ./eng/rhel8-test.sh compiler "$COMPILER_TESTS"
+          --filter "(Category=Kernel&FullyQualifiedName!~BuildIntegrationTests)|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests"
+
+      # The file eng/gen-helper-probes.sh would write. Not checked in and not fed to the compiler's helper table.
+      - name: Record helper probes
+        if: '!cancelled()'
+        run: >-
+          NBPF_DUMP_HELPER_PROBES=$PWD/$RESULTS/helper-probes
+          ./eng/rhel8-test.sh probes "$COMPILER_TESTS"
+          --filter "FullyQualifiedName~HelperProbeTests.Dump"
+
+      - name: Show helper probes
+        if: '!cancelled()'
+        run: |
+          for file in "$RESULTS"/helper-probes/*.txt; do echo "=== $file"; cat "$file"; done
+
+      - name: Report
+        if: '!cancelled()'
+        run: dotnet run eng/rhel8-report.cs -- "$RESULTS"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rhel8-results
+          overwrite: true
+          path: |
+            artifacts/rhel8/results/
+            artifacts/rhel8/config
+          retention-days: 90
