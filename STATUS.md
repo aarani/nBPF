@@ -106,7 +106,7 @@ eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
 eng/fetch-uapi.sh      Downloads the kernel's UAPI headers at every release (bpf.h for the helper table, others for constants), and the networking ones of the
                        newest release (--newest: only those of the newest)
-eng/gen-net-constants.cs  Generates the loader's networking constants and the netfilter enums from those headers, and CgroupIteratorOrder from the pinned
+eng/gen-net-constants.cs  Generates the loader's networking constants and the netfilter enums from those headers, and CgroupIteratorOrder and a map flag from the pinned
                        kernel BTF (dotnet run; CI runs it with --check)
 eng/gen-helpers.cs     Generates the compiler's helper table and the Bpf.* stubs (dotnet run)
 eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool, from the pinned release's kernel/bpf/bpf_lsm.c, which it downloads
@@ -179,8 +179,9 @@ Phase 1 is complete:
   `.rodata`, `.data`, `.bss` and every `.rodata.*`, `.data.*` and `.bss.*` section
   (string literals, `SEC(".data.foo")`) as single-entry array maps named after their
   section, sized from the ELF (freezing the read-only ones, `.data.rel.ro` among
-  them, so the verifier treats them as constant), applies map,
-  global-data, and subprogram-call relocations, and loads every program. The
+  them, so the verifier treats them as constant), a per-CPU array for each `.percpu` section (7.3), applies map,
+  global-data, and subprogram-call relocations, gives a program that uses `callx` (7.4) its own copy of read-only data with pointers to
+  functions in it, and loads every program. The
   relocation engine itself is pure and tested instruction-by-instruction on any
   host; the end-to-end load — real clang output accepted by the verifier, the
   phase 1 exit criterion — runs in the container tests. As libbpf, it refuses, before anything is made in the kernel, a big-endian object
