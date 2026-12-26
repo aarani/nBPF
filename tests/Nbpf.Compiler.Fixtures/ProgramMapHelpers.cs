@@ -103,7 +103,7 @@ public static partial class CgroupStorageCounts
     }
 }
 
-/// <summary>Inode storage from an LSM program: the checks of what the test's named thread reads, counted in each file's inode storage.</summary>
+/// <summary>Inode storage from an LSM program: the opens by the test's named thread, counted in each file's inode storage.</summary>
 [BpfObject(License = "GPL")]
 public static partial class InodeChecks
 {
@@ -113,21 +113,21 @@ public static partial class InodeChecks
     static InodeStorage<ulong> perInode;
     [MaxEntries(1)] static ArrayMap<uint, ulong> seen;
 
-    [Lsm("inode_permission")]
-    public static int OnPermission(KPtr<Vmlinux.Inode> inode, int mask)
+    // Not inode_permission, whose arguments are others from Linux 7.4 than the ones the compiler knows.
+    [Lsm("file_open")]
+    public static int OnOpen(KPtr<Vmlinux.File> file)
     {
         CommBytes comm = default;
         Bpf.GetCurrentComm(ref comm);
-        // MAY_READ: the directories on the way to the file are checked for search only.
-        if (comm.Low != ExpectedLow || comm.High != ExpectedHigh || (mask & 4) == 0)
+        if (comm.Low != ExpectedLow || comm.High != ExpectedHigh)
             return 0;
-        var checks = perInode.GetOrCreate(inode);
-        if (checks.IsNull)
+        var opens = perInode.GetOrCreate(file.FInode);
+        if (opens.IsNull)
             return 0;
-        checks.Value += 1;
+        opens.Value += 1;
         var copy = seen.Lookup(0);
         if (!copy.IsNull)
-            copy.Value = checks.Value;
+            copy.Value = opens.Value;
         return 0;
     }
 }
