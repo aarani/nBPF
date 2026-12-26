@@ -12,20 +12,32 @@ namespace Nbpf.Compiler.Analysis;
 /// at the C# line of the call. A helper called from a function that several programs share is checked for
 /// each program, so a helper one program may call and another may not is reported once, for the other.
 /// A call the target allows that passes a constant size larger than the structure had on that kernel is
-/// warned about (NBPF5004). A delete from a socket map, which newer kernels take from some program types,
-/// is NBPF5002 where the target is that new.
+/// warned about (NBPF5004).
+/// What the verifier of a newer release refuses, and an older one took (<see cref="Removals"/>), is checked too: it is an error where the target is that
+/// new, and a warning (NBPF5005) where it is older, since the program then loads on its target and not on the newer kernels.
 /// </summary>
 internal static class HelperChecker
 {
     private static readonly KernelVersion XdpFragsSince = new(5, 18);
 
-    /// <summary>
-    /// From this release the verifier lets these kinds of program delete nothing from a socket map (its <c>may_update_sockmap</c>); before it they may. The
-    /// other kinds of program that may, still may, and the rest never could.
-    /// </summary>
-    private static readonly KernelVersion SockMapDeleteEnds = new(7, 3);
+    /// <summary>Something the verifier accepted and from a release on refuses.</summary>
+    /// <param name="Since">The first release that refuses it.</param>
+    /// <param name="Kinds">The kinds of program that lose it there. Others that could, still can, and the rest never could.</param>
+    /// <param name="Code">The error where the target is <paramref name="Since"/> or newer.</param>
+    /// <param name="Subject">
+    /// What an instruction does it to, as a message begins (<c>'socks' is a socket map</c>), or null for an instruction that does not do it.
+    /// </param>
+    /// <param name="Action">What such a program did, completing "which Tc programs cannot ...".</param>
+    /// <param name="Instead">What to do, a sentence of its own.</param>
+    private sealed record Removal(KernelVersion Since, ProgramKind[] Kinds, string Code, Func<IrInst, string?> Subject, string Action, string Instead);
 
-    private static readonly ProgramKind[] SockMapDeleteEnded = [ProgramKind.Xdp, ProgramKind.Tc, ProgramKind.SocketFilter, ProgramKind.FlowDissector];
+    private static readonly Removal[] Removals =
+    [
+        // A delete from a sockmap or sockhash (the verifier's may_update_sockmap).
+        new(new(7, 3), [ProgramKind.Xdp, ProgramKind.Tc, ProgramKind.SocketFilter, ProgramKind.FlowDissector], DiagnosticCodes.HelperWrongProgramType,
+            inst => inst is { Op: Op.MapDelete, Aux: MapInfo { Kind: MapKind.SockMap or MapKind.SockHash } map } ? $"'{map.Name}' is a socket map" : null,
+            "delete from", "Delete from a sockops, sk_lookup or sk_reuseport program, or from the host."),
+    ];
 
     internal static void Run(IrModule module, KernelVersion target, DiagnosticBag diagnostics, IReadOnlyList<ProbedKernel>? probed = null)
     {
@@ -41,8 +53,7 @@ internal static class HelperChecker
             var floor = program.Program.Section == "xdp.frags" && target < XdpFragsSince ? XdpFragsSince : target;
             if (TracingProgramTypes.Since(program.Program) is { } since && since > floor)
                 floor = since;
-            if (floor >= SockMapDeleteEnds && SockMapDeleteEnded.Contains(kind))
-                CheckSocketMapDeletes(program, kind, floor, reported, diagnostics);
+            CheckRemovals(program, kind, floor, reported, diagnostics);
             foreach (var call in ReachableFrom(program).Where(i => i.Op is Op.CallHelper or Op.RingbufReserve))
             {
                 var info = HelperTable.FindByKernelName(call.Op == Op.RingbufReserve ? "bpf_ringbuf_reserve" : (string)call.Aux!);
@@ -101,16 +112,33 @@ internal static class HelperChecker
         }
     }
 
-    private static void CheckSocketMapDeletes(IrFunction program, ProgramKind kind, KernelVersion target, HashSet<(string Code, SourceLocation? Where, string Helper)> reported, DiagnosticBag diagnostics)
+    /// <summary>
+    /// What the program does that a release from the target on, or before it, refuses (<see cref="Removals"/>). A target kernel is a floor, so a program whose
+    /// target is older than the release is told too: it compiles, and loads on its target and not on the newer kernels.
+    /// </summary>
+    private static void CheckRemovals(IrFunction program, ProgramKind kind, KernelVersion target, HashSet<(string Code, SourceLocation? Where, string Helper)> reported, DiagnosticBag diagnostics)
     {
-        foreach (var delete in ReachableFrom(program).Where(i => i.Op == Op.MapDelete))
+        foreach (var removal in Removals.Where(r => r.Kinds.Contains(kind)))
         {
-            if (delete.Aux is not MapInfo { Kind: MapKind.SockMap or MapKind.SockHash } map)
-                continue;
-            if (reported.Add((DiagnosticCodes.HelperWrongProgramType, delete.Loc, map.Name)))
-                diagnostics.Error(DiagnosticCodes.HelperWrongProgramType,
-                    $"'{map.Name}' is a socket map, which {kind} programs cannot delete from on the target kernel {target}: from Linux {SockMapDeleteEnds} " +
-                    "the kernel's verifier refuses the program. Delete from a sockops, sk_lookup or sk_reuseport program, or from the host.", delete.Loc);
+            foreach (var inst in ReachableFrom(program))
+            {
+                if (removal.Subject(inst) is not { } subject)
+                    continue;
+
+                if (target >= removal.Since)
+                {
+                    if (reported.Add((removal.Code, inst.Loc, subject)))
+                        diagnostics.Error(removal.Code,
+                            $"{subject}, which {kind} programs cannot {removal.Action} on the target kernel {target}: from Linux {removal.Since} " +
+                            $"the kernel's verifier refuses the program. {removal.Instead}", inst.Loc);
+                }
+                else if (reported.Add((DiagnosticCodes.RefusedByNewerKernels, inst.Loc, subject)))
+                {
+                    diagnostics.Warning(DiagnosticCodes.RefusedByNewerKernels,
+                        $"{subject}, which {kind} programs can {removal.Action} only before Linux {removal.Since}: the program loads on the target kernel {target}, " +
+                        $"and from Linux {removal.Since} the kernel's verifier refuses it. {removal.Instead}", inst.Loc);
+                }
+            }
         }
     }
 

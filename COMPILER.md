@@ -726,8 +726,8 @@ the real shape of the verifier problems is known.
   `asm` and `obj`, default **5.15**. `HelperChecker` runs after the IR is built, for every program and
   everything it calls, at the C# line of the call:
   - **NBPF5001**: the helper was added after the target. The message names the release.
-  - **NBPF5002**: every measured kernel at or below the target refuses this program type the helper. Also a `Delete` from a `SockMap` or `SockHash` in an
-    XDP, tc, socket filter or flow dissector program where the target is 7.3 or newer, whose verifier refuses the program.
+  - **NBPF5002**: every measured kernel at or below the target refuses this program type the helper. Also what the verifier of the target refuses and an
+    older one took (below).
   - **NBPF5003**: refused on the measured kernel at or below the target and allowed on a newer one: it names that
     release.
   - **NBPF5004** (a warning): the helper is given a structure's size, as a constant, that is larger than the structure was on the
@@ -737,12 +737,25 @@ the real shape of the verifier problems is known.
     older one; a size the compiler does not see is left alone. The sizes are generated (`HelperStructureSizes.g.cs`),
     so a structure that grows in a later header is warned about after the generator has run. MSBuild treats it as it does any
     warning: `NoWarn` silences it, `MSBuildTreatWarningsAsErrors` makes it an error.
+  - **NBPF5005** (a warning): the program does what the verifier of a release newer than the target refuses, so it loads on the target and not there.
+
   Where no measured kernel is at or below the target, **the compiler makes no claim about program types** and
   allows the call: a wrong error blocks a valid program, while the verifier is the last line of defense for a
   missed one. 5.15 is measured now, so that is only a target below 5.15. A measured kernel speaks only for a helper it already had:
   one older than the helper says nothing about which program types may call it, and the rule looks for the first kernel above the
   target that allows the helper, not just the next one up (both faults were found when the 5.15 data arrived).
   `--no-helper-check` (`NbpfCheckHelpers` in MSBuild) hands the decision to the verifier.
+
+  **A target kernel is a floor**: the object is to load on that release and on every one after it. The rules above say what a release does not have yet; a
+  verifier also stops taking things. Each of those is a line of a table in `HelperChecker` (`Removals`): the release, the kinds of program that lose it, the
+  instructions that do it and what to do instead. For a target of that release or newer it is an error; for an older one it is the warning NBPF5005, at the
+  same C# line. The table has one line:
+  - From Linux 7.3, XDP, tc, socket filter and flow dissector programs cannot `Delete` from a `SockMap` or `SockHash` (the verifier's `may_update_sockmap`).
+    `sockops`, `sk_lookup`, `sk_reuseport` and iterator programs still can, as can the host. An error (NBPF5002) from a target of 7.3.
+
+  `--no-helper-check` turns these off too. The compiler cannot see that a delete is never reached: one behind a constant the host sets only for
+  older kernels is warned about too.
+
 - **`Bpf.*` stubs** are generated too (`src/Nbpf.Kernel/Bpf.g.cs`) for the helpers whose arguments and result
   are integers: 20 of 211, among them `KtimeGetNs`, `GetPrandomU32`, `GetSmpProcessorId`, `GetCurrentPidTgid`,
   `Redirect`, `Jiffies64`, `GetCurrentAncestorCgroupId`, `KtimeGetBootNs` and `KtimeGetCoarseNs`. A call lowers
@@ -831,7 +844,8 @@ gives each type its kernel number and its BTF definition, and the object model, 
   other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
 - **Socket maps.** The helpers that redirect to their sockets, fill them and pick from them are members: `SockMap.Redirect` and `SockHash.Redirect` (for `sk_skb`
   and `sk_msg` programs), their `Update` (`sockops`) and `ReusePortSockArray.Select` (`sk_reuseport`). From Linux 7.3 the verifier refuses a `Delete` in XDP,
-  tc, socket filter and flow dissector programs; `sockops`, `sk_lookup`, `sk_reuseport` and iterator programs may, and the host's `Remove` as before.
+  tc, socket filter and flow dissector programs; `sockops`, `sk_lookup`, `sk_reuseport` and iterator programs may, and the host's `Remove` as before. The
+  compiler warns of such a delete (NBPF5005), and refuses it for a target of 7.3 or newer.
 - **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
   are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)

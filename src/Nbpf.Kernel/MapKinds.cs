@@ -172,7 +172,8 @@ public sealed class SockMap
 
     /// <summary>
     /// Takes the socket at <paramref name="key"/> out of the map. True when there was one. From Linux 7.3 the verifier accepts this only in <c>sockops</c>,
-    /// <c>sk_lookup</c>, <c>sk_reuseport</c> and iterator programs.
+    /// <c>sk_lookup</c>, <c>sk_reuseport</c> and iterator programs: in an XDP, tc, socket filter or flow dissector program the compiler warns (NBPF5005),
+    /// and for a target of 7.3 or newer refuses it.
     /// </summary>
     public bool Delete(uint key) => throw KernelOnly.Exception();
 
