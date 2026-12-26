@@ -142,6 +142,7 @@ public class ProgLoadRetryTests
             () => kernel.HasAttachTarget(BpfProgType.Tracing, BpfAttachType.TraceFexit),
             () => kernel.HasAttachFeature(BpfAttachFeature.KprobeMulti),
             () => kernel.HasAttachFeature(BpfAttachFeature.XdpFrags),
+            () => kernel.HasAttachFeature(BpfAttachFeature.Tcx),
         ];
 
         foreach (var probe in probes)

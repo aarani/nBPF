@@ -83,7 +83,8 @@ public sealed class KernelFeatures : IKernelFeatures
         {
             // No program is at descriptor -1: a kernel with the command says so, one without it that it knows no such command.
             int answer = BpfSyscall.TryCreateLinkOfFd(-1);
-            return answer == -EPERM ? throw new BpfPermissionException($"probing {feature}", EPERM) : answer == -EBADF;
+            RequireAnswer(answer, $"probing {feature}");
+            return answer == -EBADF;
         }
         ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
         if (feature == BpfAttachFeature.XdpFrags)
@@ -138,8 +139,7 @@ public sealed class KernelFeatures : IKernelFeatures
     private static bool ProbeTcx(ReadOnlySpan<BpfInsn> insns, int noSuchDevice)
     {
         int loaded = BpfSyscall.TryLoadProgram(BpfProgType.SchedCls, insns, "GPL", name: null, out _, withLog: false);
-        if (loaded == -EPERM)
-            throw new BpfPermissionException($"probing {BpfAttachFeature.Tcx}", EPERM);
+        RequireAnswer(loaded, $"probing {BpfAttachFeature.Tcx}");
         if (loaded < 0)
             return false;
         using var program = new BpfProgHandle();
@@ -147,6 +147,7 @@ public sealed class KernelFeatures : IKernelFeatures
         int result = BpfSyscall.TryCreateLink(program, int.MaxValue, BpfAttachType.TcxIngress, flags: 0);
         if (result >= 0)
             BpfFdHandle.CloseFd(result);
+        RequireAnswer(result, $"probing {BpfAttachFeature.Tcx}");
         return result == -noSuchDevice;
     }
 
