@@ -45,12 +45,12 @@ jobs:
         # are shared; a manual run can name just the ones it needs.
         kernel: ${{ fromJSON(inputs.kernels || '["6.18.64", "6.8.12"]') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build kernel
         run: ./eng/build-kernel.sh
         env:
           KERNEL_VERSION: ${{ matrix.kernel }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: container-kernel-${{ matrix.kernel }}
           path: artifacts/kernel/

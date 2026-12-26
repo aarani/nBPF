@@ -27,10 +27,10 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       open: ${{ steps.version.outputs.changed == 'true' && steps.proposed.outputs.found != 'true' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - name: Look for a newer release
@@ -62,7 +62,7 @@ jobs:
           curl -sf -o /dev/null http://localhost:3000/ || { cat server.log; exit 1; }
           dotnet run eng/playground-browser-test.cs -- 'http://localhost:3000/?sample={0}' artifacts/playground/screenshots
       # What the page looked like, for a release that fails the test: without it the build would have to be made again to see.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: playground-screenshots
@@ -78,7 +78,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           token: ${{ secrets.VSCODE_BUMP_TOKEN || github.token }}
       - name: Open the pull request, or move the open one
