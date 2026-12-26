@@ -695,6 +695,6 @@ internal sealed partial class FunctionBuilder
     {
         var type = method.GenericArguments[argument];
         return TypeLayouts.Of(type, out var why)?.Size
-            ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{type}' cannot be read from a packet: {why}.");
+            ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{method.Name}' needs the size of '{type}', which cannot be told: {why}.");
     }
 }

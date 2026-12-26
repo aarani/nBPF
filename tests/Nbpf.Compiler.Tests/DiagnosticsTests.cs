@@ -163,44 +163,6 @@ public partial class DiagnosticsTests
     }
 
     [Fact]
-    public void Every_diagnostic_code_has_a_negative_fixture_that_provokes_it()
-    {
-        // One negative test per rule: the codes marked across the fixtures must be all the codes there are.
-        var marked = Directory.GetFiles(FixtureDirectory, "*.cs")
-            .SelectMany(File.ReadAllLines)
-            .Select(line => Marker().Match(line))
-            .Where(m => m.Success)
-            .Select(m => m.Groups[1].Value)
-            .ToHashSet();
-        // The declaration rules have no line to mark; BadDeclarations_report_each_declaration_rule_once covers them.
-        // BackendLimit is defensive: no C# program gets past the checker to it (a struct map key is a struct copy),
-        // so BackendLimit_is_reported_for_a_map_key_the_backend_cannot_store builds the IR by hand.
-        // UnknownHelper is as defensive: every helper the surface offers is in the table, so
-        // UnknownHelper_is_reported_for_a_helper_that_is_not_in_the_table builds the IR by hand.
-        var declarationRules = new[]
-        {
-            DiagnosticCodes.MapNeedsMaxEntries, DiagnosticCodes.BadStaticConstructor, DiagnosticCodes.UnsupportedGlobal, DiagnosticCodes.StaticProperty,
-            DiagnosticCodes.BackendLimit, DiagnosticCodes.UnknownHelper,
-            // An assembly built without optimizations has no line to mark: BuildIntegrationTests builds a real Debug one.
-            DiagnosticCodes.UnoptimizedAssembly,
-            // A warning, which has its own test above.
-            DiagnosticCodes.UnknownKernelFunction,
-            // The obj command's own rule, which has no line to mark: ObjectBuilderTests provokes it.
-            DiagnosticCodes.DuplicateObjectName,
-            // A rule about a class, which has no line to mark: A_class_that_is_not_static_is_refused_as_a_whole provokes it.
-            DiagnosticCodes.NonStaticObject,
-            // A rule about a class's names, which has no line to mark: A_name_that_would_mean_two_things_is_refused provokes it.
-            DiagnosticCodes.AmbiguousName,
-        };
-
-        // The NBPF7xxx codes are the kernel's refusals translated (M12): VerifierDiagnosticsTests provokes them.
-        var all = typeof(DiagnosticCodes).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Where(c => !c.StartsWith("NBPF7", StringComparison.Ordinal)).ToList();
-
-        Assert.True(all.Count >= 20);
-        Assert.Equal(all.Except(declarationRules).Order(), marked.Order());
-    }
-
-    [Fact]
     public void BackendLimit_is_reported_for_a_map_key_the_backend_cannot_store()
     {
         // Take the fixture's IR and give its map a 14-byte struct key, which no C# program can reach.

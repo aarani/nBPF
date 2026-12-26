@@ -51,7 +51,7 @@ container has. Past phase 3, the first slice of the skeleton generator of
 [§10](#10-package-layout) are published as previews; the rest of phases 4 to 8 is still design. A compiler from a
 restricted subset of C# straight to BPF is a parallel track
 ([§11.1](#111-parallel-track-compiling-c-to-bpf), detail in
-[COMPILER.md](COMPILER.md)); its milestones M0 to M6 are done, with M7 mostly done, M8, M9, M11 and M12 done on 5.15, 6.8 and 6.18, M10 done, and M13 done (M14, hardening, is under way): the `Nbpf.Kernel`
+[COMPILER.md](COMPILER.md)); its milestones M0 to M6 are done, with M7 mostly done, M8, M9, M11 and M12 done on 5.15, 6.8 and 6.18, M10 done, and M13 done (M14, hardening, done): the `Nbpf.Kernel`
 authoring surface, the first fixture with its clang oracle, `Nbpf.Compiler`'s IL
 reader with a `dump` command, its SSA front end with pointer-kind analysis and the
 null-check diagnostic, the restriction checker with stack accounting, the backend that
