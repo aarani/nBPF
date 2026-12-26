@@ -98,6 +98,16 @@ internal static unsafe partial class Libc
     [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial byte* realpath(string path, byte* resolved);
 
+    /// <summary>access(2) modes, and faccessat's directory and flag for "the current one" and "as the effective user"; the same on every architecture.</summary>
+    internal const int R_OK = 4, X_OK = 1;
+    private const int AT_FDCWD = -100, AT_EACCESS = 0x200;
+
+    [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int faccessat(int dirfd, string path, int mode, int flags);
+
+    /// <summary>Whether the path is there and the process, as its effective user, may access it in <paramref name="mode"/>.</summary>
+    internal static bool CanAccess(string path, int mode) => faccessat(AT_FDCWD, path, mode, AT_EACCESS) == 0;
+
     /// <summary>The path with every symbolic link in it followed, as /proc/&lt;pid&gt;/maps names files.</summary>
     internal static string RealPath(string path)
     {

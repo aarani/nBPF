@@ -450,6 +450,9 @@ Tracepoint attach details, as built:
   from `.symtab`, else `.dynsym`), as libbpf computes it. Nbpf.Elf stays a BPF-object
   reader. An optional process id limits the probe to one process (perf's pid, with
   cpu -1).
+- **Which file.** For uprobes and USDT probes alike, from a section or from a call, a binary named without a slash is
+  searched for as libbpf searches (`LD_LIBRARY_PATH` and the library directories for `*.so` and `*.so.*`, else `PATH`,
+  `/usr/bin` and `/usr/sbin`), not looked up in the current directory.
 - **Testing in containers.** Tests can't filter on the caller's thread id:
   `bpf_get_current_pid_tgid()` reports root-namespace ids, the test sees its
   container's, and the namespace-aware helper is 5.7+. They filter on a syscall
