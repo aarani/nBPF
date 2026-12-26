@@ -128,7 +128,8 @@ public class KernelHelperTests
             Assert.Equal($"fentry.s/__{(fixture == "SleepableArm64" ? "arm64" : "x64")}_sys_getpgid", program.SectionName);
             using var link = program.AttachTracing();
 
-            Assert.True(GetProcessGroup(0) > 0);
+            // The group is 0 where it is that of the guest's init, as in CI's QEMU guests: the call only has to answer.
+            Assert.NotEqual(-1, GetProcessGroup(0));
 
             Assert.Equal(0x0123456789ABCDEFul, obj.Maps["seen"].AsTyped<uint, ulong>()[0u]);
         }
