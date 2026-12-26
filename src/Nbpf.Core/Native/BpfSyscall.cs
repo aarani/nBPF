@@ -288,11 +288,12 @@ internal static unsafe partial class BpfSyscall
             if (result < 0 && result != -EAGAIN && log.Length > 0)
             {
                 // A helper this kernel lacks (or doesn't offer this program type) is a
-                // feature gap, not a program bug: say which, and since when.
+                // feature gap, not a program bug: say which, and since when. One the kernel
+                // has no trace of needs no probe, which tracing programs could not have.
                 if (KernelFeatureCatalog.RejectedHelper(log) is { } helper &&
                     helper != CoreRelocator.PoisonCallImm &&
-                    KernelFeatures.CanProbeHelpers(type) &&
-                    !KernelFeatures.Running.HasHelper(type, helper))
+                    (KernelFeatureCatalog.AbsentHelper(log) == helper ||
+                     KernelFeatures.CanProbeHelpers(type) && !KernelFeatures.Running.HasHelper(type, helper)))
                 {
                     var unsupported = KernelFeatureCatalog.Unsupported(type, helper, -result);
                     unsupported.VerifierLog = log;

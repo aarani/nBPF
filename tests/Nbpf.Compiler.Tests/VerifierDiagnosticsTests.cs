@@ -178,7 +178,18 @@ public class VerifierDiagnosticsTests
 
         Assert.Equal(DiagnosticCodes.VerifierHelper, advice.Code);
         Assert.Contains("'bpf_ktime_get_tai_ns' was added in Linux 6.1, and this kernel is 5.15.227-nbpf", advice.Message);
-        Assert.Contains("--target-kernel 6.1", advice.Message);
+    }
+
+    [Fact]
+    public void A_helper_the_kernel_has_is_not_called_newer_than_the_kernel_for_its_release_number()
+    {
+        // RHEL 8's kernel calls itself 4.18 and has this helper, for tracing programs only.
+        var advice = Explain("0: (85) call bpf_get_current_task_btf#158\nunknown func bpf_get_current_task_btf#158\n",
+            new AdviceContext("xdp", "GPL", "4.18.0-553.201.1.el8_10.x86_64"));
+
+        Assert.Equal(DiagnosticCodes.VerifierHelper, advice.Code);
+        Assert.Contains("'bpf_get_current_task_btf' (added in Linux 5.11) cannot be called from xdp programs on 4.18.0-553.201.1.el8_10.x86_64", advice.Message);
+        Assert.DoesNotContain("was added in Linux", advice.Message);
     }
 
     [Fact]

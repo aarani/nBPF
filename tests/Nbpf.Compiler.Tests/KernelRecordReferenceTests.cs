@@ -16,9 +16,10 @@ public class KernelRecordReferenceTests
     /// <summary>Compiles one program of the negative fixture <c>RingBufferMisuse</c>, whatever the analysis says of it.</summary>
     private static byte[] Compile(string program, out DiagnosticBag diagnostics)
     {
-        // For the running kernel, whose verifier is the one asked.
+        // For the running kernel, whose verifier is the one asked. Which helpers it has is the verifier's to say too: a distribution's kernel has ones its
+        // release number does not.
         var running = Environment.OSVersion.Version;
-        var options = new CompilerOptions { TargetKernel = new KernelVersion(running.Major, running.Minor) };
+        var options = new CompilerOptions { TargetKernel = new KernelVersion(running.Major, running.Minor), CheckHelpers = false };
         using var set = new AssemblySet();
         var assembly = set.Open(typeof(Nbpf.Compiler.NegativeFixtures.NullChecks).Assembly.Location);
         diagnostics = new DiagnosticBag();

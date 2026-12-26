@@ -118,6 +118,16 @@ public class TracingAttachTests
         DetachSettle.Settle(() => entry.TestRunTracing(), () => Hits(obj, 1));
     }
 
+    /// <summary>A tracing program's helpers cannot be probed, but one the kernel does not have at all is still named as what is missing.</summary>
+    [KernelFeatureFact(ProgType = BpfProgType.Tracing)]
+    public void A_tracing_program_that_calls_a_helper_no_kernel_has_is_refused_as_unsupported()
+    {
+        var refused = Assert.Throws<BpfFeatureUnsupportedException>(() => BpfProgram.LoadTracing(
+            TracingAttachType.Fentry, "bpf_fentry_test1", [Asm.CallHelper(9999), Asm.MovImm(Reg.R0, 0), Asm.Exit()], name: "t_no_helper"));
+
+        Assert.Contains("helper #9999", refused.Feature);
+    }
+
     [KernelFeatureFact(ProgType = BpfProgType.Tracing)]
     public void Hand_assembled_fentry_loads_attaches_and_detaches()
     {

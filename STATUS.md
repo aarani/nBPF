@@ -297,7 +297,8 @@ Phase 2 (CO-RE) is complete. Its exit criterion, the same binary running on 5.4 
   - Clear errors. A map create or program load that fails because something
     is missing throws `BpfFeatureUnsupportedException`, naming the feature and
     the release that introduced it (e.g. `BPF_MAP_TYPE_RINGBUF`, 5.8), instead
-    of a bare `EINVAL`.
+    of a bare `EINVAL`. That covers a tracing program too where the kernel has
+    no such helper at all, though its helpers cannot be probed.
   - The first fallback. Before 5.5, `bpf_probe_read_kernel`/`_user` and their
     `_str` variants don't exist, so `BpfObject.Load` rewrites calls to them
     into the older `bpf_probe_read`/`bpf_probe_read_str`, as libbpf does. When
