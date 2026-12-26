@@ -1017,7 +1017,8 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
   of jumps), 7004 a GPL-only helper in a non-GPL object (naming the license), 7005 stack, 7006 a possibly-null
   dereference, 7007 an unreleased ring buffer record (reported at the `Reserve`, from `alloc_insn`), 7008 a context
   access, 7009 a value used before it was set, 7010 a packet access that is not proved. The kernel's own words are kept
-  at the end of each message.
+  at the end of each message. Whether a kernel lacks a helper or only refuses it to the program type is read from its message
+  (it names a helper it has), not from its release number: a distribution's kernel has helpers backported from newer ones.
 - **What the real logs taught.** The kernels word things differently (`unknown func` on 6.8, `program of this type
   cannot use helper` on 6.18; 6.18 adds a "would lead to reference leak" line before "Unreleased reference"; the
   register state is `R1_w=` or `R1=`), so each rule matches both. A loop on packet data is refused on both with "The

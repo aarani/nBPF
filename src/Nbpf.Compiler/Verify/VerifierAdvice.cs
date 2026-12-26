@@ -30,7 +30,7 @@ internal static partial class VerifierAdvice
         var kernel = reason.Length > 0 ? $" (the kernel said: {reason})" : "";
 
         if (MissingHelper().Match(reason) is { Success: true } missing)
-            return ExplainHelper(int.Parse(missing.Groups["id"].Value), context, kernel);
+            return ExplainHelper(int.Parse(missing.Groups["id"].Value), lacks: missing.Groups["name"].Value == "unknown", context, kernel);
 
         if (reason.Contains("GPL-restricted", StringComparison.Ordinal))
         {
@@ -92,17 +92,19 @@ internal static partial class VerifierAdvice
             $"the kernel's verifier refused the program here: {(reason.Length > 0 ? reason : "no reason in its log")}.");
     }
 
-    private static Advice ExplainHelper(int id, AdviceContext context, string kernel)
+    /// <param name="lacks">Whether the kernel has no such helper, rather than one this program may not call: it names the ones it has and calls the rest "unknown".</param>
+    private static Advice ExplainHelper(int id, bool lacks, AdviceContext context, string kernel)
     {
         var type = context.Section.Split('/')[0];
         if (HelperTable.Find(id) is not { } helper)
             return new Advice(DiagnosticCodes.VerifierHelper,
                 $"helper #{id} does not exist: the newest the compiler knows is #{HelperTable.All.Length} (Linux {HelperTable.NewestRelease}){kernel}.");
 
-        if (context.Running is { } running && helper.Since > running)
+        // The release number alone does not say the kernel lacks a helper: a distribution's kernel has ones backported from newer releases.
+        if (lacks && context.Running is { } running && helper.Since > running)
             return new Advice(DiagnosticCodes.VerifierHelper,
                 $"'{helper.KernelName}' was added in Linux {helper.Since}, and this kernel is {context.Release}. Run on Linux {helper.Since} or later, " +
-                $"or avoid the helper (compile with --target-kernel {helper.Since} to have the compiler say so earlier){kernel}.");
+                $"or avoid the helper{kernel}.");
 
         // Which program types the measured kernels let call it, from the newest kernel measured.
         var newest = HelperTable.Probed.OrderBy(k => k.Version).LastOrDefault();
@@ -115,7 +117,7 @@ internal static partial class VerifierAdvice
             $"'{helper.KernelName}' (added in Linux {helper.Since}) cannot be called from {type} programs on {context.Release ?? "this kernel"}.{allowed}{kernel}");
     }
 
-    [GeneratedRegex(@"(?:invalid func|unknown func|program of this type cannot use helper) \S+#(?<id>-?\d+)")]
+    [GeneratedRegex(@"(?:invalid func|unknown func|program of this type cannot use helper) (?<name>\S+)#(?<id>-?\d+)")]
     private static partial Regex MissingHelper();
 
     [GeneratedRegex(@"call (?<name>\w+)#(?<id>\d+)")]
