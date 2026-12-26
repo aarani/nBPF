@@ -1383,7 +1383,7 @@ Still to do, as work lands:
     longest-prefix match: the key is the kernel's `bpf_lpm_trie_key`, a `uint` prefix length and the data at byte 4, like `Ipv4LpmKey` and `Ipv6LpmKey`; the object asks for the
     creation flag `BPF_F_NO_PREALLOC` the kernel requires, and a key whose first field is not 32 bits or whose data is not at byte 4 is a compile error). A struct key, of any size, is passed
     to the helper by its address, so the trie's `Lookup`, `Update` and `Delete` take it by `in`. Tested in a real kernel with IPv4 (the /24, then /16, then /8 wins, and no prefix gives
-    a miss; the program adds and removes prefixes), and IPv6 with `Ipv6LpmKey`. **Queue and stack** (`QueueMap<T>`, `StackMap<T>`: values in an order, no keys; `Push(in value, flags)`, `Pop(out value)` and
+    a miss; the program adds and removes prefixes), and IPv6 with `Ipv6LpmKey` (lengths 0 to 128, among them ones that end inside a byte in each half; the host reads, writes, lists and deletes the same entries). **Queue and stack** (`QueueMap<T>`, `StackMap<T>`: values in an order, no keys; `Push(in value, flags)`, `Pop(out value)` and
     `Peek(out value)` are the helpers `bpf_map_push_elem`, `bpf_map_pop_elem` and `bpf_map_peek_elem` and each says with a `bool` whether it worked, and the compiler zeroes the `out` value on a `false`: an empty queue or stack has the kernel do so, but from
     6.6 a call that cannot have the lock (`-EBUSY`) writes nothing; the object's map definition has a value and no
     key; `MapUpdateFlags.Exist` makes a push to a full map drop the oldest). The host gets a `BpfSequenceMap<T>` from `AsSequence<T>()` (`Push`, `TryPeek`, `TryPop` with the new

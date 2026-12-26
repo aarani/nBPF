@@ -16,7 +16,9 @@ public struct Ipv4LpmKey
 
 /// <summary>
 /// The key of an <see cref="LpmTrieMap{TKey,TValue}"/> for an IPv6 prefix: a 32-bit prefix length and the sixteen bytes of the address, as two halves in the order they are in
-/// a packet (<see cref="AddressHigh"/> holds the first eight bytes).
+/// a packet (<see cref="AddressHigh"/> holds the first eight bytes). For a lookup the prefix length is 128; for an entry it is the length of the prefix.
+/// Each half is its eight bytes as they are in a packet, in network order, which is how <c>Packet.TryRead</c> and <c>MemoryMarshal.Read</c> read them,
+/// and not the number those bytes spell.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public struct Ipv6LpmKey
