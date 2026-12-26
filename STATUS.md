@@ -1395,7 +1395,9 @@ fails with `ENOSYS`, most likely on `openat2`. So the **Live kernels** workflow
 (`.github/workflows/live-kernels.yml`) runs the Linux suite on those in QEMU/KVM
 on a GitHub runner, on every push to `main` and every PR, and on a release tag before anything is published. It covers eight kernels:
 5.4.302 and 5.10.276 (the loader suite), and 5.15.227, the C# compiler's floor, 6.1.196, 6.6.166, 6.12.123,
-6.18.64 and 7.0.14 (the loader suite and the compiled-program tests). Each kernel comes from `KERNEL_FLAVOR=qemu eng/build-kernel.sh`: an
+6.18.64 and 7.0.14 (the loader suite and the compiled-program tests). The test projects are built once, by a job of
+their own, and each kernel job downloads their `bin/` as an artifact of the run and gives `eng/qemu-test.sh` the built
+test DLLs. Each kernel comes from `KERNEL_FLAVOR=qemu eng/build-kernel.sh`: an
 x86_64 bzImage from the kernel's own defconfig and KVM guest config, plus
 `eng/kernel/qemu-x86.config` and the same BPF fragments. 5.4 builds in a Debian
 bullseye container (gcc 10, pahole 1.20) and fetches bullseye from
@@ -1428,7 +1430,9 @@ asks for a digest), runs the prebuilt tests with `--no-build`, and powers off. T
 becomes the script's.
 
 `TEST_PROJECT=<path>` makes `eng/test-linux.sh` and `eng/qemu-test.sh` run another test project (the
-compiler's kernel tests, `tests/Nbpf.Compiler.Tests`) instead of `tests/Nbpf.Core.Tests`.
+compiler's kernel tests, `tests/Nbpf.Compiler.Tests`) instead of `tests/Nbpf.Core.Tests`. `eng/qemu-test.sh` also takes
+a built test DLL there, which `dotnet test` runs without evaluating a project (CI's kernel jobs do this). A DLL needs at
+least one extra argument (`--nologo` will do): given none, the script passes an empty one, which only a project tolerates.
 
 Extra arguments are forwarded to `dotnet test`, e.g.:
 

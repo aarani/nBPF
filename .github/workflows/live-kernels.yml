@@ -24,8 +24,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The tests are built once, here, and handed to the matrix as an artifact of this run. Only bin/ goes: a kernel job runs
+  # the built test assemblies, for which dotnet test evaluates no project and so needs no obj/ and no NuGet packages.
+  build:
+    name: build tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      workspace: ${{ steps.pack.outputs.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build tests
+        run: |
+          dotnet build tests/Nbpf.Core.Tests -c Release
+          dotnet build tests/Nbpf.Compiler.Tests -c Release
+
+      # In a tar, since upload-artifact drops file modes.
+      - name: Pack tests
+        id: pack
+        run: |
+          tar -czf "$RUNNER_TEMP/kernel-tests.tar.gz" tests/Nbpf.Core.Tests/bin/Release tests/Nbpf.Compiler.Tests/bin/Release
+          echo "workspace=$PWD" >> "$GITHUB_OUTPUT"
+
+      - name: Upload tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-tests
+          path: ${{ runner.temp }}/kernel-tests.tar.gz
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
   test:
     name: test (${{ matrix.kernel }})
+    needs: build
+    # Also when the build failed, so that the eight checks appear under their names and fail (at the download) rather than
+    # being skipped.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
@@ -126,13 +166,29 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Build tests
-        run: |
-          dotnet build tests/Nbpf.Core.Tests -c Release
-          if [ "${{ matrix.compiler-tests }}" = true ]; then dotnet build tests/Nbpf.Compiler.Tests -c Release; fi
+      - name: Download tests
+        uses: actions/download-artifact@v4
+        with:
+          name: kernel-tests
+          path: ${{ runner.temp }}
 
+      # Built output runs only at the path it was built in: the PDBs name the sources by it, and tests open them.
+      - name: Unpack tests
+        env:
+          BUILT_IN: ${{ needs.build.outputs.workspace }}
+        run: |
+          if [ "$BUILT_IN" != "$PWD" ]; then
+            echo "::error::The tests were built in $BUILT_IN and this checkout is in $PWD: built output runs only at the path it was built in."
+            exit 1
+          fi
+          tar -xzf "$RUNNER_TEMP/kernel-tests.tar.gz"
+
+      # --nologo: given no arguments for dotnet test, eng/qemu-test.sh passes it an empty one, which a project tolerates
+      # and a built DLL does not.
       - name: Run tests on ${{ matrix.kernel }}
-        run: ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
+        run: >-
+          TEST_PROJECT=tests/Nbpf.Core.Tests/bin/Release/net10.0/Nbpf.Core.Tests.dll
+          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf --nologo
 
       # The compiled programs: each fixture is compiled by the C# compiler, loaded (so the
       # verifier reads it) and run with BPF_PROG_TEST_RUN against clang's object or a C# model.
@@ -142,7 +198,7 @@ jobs:
       - name: Run compiled-program tests on ${{ matrix.kernel }}
         if: always() && matrix.compiler-tests
         run: >-
-          TEST_PROJECT=tests/Nbpf.Compiler.Tests
+          TEST_PROJECT=tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
           ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
           --filter "(Category=Kernel&FullyQualifiedName!~BuildIntegrationTests)|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests"
 
@@ -153,7 +209,7 @@ jobs:
         if: always() && matrix.compiler-tests
         run: >-
           NBPF_DUMP_HELPER_PROBES=$PWD/artifacts/helper-probes
-          TEST_PROJECT=tests/Nbpf.Compiler.Tests
+          TEST_PROJECT=tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
           ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
           --filter "FullyQualifiedName~HelperProbeTests.Dump"
 
