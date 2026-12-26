@@ -370,7 +370,7 @@ With no optimizer, the IR serves correctness and diagnostics, not speed.
 | **M11** | Global data and event output: `.data`, `.rodata`, `.bss`, `static readonly` to `.rodata`, ringbuf | A program with config constants and ringbuf events works end to end. **Done on 5.15, 6.8 and 6.18**. See "What M11 settled" |
 | **M12** | Verifier diagnostics: process logs through `line_info`, translate common rejections into advice | A deliberately broken program yields an actionable C#-line error. **Done on 5.15, 6.8 and 6.18**. See "What M12 settled" |
 | **M13** | MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI) | `dotnet build` produces a loadable object; unchanged builds skip work. **Done**; the verify step runs on 6.8 and 6.18, and the build tests are not in the 5.15 job. See "What M13 settled" |
-| **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure. ☑ golden outputs ☐ fuzzing ☐ selftest shapes ☐ negative review. See "What M14 settled" |
+| **M14** | Hardening: negative suite, golden outputs, an IR interpreter for fuzzing allocator and encoder, kernel-selftest programs as shape tests | Suite runs in existing CI without new infrastructure. ☑ golden outputs ☑ fuzzing ☐ selftest shapes ☐ negative review. See "What M14 settled" |
 
 M0 to M6 is the first usable slice. Pause and review the plan at M6: by then
 the real shape of the verifier problems is known.
@@ -571,7 +571,8 @@ the real shape of the verifier problems is known.
   accesses); then the scratch a map call stores its key in; then spills. A slot that something reads
   before anything wrote all of it is zeroed at entry (`SlotInitialization`; an address that is not a constant
   offset into the slot counts as a read); one filled whole by a
-  packet read costs nothing. A struct field at an odd offset is read as smaller aligned pieces.
+  packet read costs nothing. A struct field at an odd offset is read as smaller aligned pieces, and zeroing or a packet read into
+  the stack is split the same way.
 - **Packet reads** compile to the shape the verifier proves: `ptr = data + off`, `if ptr + size > data_end
   goto fail`, then the copy in aligned 8/4/2/1-byte chunks. A variable offset is first checked
   `<= 0xFFFF` (unsigned, so a negative one fails), because the verifier rejects packet arithmetic with an
@@ -1215,6 +1216,14 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   and a Release build of the compiler. Its input is the IL Roslyn writes, and versions of Roslyn differ in it (the USDT runtime's inlined code did between
   the compilers of SDK 10.0.1xx and 10.0.4xx), so the projects whose IL is compiled (`Nbpf.Kernel`, the kernel types and the fixtures) build with a
   pinned compiler, `src/PinnedCompiler.props`, whatever the SDK.
+- **Fuzzing.** `tests/Nbpf.Compiler.Tests/Fuzz` makes a random IR program from a seed, runs it in the IR interpreter, compiles it (selection, allocation,
+  encoding) and runs the instructions in the machine interpreter, which is strict where the verifier is (registers written before read, R1 to R5 lost at a
+  call, stack accesses aligned and initialized). The return value, the packet and the map must match, and every instruction must be encoded as the kernel
+  requires (no field set that the operation does not use). The programs have both widths of arithmetic, every memory size at any alignment, atomics,
+  branches, switches, loops that swap values, more live values than registers, calls, helpers, map lookups and packet checks. What the machine interpreter
+  runs are frames of 4 KiB, since the 512-byte limit is checked elsewhere and is not what this is about. CI runs a fixed range of seeds; a failure prints
+  the seed, the IR and the instructions, and `NBPF_FUZZ_SEEDS=<seed or first-last>` replays or widens the run. Pointers in registers are aligned to 8 in
+  the generated programs; the misaligned case is [#194](https://github.com/aarani/nBPF/issues/194).
 
 ## 8. Design rules to hold throughout
 
@@ -1423,7 +1432,7 @@ helpers that need a GPL license are not checked at compile time.
 **Kernel types and docs.** Not generated: floats, arrays of arrays, bit-fields of enum type, zero-length arrays, named members of an unnamed struct type. The pinned BTF is x86_64's, so arm64-only fields
 are missing. The generated types' docs are names and offsets (descriptions from the kernel source are on hold until their coverage is measured, which needs a source download). The generated helper, map and program type docs link to docs.ebpf.io, and `eng/check-doc-links.sh` (the weekly `doc-links.yml` workflow) checks that the pages exist.
 
-**Quality and infrastructure.** Of M14 (hardening), not done: the review of the negative suite, the IR interpreter fuzzing the allocator and encoder, and kernel-selftest programs as shape tests. Interop beyond the first programs (the libbpf features listed under Interop in §14, and the older kernels of the matrix). M13's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
+**Quality and infrastructure.** Of M14 (hardening), not done: the review of the negative suite and kernel-selftest programs as shape tests. Interop beyond the first programs (the libbpf features listed under Interop in §14, and the older kernels of the matrix). M13's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
 untested. M12's advice covers ten kinds of refusal, and the verifier's line is not always where the mistake is. The weekly workflow that refreshes the pinned kernel BTF and the helper tables is not built.
 
 **Host side.** Typed, generated access to maps and programs from host code has a first slice, the skeleton generator (`Nbpf.SourceGen`: programs, maps and integer globals; STATUS.md says what it covers). The rest of the design-time surface (DESIGN.md §6.2 to §6.4) is not built.

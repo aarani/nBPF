@@ -1299,6 +1299,7 @@ dotnet test tests/Nbpf.Compiler.Tests
 
 The instructions every fixture compiles to are checked in (`tests/Nbpf.Compiler.Tests/Goldens`); after a change that is meant to alter them,
 `NBPF_UPDATE_GOLDENS=1 dotnet test tests/Nbpf.Compiler.Tests --filter FullyQualifiedName~GoldenTests` rewrites them.
+`IrFuzzTests` compiles random IR and compares what it computes; `NBPF_FUZZ_SEEDS=<seed or first-last>` replays a failure or runs more seeds.
 
 Its oracles (`tests/Nbpf.Compiler.Fixtures/Oracles/*.bpf.o`) are checked in too.
 After changing a `.bpf.c` there, run `eng/gen-oracles.sh` (needs clang with a BPF

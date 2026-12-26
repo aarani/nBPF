@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.Ir;
 
 namespace Nbpf.Compiler.Tests;
@@ -6,9 +7,9 @@ namespace Nbpf.Compiler.Tests;
 /// <summary>
 /// Runs IR on the host. It exists to be an independent oracle for the front end: the same
 /// inputs go through the real C# method (by reflection) and through the IR built from its IL,
-/// and the answers must match. It covers the integer, memory and control-flow operations;
-/// the BPF-specific ones (maps, packets, helpers) have no host meaning and throw.
-/// Integers of shape I32 are kept sign-extended in a long, the way IL treats them.
+/// and the answers must match; and it is the reference the fuzzer holds the backend to. It covers the integer, memory, atomic and control-flow
+/// operations, the packet cursor, and what the test gives a meaning to (<see cref="Helper"/>, <see cref="Lookup"/>); the other BPF-specific operations throw.
+/// Integers of shape I32 are kept sign-extended in a long, the way IL treats them. Division by zero is BPF's: a quotient of 0, a remainder of the dividend.
 /// </summary>
 internal sealed class IrInterpreter
 {
@@ -20,6 +21,14 @@ internal sealed class IrInterpreter
 
     /// <summary>Puts bytes in memory at an address, for a program to read through a pointer the test hands it.</summary>
     internal void Poke(int address, ReadOnlySpan<byte> bytes) => bytes.CopyTo(_memory.AsSpan(address));
+
+    internal byte[] Peek(int address, int length) => _memory.AsSpan(address, length).ToArray();
+
+    /// <summary>What a helper call returns, given the call and its arguments; what it writes it writes with <see cref="Poke"/>.</summary>
+    internal Func<IrInst, long[], long>? Helper { get; init; }
+
+    /// <summary>The address of the map's value for a key, or 0.</summary>
+    internal Func<MapInfo, long, long>? Lookup { get; init; }
 
     internal long Run(IrFunction function, params long[] arguments)
     {
@@ -92,10 +101,51 @@ internal sealed class IrInterpreter
                         values[inst] = Compare(inst, V(inst.Operands[0]), V(inst.Operands[1])) ? 1 : 0;
                         break;
                     case Op.Bswap:
-                        var swapped = inst.Imm == 16
-                            ? BinaryPrimitives.ReverseEndianness((ushort)V(inst.Operands[0]))
-                            : (long)(int)BinaryPrimitives.ReverseEndianness((uint)V(inst.Operands[0]));
-                        values[inst] = swapped;
+                        values[inst] = inst.Imm switch
+                        {
+                            16 => BinaryPrimitives.ReverseEndianness((ushort)V(inst.Operands[0])),
+                            32 => (int)BinaryPrimitives.ReverseEndianness((uint)V(inst.Operands[0])),
+                            _ => BinaryPrimitives.ReverseEndianness(V(inst.Operands[0])),
+                        };
+                        break;
+                    case Op.Refine or Op.MapValueRef:
+                        values[inst] = V(inst.Operands[0]);
+                        break;
+                    case Op.AtomicAdd:
+                        var at = (int)V(inst.Operands[0]);
+                        var old = ReadMemory(inst.MemType, at);
+                        WriteMemory(inst.MemType, at, old + V(inst.Operands[1]));
+                        values[inst] = Norm(inst.Shape, old);
+                        break;
+                    case Op.MapRef:
+                        values[inst] = 0;
+                        break;
+                    case Op.MapLookup when Lookup is not null:
+                        values[inst] = Lookup((MapInfo)inst.Aux!, V(inst.Operands[1]));
+                        break;
+                    case Op.PacketOf:
+                        // A cursor is its two 32-bit addresses in one value: data below, data_end above.
+                        var context = (int)(V(inst.Operands[0]) + inst.Imm);
+                        values[inst] = (uint)ReadMemory(MemType.U32, context) | (long)(uint)ReadMemory(MemType.U32, context + inst.Sub) << 32;
+                        break;
+                    case Op.PacketHas or Op.PacketTryRead:
+                        var cursor = V(inst.Operands[0]);
+                        var (data, end) = ((long)(uint)cursor, cursor >>> 32);
+                        var offset = (long)(int)V(inst.Operands[1]);
+                        var inside = offset >= 0 && offset <= 0xFFFF - inst.Imm && data + offset + inst.Imm <= end;
+                        if (inst.Op == Op.PacketTryRead)
+                        {
+                            var into = _memory.AsSpan((int)V(inst.Operands[2]), (int)inst.Imm);
+                            if (inside)
+                                _memory.AsSpan((int)(data + offset), (int)inst.Imm).CopyTo(into);
+                            else
+                                into.Clear(); // out value = default
+                        }
+
+                        values[inst] = inside ? 1 : 0;
+                        break;
+                    case Op.PacketRefAt:
+                        values[inst] = (uint)V(inst.Operands[0]) + (long)(int)V(inst.Operands[1]);
                         break;
                     case Op.StackAddr:
                         values[inst] = slots[(IrSlot)inst.Aux!] + inst.Imm;
@@ -123,6 +173,9 @@ internal sealed class IrInterpreter
                     case Op.CallHelper when (string)inst.Aux! == "bpf_probe_read_kernel":
                         // (dst, size, src): a copy, which the kernel would zero-fill on failure and this never fails.
                         Array.Copy(_memory, (int)V(inst.Operands[2]), _memory, (int)V(inst.Operands[0]), (int)V(inst.Operands[1]));
+                        break;
+                    case Op.CallHelper when Helper is not null:
+                        values[inst] = Norm(inst.Shape, Helper(inst, inst.Operands.Select(V).ToArray()));
                         break;
                     case Op.Jump:
                         (previous, block) = (block, inst.Targets[0]);
@@ -167,9 +220,9 @@ internal sealed class IrInterpreter
                 BinOp.Sub => x - y,
                 BinOp.Mul => x * y,
                 BinOp.SDiv => x / y,
-                BinOp.UDiv => (int)((uint)x / (uint)y),
+                BinOp.UDiv => y == 0 ? 0 : (int)((uint)x / (uint)y),
                 BinOp.SRem => x % y,
-                BinOp.URem => (int)((uint)x % (uint)y),
+                BinOp.URem => y == 0 ? x : (int)((uint)x % (uint)y),
                 BinOp.And => x & y,
                 BinOp.Or => x | y,
                 BinOp.Xor => x ^ y,
@@ -186,9 +239,9 @@ internal sealed class IrInterpreter
             BinOp.Sub => a - b,
             BinOp.Mul => a * b,
             BinOp.SDiv => a / b,
-            BinOp.UDiv => (long)((ulong)a / (ulong)b),
+            BinOp.UDiv => b == 0 ? 0 : (long)((ulong)a / (ulong)b),
             BinOp.SRem => a % b,
-            BinOp.URem => (long)((ulong)a % (ulong)b),
+            BinOp.URem => b == 0 ? a : (long)((ulong)a % (ulong)b),
             BinOp.And => a & b,
             BinOp.Or => a | b,
             BinOp.Xor => a ^ b,
