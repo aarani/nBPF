@@ -27,7 +27,7 @@ public sealed partial class BpfObjectMap : IDisposable
             throw new ArgumentOutOfRangeException(nameof(access), access, "Not a map access.");
         var handle = BpfFs.Get(path, BpfObjectKind.Map, new BpfMapHandle(), (uint)access);
         handle.Access = access;
-        return FromHandle(handle, Path.GetFullPath(path));
+        return Adopt(handle, Path.GetFullPath(path));
     }
 
     /// <summary>
@@ -61,7 +61,7 @@ public sealed partial class BpfObjectMap : IDisposable
             throw;
         }
 
-        return FromHandle(handle, pinnedPath: null);
+        return Adopt(handle, pinnedPath: null);
     }
 
     /// <summary>A descriptor of the map's own for what <paramref name="map"/> is one of.</summary>
@@ -80,8 +80,8 @@ public sealed partial class BpfObjectMap : IDisposable
         return handle;
     }
 
-    /// <summary>The map of <paramref name="handle"/>, with its type and sizes as the kernel has them. Takes the handle, and closes it if that fails.</summary>
-    private static BpfObjectMap FromHandle(BpfMapHandle handle, string? pinnedPath)
+    /// <summary>A map nBPF did not make, of which it asks the kernel the rest. Takes the handle over, and closes it with the map.</summary>
+    private static BpfObjectMap Adopt(BpfMapHandle handle, string? pinnedPath)
     {
         try
         {

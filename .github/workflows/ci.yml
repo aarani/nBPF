@@ -45,6 +45,7 @@ jobs:
         run: |
           eng/fetch-uapi.sh --newest
           dotnet run eng/gen-net-constants.cs -- --check
+          dotnet run eng/gen-bpf-uapi.cs -- --check
       # The BTF of the kernels of the CO-RE portability matrix (eng/btf-matrix.tsv), each download pinned by its hash, is fetched once and kept.
       - uses: actions/cache@v4
         with:
