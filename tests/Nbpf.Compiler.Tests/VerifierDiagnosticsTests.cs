@@ -261,7 +261,7 @@ public class VerifierDiagnosticsTests
             ("context out of range", [Asm.LoadDword(Reg.R0, Reg.R1, 1000), Asm.Exit()], "GPL", DiagnosticCodes.VerifierContext, 0),
             ("r0 never set", [Asm.Exit()], "GPL", DiagnosticCodes.VerifierUninitialized, 0),
             ("register read before set", [Asm.MovReg(Reg.R0, Reg.R2), Asm.Exit()], "GPL", DiagnosticCodes.VerifierUninitialized, 0),
-            ("stack out of range", [Asm.StoreDwordImm(Reg.R10, -600, 1), Asm.MovImm(Reg.R0, 0), Asm.Exit()], "GPL", DiagnosticCodes.VerifierStack, 0),
+            ("stack out of range", [Asm.StoreDwordImm(Reg.R10, -4096, 1), Asm.MovImm(Reg.R0, 0), Asm.Exit()], "GPL", DiagnosticCodes.VerifierStack, 0),
             ("null dereference",
                 [Asm.StoreDwordImm(Reg.R10, -8, 0), arrayLo, arrayHi, Asm.MovReg(Reg.R2, Reg.R10), Asm.AddImm(Reg.R2, -8), Asm.CallHelper(1), Asm.LoadDword(Reg.R0, Reg.R0, 0), Asm.Exit()],
                 "GPL", DiagnosticCodes.VerifierNull, 6),
