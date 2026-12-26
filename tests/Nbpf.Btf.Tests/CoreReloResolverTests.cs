@@ -490,6 +490,23 @@ public class CoreReloResolverTests
         Assert.Equal(new CoreReloResult(1, 1ul << 40, Poison: false, Validate: true), result);
     }
 
+    // As libbpf: what the ld_imm64 or imm of the object carries for 0xffffffff depends on whether the enum is signed.
+    [Theory]
+    [InlineData(true, 0xFFFF_FFFF_FFFF_FFFFul)]
+    [InlineData(false, 0xFFFF_FFFFul)]
+    public void A_32_bit_enum_value_is_widened_by_the_enums_signedness(bool signed, ulong widened)
+    {
+        var local = new BtfBlobBuilder();
+        var le = local.AddEnum("kind", 4, signed, ("A", -1));
+
+        var target = new BtfBlobBuilder();
+        target.AddEnum("kind", 4, signed, ("A", -1));
+
+        var result = Resolve(local, le, "0", BtfCoreReloKind.EnumValValue, target);
+
+        Assert.Equal(new CoreReloResult(widened, widened, Poison: false, Validate: true), result);
+    }
+
     // ---- type-based relocations --------------------------------------------------
 
     [Fact]
@@ -560,6 +577,22 @@ public class CoreReloResolverTests
         var result = Resolve(local, ls, "0", BtfCoreReloKind.TypeIdTarget, target);
 
         Assert.Equal(new CoreReloResult((ulong)ls, (ulong)ts, Poison: false, Validate: false), result);
+    }
+
+    // A statically linked object's baked-in id need not be the one its BTF now has, and libbpf never checks it, found or not.
+    [Fact]
+    public void A_missing_types_target_id_is_zero_and_not_validated()
+    {
+        var local = new BtfBlobBuilder();
+        var lint = local.AddInt("int", 4, BtfBlobBuilder.IntEncoding.Signed);
+        var ls = local.AddStruct("s", 4, new Member("a", lint, 0));
+
+        var target = new BtfBlobBuilder();
+        target.AddInt("int", 4);
+
+        var result = Resolve(local, ls, "0", BtfCoreReloKind.TypeIdTarget, target);
+
+        Assert.Equal(new CoreReloResult((ulong)ls, 0, Poison: false, Validate: false), result);
     }
 
     [Fact]
@@ -805,6 +838,28 @@ public class CoreReloResolverTests
         var result = Resolve(local, flavored, "0:0", BtfCoreReloKind.FieldByteOffset, target);
 
         Assert.Equal(new CoreReloResult(0, 4, Poison: false, Validate: true), result);
+    }
+
+    // The suffix starts at the last "___" with something other than an underscore on each side, as libbpf cuts it: "s___v2___old" is a
+    // program's "s___v2", not its "s".
+    [Theory]
+    [InlineData("s___v2___old", 4ul)]
+    [InlineData("s___v2", 8ul)]
+    public void Only_the_last_flavor_suffix_is_stripped(string declared, ulong offset)
+    {
+        var local = new BtfBlobBuilder();
+        var lint = local.AddInt("int", 4, BtfBlobBuilder.IntEncoding.Signed);
+        var ls = local.AddStruct(declared, 4, new Member("a", lint, 0));
+
+        var target = new BtfBlobBuilder();
+        var tint = target.AddInt("int", 4, BtfBlobBuilder.IntEncoding.Signed);
+        // Essential names "s___v2" and "s": the target's names are cut by the same rule.
+        target.AddStruct("s___v2___kernel", 8, new Member("pad", tint, 0), new Member("a", tint, 32));
+        target.AddStruct("s", 12, new Member("pad", tint, 0), new Member("more", tint, 32), new Member("a", tint, 64));
+
+        var result = Resolve(local, ls, "0:0", BtfCoreReloKind.FieldByteOffset, target);
+
+        Assert.Equal(offset, result.NewValue);
     }
 
     [Fact]

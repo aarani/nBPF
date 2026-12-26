@@ -247,14 +247,14 @@ Phase 2 (CO-RE) is complete. Its exit criterion, the same binary running on 5.4 
 
 - **CO-RE engine** — `Nbpf.Btf.CoreReloResolver` resolves all thirteen
   relocation kinds against target BTF with libbpf's `relo_core.c` semantics:
-  access-spec parsing, flavor-stripped candidate matching (with the
+  access-spec parsing, flavor-stripped candidate matching (cut at the last `___`, with the
   ambiguity check across agreeing candidates), anonymous-member traversal,
   bitfield load computation, and the exists-probe-zero vs. poison split for
   missing targets. `Nbpf.Core.ObjectFile.CoreRelocator.Patch` applies a
   resolved value to the right instruction field (memory offset, ALU
   immediate, or two-slot `ld_imm64`), validating baked-in values, giving a
   load or store the target field's width, and poisoning unresolvable or
-  unsafely resized instructions with the invalid-call marker.
+  unsafely resized instructions, and ALU immediates a value does not fit, with the invalid-call marker.
   `Nbpf.Core.KernelBtf` loads `/sys/kernel/btf/vmlinux`, and
   `BpfObject.Load` applies it all automatically — kernel BTF is the default
   relocation target, or pass a `BpfLoadOptions` with an explicit graph for

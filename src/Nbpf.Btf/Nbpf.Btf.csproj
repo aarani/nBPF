@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Shared/IsExternalInit.cs" Link="Shared/IsExternalInit.cs" />
+    <Compile Include="../Shared/EssentialNames.cs" Link="Shared/EssentialNames.cs" />
   </ItemGroup>
 </Project>
