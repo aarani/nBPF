@@ -11,6 +11,8 @@ namespace Nbpf.Compiler.Analysis;
 /// type may call only from a newer release (NBPF5003). Each message names the release that is needed,
 /// at the C# line of the call. A helper called from a function that several programs share is checked for
 /// each program, so a helper one program may call and another may not is reported once, for the other.
+/// A call the target allows that passes a constant size larger than the structure had on that kernel is
+/// warned about (NBPF5004).
 /// </summary>
 internal static class HelperChecker
 {
@@ -38,7 +40,10 @@ internal static class HelperChecker
 
                 var decision = HelperAvailability.Decide(info, kind, floor, probed, program.Program.Section);
                 if (decision.Verdict == HelperVerdict.Allowed)
+                {
+                    CheckStructureSizes(call, info, floor, reported, diagnostics);
                     continue;
+                }
 
                 var (code, message) = decision.Verdict switch
                 {
@@ -56,6 +61,32 @@ internal static class HelperChecker
                 if (reported.Add((code, call.Loc, info.KernelName)))
                     diagnostics.Error(code, message, call.Loc);
             }
+        }
+    }
+
+    /// <summary>
+    /// Warns where a call gives a structure's size as a constant that is larger than the structure was on the target kernel: the program loads there, and the
+    /// helper returns an error when it runs. Not an error, since a program may try the larger size and fall back to the smaller one. A size the compiler does
+    /// not see is left alone.
+    /// </summary>
+    private static void CheckStructureSizes(IrInst call, HelperInfo info, KernelVersion target, HashSet<(string Code, SourceLocation? Where, string Helper)> reported, DiagnosticBag diagnostics)
+    {
+        foreach (var argument in HelperTable.GrownStructureArguments)
+        {
+            if (argument.Helper != info.KernelName || call.Operands[argument.SizeParameter] is not { Op: Op.Const, Imm: var size })
+                continue;
+            // The size on the target: that of the last release up to it. There is none below the structure's first release, where the helper is refused anyway.
+            var had = argument.Sizes.LastOrDefault(s => s.Since <= target);
+            if (had.Bytes == 0 || had.Bytes == argument.Sizes[^1].Bytes || size <= had.Bytes)
+                continue;
+            // The first release that takes this size, or the newest one that made the structure larger.
+            var needs = argument.Sizes.FirstOrDefault(s => s.Bytes >= size, argument.Sizes[^1]).Since;
+
+            if (reported.Add((DiagnosticCodes.HelperStructureTooNew, call.Loc, info.KernelName)))
+                diagnostics.Warning(DiagnosticCodes.HelperStructureTooNew,
+                    $"'{info.KernelName}' is given {size} bytes of struct {argument.Structure}, but on the target kernel {target} it takes at most {had.Bytes}: " +
+                    $"Linux {needs} made the structure larger. An older kernel loads the program, and the helper returns an error when it runs. " +
+                    $"Pass {argument.TypeName}.SizeFromLinux{had.Since.Major}_{had.Since.Minor} as the size, or raise the target kernel to {needs}.", call.Loc);
         }
     }
 

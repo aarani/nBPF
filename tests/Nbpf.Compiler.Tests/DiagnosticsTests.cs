@@ -162,6 +162,58 @@ public partial class DiagnosticsTests
         Assert.Equal(3, module.Functions.Count);
     }
 
+    private static DiagnosticBag CompileSizesTooNew(CompilerOptions options)
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, "HelperSizesTooNew");
+        Assert.NotNull(BpfCompiler.Compile(model, diagnostics, options).ObjectFile); // a warning does not stop the object
+        return diagnostics;
+    }
+
+    [Fact]
+    public void A_structure_size_the_target_kernel_does_not_take_is_warned_about()
+    {
+        var diagnostics = CompileSizesTooNew(CompilerOptions.Default);
+
+        var lines = File.ReadAllLines(NegativeSource("HelperSizesTooNew.cs"))
+            .Select((text, i) => (text, Line: i + 1))
+            .Where(p => p.text.Contains("// warning NBPF5004", StringComparison.Ordinal))
+            .Select(p => p.Line)
+            .ToList();
+        Assert.Equal(lines, diagnostics.Select(d => d.Location!.Value.Line).Order());
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.HelperStructureTooNew), (d.Severity, d.Code)));
+
+        var first = diagnostics.Single(d => d.Location!.Value.Line == lines[0]);
+        Assert.Equal(
+            "'bpf_skb_set_tunnel_key' is given 44 bytes of struct bpf_tunnel_key, but on the target kernel 5.15 it takes at most 28: " +
+            "Linux 5.19 made the structure larger. An older kernel loads the program, and the helper returns an error when it runs. " +
+            "Pass BpfTunnelKey.SizeFromLinux4_6 as the size, or raise the target kernel to 5.19.", first.Message);
+        Assert.Matches(@"HelperSizesTooNew\.cs\(\d+,\d+\): warning NBPF5004: ", first.ToString());
+        Assert.Contains("is given 29 bytes", diagnostics.Single(d => d.Location!.Value.Line == lines[3]).Message);
+    }
+
+    [Theory]
+    [InlineData(4, 5, 24, "4_5")]
+    [InlineData(4, 6, 28, "4_6")]
+    [InlineData(5, 18, 28, "4_6")]
+    public void The_warning_names_the_size_the_target_kernel_takes(int major, int minor, int takes, string constant)
+    {
+        var diagnostics = CompileSizesTooNew(new CompilerOptions { TargetKernel = new KernelVersion(major, minor) });
+
+        var whole = diagnostics.First(d => d.Message.Contains("is given 44 bytes", StringComparison.Ordinal));
+        Assert.Contains($"on the target kernel {major}.{minor} it takes at most {takes}: Linux 5.19 made", whole.Message);
+        Assert.Contains($"Pass BpfTunnelKey.SizeFromLinux{constant} as the size, or raise the target kernel to 5.19.", whole.Message);
+    }
+
+    [Theory]
+    [InlineData(5, 19, true)]
+    [InlineData(6, 8, true)]
+    [InlineData(5, 15, false)]
+    public void No_structure_size_is_warned_about_where_the_kernel_takes_it_or_the_check_is_off(int major, int minor, bool checkHelpers) =>
+        Assert.Empty(CompileSizesTooNew(new CompilerOptions { TargetKernel = new KernelVersion(major, minor), CheckHelpers = checkHelpers }));
+
     [Fact]
     public void Every_diagnostic_code_has_a_negative_fixture_that_provokes_it()
     {
@@ -185,6 +237,8 @@ public partial class DiagnosticsTests
             DiagnosticCodes.UnoptimizedAssembly,
             // A warning, which has its own test above.
             DiagnosticCodes.UnknownKernelFunction,
+            // A warning too: A_structure_size_the_target_kernel_does_not_take_is_warned_about covers it.
+            DiagnosticCodes.HelperStructureTooNew,
             // The obj command's own rule, which has no line to mark: ObjectBuilderTests provokes it.
             DiagnosticCodes.DuplicateObjectName,
             // A rule about a class, which has no line to mark: A_class_that_is_not_static_is_refused_as_a_whole provokes it.

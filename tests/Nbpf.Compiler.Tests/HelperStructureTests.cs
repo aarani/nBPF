@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Nbpf.Btf;
 using Nbpf.Compiler.Frontend;
+using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
 using BpfTunnelKey = Nbpf.Kernel.Structs.BpfTunnelKey;
@@ -145,12 +146,33 @@ public class HelperStructureTests
     }
 
     [Fact]
+    public void The_sizes_the_compiler_warns_by_are_the_constants()
+    {
+        var constants = typeof(BpfTunnelKey).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.Name.StartsWith("SizeFromLinux", StringComparison.Ordinal))
+            .Select(f => (f.Name, (int)(uint)f.GetRawConstantValue()!))
+            .OrderBy(f => f.Item2)
+            .ToArray();
+
+        var arguments = HelperTable.GrownStructureArguments.Where(a => a.Structure == "bpf_tunnel_key").ToList();
+        Assert.Equal(["bpf_skb_get_tunnel_key", "bpf_skb_set_tunnel_key"], arguments.Select(a => a.Helper).Order());
+        Assert.All(arguments, a =>
+        {
+            Assert.Equal(nameof(BpfTunnelKey), a.TypeName);
+            Assert.EndsWith(" size", HelperTable.FindByKernelName(a.Helper)!.Parameters[a.SizeParameter]);
+            Assert.Equal(constants, a.Sizes.Select(s => ($"SizeFromLinux{s.Since.Major}_{s.Since.Minor}", s.Bytes)));
+        });
+    }
+
+    [Fact]
     public void The_compiler_passes_the_size_the_program_means()
     {
         var diagnostics = new DiagnosticBag();
         var model = Assert.Single(ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics, t => t.FullName.EndsWith(".HelperStructures", StringComparison.Ordinal)));
         var module = new IlToIr(model, diagnostics).BuildModule();
-        Assert.Empty(diagnostics);
+        // The fixture tries the whole tunnel key, which the default target does not take, and falls back to the older size: the three tries are warned about.
+        Assert.Equal(Enumerable.Repeat(DiagnosticCodes.HelperStructureTooNew, 3), diagnostics.Select(d => d.Code));
+        Assert.False(diagnostics.HasErrors);
 
         // Each call's size is the register after the structure's address.
         var sizes = module.Functions.SelectMany(f => f.Instructions)
