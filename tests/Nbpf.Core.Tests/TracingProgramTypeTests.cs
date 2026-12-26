@@ -58,7 +58,7 @@ public class TracingProgramTypeTests
     [InlineData(TracingAttachType.Iterator, "iterator")]
     public void A_name_the_kernel_does_not_have_is_refused_by_name(TracingAttachType type, string what)
     {
-        if (!Since(5, 8))
+        if (KernelReleaseGate.IsOlderThan("5.8"))
             return; // no iterators to name one of
 
         var e = Assert.Throws<InvalidOperationException>(

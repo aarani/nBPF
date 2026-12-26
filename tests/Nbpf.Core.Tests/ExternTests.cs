@@ -54,7 +54,7 @@ public class ExternTests
     [KernelFeatureFact(ProgType = BpfProgType.Tracing)]
     public void Externs_are_resolved_against_the_running_kernel()
     {
-        if (Environment.OSVersion.Version < new Version(6, 2))
+        if (KernelReleaseGate.IsOlderThan("6.2"))
             return;
 
         using var obj = BpfObject.Load(Fixture);

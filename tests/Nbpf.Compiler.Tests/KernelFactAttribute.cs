@@ -60,7 +60,7 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
             ?? (EnvironmentVariable is { } name && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))
                 ? $"set {name} to run this"
                 : null)
-            ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
+            ?? (MinKernel is { } oldest && KernelReleaseGate.IsOlderThan(oldest) ? $"needs Linux {oldest}" : null)
             ?? (NeedsFile is { } file && !File.Exists(file) ? $"there is no {file}" : null)
             ?? (UsdtTarget && RuntimeInformation.ProcessArchitecture != Architecture.X64 ? "usdt-target.so is an x86_64 library." : null)
             ?? KernelRequirement.SkipReason(ProgType)

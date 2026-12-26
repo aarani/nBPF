@@ -139,7 +139,7 @@ internal sealed class IteratorFactAttribute : FactAttribute
     {
         get => base.Skip
             ?? KernelFeatureRequirement.SkipReason(BpfMapType.Unspec, BpfProgType.Tracing, cgroup2: Cgroup2)
-            ?? (Environment.OSVersion.Version < new Version(6, 1) ? "the cgroup iterator and the task iterator's parameters need Linux 6.1" : null);
+            ?? (KernelReleaseGate.IsOlderThan("6.1") ? "the cgroup iterator and the task iterator's parameters need Linux 6.1" : null);
         set => base.Skip = value;
     }
 }

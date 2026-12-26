@@ -1,6 +1,7 @@
 #!/bin/sh
 # PID 1 of the eng/qemu-test.sh guest. The root filesystem is the host's, read-only
-# over 9p; nothing is mounted yet and nothing else runs. Mount what the tests need,
+# over 9p, or over virtiofs where an initramfs mounted it (eng/qemu-initramfs-init.sh);
+# nothing else is mounted yet but perhaps /dev, and nothing else runs. Mount what the tests need,
 # run the command eng/qemu-test.sh left in artifacts/qemu/, record its exit code
 # there, and power off. The kernel hands us NBPF_ROOT (the checkout's path) through
 # its command line.
@@ -31,7 +32,17 @@ mount -t cgroup2 none /sys/fs/cgroup
 mount -t bpf bpf /sys/fs/bpf
 
 # The writable checkout, over the read-only copy the root share shows at that path.
-mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 nbpf "$NBPF_ROOT"
+if [ "${NBPF_SHARE:-9p}" = virtiofs ]; then
+    mount -t virtiofs nbpf "$NBPF_ROOT"
+else
+    mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 nbpf "$NBPF_ROOT"
+fi
+
+# The modules of a kernel that has its drivers as modules, where the kernel's own modprobe looks for them:
+# it loads each as something first asks for it (a veth link, a tc classifier).
+if [ -n "${NBPF_MODULES:-}" ]; then
+    mount --bind "$NBPF_MODULES" /lib/modules
+fi
 
 # Mounts over 9p directories can silently vanish (see eng/qemu-test.sh); without
 # /proc nothing else works, so say so plainly instead of failing obscurely later.
@@ -67,6 +78,7 @@ fi
 echo "nbpf guest: running the tests; output follows once the VM exits"
 sh "$state/cmd" > "$state/output.log" 2>&1
 echo $? > "$state/exit"
+if [ -n "${NBPF_DMESG:-}" ]; then dmesg > "$state/dmesg.log"; fi
 sync
 
 # Power off; if sysrq is unavailable, exiting PID 1 panics the kernel, and with
