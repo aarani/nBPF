@@ -97,7 +97,7 @@ public sealed class KprobeMultiAttachment : BpfAttachment
         if (mechanism == MultiProbeMechanism.Link && program.LoadedForMulti == false)
             throw KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.KprobeMulti)
                 ? new InvalidOperationException("This program was not loaded for a kprobe_multi link: load it from a kprobe.multi section (or BpfProgram.LoadKprobeMulti).")
-                : new BpfFeatureUnsupportedException("kprobe_multi links", "5.18", EINVAL);
+                : KernelFeatureCatalog.Unsupported(BpfAttachFeature.KprobeMulti, EINVAL);
 
         if (mechanism != MultiProbeMechanism.PerProbe && program.LoadedForMulti != false)
         {

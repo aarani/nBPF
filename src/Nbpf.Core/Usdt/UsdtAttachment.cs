@@ -91,7 +91,7 @@ public sealed class UsdtAttachment : BpfAttachment
         if (mechanism == MultiProbeMechanism.Link && !multiProgram)
             throw KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.UprobeMulti)
                 ? new InvalidOperationException("This program was not loaded for a uprobe_multi link: load it from a usdt section (or BpfProgram.LoadUprobeMulti).")
-                : new BpfFeatureUnsupportedException("uprobe_multi links", "6.6", errno: 22);
+                : KernelFeatureCatalog.Unsupported(BpfAttachFeature.UprobeMulti, errno: 22);
         if (mechanism == MultiProbeMechanism.PerProbe && multiProgram)
             throw new InvalidOperationException("The kernel attaches a program loaded for a uprobe_multi link with nothing else.");
 

@@ -121,7 +121,7 @@ public sealed class UprobeMultiAttachment : BpfAttachment
         if (mechanism == MultiProbeMechanism.Link && program.LoadedForMulti == false)
             throw KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.UprobeMulti)
                 ? new InvalidOperationException("This program was not loaded for a uprobe_multi link: load it from a uprobe.multi section (or BpfProgram.LoadUprobeMulti).")
-                : new BpfFeatureUnsupportedException("uprobe_multi links", "6.6", errno: 22);
+                : KernelFeatureCatalog.Unsupported(BpfAttachFeature.UprobeMulti, errno: 22);
 
         if (mechanism != MultiProbeMechanism.PerProbe && program.LoadedForMulti != false)
         {

@@ -159,7 +159,7 @@ internal static unsafe class RtNetlink
     }
 
     /// <summary>The value of the first attribute of type <paramref name="wanted"/>, or empty.</summary>
-    private static ReadOnlySpan<byte> FindAttr(ReadOnlySpan<byte> attrs, ushort wanted)
+    internal static ReadOnlySpan<byte> FindAttr(ReadOnlySpan<byte> attrs, ushort wanted)
     {
         while (attrs.Length >= NlAttrHdrLength)
         {
@@ -194,7 +194,10 @@ internal static unsafe class RtNetlink
 
     /// <summary>Asks for the interface with RTM_GETLINK and returns the XDP programs on it,
     /// or null if there is no such interface.</summary>
-    internal static XdpProgramIds? GetXdpProgramIds(int ifindex)
+    internal static XdpProgramIds? GetXdpProgramIds(int ifindex) => GetLink(ifindex) is { } link ? ParseXdpProgramIds(link) : null;
+
+    /// <summary>The RTM_NEWLINK message that describes an interface, or null if there is no such interface.</summary>
+    internal static byte[]? GetLink(int ifindex)
     {
         uint sequence = NextSequence();
         var request = new NetlinkMessageBuilder(RTM_GETLINK, NLM_F_REQUEST | NLM_F_ACK, sequence);
@@ -208,7 +211,7 @@ internal static unsafe class RtNetlink
                 $"RTM_GETLINK for interface {ifindex} failed with errno {ack.Errno}" +
                 (ack.Message is null ? "." : $": {ack.Message}."),
                 ack.Errno);
-        return ParseXdpProgramIds(link);
+        return link;
     }
 
     /// <summary>Reads the program ids out of an RTM_NEWLINK message's IFLA_XDP attribute.</summary>

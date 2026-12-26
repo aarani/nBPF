@@ -49,12 +49,21 @@ public sealed class KernelFeatures : IKernelFeatures
     /// </summary>
     private static bool ProbeAttachFeature(BpfAttachFeature feature)
     {
-        const int EBADF = 9, ESRCH = 3, EINVAL = 22;
+        const int EBADF = 9, ESRCH = 3, EINVAL = 22, ENODEV = 19;
         RequireLinux();
+        if (feature == BpfAttachFeature.BpfLink)
+        {
+            // No program is at descriptor -1: a kernel with the command says so, one without it that it knows no such command.
+            int answer = BpfSyscall.TryCreateLinkOfFd(-1);
+            return answer == -EPERM ? throw new BpfPermissionException($"probing {feature}", EPERM) : answer == -EBADF;
+        }
         ReadOnlySpan<BpfInsn> insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
         if (feature == BpfAttachFeature.XdpFrags)
             return Succeeded(BpfSyscall.TryLoadProgram(BpfProgType.Xdp, insns, "GPL", name: null, out _, withLog: false, progFlags: XdpHasFragsFlag),
                              "probing xdp.frags");
+
+        if (feature == BpfAttachFeature.Tcx)
+            return ProbeTcx(insns, ENODEV);
 
         var expected = feature switch
         {
@@ -92,6 +101,25 @@ public sealed class KernelFeatures : IKernelFeatures
                 BpfFdHandle.CloseFd(result);
             return result == -errno;
         }
+    }
+
+    /// <summary>
+    /// A TCX link on an interface that there is none of: a kernel with TCX looks for the interface (ENODEV), one without it refuses the attach type
+    /// (EINVAL), as does one built without it.
+    /// </summary>
+    private static bool ProbeTcx(ReadOnlySpan<BpfInsn> insns, int noSuchDevice)
+    {
+        int loaded = BpfSyscall.TryLoadProgram(BpfProgType.SchedCls, insns, "GPL", name: null, out _, withLog: false);
+        if (loaded == -EPERM)
+            throw new BpfPermissionException($"probing {BpfAttachFeature.Tcx}", EPERM);
+        if (loaded < 0)
+            return false;
+        using var program = new BpfProgHandle();
+        program.SetFd(loaded);
+        int result = BpfSyscall.TryCreateLink(program, int.MaxValue, BpfAttachType.TcxIngress, flags: 0);
+        if (result >= 0)
+            BpfFdHandle.CloseFd(result);
+        return result == -noSuchDevice;
     }
 
     /// <summary>BPF_F_XDP_HAS_FRAGS.</summary>

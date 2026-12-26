@@ -113,12 +113,12 @@ public sealed class TcAttachment : BpfAttachment
             }
 
             int errno = -result;
-            if (errno == EINVAL && mechanism == TcAttachMechanism.Tcx)
-                throw new BpfFeatureUnsupportedException("TCX (BPF_LINK_CREATE with BPF_TCX_INGRESS/EGRESS)", "6.6", errno);
-            if (errno != EINVAL)
+            // Before 6.6 (and before 5.7, with no BPF_LINK_CREATE at all) the kernel answers EINVAL. One with TCX that says it has another reason.
+            if (errno != EINVAL || KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.Tcx))
                 throw AttachError("BPF_LINK_CREATE", errno, null, target);
-            // Before 6.6 (and before 5.7, with no BPF_LINK_CREATE at all) the kernel
-            // answers EINVAL. Fall back to clsact + cls_bpf.
+            if (mechanism == TcAttachMechanism.Tcx)
+                throw KernelFeatureCatalog.Unsupported(BpfAttachFeature.Tcx, errno);
+            // Fall back to clsact + cls_bpf.
         }
 
         // The hook: a clsact qdisc. Already there (EEXIST) is as good as created.

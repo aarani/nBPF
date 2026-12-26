@@ -547,4 +547,22 @@ namespace Nbpf.Core.Native
         [FieldOffset(8)] public uint OpenFlags;
         [FieldOffset(12)] public int FdByIdTokenFd;
     }
+
+    /// <summary><c>union bpf_attr</c>'s <c>query</c>.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 64)]
+    internal unsafe struct KernelProgQueryAttr
+    {
+        [FieldOffset(0)] public uint TargetFd;
+        [FieldOffset(0)] public uint TargetIfindex;
+        [FieldOffset(4)] public uint AttachType;
+        [FieldOffset(8)] public uint QueryFlags;
+        [FieldOffset(12)] public uint AttachFlags;
+        [FieldOffset(16)] public ulong ProgIds;
+        [FieldOffset(24)] public uint ProgCnt;
+        [FieldOffset(24)] public uint Count;
+        [FieldOffset(32)] public ulong ProgAttachFlags;
+        [FieldOffset(40)] public ulong LinkIds;
+        [FieldOffset(48)] public ulong LinkAttachFlags;
+        [FieldOffset(56)] public ulong Revision;
+    }
 }

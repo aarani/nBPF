@@ -7,7 +7,7 @@
 # three after it, netfilter verdicts and infrared sample kinds and protocols from the two after those, the SRv6
 # actions from seg6_local.h, and the socket options and their levels from tcp.h, socket.h, in.h and in6.h).
 # Releases are immutable, so a header that is already there is not fetched again.
-# Of the newest release alone it also downloads lwtunnel.h, rtnetlink.h and netlink.h, whose numbers (with those of
+# Of the newest release alone it also downloads lwtunnel.h, rtnetlink.h, netlink.h, pkt_sched.h and if_link.h, whose numbers (with those of
 # seg6_local.h and asm-generic/socket.h) the loader speaks to the kernel with (eng/gen-net-constants.cs).
 #
 #   eng/fetch-uapi.sh                 fetch what is missing
@@ -62,7 +62,7 @@ for header in linux/bpf linux/pkt_cls linux/if_ether linux/in linux/in6 linux/ne
         fetch "$header.h" "$tag"
     done
 done
-for path in linux/lwtunnel.h linux/seg6_local.h linux/rtnetlink.h linux/netlink.h asm-generic/socket.h; do
+for path in linux/lwtunnel.h linux/seg6_local.h linux/rtnetlink.h linux/netlink.h linux/pkt_sched.h linux/if_link.h asm-generic/socket.h; do
     fetch "$path" "$newest"
 done
 echo "$(ls "$out" | wc -l | tr -d ' ') headers in $out"

@@ -62,7 +62,7 @@ internal static class PerfEventAttach
 
             int errno = -result;
             if (errno == EINVAL && cookie is not null)
-                throw new BpfFeatureUnsupportedException("a cookie on a perf-event bpf_link (bpf_get_attach_cookie)", "5.15", errno);
+                throw KernelFeatureCatalog.Unsupported(BpfAttachFeature.PerfLinkCookie, errno);
             if (errno == EINVAL && mechanism == PerfEventAttachMechanism.Link)
                 throw new BpfFeatureUnsupportedException(
                     "perf-event bpf_link (BPF_LINK_CREATE with BPF_PERF_EVENT)", "5.15", errno);
