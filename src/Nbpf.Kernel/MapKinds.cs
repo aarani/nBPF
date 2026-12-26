@@ -170,7 +170,10 @@ public sealed class SockMap
     /// </summary>
     public BpfSocket Lookup(uint key) => throw KernelOnly.Exception();
 
-    /// <summary>Takes the socket at <paramref name="key"/> out of the map. True when there was one.</summary>
+    /// <summary>
+    /// Takes the socket at <paramref name="key"/> out of the map. True when there was one. From Linux 7.3 the verifier accepts this only in <c>sockops</c>,
+    /// <c>sk_lookup</c>, <c>sk_reuseport</c> and iterator programs.
+    /// </summary>
     public bool Delete(uint key) => throw KernelOnly.Exception();
 
     /// <summary>
@@ -201,7 +204,7 @@ public sealed class SockHash<TKey> where TKey : unmanaged
     /// <summary>See <see cref="SockMap.Lookup"/>.</summary>
     public BpfSocket Lookup(scoped in TKey key) => throw KernelOnly.Exception();
 
-    /// <summary>Takes the socket at <paramref name="key"/> out of the map. True when there was one.</summary>
+    /// <summary>Takes the socket at <paramref name="key"/> out of the map. True when there was one. See <see cref="SockMap.Delete(uint)"/> for which programs may.</summary>
     public bool Delete(in TKey key) => throw KernelOnly.Exception();
 
     /// <summary>See <see cref="SockMap.Redirect(SkBuffContext, uint, RedirectFlags)"/> (<c>bpf_sk_redirect_hash</c>).</summary>

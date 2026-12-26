@@ -21,6 +21,9 @@ public static partial class RedirectMaps
 {
     static uint sequence;
 
+    /// <summary>Whether <c>Socket</c> takes the socket it finds out of <c>namedSocks</c>. The host says: from Linux 7.3 the verifier refuses a tc program that does.</summary>
+    static readonly ulong TakeFromSocketHash = 0;
+
     static PerfEventArray events;
     [MaxEntries(8)] static DevMap<uint> ports;
     [MaxEntries(8)] static DevMapHash<BpfDevmapVal> routes;
@@ -163,7 +166,8 @@ public static partial class RedirectMaps
         {
             Add(6);
             Bpf.SkRelease(named);
-            namedSocks.Delete(in name); // the next packet does not find it
+            if (TakeFromSocketHash != 0)
+                namedSocks.Delete(in name); // the next packet does not find it
         }
 
         return (TcAction)cgroups.SkbUnderCgroup(ctx, 0);
