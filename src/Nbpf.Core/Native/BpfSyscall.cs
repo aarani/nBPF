@@ -194,12 +194,43 @@ internal static unsafe partial class BpfSyscall
 
     internal static void UpdateElem(BpfMapHandle map, void* key, void* value, MapUpdateFlags flags)
     {
+        int result = TryUpdateElem(map, key, value, flags);
+        if (result < 0) throw TranslateMapError(map, -result, "BPF_MAP_UPDATE_ELEM");
+    }
+
+    /// <summary>UPDATE_ELEM without any error interpretation: 0, or the negated errno.</summary>
+    internal static int TryUpdateElem(BpfMapHandle map, void* key, void* value, MapUpdateFlags flags)
+    {
         var attr = new MapElemAttr
         {
             MapFd = (uint)map.Fd, Key = (ulong)key, Value = (ulong)value, Flags = (ulong)flags,
         };
-        int result = Invoke(BpfCmd.MapUpdateElem, ref attr);
-        if (result < 0) throw TranslateMapError(map, -result, "BPF_MAP_UPDATE_ELEM");
+        return Invoke(BpfCmd.MapUpdateElem, ref attr);
+    }
+
+    /// <summary>
+    /// One of the batch commands, without any error interpretation: 0, or the negated errno. <paramref name="count"/> goes in as how many elements there is room for, or
+    /// to do, and comes back as how many were done; a kernel that refuses the command before it starts may leave it as it was.
+    /// </summary>
+    internal static int MapBatch(BpfCmd command, BpfMapHandle map, void* inBatch, void* outBatch, void* keys, void* values, ref uint count)
+    {
+        var attr = new MapBatchAttr
+        {
+            MapFd = (uint)map.Fd, InBatch = (ulong)inBatch, OutBatch = (ulong)outBatch, Keys = (ulong)keys, Values = (ulong)values, Count = count,
+        };
+        int result = Invoke(command, ref attr);
+        count = attr.Count;
+        return result;
+    }
+
+    /// <summary>
+    /// LOOKUP_BATCH on no map, without any error interpretation: -EBADF from a kernel with the batch commands, -EINVAL from one that does not know them. The feature
+    /// probe builds on this.
+    /// </summary>
+    internal static int TryMapBatchOnNoMap()
+    {
+        var attr = new MapBatchAttr { MapFd = uint.MaxValue };
+        return Invoke(BpfCmd.MapLookupBatch, ref attr);
     }
 
     /// <summary>UPDATE_ELEM with caller-supplied raw key/value bytes, for maps whose
@@ -225,11 +256,17 @@ internal static unsafe partial class BpfSyscall
 
     internal static bool DeleteElem(BpfMapHandle map, void* key)
     {
-        var attr = new MapElemAttr { MapFd = (uint)map.Fd, Key = (ulong)key };
-        int result = Invoke(BpfCmd.MapDeleteElem, ref attr);
+        int result = TryDeleteElem(map, key);
         if (result == -ENOENT) return false;
         if (result < 0) throw TranslateMapError(map, -result, "BPF_MAP_DELETE_ELEM");
         return true;
+    }
+
+    /// <summary>DELETE_ELEM without any error interpretation: 0, or the negated errno.</summary>
+    internal static int TryDeleteElem(BpfMapHandle map, void* key)
+    {
+        var attr = new MapElemAttr { MapFd = (uint)map.Fd, Key = (ulong)key };
+        return Invoke(BpfCmd.MapDeleteElem, ref attr);
     }
 
     /// <summary>GET_NEXT_KEY. Pass null prevKey to get the first key.</summary>
@@ -443,7 +480,7 @@ internal static unsafe partial class BpfSyscall
     }
 
     /// <summary>An error of a map operation: EPERM on a map opened for less than the operation needs is that, not a missing capability.</summary>
-    private static BpfException TranslateMapError(BpfMapHandle map, int errno, string operation) =>
+    internal static BpfException TranslateMapError(BpfMapHandle map, int errno, string operation) =>
         errno == EPERM && map.Access != BpfMapAccess.ReadWrite
             ? new BpfPermissionException(operation, errno, $"The map was opened {(map.Access == BpfMapAccess.ReadOnly ? "read" : "write")}-only (BpfMapAccess).")
             : TranslateError(errno, operation);

@@ -25,7 +25,9 @@ internal enum BpfCmd
     LinkUpdate = 29,
     IterCreate = 33,
     MapLookupBatch = 24,
+    MapLookupAndDeleteBatch = 25,
     MapUpdateBatch = 26,
+    MapDeleteBatch = 27,
 }
 
 /// <summary>BPF_MAP_CREATE map_flags bits. Values from linux/bpf.h.</summary>

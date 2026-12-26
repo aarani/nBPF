@@ -221,6 +221,11 @@ Phase 1 is complete:
     storage maps (by a descriptor of the socket, file, task or cgroup), maps of
     maps (with `CreateInner`), bloom filter, user ring buffer (a producer) and
     arena.
+  - **Batch operations** on `BpfMap`, `BpfPerCpuMap` and `BpfMapOfMaps`: batched
+    lookup, lookup-and-delete, update and delete into the caller's spans, and
+    `ReadAll`, `ReadAndClear`, `UpdateMany` and `DeleteMany`. They are the
+    kernel's batch commands where it has them for the map type, and the same one
+    key at a time where it does not ([DESIGN.md §5.3](DESIGN.md#53-maps)).
   - Most views are of the object's map and hold nothing. The ring buffer
     consumer (`AsRingBuf<T>`), the perf buffer consumer (`AsPerfBuffer<T>`) and
     the user ring buffer producer (`AsUserRingBuf`) hold mappings and
@@ -922,7 +927,7 @@ told the release it needs (`BpfFeatureUnsupportedException`).
 
 Deferred, by decision: the probes of
 [DESIGN.md §4.5](DESIGN.md#45-feature-probes) that only matter once their
-consumer exists (`bpf_link`, TCX, batch map ops). The attach code's `EINVAL` fallbacks already do their job
+consumer exists (`bpf_link`, TCX). The attach code's `EINVAL` fallbacks already do their job
 without them. Also deferred: XDP on a physical NIC, since neither CI nor the
 dev container has one.
 Not yet started:
