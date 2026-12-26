@@ -109,7 +109,7 @@ public static class DiagnosticCodes
     /// <summary>A static constructor that does more than assign constants to fields.</summary>
     public const string BadStaticConstructor = "NBPF3002";
 
-    /// <summary>A global of a type BPF global data cannot hold.</summary>
+    /// <summary>A field that cannot be what it says as global data: a type it cannot hold, <c>[ThreadStatic]</c>, or a map's attribute on a field that is not a map.</summary>
     public const string UnsupportedGlobal = "NBPF3003";
 
     /// <summary>An assembly with BPF objects that was built without optimizations: only Release IL is read.</summary>

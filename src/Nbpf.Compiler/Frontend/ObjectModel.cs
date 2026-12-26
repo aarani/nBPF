@@ -320,6 +320,9 @@ public static class ObjectModelReader
         var initializers = ReadInitializers(type, diagnostics);
 
         // A const is a static field in IL with no storage, and the C# compiler has already put its value wherever it is used.
+        foreach (var field in type.Fields.Where(f => f.IsLiteral))
+            RefuseAttributes(type, field, [.. MapAttributes, ArenaGlobalAttribute], "a const, which is neither a map nor a global", diagnostics);
+
         foreach (var field in type.Fields.Where(f => f.IsStatic && !f.IsLiteral).Concat(RuntimeMaps(type)))
         {
             // A static auto-property's storage is a field the C# compiler names '<Count>k__BackingField': no name for a map or a global, or for BTF.
@@ -330,8 +333,18 @@ public static class ObjectModelReader
                 continue;
             }
 
+            // The CLR would give each thread a copy; a map or a global is one, and every CPU writes the same one.
+            if (field.CustomAttributes.Any(a => a.TypeName == "System.ThreadStaticAttribute"))
+                diagnostics.Error(DiagnosticCodes.UnsupportedGlobal,
+                    $"'{type.FullName}.{field.Name}' is [ThreadStatic], and BPF has no thread-local storage (a map or a global is one, shared by all CPUs): for a value per CPU declare " +
+                    "a PerCpuArrayMap<uint, T> with [MaxEntries(1)] and look up key 0, and for a value per task a TaskStorage<T>.", null, $"{type.FullName}.{field.Name}");
+
+            if (!MapSurface.IsMapType(field.FieldType))
+                RefuseAttributes(type, field, MapAttributes, $"of type '{field.FieldType}', which is not a map", diagnostics);
+
             if (field.CustomAttributes.Any(a => a.TypeName == "Nbpf.Kernel.KsymAttribute"))
             {
+                RefuseAttributes(type, field, [ArenaGlobalAttribute], "[Ksym], a variable of the kernel, which lives in the kernel's memory", diagnostics);
                 if (field.FieldType is GenericInstSig { Generic.FullName: "Nbpf.Kernel.PercpuPtr`1" } perCpu)
                     model.KernelVariables.Add(new KernelVariable(field.Name, perCpu.Arguments[0]) { Field = field });
                 else
@@ -343,12 +356,6 @@ public static class ObjectModelReader
             {
                 if (ReadMap(type, field, diagnostics) is { } map)
                     model.Maps.Add(map);
-                continue;
-            }
-
-            if (field.CustomAttributes.Any(a => a.TypeName == PinByNameAttribute))
-            {
-                diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}.{field.Name}' is [PinByName], which pins a map, and has type '{field.FieldType}', which is not one.", null, $"{type.FullName}.{field.Name}");
                 continue;
             }
 
@@ -415,7 +422,45 @@ public static class ObjectModelReader
             Attribute("ArenaAddress") is { FixedArguments.Length: 1 } at && at.FixedArguments[0].Value is ulong address ? address : null);
         var member = $"{type.FullName}.{field.Name}";
         var declared = MapSurface.Declare(field.Name, field.FieldType, options, diagnostics, member, member);
-        return declared?.Of(field);
+        if (declared is null)
+            return null;
+
+        // An attribute that says something of one kind of map says nothing of another: refused, not ignored. A map of maps has its inner maps' attributes.
+        bool Is(MapKind kind) => declared.Kind == kind || declared.Inner?.Kind == kind;
+        var ofMaps = declared.Kind is MapKind.ArrayOfMaps or MapKind.HashOfMaps;
+        foreach (var (attribute, applies, whose) in new[]
+                 {
+                     ("StackDepth", Is(MapKind.StackTrace), "a StackTraceMap"),
+                     ("BloomHashes", Is(MapKind.BloomFilter), "a BloomFilter"),
+                     ("InnerMaxEntries", ofMaps, "a map of maps (ArrayOfMaps, HashOfMaps)"),
+                     ("InnerMapFlags", ofMaps, "a map of maps (ArrayOfMaps, HashOfMaps)"),
+                     ("ArenaAddress", declared.Kind == MapKind.Arena, "an Arena"),
+                     ("ArenaGlobal", false, "a global, not of a map"),
+                 })
+        {
+            if (!applies && Attribute(attribute) is not null)
+                diagnostics.Error(DiagnosticCodes.UnsupportedType, $"map '{member}' is [{attribute}], which is for {whose}: remove it.", null, member);
+        }
+
+        return declared.Of(field);
+    }
+
+    /// <summary>The attributes that say what a map is made with: on any other field they would say nothing, so they are refused there.</summary>
+    private static readonly string[] MapAttributes =
+    [
+        "MaxEntries", "MapFlags", "PinByName", "StackDepth", "BloomHashes", "InnerMaxEntries", "InnerMapFlags", "ArenaAddress",
+    ];
+
+    private const string ArenaGlobalAttribute = "ArenaGlobal";
+
+    private static void RefuseAttributes(ClrType type, ClrField field, string[] attributes, string what, DiagnosticBag diagnostics)
+    {
+        foreach (var attribute in attributes.Where(name => field.CustomAttributes.Any(a => a.TypeName == $"Nbpf.Kernel.{name}Attribute")))
+        {
+            var purpose = attribute == ArenaGlobalAttribute ? "puts a global in the arena" : attribute == "PinByName" ? "pins a map" : "says how a map is made";
+            diagnostics.Error(DiagnosticCodes.UnsupportedGlobal,
+                $"'{type.FullName}.{field.Name}' is [{attribute}], which {purpose}, but it is {what}: remove the attribute, or declare the field as the map it is meant to be.", null, $"{type.FullName}.{field.Name}");
+        }
     }
 
     /// <summary>
@@ -424,12 +469,9 @@ public static class ObjectModelReader
     /// </summary>
     private static void CheckLpmKey(ClrType type, ClrField field, TypeSig key, DiagnosticBag diagnostics)
     {
-        var layout = TypeLayouts.Of(key, out var reason);
+        var layout = TypeLayouts.Of(key, out _);
         if (layout is null)
-        {
-            diagnostics.Error(DiagnosticCodes.UnsupportedType, $"the key of LPM trie '{type.FullName}.{field.Name}' is '{key}': {reason}.", null, $"{type.FullName}.{field.Name}");
-            return;
-        }
+            return; // a key with no layout, which the map's declaration reports
 
         var ordered = layout.Fields.OrderBy(f => f.Value.Offset).ToList();
         if (ordered.Count < 2 || ordered[0].Value.Offset != 0 || ordered[0].Value.Type is not PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.UInt32 })

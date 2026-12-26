@@ -461,7 +461,7 @@ the real shape of the verifier problems is known.
   column are the statement's, from the PDB. NBPF1001 is the null dereference. The builder's
   own "unsupported" errors (an abort of one function) are now a backstop behind M3's checker,
   which finds every violation first and has a code per rule.
-- **Layouts** (`TypeLayouts`) follow `StructLayout` packing, and equal `Unsafe.SizeOf` and
+- **Layouts** (`TypeLayouts`) follow `StructLayout` packing (a `LayoutKind.Auto` struct is refused, since the runtime picks its layout), and equal `Unsafe.SizeOf` and
   `Marshal.OffsetOf` for the header types and for test structs with natural, `Pack = 1` and
   `Pack = 2` layout, nesting and enums. (Explicit field offsets and inline arrays, which the generated structures need, came later.)
 - **How it is checked.** `IrVerifier` (phi arity, edges, dominance of every use) runs on
@@ -502,14 +502,14 @@ the real shape of the verifier problems is known.
   | NBPF2003 | exceptions | `throw`, `try`/`finally`/`using`/`lock`, `checked` arithmetic |
   | NBPF2004 | indirect calls | function pointers and delegates (but a static method given to a helper that calls it back), virtual and interface methods |
   | NBPF2005 | disallowed call | the framework, generic methods, instance methods of classes, a program called or given as a callback |
-  | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a map or `MapValue` passed or returned, a map chosen at run time (but the one a map of maps holds) |
+  | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a `LayoutKind.Auto` struct, a map's attribute on a map of another kind, a map or `MapValue` passed or returned, a map chosen at run time (but the one a map of maps holds) |
   | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0; an attribute given a hook its enum does not have |
   | NBPF2008 | recursion | a function that reaches itself, with the cycle named |
   | NBPF2009 | stack | a call chain needing more than 512 bytes, with where they go |
   | NBPF2010 | static state | a static field outside the object, a map assigned, a readonly global written |
   | NBPF2011 | struct copy | `var copy = header`, a struct passed or returned by value |
   | NBPF2012 | other | `stackalloc`, `typeof`, `is`/`as` on objects |
-  | NBPF3001 to 3003 | declarations | a map without `[MaxEntries]`; a static constructor that is not constants; a global of an unfit type |
+  | NBPF3001 to 3003 | declarations | a map without `[MaxEntries]`; a static constructor that is not constants; a global of an unfit type, a `[ThreadStatic]` one, or a map's attribute on a field that is not a map |
   | NBPF3005 | declarations | an assembly with BPF objects built without optimizations |
   | NBPF3006 | declarations (a warning) | parameters declared for a kernel function the pinned BTF does not have |
   | NBPF3007 | declarations | two `[BpfObject]` classes with one name (ignoring case), which would be written to one object file |
@@ -793,7 +793,8 @@ gives each type its kernel number and its BTF definition, and the object model, 
 - **The definition is what the kernel accepts for the type.** A map whose key or value the kernel takes no BTF for has `key_size` and `value_size`; a storage map
   has the BTF types (which the kernel requires), no `max_entries` and `BPF_F_NO_PREALLOC`; an arena has `BPF_F_MMAPABLE`. What a type needs beyond `[MaxEntries]` is an
   attribute: `[StackDepth]`, `[BloomHashes]` (`map_extra`), `[InnerMaxEntries]`, `[InnerMapFlags]` and `[ArenaAddress]` (an arena's `map_extra`, which a
-  pinned arena needs to be mapped by another load).
+  pinned arena needs to be mapped by another load). An attribute is refused where it would say nothing: a map's on a field that is not a map, or one kind's
+  on a map of another kind (a map of maps takes its inner maps'). So is `[ThreadStatic]`: BPF has no thread-local storage, and a global is one for all CPUs.
 - **What the compiler refuses and what the kernel does.** A declaration that every kernel would refuse is a compile error where the compiler checks it: a size of
   no entries, an array or per-CPU array whose key is not 4 bytes, a ring buffer (either way round) whose size is not a power of two of at least 4096 bytes, `[StackDepth]` outside 1 to 655360, more than 15
   `[BloomHashes]`, an arena over 4 GB, an `[ArenaAddress]` that is not 4096-byte aligned or puts the arena across a 4 GB boundary, and the value and inner map

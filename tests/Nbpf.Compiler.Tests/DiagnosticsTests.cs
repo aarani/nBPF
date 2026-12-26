@@ -27,7 +27,7 @@ public partial class DiagnosticsTests
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "InnerMapMisuse", "ContextIndexes", "ContextSockets", "TracingMisuse", "HelperSizes");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "AutoLayoutUse", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "InnerMapMisuse", "ContextIndexes", "ContextSockets", "TracingMisuse", "HelperSizes");
 
     /// <summary>The kernel an object is compiled for, where it is not the default (5.15): the helper rules depend on it.</summary>
     private static CompilerOptions OptionsFor(string name) =>
@@ -342,6 +342,84 @@ public partial class DiagnosticsTests
         var error = Assert.Single(diagnostics);
         Assert.Equal(DiagnosticCodes.UnsupportedGlobal, error.Code);
         Assert.Contains("is [PinByName], which pins a map", error.Message);
+    }
+
+    /// <summary>Every diagnostic of one negative object, each told apart by what its message says.</summary>
+    private static void AssertReported(string name, string code, params string[] reasons)
+    {
+        using var set = new AssemblySet();
+        var diagnostics = new DiagnosticBag();
+        ReadOne(set.Open(NegativePath), diagnostics, name);
+
+        Assert.Equal(reasons.Length, diagnostics.Count());
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Error, code), (d.Severity, d.Code)));
+        Assert.All(reasons, reason => Assert.Single(diagnostics, d => d.Message.Contains(reason, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void What_a_local_function_captures_is_an_auto_layout_struct_of_the_programs_own_and_is_accepted()
+    {
+        using var set = new AssemblySet();
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(set.Open(NegativePath), diagnostics, "CapturedLocals");
+        var module = new IlToIr(model, diagnostics).BuildModule();
+
+        Assert.Empty(diagnostics);
+        Assert.NotEmpty(module.Functions);
+    }
+
+    [Fact]
+    public void A_map_of_a_struct_the_runtime_may_reorder_is_refused() => AssertReported("AutoLayoutMaps", DiagnosticCodes.UnsupportedType,
+        "byKey' has keys of type",
+        "byValue' has values of type");
+
+    [Fact]
+    public void ThreadStatic_on_a_map_or_a_global_is_refused_and_the_message_names_the_per_CPU_map() => AssertReported("ThreadStaticFields", DiagnosticCodes.UnsupportedGlobal,
+        "counter' is [ThreadStatic], and BPF has no thread-local storage (a map or a global is one, shared by all CPUs): for a value per CPU declare a PerCpuArrayMap<uint, T>",
+        "map' is [ThreadStatic]");
+
+    [Fact]
+    public void A_map_attribute_where_it_would_say_nothing_is_refused()
+    {
+        using var set = new AssemblySet();
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(set.Open(NegativePath), diagnostics, "MisplacedMapAttributes");
+
+        (string Code, string Reason)[] expected =
+        [
+            (DiagnosticCodes.UnsupportedGlobal, "Limit' is [MaxEntries]"),
+            (DiagnosticCodes.UnsupportedGlobal, "flagged' is [MaxEntries]"),
+            (DiagnosticCodes.UnsupportedGlobal, "flagged' is [MapFlags]"),
+            (DiagnosticCodes.UnsupportedGlobal, "sized' is [StackDepth]"),
+            (DiagnosticCodes.UnsupportedGlobal, "sized' is [BloomHashes]"),
+            (DiagnosticCodes.UnsupportedGlobal, "sized' is [InnerMaxEntries]"),
+            (DiagnosticCodes.UnsupportedGlobal, "sized' is [InnerMapFlags]"),
+            (DiagnosticCodes.UnsupportedGlobal, "sized' is [ArenaAddress]"),
+            (DiagnosticCodes.UnsupportedGlobal, "counter' is [MaxEntries]"),
+            (DiagnosticCodes.UnsupportedGlobal, "counter' is [ArenaGlobal]"),
+            (DiagnosticCodes.UnsupportedType, "deep' is [StackDepth], which is for a StackTraceMap"),
+            (DiagnosticCodes.UnsupportedType, "bloomed' is [BloomHashes], which is for a BloomFilter"),
+            (DiagnosticCodes.UnsupportedType, "outer' is [InnerMaxEntries], which is for a map of maps"),
+            (DiagnosticCodes.UnsupportedType, "inner' is [InnerMapFlags], which is for a map of maps"),
+            (DiagnosticCodes.UnsupportedType, "placed' is [ArenaAddress], which is for an Arena"),
+            (DiagnosticCodes.UnsupportedType, "arenaMap' is [ArenaGlobal], which is for a global"),
+            (DiagnosticCodes.UnsupportedType, "arrays' is [BloomHashes], which is for a BloomFilter"),
+        ];
+        Assert.Equal(expected.Length, diagnostics.Count());
+        Assert.All(expected, e => Assert.Single(diagnostics, d => d.Code == e.Code && d.Message.Contains(e.Reason, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Each_kind_of_map_takes_its_own_attributes_and_a_map_of_maps_takes_the_inner_maps()
+    {
+        using var set = new AssemblySet();
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(set.Open(NegativePath), diagnostics, "UsedMapAttributes");
+
+        Assert.Empty(diagnostics);
+        // [StackDepth] on a map of stack traces' maps says how deep the inner ones go.
+        var byTenant = model.Maps.Single(m => m.Name == "stacksByTenant");
+        Assert.Equal(4 * 8, byTenant.Inner!.ValueBytes);
     }
 
     [Fact]

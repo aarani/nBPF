@@ -150,6 +150,15 @@ public static class TypeLayouts
             return new TypeLayout(checked(each.Size * length), each.Align, EmptyFields, new InlineArrayLayout(element, length));
         }
 
+        // The runtime may put an auto-layout struct's fields in another order than they are written, so the host and the program would not agree where each one is.
+        // A struct C# writes for itself (what a local function captures) is auto too, and only the program that made it ever sees it.
+        if ((clr.Attributes & TypeAttributes.LayoutMask) == TypeAttributes.AutoLayout
+            && !clr.CustomAttributes.Any(a => a.TypeName == "System.Runtime.CompilerServices.CompilerGeneratedAttribute"))
+        {
+            reason = $"'{clr.FullName}' is LayoutKind.Auto, so the runtime chooses where its fields are: remove that [StructLayout], or make it LayoutKind.Sequential";
+            return null;
+        }
+
         var isExplicit = (clr.Attributes & TypeAttributes.LayoutMask) == TypeAttributes.ExplicitLayout;
         var offset = 0;
         var end = 0;
