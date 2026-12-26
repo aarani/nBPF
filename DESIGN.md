@@ -868,6 +868,20 @@ Two groups, handled differently because their sizes differ by three orders of ma
   carries names and types but no comments, so these fields have no documentation beyond their kernel name and offset unless
   a later step reads the kernel source for kernel-doc text.
 
+**Structures a program hands a helper** are of the UAPI surface, not the internal types, and are laid out from `bpf.h` by
+`eng/gen-helpers.cs` (`HelperStructs.g.cs`, in `Nbpf.Kernel.Structs` of the core, with the header's comments; `eng/gen-vmlinux.cs` leaves them to it).
+The rule that picks them, applied to every helper of the table: **the newest `bpf.h` defines the structure, a helper takes it by pointer as memory,
+and no helper says it is anything else.** A context or a socket is the kernel's memory; a spin lock, a timer and a dynptr are objects with types of
+their own in `Nbpf.Kernel`; the structures the maps' members take (`BpfPerfEventValue`) are declared there already. What is left today is
+`bpf_fib_lookup`, `bpf_pidns_info`, `bpf_redir_neigh`, `bpf_sock_tuple`, `bpf_tunnel_key`, `bpf_xfrm_state` and `btf_ptr`. Their `Bpf.*` stubs stay
+generic (`in T`, `ref T`), so they take the generated type and a program's own layout alike.
+
+**A structure that grew** is why each of those stubs also has an overload with a `size`, C's `bpf_skb_set_tunnel_key(skb, &key, size, flags)`. A
+helper refuses a size its kernel does not know, so a program built with today's whole type passes an older kernel the size the structure had then,
+which the generator records from every release's header as `SizeFromLinux<x>_<y>` constants (`bpf_tunnel_key` is 28 bytes before Linux 5.19 and 44
+from it; `net/core/filter.c` of every supported series takes both, the older ones only the first). The compiler refuses a constant size beyond the
+type; the verifier checks one it cannot see. The others have had one size.
+
 **How the internal types ship** (decided): everything, pre-generated, split into packages named for what is in them. The core,
 `Nbpf.Kernel.Types`, has the marker type of every structure (`Vmlinux.TaskStruct`, so a pointer to any of them can be named) and the
 accessors of a curated list (`eng/vmlinux/roots.txt`: `task_struct` and what it embeds, `sk_buff`). The rest of the accessors are in

@@ -35,7 +35,7 @@ internal static class HelperStubs
     {
         if (register is "z" or "sR")
             return (register[^1], 0);
-        var kind = register.Length > 0 && "#sbilNtwnvV".Contains(register[0]) ? register[0] : '\0';
+        var kind = register.Length > 0 && "#sbcilNtwnvV".Contains(register[0]) ? register[0] : '\0';
         var style = kind == '#' ? NumberStyles.AllowLeadingSign : NumberStyles.None;
         return long.TryParse(register.AsSpan(kind == '\0' ? 0 : 1), style, CultureInfo.InvariantCulture, out var number) ? (kind, number) : null;
     }
@@ -56,6 +56,8 @@ internal sealed partial class FunctionBuilder
                 ('#', var n) => Const(IrShape.I64, n),
                 ('R', _) => Const(IrShape.I32, SizeOfResult(method)),
                 ('s', var n) => Const(IrShape.I32, SizeOfReferent(method, (int)n)),
+                // "c": the argument is the size the program gives of the memory of the argument before it, at most what that one's type holds.
+                ('c', var n) => SizeWithin(method, values[(int)n], (int)n - 1),
                 ('b', var n) => TypedPointer(method, values[(int)n], (int)n),
                 ('i', var n) => TypeId(method, (int)n),
                 ('l', var n) => LocalTypeId(method.GenericArguments[(int)n]),
@@ -78,17 +80,33 @@ internal sealed partial class FunctionBuilder
         // per_cpu_ptr and kptr_xchg give either: a kernel pointer, which the compiler does not ask a null check of, or a value it does.
         if (!stub.Kfunc && !cls.IsMapValue && stub.Helper is "per_cpu_ptr" or "this_cpu_ptr" or "kptr_xchg")
             call.Sub = HelperResults.KernelPointer;
-        // An "s" register is the size of what a ref or in parameter refers to, and that parameter's own register is the memory of that size.
-        call.Buffers = stub.Registers
-            .Where(register => register[0] == 's')
-            .Select(register => (Operand: stub.Registers.ToList().IndexOf(register[1..]), Size: operands[stub.Registers.ToList().IndexOf(register)].Imm))
+        // An "s" register is the size of what a ref or in parameter refers to, and a "c" register the size the program gives of one; that parameter's own
+        // register is the memory of that size. A size that is not a constant here can be anything up to the type's.
+        var registers = stub.Registers.ToList();
+        call.Buffers = registers
+            .Select((register, position) => (register, position))
+            .Where(r => r.register[0] is 's' or 'c')
+            .Select(r =>
+            {
+                var buffered = (int)HelperStubs.ParseRegister(r.register)!.Value.Number - (r.register[0] == 'c' ? 1 : 0);
+                return (Operand: registers.IndexOf(buffered.ToString(CultureInfo.InvariantCulture)),
+                    Size: operands[r.position] is { Op: Op.Const } given ? (int)given.Imm : SizeOfReferent(method, buffered));
+            })
             .Where(buffer => buffer.Operand >= 0)
-            .Select(buffer => (buffer.Operand, (int)buffer.Size))
             .ToList();
         // A result that is a node is given as the object it is in (C's container_of), where there is one.
         if (stub.Node is { } kind && cls.IsMapValue)
             return Entry.Of(ContainerOf(call, NodeOffset(method, method.GenericArguments[0], kind)));
         return cls.Kind == ClassKind.Void ? null : Entry.Of(call);
+    }
+
+    /// <summary>A size the program passes for the memory of the <c>ref</c> or <c>in</c> parameter <paramref name="buffered"/>: a constant one beyond what its type holds is refused.</summary>
+    private IrInst SizeWithin(MethodRef method, IrInst size, int buffered)
+    {
+        var holds = SizeOfReferent(method, buffered);
+        if (size is { Op: Op.Const } && (ulong)size.Imm > (ulong)holds)
+            throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{method.Name}' is given a size of {size.Imm} bytes, and what it refers to has {holds}.");
+        return size;
     }
 
     /// <summary>Where the one field of kernel type <paramref name="node"/> (a list's or a tree's link) is in <paramref name="type"/>.</summary>

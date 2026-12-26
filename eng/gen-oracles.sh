@@ -35,6 +35,7 @@ sources=("$src"/*.bpf.c)
 for c in "${sources[@]}"; do
     o="$out/$(basename "${c%.c}").o"
     # -g is mandatory: no debug info means no BTF section at all.
-    "$clang" -target bpf -O2 -g -mcpu=v3 -c "$c" -o "$o"
+    # An oracle that includes a kernel header needs the machine's asm/, which -target bpf does not search; after all else, so no other include changes.
+    "$clang" -target bpf -O2 -g -mcpu=v3 -idirafter "/usr/include/$(uname -m)-linux-gnu" -c "$c" -o "$o"
     echo "wrote ${o#"$root/"} ($(wc -c < "$o" | tr -d ' ') bytes)"
 done

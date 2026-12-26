@@ -1,4 +1,5 @@
 using Nbpf.Kernel;
+using BpfSockTuple = Nbpf.Kernel.Structs.BpfSockTuple;
 
 namespace Nbpf.Compiler.Fixtures;
 
@@ -131,13 +132,6 @@ public static partial class TypedCallbacks
     }
 }
 
-/// <summary>The IPv4 form of <c>struct bpf_sock_tuple</c>, in network byte order.</summary>
-public struct Ipv4Tuple
-{
-    public uint SourceAddress, DestinationAddress;
-    public ushort SourcePort, DestinationPort;
-}
-
 /// <summary>
 /// A socket found by its addresses (<c>bpf_sk_lookup_tcp</c>), read through its handle once it is checked, and released. Slots of <c>seen</c>: 0 its port, 1 its
 /// state, 2 whether its TCP state had a congestion window.
@@ -145,17 +139,17 @@ public struct Ipv4Tuple
 [BpfObject(License = "GPL")]
 public static partial class TypedSockets
 {
-    static readonly ushort ListenPort = 0; // network byte order
+    static readonly ushort ListenPort = 0;
 
     [MaxEntries(4)] static ArrayMap<uint, ulong> seen;
 
     [Tc]
     public static TcAction Find(SkBuffContext skb)
     {
-        Ipv4Tuple tuple = default;
-        tuple.DestinationAddress = 0x0100007F; // 127.0.0.1
-        tuple.DestinationPort = ListenPort;
-        var sock = Bpf.SkLookupTcp(skb, in tuple, ulong.MaxValue /* BPF_F_CURRENT_NETNS */, 0);
+        BpfSockTuple tuple = default;
+        tuple.Ipv4.Daddr = 0x7F000001; // 127.0.0.1: the tuple is big-endian in memory, which the members see to
+        tuple.Ipv4.Dport = ListenPort;
+        var sock = Bpf.SkLookupTcp(skb, in tuple.Ipv4, ulong.MaxValue /* BPF_F_CURRENT_NETNS */, 0);
         if (sock.IsNull)
             return TcAction.Ok;
 

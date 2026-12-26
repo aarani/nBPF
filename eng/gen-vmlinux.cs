@@ -379,9 +379,13 @@ text.Append(classes);
 
 // ---- the value types: the layout of every structure, as a C# struct a program copies from a packet or reads in place
 var values = new ValueEmitter(structs, typedefStructs, typeNames, valueNames, memberOverrides, valueOverrides, problems, noDocs);
-var placement = values.Place(curated, groups);
+// The structures a program hands a helper are laid out by eng/gen-helpers.cs from the UAPI header, with its comments, in the core (HelperStructs.g.cs): they
+// are placed there, so that what embeds one names it, and are not written here a second time.
+var fromHeader = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(root, "src", "Nbpf.Kernel.Types", "HelperStructs.g.cs")), @"^/// <summary><c>struct (\w+)</c>", System.Text.RegularExpressions.RegexOptions.Multiline)
+    .Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+var placement = values.Place(curated.Concat(fromHeader).ToList(), groups);
 var here = group ?? ""; // "" is the core
-var valueTypes = placement.Where(p => p.Value == here).Select(p => p.Key).Order(StringComparer.Ordinal).ToList();
+var valueTypes = placement.Where(p => p.Value == here && !fromHeader.Contains(p.Key)).Select(p => p.Key).Order(StringComparer.Ordinal).ToList();
 if (limit > 0)
     valueTypes = valueTypes.Take(limit).ToList();
 var structsText = values.Emit(valueTypes, arrays: group is null ? placement.Keys : null);

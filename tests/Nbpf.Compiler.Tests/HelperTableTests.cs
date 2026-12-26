@@ -152,10 +152,13 @@ public class HelperTableTests
             {
                 if (register is "sR" or "z" || register[0] == '#')
                     continue;
-                var index = int.Parse(register.TrimStart('s', 't', 'n', 'v', 'b'));
+                var index = int.Parse(register.TrimStart('s', 't', 'n', 'v', 'b', 'c'));
                 Assert.InRange(index, 0, register[0] == 'v' ? parameters.Count : parameters.Count - 1);
                 if (register[0] == 's')
                     Assert.True(parameters[index].IsByRef && parameters[index].GetElementType()!.IsGenericMethodParameter, $"{stub.Name}: {register} is the size of something that is not a ref to a type argument");
+                // A size the program gives ("c") is of the parameter before it, which is such a ref, and is an integer itself.
+                if (register[0] == 'c')
+                    Assert.True(parameters[index - 1].IsByRef && parameters[index - 1].GetElementType()!.IsGenericMethodParameter && parameters[index].IsPrimitive, $"{stub.Name}: {register} is not the size of a ref to a type argument");
             }
         }
     }

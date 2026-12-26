@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
@@ -89,7 +88,7 @@ public class KernelHelperTests
         var port = ((IPEndPoint)listener.LocalEndPoint!).Port;
         using var obj = BpfObject.Load(
             ObjectWriterTests.WriteObject("TypedSockets"),
-            new BpfLoadOptions { Constants = new Dictionary<string, long> { ["ListenPort"] = BinaryPrimitives.ReverseEndianness((ushort)port) } });
+            new BpfLoadOptions { Constants = new Dictionary<string, long> { ["ListenPort"] = port } });
         var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
 
         obj.Programs["Find"].TestRun(new byte[64]);
