@@ -283,7 +283,7 @@ public partial class KernelTracingProgramTests
         using var obj = BpfObject.Load(ObjectOf("TaskIterator"));
         var program = new IteratorProgram(obj.Programs["Tasks"]);
         var options = new IteratorOptions { ProcessId = Environment.ProcessId };
-        if (Environment.OSVersion.Version < new Version(6, 1))
+        if (!KernelReleaseGate.Has("6.1", KernelAnswers.UnionHasMember("bpf_iter_link_info", "task")))
         {
             Assert.Equal("6.1", Assert.Throws<BpfFeatureUnsupportedException>(() => program.Attach(options)).MinimumKernel);
             return;
@@ -428,7 +428,8 @@ public partial class KernelTracingProgramTests
         var control = Assert.Single(obj.StructOps).Value;
         Assert.Equal(("Nbpf", "tcp_congestion_ops", false), (control.Name, control.Structure, control.RequiresLink));
         var calls = obj.Maps["calls"].AsTyped<uint, ulong>();
-        var links = Environment.OSVersion.Version >= new Version(6, 4);
+        // The struct the kernel keeps such a link in. (BPF_LINK_TYPE_STRUCT_OPS is listed before there is one: 6.1 has it.)
+        var links = KernelReleaseGate.Has("6.4", KernelAnswers.HasStruct("bpf_struct_ops_link"));
 
         using (var registered = control.Attach())
         {

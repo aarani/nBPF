@@ -743,7 +743,9 @@ the real shape of the verifier problems is known.
   catalog already dated agree with it, every stub matches its prototype, every integer-only helper has a stub,
   and the checked-in probe files equal the generated table. **Against kernels:** no helper loads on a kernel older
   than the release the headers give it (`HelperProbeTests`, run on 6.8.12 and 6.18.64: no counterexample in about
-  3,400 probes each), and the recorded probe file still describes the running kernel. The decisions have unit tests on
+  3,400 probes each), and every helper that loads is one the kernel's own `enum bpf_func_id` lists under the same id
+  and name. A distribution's kernel that backports helpers (RHEL 8) is held to the second alone. The recorded probe
+  file still describes the running kernel. The decisions have unit tests on
   the real data and on synthetic data, and the diagnostics have negative fixtures (`HelperUse` at target 6.8,
   `HelperTooNew` at the default). The backend is tested on the interpreter with modelled helpers, and a
   `HelperCalls` fixture runs in the kernel. Mutations that make a test fail: the wrong id in the call, the

@@ -16,19 +16,19 @@ public class TracingProgramTypeTests
 {
     private static KernelFeatures Kernel => KernelFeatures.Running;
 
-    private static bool Since(int major, int minor) => Environment.OSVersion.Version >= new Version(major, minor);
-
-    // eng/kernel configures every one of these from the release it appears in.
+    // eng/kernel configures every one of these from the release it appears in. What the kernel has is read from its own BTF, not asked of the probes under test.
     [LinuxFact]
     public void Each_program_type_is_probed_as_present_from_its_release_on()
     {
         Assert.True(Kernel.HasProgramType(BpfProgType.RawTracepoint));
         Assert.True(Kernel.HasProgramType(BpfProgType.RawTracepointWritable));
         Assert.True(Kernel.HasProgramType(BpfProgType.PerfEvent));
-        Assert.Equal(Since(5, 6), Kernel.HasProgramType(BpfProgType.StructOps));
-        Assert.Equal(Since(5, 6), Kernel.HasMapType(BpfMapType.StructOps));
-        Assert.Equal(Since(5, 7), Kernel.HasProgramType(BpfProgType.Lsm));
-        Assert.Equal(Since(5, 14), Kernel.HasProgramType(BpfProgType.Syscall));
+        static bool Has(string since, string enumeration, string value) => KernelReleaseGate.Has(since, KernelAnswers.Lists(enumeration, value));
+
+        Assert.Equal(Has("5.6", "bpf_prog_type", "BPF_PROG_TYPE_STRUCT_OPS"), Kernel.HasProgramType(BpfProgType.StructOps));
+        Assert.Equal(Has("5.6", "bpf_map_type", "BPF_MAP_TYPE_STRUCT_OPS"), Kernel.HasMapType(BpfMapType.StructOps));
+        Assert.Equal(Has("5.7", "bpf_prog_type", "BPF_PROG_TYPE_LSM"), Kernel.HasProgramType(BpfProgType.Lsm));
+        Assert.Equal(Has("5.14", "bpf_prog_type", "BPF_PROG_TYPE_SYSCALL"), Kernel.HasProgramType(BpfProgType.Syscall));
     }
 
     [LinuxTheory]
@@ -40,10 +40,12 @@ public class TracingProgramTypeTests
     public void A_btf_typed_program_loads_from_its_release_on_and_says_so_before(TracingAttachType type, string name, int major, int minor)
     {
         BpfInsn[] insns = [Asm.MovImm(Reg.R0, 0), Asm.Exit()];
-        if (!Since(major, minor))
+        var since = $"{major}.{minor}";
+        var has = Kernel.HasAttachTarget(TracingAttachment.ProgramTypeFor(type), TracingAttachment.AttachTypeFor(type));
+        if (!KernelReleaseGate.Has(since, has))
         {
             var e = Assert.Throws<BpfFeatureUnsupportedException>(() => BpfProgram.LoadTracing(type, name, insns));
-            Assert.Equal($"{major}.{minor}", e.MinimumKernel);
+            Assert.Equal(since, e.MinimumKernel);
             return;
         }
 
@@ -129,7 +131,8 @@ public class TracingProgramTypeTests
 
         using var attachment = program.AttachPerfEvent(PerfEventOptions.CpuClock(1000), mechanism);
         Assert.True(attachment.EventCount >= 1);
-        Assert.Equal(mechanism == PerfEventAttachMechanism.Ioctl || !Since(5, 15) ? PerfEventAttachMechanism.Ioctl : PerfEventAttachMechanism.Link, attachment.Mechanism);
+        var links = KernelReleaseGate.Has("5.15", Kernel.HasAttachFeature(BpfAttachFeature.PerfLinkCookie)); // the cookie came with the link
+        Assert.Equal(mechanism == PerfEventAttachMechanism.Ioctl || !links ? PerfEventAttachMechanism.Ioctl : PerfEventAttachMechanism.Link, attachment.Mechanism);
         Eventually(() => map[0u] == 1, "no sample ran the program");
     }
 

@@ -4,7 +4,7 @@ name: RHEL 8 kernel
 # it: which helpers each program type may call, and what the loader and compiled-program tests do. It is a
 # measurement, not a support claim (KERNELS.md): the job fails only if the measurement did not happen (the kernel did
 # not boot, a suite did not run to its end, a result is missing), and failed tests are its report. The kernel reports
-# 4.18 but has much of a newer BPF subsystem backported, so the tests' release-number gates are off
+# 4.18 but has much of a newer BPF subsystem backported, so the tests' release-number gates and checks are off
 # (NBPF_IGNORE_KERNEL_RELEASE); the gates that probe the kernel stay.
 #
 # live-kernels.yml calls it, as a job of its own run, to use the tests that run built once. So it has no triggers of its

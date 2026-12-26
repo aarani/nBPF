@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Nbpf.Core.Insns;
@@ -10,8 +11,8 @@ namespace Nbpf.Core.Tests;
 /// <summary>
 /// The split-privilege model (DESIGN §9): what a process without any capability can do with what a privileged one pinned. The child drops to the user
 /// "nobody" and opens the pins. Before Linux 5.19 <c>kernel.unprivileged_bpf_disabled</c> refuses it every bpf(2) command, opening included; from
-/// 5.19 it refuses only creating maps and loading programs, and the pin's file mode decides. No CI kernel before 5.19 boots with the sysctl set, so
-/// in the QEMU guest the test sets it for a second child and clears it again.
+/// 5.19 it refuses only creating maps and loading programs, and the pin's file mode decides. The QEMU guests of the CI boot with the sysctl clear, so
+/// there the test sets it for a second child and clears it again.
 /// </summary>
 [SupportedOSPlatform("linux")]
 public partial class UnprivilegedPinTests
@@ -59,37 +60,53 @@ public partial class UnprivilegedPinTests
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Pin("private")));
 
         Dictionary<string, string> Child() => TestChildProcess.Run(TestChildProcess.OpenUnprivileged, Pin("shared"), Pin("private"), Pin("program"));
-        var seen = Child();
-
-        var refusesAll = Environment.OSVersion.Version < new Version(5, 19);
-        if (refusesAll && File.ReadAllText(Sysctl).Trim() != "0")
+        if (File.ReadAllText(Sysctl).Trim() != "0")
         {
-            AssertRefused(seen);
-            Assert.Equal(42UL, map[0]);
+            AssertAsTheSysctlSetSays(Child, map);
             return;
         }
 
-        Assert.Equal("42", seen["read"]);
-        Assert.Equal("written", seen["write"]);
-        Assert.Equal(43UL, map[0]);
-        Assert.StartsWith($"errno {EACCES}:", seen["private"]);
-        Assert.Equal("Xdp", seen["program"]);
+        AssertOpenedByMode(Child(), map, read: 42);
 
-        // The same again with the sysctl set, where it refuses everything and where changing it disturbs nothing: the QEMU guest, whose tests are
-        // all root's. 2 and not 1, which stays until the kernel boots again.
-        if (!refusesAll || !InQemuGuest)
+        // The same again with the sysctl set, where changing it disturbs nothing: the QEMU guest, whose tests are all root's. 2 and not 1, which
+        // stays until the kernel boots again.
+        if (!InQemuGuest)
             return;
         File.WriteAllText(Sysctl, "2");
         try
         {
-            AssertRefused(Child());
+            AssertAsTheSysctlSetSays(Child, map);
         }
         finally
         {
             File.WriteAllText(Sysctl, "0");
         }
+    }
 
+    /// <summary>With the sysctl set, what the kernel answers the first attempt says which kind it is, and every other attempt has to agree.</summary>
+    private static void AssertAsTheSysctlSetSays(Func<Dictionary<string, string>> child, BpfMap<uint, ulong> map)
+    {
+        var before = map[0]; // what the child is to find, read before it may write
+        var seen = child();
+        var refusesAll = seen["read"].StartsWith($"errno {EPERM}:", StringComparison.Ordinal);
+        if (KernelReleaseGate.Has("5.19", !refusesAll))
+        {
+            AssertOpenedByMode(seen, map, read: before);
+            return;
+        }
+
+        AssertRefused(seen);
+        Assert.Equal(before, map[0]);
+    }
+
+    /// <summary>The child opened what the pins' modes let it: it read <paramref name="read"/> from the shared map and wrote 43 to it.</summary>
+    private static void AssertOpenedByMode(Dictionary<string, string> seen, BpfMap<uint, ulong> map, ulong read)
+    {
+        Assert.Equal(read.ToString(CultureInfo.InvariantCulture), seen["read"]);
+        Assert.Equal("written", seen["write"]);
         Assert.Equal(43UL, map[0]);
+        Assert.StartsWith($"errno {EACCES}:", seen["private"]);
+        Assert.Equal("Xdp", seen["program"]);
     }
 
     /// <summary>Every attempt of the child was refused with EPERM, and the message names the sysctl.</summary>
