@@ -12,11 +12,20 @@ namespace Nbpf.Compiler.Analysis;
 /// at the C# line of the call. A helper called from a function that several programs share is checked for
 /// each program, so a helper one program may call and another may not is reported once, for the other.
 /// A call the target allows that passes a constant size larger than the structure had on that kernel is
-/// warned about (NBPF5004).
+/// warned about (NBPF5004). A delete from a socket map, which newer kernels take from some program types,
+/// is NBPF5002 where the target is that new.
 /// </summary>
 internal static class HelperChecker
 {
     private static readonly KernelVersion XdpFragsSince = new(5, 18);
+
+    /// <summary>
+    /// From this release the verifier lets these kinds of program delete nothing from a socket map (its <c>may_update_sockmap</c>); before it they may. The
+    /// other kinds of program that may, still may, and the rest never could.
+    /// </summary>
+    private static readonly KernelVersion SockMapDeleteEnds = new(7, 3);
+
+    private static readonly ProgramKind[] SockMapDeleteEnded = [ProgramKind.Xdp, ProgramKind.Tc, ProgramKind.SocketFilter, ProgramKind.FlowDissector];
 
     internal static void Run(IrModule module, KernelVersion target, DiagnosticBag diagnostics, IReadOnlyList<ProbedKernel>? probed = null)
     {
@@ -32,7 +41,9 @@ internal static class HelperChecker
             var floor = program.Program.Section == "xdp.frags" && target < XdpFragsSince ? XdpFragsSince : target;
             if (TracingProgramTypes.Since(program.Program) is { } since && since > floor)
                 floor = since;
-            foreach (var call in CallsReachableFrom(program))
+            if (floor >= SockMapDeleteEnds && SockMapDeleteEnded.Contains(kind))
+                CheckSocketMapDeletes(program, kind, floor, reported, diagnostics);
+            foreach (var call in ReachableFrom(program).Where(i => i.Op is Op.CallHelper or Op.RingbufReserve))
             {
                 var info = HelperTable.FindByKernelName(call.Op == Op.RingbufReserve ? "bpf_ringbuf_reserve" : (string)call.Aux!);
                 if (info is null)
@@ -90,8 +101,21 @@ internal static class HelperChecker
         }
     }
 
-    /// <summary>The helper calls in a program and in every function it calls, directly or not.</summary>
-    private static IEnumerable<IrInst> CallsReachableFrom(IrFunction program)
+    private static void CheckSocketMapDeletes(IrFunction program, ProgramKind kind, KernelVersion target, HashSet<(string Code, SourceLocation? Where, string Helper)> reported, DiagnosticBag diagnostics)
+    {
+        foreach (var delete in ReachableFrom(program).Where(i => i.Op == Op.MapDelete))
+        {
+            if (delete.Aux is not MapInfo { Kind: MapKind.SockMap or MapKind.SockHash } map)
+                continue;
+            if (reported.Add((DiagnosticCodes.HelperWrongProgramType, delete.Loc, map.Name)))
+                diagnostics.Error(DiagnosticCodes.HelperWrongProgramType,
+                    $"'{map.Name}' is a socket map, which {kind} programs cannot delete from on the target kernel {target}: from Linux {SockMapDeleteEnds} " +
+                    "the kernel's verifier refuses the program. Delete from a sockops, sk_lookup or sk_reuseport program, or from the host.", delete.Loc);
+        }
+    }
+
+    /// <summary>The instructions of a program and of every function it calls, directly or not.</summary>
+    private static IEnumerable<IrInst> ReachableFrom(IrFunction program)
     {
         var seen = new HashSet<IrFunction>();
         var pending = new Stack<IrFunction>();
@@ -103,9 +127,8 @@ internal static class HelperChecker
                 continue;
             foreach (var inst in function.Instructions)
             {
-                if (inst.Op is Op.CallHelper or Op.RingbufReserve)
-                    yield return inst;
-                else if (inst.Op is Op.Call or Op.FuncAddr && inst.Aux is IrFunction callee)
+                yield return inst;
+                if (inst.Op is Op.Call or Op.FuncAddr && inst.Aux is IrFunction callee)
                     pending.Push(callee);
             }
         }
