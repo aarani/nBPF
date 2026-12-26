@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 
@@ -65,7 +66,18 @@ public sealed unsafe class BpfSequenceMap<TValue> : IDisposable
         return view;
     });
 
-    /// <summary>Closes the map's fd, for a map opened by <see cref="Open"/>; a view of a map of an object leaves it to the object.</summary>
+    /// <summary>
+    /// Opens the queue or stack <paramref name="map"/> is a descriptor of, as <see cref="BpfObjectMap.Open(SafeHandle)"/> does: the result owns a duplicate of it,
+    /// and the caller keeps <paramref name="map"/>. <typeparamref name="TValue"/> must be the size of its values.
+    /// </summary>
+    public static BpfSequenceMap<TValue> Open(SafeHandle map) => BpfObjectMap.Open(map, opened =>
+    {
+        var view = opened.AsSequence<TValue>();
+        view.OwnsHandle = true;
+        return view;
+    });
+
+    /// <summary>Closes the map's fd, for a map opened by <c>Open</c>; a view of a map of an object leaves it to the object.</summary>
     public void Dispose()
     {
         if (OwnsHandle)
