@@ -9,7 +9,7 @@ namespace Nbpf.Core.Tests;
 
 /// <summary>
 /// The differential oracle (DESIGN.md 8.2): every clang-built object of the tests, relocated by libbpf and by nBPF against the same BTF, must come out as the
-/// same instructions. <c>eng/interop-libbpf-oracle.sh</c> has libbpf relocate them (tests/Interop/libbpf-relocate.c) and writes what it did to the directory
+/// same instructions, and so must those with CO-RE relocations against the BTF of every kernel of the portability matrix. <c>eng/interop-libbpf-oracle.sh</c> has libbpf relocate them (tests/Interop/libbpf-relocate.c) and writes what it did to the directory
 /// <c>NBPF_ORACLE_DIR</c> names; this relocates the same objects with the loader's own steps, stopping short of making a map or loading a program. Without
 /// that variable the test does nothing, unless <c>NBPF_ORACLE_REQUIRED</c> says it has to.
 /// </summary>
@@ -21,6 +21,7 @@ public class LibbpfOracleTests
     private sealed class Relocated
     {
         public string? Error { get; set; }
+        public bool HasCoreRelocations { get; set; }
         public SortedDictionary<string, Program> Programs { get; } = new(StringComparer.Ordinal);
     }
 
@@ -38,19 +39,29 @@ public class LibbpfOracleTests
         var seen = new HashSet<(string, string)>();
         var report = new StringBuilder();
         var compared = 0;
+        var unlisted = 0;
+        var withCore = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var dump in Directory.GetFiles(dumps, "*.libbpf.txt").Order(StringComparer.Ordinal))
+        // The pinned BTF first: it has every object, and says which of them the other kernels have to be asked about.
+        var files = Directory.GetFiles(dumps, "*.libbpf.txt").OrderBy(f => Path.GetFileName(f) != Pinned).ThenBy(f => f, StringComparer.Ordinal).ToList();
+        Assert.Equal(Pinned, Path.GetFileName(files.FirstOrDefault()));
+        foreach (var dump in files)
         {
             var (btfPath, objects) = Parse(File.ReadLines(dump));
             var target = BtfReader.Read(File.ReadAllBytes(Path.Combine(root, btfPath)));
+            foreach (var missing in withCore.Except(objects.Select(o => o.Path)).ToList())
+                report.AppendLine().AppendLine($"{missing} has CO-RE relocations and was not relocated against {Path.GetFileName(btfPath)}: add it to the list in eng/interop-libbpf-oracle.sh.");
             foreach (var (path, theirs) in objects)
             {
                 var ours = Relocate(File.ReadAllBytes(Path.Combine(root, path)), target);
+                if (ours.HasCoreRelocations)
+                    withCore.Add(path);
                 foreach (var (program, difference) in Compare(theirs, ours))
                 {
                     var listed = new[] { (path, program), (path, "*") }.Where(expected.ContainsKey).ToList();
                     seen.UnionWith(listed);
-                    if (listed.Count == 0)
+                    // A systematic difference shows in every object against every kernel: the message stays readable.
+                    if (listed.Count == 0 && ++unlisted <= 20)
                         report.AppendLine().AppendLine($"{path}, program {program}, against {Path.GetFileName(btfPath)}:").Append(difference);
                 }
                 compared += theirs.Programs.Count;
@@ -58,10 +69,15 @@ public class LibbpfOracleTests
         }
 
         Assert.True(compared > 0, $"no program in {dumps}: nothing was compared");
+        if (unlisted > 20)
+            report.AppendLine().AppendLine($"... and {unlisted - 20} more.");
         foreach (var (path, program) in expected.Keys.Where(k => !seen.Contains(k)))
             report.AppendLine().AppendLine($"{path} {program}: listed in eng/oracle-expected-differences.txt ({expected[(path, program)]}), and no longer differs: remove the line.");
         Assert.True(report.Length == 0, $"libbpf and nBPF relocate differently:{report}");
     }
+
+    /// <summary>The dump against the pinned BTF, of every object; the others are of the kernels of the portability matrix.</summary>
+    private const string Pinned = "pinned.libbpf.txt";
 
     /// <summary>The differences the file lists: <c>object program #issue why</c>, where the program may be <c>*</c> for all of an object.</summary>
     private static Dictionary<(string Object, string Program), string> ReadExpected(string path)
@@ -119,6 +135,7 @@ public class LibbpfOracleTests
         {
             var kernelBtf = new Lazy<IBtfTypeGraph>(TracingAttachment.LoadKernelBtf);
             var opened = BpfObject.Open(bytes, new BpfLoadOptions { TargetBtf = target }, kernelBtf);
+            relocated.HasCoreRelocations = opened.ExtInfo is { CoreRelos.Count: > 0 };
             var specs = BpfMapPlanner.Plan(opened.Elf, opened.Btf);
             var names = specs.Select(s => s.Name).Concat(opened.Externs.Config is null ? [] : [".kconfig"]).ToList();
             var fds = names.Select((name, i) => (name, fd: 1000 + i)).ToDictionary(m => m.name, m => m.fd);
@@ -156,6 +173,10 @@ public class LibbpfOracleTests
 
     private static IEnumerable<(string Program, string Difference)> Compare(Relocated libbpf, Relocated nbpf)
     {
+        // A relocation that means two things on a kernel is refused by both, which agrees.
+        if (libbpf.Error?.Contains("relo", StringComparison.Ordinal) == true && nbpf.Error?.StartsWith(nameof(CoreReloException), StringComparison.Ordinal) == true)
+            yield break;
+
         if (libbpf.Error is not null || nbpf.Error is not null)
         {
             yield return ("*", $"  libbpf: {libbpf.Error ?? "relocates it"}\n  nBPF:   {nbpf.Error ?? "relocates it"}\n");

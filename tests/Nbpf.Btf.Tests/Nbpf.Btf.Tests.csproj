@@ -11,6 +11,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Btf/Nbpf.Btf.csproj" />
+    <!-- For the CO-RE portability matrix: the fixtures' objects are read, and patched as the loader patches them. -->
+    <ProjectReference Include="../../src/Nbpf.Elf/Nbpf.Elf.csproj" />
+    <ProjectReference Include="../../src/Nbpf.Core/Nbpf.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures/*.btf;Fixtures/*.btf.ext" CopyToOutputDirectory="PreserveNewest" />
