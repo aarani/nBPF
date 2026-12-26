@@ -80,7 +80,17 @@ internal static class SignCommand
         if (!File.Exists(certificate))
             return Fail($"there is no certificate at '{certificate}'.");
         // bpftool and shirudo-build would ask for the passphrase on the terminal, and a build has none to ask on.
-        if (File.ReadLines(key).Take(3).Any(line => line.Contains("ENCRYPTED", StringComparison.Ordinal)))
+        bool encrypted;
+        try
+        {
+            encrypted = File.ReadLines(key).Take(3).Any(line => line.Contains("ENCRYPTED", StringComparison.Ordinal));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Fail($"the signing key '{key}' cannot be read: {e.Message}");
+        }
+
+        if (encrypted)
             return Fail($"the signing key '{key}' is encrypted, and the signing tools cannot ask for its passphrase in a build. Use a key without one, kept where only the build can read it.");
 
         var request = new Request(format, key, certificate, tool, target, outDirectory);
