@@ -33,6 +33,7 @@
   <ItemGroup>
     <!-- The loader tests' interfaces, sockets and cgroups, for programs that redirect frames and use what belongs to sockets and cgroups. -->
     <Compile Include="../Nbpf.Core.Tests/TestVethPair.cs" Link="Linux/TestVethPair.cs" />
+    <Compile Include="../Nbpf.Core.Tests/TestNetkitPair.cs" Link="Linux/TestNetkitPair.cs" />
     <Compile Include="../Nbpf.Core.Tests/TestPacketSocket.cs" Link="Linux/TestPacketSocket.cs" />
     <Compile Include="../Nbpf.Core.Tests/TestXskSocket.cs" Link="Linux/TestXskSocket.cs" />
     <Compile Include="../Nbpf.Core.Tests/TestCgroup.cs" Link="Linux/TestCgroup.cs" />

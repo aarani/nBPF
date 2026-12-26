@@ -54,6 +54,9 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>The test probes usdt-target.so, which only an x86_64 process can load.</summary>
     public bool UsdtTarget { get; set; }
 
+    /// <summary>The test makes a netkit pair, which needs a kernel with netkit and the right to make devices.</summary>
+    public bool Netkit { get; set; }
+
     public override string? Skip
     {
         get => base.Skip
@@ -64,6 +67,7 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
             ?? (NeedsFile is { } file && !File.Exists(file) ? $"there is no {file}" : null)
             ?? (UsdtTarget && RuntimeInformation.ProcessArchitecture != Architecture.X64 ? "usdt-target.so is an x86_64 library." : null)
             ?? KernelRequirement.SkipReason(ProgType)
+            ?? (Netkit ? Nbpf.Core.Tests.TestNetkitPair.Unavailable : null)
             ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null)
             ?? (Pinning && !BpfFs.IsOnBpfFs(BpfFs.DefaultPath) ? $"bpffs is not mounted (mount -t bpf bpf {BpfFs.DefaultPath})." : null)
             ?? (Cgroup2 && TestCgroup.Root is null ? "cgroup v2 is not mounted" : null)

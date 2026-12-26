@@ -143,6 +143,7 @@ public class ProgLoadRetryTests
             () => kernel.HasAttachFeature(BpfAttachFeature.KprobeMulti),
             () => kernel.HasAttachFeature(BpfAttachFeature.XdpFrags),
             () => kernel.HasAttachFeature(BpfAttachFeature.Tcx),
+            () => kernel.HasAttachFeature(BpfAttachFeature.Netkit),
         ];
 
         foreach (var probe in probes)

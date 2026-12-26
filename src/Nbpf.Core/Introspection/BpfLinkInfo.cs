@@ -23,7 +23,10 @@ public record BpfLinkInfo
     /// </summary>
     public BpfAttachType? AttachType { get; init; }
 
-    /// <summary>The index of the interface an XDP, TCX or netkit link is on (in the network namespace of the caller); 0 once the interface is gone.</summary>
+    /// <summary>
+    /// The index of the interface an XDP, TCX or netkit link is on; 0 once the interface is gone. For a netkit link it is the device of the end the
+    /// program is on, so for <see cref="BpfAttachType.NetkitPeer"/> the peer's, an index of the network namespace the peer is in.
+    /// </summary>
     public int? InterfaceIndex { get; init; }
 }
 

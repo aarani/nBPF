@@ -48,16 +48,37 @@ public sealed class TcProgram
     public TcProgram(BpfProgram program) => Program = TypedProgram.Expect(program, "a tc", BpfProgType.SchedCls);
 
     /// <summary>Attaches to the interface at the direction the program's section names (<c>tc/ingress</c>); a section that names none (<c>tc</c>) is an <see cref="InvalidOperationException"/>, and takes the overload with a direction.</summary>
-    public TcAttachment Attach(string interfaceName, TcAttachMechanism mechanism = TcAttachMechanism.Auto) => Program.AttachTc(interfaceName, mechanism);
+    public TcAttachment Attach(string interfaceName, TcAttachMechanism mechanism = TcAttachMechanism.Auto, BpfAttachOrder? order = null)
+        => Program.AttachTc(interfaceName, mechanism, order);
 
     /// <summary>Attaches to the interface's ingress or egress.</summary>
-    public TcAttachment Attach(string interfaceName, TcAttachType attachType, TcAttachMechanism mechanism = TcAttachMechanism.Auto)
-        => Program.AttachTc(interfaceName, attachType, mechanism);
+    public TcAttachment Attach(string interfaceName, TcAttachType attachType, TcAttachMechanism mechanism = TcAttachMechanism.Auto, BpfAttachOrder? order = null)
+        => Program.AttachTc(interfaceName, attachType, mechanism, order);
 
     /// <summary>Runs the program on a packet without attaching it (<c>BPF_PROG_TEST_RUN</c>) and returns the verdict.</summary>
     public uint TestRun(ReadOnlySpan<byte> packet, uint repeat = 1) => Program.TestRun(packet, repeat);
 
     public static implicit operator BpfProgram(TcProgram program) => program.Program;
+}
+
+/// <summary>A program for a netkit device (section <c>netkit/primary</c>, <c>netkit/peer</c>; Linux 6.7): attached to one end of a pair.</summary>
+public sealed class NetkitProgram
+{
+    public BpfProgram Program { get; }
+
+    public NetkitProgram(BpfProgram program) => Program = TypedProgram.Expect(program, "a netkit", BpfProgType.SchedCls);
+
+    /// <summary>Attaches to the end the program's section names, through the pair's primary device; dispose the result to detach.</summary>
+    public NetkitAttachment Attach(string interfaceName, BpfAttachOrder? order = null) => Program.AttachNetkit(interfaceName, order);
+
+    /// <summary>Attaches to one end of the pair whose primary device is <paramref name="interfaceName"/>.</summary>
+    public NetkitAttachment Attach(string interfaceName, NetkitAttachType attachType, BpfAttachOrder? order = null)
+        => Program.AttachNetkit(interfaceName, attachType, order);
+
+    /// <summary>Runs the program on a packet without attaching it (<c>BPF_PROG_TEST_RUN</c>) and returns the verdict.</summary>
+    public uint TestRun(ReadOnlySpan<byte> packet, uint repeat = 1) => Program.TestRun(packet, repeat);
+
+    public static implicit operator BpfProgram(NetkitProgram program) => program.Program;
 }
 
 /// <summary>A tracepoint program (section <c>tracepoint/category/name</c>): attached to the tracepoint its section names, or to another.</summary>

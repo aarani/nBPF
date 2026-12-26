@@ -38,6 +38,35 @@ internal static unsafe partial class BpfSyscall
     /// <summary>BPF_PROG_QUERY: 0, or the negated errno. The kernel writes its answer back into <paramref name="attr"/> and where its pointers lead.</summary>
     internal static int TryProgQuery(ref KernelProgQueryAttr attr) => Invoke(BpfCmd.ProgQuery, ref attr);
 
+    /// <summary>
+    /// BPF_LINK_CREATE of a TCX or netkit link, which have a place among the programs of their hook: the new fd, or the negated errno.
+    /// <paramref name="relative"/> is the descriptor or id <paramref name="flags"/> say it is, and <paramref name="expectedRevision"/> 0 for any.
+    /// </summary>
+    internal static int TryCreateOrderedLink(
+        BpfProgHandle program, int interfaceIndex, BpfAttachType attachType, uint flags, uint relative, ulong expectedRevision)
+    {
+        var attr = new KernelLinkCreateAttr
+        {
+            ProgFd = (uint)program.Fd,
+            TargetIfindex = (uint)interfaceIndex,
+            AttachType = (uint)attachType,
+            Flags = flags,
+        };
+        // tcx and netkit are the same two members of the union; each is written under its own name.
+        if (attachType is BpfAttachType.TcxIngress or BpfAttachType.TcxEgress)
+        {
+            attr.Tcx.RelativeFd = relative;
+            attr.Tcx.ExpectedRevision = expectedRevision;
+        }
+        else
+        {
+            attr.Netkit.RelativeFd = relative;
+            attr.Netkit.ExpectedRevision = expectedRevision;
+        }
+
+        return Invoke(BpfCmd.LinkCreate, ref attr);
+    }
+
     /// <summary>BPF_LINK_CREATE naming descriptor <paramref name="progFd"/> as the program, for the probe of the command itself: the new fd, or the negated errno.</summary>
     internal static int TryCreateLinkOfFd(int progFd)
     {

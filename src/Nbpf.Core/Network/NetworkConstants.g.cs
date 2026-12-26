@@ -387,6 +387,11 @@ namespace Nbpf.Core.Native
 
         internal const uint BPF_F_QUERY_EFFECTIVE = 1;
 
+        internal const uint BPF_F_BEFORE = 8;
+        internal const uint BPF_F_AFTER = 16;
+        internal const uint BPF_F_ID = 32;
+        internal const uint BPF_F_LINK = 8192;
+
         internal const ushort TCA_KIND = 1;
         internal const ushort TCA_OPTIONS = 2;
         internal const ushort TCA_CHAIN = 11;
@@ -422,7 +427,12 @@ namespace Nbpf.Core.Native
         internal const ushort IFLA_XDP = 43;
         internal const ushort IFLA_INFO_KIND = 1;
         internal const ushort IFLA_INFO_DATA = 2;
+        internal const ushort IFLA_NETKIT_PEER_INFO = 1;
         internal const ushort IFLA_NETKIT_PRIMARY = 2;
+        internal const ushort IFLA_NETKIT_MODE = 5;
+
+        internal const uint NETKIT_L2 = 0;
+        internal const uint NETKIT_L3 = 1;
 
         internal const ushort IFLA_XDP_UNSPEC = 0;
         internal const ushort IFLA_XDP_FD = 1;
