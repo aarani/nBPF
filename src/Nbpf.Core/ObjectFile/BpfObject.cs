@@ -93,20 +93,9 @@ public sealed class BpfObject : IDisposable
 
     public static BpfObject Load(byte[] objectFile, BpfLoadOptions? options = null)
     {
-        var elf = ElfReader.Read(objectFile);
-        // What clang leaves out of its BTF is filled in first: the kernel wants it, and it is where the globals are.
-        var rawBtf = elf.FindSection(".BTF") is { } btfSection
-            ? BtfHiddenFunctions.Apply(BtfDatasecFixup.Apply(btfSection.Data, elf), elf)
-            : null;
-        var btf = rawBtf is null ? null : BtfReader.Read(rawBtf);
-        var extInfo = ReadBtfExt(elf);
-
         // Parsed at most once, and only if CO-RE or a BTF-typed program needs it.
         var kernelBtf = new Lazy<IBtfTypeGraph>(TracingAttachment.LoadKernelBtf);
-
-        ApplyCoreRelocations(elf, btf, extInfo, options, kernelBtf);
-        // __ksym and __kconfig, against the running kernel.
-        var externs = Externs.Resolve(elf, btf, kernelBtf);
+        var (elf, rawBtf, btf, extInfo, externs) = Open(objectFile, options, kernelBtf);
 
         var features = options?.Features ?? KernelFeatures.Running;
         var maps = new Dictionary<string, BpfObjectMap>();
@@ -182,7 +171,7 @@ public sealed class BpfObject : IDisposable
             foreach (var linked in linkedPrograms)
             {
                 var slot = default((uint Member, uint BtfId));
-                // As libbpf: a struct_ops program no variable names has nothing to implement, and is not loaded.
+                // A struct_ops program no variable names has nothing to implement, and is not loaded (libbpf refuses the object, #157).
                 if (linked.Type == BpfProgType.StructOps && !slots.TryGetValue(linked.Name, out slot))
                     continue;
 
@@ -280,6 +269,25 @@ public sealed class BpfObject : IDisposable
             btfHandle?.Dispose();
             throw;
         }
+    }
+
+    /// <summary>An object read and relocated as far as it can be before there is a map: what <see cref="BpfLinker"/> then links.</summary>
+    internal readonly record struct OpenedObject(IElfObject Elf, byte[]? RawBtf, IBtfTypeGraph? Btf, IBtfExtInfo? ExtInfo, Externs Externs);
+
+    /// <summary>Reads an object, applies its CO-RE relocations and resolves its externs. The differential oracle's test starts here too.</summary>
+    internal static OpenedObject Open(byte[] objectFile, BpfLoadOptions? options, Lazy<IBtfTypeGraph> kernelBtf)
+    {
+        var elf = ElfReader.Read(objectFile);
+        // What clang leaves out of its BTF is filled in first: the kernel wants it, and it is where the globals are.
+        var rawBtf = elf.FindSection(".BTF") is { } btfSection
+            ? BtfHiddenFunctions.Apply(BtfDatasecFixup.Apply(btfSection.Data, elf), elf)
+            : null;
+        var btf = rawBtf is null ? null : BtfReader.Read(rawBtf);
+        var extInfo = ReadBtfExt(elf);
+
+        ApplyCoreRelocations(elf, btf, extInfo, options, kernelBtf);
+        // __ksym and __kconfig, against the running kernel.
+        return new(elf, rawBtf, btf, extInfo, Externs.Resolve(elf, btf, kernelBtf));
     }
 
     /// <summary>The function of a loaded program that <paramref name="linked"/> is loaded to be attached to, or null for one that attaches to the kernel.</summary>
@@ -538,6 +546,14 @@ public sealed class BpfObject : IDisposable
         return log.Contains("invalid access to map value pointer", StringComparison.Ordinal);
     }, LazyThreadSafetyMode.PublicationOnly); // which, unlike the default, does not keep an exception: the next load asks again
 
+    /// <summary>Where in an arena of <paramref name="arenaLength"/> bytes an object's <paramref name="dataLength"/> bytes of <c>__arena</c> variables go.</summary>
+    internal static ulong ArenaDataOffset(ulong arenaLength, ulong dataLength)
+    {
+        var page = (ulong)Environment.SystemPageSize;
+        var room = (dataLength + page - 1) / page * page;
+        return FullRangeValueOffsets.Value ? arenaLength - room : 0;
+    }
+
     /// <summary>
     /// Copies the object's <c>__arena</c> variables into its arena, where libbpf puts them, and says where that is: at the end of it, or, on a kernel that
     /// takes no offset that far (<see cref="FullRangeValueOffsets"/>), at its start.
@@ -556,7 +572,7 @@ public sealed class BpfObject : IDisposable
             if (room > arena.Length)
                 throw new InvalidDataException($"The object's __arena variables are {data.Length} bytes, and its arena '{spec.Name}' is {arena.Length}.");
 
-            var offset = FullRangeValueOffsets.Value ? arena.Length - room : 0;
+            var offset = ArenaDataOffset(arena.Length, (ulong)data.Length);
             if (!map.Reused) // an arena taken from a pin holds what its programs made of the variables
                 data.CopyTo(arena.Span<byte>(arena.Address + offset, data.Length));
             map.Section = new GlobalSection((byte*)(arena.Address + offset), data.Length);

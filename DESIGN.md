@@ -149,10 +149,9 @@ is genuinely hard.
 
 **Option B, with Option A retained permanently as a differential-testing oracle.**
 
-Phase 0 ships the libbpf backend to get end-to-end quickly and to have something to
-diff against. The managed loader replaces it as the default. libbpf then stays in the
-test suite *forever*, comparing relocated instruction streams byte-for-byte across the
-whole portability matrix. See [§8](#8-testing-strategy).
+The managed loader is the only one the packages have. libbpf stays in the test suite
+*forever*, comparing relocated instruction streams instruction for instruction, through
+a small C harness and not a second backend of the loader. See [§8](#8-testing-strategy).
 
 ---
 
@@ -300,7 +299,9 @@ constant from the verifier's point of view.
 **3. Subprograms.** `BPF_PSEUDO_CALL` requires appending each referenced subprogram to
 the calling program's instruction stream and rewriting relative offsets. Static
 linking, essentially. A call between static functions of one section has no relocation,
-only the distance, and is followed all the same.
+only the distance, and is followed all the same. A function is appended where the first
+call of it is reached, and its own calls are followed before its caller goes on, which is
+libbpf's order: the two lay a program out the same way.
 
 **4. CO-RE.** Driven by `.BTF.ext`'s `core_relo` records. Each relocation is a "spec" —
 an access string like `0:1:2` against a local type — re-resolved against target vmlinux
@@ -316,7 +317,7 @@ Implement in this order:
 
 **5. Externs** (done, #46). `BPF_PSEUDO_BTF_ID` for kernel variables, `BPF_PSEUDO_KFUNC_CALL` for
 kfuncs, the address for untyped symbols and a read-only map for `.kconfig`. A kfunc is found by its name without the last `___flavour` suffix, as libbpf
-finds it. The BTF is rewritten for the kernel as libbpf does it.
+finds it. The `.kconfig` values are laid out in the map in libbpf's order, and the BTF is rewritten for the kernel as libbpf does it.
 
 ### 4.5 Feature probes
 
@@ -1047,10 +1048,27 @@ public void DropsIcmpFromBlockedSubnet()
 
 ### 8.2 The libbpf differential oracle
 
-For every test program, relocate with **both** the managed engine and the libbpf
-backend, and assert **byte-identical instruction streams**. This is the primary defense
+For every test program, relocate with **both** the managed engine and libbpf, against
+the same BTF, and assert **identical instruction streams**. This is the primary defense
 against the CO-RE risk in [§12](#12-risks) — "mostly working" CO-RE is
 indistinguishable from "silently corrupting field reads on some kernels."
+
+**Built** (`eng/interop-libbpf-oracle.sh`, in CI's `interop` job). The objects are every
+clang-built one of the tests: the loader's C fixtures, `tests/Interop` and the compiler's
+oracles. `tests/Interop/libbpf-relocate.c` relocates them with libbpf (a release pinned by
+commit and built by the script) through `bpf_object__prepare`, which applies every
+relocation and makes the maps but loads no program, so an object is compared even where
+the verifier of the kernel at hand would refuse it. `LibbpfOracleTests` takes the loader's
+own steps up to the linking, with made-up descriptors for the maps, and compares. CO-RE's
+target is the BTF pinned in `eng/vmlinux`, and the cross-kernel fixture is relocated against
+the 5.4 and 6.8 BTF of §8.3 too. What cannot be the same is compared by what it stands for:
+a map's descriptor by the map's name, and the invalid call left where an instruction cannot
+be relocated without its number. A difference either fails the job, with a diff of the
+program, or is listed with its issue in `eng/oracle-expected-differences.txt`.
+
+The same goes for what programs **do**: each of the compiler's clang oracles and its C# twin
+return the same, and leave the same in their maps, for the same `BPF_PROG_TEST_RUN` input, on
+every kernel CI boots.
 
 ### 8.3 CO-RE portability matrix in CI
 
@@ -1170,7 +1188,7 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
 | `Nbpf.Analyzers` | design-time verifier — P4. Not built (#59). | netstandard2.0 |
 | `Nbpf.Testing` | `PROG_TEST_RUN`, packet builders, xunit helpers. Not built (#51). | net10.0+ |
 | `Nbpf.Tool` | `dotnet nbpf` global tool. Not built (#51). | net10.0+ |
-| `Nbpf.LibBpf` | libbpf P/Invoke backend — bootstrap, then permanent test oracle. Not built (#65). | net10.0+ |
+| `Nbpf.LibBpf` | libbpf P/Invoke backend, a second backend of the loader. Not built (#65); the oracle of §8.2 does not need it. | net10.0+ |
 | *(the website)* | not a package: `website/`, a Docusaurus site at nbpf.io that holds pages written for people learning eBPF and nBPF (concepts, a tutorial whose code is `examples/Tutorial`, how-to pages), the project pages (these Markdown files), a blog, the API reference generated from the libraries' XML documentation, an availability matrix by kernel built from `eng/helper-probes`, and the browser playground (`playground/`, VS Code for the Web with an nBPF extension, framed on `/playground`). Published to GitHub Pages by `.github/workflows/pages.yml`. The kernel structures in its API reference carry the GPL-2.0-only notice of `Nbpf.Kernel.Types`. | Docusaurus (Node) |
 | `Nbpf.Kernel.Types` | the generated kernel structures and their field accessors (`Vmlinux.TaskStruct`, `task.Pid`), from the pinned kernel BTF; a separate assembly so that `Nbpf.Kernel` holds nothing derived from the kernel's internals ([§6.3](#63-p3--kernel-types-all-of-them-trimmed-from-output), `NOTICE.md` there). **Built:** every structure of the pinned BTF has a marker type, with the accessors of `task_struct` and what it embeds. | net10.0 |
 | `Nbpf.Kernel.Types.<Group>` | the accessors of the other structures, one package per group named for what is in it (`.Net`, `.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, `.Virt`, `.Arch`, `.Misc`), and `Nbpf.Kernel.Types.Tracepoints`, a context type for each tracepoint; generated at pack time from the pinned BTF (`src/Nbpf.Kernel.Types.Groups`). **Built.** | net10.0 |

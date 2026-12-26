@@ -4,7 +4,8 @@
 
 typedef unsigned int u32;
 typedef unsigned long long u64;
-struct task_struct;
+// libbpf holds a kfunc's declaration to the kernel's, where a structure is not a forward declaration: its members do not matter.
+struct task_struct { int pid; };
 
 #define SEC(n) __attribute__((section(n), used))
 #define __kconfig __attribute__((section(".kconfig")))

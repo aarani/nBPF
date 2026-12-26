@@ -84,22 +84,30 @@ internal static class BpfLinker
         insns.AddRange(SliceInsns(section, program));
         var segments = new List<BpfInsnSegment> { new(0, section.Name, (int)(program.Value / 8), insns.Count) };
 
-        // Relocations to apply, keyed by instruction index in the combined stream.
-        // Appending a subprogram enqueues that subprogram's own relocations too, so
-        // .text-internal map/data/call references keep working.
-        var pending = new Queue<PendingPatch>();
-        Enqueue(pending, section, program, combinedBase: 0);
-
         // Functions already in the stream, by symbol index → combined start insn.
         var appended = new Dictionary<int, int> { [program.Index] = 0 };
 
-        while (pending.Count > 0)
+        // The functions whose relocations are being applied, the innermost on top. A function is appended when the first call of it is
+        // reached, and is finished before its caller goes on, which is libbpf's order: the two lay a program out the same way.
+        var frames = new Stack<Frame>();
+        frames.Push(new Frame(section, program, combinedBase: 0));
+
+        while (frames.TryPeek(out var frame))
         {
-            var (index, pendingRelocation, callSection, callTarget) = pending.Dequeue();
-            if (pendingRelocation is not { } relocation)
+            if (frame.Next == frame.Count)
+            {
+                frames.Pop();
+                continue;
+            }
+
+            var local = frame.Next++;
+            var index = frame.Base + local;
+            if (frame.RelocationAt(local) is not { } relocation)
             {
                 // A call clang resolved itself, inside one section.
-                Call(elf, program.Name, insns, index, callSection, callTarget, pending, appended, segments);
+                var insn = insns[index];
+                if (insn.OpCode == Asm.CallOpCode && (byte)insn.Src == Asm.PseudoCall)
+                    Call(elf, program.Name, insns, index, frame.Section, frame.SectionInsn + local + insn.Imm + 1, frames, appended, segments);
                 continue;
             }
 
@@ -117,7 +125,7 @@ internal static class BpfLinker
             {
                 // The address of a function, for a helper that calls it back.
                 case BpfRelocationType.Bpf64_64 when target.Name == ".text":
-                    PatchFunctionAddress(elf, program.Name, insns, index, symbol, target, pending, appended, segments);
+                    PatchFunctionAddress(elf, program.Name, insns, index, symbol, target, frames, appended, segments);
                     break;
 
                 case BpfRelocationType.Bpf64_64:
@@ -125,7 +133,7 @@ internal static class BpfLinker
                     break;
 
                 case BpfRelocationType.Bpf64_32:
-                    PatchCall(elf, program.Name, insns, index, symbol, target, pending, appended, segments);
+                    PatchCall(elf, program.Name, insns, index, symbol, target, frames, appended, segments);
                     break;
 
                 default:
@@ -228,7 +236,7 @@ internal static class BpfLinker
     private static void PatchCall(
         IElfObject elf, string programName, List<BpfInsn> insns, int index,
         in ElfSymbol symbol, IElfSection text,
-        Queue<PendingPatch> pending, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
+        Stack<Frame> frames, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
     {
         if (insns[index].OpCode != Asm.CallOpCode ||
             (byte)insns[index].Src != Asm.PseudoCall)
@@ -246,16 +254,16 @@ internal static class BpfLinker
         // symbol resolves to index st_value/8 and a func symbol to its own start).
         long targetInsn = (long)(symbol.Value / 8) + insns[index].Imm + 1;
 
-        Call(elf, programName, insns, index, text, targetInsn, pending, appended, segments);
+        Call(elf, programName, insns, index, text, targetInsn, frames, appended, segments);
     }
 
     /// <summary>Points the call at <paramref name="index"/> at instruction <paramref name="targetInsn"/> of
     /// <paramref name="section"/>, appending the function there to the stream if it is not in it yet.</summary>
     private static void Call(
         IElfObject elf, string programName, List<BpfInsn> insns, int index, IElfSection section, long targetInsn,
-        Queue<PendingPatch> pending, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
+        Stack<Frame> frames, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
     {
-        int combinedTarget = Append(elf, programName, insns, section, targetInsn, pending, appended, segments);
+        int combinedTarget = Append(elf, programName, insns, section, targetInsn, frames, appended, segments);
         insns[index] = insns[index].WithImm(combinedTarget - index - 1);
     }
 
@@ -263,7 +271,7 @@ internal static class BpfLinker
     private static void PatchFunctionAddress(
         IElfObject elf, string programName, List<BpfInsn> insns, int index,
         in ElfSymbol symbol, IElfSection text,
-        Queue<PendingPatch> pending, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
+        Stack<Frame> frames, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
     {
         if (index + 1 >= insns.Count || insns[index].OpCode != Asm.LdImm64OpCode)
             throw new InvalidDataException(
@@ -271,7 +279,7 @@ internal static class BpfLinker
 
         // The addend of a Bpf64_64 relocation is in bytes, as for data.
         long targetInsn = ((long)symbol.Value + insns[index].Imm) / 8;
-        int combinedTarget = Append(elf, programName, insns, text, targetInsn, pending, appended, segments);
+        int combinedTarget = Append(elf, programName, insns, text, targetInsn, frames, appended, segments);
         insns[index] = insns[index].WithSrcImm(Asm.PseudoFunc, combinedTarget - index - 1);
         insns[index + 1] = insns[index + 1].WithImm(0);
     }
@@ -279,7 +287,7 @@ internal static class BpfLinker
     /// <summary>Appends the function of <paramref name="section"/> that has <paramref name="targetInsn"/>, once, and says where that instruction is now.</summary>
     private static int Append(
         IElfObject elf, string programName, List<BpfInsn> insns, IElfSection section, long targetInsn,
-        Queue<PendingPatch> pending, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
+        Stack<Frame> frames, Dictionary<int, int> appended, List<BpfInsnSegment> segments)
     {
         var callee = FindFunction(elf, programName, section, targetInsn);
         if (!appended.TryGetValue(callee.Index, out int calleeBase))
@@ -289,7 +297,7 @@ internal static class BpfLinker
             var slice = SliceInsns(section, callee);
             insns.AddRange(slice);
             segments.Add(new BpfInsnSegment(calleeBase, section.Name, (int)(callee.Value / 8), insns.Count - calleeBase));
-            Enqueue(pending, section, callee, calleeBase);
+            frames.Push(new Frame(section, callee, calleeBase));
         }
 
         return calleeBase + (int)(targetInsn - (long)(callee.Value / 8));
@@ -325,41 +333,56 @@ internal static class BpfLinker
             section.Data.AsSpan((int)symbol.Value, (int)symbol.Size));
     }
 
-    /// <summary>One instruction to patch: by a relocation, or, for a call clang left without one, to
-    /// the instruction of its own section it names.</summary>
-    private readonly record struct PendingPatch(int Insn, ElfRelocation? Relocation, IElfSection Section, long Target);
-
-    /// <summary>Queues what has to be patched in the function, rebased to its position in the combined
-    /// stream: the section relocations that fall inside it, and its calls that have none. Clang writes
-    /// no relocation for a call to a static function of the same section, only the distance to it,
-    /// which appending the functions in another order breaks (libbpf follows these too).</summary>
-    private static void Enqueue(
-        Queue<PendingPatch> pending, IElfSection section, in ElfSymbol function,
-        int combinedBase)
+    /// <summary>
+    /// A function in the combined stream and how far its relocations have been applied. A call clang left without a relocation is one to a
+    /// static function of its own section: it writes only the distance to it, which appending the functions in another order breaks.
+    /// </summary>
+    private sealed class Frame
     {
-        var insns = SliceInsns(section, function);
-        var relocated = new HashSet<int>();
-        foreach (var relocation in section.Relocations)
+        private readonly List<(int Local, ElfRelocation Relocation)> _relocations = [];
+        private int _relocation;
+
+        public Frame(IElfSection section, in ElfSymbol function, int combinedBase)
         {
-            if (relocation.Offset < function.Value ||
-                relocation.Offset >= function.Value + function.Size)
-                continue;
+            (Section, Base) = (section, combinedBase);
+            SectionInsn = (int)(function.Value / 8);
+            Count = SliceInsns(section, function).Length;
 
-            if (relocation.Offset % 8 != 0)
-                throw new InvalidDataException(
-                    $"Relocation at 0x{relocation.Offset:X} in '{section.Name}' is not on " +
-                    "an instruction boundary.");
+            foreach (var relocation in section.Relocations)
+            {
+                if (relocation.Offset < function.Value ||
+                    relocation.Offset >= function.Value + function.Size)
+                    continue;
 
-            int local = (int)((relocation.Offset - function.Value) / 8);
-            relocated.Add(local);
-            pending.Enqueue(new(combinedBase + local, relocation, section, 0));
+                if (relocation.Offset % 8 != 0)
+                    throw new InvalidDataException(
+                        $"Relocation at 0x{relocation.Offset:X} in '{section.Name}' is not on " +
+                        "an instruction boundary.");
+
+                _relocations.Add(((int)((relocation.Offset - function.Value) / 8), relocation));
+            }
+
+            _relocations.Sort((a, b) => a.Local.CompareTo(b.Local));
+            for (var i = 1; i < _relocations.Count; i++)
+            {
+                if (_relocations[i].Local == _relocations[i - 1].Local)
+                    throw new InvalidDataException($"'{section.Name}' has two relocations of one instruction, at 0x{_relocations[i].Relocation.Offset:X}.");
+            }
         }
 
-        for (int i = 0; i < insns.Length; i++)
-        {
-            if (insns[i].OpCode == Asm.CallOpCode && (byte)insns[i].Src == Asm.PseudoCall && !relocated.Contains(i))
-                pending.Enqueue(new(combinedBase + i, null, section, (long)(function.Value / 8) + i + insns[i].Imm + 1));
-        }
+        public IElfSection Section { get; }
+
+        /// <summary>Where the function starts in the combined stream, and in its section, in instructions.</summary>
+        public int Base { get; }
+        public int SectionInsn { get; }
+        public int Count { get; }
+
+        /// <summary>The next instruction of the function to look at.</summary>
+        public int Next { get; set; }
+
+        /// <summary>The relocation of the instruction, or null. Asked about each instruction in turn.</summary>
+        public ElfRelocation? RelocationAt(int local) =>
+            _relocation < _relocations.Count && _relocations[_relocation].Local == local ? _relocations[_relocation++].Relocation : null;
     }
 
     private static ElfSymbol ResolveSymbol(IElfObject elf, in ElfRelocation relocation)
