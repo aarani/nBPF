@@ -191,6 +191,11 @@ jobs:
           TEST_PROJECT=tests/Nbpf.Core.Tests/bin/Release/net10.0/Nbpf.Core.Tests.dll
           ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf --nologo
 
+      # For the signed loaders, which kernels from 6.18 on verify. The guest reads it from the checkout.
+      - name: Fetch bpftool
+        if: always() && matrix.compiler-tests
+        run: eng/fetch-bpftool.sh
+
       # The compiled programs: each fixture is compiled by the C# compiler, loaded (so the
       # verifier reads it) and run with BPF_PROG_TEST_RUN against clang's object or a C# model.
       # The checked-in oracles are used as they are: CI's own job rebuilds them.
@@ -198,6 +203,8 @@ jobs:
       # which the guest (read-only root, no network) cannot.
       - name: Run compiled-program tests on ${{ matrix.kernel }}
         if: always() && matrix.compiler-tests
+        env:
+          NBPF_SIGNING_REQUIRED: 1
         run: >-
           TEST_PROJECT=tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
           ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf

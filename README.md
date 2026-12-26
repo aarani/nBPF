@@ -34,6 +34,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 | Load a C# program from the host by its type, `BpfObject.Load(typeof(XdpDrop))` | Works: the host's build embeds the objects of the projects it references |
 | A struct shared by the program and the host (declared once, in a project or a package both reference): map values, events, hash and longest-prefix keys | Works. `RingBuffer<TEvent>` types a ring buffer's events |
 | A generated class for a program, with its programs, maps and read-only globals as typed C# members: `XdpDropSkeleton.Load(new() { BlockedPort = 9999 })` | **Experimental.** Programs, maps (typed by their BTF) and integer globals, read-only and writable; typed ring buffers; programs typed by kind, with their own `Attach` |
+| Sign programs written in C#, for kernels that verify BPF signatures (6.18) | **New.** A signed loader that `BpfObject.LoadSigned` loads, or a `.upatch` for [Shirudo](https://github.com/shirudo-dev/shirudo); [not every program can be signed](https://nbpf.io/learn/how-to/sign#what-cannot-be-signed) |
 
 It is early software. Nothing here has a stable API.
 
@@ -41,6 +42,7 @@ It is early software. Nothing here has a stable API.
 
 - the .NET 10 SDK
 - Linux at runtime: 5.4 or newer for the loader, **5.15 or newer for programs compiled from C#** ([which kernels are supported](KERNELS.md))
+- to [sign programs](#sign-what-you-build): Linux 6.18 or newer to verify them, and `bpftool` 7.7 or newer (or Shirudo's builder) to build them
 - root or `CAP_SYS_ADMIN`, to load and attach programs; on 5.8 and newer `CAP_BPF` with `CAP_NET_ADMIN` (networking) and `CAP_PERFMON` (tracing) is enough
 
 macOS and Windows can build the solution and run the parsing and compiler tests, but anything that loads a program needs
@@ -188,6 +190,46 @@ Console.WriteLine(xdp.Drops[0u]);                                     // a BpfMa
 A struct that is a key, a value or an event is the application's own type when it has a public one of that name (a struct declared once, in a project
 or a package both sides reference; one laid out differently from the object's is a build error), and otherwise is written into the class at the offsets the object has. A global the program writes (a `static` field that is not `readonly`) is a get/set property: the host reads and writes the memory the program uses (a kernel from 5.5 maps it
 into the host; an older one goes through the map syscalls). A `RingBuffer<TEvent>` is a ready `BpfRingBuf<TEvent>` (the untyped `RingBuffer` stays the map itself, to read with `AsRingBuf<T>()`). A program is the kind its section says (`XdpProgram`, `TcProgram`, `TracepointProgram`, `KprobeProgram`, `UprobeProgram`, `CgroupProgram`, `TracingProgram`), so attaching it a way its kind does not have is a compile error; the plain `BpfProgram` is its `Program`.
+
+## Sign what you build
+
+Linux 6.18 and newer can check a signature on a BPF program as it is loaded, so that a system can refuse programs that nobody it trusts signed. Set
+`NbpfSign` in the program's project and `dotnet build` signs what it compiles:
+
+```bash
+# A key and its certificate, kept outside the repository.
+openssl req -new -x509 -nodes -newkey rsa:4096 -days 3650 -subj "/CN=my BPF signer" \
+  -addext basicConstraints=critical,CA:FALSE -addext keyUsage=digitalSignature \
+  -keyout bpf.key -outform DER -out bpf.der
+```
+
+```xml
+<!-- XdpDrop.csproj -->
+<PropertyGroup>
+  <NbpfSign>kernel</NbpfSign>
+  <NbpfSigningKey>$(HOME)/keys/bpf.key</NbpfSigningKey>
+  <NbpfSigningCertificate>$(HOME)/keys/bpf.der</NbpfSigningCertificate>
+  <NbpfTargetKernel>6.18</NbpfTargetKernel>
+</PropertyGroup>
+```
+
+The build writes `XdpDrop.bpf.signed` beside `XdpDrop.bpf.o`: a signed loader program, which creates the maps and loads the programs from inside the
+kernel, generated and signed by `bpftool` (7.7 or newer; `NbpfBpftool` says where it is). An application that references the project embeds it, and
+loads it where the certificate is in a keyring the kernel trusts:
+
+```csharp
+using var obj = BpfObject.LoadSigned(typeof(XdpDrop), new() { KeyringId = 1 });   // or XdpDropSkeleton.LoadSigned(...)
+```
+
+Linux 7.3 changed what is signed, so a signed loader works on one side of it: `NbpfTargetKernel` of 7.3 or later needs `bpftool` 7.8 or newer. A
+signature by itself refuses nothing; a security module that requires one does.
+
+**[Shirudo](https://github.com/shirudo-dev/shirudo)** (by OpenAI and Cisco, pre-release) is a platform that delivers signed BPF programs, which it calls
+upatches, to machines that then accept no others. With `<NbpfSign>shirudo</NbpfSign>` the build has Shirudo's own builder write `XdpDrop.upatch`, which
+`shirudo upatch load` loads. It signs with ML-DSA-87 keys only (`shirudo genkey`), targets its own kernel (`NbpfTargetKernel` 7.4), takes only the program
+types it attaches (not tc, for one), and wants XDP programs to say which devices they are for (`NbpfShirudoXdpDevices`).
+
+[How to sign programs](https://nbpf.io/learn/how-to/sign) has the keyrings, the settings and what cannot be signed.
 
 ## Building and testing
 

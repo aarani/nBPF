@@ -74,7 +74,7 @@ public static partial class ObjectWriter
     }
 
     /// <summary>Writes the object, or returns null with the reason in <paramref name="diagnostics"/>.</summary>
-    public static byte[]? Write(CompiledModule module, BpfObjectModel obj, DiagnosticBag diagnostics)
+    public static byte[]? Write(CompiledModule module, BpfObjectModel obj, DiagnosticBag diagnostics, int shirudoXdpDevices = 0)
     {
         var elf = new ElfBuilder();
         var btf = new BtfBuilder();
@@ -84,7 +84,12 @@ public static partial class ObjectWriter
 
         // ---- code sections: programs by section name, then .text for whatever they call
         var groups = module.Functions
-            .GroupBy(f => f.Source.Program?.Section ?? ".text")
+            .GroupBy(f => f.Source.Program?.Section switch
+            {
+                null => ".text",
+                "xdp" or "xdp.frags" when shirudoXdpDevices != 0 => $"xdp/{shirudoXdpDevices}", // CompilerOptions.ShirudoXdpDevices
+                var section => section,
+            })
             .OrderBy(g => g.Key == ".text")
             .ToList();
         // Programs, maps, globals and externs are found by their names; every other symbol is given a name none of them has.

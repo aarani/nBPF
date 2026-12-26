@@ -11,7 +11,7 @@ namespace Nbpf.Compiler.Tests;
 /// built with real `dotnet build` runs. Each run costs a second or two, so the facts are grouped into a few long
 /// tests that follow one project through its builds.
 /// </summary>
-public sealed class BuildIntegrationTests : IDisposable
+public sealed partial class BuildIntegrationTests : IDisposable
 {
     private const string Counter = """
         using Nbpf.Kernel;

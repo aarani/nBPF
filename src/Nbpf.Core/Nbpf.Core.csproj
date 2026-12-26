@@ -27,5 +27,9 @@
     <InternalsVisibleTo Include="Nbpf.Compiler.Tests" />
     <!-- The CO-RE portability matrix patches instructions as the loader does, without loading them. -->
     <InternalsVisibleTo Include="Nbpf.Btf.Tests" />
+    <!-- The compiler's sign command writes the file BpfObject.LoadSigned reads, and checks an object with the loader's own reading of it. Built as a
+         package and as the tool, it has two names. -->
+    <InternalsVisibleTo Include="Nbpf.Compiler" />
+    <InternalsVisibleTo Include="nbpf-compiler" />
   </ItemGroup>
 </Project>

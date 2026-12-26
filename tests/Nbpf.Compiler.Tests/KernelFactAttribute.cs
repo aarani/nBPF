@@ -54,6 +54,9 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>The test probes usdt-target.so, which only an x86_64 process can load.</summary>
     public bool UsdtTarget { get; set; }
 
+    /// <summary>The test signs with bpftool, which eng/fetch-bpftool.sh fetches.</summary>
+    public bool Signing { get; set; }
+
     /// <summary>The test makes a netkit pair, which needs a kernel with netkit and the right to make devices.</summary>
     public bool Netkit { get; set; }
 
@@ -75,7 +78,8 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
             ?? (BpfLsm ? KernelRequirement.BpfLsmSkipReason() : null)
             ?? (SchedExt && !Directory.Exists("/sys/kernel/sched_ext") ? "The running kernel has no sched_ext (CONFIG_SCHED_CLASS_EXT)." : null)
             ?? (BranchSampling ? BranchSamplingEvent.SkipReason() : null)
-            ?? (NeedsKfunc is { } kfunc && !KernelRequirement.HasFunction(kfunc) ? $"The running kernel has no function {kfunc}." : null);
+            ?? (NeedsKfunc is { } kfunc && !KernelRequirement.HasFunction(kfunc) ? $"The running kernel has no function {kfunc}." : null)
+            ?? (Signing ? SigningTools.BpftoolSkipReason() : null);
         set => base.Skip = value;
     }
 }

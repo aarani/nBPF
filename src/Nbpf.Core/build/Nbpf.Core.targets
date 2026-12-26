@@ -8,7 +8,8 @@
       using var obj = BpfObject.Load(typeof(XdpDrop));
 
     After the references are built, every referenced project that makes BPF objects (it has the NbpfGetObjects target, from Nbpf.Compiler.targets) is asked for them,
-    and each becomes an embedded resource of this project's assembly named Nbpf/<AssemblyName>/<Type>.bpf.o: the name BpfObject.Load(Type) looks for. Nothing is
+    and each becomes an embedded resource of this project's assembly named Nbpf/<AssemblyName>/<Type>.bpf.o: the name BpfObject.Load(Type) looks for (and the
+    signed loader of a project that signs, <Type>.bpf.signed, which BpfObject.LoadSigned(Type) looks for). Nothing is
     copied next to the program, so the program can be published as a single file or with NativeAOT.
 
     BPF is compiled only from optimized IL, and an application builds as Debug: the referenced project builds optimized in every configuration by itself
@@ -50,13 +51,25 @@
       <Output TaskParameter="TargetOutputs" ItemName="NbpfReferencedObject" />
     </MSBuild>
 
+    <!-- The signed loaders of the projects that sign (NbpfSign=kernel). -->
+    <MSBuild Projects="@(_MSBuildProjectReferenceExistent)"
+             Targets="NbpfGetSignedObjects"
+             SkipNonexistentTargets="true"
+             BuildInParallel="$(BuildInParallel)"
+             Properties="%(_MSBuildProjectReferenceExistent.SetConfiguration); %(_MSBuildProjectReferenceExistent.SetPlatform); %(_MSBuildProjectReferenceExistent.SetTargetFramework)"
+             RemoveProperties="%(_MSBuildProjectReferenceExistent.GlobalPropertiesToRemove)$(_GlobalPropertiesToRemoveFromProjectReferences)">
+      <Output TaskParameter="TargetOutputs" ItemName="NbpfReferencedSigned" />
+    </MSBuild>
+
     <!-- The same objects, as files the C# compiler hands to generators: Nbpf.SourceGen writes a class for each. Nothing else reads them. -->
     <ItemGroup>
       <AdditionalFiles Include="@(NbpfReferencedObject)" NbpfAssembly="%(AssemblyName)" />
+      <!-- Which objects have a signed loader, for which the class also has LoadSigned. -->
+      <AdditionalFiles Include="@(NbpfReferencedSigned)" NbpfAssembly="%(AssemblyName)" />
     </ItemGroup>
 
     <ItemGroup>
-      <EmbeddedResource Include="@(NbpfReferencedObject)"
+      <EmbeddedResource Include="@(NbpfReferencedObject);@(NbpfReferencedSigned)"
                         Type="Non-Resx" WithCulture="false"
                         LogicalName="Nbpf/%(AssemblyName)/%(Filename)%(Extension)" />
     </ItemGroup>

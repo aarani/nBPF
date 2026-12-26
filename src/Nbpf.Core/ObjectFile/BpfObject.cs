@@ -24,7 +24,7 @@ namespace Nbpf.Core.ObjectFile;
 /// <see cref="BpfProgram.AttachTracing"/> or
 /// <see cref="BpfProgram.AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.
 /// </summary>
-public sealed class BpfObject : IDisposable
+public sealed partial class BpfObject : IDisposable
 {
     /// <summary>User maps by BTF name ("events", "counts") plus the global-data
     /// array maps by section name (".rodata", ".data", ".bss", and any <c>.rodata.*</c>, <c>.data.*</c>, <c>.bss.*</c>), and the per-CPU array of each
