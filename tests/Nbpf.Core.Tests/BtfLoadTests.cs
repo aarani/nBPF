@@ -106,14 +106,17 @@ public class BtfLoadTests
         Assert.Equal(2u, obj.Global<uint>("second").Value);
     }
 
-    /// <summary>The object with its BTF's name for the function <c>leaf</c> changed to one the kernel refuses (the linker takes names from the ELF symbols).</summary>
+    /// <summary>
+    /// The object with its BTF's name for the function <c>leaf</c> changed to one the kernel refuses (the linker takes names from the ELF symbols). A control
+    /// character is refused by every kernel: before 7.4 a name is a C identifier, and from 7.4 any printable characters.
+    /// </summary>
     private static byte[] WithABadName(byte[] objectFile)
     {
         var btf = ElfReader.Read(objectFile).FindSection(".BTF")!;
         var at = btf.Data.AsSpan().IndexOf(Encoding.ASCII.GetBytes("\0leaf\0"));
         Assert.True(at >= 0);
         var bytes = (byte[])objectFile.Clone();
-        bytes[(int)btf.Offset + at + 2] = (byte)' ';
+        bytes[(int)btf.Offset + at + 2] = 1;
         return bytes;
     }
 
