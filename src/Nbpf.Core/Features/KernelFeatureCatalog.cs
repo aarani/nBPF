@@ -108,6 +108,7 @@ internal static partial class KernelFeatureCatalog
         [BpfAttachFeature.UprobeSession] = ("uprobe.session programs", "6.13"),
         [BpfAttachFeature.ModuleBtf] = ("the BTF of kernel modules", "5.11"),
         [BpfAttachFeature.ModuleKfunc] = ("calls of a kernel module's kfuncs", "5.16"),
+        [BpfAttachFeature.ModuleStructOps] = ("struct_ops of a kernel module's structures", "6.9"),
     };
 
     internal static string Describe(BpfAttachFeature feature) => AttachFeatures[feature].Name;

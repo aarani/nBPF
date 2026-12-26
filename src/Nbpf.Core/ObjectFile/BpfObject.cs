@@ -405,7 +405,8 @@ public sealed class BpfObject : IDisposable
             var layout = StructOpsObject.Layout(definition, kernel);
             if (layout.Module is { } module && !features.HasAttachFeature(BpfAttachFeature.ModuleStructOps))
                 throw new BpfFeatureUnsupportedException(
-                    $"implementing 'struct {definition.Structure}' of the kernel module '{module.Name}' with BPF (struct_ops)", "6.9", EINVAL);
+                    $"implementing 'struct {definition.Structure}' of the kernel module '{module.Name}' with BPF (struct_ops)",
+                    KernelFeatureCatalog.Since(BpfAttachFeature.ModuleStructOps), EINVAL);
             definitions.Add((definition, layout));
             foreach (var (_, program, member) in layout.Functions)
             {
