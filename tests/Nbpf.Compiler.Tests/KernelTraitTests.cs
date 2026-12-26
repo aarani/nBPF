@@ -12,7 +12,7 @@ public class KernelTraitTests
     {
         var gated = typeof(KernelTraitTests).Assembly.GetTypes()
             .SelectMany(t => t.GetMethods())
-            .Where(m => m.GetCustomAttributes().Any(a => a is KernelFactAttribute or KernelTheoryAttribute))
+            .Where(m => m.GetCustomAttributes().Any(a => a is KernelFactAttribute or KernelTheoryAttribute or TunnelFactAttribute or TunnelTheoryAttribute))
             .ToList();
 
         Assert.NotEmpty(gated);

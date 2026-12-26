@@ -68,10 +68,12 @@ a generic .NET-to-BPF translator (this is a restricted subset, by design).
 | 10 | Nothing is copied by hand | Every struct, enum, flag, helper, kfunc, program type, map type and context a program needs is **generated from pinned kernel headers and BTF**, with the headers' documentation and an SPDX license line, and is **trimmed from outputs**: an object holds only the BTF its program touched. A partly-there surface is a gap to close, listed in §14 "Surface completeness" |
 | 11 | PascalCase everywhere | Every generated name is PascalCase, kernel types and fields included (`task_struct` is `TaskStruct`, `skc_dport` is `SkcDport`, `__sk_common` is `SkCommon`). The rule is mechanical and written in DESIGN.md §6.3; where it cannot tell two kernel names apart (or gives none) the generator stops and asks for a line in `eng/vmlinux/names.txt`, never a number; attributes keep the real kernel names |
 
-Consequence of decision 4: compiled-program tests cannot run on the existing
-5.4 QEMU job, since it would reject them. CI needs a 5.15 kernel built the same
-way as the 5.4 one, alongside the existing 6.8. The 5.4 job keeps running the
-loader suite unchanged. STATUS and DESIGN must state that the two floors differ.
+Consequence of decision 4: the compiled-program tests are not run on the 5.4 and
+5.10 QEMU jobs, since nothing promises that those kernels take what the compiler
+writes. CI needs a 5.15 kernel built the same way as the 5.4 one. The older jobs
+run the loader suite, and one class of the compiled-program tests whose objects
+they do load, the tunnel key one (DESIGN §8.4). STATUS and DESIGN must state that
+the two floors differ.
 
 ## 4. Assemblies
 
@@ -1246,8 +1248,8 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
 - **Oracles:** each fixture also exists in C, compiled by clang. Compare
   disassembly shape, parsed ELF and BTF structure, verifier verdicts, and
   `PROG_TEST_RUN` behavior.
-- **Matrix:** 6.8 container and a new 5.15 kernel in CI. The 5.4 job continues
-  to run the loader suite only.
+- **Matrix:** 6.8 container and a new 5.15 kernel in CI. The 5.4 job runs the
+  loader suite, and of the compiled-program tests only the tunnel key ones.
 - **Negative tests:** one per diagnostic.
 - **Golden files:** emitted instructions per fixture.
 - **Fuzzing (M14):** random IR programs through an IR interpreter and through

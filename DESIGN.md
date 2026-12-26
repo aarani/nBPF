@@ -1117,7 +1117,8 @@ matrix has since grown past the five kernels above to eight (5.4.302, 5.10.276, 
 
 The compiler track ([§11.1](#111-parallel-track-compiling-c-to-bpf)) runs its
 compiled-program tests here on 5.15 and every newer kernel of the matrix. Compiled programs require
-5.15, so the 5.4 and 5.10 jobs can't run them; they run the loader suite only.
+5.15, so the 5.4 and 5.10 jobs run the loader suite and, of the compiled-program tests, only the tunnel key ones (`KernelTunnelKeyTests`): `struct
+bpf_tunnel_key` grew after those kernels, and they show that what the helpers are given fits.
 
 ---
 
