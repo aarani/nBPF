@@ -47,9 +47,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same pull request replaces the run in flight. A run on main, the scheduled one or one started by hand is never cancelled and never
+# waits for another: it has a group of its own. What keeps such a run short is the caches of .github/actions/playground, each keyed on what it is built from.
 concurrency:
-  group: playground-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: playground-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   playground:

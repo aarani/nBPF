@@ -54,11 +54,13 @@ on:
 permissions:
   contents: read
 
-# One publish at a time. On a pull request a newer push replaces a run; on main it waits, since a run that compiles the playground ahead of time takes over
-# twenty minutes and saves that for the runs after it.
+# A newer push to the same pull request replaces the run in flight. A run on main or one started by hand is never cancelled and never waits for another: it
+# has a group of its own. (A group shared by the runs on main keeps only one of them waiting and cancels the rest, which left commits of main marked as
+# failed.) What keeps such a run short is the caches of .github/actions/playground, each keyed on what it is built from; the deploy job sees to it that runs
+# which overlap publish the newest commit.
 concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -117,5 +119,18 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Runs on main overlap, and one for an older commit can finish after a newer one's. Only the newest commit of main is published: an older run ends
+      # here, passed, and the newer commit's own run publishes the site.
+      - name: Is this still the newest commit of main?
+        id: newest
+        run: |
+          head="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)"
+          if [ -z "$head" ]; then echo "::error::Could not read the head of main."; exit 1; fi
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not published: main is now at $head, and that commit's run publishes the site."
+          fi
       - id: deployment
+        if: steps.newest.outputs.publish == 'true'
         uses: actions/deploy-pages@v4
