@@ -4,6 +4,9 @@ name: CodeQL
 # the results of this workflow while it is on. The default setup analyses every push to every pull request; this analyses
 # main only, to save those runner minutes, so an alert on new code appears after the merge. It runs on each push to main,
 # and weekly because CodeQL's queries are updated over time and find new kinds of problem in code that has not changed.
+#
+# The languages are a deliberate list: c-cpp, csharp and javascript-typescript. actions (the analysis of the workflow files)
+# is left out on purpose. Do not add it, or any other language.
 on:
   push:
     branches: [main]
@@ -22,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false # one language failing to analyze says nothing about the others
       matrix:
-        # The default setup's languages. Its query suite was the default one, which is what init uses when given none.
+        # The default setup's query suite was the default one, which is what init uses when given none.
         language: [c-cpp, csharp, javascript-typescript]
     steps:
       - uses: actions/checkout@v4
