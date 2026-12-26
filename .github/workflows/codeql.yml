@@ -2,10 +2,14 @@ name: CodeQL
 
 # Replaces GitHub's CodeQL "default setup", which has to be off in the repository's code security settings: GitHub rejects
 # the results of this workflow while it is on. The default setup analyses every push to every pull request; this analyses
-# main only, to save those runner minutes, so an alert on new code appears after the merge.
+# main only, to save those runner minutes, so an alert on new code appears after the merge. It runs on each push to main,
+# and weekly because CodeQL's queries are updated over time and find new kinds of problem in code that has not changed.
 on:
   push:
     branches: [main]
+  # A scheduled run is of the default branch. Wednesdays, off the hour and apart from the other scheduled workflows.
+  schedule:
+    - cron: '37 3 * * 3'
 
 permissions:
   contents: read
