@@ -26,7 +26,8 @@ internal static class Cli
               (the current one by default): what a loader such as Nbpf.Core, libbpf or cilium/ebpf opens.
               --list writes the paths of the files it wrote, one per line, for a build to keep track of.
               --target-kernel is the oldest kernel the object must load on (default 5.15, the floor): a helper
-              that kernel does not have, or does not let the program type call, is a compile error.
+              that kernel does not have, or does not let the program type call, is a compile error, and a
+              structure size larger than that kernel's given to a helper is a warning.
               A loop the compiler cannot prove bounded, or whose iterations are more than the verifier's
               budget, is a compile error too; --no-loop-check turns that check off, to see what the verifier says.
               So is an access to packet memory that is not proved to be inside the packet; --no-packet-check turns that off.

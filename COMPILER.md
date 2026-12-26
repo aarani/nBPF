@@ -723,6 +723,13 @@ the real shape of the verifier problems is known.
   - **NBPF5002**: every measured kernel at or below the target refuses this program type the helper.
   - **NBPF5003**: refused on the measured kernel at or below the target and allowed on a newer one: it names that
     release.
+  - **NBPF5004** (a warning): the helper is given a structure's size, as a constant, that is larger than the structure was on the
+    target kernel. That kernel loads the program and the helper returns an error when it
+    runs: `bpf_tunnel_key` is 44 bytes from Linux 5.19 and at most 28 before, and the plain overload passes the whole type. The
+    message names the constant for the older size. It is a warning since a program may try the larger size and fall back to the
+    older one; a size the compiler does not see is left alone. The sizes are generated (`HelperStructureSizes.g.cs`),
+    so a structure that grows in a later header is warned about after the generator has run. MSBuild treats it as it does any
+    warning: `NoWarn` silences it, `MSBuildTreatWarningsAsErrors` makes it an error.
   Where no measured kernel is at or below the target, **the compiler makes no claim about program types** and
   allows the call: a wrong error blocks a valid program, while the verifier is the last line of defense for a
   missed one. 5.15 is measured now, so that is only a target below 5.15. A measured kernel speaks only for a helper it already had:

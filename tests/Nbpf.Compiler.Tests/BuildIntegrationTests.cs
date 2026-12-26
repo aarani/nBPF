@@ -69,6 +69,25 @@ public sealed class BuildIntegrationTests : IDisposable
         }
         """;
 
+    private const string WholeTunnelKey = """
+        using Nbpf.Kernel;
+        using Nbpf.Kernel.Structs;
+
+        [BpfObject(License = "GPL")]
+        public static partial class Counter
+        {
+            static long sink;
+
+            [Tc]
+            public static TcAction Count(SkBuffContext skb)
+            {
+                BpfTunnelKey key = default;
+                sink = Bpf.SkbSetTunnelKey(skb, in key, default);
+                return TcAction.Ok;
+            }
+        }
+        """;
+
     private static readonly string Root = FindRoot();
     private static readonly string Configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name; // bin/<Configuration>/net10.0/
 
@@ -234,6 +253,25 @@ public sealed class BuildIntegrationTests : IDisposable
         // Fixing it builds, and the option that turns the loop check off gets the unfixed one through.
         var (off, offOutput) = Build("-p:NbpfCheckLoopBounds=false");
         Assert.True(off == 0, offOutput);
+        Assert.True(File.Exists(ObjectPath));
+    }
+
+    [Fact]
+    public void A_warning_of_the_compilers_is_shown_and_the_build_goes_on()
+    {
+        // The kernel types of the structures helpers take are in Nbpf.Kernel.Types.
+        WriteProject(WholeTunnelKey, extraReferences: $"""<ProjectReference Include="{Path.Combine(Root, "src", "Nbpf.Kernel.Types", "Nbpf.Kernel.Types.csproj")}" />""");
+
+        var (exit, output) = Build();
+
+        Assert.True(exit == 0, output);
+        Assert.Matches(@"Program\.cs\(13,\d+\): warning NBPF5004: 'bpf_skb_set_tunnel_key' is given 44 bytes", output);
+        Assert.True(File.Exists(ObjectPath));
+
+        File.Delete(ObjectPath);
+        var (newer, newerOutput) = Build("-p:NbpfTargetKernel=5.19");
+        Assert.True(newer == 0, newerOutput);
+        Assert.DoesNotContain("NBPF5004", newerOutput);
         Assert.True(File.Exists(ObjectPath));
     }
 

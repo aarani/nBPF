@@ -880,7 +880,8 @@ generic (`in T`, `ref T`), so they take the generated type and a program's own l
 helper refuses a size its kernel does not know, so a program built with today's whole type passes an older kernel the size the structure had then,
 which the generator records from every release's header as `SizeFromLinux<x>_<y>` constants (`bpf_tunnel_key` is 28 bytes before Linux 5.19 and 44
 from it; `net/core/filter.c` of every supported series takes both, the older ones only the first). The compiler refuses a constant size beyond the
-type; the verifier checks one it cannot see. The others have had one size.
+type. A constant size larger than the structure was on the target kernel, as the plain overload passes of a structure that has grown since, is a
+warning (NBPF5004, from the same history); the verifier checks a size the compiler cannot see. The others have had one size.
 
 **How the internal types ship** (decided): everything, pre-generated, split into packages named for what is in them. The core,
 `Nbpf.Kernel.Types`, has the marker type of every structure (`Vmlinux.TaskStruct`, so a pointer to any of them can be named) and the

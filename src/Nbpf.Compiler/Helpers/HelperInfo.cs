@@ -24,6 +24,14 @@ public readonly record struct KernelVersion(int Major, int Minor) : IComparable<
     }
 }
 
+/// <summary>The size parameter of a helper that takes a structure which has had more than one size (<c>HelperStructureSizes.g.cs</c>).</summary>
+/// <param name="Helper">The kernel's name, <c>bpf_skb_set_tunnel_key</c>.</param>
+/// <param name="SizeParameter">The C parameter that is the size, counted from 0: the operand of the call.</param>
+/// <param name="Structure">The kernel's name of the structure.</param>
+/// <param name="TypeName">The C# type in <c>Nbpf.Kernel.Structs</c>, whose <c>SizeFromLinux</c> constants are these sizes.</param>
+/// <param name="Sizes">Each size the structure has had, with the first release that had it, oldest first.</param>
+internal sealed record GrownStructureArgument(string Helper, int SizeParameter, string Structure, string TypeName, (KernelVersion Since, int Bytes)[] Sizes);
+
 /// <summary>One BPF helper, as the kernel's UAPI header describes it.</summary>
 /// <param name="Id">The number in <c>call</c>'s immediate.</param>
 /// <param name="Name">The kernel name without the <c>bpf_</c> prefix.</param>

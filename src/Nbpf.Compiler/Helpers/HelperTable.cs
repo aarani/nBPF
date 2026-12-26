@@ -48,7 +48,8 @@ public sealed record CompilerOptions
     public bool CheckLoopBounds { get; init; } = true;
 
     /// <summary>
-    /// Whether a helper is checked against the target kernel and the program type (NBPF5001 to NBPF5003). The measurements
+    /// Whether a helper is checked against the target kernel and the program type (NBPF5001 to NBPF5003), and the structure
+    /// sizes it is given against that kernel (the warning NBPF5004). The measurements
     /// behind it are of particular kernels, as root; turn it off to let the kernel's own verifier have the say.
     /// </summary>
     public bool CheckHelpers { get; init; } = true;
