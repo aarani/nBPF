@@ -534,8 +534,9 @@ public sealed class BpfObject : IDisposable
         using var loaded = new BpfProgHandle();
         if (fd >= 0)
             loaded.SetFd(fd);
+        KernelFeatures.RequireAnswer(fd, "probing map value offsets");
         return log.Contains("invalid access to map value pointer", StringComparison.Ordinal);
-    });
+    }, LazyThreadSafetyMode.PublicationOnly); // which, unlike the default, does not keep an exception: the next load asks again
 
     /// <summary>
     /// Copies the object's <c>__arena</c> variables into its arena, where libbpf puts them, and says where that is: at the end of it, or, on a kernel that

@@ -303,6 +303,7 @@ public sealed class CgroupAttachment : BpfAttachment
             return null;
         }
 
+        KernelFeatures.RequireAnswer(result, $"probing the {(CgroupAttachType)attachType} hook");
         return new BpfFeatureUnsupportedException($"the {(CgroupAttachType)attachType} cgroup hook", since, errno);
     }
 

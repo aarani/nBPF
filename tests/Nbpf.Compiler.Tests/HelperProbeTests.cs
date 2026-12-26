@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Text;
 using Nbpf.Compiler.Helpers;
 using Nbpf.Core;
 using Nbpf.Core.Native;
@@ -35,7 +37,7 @@ public class HelperProbeTests
     {
         var kernel = KernelFeatures.Running;
         var result = new SortedDictionary<string, List<int>>(StringComparer.Ordinal);
-        List<int> Loading(BpfProgType type, uint hook) => Enumerable.Range(1, ProbeUpTo).Where(id => kernel.HasHelper(type, hook, id)).ToList();
+        List<int> Loading(BpfProgType type, uint hook) => Enumerable.Range(1, ProbeUpTo).Where(id => Has(kernel, type, hook, id)).ToList();
         foreach (var type in Types())
         {
             result[type.ToString()] = Loading(type, KernelFeatures.ProbeExpectedAttachType(type));
@@ -45,6 +47,39 @@ public class HelperProbeTests
 
         return result;
     }
+
+    /// <summary>
+    /// What the kernel answered the load behind each helper found to be there, under the name it is measured by: the errno and the end of the log, for the
+    /// failure messages below. The probes cache, so it is whichever test asked first that sees the load.
+    /// </summary>
+    private static readonly ConcurrentDictionary<(string, int), string> Answers = new();
+
+    private static bool Has(KernelFeatures kernel, BpfProgType type, uint hook, int id)
+    {
+        string? answer = null;
+        BpfSyscall.ProgLoadHook = (log, load) =>
+        {
+            var result = load();
+            var text = Encoding.ASCII.GetString(log, 0, Math.Max(Array.IndexOf<byte>(log, 0), 0));
+            answer = (result < 0 ? $"errno {-result}" : "a program") + ", log: " +
+                     string.Join(" | ", text.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(4));
+            return result;
+        };
+        try
+        {
+            var has = kernel.HasHelper(type, hook, id);
+            if (has && answer is not null) // the helper's load is the last one, after any the probe needed first
+                Answers[(KernelFeatures.HelperProbeName(type, (CgroupAttachType)hook), id)] = answer;
+            return has;
+        }
+        finally
+        {
+            BpfSyscall.ProgLoadHook = null;
+        }
+    }
+
+    private static string Answer(string name, int id) =>
+        Answers.TryGetValue((name, id), out var answer) ? $"the probe's load answered {answer}" : "the probe's load was made before this test";
 
     internal static string Format(SortedDictionary<string, List<int>> measured) =>
         string.Concat(measured.Select(m => $"{m.Key}: {Ranges(m.Value)}\n"));
@@ -87,9 +122,9 @@ public class HelperProbeTests
             {
                 var helper = HelperTable.Find(id);
                 if (helper is null)
-                    tooEarly.Add($"{type}: helper {id} loads on {Release} but is not in the table (newest release read: {HelperTable.NewestRelease})");
+                    tooEarly.Add($"{type}: helper {id} loads on {Release} but is not in the table (newest release read: {HelperTable.NewestRelease}); {Answer(type, id)}");
                 else if (helper.Since > version)
-                    tooEarly.Add($"{type}: {helper.KernelName} loads on {Release} but the table says it arrived in {helper.Since}");
+                    tooEarly.Add($"{type}: {helper.KernelName} loads on {Release} but the table says it arrived in {helper.Since}; {Answer(type, id)}");
             }
 
         Assert.True(tooEarly.Count == 0, string.Join("\n", tooEarly));
@@ -122,6 +157,20 @@ public class HelperProbeTests
         var measured = Measure();
         foreach (var type in measured.Keys.Where(t => !recorded.Contains(t + ":", StringComparison.Ordinal)).ToList())
             measured.Remove(type);
-        Assert.Equal(recorded, Format(measured));
+        var actual = Format(measured);
+        if (recorded != actual)
+        {
+            var unrecorded = measured.SelectMany(m => m.Value.Except(Recorded(recorded, m.Key)).Select(id => $"{m.Key}: helper {id}; {Answer(m.Key, id)}"));
+            Assert.Fail($"The checked-in probe file is not what {Release} measures.\nrecorded:\n{recorded}measured:\n{actual}{string.Join("\n", unrecorded)}");
+        }
     }
+
+    /// <summary>The helper ids a probe file records under <paramref name="name"/>.</summary>
+    private static IEnumerable<int> Recorded(string file, string name) =>
+        file.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Where(line => line.StartsWith(name + ":", StringComparison.Ordinal))
+            .SelectMany(line => line[(name.Length + 1)..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .SelectMany(range => range.Split('-') is var ends && int.Parse(ends[0]) is var first
+                ? Enumerable.Range(first, int.Parse(ends[^1]) - first + 1)
+                : []);
 }

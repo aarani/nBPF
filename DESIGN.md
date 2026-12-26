@@ -204,6 +204,11 @@ Map `errno` to typed exceptions with actionable messages:
 | `EACCES` | `BpfVerifierException` | full verifier log, source line via `line_info` |
 | `E2BIG` | `BpfProgramTooLargeException` | instruction count vs. limit |
 | `ENOTSUPP` / `EINVAL` on load | `BpfFeatureUnsupportedException` | which feature, minimum kernel |
+| `EAGAIN` on load, after the retries | `BpfException` | signals interrupted every attempt |
+
+The verifier gives up with `EAGAIN` while a signal is pending on the loading thread, and a .NET process gets
+signals from its own runtime. So `BPF_PROG_LOAD` is made up to 5 times, libbpf's `PROG_LOAD_ATTEMPTS`; like
+libbpf, no other command is retried.
 
 Consider `[SuppressGCTransition]` for `MAP_LOOKUP_ELEM` / `MAP_UPDATE_ELEM` **only** —
 they are sub-microsecond and non-blocking. Everything else keeps the normal transition.
@@ -339,7 +344,13 @@ special cases:
   only if the verifier refuses it by id ("invalid func", "unknown func", or
   "program of this type cannot use helper", depending on kernel).
 
-EPERM is never read as "unsupported": a probe that can't run says so.
+EPERM is never read as "unsupported": a probe that can't run says so. Nor is a
+request the kernel gave no answer to (`EAGAIN` after the retries, `EINTR`,
+`ENOMEM`): the probe throws and caches nothing. And a helper counts as present
+only when the load succeeded or the verifier itself refused it, with its reason
+in the log. libbpf's `libbpf_probe_bpf_helper` reads any failure whose log does
+not name the helper as "supported"; nBPF differs here, because it keeps the
+answer for the life of the process.
 
 - **Errors.** Map creation and program load consult the probes only after an
   `EINVAL` or a verifier rejection. They turn it into

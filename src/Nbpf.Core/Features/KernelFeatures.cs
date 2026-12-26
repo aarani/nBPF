@@ -10,7 +10,10 @@ namespace Nbpf.Core;
 /// for the life of the process.
 ///
 /// <para>A probe can't answer without the privileges a real load needs: EPERM is
-/// thrown as <see cref="BpfPermissionException"/>, never read as "unsupported".</para>
+/// thrown as <see cref="BpfPermissionException"/>, never read as "unsupported". Nor is a
+/// request the kernel gave no answer to (a load that signals interrupted every time it was
+/// tried, ENOMEM) read as anything: the probe throws a <see cref="BpfException"/>, and the
+/// next one asks again.</para>
 /// </summary>
 public sealed class KernelFeatures : IKernelFeatures
 {
@@ -26,7 +29,7 @@ public sealed class KernelFeatures : IKernelFeatures
     private readonly ConcurrentDictionary<BpfBtfFeature, bool> _btf = new();
     private readonly ConcurrentDictionary<(BpfMapType, int), bool> _valueSizes = new();
 
-    private KernelFeatures() { }
+    internal KernelFeatures() { } // Running, and tests that need caches of their own
 
     public bool HasBtfFeature(BpfBtfFeature feature) => _btf.GetOrAdd(feature, ProbeBtfFeature);
 
@@ -63,8 +66,7 @@ public sealed class KernelFeatures : IKernelFeatures
             _ => throw new ArgumentOutOfRangeException(nameof(feature), feature, null),
         };
         int loaded = BpfSyscall.TryLoadProgram(BpfProgType.Kprobe, insns, "GPL", name: null, out _, withLog: false, (uint)expected);
-        if (loaded == -EPERM)
-            throw new BpfPermissionException($"probing {feature}", EPERM);
+        RequireAnswer(loaded, $"probing {feature}");
         if (loaded < 0)
             return false;
 
@@ -177,8 +179,7 @@ public sealed class KernelFeatures : IKernelFeatures
             BpfFdHandle.CloseFd(result);
             return true;
         }
-        if (-result == EPERM)
-            throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(type)}", EPERM);
+        RequireAnswer(result, $"probing {KernelFeatureCatalog.Describe(type)}");
         return log.Contains("attach_btf_id 1 ", StringComparison.Ordinal);
     }
 
@@ -192,8 +193,7 @@ public sealed class KernelFeatures : IKernelFeatures
             BpfFdHandle.CloseFd(result);
             return true;
         }
-        if (-result == EPERM)
-            throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(BpfMapType.StructOps)}", EPERM);
+        RequireAnswer(result, $"probing {KernelFeatureCatalog.Describe(BpfMapType.StructOps)}");
         return -result == ENOTSUPP;
     }
 
@@ -289,8 +289,7 @@ public sealed class KernelFeatures : IKernelFeatures
                 BpfFdHandle.CloseFd(result);
                 return true;
             }
-            if (-result == EPERM)
-                throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(type)}", EPERM);
+            RequireAnswer(result, $"probing {KernelFeatureCatalog.Describe(type)}");
             return -result == ENOTSUPP;
         }
         return Succeeded(BpfSyscall.TryLoadProgram(type, insns, "GPL", name: null, out _, withLog: false,
@@ -328,8 +327,7 @@ public sealed class KernelFeatures : IKernelFeatures
             BpfFdHandle.CloseFd(result); // id 1 is a function after all: supported
             return true;
         }
-        if (-result == EPERM)
-            throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(BpfProgType.Tracing)}", EPERM);
+        RequireAnswer(result, $"probing {KernelFeatureCatalog.Describe(BpfProgType.Tracing)}");
         return log.Contains("is not a function", StringComparison.Ordinal);
     }
 
@@ -345,8 +343,7 @@ public sealed class KernelFeatures : IKernelFeatures
             BpfFdHandle.CloseFd(result);
             return true;
         }
-        if (-result == EPERM)
-            throw new BpfPermissionException($"probing {KernelFeatureCatalog.Describe(BpfProgType.Ext)}", EPERM);
+        RequireAnswer(result, $"probing {KernelFeatureCatalog.Describe(BpfProgType.Ext)}");
         return log.Contains("Cannot replace kernel functions", StringComparison.Ordinal);
     }
 
@@ -354,7 +351,8 @@ public sealed class KernelFeatures : IKernelFeatures
     /// Loads a program that only calls the helper. Its arguments are garbage, so the
     /// load usually fails anyway; what matters is <em>why</em>. The verifier checks the
     /// helper id before the arguments, and a missing helper is "invalid func" /
-    /// "unknown func" — any other rejection means the helper is there.
+    /// "unknown func" — any other rejection of the verifier's means the helper is there.
+    /// A load it did not judge says nothing, and throws.
     /// </summary>
     private bool ProbeHelper(BpfProgType programType, uint expectedAttachType, int helperId)
     {
@@ -370,9 +368,19 @@ public sealed class KernelFeatures : IKernelFeatures
             BpfFdHandle.CloseFd(result);
             return true;
         }
-        if (-result == EPERM)
-            throw new BpfPermissionException($"probing helper #{helperId}", EPERM);
+        var operation = $"probing helper #{helperId}";
+        RequireAnswer(result, operation);
+        if (!IsVerifierRejection(-result, log))
+            throw new BpfException($"{operation} failed with errno {-result}: the verifier did not judge the program.", -result);
         return KernelFeatureCatalog.RejectedHelper(log) != helperId;
+    }
+
+    /// <summary>Whether a failed load is the verifier's refusal of the program: it says why in its log, and refuses with one of these. Anything else
+    /// (no log, ENOMEM, an errno it has no reason to answer a helper call with) is not.</summary>
+    private static bool IsVerifierRejection(int errno, string log)
+    {
+        const int EACCES = 13, EFAULT = 14, EINVAL = 22, EOPNOTSUPP = 95;
+        return log.Length > 0 && errno is EACCES or EINVAL or EFAULT or EOPNOTSUPP or ENOTSUPP;
     }
 
     private static bool Succeeded(int result, string operation)
@@ -382,9 +390,24 @@ public sealed class KernelFeatures : IKernelFeatures
             BpfFdHandle.CloseFd(result);
             return true;
         }
-        if (-result == EPERM)
-            throw new BpfPermissionException(operation, EPERM);
+        RequireAnswer(result, operation);
         return false;
+    }
+
+    /// <summary>Throws where the result of a probe's request says nothing about the kernel: EPERM, a missing privilege; EAGAIN, a load that signals
+    /// interrupted every time it was tried; EINTR and ENOMEM, a request the kernel did not get through.</summary>
+    internal static void RequireAnswer(int result, string operation)
+    {
+        const int EINTR = 4, ENOMEM = 12;
+        switch (-result)
+        {
+            case EPERM:
+                throw new BpfPermissionException(operation, EPERM);
+            case BpfSyscall.EAGAIN:
+                throw BpfSyscall.Interrupted(operation);
+            case EINTR or ENOMEM:
+                throw new BpfException($"{operation} failed with errno {-result}: the kernel gave no answer.", -result);
+        }
     }
 
     private static void RequireLinux()

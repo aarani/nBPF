@@ -284,7 +284,11 @@ Phase 2 (CO-RE) is complete. Its exit criterion, the same binary running on 5.4 
   kernel has a map type, a program type, or a helper for a given program type.
   Each probe creates or loads something tiny, and answers are cached per
   process. A helper counts as missing only when the verifier refuses it by
-  name; kernels have worded that three ways, and all three are recognized.
+  name; kernels have worded that three ways, and all three are recognized. It
+  counts as there only when the load succeeds or the verifier refuses the
+  program for another reason. A probe the kernel gave no answer to (a load that
+  signals interrupted, `ENOMEM`) throws and is not cached. Program loads that
+  return `EAGAIN` are retried as libbpf does, up to 5 attempts.
   The probes feed two things:
   - Clear errors. A map create or program load that fails because something
     is missing throws `BpfFeatureUnsupportedException`, naming the feature and
