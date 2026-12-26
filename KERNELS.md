@@ -8,6 +8,8 @@ Supported means tested: the kernel series the **Live kernels** workflow
 | 5.4, 5.10 | supported | not supported (the compiler's floor is 5.15) |
 | 5.15, 6.1, 6.6, 6.12, 6.18, 7.0 | supported | supported |
 
+- On 5.4 and 5.10, CI runs one class of compiled programs besides the loader suite: the checksum rewrites
+  (`KernelChecksumTests`), whose outcome is the kernel's doing. It does not make compiled programs supported there.
 - Any other kernel from 5.4 on (a series in between, a newer one, a distribution's patched kernel) and any other
   architecture is best effort: expected to work, and not tested by CI.
 - A series stays supported after kernel.org ends it, as it has 5.4, 5.10 and 5.15, for as long as CI can still build

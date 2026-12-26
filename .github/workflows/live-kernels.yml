@@ -33,9 +33,9 @@ jobs:
       matrix:
         # Each needs a line, with its pinned sha256, in eng/kernel/versions.tsv. 5.4 and 5.10 are
         # older than the C# to BPF compiler's floor (5.15, COMPILER.md decision 4), so they run
-        # the loader suite alone: a compiled program would be rejected by them. The rest also run
-        # the compiled-program tests and record which helpers each program type may call. 6.18 is
-        # the newest LTS; 7.0 is not one, but it is what ubuntu-latest (26.04) runs.
+        # the loader suite and, of the compiled programs, only the checksum rewrites. The rest run
+        # all the compiled-program tests and record which helpers each program type may call. 6.18
+        # is the newest LTS; 7.0 is not one, but it is what ubuntu-latest (26.04) runs.
         include:
           - kernel: 5.4.302
             compiler-tests: false
@@ -129,7 +129,7 @@ jobs:
       - name: Build tests
         run: |
           dotnet build tests/Nbpf.Core.Tests -c Release
-          if [ "${{ matrix.compiler-tests }}" = true ]; then dotnet build tests/Nbpf.Compiler.Tests -c Release; fi
+          dotnet build tests/Nbpf.Compiler.Tests -c Release
 
       - name: Run tests on ${{ matrix.kernel }}
         run: ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
@@ -145,6 +145,15 @@ jobs:
           TEST_PROJECT=tests/Nbpf.Compiler.Tests
           ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
           --filter "(Category=Kernel&FullyQualifiedName!~BuildIntegrationTests)|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests"
+
+      # Below the compiler's floor, only what bpf_l3_csum_replace and bpf_l4_csum_replace do to a
+      # packet: it is the kernel's doing, and a NAT that runs on an older kernel depends on it.
+      - name: Run checksum tests on ${{ matrix.kernel }}
+        if: always() && !matrix.compiler-tests
+        run: >-
+          TEST_PROJECT=tests/Nbpf.Compiler.Tests
+          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
+          --filter "FullyQualifiedName~KernelChecksumTests"
 
       # What this kernel lets each program type call, as eng/gen-helper-probes.sh writes it for the
       # local kernels (eng/helper-probes). Not a check: download the artifact and commit the file to add

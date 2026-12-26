@@ -82,9 +82,14 @@ public sealed class KernelTheoryAttribute : TheoryAttribute, ITraitAttribute
 {
     public BpfProgType ProgType { get; set; } = BpfProgType.Xdp;
 
+    /// <summary>The oldest kernel the test can run on, such as "5.17".</summary>
+    public string? MinKernel { get; set; }
+
     public override string? Skip
     {
-        get => base.Skip ?? KernelRequirement.SkipReason(ProgType);
+        get => base.Skip
+            ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
+            ?? KernelRequirement.SkipReason(ProgType);
         set => base.Skip = value;
     }
 }
