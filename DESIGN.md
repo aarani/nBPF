@@ -1135,7 +1135,8 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
 
 *A distribution's kernel, measured.* A job of the *Live kernels* workflow outside its matrix (`rhel8-kernel.yml`) boots
 the stock RHEL 8.10 kernel (Rocky Linux 8's build of it), which reports 4.18 and carries a BPF subsystem backported
-from newer releases, and records what the helper probes find and what both suites do there. The kernel is neither rebuilt nor reconfigured, so the harness comes to it:
+from newer releases, and records what the helper probes find and what both suites do there. The kernel is neither
+rebuilt nor reconfigured, so the harness comes to it:
 it has no 9p and has its drivers as modules, so an initramfs loads virtiofs, mounts the root and hands over to
 `eng/qemu-init.sh`. The tests' release-number gates are off for these runs; the gates that probe the kernel stay. It is
 a measurement and not a support claim ([KERNELS.md](KERNELS.md)): failed tests do not fail it, its helper data does not
