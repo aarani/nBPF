@@ -17,6 +17,30 @@ internal static unsafe partial class BpfSyscall
     private const int EPERM = 1, E2BIG = 7, EACCES = 13, EFAULT = 14, ENOENT = 2, EEXIST = 17,
                       EINVAL = 22, ENOSPC = 28, EOPNOTSUPP = 95, ENOTSUPP = 524;
 
+    internal const int EAGAIN = 11;
+
+    /// <summary>How many times BPF_PROG_LOAD is issued while it answers EAGAIN, which the verifier does when a signal is pending on the loading thread
+    /// (and a .NET process gets signals from its own runtime). libbpf's PROG_LOAD_ATTEMPTS. It retries no other command, and nor does this.</summary>
+    internal const int ProgLoadAttempts = 5;
+
+    /// <summary>For tests: stands in for BPF_PROG_LOAD on the current thread. It is given the log buffer and the syscall, and answers for one attempt.</summary>
+    [ThreadStatic]
+    internal static Func<byte[], Func<int>, int>? ProgLoadHook;
+
+    /// <summary>Makes <paramref name="attempt"/> until it answers something other than -EAGAIN, at most <see cref="ProgLoadAttempts"/> times; the last answer.</summary>
+    internal static int RetryWhileInterrupted(Func<int> attempt)
+    {
+        int result, left = ProgLoadAttempts;
+        do
+            result = attempt();
+        while (result == -EAGAIN && --left > 0);
+        return result;
+    }
+
+    /// <summary>For a load that was still EAGAIN after every attempt: the kernel said nothing about the program.</summary>
+    internal static BpfException Interrupted(string operation) =>
+        new($"{operation} failed with EAGAIN: signals interrupted all {ProgLoadAttempts} attempts to load the program.", EAGAIN);
+
     // __NR_bpf differs per architecture; there is no portable constant.
     private static readonly long BpfNr = RuntimeInformation.ProcessArchitecture switch
     {
@@ -261,7 +285,7 @@ internal static unsafe partial class BpfSyscall
             if (result == -ENOSPC)
                 result = TryLoadProgram(type, insns, license, name, out log, withLog: true, expectedAttachType, attachBtfId,
                                         logBytes: 16 * 1024 * 1024, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
-            if (result < 0 && log.Length > 0)
+            if (result < 0 && result != -EAGAIN && log.Length > 0)
             {
                 // A helper this kernel lacks (or doesn't offer this program type) is a
                 // feature gap, not a program bug: say which, and since when.
@@ -285,6 +309,8 @@ internal static unsafe partial class BpfSyscall
         }
 
         int errno = -result;
+        if (errno == EAGAIN)
+            throw Interrupted($"BPF_PROG_LOAD ({type})");
         if (errno == E2BIG)
         {
             // The log says whether the program is long or too much work to verify.
@@ -317,7 +343,8 @@ internal static unsafe partial class BpfSyscall
 
     /// <summary>BPF_PROG_LOAD without any error interpretation: the new fd, or the
     /// negated errno, plus the verifier log when <paramref name="withLog"/> is set
-    /// (empty otherwise). The feature probes build on this, so it must never probe.</summary>
+    /// (empty otherwise). A load that signals interrupt is made again (<see cref="ProgLoadAttempts"/>).
+    /// The feature probes build on this, so it must never probe.</summary>
     internal static int TryLoadProgram(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license, string? name,
         out string log, bool withLog, uint expectedAttachType = 0, uint attachBtfId = 0, int logBytes = 256 * 1024,
@@ -366,7 +393,15 @@ internal static unsafe partial class BpfSyscall
                 attr.LogBuf = (ulong)logPtr;
             }
 
-            int result = Invoke(BpfCmd.ProgLoad, ref attr);
+            var request = attr; // a lambda cannot capture attr, whose name field has had its address taken
+            Func<int> load = () =>
+            {
+                if (logBuf.Length > 0)
+                    logBuf[0] = 0; // the log is this attempt's alone
+                return Invoke(BpfCmd.ProgLoad, ref request);
+            };
+            var hook = ProgLoadHook;
+            int result = RetryWhileInterrupted(hook is null ? load : () => hook(logBuf, load));
             int nul = Array.IndexOf<byte>(logBuf, 0);
             log = Encoding.ASCII.GetString(logBuf, 0, nul < 0 ? logBuf.Length : nul);
             return result;

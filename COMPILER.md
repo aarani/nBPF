@@ -705,6 +705,8 @@ the real shape of the verifier problems is known.
 - **Which program types may call a helper is not in any header.** It is kernel code (`*_func_proto`), so it is
   measured: `eng/gen-helper-probes.sh` loads a program that only calls each helper as each program type, through
   the loader's own `KernelFeatures.HasHelper`, and records the ids that load into `eng/helper-probes/<release>.txt`.
+  A load the verifier gave no verdict on (interrupted by signals, out of memory) stops the measurement with an error
+  instead of being recorded as either answer.
   The generator folds those into `HelperPrograms.g.cs`. Where the hooks of a type may call different helpers (`cgroup_sockopt`: only
   setsockopt may set options; `cgroup_sock_addr`: only connect may bind), the type's line is one hook (getsockopt, connect4) and every
   other hook has a line of its own (`CgroupSockopt/setsockopt`). A hook a recording has no line for (the one of 6.8.12 is from before the hooks were measured apart) is not measured there, and the compiler
