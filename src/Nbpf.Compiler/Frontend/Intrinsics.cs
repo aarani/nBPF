@@ -218,10 +218,15 @@ internal sealed partial class FunctionBuilder
             {
                 // bpf_map_pop_elem(map, value) and bpf_map_peek_elem(map, value) copy the value to the out parameter, and answer 0 when there was one.
                 var map = PopLike(args[0]);
-                var take = Emit(Op.CallHelper, IrShape.I64, map, PopLike(args[1]));
+                var value = PopLike(args[1]);
+                var take = Emit(Op.CallHelper, IrShape.I64, map, value);
                 take.Aux = method.Name == "Pop" ? "bpf_map_pop_elem" : "bpf_map_peek_elem";
                 take.Buffers = ValueBuffer(map, 1);
-                result = Entry.Of(EmitCompare(CmpOp.Eq, take, Const(IrShape.I64, 0)));
+                var taken = EmitCompare(CmpOp.Eq, take, Const(IrShape.I64, 0));
+                // The kernel does not promise what a failed call leaves there: an empty queue or stack zeroes it, but from 6.6 a lock that cannot be had
+                // (-EBUSY) leaves what was there. The out value of a false is default, as C# has it.
+                ZeroUnless(taken, value, SizeOfSequenceValue(method));
+                result = Entry.Of(taken);
                 return true;
             }
 
@@ -679,6 +684,33 @@ internal sealed partial class FunctionBuilder
     /// <summary>The value of an argument, which for an intrinsic is never the address of a variable.</summary>
     private IrInst PopLike(Entry entry) =>
         entry.Value is { } value ? Canon(value) : throw Unsupported(DiagnosticCodes.DisallowedCall, "the address of a MapValue, Packet or XdpContext local cannot be used as an argument.");
+
+    /// <summary>Zeroes <paramref name="size"/> bytes at <paramref name="destination"/> on the path where <paramref name="succeeded"/> is false.</summary>
+    private void ZeroUnless(IrInst succeeded, IrInst destination, int size)
+    {
+        var failed = NewBlock();
+        var done = NewBlock();
+        var branch = Emit(Op.Branch, IrShape.Void, succeeded);
+        branch.Targets.Add(done);
+        AddEdge(_cur, done);
+        branch.Targets.Add(failed);
+        AddEdge(_cur, failed);
+        Seal(failed);
+
+        _cur = failed;
+        Emit(Op.MemZero, IrShape.Void, destination).Imm = size;
+        EmitJump(done);
+        Seal(done);
+        _cur = done;
+    }
+
+    /// <summary>The size of a value of the queue or stack whose method is called.</summary>
+    private int SizeOfSequenceValue(MethodRef method)
+    {
+        var type = ((GenericInstSig)method.DeclaringType).Arguments[0];
+        return TypeLayouts.Of(type, out var why)?.Size
+            ?? throw Unsupported(DiagnosticCodes.UnsupportedType, $"'{type}' cannot be taken from a queue or a stack: {why}.");
+    }
 
     /// <summary>The size of the event a ring buffer call sends: the method's type argument for the untyped buffer, the buffer's own for <c>RingBuffer&lt;TEvent&gt;</c>.</summary>
     private int SizeOfEvent(MethodRef method)
