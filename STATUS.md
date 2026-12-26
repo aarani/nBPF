@@ -1093,7 +1093,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   and the release that added each into `src/Nbpf.Compiler/Helpers`, plus a `Bpf.*` stub for the 20 whose
   arguments and result are integers. Which program types may call a helper is not in any header, so
   `eng/gen-helper-probes.sh` measures it on a running kernel (`eng/helper-probes`; recorded for 5.15.227,
-  6.8.12 and 6.18.64). Where the hooks of a program type may call different helpers (`cgroup_sockopt`, `cgroup_sock_addr`), each
+  6.8.12, 6.18.64, 7.3.11 and 7.4). Where the hooks of a program type may call different helpers (`cgroup_sockopt`, `cgroup_sock_addr`), each
   hook is measured. The recording of 6.8.12 is from before that and has only the getsockopt and connect4 hooks of
   those types, so nothing is said about their other hooks on that release. The compiler targets
   Linux 5.15 unless told otherwise:

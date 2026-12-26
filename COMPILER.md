@@ -717,7 +717,7 @@ the real shape of the verifier problems is known.
   The generator folds those into `HelperPrograms.g.cs`. Where the hooks of a type may call different helpers (`cgroup_sockopt`: only
   setsockopt may set options; `cgroup_sock_addr`: only connect may bind), the type's line is one hook (getsockopt, connect4) and every
   other hook has a line of its own (`CgroupSockopt/setsockopt`). A hook a recording has no line for (the one of 6.8.12 is from before the hooks were measured apart) is not measured there, and the compiler
-  refuses nothing on it: what another hook may call says nothing of it. Recorded: **5.15.227, 6.8.12 and 6.18.64**, as a process with
+  refuses nothing on it: what another hook may call says nothing of it. Recorded: **5.15.227, 6.8.12, 6.18.64, 7.3.11 and 7.4**, as a process with
   every capability (an unprivileged one is refused more). They differ in ways that matter: XDP may call
   `bpf_get_current_pid_tgid` on 6.18 but not on 6.8, `bpf_ktime_get_coarse_ns` is refused to tracepoint and kprobe
   programs on both, `bpf_redirect_peer` to XDP on both. Tracing programs (fentry, fexit) cannot be probed, since
@@ -760,7 +760,7 @@ the real shape of the verifier problems is known.
     kfuncs have their own section after it).
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
     reports it.
-  - **5.4 program-type data.** Only 5.15, 6.8 and 6.18 are measured; the loader's 5.4 floor is below the compiler's.
+  - **5.4 program-type data.** Nothing older than 5.15 is measured; the loader's 5.4 floor is below the compiler's.
 
 ### Helpers that take more than integers
 
