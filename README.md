@@ -225,7 +225,7 @@ using var obj = BpfObject.LoadSigned(typeof(XdpDrop), new() { KeyringId = 1 }); 
 Linux 7.3 changed what is signed, so a signed loader works on one side of it: `NbpfTargetKernel` of 7.3 or later needs `bpftool` 7.8 or newer. A
 signature by itself refuses nothing; a security module that requires one does.
 
-**[Shirudo](https://github.com/shirudo-dev/shirudo)** (by OpenAI and Cisco, pre-release) is a platform that delivers signed BPF programs, which it calls
+**[Shirudo](https://github.com/shirudo-dev/shirudo)** (open source, pre-release) is a platform that delivers signed BPF programs, which it calls
 upatches, to machines that then accept no others. With `<NbpfSign>shirudo</NbpfSign>` the build has Shirudo's own builder write `XdpDrop.upatch`, which
 `shirudo upatch load` loads. It signs with ML-DSA-87 keys only (`shirudo genkey`), targets its own kernel (`NbpfTargetKernel` 7.4), takes only the program
 types it attaches (not tc, for one), and wants XDP programs to say which devices they are for (`NbpfShirudoXdpDevices`).

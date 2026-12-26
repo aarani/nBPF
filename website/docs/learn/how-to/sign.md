@@ -87,7 +87,7 @@ A caller's own keyring proves little, since whoever loads the program fills it. 
 
 ## For Shirudo
 
-[Shirudo](https://github.com/shirudo-dev/shirudo), by OpenAI and Cisco, delivers signed BPF programs, which it calls upatches, to machines that then load
+[Shirudo](https://github.com/shirudo-dev/shirudo) delivers signed BPF programs, which it calls upatches, to machines that then load
 no others, and records what was loaded in the TPM. It is pre-release, and its target machines run the kernel it describes (a `bpf-next` kernel with its
 patches) with a TPM 2.0. See [its documentation](https://docs.shirudo.dev/).
 
