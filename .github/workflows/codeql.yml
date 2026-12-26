@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false # one language failing to analyze says nothing about the others
+      max-parallel: 1 # one language at a time, so a run takes one runner
       matrix:
         # The default setup's query suite was the default one, which is what init uses when given none.
         language: [c-cpp, csharp, javascript-typescript]
