@@ -100,7 +100,7 @@ jobs:
   # The real test run. bpf(2) needs CAP_BPF/CAP_SYS_ADMIN, so this goes through
   # the same privileged-container script used for local development; the
   # container shares the runner's kernel (7.0 on ubuntu-latest, 26.04), which is
-  # plenty for everything through Phase 2.
+  # plenty for everything through Phase 2. live-kernels.yml boots no 7.0.
   linux-tests:
     runs-on: ubuntu-latest
     steps:

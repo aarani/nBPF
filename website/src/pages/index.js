@@ -85,7 +85,7 @@ const features = [
   {
     icon: '🧪',
     title: 'Checked against real kernels',
-    text: 'The loader is tested on Linux 5.4 to 7.0, and libbpf and bpftool load what the compiler writes: both are checked in CI, not assumed.',
+    text: 'The loader is tested on Linux 5.4 to 7.4, and libbpf and bpftool load what the compiler writes: both are checked in CI, not assumed.',
     to: '/guide/status',
   },
 ];

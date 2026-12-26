@@ -23,7 +23,7 @@ eBPF for C#, with no libbpf and no native dependencies.
 
 | | State |
 |---|---|
-| Load a clang-built `.bpf.o`, with maps, global data and CO-RE | Works, tested on Linux 5.4 to 7.0; programs built with libbpf's headers are loaded and run in CI too |
+| Load a clang-built `.bpf.o`, with maps, global data and CO-RE | Works, tested on Linux 5.4 to 7.4; programs built with libbpf's headers are loaded and run in CI too |
 | Maps (array, hash, per-CPU, LRU, LPM trie, queue and stack, program array, redirect, socket, storage, maps of maps, bloom filter, stack trace, arena), ring, perf and user ring buffers, `BPF_PROG_TEST_RUN` | Works |
 | Attach: XDP (multi-buffer too), tc, netkit, cgroup hooks and socket options, sock_ops, sockmaps, sockets, sk_lookup, flow dissectors, netfilter, LWT routes, lirc, tracepoints, kprobes and uprobes (one or many at once), USDT, fentry/fexit, raw and BTF tracepoints, fmod_ret, LSM, BPF iterators, perf events, functions of other BPF programs (freplace, fentry, fexit); running syscall programs; registering struct_ops; replacing an attached program | Works; [STATUS.md](STATUS.md) lists exactly which |
 | Ask the kernel what is attached to an interface, a cgroup, a network namespace or a sockmap; list its programs, maps and links | Works |
@@ -208,7 +208,7 @@ The loader tests need a Linux kernel with BPF. On a Mac, `eng/test-linux.sh` run
 eng/test-linux.sh --filter FullyQualifiedName~RingBufTests
 ```
 
-CI boots eight kernels in QEMU, from 5.4 to 7.0, and runs the loader suite on all of them and the compiled-program
+CI boots nine kernels in QEMU, from 5.4 to 7.4, and runs the loader suite on all of them and the compiled-program
 tests on 5.15 and newer. Another job has libbpf's `bpftool` load every object the compiler writes, has the loader run
 programs built with libbpf's headers, and checks that libbpf and the loader relocate the same objects into the same
 instructions. CO-RE relocations are also resolved against the BTF of two dozen distribution kernels, without loading

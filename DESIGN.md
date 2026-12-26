@@ -55,7 +55,7 @@ restricted subset of C# straight to BPF is a parallel track
 authoring surface, the first fixture with its clang oracle, `Nbpf.Compiler`'s IL
 reader with a `dump` command, its SSA front end with pointer-kind analysis and the
 null-check diagnostic, the restriction checker with stack accounting, the backend that
-compiles to BPF instructions and writes them as a BPF object file the loader reads, loops, CO-RE against generated kernel types, and the MSBuild targets that run it on `dotnet build`; kernels from 5.15 to 7.0 load and run those objects in CI. See STATUS.md for what actually works today.
+compiles to BPF instructions and writes them as a BPF object file the loader reads, loops, CO-RE against generated kernel types, and the MSBuild targets that run it on `dotnet build`; kernels from 5.15 to 7.4 load and run those objects in CI. See STATUS.md for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime
 loader), Linux 5.15+ (programs compiled from C#).
 
@@ -1258,8 +1258,8 @@ each now a comment in the scripts:
 - Output must go to a file, not only the slow serial console.
 
 On the first 5.4.302 run: 75 passed, and 8 skipped because there's no ring buffer. The
-matrix has since grown past the five kernels above to eight (5.4.302, 5.10.276, 5.15.227,
-6.1.196, 6.6.166, 6.12.123, 6.18.64 and 7.0.14), and carries the attach-path tests phase 3 built.
+matrix has since grown past the five kernels above to nine (5.4.302, 5.10.276, 5.15.227,
+6.1.196, 6.6.166, 6.12.123, 6.18.64, 7.3.11 and 7.4), and carries the attach-path tests phase 3 built.
 
 The compiler track ([§11.1](#111-parallel-track-compiling-c-to-bpf)) runs its
 compiled-program tests here on 5.15 and every newer kernel of the matrix. Compiled programs require

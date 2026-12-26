@@ -136,7 +136,7 @@ if (drifted.Count > 0)
     }
 
     var workflow = File.ReadAllText(Path.Combine(root, ".github", "workflows", "live-kernels.yml"));
-    var ci = Regex.Matches(workflow, @"- kernel: (?<k>[\d.]+)\s+compiler-tests: (?<c>true|false)")
+    var ci = Regex.Matches(workflow, @"- kernel: ""?(?<k>[\d.]+)""?\s+compiler-tests: (?<c>true|false)")
         .Select(m => new { release = m.Groups["k"].Value, kernel = string.Join('.', m.Groups["k"].Value.Split('.').Take(2)), compilerTests = m.Groups["c"].Value == "true" }).ToList();
 
     // The kernels that are columns: every one CI runs and every one probed, oldest first.

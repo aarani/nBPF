@@ -18,7 +18,7 @@ C# straight to BPF, with no clang, is a parallel track; see
 (`dump` command), a front end that compiles C# programs to SSA IR (`ir` command), a backend that
 compiles that to BPF instructions (`asm` command), an object writer that produces a `.bpf.o` file
 (`obj` command) the repository's own loader and libbpf accept, a `verify` command that loads it into the running kernel,
-and MSBuild targets that run it on `dotnet build`. Kernels from 5.15 to 7.0 load and run what it writes.
+and MSBuild targets that run it on `dotnet build`. Kernels from 5.15 to 7.4 load and run what it writes.
 
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Past that, three things are code and the rest is design:
@@ -135,7 +135,7 @@ eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF (Ubuntu's kernel package, 
 eng/extract-vmlinux-btf.cs  Cuts the .BTF section out of a kernel boot image (`dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz> <out.btf>`); the two scripts above run it in the .NET SDK container
 eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
 eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
-eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots eight of them
+eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots nine of them
 eng/helper-probes/     The recorded results per kernel
 eng/gen-kernel-btf.sh  Regenerates the minimized 5.4/6.8 kernel BTF fixtures
 eng/btf-matrix.tsv     The distribution kernels of the CO-RE portability matrix (DESIGN.md 8.3): where their BTF is downloaded from, pinned by sha256
@@ -1436,9 +1436,9 @@ compiling, that every option in it survives `make olddefconfig`.
 Apple's `container` can't run processes on kernels before 5.6: its in-VM agent
 fails with `ENOSYS`, most likely on `openat2`. So the **Live kernels** workflow
 (`.github/workflows/live-kernels.yml`) runs the Linux suite on those in QEMU/KVM
-on a GitHub runner, on every push to `main` and every PR, and on a release tag before anything is published. It covers eight kernels:
+on a GitHub runner, on every push to `main` and every PR, and on a release tag before anything is published. It covers nine kernels:
 5.4.302 and 5.10.276 (the loader suite), and 5.15.227, the C# compiler's floor, 6.1.196, 6.6.166, 6.12.123,
-6.18.64 and 7.0.14 (the loader suite and the compiled-program tests). The test projects are built once, by a job of
+6.18.64, 7.3.11 and 7.4 (the loader suite and the compiled-program tests). The test projects are built once, by a job of
 their own, and each kernel job downloads their `bin/` as an artifact of the run and gives `eng/qemu-test.sh` the built
 test DLLs. Each kernel comes from `KERNEL_FLAVOR=qemu eng/build-kernel.sh`: an
 x86_64 bzImage from the kernel's own defconfig and KVM guest config, plus
@@ -1456,10 +1456,10 @@ uploaded it and hand it to `eng/qemu-test.sh`, after building the test project:
 
 ```bash
 gh api 'repos/aarani/nBPF/actions/artifacts?per_page=100' \
-  --jq '.artifacts[] | select((.name | startswith("qemu-kernel-7.0.14-")) and (.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id) | "\(.workflow_run.id) \(.name)"' | head -1
+  --jq '.artifacts[] | select((.name | startswith("qemu-kernel-7.3.11-")) and (.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id) | "\(.workflow_run.id) \(.name)"' | head -1
 gh run download <run> -R aarani/nBPF -n <name> -D artifacts/kernel
 dotnet build tests/Nbpf.Core.Tests -c Release
-eng/qemu-test.sh artifacts/kernel/bzImage-7.0.14-nbpf
+eng/qemu-test.sh artifacts/kernel/bzImage-7.3.11-nbpf
 ```
 
 `eng/qemu-test.sh <bzImage>` boots it with no disk image. The guest's root
