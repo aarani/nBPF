@@ -184,11 +184,11 @@ public static partial class Bpf
 
     /// <summary><c>bpf_fib_lookup</c> (helper 69), added in Linux 4.18. The size of <paramref name="params"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_fib_lookup/">bpf_fib_lookup on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("fib_lookup", "0,1,s1,2")]
-    public static long FibLookup<TContext, T>(TContext ctx, ref T @params, uint flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+    public static long FibLookup<TContext, T>(TContext ctx, ref T @params, FibLookupFlags flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_fib_lookup</c> (helper 69), added in Linux 4.18, with the size of <paramref name="params"/> given: the helper is handed its first <paramref name="size"/> bytes, no more than its type has. The overload without one passes the whole type. The kernel refuses a size smaller than its own <c>struct bpf_fib_lookup</c>. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_fib_lookup/">bpf_fib_lookup on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("fib_lookup", "0,1,c2,3")]
-    public static long FibLookup<TContext, T>(TContext ctx, ref T @params, int size, uint flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
+    public static long FibLookup<TContext, T>(TContext ctx, ref T @params, int size, FibLookupFlags flags) where TContext : allows ref struct where T : unmanaged => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_lwt_push_encap</c> (helper 73), added in Linux 4.18. The size of <paramref name="hdr"/> is its type's. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_lwt_push_encap/">bpf_lwt_push_encap on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("lwt_push_encap", "0,1,2,s2")]

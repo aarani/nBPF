@@ -324,6 +324,65 @@ public enum DeviceType : uint
     Char = 2U,
 }
 
+/// <summary>The flags of <c>Bpf.FibLookup</c> (the <c>BPF_FIB_LOOKUP_*</c> values).</summary>
+[Flags]
+public enum FibLookupFlags : uint
+{
+    /// <summary><c>BPF_FIB_LOOKUP_DIRECT</c> = 1, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_FIB_LOOKUP_DIRECT")]
+    Direct = 1U,
+    /// <summary><c>BPF_FIB_LOOKUP_OUTPUT</c> = 2, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_FIB_LOOKUP_OUTPUT")]
+    Output = 2U,
+    /// <summary><c>BPF_FIB_LOOKUP_SKIP_NEIGH</c> = 4, added in Linux 6.3.</summary>
+    [KernelConstant("BPF_FIB_LOOKUP_SKIP_NEIGH")]
+    SkipNeigh = 4U,
+    /// <summary><c>BPF_FIB_LOOKUP_TBID</c> = 8, added in Linux 6.5.</summary>
+    [KernelConstant("BPF_FIB_LOOKUP_TBID")]
+    Tbid = 8U,
+    /// <summary><c>BPF_FIB_LOOKUP_SRC</c> = 0x10, added in Linux 6.7.</summary>
+    [KernelConstant("BPF_FIB_LOOKUP_SRC")]
+    Src = 0x10U,
+    /// <summary><c>BPF_FIB_LOOKUP_MARK</c> = 0x20, added in Linux 6.10.</summary>
+    [KernelConstant("BPF_FIB_LOOKUP_MARK")]
+    Mark = 0x20U,
+}
+
+/// <summary>What <c>Bpf.FibLookup</c> answers when it does not fail with a negative errno (the <c>BPF_FIB_LKUP_RET_*</c> values).</summary>
+public enum FibLookupResult : int
+{
+    /// <summary><c>BPF_FIB_LKUP_RET_SUCCESS</c> = 0, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_FIB_LKUP_RET_SUCCESS")]
+    Success = 0,
+    /// <summary><c>BPF_FIB_LKUP_RET_BLACKHOLE</c> = 1, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_FIB_LKUP_RET_BLACKHOLE")]
+    Blackhole = 1,
+    /// <summary><c>BPF_FIB_LKUP_RET_UNREACHABLE</c> = 2, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_FIB_LKUP_RET_UNREACHABLE")]
+    Unreachable = 2,
+    /// <summary><c>BPF_FIB_LKUP_RET_PROHIBIT</c> = 3, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_FIB_LKUP_RET_PROHIBIT")]
+    Prohibit = 3,
+    /// <summary><c>BPF_FIB_LKUP_RET_NOT_FWDED</c> = 4, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_FIB_LKUP_RET_NOT_FWDED")]
+    NotFwded = 4,
+    /// <summary><c>BPF_FIB_LKUP_RET_FWD_DISABLED</c> = 5, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_FIB_LKUP_RET_FWD_DISABLED")]
+    FwdDisabled = 5,
+    /// <summary><c>BPF_FIB_LKUP_RET_UNSUPP_LWT</c> = 6, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_FIB_LKUP_RET_UNSUPP_LWT")]
+    UnsuppLwt = 6,
+    /// <summary><c>BPF_FIB_LKUP_RET_NO_NEIGH</c> = 7, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_FIB_LKUP_RET_NO_NEIGH")]
+    NoNeigh = 7,
+    /// <summary><c>BPF_FIB_LKUP_RET_FRAG_NEEDED</c> = 8, added in Linux 4.18.</summary>
+    [KernelConstant("BPF_FIB_LKUP_RET_FRAG_NEEDED")]
+    FragNeeded = 8,
+    /// <summary><c>BPF_FIB_LKUP_RET_NO_SRC_ADDR</c> = 9, added in Linux 6.7.</summary>
+    [KernelConstant("BPF_FIB_LKUP_RET_NO_SRC_ADDR")]
+    NoSrcAddr = 9,
+}
+
 /// <summary>What a netfilter program returns (the <c>NF_*</c> verdicts of <c>linux/netfilter.h</c>); the kernel lets a BPF program drop or accept.</summary>
 public enum NfVerdict : int
 {
