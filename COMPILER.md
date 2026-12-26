@@ -1000,7 +1000,7 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
   its own, 7002 a helper this kernel or program type does not have (named, with its release, and the program types the
   measured kernels let call it), 7003 a loop the verifier could not finish (infinite, over the budget, or a long run
   of jumps), 7004 a GPL-only helper in a non-GPL object (naming the license), 7005 stack, 7006 a possibly-null
-  dereference, 7007 an unreleased ring buffer record (reported at the `Reserve`, from `alloc_insn`), 7008 a context
+  dereference, 7007 something not given back, a ring buffer record or a looked-up socket (reported at the call that took it, from `alloc_insn`, which also says which of the two it is), 7008 a context
   access, 7009 a value used before it was set, 7010 a packet access that is not proved. The kernel's own words are kept
   at the end of each message.
 - **What the real logs taught.** The kernels word things differently (`unknown func` on 6.8, `program of this type

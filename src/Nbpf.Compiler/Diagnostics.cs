@@ -179,7 +179,7 @@ public static class DiagnosticCodes
     /// <summary>A pointer that may be null is dereferenced.</summary>
     public const string VerifierNull = "NBPF7006";
 
-    /// <summary>A kernel reference (a ring buffer record) not released before the program ends.</summary>
+    /// <summary>A kernel reference (a ring buffer record, a looked-up socket) not released before the program ends.</summary>
     public const string VerifierReference = "NBPF7007";
 
     /// <summary>A read of the program's context the kernel does not allow.</summary>
