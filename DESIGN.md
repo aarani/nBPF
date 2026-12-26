@@ -235,6 +235,10 @@ size is not — size the array map from the section header — and **section sym
 with `st_name == 0`**, so a subprogram-call relocation against `.text` resolves to an empty
 name unless the reader substitutes the section's own name.
 
+The reader reads either byte order; the loader takes little-endian objects only and refuses a big-endian one as soon as
+it is read, before anything is made in the kernel. It refuses there too, as libbpf does, a static function in a program
+section: a program is a global function, and a subprogram belongs in `.text`.
+
 ### 4.3 BTF
 
 Full parser for the type graph:

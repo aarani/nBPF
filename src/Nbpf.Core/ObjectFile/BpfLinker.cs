@@ -45,21 +45,14 @@ internal static class BpfLinker
     internal static IReadOnlyList<LinkedProgram> Link(
         IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs = null, ArenaPlace? arena = null)
     {
-        if (elf.Class != ElfClass.Elf64 || elf.Endianness != ElfEndianness.Little)
-            throw new NotSupportedException(
-                "Only little-endian ELF64 BPF objects are supported (bpfeb is not).");
+        Check(elf);
         if (!BitConverter.IsLittleEndian)
             throw new NotSupportedException(
                 "Relocation assumes a little-endian host to reinterpret instruction bytes.");
 
         var programs = new List<LinkedProgram>();
-        foreach (var section in elf.Sections)
+        foreach (var section in ProgramSections(elf))
         {
-            if (section.Type != ElfSectionType.ProgBits ||
-                (section.Flags & ElfSectionFlags.Execute) == 0 ||
-                section.Name == ".text")
-                continue;
-
             if (!ProgSections.TryResolve(section.Name, out var progType))
                 throw new NotSupportedException(
                     $"Program section '{section.Name}' has no known type; " +
@@ -75,6 +68,35 @@ internal static class BpfLinker
 
         return programs;
     }
+
+    /// <summary>
+    /// What an object is refused for as soon as its ELF is read, as libbpf refuses it when it opens it: a byte order other than this loader's, and
+    /// a static function in a program section, which is neither a program (nothing outside the object names it) nor a subprogram (those are in
+    /// <c>.text</c>).
+    /// </summary>
+    internal static void Check(IElfObject elf)
+    {
+        if (elf.Endianness == ElfEndianness.Big)
+            throw new NotSupportedException(
+                "The object is big-endian (built for bpfeb), and only little-endian BPF objects can be loaded: compile it with clang -target bpfel.");
+        if (elf.Class != ElfClass.Elf64 || elf.Endianness != ElfEndianness.Little)
+            throw new NotSupportedException("Only little-endian ELF64 BPF objects are supported.");
+
+        foreach (var section in ProgramSections(elf))
+        {
+            foreach (var symbol in elf.Symbols)
+            {
+                if (symbol.Type == ElfSymbolType.Func && symbol.SectionIndex == section.Index && symbol.Binding == ElfSymbolBinding.Local)
+                    throw new NotSupportedException(
+                        $"Section '{section.Name}': program '{symbol.Name}' is static and not supported. A program is a global function; one that " +
+                        "programs call goes in .text, with no SEC().");
+            }
+        }
+    }
+
+    /// <summary>The executable sections that hold programs: all but <c>.text</c>, which holds the subprograms.</summary>
+    private static IEnumerable<IElfSection> ProgramSections(IElfObject elf) =>
+        elf.Sections.Where(s => s.Type == ElfSectionType.ProgBits && (s.Flags & ElfSectionFlags.Execute) != 0 && s.Name != ".text");
 
     private static LinkedProgram LinkProgram(
         IElfObject elf, IReadOnlyDictionary<string, int> mapFds, Externs? externs, ArenaPlace? arena,
