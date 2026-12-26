@@ -609,7 +609,8 @@ internal sealed partial class FunctionBuilder
         {
             branch.Targets.Add(target);
             AddEdge(from, target);
-            target.EntryFacts.AddRange(facts);
+            if (successor.Predecessors.Count == 1) // what this edge proves does not hold on entry to a block with others
+                target.EntryFacts.AddRange(facts);
         }
     }
 
@@ -617,7 +618,7 @@ internal sealed partial class FunctionBuilder
     /// What a condition being true (or false) says about pointers: <c>p == null</c> true means
     /// p is null, false means non-null, and negations and <c>!= 0</c> tests are looked through.
     /// </summary>
-    private static void CollectFacts(IrInst condition, bool truthy, List<EdgeFact> into)
+    internal static void CollectFacts(IrInst condition, bool truthy, List<EdgeFact> into)
     {
         if (condition is { Op: Op.Compare, CmpOp: CmpOp.Eq or CmpOp.Ne } && condition.Operands[1] is { Op: Op.Const, Imm: 0 })
         {
