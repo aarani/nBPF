@@ -14,5 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures/*.btf;Fixtures/*.btf.ext" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The pinned BTF the generators read, a kernel's and a module's, for the split BTF test. -->
+    <None Include="../../eng/vmlinux/*.btf.gz" Link="Pinned/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -14,12 +14,24 @@ internal sealed class BtfBlobBuilder
     private readonly MemoryStream _strings = new();
     private readonly Dictionary<string, uint> _stringOffsets = [];
 
+    private readonly BtfBlobBuilder? _base;
     private int _nextId = 1;
 
-    internal BtfBlobBuilder()
+    /// <summary>A builder of BTF of its own or, with <paramref name="baseBlob"/>, of split BTF on top of it: ids and string offsets go on from the base's.</summary>
+    internal BtfBlobBuilder(BtfBlobBuilder? baseBlob = null)
     {
-        _strings.WriteByte(0); // offset 0 is the empty name
+        _base = baseBlob;
+        if (baseBlob is null)
+            _strings.WriteByte(0); // offset 0 is the empty name; split BTF has the base's
+        else
+            _nextId = baseBlob._nextId;
     }
+
+    /// <summary>Where the strings of split BTF on top of this one start.</summary>
+    private uint StringsEnd => (_base?.StringsEnd ?? 0) + (uint)_strings.Length;
+
+    private bool TryGetString(string value, out uint offset) =>
+        _stringOffsets.TryGetValue(value, out offset) || (_base?.TryGetString(value, out offset) ?? false);
 
     /// <summary>Emit as big-endian, the way a blob built on s390x would look.</summary>
     internal bool BigEndian { get; set; }
@@ -32,10 +44,11 @@ internal sealed class BtfBlobBuilder
         if (value.Length == 0)
             return 0;
 
-        if (_stringOffsets.TryGetValue(value, out var existing))
+        // As pahole deduplicates: a string the base has is named there.
+        if (TryGetString(value, out var existing))
             return existing;
 
-        var offset = (uint)_strings.Length;
+        var offset = StringsEnd;
         var bytes = Encoding.UTF8.GetBytes(value);
         _strings.Write(bytes, 0, bytes.Length);
         _strings.WriteByte(0);
