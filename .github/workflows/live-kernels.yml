@@ -18,9 +18,10 @@ permissions:
   contents: read
   actions: read
 
-# A newer push to the same branch or PR supersedes the run in flight.
+# A newer push to the same pull request supersedes the run in flight. Nothing else is ever cancelled: a run on main, of a tag or started by hand has a
+# group of its own, so every commit of main gets its result.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
