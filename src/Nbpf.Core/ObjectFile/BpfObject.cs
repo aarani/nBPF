@@ -27,7 +27,8 @@ namespace Nbpf.Core.ObjectFile;
 public sealed class BpfObject : IDisposable
 {
     /// <summary>User maps by BTF name ("events", "counts") plus the global-data
-    /// array maps by section name (".rodata", ".data", ".bss", and any <c>.rodata.*</c>, <c>.data.*</c>, <c>.bss.*</c>).</summary>
+    /// array maps by section name (".rodata", ".data", ".bss", and any <c>.rodata.*</c>, <c>.data.*</c>, <c>.bss.*</c>), and the per-CPU array of each
+    /// <c>.percpu</c> and <c>.percpu.*</c> section, where the kernel has per-CPU global data (7.3).</summary>
     public IReadOnlyDictionary<string, BpfObjectMap> Maps { get; }
 
     /// <summary>Loaded programs keyed by C function name ("handle_exec").</summary>
@@ -50,6 +51,9 @@ public sealed class BpfObject : IDisposable
 
     private readonly Dictionary<string, GlobalVariable> _globals;
 
+    // The variables of .percpu sections, each with its section.
+    private Dictionary<string, string> _perCpuGlobals = [];
+
     /// <summary>Where a global variable is: the section it is in, and its place there.</summary>
     internal readonly record struct GlobalVariable(BpfObjectMap Section, int Offset, int Size);
 
@@ -71,8 +75,13 @@ public sealed class BpfObject : IDisposable
     /// </summary>
     /// <exception cref="KeyNotFoundException">The object has no global of that name.</exception>
     /// <exception cref="ArgumentException"><typeparamref name="T"/> is not the size of the variable.</exception>
+    /// <exception cref="InvalidOperationException">The variable is per-CPU (<c>.percpu</c>): it is read and written through its section's map.</exception>
     public unsafe BpfGlobal<T> Global<T>(string name) where T : unmanaged
     {
+        if (_perCpuGlobals.TryGetValue(name, out var perCpu))
+            throw new InvalidOperationException(
+                $"'{name}' is a per-CPU variable: every CPU has its own copy of section '{perCpu}'. Read and write it with Maps[\"{perCpu}\"].AsPerCpu<int, T>(), " +
+                "where T is the whole section.");
         if (!_globals.TryGetValue(name, out var variable))
             throw new KeyNotFoundException($"The object has no global variable named '{name}'.");
         if (sizeof(T) != variable.Size)
@@ -126,6 +135,17 @@ public sealed class BpfObject : IDisposable
             var config = externs.Config;
             pins.CheckMaps(specs, config is not null);
 
+            // As libbpf: a per-CPU global-data section is not made on a kernel that cannot hold one, and what reaches into it is poisoned.
+            var notCreated = new HashSet<string>(StringComparer.Ordinal);
+            if (specs.Any(IsPerCpuData) && !features.HasPerCpuData)
+            {
+                notCreated.UnionWith(specs.Where(IsPerCpuData).Select(s => s.Name));
+                specs = specs.Where(s => !IsPerCpuData(s)).ToList();
+            }
+
+            // What each read-only section was made with: the copies with pointers to a program's functions start from it.
+            var readOnly = new Dictionary<string, BpfMapSpec>(StringComparer.Ordinal);
+
             foreach (var planned in specs)
             {
                 var spec = WithDefaultSize(planned); // what a pinned map is compared with is what would be made
@@ -137,7 +157,10 @@ public sealed class BpfObject : IDisposable
                     continue;
                 }
 
-                maps.Add(spec.Name, CreateMap(GlobalDataSections.Classify(spec.Name) == GlobalDataKind.ReadOnly ? WithConstants(spec, btf, options?.Constants, unplaced) : spec, mmap: options?.DisableGlobalDataMmap != true, btfHandle, btfError));
+                var made = spec;
+                if (GlobalDataSections.Classify(spec.Name) == GlobalDataKind.ReadOnly)
+                    made = readOnly[spec.Name] = WithConstants(spec, btf, options?.Constants, unplaced);
+                maps.Add(spec.Name, CreateMap(made, mmap: options?.DisableGlobalDataMmap != true, btfHandle, btfError));
                 if (pin is null || pins.TryPin(maps[spec.Name], pin))
                     continue;
 
@@ -169,7 +192,7 @@ public sealed class BpfObject : IDisposable
 
             var mapFds = maps.ToDictionary(m => m.Key, m => m.Value.Handle.Fd);
             string license = License(elf);
-            var linkedPrograms = BpfLinker.Link(elf, mapFds, externs, arena);
+            var linkedPrograms = BpfLinker.Link(elf, mapFds, externs, arena, notCreated);
             pins.CheckPrograms(linkedPrograms);
             foreach (var name in options?.AttachTargets?.Keys ?? [])
                 if (linkedPrograms.All(p => p.Name != name))
@@ -234,8 +257,18 @@ public sealed class BpfObject : IDisposable
                     : ProgramBtfInfo.For(btfHandle!.Fd, linked.Segments, extInfo!, btfStrings);
 
                 BpfProgHandle handle;
+                // The copies of read-only sections with this program's places of its functions: the program holds them once it is loaded.
+                var copies = new List<BpfObjectMap>();
                 try
                 {
+                    foreach (var pointers in linked.FunctionPointers)
+                    {
+                        var copy = CreateMap(WithPointers(readOnly[pointers.Section], pointers.Values), mmap: false, btf: null, btfError);
+                        copies.Add(copy);
+                        foreach (var load in pointers.Loads)
+                            linked.Insns[load] = linked.Insns[load].WithImm(copy.Handle.Fd);
+                    }
+
                     handle = BpfSyscall.LoadProgram(
                         linked.Type, linked.Insns, license, KernelName(linked.Name), expectedAttachType, attachBtfId, programBtf,
                         flags, onProgram?.Program.Handle.Fd ?? 0);
@@ -259,6 +292,12 @@ public sealed class BpfObject : IDisposable
                     tooBig.Segments = linked.Segments;
                     throw;
                 }
+                finally
+                {
+                    foreach (var copy in copies)
+                        copy.Release();
+                }
+
                 programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing, cgroupHook)
                 {
                     LoadedForMulti = multi is not null,
@@ -271,7 +310,7 @@ public sealed class BpfObject : IDisposable
             pins.PinPrograms(programs);
 
             var implementations = structOps.ToDictionary(o => o.Definition.Name, o => new BpfStructOps(o.Definition, o.Layout, programs, btfHandle!));
-            return new BpfObject(maps, programs, implementations, GlobalsOf(btf, maps), btfHandle, btfError);
+            return new BpfObject(maps, programs, implementations, GlobalsOf(btf, maps), btfHandle, btfError) { _perCpuGlobals = PerCpuGlobalsOf(elf, btf) };
         }
         catch
         {
@@ -402,6 +441,31 @@ public sealed class BpfObject : IDisposable
         CoreRelocator.Apply(elf, btf!, extInfo, target, new CoreReloResolver()); // ReadBtfExt: there is .BTF
     }
 
+    /// <summary>The per-CPU variables of the object's <c>.percpu</c> sections, each with its section.</summary>
+    private static Dictionary<string, string> PerCpuGlobalsOf(IElfObject elf, IBtfTypeGraph? btf)
+    {
+        var globals = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (section, kind) in GlobalDataSections.Of(elf))
+        {
+            if (kind == GlobalDataKind.PerCpu && btf?.Find(section.Name, BtfKind.Datasec) is IBtfDatasec datasec)
+                foreach (var variable in datasec.Variables)
+                    globals[variable.Variable.Name] = section.Name;
+        }
+
+        return globals;
+    }
+
+    private static bool IsPerCpuData(BpfMapSpec spec) => GlobalDataSections.Classify(spec.Name) == GlobalDataKind.PerCpu;
+
+    /// <summary>A read-only section's spec with a program's places of its functions written where the pointers to them are.</summary>
+    private static BpfMapSpec WithPointers(in BpfMapSpec spec, IReadOnlyList<(int Offset, ulong Value)> pointers)
+    {
+        var bytes = (byte[])spec.InitialValue!.Clone();
+        foreach (var (offset, value) in pointers)
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(offset), value);
+        return spec with { InitialValue = bytes, BtfValueTypeId = 0 };
+    }
+
     /// <summary>A read-only section's spec with the host's values written over what the object was compiled with.</summary>
     private static BpfMapSpec WithConstants(BpfMapSpec spec, IBtfTypeGraph? btf, IReadOnlyDictionary<string, long>? constants, HashSet<string> unplaced)
     {
@@ -500,12 +564,14 @@ public sealed class BpfObject : IDisposable
             if (spec.InitialValue is { } initial)
             {
                 ReadOnlySpan<byte> key = stackalloc byte[4]; // index 0 of the array map
-                BpfSyscall.UpdateElem(handle, key, initial, MapUpdateFlags.Any);
+                // Per-CPU data starts the same on every CPU.
+                BpfSyscall.UpdateElem(handle, key, initial, kind == GlobalDataKind.PerCpu ? (MapUpdateFlags)MapUapi.BPF_F_ALL_CPUS : MapUpdateFlags.Any);
             }
             if (spec.Freeze)
                 BpfSyscall.FreezeMap(handle);
 
-            if (kind is not null)
+            // A per-CPU section is no one memory to read a variable from: it is a per-CPU map (AsPerCpu).
+            if (kind is not (null or GlobalDataKind.PerCpu))
                 map.Section = new GlobalSection(handle, (int)spec.ValueSize, readOnly: spec.Freeze, map: mmapable);
             if (spec.Type == BpfMapType.Arena)
                 map.MapArena();

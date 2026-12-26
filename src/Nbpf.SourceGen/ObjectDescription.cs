@@ -92,7 +92,8 @@ internal sealed class ObjectDescription
             foreach (var def in BtfMapDefReader.Read(btf))
                 maps.Add(new MapDescription(def.Name, def.MapType, def.KeySize, def.ValueSize, def.MaxEntries, def.KeyType, def.ValueType, events.TryGetValue(def.Name, out var carried) ? carried : null));
 
-            var sections = GlobalDataSections.Of(elf).Select(s => (
+            // Per-CPU variables are no one value to read or set: their section is a per-CPU map of the loaded object, and the skeleton has no member for them.
+            var sections = GlobalDataSections.Of(elf).Where(s => s.Kind != GlobalDataKind.PerCpu).Select(s => (
                 s.Section,
                 Kind: s.Kind switch { GlobalDataKind.ReadOnly => GlobalKind.ReadOnly, GlobalDataKind.Data => GlobalKind.Data, _ => GlobalKind.Bss },
                 Label: s.Section.Name));
