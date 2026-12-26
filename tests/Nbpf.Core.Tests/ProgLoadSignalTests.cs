@@ -19,16 +19,15 @@ public class ProgLoadSignalTests
     private static extern int pthread_kill(nuint thread, int signal);
 
     /// <summary>
-    /// Each load gets one signal, sent while the verifier is walking its loop, so at most one of its attempts is interrupted and the load succeeds only
-    /// because it is made again. A signal that comes too late interrupts nothing, which is why there are several loads.
+    /// Each load gets one signal, sent while the verifier is at work on it, so at most one of its attempts is interrupted and the load succeeds only
+    /// because it is made again. A signal that comes too late interrupts nothing, which is why there are several loads, signalled at different points.
     /// </summary>
     [LinuxFact]
     [SupportedOSPlatform("linux")]
     public void A_load_a_signal_interrupts_is_made_again()
     {
-        const byte JumpIfLessImm = 0xa5; // BPF_JMP | BPF_JLT | BPF_K
-        // The verifier walks a bounded loop turn by turn, which makes it most of what the load takes.
-        BpfInsn[] insns = [Asm.MovImm(Reg.R0, 0), Asm.AddImm(Reg.R0, 1), new(JumpIfLessImm, Reg.R0, 0, -2, 100_000), Asm.Exit()];
+        // Instructions in a line, each of which every verifier walks: a loop would not do, as from 7.4 a bounded one is not walked turn by turn.
+        BpfInsn[] insns = [Asm.MovImm(Reg.R0, 0), .. Enumerable.Repeat(Asm.AddImm(Reg.R0, 1), 100_000), Asm.Exit()];
         BpfProgram Load() => BpfProgram.Load(BpfProgType.SocketFilter, insns);
 
         // A signal nothing handles is dropped, and never pending.
@@ -36,7 +35,7 @@ public class ProgLoadSignalTests
         using (Load()) { } // the first load of a process does more than load
         var clock = Stopwatch.StartNew();
         using (Load()) { }
-        var delay = clock.Elapsed / 4;
+        var whole = clock.Elapsed;
 
         var loading = pthread_self();
         int interrupted = 0;
@@ -51,6 +50,7 @@ public class ProgLoadSignalTests
         {
             for (var i = 0; i < 50 && interrupted < 3; i++)
             {
+                var delay = whole * (i % 10 + 1) / 20; // from a twentieth of what a load takes to half of it
                 var signaller = new Thread(() =>
                 {
                     var waited = Stopwatch.StartNew();
@@ -68,7 +68,7 @@ public class ProgLoadSignalTests
             BpfSyscall.ProgLoadHook = null;
         }
 
-        Assert.True(interrupted > 0, $"No load was interrupted, signalled {delay.TotalMilliseconds} ms into it.");
+        Assert.True(interrupted > 0, $"No load was interrupted, of loads that take {whole.TotalMilliseconds} ms.");
     }
 
     [LinuxFact]
