@@ -1,4 +1,5 @@
 using Nbpf.Kernel;
+using BpfSockTuple = Nbpf.Kernel.Structs.BpfSockTuple;
 
 namespace Nbpf.Compiler.Fixtures;
 
@@ -17,7 +18,7 @@ public ref struct HeldSocket
 [BpfObject(License = "GPL")]
 public static partial class HeldSockets
 {
-    static readonly ushort ListenPort = 0; // network byte order
+    static readonly ushort ListenPort = 0;
 
     [MaxEntries(4)] static ArrayMap<uint, ulong> seen;
 
@@ -27,10 +28,10 @@ public static partial class HeldSockets
         HeldSocket held = default;
         Store(0, held.Socket.IsNull && held.Tcp.IsNull ? 1UL : 0);
 
-        Ipv4Tuple tuple = default;
-        tuple.DestinationAddress = 0x0100007F; // 127.0.0.1
-        tuple.DestinationPort = ListenPort;
-        held.Socket = Bpf.SkLookupTcp(skb, in tuple, ulong.MaxValue /* BPF_F_CURRENT_NETNS */, 0);
+        BpfSockTuple tuple = default;
+        tuple.Ipv4.Daddr = 0x7F000001; // 127.0.0.1: the tuple is big-endian in memory, which the members see to
+        tuple.Ipv4.Dport = ListenPort;
+        held.Socket = Bpf.SkLookupTcp(skb, in tuple.Ipv4, ulong.MaxValue /* BPF_F_CURRENT_NETNS */, 0);
         if (held.Socket.IsNull)
             return TcAction.Ok;
 
@@ -56,8 +57,8 @@ public static partial class HeldSockets
     public static XdpAction Lookup(XdpContext ctx)
     {
         HeldSocket held = default;
-        Ipv4Tuple tuple = default;
-        held.Socket = Bpf.SkLookupTcp(ctx, in tuple, ulong.MaxValue, 0);
+        BpfSockTuple tuple = default;
+        held.Socket = Bpf.SkLookupTcp(ctx, in tuple.Ipv4, ulong.MaxValue, 0);
         if (held.Socket.IsNull)
             return XdpAction.Pass;
 
