@@ -29,7 +29,8 @@ public class ObjectWriterTests
         var module = new IlToIr(model, diagnostics).BuildModule();
         var compiled = BackendCompiler.Compile(module, diagnostics);
         var bytes = ObjectWriter.Write(compiled, model, diagnostics);
-        Assert.Empty(diagnostics);
+        // Nothing is reported, but for the warning HelperStructures is there to get: it tries the whole tunnel key, which the default target does not take.
+        Assert.DoesNotContain(diagnostics, d => name != "HelperStructures" || d.Code != DiagnosticCodes.HelperStructureTooNew);
         return bytes!;
     }
 
