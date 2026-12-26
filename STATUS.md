@@ -57,7 +57,6 @@ src/Nbpf.Core/        Core library: syscalls, program/map wrappers, ring buffer
   ObjectFile/            .bpf.o loader: map planning, relocations, BpfObject
   Features/              Kernel feature probes and the fallbacks built on them
   Pinning/               Pins on bpffs: BpfFs, pinned maps, programs and links
-  Introspection/         What the kernel holds: its programs, maps, BTF and links, listed and opened by id, and what is attached where
   PerfEvents/            Tracepoint, kprobe and uprobe attachments, one at a time or many at once
   Usdt/                  USDT probes: their notes, argument descriptions and attachments
   Network/               Attaching to sockets, sockmaps, network namespaces, routes, netfilter hooks and lirc devices
@@ -102,8 +101,6 @@ tests/Nbpf.Compiler.NegativeFixtures/  C# programs that are wrong on purpose (an
                       float), with the expected error lines marked in comments
 tests/Nbpf.Compiler.Tests/     xUnit tests for the authoring surface, the IL reader, the fixtures and the oracles (run on any host)
 eng/test-linux.sh      Runs the Linux-only tests in a privileged container
-eng/fetch-bpftool.sh   Fetches the pinned bpftool releases the signing tests run into artifacts/bpftool/ (they are skipped without them)
-eng/build-shirudo.sh   Builds Shirudo's builder at a pinned commit into artifacts/shirudo/, for the test that signs with it (CI's `shirudo` job)
 eng/container-runtime.sh  Picks Apple `container` (macOS) or docker for the above
 eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
@@ -112,9 +109,9 @@ eng/fetch-uapi.sh      Downloads the kernel's UAPI headers at every release (bpf
 eng/gen-net-constants.cs  Generates the loader's networking constants and the netfilter enums from those headers, and CgroupIteratorOrder and a map flag from the pinned
                        kernel BTF (dotnet run; CI runs it with --check)
 eng/gen-helpers.cs     Generates the compiler's helper table, the Bpf.* stubs and the layouts of the structures helpers take (dotnet run)
-eng/gen-bpf-uapi.cs    Generates the loader's bpf(2) commands, attach types and info structures from the pinned kernel BTF (dotnet run; CI runs it with --check)
-eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool, from the pinned release's kernel/bpf/bpf_lsm.c, which it downloads
-                       once and checks against a pinned sha256 (dotnet run; CI runs it with --check)
+eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool (the pinned release's kernel/bpf/bpf_lsm.c) and of the hooks and
+                       security_* functions whose parameters newer releases changed (their headers), from sources it downloads once and checks against pinned
+                       sha256s (dotnet run; CI runs it with --check)
 eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
 eng/gen-tracepoints.cs Generates the context types of the tracepoints from the formats in eng/tracefs/ and the pinned BTF (dotnet run; Group.csproj runs it)
 eng/dump-tracefs.sh    Writes the formats of the running kernel's tracepoints (the content of a file in eng/tracefs/)
@@ -615,7 +612,7 @@ Replacing an attached program:
 - `attachment.Update(program)` puts another program where the attachment's is,
   and `BpfLink.Update(program, expected)` does it for a link opened from a pin
   (optionally only if it still runs `expected`).
-- A bpf_link uses `BPF_LINK_UPDATE` (5.7): cgroup, XDP, TCX and netkit links take it.
+- A bpf_link uses `BPF_LINK_UPDATE` (5.7): cgroup, XDP and TCX links take it.
   An attachment that is no link replaces in its own way: cgroup with
   `BPF_F_REPLACE` (5.6; before it the new program is attached before the old
   one is detached, so both run for a moment, and if the old one cannot be
@@ -730,8 +727,7 @@ tc:
     interface and stays after the process exits, until it's deleted.
 
   `TcAttachment.DetachesOnProcessExit` says which one you got.
-- **Order:** a TCX attach takes a `BpfAttachOrder` (first, before or after another
-  program or link, an expected revision), as netkit does.- **Detaching a netlink filter:** the kernel chooses the filter's handle and
+- **Detaching a netlink filter:** the kernel chooses the filter's handle and
   priority, and echoes them back (`NLM_F_ECHO`), so disposing deletes exactly
   that filter. The `clsact` qdisc stays, since other filters may hang off it. A
   kernel without `clsact` or `cls_bpf` gets an error naming the missing config
@@ -750,15 +746,6 @@ tc:
   Both kernels pass: 6.18 through TCX and netlink, and 5.4.302 in QEMU through
   netlink.
 
-netkit (6.7, `CONFIG_NETKIT`):
-
-- **Attaching:** `BpfProgram.AttachNetkit("nk0")` puts a tc (`SchedCls`) program on the
-  end of the pair its section names (`netkit/primary`, `netkit/peer`), through the pair's
-  primary device; an overload takes the end. The link updates, pins and takes a
-  `BpfAttachOrder` as a TCX link does. A C# program is written with `[Netkit]` (`Peer =
-  true` for the peer's end) and returns a `NetkitAction`.
-- **Tests:** `NetkitAttachTests` and `KernelNetkitTests` make a netkit pair over
-  rtnetlink and send frames across it; they are skipped where none can be made.
 fentry/fexit:
 
 - **Loading:** an fentry/fexit program is loaded *for* one kernel function: the
@@ -795,11 +782,6 @@ fentry/fexit:
 
 Pinning to bpffs ([DESIGN.md §9](DESIGN.md#9-deployment-and-privileges)): maps,
 programs and links can be pinned and opened again, by this process or another.
-Without a pin, `BpfProgram.List()`, `BpfObjectMap.List()`, `BpfLink.List()` and
-`BpfBtfInfo.List()` say what the kernel holds, and `OpenById` opens one
-(CAP_SYS_ADMIN; [DESIGN.md §4.6](DESIGN.md#46-attachment)). `InterfaceAttachments.Query`
-says what is attached to a network interface, and `BpfQuery` what is attached to a
-cgroup, network namespace, sockmap or lirc device (CAP_NET_ADMIN).
 
 - **The file system** is usually mounted at `/sys/fs/bpf` (`BpfFs.DefaultPath`);
   where it isn't, `mount -t bpf bpf /sys/fs/bpf` mounts it. Pinning to or opening
@@ -986,7 +968,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 - **`Nbpf.Kernel`**, the authoring surface programs are written against:
   `[BpfObject]`, `[Xdp]` (with `Frags = true` for `xdp.frags`), `[Tracepoint]`, `[Kprobe]` and the other probe attributes (below), `[Fentry]`, `[Fexit]` and
   `[MaxEntries]`; typed `ArrayMap<K,V>`, `HashMap<K,V>` (and `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap`, `LruPerCpuHashMap`: the host reads a per-CPU map with `AsPerCpu`; `LpmTrieMap`, for longest-prefix match; and `QueueMap` and `StackMap`), `[PinByName]` to pin one, whose lookups return a
-  `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (see "Helpers" below); the flags, modes and levels they take are generated enums (`RedirectFlags`, `AdjRoomMode`, ...), as are the flags of a map `Update` (`MapUpdateFlags`) and of a ring buffer's `Output`, `Submit` and `Discard` (`RingbufFlags`), what an XDP program returns (`XdpAction`), what a traffic control program returns (`TcAction`), what a netkit program returns (`NetkitAction`) and what a map is created with (`MapCreateFlags`, set by `[MapFlags]`); `Atomic.*`; `XdpContext`, `XdpAction`, `SkBuffContext` (every field of `__sk_buff`, arrays, `sk`, the flow keys and the metadata before the packet included, generated from the UAPI header like the other contexts) and `TcAction` (a `[Tc]` program, or `NetkitAction` for a `[Netkit]` one), `KprobeContext` (a `[Kprobe]` or `[Kretprobe]` program: `ctx.Arg0` to `Arg5`, `ctx.ReturnValue`, portable between x86_64 and arm64 by a CO-RE "field exists" relocation), `FentryContext`, `FexitContext`, and a bounds-checked `Packet`
+  `MapValue<V>` that must be checked with `IsNull`; `Bpf.*` helper stubs (see "Helpers" below); the flags, modes and levels they take are generated enums (`RedirectFlags`, `AdjRoomMode`, ...), as are the flags of a map `Update` (`MapUpdateFlags`) and of a ring buffer's `Output`, `Submit` and `Discard` (`RingbufFlags`), what an XDP program returns (`XdpAction`), what a traffic control program returns (`TcAction`) and what a map is created with (`MapCreateFlags`, set by `[MapFlags]`); `Atomic.*`; `XdpContext`, `XdpAction`, `SkBuffContext` (every field of `__sk_buff`, arrays, `sk`, the flow keys and the metadata before the packet included, generated from the UAPI header like the other contexts) and `TcAction` (a `[Tc]` program), `KprobeContext` (a `[Kprobe]` or `[Kretprobe]` program: `ctx.Arg0` to `Arg5`, `ctx.ReturnValue`, portable between x86_64 and arm64 by a CO-RE "field exists" relocation), `FentryContext`, `FexitContext`, and a bounds-checked `Packet`
   cursor, `ctx.Data` and `ctx.DataEnd` for `unsafe` code, the `EtherType` and `IpProto` numbers, and headers that are generated (below). The maps and helpers are stubs that
   throw on the host. The packet cursor, headers and atomics run on the host, which
   is how their layouts are tested.
@@ -1138,9 +1120,9 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   a generated class. Not run on a kernel before 5.5 (the 5.4 job in CI is the check). **Typed ring buffer**: a `RingBuffer<TEvent>` is `BpfRingBuf<TEvent>` in the skeleton, ready to consume (the event is the program's own struct when the host references its project, otherwise one written into the class), and the class disposes it before the object. The object says it
   with a BTF decl tag on the event struct, `nbpf:ringbuf:<map name>` (a ring buffer's definition cannot carry a value type: libbpf would give the map a value size, which the kernel refuses), which the generator reads; the untyped `RingBuffer` has none and stays the map itself. libbpf reads the tag: `bpftool btf dump` lists it and
   `bpftool prog loadall` loads the object (bpftool 6.8, in a Linux container). **Typed attaching**: a program is the kind its section says it is, with only that kind's ways of attaching: `XdpProgram.Attach("eth0")`, `TcProgram`
-  (`Attach(interface)` for the direction the section names, or with a `TcAttachType`), `NetkitProgram.Attach(primaryDevice)`, `TracepointProgram.Attach()` (the tracepoint the section names, or a category and name), `KprobeProgram` (`Attach()`, `Attach(function)`, `AttachReturn`), `UprobeProgram`, `KprobeMultiProgram`, `UprobeMultiProgram`, `UsdtProgram`, `CgroupProgram.Attach(cgroupPath)`
+  (`Attach(interface)` for the direction the section names, or with a `TcAttachType`), `TracepointProgram.Attach()` (the tracepoint the section names, or a category and name), `KprobeProgram` (`Attach()`, `Attach(function)`, `AttachReturn`), `UprobeProgram`, `KprobeMultiProgram`, `UprobeMultiProgram`, `UsdtProgram`, `CgroupProgram.Attach(cgroupPath)`
   `TracingProgram.Attach()` (fentry, fexit, fmod_ret, tp_btf), `RawTracepointProgram`, `LsmProgram`, `IteratorProgram`, `SyscallProgram` (`Run`), `PerfEventProgram` and `FreplaceProgram`, in `Nbpf.Core` (`TypedPrograms.cs`, `TypedPrograms.Tracing.cs`), each wrapping the `BpfProgram` (its `Program`, to which it converts implicitly; `XdpProgram` and `TcProgram` also have `TestRun`) and refusing a program of another type. The generator picks the kind from the program's section, as
-  libbpf's names go (`xdp`, `tc`, `tcx/…`, `classifier`, `netkit/…`, `tracepoint/…`, `tp/…`, `kprobe/…`, `kretprobe/…`, `uprobe/…`, `kprobe.multi`, `uprobe.multi`, `usdt`, `xdp.frags`, `fentry/…`, `fexit/…`, `fmod_ret/…`, `tp_btf/…`, `raw_tp/…`, `lsm/…`, `iter/…`, `syscall`, `perf_event`, `freplace/…`, `cgroup…`, `lsm_cgroup/…`, and their return forms); a section none is for stays a `BpfProgram`. A wrong way of attaching is a compile error (an XDP program has no `AttachTracepoint`), and the attach
+  libbpf's names go (`xdp`, `tc`, `tcx/…`, `classifier`, `tracepoint/…`, `tp/…`, `kprobe/…`, `kretprobe/…`, `uprobe/…`, `kprobe.multi`, `uprobe.multi`, `usdt`, `xdp.frags`, `fentry/…`, `fexit/…`, `fmod_ret/…`, `tp_btf/…`, `raw_tp/…`, `lsm/…`, `iter/…`, `syscall`, `perf_event`, `freplace/…`, `cgroup…`, `lsm_cgroup/…`, and their return forms); a section none is for stays a `BpfProgram`. A wrong way of attaching is a compile error (an XDP program has no `AttachTracepoint`), and the attach
   methods of `BpfProgram` are unchanged. Checked: the wrappers' refusals and conversions (on any host), the generator's choice for every section name, and an XDP program attached to loopback through the wrapper in a Linux container. Not done: a load-time check of members and offsets, and the host-side use of the class under CI's kernels.
   **Shared types and typed ring buffers** (built; after M13): a struct that is a map's value, a longest-prefix key or an event can be declared in a third project, or in a package, that both the program and the host reference: the
   compiler reads its layout from the assembly it is in (the targets give it every reference that is not the framework's, as `--ref`, since a library does not copy a package's assemblies beside itself), and the host uses the very same CLR type with
@@ -1182,7 +1164,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   assembly after the C# compiler runs, skips the work when nothing changed, reports the compiler's errors at the C# line, and
   `dotnet clean` removes the objects. `-p:NbpfVerify=true` also loads them into the kernel so the verifier reads them: directly
   on Linux, and from a Mac with `-p:NbpfVerifyCommand=$PWD/eng/verify-linux.sh` (the Linux container, and `CONTAINER_KERNEL`
-  chooses its kernel). `NbpfTargetKernel`, `NbpfCheckLoopBounds` and `NbpfEnabled` set the other options (and `NbpfSign` signs the objects, README.md). **Only
+  chooses its kernel). `NbpfTargetKernel`, `NbpfCheckLoopBounds` and `NbpfEnabled` set the other options. **Only
   optimized IL is compiled**: the build compiles a project that has programs with optimizations on in every configuration, Debug included (a
   target sets `Optimize` when the build runs, overriding even `-p:Optimize=false`), and the compiler refuses a Debug assembly itself (`NBPF3005`), because
   Debug IL hides patterns the compiler relies on and gave false errors in a test. **Loading by type** (built): a project that references the program's project and has `Nbpf.Core` (or `Nbpf.Userspace.All`: the targets ship in `build/` and `buildTransitive/`) is
@@ -1247,7 +1229,9 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   "Program contexts and program types"). A netfilter program takes `(KPtr<Vmlinux.NfHookState> state, KPtr<Vmlinux.SkBuff> skb)`. The skeleton has
   a typed wrapper for each kind. Tested in real kernels (`KernelProgramTypeTests`).
   **Other tracing, hook and interface programs.** `[RawTracepoint]`, `[BtfTracepoint]`, `[FmodRet]`, `[Lsm]`, `[LsmCgroup]` and `[Iterator]` programs take the
-  tracepoint's, function's, hook's or iterator's arguments as parameters, checked against the pinned BTF as for fentry. `[Syscall]` takes `ref` a struct of the
+  tracepoint's, function's, hook's or iterator's arguments as parameters, checked against the pinned BTF as for fentry. The hooks and `security_*`
+  functions whose parameters newer kernels changed (7.4 put an idmap before the inode of `inode_permission` and five like it) take the `--target-kernel`'s,
+  and the loader refuses the program on a kernel with others ([COMPILER.md](COMPILER.md#tracing-hook-and-interface-programs)). `[Syscall]` takes `ref` a struct of the
   host's (`Bpf.SysBpf` makes BPF system calls), `[PerfEvent]` a `PerfEventContext` (the sample and the interrupted registers), and iterators write with
   `Bpf.SeqPrintf`, `Bpf.SeqWrite` and `Vmlinux.SeqPrintfBtf`. `[RawTracepoint("...", Writable = true)]` (`raw_tp.w/`) may write the buffer a writable
   tracepoint hands it, taken by `ref`. A `[StructOps("tcp_congestion_ops")]` class nested in the object implements one of the kernel's

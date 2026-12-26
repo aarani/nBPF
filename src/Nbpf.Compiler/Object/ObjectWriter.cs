@@ -5,6 +5,7 @@ using Nbpf.Compiler.Backend;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
+using Nbpf.Core;
 using Nbpf.Core.Insns;
 
 namespace Nbpf.Compiler.Object;
@@ -267,7 +268,7 @@ public static partial class ObjectWriter
             DescribeGlobals(btf, types, placedGlobals);
             DescribeStructOps(btf, structOps);
             var kernelStructs = DescribeKernelStructs(btf, codeSections);
-            DescribeFunctions(btf, ext, types, codeSections, names, sources, kernelStructs);
+            DescribeFunctions(btf, ext, types, codeSections, names, sources, kernelStructs, module.Source.TargetKernel);
             DescribeExterns(btf, types, kfuncs.Keys, ksyms.Values.Select(k => k.Variable), module.Source.TargetKernel);
         }
         catch (NotSupportedException e)
@@ -486,7 +487,7 @@ public static partial class ObjectWriter
     private static void DescribeFunctions(
         BtfBuilder btf, BtfExtBuilder ext, BtfTypes types,
         List<(ElfSection Section, List<CompiledFunction> Functions)> codeSections, Dictionary<IrFunction, string> names, SourceText sources,
-        Dictionary<string, (int TypeId, Dictionary<string, int> MemberIndex)> kernelStructs)
+        Dictionary<string, (int TypeId, Dictionary<string, int> MemberIndex)> kernelStructs, Helpers.KernelVersion target)
     {
         foreach (var (section, functions) in codeSections)
         {
@@ -534,6 +535,8 @@ public static partial class ObjectWriter
                 // The program's BTF prototype is its context's; what it declares of the target's parameters is in a tag beside it, for the loader to check.
                 if (function.Source.Program is { OnBpfProgram: true } traced)
                     btf.DeclTag(TargetParametersTag + ProgramParameters.Declaration(method, traced), id);
+                if (function.Source.Program is { } onKernel && KernelParametersTag(function.Source, onKernel, target) is { } tag)
+                    btf.DeclTag(tag, id);
                 funcInfo.Add((offset, id));
 
                 SourceLocation? last = null;
@@ -559,6 +562,24 @@ public static partial class ObjectWriter
 
     /// <summary>The text of the decl tag on a program on a BPF program's function, before the parameters it declares (what the loader reads: <c>ProgramTargets.DeclaredTag</c>).</summary>
     internal const string TargetParametersTag = "nbpf:target:";
+
+    /// <summary>
+    /// For a program that reads the parameters of a kernel function that not every release gives the same ones: the function, and what the target kernel's
+    /// parameters are, which the loader compares with the running kernel's (<see cref="KernelParameters"/>). Null for every other program.
+    /// </summary>
+    private static string? KernelParametersTag(IrFunction function, ProgramInfo program, Helpers.KernelVersion target)
+    {
+        if (ProgramParameters.KernelFunction(program) is not { } name || !KernelPrototypes.HasChanged(name) || KernelPrototypes.Find(name) is not [var pinned, ..])
+            return null;
+
+        var parameters = function.Method.Signature.Parameters;
+        var first = parameters.Length > 0 && parameters[0] is NamedSig { FullName: var context } && context == $"Nbpf.Kernel.{ProgramParameters.ContextName(program)}" ? 1 : 0;
+        if (parameters.Length == first && !function.ReadsReturnSlot)
+            return null; // nothing is read by its place among them
+
+        var arguments = KernelPrototypes.OnTarget(name, target).Parameters ?? pinned.Proto.Params;
+        return KernelParameters.Tag + name + ":" + KernelParameters.Shapes(arguments);
+    }
 
     /// <summary>The structure of a context that is not written out in the object's BTF, or null: XDP's and the socket buffer's are.</summary>
     private static string? ContextStructure(TypeSig parameter) =>

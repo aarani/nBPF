@@ -113,7 +113,7 @@ public static partial class InodeChecks
     static InodeStorage<ulong> perInode;
     [MaxEntries(1)] static ArrayMap<uint, ulong> seen;
 
-    // Not inode_permission, whose arguments are others from Linux 7.4 than the ones the compiler knows.
+    // Not inode_permission, whose parameters Linux 7.4 changed: an object for it loads on one side of that release only (ChangedPrototypeTests).
     [Lsm("file_open")]
     public static int OnOpen(KPtr<Vmlinux.File> file)
     {

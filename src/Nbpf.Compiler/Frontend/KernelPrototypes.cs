@@ -153,9 +153,48 @@ internal static class KernelPrototypes
 
     private static string Or(string name) => name.Length == 0 ? "{...}" : name;
 
-    internal static string Describe(IBtfFunc function)
+    internal static string Describe(IBtfFunc function) => Describe(function.Proto.ReturnType, function.Name, function.Proto.Params);
+
+    internal static string Describe(IBtfType? returns, string function, IEnumerable<BtfParam> arguments)
     {
-        var parameters = string.Join(", ", function.Proto.Params.Select(p => p.Type is null ? "..." : $"{Describe(p.Type)} {p.Name}".Replace("* ", "*")));
-        return $"{Describe(function.Proto.ReturnType)} {function.Name}({parameters})";
+        var parameters = string.Join(", ", arguments.Select(p => p.Type is null ? "..." : $"{Describe(p.Type)} {p.Name}".Replace("* ", "*")));
+        return $"{Describe(returns)} {function}({parameters})";
     }
+
+    // ------------------------------------------------------------ parameters that newer kernels changed
+
+    /// <summary>The pinned kernel's types by how <see cref="PrototypeChanges"/> spells them.</summary>
+    private static readonly Lazy<ILookup<string, IBtfType>> Spellings = new(() => Pinned.Value.Types.ToLookup(Spelled, StringComparer.Ordinal));
+
+    private static string Spelled(IBtfType? type) => type switch
+    {
+        IBtfPtr p => Spelled(p.Pointee) + " *",
+        IBtfQualifier q => Spelled(q.Target),
+        IBtfTypeTag t => Spelled(t.Target),
+        _ => Describe(type),
+    };
+
+    /// <summary>
+    /// The parameters of <paramref name="function"/> on the target kernel, or null where they are the pinned kernel's, and what a message says of the
+    /// releases that have others (empty for a function that has had the same throughout).
+    /// </summary>
+    internal static (IReadOnlyList<BtfParam>? Parameters, string Releases) OnTarget(string function, Helpers.KernelVersion target)
+    {
+        var changes = PrototypeChanges.All.Where(c => c.Function == function).ToList();
+        if (changes.Count == 0)
+            return (null, "");
+
+        var reached = changes.Where(c => c.Since <= target).ToList();
+        IReadOnlyList<BtfParam>? parameters = reached.Count == 0 ? null : [.. reached[^1].Parameters.Select(p => new BtfParam(p.Name, Named(p.Type)))];
+        var releases = reached.Count < changes.Count
+            ? $" before Linux {changes[reached.Count].Since} (--target-kernel {changes[reached.Count].Since} takes the newer parameters)"
+            : $" from Linux {reached[^1].Since} (the --target-kernel here)";
+        return (parameters, releases);
+    }
+
+    private static IBtfType Named(string spelling) => Spellings.Value[spelling].FirstOrDefault()
+        ?? throw new InvalidOperationException($"internal compiler error: the pinned kernel BTF has no type '{spelling}'");
+
+    /// <summary>True for a function whose parameters are not the same on every release the compiler knows.</summary>
+    internal static bool HasChanged(string function) => PrototypeChanges.All.Any(c => c.Function == function);
 }

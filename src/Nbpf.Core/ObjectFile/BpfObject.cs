@@ -213,6 +213,8 @@ public sealed partial class BpfObject : IDisposable
                 var onProgram = ResolveProgramTarget(linked, tracing, options, btf, features);
                 if (onProgram is not null && tracing is not null)
                     tracing = tracing with { Function = onProgram.Function };
+                if (onProgram is null)
+                    KernelParameters.Check(linked.Name, btf, () => TryKernelBtf(kernelBtf), Environment.OSVersion.Version);
                 var (expectedAttachType, attachBtfId) = onProgram is not null
                     ? (tracing is null ? 0u : (uint)TracingAttachment.AttachTypeFor(tracing.AttachType), onProgram.BtfId)
                     : tracing is not null
@@ -328,6 +330,19 @@ public sealed partial class BpfObject : IDisposable
         ApplyCoreRelocations(elf, btf, extInfo, options, kernelBtf);
         // __ksym and __kconfig, against the running kernel.
         return new(elf, rawBtf, btf, extInfo, Externs.Resolve(elf, btf, kernelBtf));
+    }
+
+    /// <summary>The running kernel's BTF, or null where it has none: what needs it to load says so itself.</summary>
+    private static IBtfTypeGraph? TryKernelBtf(Lazy<IBtfTypeGraph> kernelBtf)
+    {
+        try
+        {
+            return kernelBtf.Value;
+        }
+        catch (BpfFeatureUnsupportedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The function of a loaded program that <paramref name="linked"/> is loaded to be attached to, or null for one that attaches to the kernel.</summary>

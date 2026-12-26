@@ -1225,6 +1225,13 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   (`bpf_lsm_<hook>`), an iterator (`bpf_iter_<target>`, past its `meta`) or a struct_ops member are parameters, checked against the pinned BTF (NBPF2007), after an
   optional context for what has no parameter (`ctx.Arg(n)`, an iterator's `Seq` and `SessionId`). Each is the slot of the same number in the `u64` context; a raw
   tracepoint's pointers are probe read, the others' are loads.
+- **Parameters a newer kernel changed** follow `--target-kernel`, for the security hooks and `security_*` functions: Linux 7.4 put a `const struct mnt_idmap *`
+  before the arguments of `inode_permission`, `inode_create`, `inode_link`, `inode_symlink`, `inode_mkdir` and `inode_mknod`, and 7.2 changed
+  `inode_listsecurity`. `eng/gen-lsm-hooks.cs` reads them from `lsm_hook_defs.h` and `security.h` of the pinned release and of each after it
+  (`PrototypeChanges.g.cs`), and types them with the pinned BTF. This goes for `[Lsm]`, `[LsmCgroup]`, `[Fentry]`, `[Fexit]`, `[FmodRet]` and `[Kprobe]`. A program
+  reads arguments by their places, so on a kernel with others it would read other values than it declares, and the verifier need not mind: the object says in a
+  decl tag, `nbpf:kernel:`, what parameters it was compiled for, and the loader refuses it on a kernel whose function has others (libbpf does not look).
+  `ctx.Arg(n)` alone is taken as written. A kernel function outside the security API that changed is not known: `[Unchecked]` and `ctx.Arg(n)` are for those.
 - **Writable raw tracepoints** are `[RawTracepoint("...", Writable = true)]` (section `raw_tp.w/`). The first argument, which the verifier types as
   `PTR_TO_TP_BUFFER`, may be taken by `ref` (no larger than what it points to in the pinned kernel) and is then read and written in place, at constant offsets; it
   is not given to helpers. The kernel attaches such a program only to a tracepoint declared writable.

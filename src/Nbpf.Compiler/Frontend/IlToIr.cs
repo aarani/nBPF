@@ -38,7 +38,7 @@ public sealed class IlToIr
 
         // Every restriction is reported first, for every program, so a program with three problems
         // gets three diagnostics. A program with any is not compiled further.
-        var failed = RestrictionChecker.Check(_object.Programs.Select(p => (p.Method, (ProgramInfo?)p)), _object, Diagnostics);
+        var failed = RestrictionChecker.Check(_object.Programs.Select(p => (p.Method, (ProgramInfo?)p)), _object, Diagnostics, Options.TargetKernel);
         foreach (var program in _object.Programs.Where(p => !failed.Contains(p.Method)))
             Build(program.Method, program);
 
