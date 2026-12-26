@@ -11,7 +11,7 @@ built: `.BTF.ext` parsing, the resolver, the instruction patcher, and vmlinux
 BTF loading, wired into `BpfObject.Load` and verified end to end in the
 container tests against a suite pinning libbpf's semantics. Its offline
 cross-kernel check is in place: every relocation of the fixtures is resolved
-against the BTF of distribution kernels from 5.4 to 7.0, and checked against libbpf's
+against the BTF of distribution kernels from 5.4 to 7.4, and checked against libbpf's
 answers (see [§8.3](#83-co-re-portability-matrix-in-ci)). The feature probe
 module is built (§4.5), and the exit criterion holds on booted kernels: the Linux
 suite, including CO-RE against the running kernel's own BTF, passes on 6.8.12
@@ -1146,7 +1146,7 @@ loading**. You catch "this breaks on RHEL 9" at build time, on a GitHub runner, 
 a single VM. Nothing else in the ecosystem makes this as easy as it could be here — lean on it
 hard.
 
-**Built.** `eng/btf-matrix.tsv` lists two dozen x86_64 kernels, from 5.4 to 7.0, of Ubuntu,
+**Built.** `eng/btf-matrix.tsv` lists two dozen x86_64 kernels, from 5.4 to 7.4, of Ubuntu,
 Debian, CentOS, Oracle, Rocky, Fedora, openSUSE and Azure Linux, at least one of every series
 [KERNELS.md](KERNELS.md) supports. Kernels that shipped without BTF come from
 [BTFHub's archive](https://github.com/aquasecurity/btfhub-archive), which stops at 5.11; a newer
