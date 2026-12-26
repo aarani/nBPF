@@ -749,9 +749,10 @@ the real shape of the verifier problems is known.
   **A target kernel is a floor**: the object is to load on that release and on every one after it. The rules above say what a release does not have yet; a
   verifier also stops taking things. Each of those is a line of a table in `HelperChecker` (`Removals`): the release, the kinds of program that lose it, the
   instructions that do it and what to do instead. For a target of that release or newer it is an error; for an older one it is the warning NBPF5005, at the
-  same C# line. The table has one line:
-  - From Linux 7.3, XDP, tc, socket filter and flow dissector programs cannot `Delete` from a `SockMap` or `SockHash` (the verifier's `may_update_sockmap`).
-    `sockops`, `sk_lookup`, `sk_reuseport` and iterator programs still can, as can the host. An error (NBPF5002) from a target of 7.3.
+  same C# line. The table has two lines, both of the verifier's `may_update_sockmap`, and both an error as NBPF5002:
+  - From Linux 7.3, XDP, tc, socket filter and flow dissector programs cannot `Delete` from a `SockMap` or `SockHash`.
+  - From Linux 7.4, neither can an iterator on anything but `sockmap`.
+  `sockops`, `sk_lookup` and `sk_reuseport` programs still can, as can an iterator on `sockmap` and the host.
 
   `--no-helper-check` turns these off too. The compiler cannot see that a delete is never reached: one behind a constant the host sets only for
   older kernels is warned about too.
@@ -844,8 +845,8 @@ gives each type its kernel number and its BTF definition, and the object model, 
   other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
 - **Socket maps.** The helpers that redirect to their sockets, fill them and pick from them are members: `SockMap.Redirect` and `SockHash.Redirect` (for `sk_skb`
   and `sk_msg` programs), their `Update` (`sockops`) and `ReusePortSockArray.Select` (`sk_reuseport`). From Linux 7.3 the verifier refuses a `Delete` in XDP,
-  tc, socket filter and flow dissector programs; `sockops`, `sk_lookup`, `sk_reuseport` and iterator programs may, and the host's `Remove` as before. The
-  compiler warns of such a delete (NBPF5005), and refuses it for a target of 7.3 or newer.
+  tc, socket filter and flow dissector programs, and from 7.4 in iterators on anything but `sockmap`; `sockops`, `sk_lookup` and `sk_reuseport` programs may,
+  and the host's `Remove` as before. The compiler warns of such a delete (NBPF5005), and refuses it for a target that new.
 - **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
   are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)

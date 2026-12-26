@@ -3,8 +3,9 @@ using Nbpf.Kernel;
 namespace Nbpf.Compiler.NegativeFixtures;
 
 /// <summary>
-/// Deletes from a socket map. From Linux 7.3 the verifier refuses them in XDP, tc, socket filter and flow dissector programs: each marked line is warned about
-/// for an older target and is an error for that one. The rest may delete on every kernel that lets them at all.
+/// Deletes from a socket map. From Linux 7.3 the verifier refuses them in XDP, tc, socket filter and flow dissector programs, and from 7.4 in iterators over
+/// anything but a socket map: each marked line is warned about for a target older than its release and is an error from it. The rest may delete on every
+/// kernel that lets them at all.
 /// </summary>
 [BpfObject]
 public static partial class SocketMapDeletes
@@ -59,6 +60,20 @@ public static partial class SocketMapDeletes
     {
         socks.Delete(3);
         return SkAction.Pass;
+    }
+
+    [Iterator("task")]
+    public static int FromTaskIterator(IteratorContext ctx, KPtr<Vmlinux.TaskStruct> task)
+    {
+        socks.Delete(4); // refused from 7.4: Iterator
+        return 0;
+    }
+
+    [Iterator("sockmap")]
+    public static int FromSockMapIterator(IteratorContext ctx)
+    {
+        socks.Delete(5);
+        return 0;
     }
 
     [SkReuseport]

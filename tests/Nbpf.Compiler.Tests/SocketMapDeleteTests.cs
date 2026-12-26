@@ -7,12 +7,12 @@ using Xunit;
 namespace Nbpf.Compiler.Tests;
 
 /// <summary>
-/// What the verifier of Linux 7.3 no longer lets a program do with a socket map: a warning for a target older than that, on which the program loads, and an
-/// error for one that new.
+/// What the verifier no longer lets a program do with a socket map from Linux 7.3, and from 7.4: a warning for a target older than that, on which the program
+/// loads, and an error for one that new.
 /// </summary>
 public partial class SocketMapDeleteTests
 {
-    [GeneratedRegex(@"// refused from 7\.3: (?<kind>\w+)")]
+    [GeneratedRegex(@"// refused from (?<release>7\.\d): (?<kind>\w+)")]
     private static partial Regex Marker();
 
     private static (ObjectCompilation Result, DiagnosticBag Diagnostics) Compile(string type, System.Reflection.Assembly fixtures, CompilerOptions options)
@@ -28,53 +28,67 @@ public partial class SocketMapDeleteTests
         Compile("SocketMapDeletes", typeof(Nbpf.Compiler.NegativeFixtures.SocketMapDeletes).Assembly,
             new CompilerOptions { TargetKernel = new KernelVersion(major, minor), CheckHelpers = check });
 
-    /// <summary>The fixture's marked lines, with the kind of program each is refused for.</summary>
-    private static List<(int Line, string Kind)> Marked(DiagnosticBag diagnostics)
+    /// <summary>The fixture's marked lines: the release each is refused from, and the kind of program.</summary>
+    private static List<(int Line, Version From, string Kind)> Marked(DiagnosticBag diagnostics)
     {
         var file = diagnostics.First().Location!.Value.File;
         return [.. File.ReadAllLines(file).Select((text, i) => (Match: Marker().Match(text), Line: i + 1))
-            .Where(l => l.Match.Success).Select(l => (l.Line, l.Match.Groups["kind"].Value))];
+            .Where(l => l.Match.Success).Select(l => (l.Line, Version.Parse(l.Match.Groups["release"].Value), l.Match.Groups["kind"].Value))];
     }
+
+    private static string At(DiagnosticBag diagnostics, int line) => diagnostics.Single(d => d.Location!.Value.Line == line).Message;
 
     [Theory]
     [InlineData(5, 15)]
     [InlineData(7, 2)]
-    public void Each_kind_that_newer_kernels_refuse_is_warned_about_below_7_3(int major, int minor)
+    [InlineData(7, 3)]
+    [InlineData(7, 4)]
+    public void Each_delete_is_a_warning_below_the_release_that_refuses_it_and_an_error_from_it(int major, int minor)
     {
+        var target = new Version(major, minor);
         var (result, diagnostics) = Deletes(major, minor);
 
-        Assert.NotNull(result.ObjectFile); // a warning does not stop the object
-        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.RefusedByNewerKernels), (d.Severity, d.Code)));
         var marked = Marked(diagnostics);
-        Assert.Equal(["FlowDissector", "SocketFilter", "Tc", "Tc", "Xdp"], marked.Select(m => m.Kind).Order());
+        Assert.Equal(["FlowDissector", "Iterator", "SocketFilter", "Tc", "Tc", "Xdp"], marked.Select(m => m.Kind).Order());
         Assert.Equal(marked.Select(m => m.Line), diagnostics.Select(d => d.Location!.Value.Line).Order());
-        Assert.All(marked, m => Assert.Contains($"which {m.Kind} programs can delete from only before Linux 7.3", diagnostics.Single(d => d.Location!.Value.Line == m.Line).Message));
+        Assert.All(marked, m =>
+        {
+            var diagnostic = diagnostics.Single(d => d.Location!.Value.Line == m.Line);
+            var expected = target >= m.From
+                ? (DiagnosticSeverity.Error, DiagnosticCodes.HelperWrongProgramType)
+                : (DiagnosticSeverity.Warning, DiagnosticCodes.RefusedByNewerKernels);
+            Assert.Equal(expected, (diagnostic.Severity, diagnostic.Code));
+            Assert.Contains($"which {m.Kind} programs", diagnostic.Message);
+        });
+        // A warning does not stop the object, and an error does.
+        Assert.Equal(marked.Any(m => target >= m.From), result.ObjectFile is null);
     }
 
     [Fact]
     public void The_warning_names_the_map_the_program_the_release_and_what_to_do()
     {
         var (_, diagnostics) = Deletes(5, 15);
+        var marked = Marked(diagnostics);
 
-        var first = diagnostics.Single(d => d.Location!.Value.Line == Marked(diagnostics)[0].Line);
+        var first = diagnostics.Single(d => d.Location!.Value.Line == marked[0].Line);
         Assert.Equal(
             "'socks' is a socket map, which Xdp programs can delete from only before Linux 7.3: the program loads on the target kernel 5.15, and from " +
             "Linux 7.3 the kernel's verifier refuses it. Delete from a sockops, sk_lookup or sk_reuseport program, or from the host.", first.Message);
         Assert.Matches(@"SocketMapDeletes\.cs\(\d+,\d+\): warning NBPF5005: ", first.ToString());
+        Assert.Equal(
+            "'socks' is a socket map, which Iterator programs on another target than sockmap can delete from only before Linux 7.4: the program loads on the " +
+            "target kernel 5.15, and from Linux 7.4 the kernel's verifier refuses it. Delete from an iterator on sockmap or a sockops, sk_lookup or " +
+            "sk_reuseport program, or from the host.", At(diagnostics, marked.Single(m => m.Kind == "Iterator").Line));
     }
 
     [Fact]
-    public void From_a_target_of_7_3_it_is_an_error()
+    public void The_error_says_what_the_target_refuses()
     {
-        var (result, diagnostics) = Deletes(7, 3);
+        var (_, diagnostics) = Deletes(7, 3);
 
-        Assert.Null(result.ObjectFile);
-        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.HelperWrongProgramType), (d.Severity, d.Code)));
-        Assert.Equal(Marked(diagnostics).Select(m => m.Line), diagnostics.Select(d => d.Location!.Value.Line).Order());
         Assert.Equal(
             "'socks' is a socket map, which Xdp programs cannot delete from on the target kernel 7.3: from Linux 7.3 the kernel's verifier refuses the " +
-            "program. Delete from a sockops, sk_lookup or sk_reuseport program, or from the host.",
-            diagnostics.Single(d => d.Location!.Value.Line == Marked(diagnostics)[0].Line).Message);
+            "program. Delete from a sockops, sk_lookup or sk_reuseport program, or from the host.", At(diagnostics, Marked(diagnostics)[0].Line));
     }
 
     [Theory]
