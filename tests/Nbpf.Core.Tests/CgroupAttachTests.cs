@@ -279,7 +279,11 @@ public class CgroupAttachTests
         Assert.Equal((ulong)Datagrams, Hits(obj, 0));
 
         using (var link = BpfLink.Open(pins["egress"]))
-            Assert.Equal(Environment.OSVersion.Version < new Version(5, 8) ? BpfLinkType.Unspecified : BpfLinkType.Cgroup, link.Type);
+        {
+            // Links say their type from 5.8 on.
+            var saysType = KernelReleaseGate.Has("5.8", KernelAnswers.Lists("bpf_link_type", "BPF_LINK_TYPE_CGROUP"));
+            Assert.Equal(saysType ? BpfLinkType.Cgroup : BpfLinkType.Unspecified, link.Type);
+        }
 
         BpfFs.Unpin(pins["egress"]);
         DetachSettle.Settle(() => TrySend(inside), () => Hits(obj, 0));

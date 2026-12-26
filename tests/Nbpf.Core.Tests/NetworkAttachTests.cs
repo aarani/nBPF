@@ -154,7 +154,8 @@ public class NetworkAttachTests
     {
         using var obj = Load();
         var program = obj.Programs["dissect"];
-        var expected = Environment.OSVersion.Version < new Version(5, 8) ? TargetAttachMechanism.ProgAttach : TargetAttachMechanism.Link;
+        var linked = KernelReleaseGate.Has("5.8", KernelAnswers.Lists("bpf_link_type", "BPF_LINK_TYPE_NETNS"));
+        var expected = linked ? TargetAttachMechanism.Link : TargetAttachMechanism.ProgAttach;
 
         using (var attachment = program.AttachFlowDissector())
             Assert.Equal(expected, attachment.Mechanism);

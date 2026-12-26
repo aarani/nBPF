@@ -83,7 +83,7 @@ public class IteratorOptionsTests
             }
 
             var childId = Assert.Single(Walk(child, CgroupIteratorOrder.SelfOnly));
-            if (Environment.OSVersion.Version >= new Version(7, 0))
+            if (KernelReleaseGate.Has("7.0", KernelAnswers.Lists("bpf_cgroup_iter_order", "BPF_CGROUP_ITER_CHILDREN")))
             {
                 // Neither the cgroup it starts at nor what is below a child.
                 Assert.Equal([childId], Walk(cgroup.Path, CgroupIteratorOrder.Children));

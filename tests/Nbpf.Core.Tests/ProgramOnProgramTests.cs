@@ -57,7 +57,10 @@ public class ProgramOnProgramTests
         DetachSettle.Until(() => classify.TestRun(Packet) == TcOk, "the tc function was still replaced");
 
         // Attached again, to what it was loaded for and, at the same time, to the same function of another program (both need the link of 5.10).
-        if (Environment.OSVersion.Version < new Version(5, 10))
+        // Asked of bpf(2) itself: a kernel whose BPF_LINK_CREATE takes an freplace program and a target calls no descriptor a bad one.
+        const int EBADF = 9;
+        var takesATarget = BpfSyscall.TryCreateFreplaceLink(obj.Programs["replace_packet"].Handle, targetFd: -1, targetBtfId: 1) == -EBADF;
+        if (!KernelReleaseGate.Has("5.10", takesATarget))
         {
             Assert.Equal("5.10", Assert.Throws<BpfFeatureUnsupportedException>(() => packet.Attach()).MinimumKernel);
             return;

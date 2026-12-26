@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One run of a test project on the stock RHEL 8 kernel eng/rhel8-kernel.sh fetched, with the tests' release-number
-# gates off (the kernel says 4.18 and has much of a newer BPF subsystem; the gates that probe the kernel stay). Its
+# gates and checks off (the kernel says 4.18 and has much of a newer BPF subsystem; the gates that probe the kernel stay). Its
 # TRX file, test output, console log and kernel log are kept as artifacts/rhel8/results/<name>.*. Each test's start
 # and end are written to the kernel log, which says what was running when the kernel said something.
 #

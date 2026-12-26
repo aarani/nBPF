@@ -273,8 +273,9 @@ public class KernelProgramTypeTests
         var frame = new byte[64];
         frame[12] = 0x08;
 
-        // Before 6.0 a test run gives whether the program said BPF_OK, not the code it returned.
-        Assert.Equal(Environment.OSVersion.Version.Major < 6 ? 1u : (uint)BpfRetCode.Ok, program.TestRun(frame));
+        // Before 6.0 a test run gives whether the program said BPF_OK, not the code it returned: the function it calls returned a bool then.
+        var givesTheCode = KernelReleaseGate.Has("6.0", KernelAnswers.ReturnTypeOf("bpf_flow_dissect") == "u32");
+        Assert.Equal(givesTheCode ? (uint)BpfRetCode.Ok : 1u, program.TestRun(frame));
         using var attachment = program.AttachFlowDissector();
         Assert.Equal(TargetAttachMechanism.Link, attachment.Mechanism);
         Assert.Throws<BpfException>(() => program.AttachFlowDissector().Dispose());

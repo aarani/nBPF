@@ -90,7 +90,8 @@ public class StructOpsTests
     {
         using var obj = BpfObject.Load(Object);
         var calls = obj.Maps["calls"].AsTyped<uint, ulong>();
-        var links = Environment.OSVersion.Version >= new Version(6, 4);
+        // The struct the kernel keeps such a link in. (BPF_LINK_TYPE_STRUCT_OPS is listed before there is one: 6.1 has it.)
+        var links = KernelReleaseGate.Has("6.4", KernelAnswers.HasStruct("bpf_struct_ops_link"));
 
         using (var registered = obj.StructOps["by_map"].Attach())
         {

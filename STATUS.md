@@ -838,9 +838,9 @@ programs and links can be pinned and opened again, by this process or another.
 - **Tests:** `PinningTests` (with the `pinning.bpf.o` fixture), `LoadPinsTests`
   (what needs no kernel: pin paths and fd names), the pinned-link tests in each
   attach test class, and `UnprivilegedPinTests`, which starts a child process as
-  uid 65534 against its own bpffs mount. No CI kernel before 5.19 boots with
-  `kernel.unprivileged_bpf_disabled` set, so in the QEMU guest that test sets it
-  to 2 for a second child and clears it again.
+  uid 65534 against its own bpffs mount. The QEMU guests boot with
+  `kernel.unprivileged_bpf_disabled` clear, so there that test sets it to 2 for a
+  second child and clears it again.
 
 Programs on sockets, tunnels and netfilter. Each section loads, each program type has a feature probe, and each attaches the way its kind does, as
 a `BpfAttachment` (a bpf_link can be pinned and replaced as above):
@@ -1452,7 +1452,9 @@ guest's kernel log as an artifact, `rhel8-results`. It is a measurement, not a s
 instead. `eng/qemu-init.sh` mounts the package's modules over `/lib/modules`, and the kernel loads each as it is asked
 for. The kernel reports 4.18, below what most tests ask for, so the runs set `NBPF_IGNORE_KERNEL_RELEASE=1`, which
 turns off the tests' release-number gates (`tests/Nbpf.Core.Tests/KernelReleaseGate.cs`) and leaves the gates that
-probe the kernel. The kernel panics when an fentry program on another program is attached a second time, so the loader
+probe the kernel. Where a test asserts what a kernel without a feature does, it goes by what the kernel says it has (a
+probe, a request made of `bpf(2)`, or its own BTF, `KernelAnswers.cs`), and only where the number is believed is that
+also held against the release that added the feature. The kernel panics when an fentry program on another program is attached a second time, so the loader
 test that does that is left out of the loader run and run alone, in a boot of its own (`LOADER_PANICS` in the workflow).
 Each test's start and end are written to the kernel log, so that a panic or a warning names the tests that were running.
 

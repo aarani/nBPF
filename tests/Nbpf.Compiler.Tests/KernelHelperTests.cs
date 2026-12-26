@@ -128,7 +128,9 @@ public class KernelHelperTests
             Assert.Equal($"fentry.s/__{(fixture == "SleepableArm64" ? "arm64" : "x64")}_sys_getpgid", program.SectionName);
             using var link = program.AttachTracing();
 
-            Assert.True(GetProcessGroup(0) > 0);
+            // The call is what runs the program. Its answer is the process group, which may be 0: the QEMU guest's processes are all in that of its PID 1,
+            // a shell that makes none of its own. -1 is the failure.
+            Assert.NotEqual(-1, GetProcessGroup(0));
 
             Assert.Equal(0x0123456789ABCDEFul, obj.Maps["seen"].AsTyped<uint, ulong>()[0u]);
         }

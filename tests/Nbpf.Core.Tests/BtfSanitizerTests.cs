@@ -140,9 +140,41 @@ public class BtfSanitizerTests
     [InlineData(BpfBtfFeature.Enum64, 6, 0)]
     public void A_probe_answers_as_the_kernel_release_says(BpfBtfFeature feature, int major, int minor)
     {
-        var release = Environment.OSVersion.Version;
+        var has = KernelReleaseGate.Has($"{major}.{minor}", KernelLoads(Using(feature)));
 
-        Assert.Equal(release >= new Version(major, minor), KernelFeatures.Running.HasBtfFeature(feature));
+        Assert.Equal(has, KernelFeatures.Running.HasBtfFeature(feature));
+    }
+
+    /// <summary>BTF that uses <paramref name="feature"/>, built here and not the probe's own blob, so that the probe is held to what the kernel says.</summary>
+    private static byte[] Using(BpfBtfFeature feature)
+    {
+        var b = new BtfBlobBuilder();
+        var i = b.AddInt("int", 4, BtfBlobBuilder.IntEncoding.Signed);
+        switch (feature)
+        {
+            case BpfBtfFeature.GlobalFunctions: b.AddFunc("shared", b.AddFuncProto(i, ("a", i)), BtfLinkage.Global); break;
+            case BpfBtfFeature.Float: b.AddFloat("double", 8); break;
+            case BpfBtfFeature.DeclTag: b.AddDeclTag("nbpf:tag", b.AddVar("flag", i, BtfLinkage.Global), -1); break;
+            case BpfBtfFeature.TypeTag: b.AddPtr(b.AddTypeTag("user", i)); break;
+            case BpfBtfFeature.Enum64: b.AddEnum64("wide", 8, signed: true, ("big", 1UL << 40)); break;
+            default: throw new ArgumentOutOfRangeException(nameof(feature), feature, null);
+        }
+
+        return b.Build();
+    }
+
+    private static bool KernelLoads(byte[] btf)
+    {
+        const int EINVAL = 22;
+        try
+        {
+            using var handle = BpfSyscall.LoadBtf(btf);
+            return true;
+        }
+        catch (BpfException refused) when (refused.Errno == EINVAL)
+        {
+            return false;
+        }
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Xdp)]

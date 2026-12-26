@@ -3,6 +3,7 @@ using System.Text;
 using Nbpf.Compiler.Helpers;
 using Nbpf.Core;
 using Nbpf.Core.Native;
+using Nbpf.Core.Tests;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -109,25 +110,40 @@ public class HelperProbeTests
         Console.WriteLine($"wrote {path}");
     }
 
+    /// <summary>
+    /// A helper that loads is one the table has, and one the kernel's own header lists (the <c>enum bpf_func_id</c> in its BTF) under the same id and name.
+    /// On an upstream kernel it also loads no earlier than the release whose header the table read it from. A distribution's kernel that backports helpers
+    /// has them before that release, and its number says nothing of which (NBPF_IGNORE_KERNEL_RELEASE): there only the first two can be claimed, that what
+    /// was backported kept upstream's ids.
+    /// </summary>
     [KernelFact]
     public void No_helper_is_available_before_the_release_whose_header_lists_it()
     {
         var version = RunningVersion;
         var measured = Measure();
         Assert.NotEmpty(measured);
+        var header = KernelAnswers.Enumerators("bpf_func_id").ToDictionary(v => v.Value, v => v.Name);
+        Assert.NotEmpty(header);
 
-        var tooEarly = new List<string>();
+        var wrong = new List<string>();
         foreach (var (type, ids) in measured)
             foreach (var id in ids)
             {
                 var helper = HelperTable.Find(id);
                 if (helper is null)
-                    tooEarly.Add($"{type}: helper {id} loads on {Release} but is not in the table (newest release read: {HelperTable.NewestRelease}); {Answer(type, id)}");
-                else if (helper.Since > version)
-                    tooEarly.Add($"{type}: {helper.KernelName} loads on {Release} but the table says it arrived in {helper.Since}; {Answer(type, id)}");
+                {
+                    wrong.Add($"{type}: helper {id} loads on {Release} but is not in the table (newest release read: {HelperTable.NewestRelease}); {Answer(type, id)}");
+                    continue;
+                }
+
+                var listed = header.GetValueOrDefault(id);
+                if (listed != "BPF_FUNC_" + helper.KernelName["bpf_".Length..])
+                    wrong.Add($"{type}: helper {id} loads on {Release} as {helper.KernelName}, which its header lists as {listed ?? "nothing"}; {Answer(type, id)}");
+                if (KernelReleaseGate.Believed && helper.Since > version)
+                    wrong.Add($"{type}: {helper.KernelName} loads on {Release} but the table says it arrived in {helper.Since}; {Answer(type, id)}");
             }
 
-        Assert.True(tooEarly.Count == 0, string.Join("\n", tooEarly));
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }
 
     [KernelFact]

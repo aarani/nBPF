@@ -121,8 +121,8 @@ public class TracingAttachTests
     [KernelFeatureFact(ProgType = BpfProgType.Tracing)]
     public void Hand_assembled_fentry_loads_attaches_and_detaches()
     {
-        using var program = BpfProgram.LoadTracing(
-            TracingAttachType.Fentry, "bpf_fentry_test1", [Asm.MovImm(Reg.R0, 0), Asm.Exit()], name: "t_fentry");
+        var attachesAgain = KernelReleaseGate.Has("5.13", KernelAttachesAgain());
+        using var program = LoadEmptyFentry();
 
         using (var attachment = program.AttachTracing())
             Assert.Equal("bpf_fentry_test1", attachment.Function);
@@ -130,7 +130,7 @@ public class TracingAttachTests
         // Detached, it can be attached again, from 5.13: before that the first attach clears the
         // program's saved target, and the second one is refused saying so (5.10's kernel source and its
         // CI run both show it; the boundary is the v5.12 and v5.13 tags of kernel/bpf/syscall.c).
-        if (Environment.OSVersion.Version < new Version(5, 13))
+        if (!attachesAgain)
         {
             var refused = Assert.Throws<BpfFeatureUnsupportedException>(() => program.AttachTracing());
             Assert.Equal("5.13", refused.MinimumKernel);
@@ -139,6 +139,29 @@ public class TracingAttachTests
 
         using var again = program.AttachTracing();
         Assert.Equal(TracingAttachType.Fentry, again.AttachType);
+    }
+
+    private static BpfProgram LoadEmptyFentry() => BpfProgram.LoadTracing(
+        TracingAttachType.Fentry, "bpf_fentry_test1", [Asm.MovImm(Reg.R0, 0), Asm.Exit()], name: "t_fentry");
+
+    /// <summary>Whether the kernel attaches a detached tracing program a second time: asked with bpf(2) itself, of a program of its own.</summary>
+    private static bool KernelAttachesAgain()
+    {
+        const int ENOENT = 2;
+        using var program = LoadEmptyFentry();
+        var first = BpfSyscall.TryRawTracepointOpen(program.Handle);
+        Assert.True(first >= 0, $"the first attach failed with errno {-first}");
+        BpfFdHandle.CloseFd(first);
+
+        var second = BpfSyscall.TryRawTracepointOpen(program.Handle);
+        if (second < 0)
+        {
+            Assert.Equal(-ENOENT, second);
+            return false;
+        }
+
+        BpfFdHandle.CloseFd(second);
+        return true;
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Tracing, Pinning = true)]
@@ -151,7 +174,7 @@ public class TracingAttachTests
         using (var attachment = entry.AttachTracing())
         {
             // Before 5.7 what holds the program is an fd of BPF_RAW_TRACEPOINT_OPEN, not a bpf_link.
-            if (Environment.OSVersion.Version < new Version(5, 7))
+            if (!KernelReleaseGate.Has("5.7", KernelAnswers.IsLink(attachment.LinkHandle!.Fd)))
             {
                 Assert.Equal("5.7", Assert.Throws<BpfFeatureUnsupportedException>(() => attachment.Pin(pins["fentry"])).MinimumKernel);
                 return;

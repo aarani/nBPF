@@ -384,7 +384,7 @@ public class PinningTests
         using var attached = OpenRawTracepoint(program, "sched_switch");
 
         // Before 5.7 the fd of BPF_RAW_TRACEPOINT_OPEN is no bpf_link, and BPF_OBJ_PIN refuses it with EINVAL.
-        if (Environment.OSVersion.Version < new Version(5, 7))
+        if (!KernelReleaseGate.Has("5.7", KernelAnswers.IsLink(attached.Fd)))
         {
             var missing = Assert.Throws<BpfFeatureUnsupportedException>(() => BpfFs.Pin(attached, pins["raw"]));
             Assert.Equal("5.7", missing.MinimumKernel);
@@ -394,7 +394,9 @@ public class PinningTests
 
         BpfFs.Pin(attached, pins["raw"]);
         using var link = BpfLink.Open(pins["raw"]);
-        Assert.Equal(Environment.OSVersion.Version < new Version(5, 8) ? BpfLinkType.Unspecified : BpfLinkType.RawTracepoint, link.Type);
+        // Links say their type from 5.8 on.
+        var saysType = KernelReleaseGate.Has("5.8", KernelAnswers.Lists("bpf_link_type", "BPF_LINK_TYPE_RAW_TRACEPOINT"));
+        Assert.Equal(saysType ? BpfLinkType.RawTracepoint : BpfLinkType.Unspecified, link.Type);
         Assert.True(BpfFs.Unpin(pins["raw"]));
     }
 
