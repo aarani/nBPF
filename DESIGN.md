@@ -1116,7 +1116,10 @@ guest config plus the same BPF fragments. Old kernels get an old builder image:
 5.4.302 builds in Debian bullseye (gcc 10, pahole 1.20), from `archive.debian.org`.
 `eng/qemu-test.sh` boots it on the runner's own root filesystem (read-only 9p)
 with the checkout writable, and `eng/qemu-init.sh` runs the prebuilt tests as
-the guest's init. Bring-up lessons, each now a comment in the scripts:
+the guest's init. The tests are built once for the whole matrix, by a job the
+kernel jobs depend on, and reach them as an artifact of the run: their `bin/`
+alone, since running a built test DLL evaluates no project. Bring-up lessons,
+each now a comment in the scripts:
 - The guest's mounts over 9p directories vanish unless the root share uses the
   default cache mode and `multidevs=remap`.
 - `dotnet test` needs loopback up.
