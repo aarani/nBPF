@@ -72,7 +72,7 @@ jobs:
       - name: Build with the .NET 10 SDK
         run: |
           echo '{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }' > global.json
-      # The API pages (DefaultDocumentation, from the XML documentation of Nbpf.Core, .Kernel, .Btf and .Elf) and the project pages (the repository's Markdown files);
+      # The API pages (DefaultDocumentation, from the XML documentation of Nbpf.Core, .Kernel, .Testing, .Btf and .Elf) and the project pages (the repository's Markdown files);
       # it also checks the code samples of the learning pages against examples/Tutorial.
       - name: Generate the API reference and the project pages
         run: eng/gen-site-docs.sh

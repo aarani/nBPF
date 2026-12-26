@@ -26,7 +26,7 @@ const string GitHub = "https://github.com/aarani/nBPF/blob/main/";
 var docs = Path.Combine(root, "website", "docs");
 
 // ---- the API pages --------------------------------------------------------------------------------------------------------------------------------------------
-var libraries = new[] { "Nbpf.Core", "Nbpf.Kernel", "Nbpf.Btf", "Nbpf.Elf", "Nbpf.Kernel.Types" };
+var libraries = new[] { "Nbpf.Core", "Nbpf.Kernel", "Nbpf.Testing", "Nbpf.Btf", "Nbpf.Elf", "Nbpf.Kernel.Types" };
 const string Types = "Nbpf.Kernel.Types";
 var kinds = new Regex(@" (Class|Struct|Enum|Interface|Delegate|Namespace|Record)$");
 for (var i = 0; i < libraries.Length; i++)

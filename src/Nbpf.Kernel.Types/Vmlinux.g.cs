@@ -48765,6 +48765,573 @@ public static class PtRegsAccessors
     }
 }
 
+public static class EthhdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.Ethhdr> value)
+    {
+        /// <summary><c>ethhdr.h_dest</c>, an array of 6 1-byte integers, indexed, at byte 0 of the pinned kernel.</summary>
+        [KernelFieldArray("ethhdr", "h_dest", 0, 6)]
+        public byte HDest(int index) => throw KernelOnly.Exception();
+        /// <summary><c>ethhdr.h_source</c>, an array of 6 1-byte integers, indexed, at byte 6 of the pinned kernel.</summary>
+        [KernelFieldArray("ethhdr", "h_source", 6, 6)]
+        public byte HSource(int index) => throw KernelOnly.Exception();
+        /// <summary><c>ethhdr.h_proto</c>, a 2-byte integer, at byte 12 of the pinned kernel.</summary>
+        [KernelField("ethhdr", "h_proto", 12)]
+        public ushort HProto => throw KernelOnly.Exception();
+    }
+}
+
+public static class VlanHdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.VlanHdr> value)
+    {
+        /// <summary><c>vlan_hdr.h_vlan_TCI</c>, a 2-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("vlan_hdr", "h_vlan_TCI", 0)]
+        public ushort HVlanTCI => throw KernelOnly.Exception();
+        /// <summary><c>vlan_hdr.h_vlan_encapsulated_proto</c>, a 2-byte integer, at byte 2 of the pinned kernel.</summary>
+        [KernelField("vlan_hdr", "h_vlan_encapsulated_proto", 2)]
+        public ushort HVlanEncapsulatedProto => throw KernelOnly.Exception();
+    }
+}
+
+public static class ArphdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.Arphdr> value)
+    {
+        /// <summary><c>arphdr.ar_hrd</c>, a 2-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("arphdr", "ar_hrd", 0)]
+        public ushort ArHrd => throw KernelOnly.Exception();
+        /// <summary><c>arphdr.ar_pro</c>, a 2-byte integer, at byte 2 of the pinned kernel.</summary>
+        [KernelField("arphdr", "ar_pro", 2)]
+        public ushort ArPro => throw KernelOnly.Exception();
+        /// <summary><c>arphdr.ar_hln</c>, a 1-byte integer, at byte 4 of the pinned kernel.</summary>
+        [KernelField("arphdr", "ar_hln", 4)]
+        public byte ArHln => throw KernelOnly.Exception();
+        /// <summary><c>arphdr.ar_pln</c>, a 1-byte integer, at byte 5 of the pinned kernel.</summary>
+        [KernelField("arphdr", "ar_pln", 5)]
+        public byte ArPln => throw KernelOnly.Exception();
+        /// <summary><c>arphdr.ar_op</c>, a 2-byte integer, at byte 6 of the pinned kernel.</summary>
+        [KernelField("arphdr", "ar_op", 6)]
+        public ushort ArOp => throw KernelOnly.Exception();
+    }
+}
+
+public static class IphdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.Iphdr> value)
+    {
+        /// <summary><c>iphdr.ihl</c>, a 4-bit bit-field of a 1-byte integer, at bit 0 of the pinned kernel.</summary>
+        [KernelFieldBits("iphdr", "ihl", 0, 4)]
+        public byte Ihl => throw KernelOnly.Exception();
+        /// <summary><c>iphdr.version</c>, a 4-bit bit-field of a 1-byte integer, at bit 4 of the pinned kernel.</summary>
+        [KernelFieldBits("iphdr", "version", 4, 4)]
+        public byte Version => throw KernelOnly.Exception();
+        /// <summary><c>iphdr.tos</c>, a 1-byte integer, at byte 1 of the pinned kernel.</summary>
+        [KernelField("iphdr", "tos", 1)]
+        public byte Tos => throw KernelOnly.Exception();
+        /// <summary><c>iphdr.tot_len</c>, a 2-byte integer, at byte 2 of the pinned kernel.</summary>
+        [KernelField("iphdr", "tot_len", 2)]
+        public ushort TotLen => throw KernelOnly.Exception();
+        /// <summary><c>iphdr.id</c>, a 2-byte integer, at byte 4 of the pinned kernel.</summary>
+        [KernelField("iphdr", "id", 4)]
+        public ushort Id => throw KernelOnly.Exception();
+        /// <summary><c>iphdr.frag_off</c>, a 2-byte integer, at byte 6 of the pinned kernel.</summary>
+        [KernelField("iphdr", "frag_off", 6)]
+        public ushort FragOff => throw KernelOnly.Exception();
+        /// <summary><c>iphdr.ttl</c>, a 1-byte integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("iphdr", "ttl", 8)]
+        public byte Ttl => throw KernelOnly.Exception();
+        /// <summary><c>iphdr.protocol</c>, a 1-byte integer, at byte 9 of the pinned kernel.</summary>
+        [KernelField("iphdr", "protocol", 9)]
+        public byte Protocol => throw KernelOnly.Exception();
+        /// <summary><c>iphdr.check</c>, a 2-byte integer, at byte 10 of the pinned kernel.</summary>
+        [KernelField("iphdr", "check", 10)]
+        public ushort Check => throw KernelOnly.Exception();
+        /// <summary><c>iphdr.saddr</c>, a 4-byte integer, at byte 12 of the pinned kernel.</summary>
+        [KernelField("iphdr", "saddr", 12)]
+        public uint Saddr => throw KernelOnly.Exception();
+        /// <summary><c>iphdr.daddr</c>, a 4-byte integer, at byte 16 of the pinned kernel.</summary>
+        [KernelField("iphdr", "daddr", 16)]
+        public uint Daddr => throw KernelOnly.Exception();
+    }
+}
+
+public static class Ipv6hdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.Ipv6hdr> value)
+    {
+        /// <summary><c>ipv6hdr.priority</c>, a 4-bit bit-field of a 1-byte integer, at bit 0 of the pinned kernel.</summary>
+        [KernelFieldBits("ipv6hdr", "priority", 0, 4)]
+        public byte Priority => throw KernelOnly.Exception();
+        /// <summary><c>ipv6hdr.version</c>, a 4-bit bit-field of a 1-byte integer, at bit 4 of the pinned kernel.</summary>
+        [KernelFieldBits("ipv6hdr", "version", 4, 4)]
+        public byte Version => throw KernelOnly.Exception();
+        /// <summary><c>ipv6hdr.flow_lbl</c>, an array of 3 1-byte integers, indexed, at byte 1 of the pinned kernel.</summary>
+        [KernelFieldArray("ipv6hdr", "flow_lbl", 1, 3)]
+        public byte FlowLbl(int index) => throw KernelOnly.Exception();
+        /// <summary><c>ipv6hdr.payload_len</c>, a 2-byte integer, at byte 4 of the pinned kernel.</summary>
+        [KernelField("ipv6hdr", "payload_len", 4)]
+        public ushort PayloadLen => throw KernelOnly.Exception();
+        /// <summary><c>ipv6hdr.nexthdr</c>, a 1-byte integer, at byte 6 of the pinned kernel.</summary>
+        [KernelField("ipv6hdr", "nexthdr", 6)]
+        public byte Nexthdr => throw KernelOnly.Exception();
+        /// <summary><c>ipv6hdr.hop_limit</c>, a 1-byte integer, at byte 7 of the pinned kernel.</summary>
+        [KernelField("ipv6hdr", "hop_limit", 7)]
+        public byte HopLimit => throw KernelOnly.Exception();
+        /// <summary><c>ipv6hdr.saddr</c>, an embedded <c>in6_addr</c>: the address of the member, at byte 8 of the pinned kernel.</summary>
+        [KernelFieldAddress("ipv6hdr", "saddr", 8, "in6_addr")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.In6Addr> Saddr => throw KernelOnly.Exception();
+        /// <summary><c>ipv6hdr.daddr</c>, an embedded <c>in6_addr</c>: the address of the member, at byte 24 of the pinned kernel.</summary>
+        [KernelFieldAddress("ipv6hdr", "daddr", 24, "in6_addr")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.In6Addr> Daddr => throw KernelOnly.Exception();
+    }
+}
+
+public static class Ipv6OptHdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.Ipv6OptHdr> value)
+    {
+        /// <summary><c>ipv6_opt_hdr.nexthdr</c>, a 1-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("ipv6_opt_hdr", "nexthdr", 0)]
+        public byte Nexthdr => throw KernelOnly.Exception();
+        /// <summary><c>ipv6_opt_hdr.hdrlen</c>, a 1-byte integer, at byte 1 of the pinned kernel.</summary>
+        [KernelField("ipv6_opt_hdr", "hdrlen", 1)]
+        public byte Hdrlen => throw KernelOnly.Exception();
+    }
+}
+
+public static class Ipv6RtHdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.Ipv6RtHdr> value)
+    {
+        /// <summary><c>ipv6_rt_hdr.nexthdr</c>, a 1-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("ipv6_rt_hdr", "nexthdr", 0)]
+        public byte Nexthdr => throw KernelOnly.Exception();
+        /// <summary><c>ipv6_rt_hdr.hdrlen</c>, a 1-byte integer, at byte 1 of the pinned kernel.</summary>
+        [KernelField("ipv6_rt_hdr", "hdrlen", 1)]
+        public byte Hdrlen => throw KernelOnly.Exception();
+        /// <summary><c>ipv6_rt_hdr.type</c>, a 1-byte integer, at byte 2 of the pinned kernel.</summary>
+        [KernelField("ipv6_rt_hdr", "type", 2)]
+        public byte Type => throw KernelOnly.Exception();
+        /// <summary><c>ipv6_rt_hdr.segments_left</c>, a 1-byte integer, at byte 3 of the pinned kernel.</summary>
+        [KernelField("ipv6_rt_hdr", "segments_left", 3)]
+        public byte SegmentsLeft => throw KernelOnly.Exception();
+    }
+}
+
+public static class FragHdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.FragHdr> value)
+    {
+        /// <summary><c>frag_hdr.nexthdr</c>, a 1-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("frag_hdr", "nexthdr", 0)]
+        public byte Nexthdr => throw KernelOnly.Exception();
+        /// <summary><c>frag_hdr.reserved</c>, a 1-byte integer, at byte 1 of the pinned kernel.</summary>
+        [KernelField("frag_hdr", "reserved", 1)]
+        public byte Reserved => throw KernelOnly.Exception();
+        /// <summary><c>frag_hdr.frag_off</c>, a 2-byte integer, at byte 2 of the pinned kernel.</summary>
+        [KernelField("frag_hdr", "frag_off", 2)]
+        public ushort FragOff => throw KernelOnly.Exception();
+        /// <summary><c>frag_hdr.identification</c>, a 4-byte integer, at byte 4 of the pinned kernel.</summary>
+        [KernelField("frag_hdr", "identification", 4)]
+        public uint Identification => throw KernelOnly.Exception();
+    }
+}
+
+public static class TcphdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.Tcphdr> value)
+    {
+        /// <summary><c>tcphdr.source</c>, a 2-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("tcphdr", "source", 0)]
+        public ushort Source => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.dest</c>, a 2-byte integer, at byte 2 of the pinned kernel.</summary>
+        [KernelField("tcphdr", "dest", 2)]
+        public ushort Dest => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.seq</c>, a 4-byte integer, at byte 4 of the pinned kernel.</summary>
+        [KernelField("tcphdr", "seq", 4)]
+        public uint Seq => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.ack_seq</c>, a 4-byte integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("tcphdr", "ack_seq", 8)]
+        public uint AckSeq => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.ae</c>, a 1-bit bit-field of a 2-byte integer, at bit 96 of the pinned kernel.</summary>
+        [KernelFieldBits("tcphdr", "ae", 96, 1)]
+        public ushort Ae => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.res1</c>, a 3-bit bit-field of a 2-byte integer, at bit 97 of the pinned kernel.</summary>
+        [KernelFieldBits("tcphdr", "res1", 97, 3)]
+        public ushort Res1 => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.doff</c>, a 4-bit bit-field of a 2-byte integer, at bit 100 of the pinned kernel.</summary>
+        [KernelFieldBits("tcphdr", "doff", 100, 4)]
+        public ushort Doff => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.fin</c>, a 1-bit bit-field of a 2-byte integer, at bit 104 of the pinned kernel.</summary>
+        [KernelFieldBits("tcphdr", "fin", 104, 1)]
+        public ushort Fin => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.syn</c>, a 1-bit bit-field of a 2-byte integer, at bit 105 of the pinned kernel.</summary>
+        [KernelFieldBits("tcphdr", "syn", 105, 1)]
+        public ushort Syn => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.rst</c>, a 1-bit bit-field of a 2-byte integer, at bit 106 of the pinned kernel.</summary>
+        [KernelFieldBits("tcphdr", "rst", 106, 1)]
+        public ushort Rst => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.psh</c>, a 1-bit bit-field of a 2-byte integer, at bit 107 of the pinned kernel.</summary>
+        [KernelFieldBits("tcphdr", "psh", 107, 1)]
+        public ushort Psh => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.ack</c>, a 1-bit bit-field of a 2-byte integer, at bit 108 of the pinned kernel.</summary>
+        [KernelFieldBits("tcphdr", "ack", 108, 1)]
+        public ushort Ack => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.urg</c>, a 1-bit bit-field of a 2-byte integer, at bit 109 of the pinned kernel.</summary>
+        [KernelFieldBits("tcphdr", "urg", 109, 1)]
+        public ushort Urg => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.ece</c>, a 1-bit bit-field of a 2-byte integer, at bit 110 of the pinned kernel.</summary>
+        [KernelFieldBits("tcphdr", "ece", 110, 1)]
+        public ushort Ece => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.cwr</c>, a 1-bit bit-field of a 2-byte integer, at bit 111 of the pinned kernel.</summary>
+        [KernelFieldBits("tcphdr", "cwr", 111, 1)]
+        public ushort Cwr => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.window</c>, a 2-byte integer, at byte 14 of the pinned kernel.</summary>
+        [KernelField("tcphdr", "window", 14)]
+        public ushort Window => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.check</c>, a 2-byte integer, at byte 16 of the pinned kernel.</summary>
+        [KernelField("tcphdr", "check", 16)]
+        public ushort Check => throw KernelOnly.Exception();
+        /// <summary><c>tcphdr.urg_ptr</c>, a 2-byte integer, at byte 18 of the pinned kernel.</summary>
+        [KernelField("tcphdr", "urg_ptr", 18)]
+        public ushort UrgPtr => throw KernelOnly.Exception();
+    }
+}
+
+public static class UdphdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.Udphdr> value)
+    {
+        /// <summary><c>udphdr.source</c>, a 2-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("udphdr", "source", 0)]
+        public ushort Source => throw KernelOnly.Exception();
+        /// <summary><c>udphdr.dest</c>, a 2-byte integer, at byte 2 of the pinned kernel.</summary>
+        [KernelField("udphdr", "dest", 2)]
+        public ushort Dest => throw KernelOnly.Exception();
+        /// <summary><c>udphdr.len</c>, a 2-byte integer, at byte 4 of the pinned kernel.</summary>
+        [KernelField("udphdr", "len", 4)]
+        public ushort Len => throw KernelOnly.Exception();
+        /// <summary><c>udphdr.check</c>, a 2-byte integer, at byte 6 of the pinned kernel.</summary>
+        [KernelField("udphdr", "check", 6)]
+        public ushort Check => throw KernelOnly.Exception();
+    }
+}
+
+public static class IcmphdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.Icmphdr> value)
+    {
+        /// <summary><c>icmphdr.type</c>, a 1-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("icmphdr", "type", 0)]
+        public byte Type => throw KernelOnly.Exception();
+        /// <summary><c>icmphdr.code</c>, a 1-byte integer, at byte 1 of the pinned kernel.</summary>
+        [KernelField("icmphdr", "code", 1)]
+        public byte Code => throw KernelOnly.Exception();
+        /// <summary><c>icmphdr.checksum</c>, a 2-byte integer, at byte 2 of the pinned kernel.</summary>
+        [KernelField("icmphdr", "checksum", 2)]
+        public ushort Checksum => throw KernelOnly.Exception();
+    }
+}
+
+public static class Icmp6hdrAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.Icmp6hdr> value)
+    {
+        /// <summary><c>icmp6hdr.icmp6_type</c>, a 1-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("icmp6hdr", "icmp6_type", 0)]
+        public byte Icmp6Type => throw KernelOnly.Exception();
+        /// <summary><c>icmp6hdr.icmp6_code</c>, a 1-byte integer, at byte 1 of the pinned kernel.</summary>
+        [KernelField("icmp6hdr", "icmp6_code", 1)]
+        public byte Icmp6Code => throw KernelOnly.Exception();
+        /// <summary><c>icmp6hdr.icmp6_cksum</c>, a 2-byte integer, at byte 2 of the pinned kernel.</summary>
+        [KernelField("icmp6hdr", "icmp6_cksum", 2)]
+        public ushort Icmp6Cksum => throw KernelOnly.Exception();
+    }
+}
+
+public static class GeneveOptAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.GeneveOpt> value)
+    {
+        /// <summary><c>geneve_opt.opt_class</c>, a 2-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("geneve_opt", "opt_class", 0)]
+        public ushort OptClass => throw KernelOnly.Exception();
+        /// <summary><c>geneve_opt.type</c>, a 1-byte integer, at byte 2 of the pinned kernel.</summary>
+        [KernelField("geneve_opt", "type", 2)]
+        public byte Type => throw KernelOnly.Exception();
+        /// <summary><c>geneve_opt.length</c>, a 5-bit bit-field of a 1-byte integer, at bit 24 of the pinned kernel.</summary>
+        [KernelFieldBits("geneve_opt", "length", 24, 5)]
+        public byte Length => throw KernelOnly.Exception();
+        /// <summary><c>geneve_opt.r3</c>, a 1-bit bit-field of a 1-byte integer, at bit 29 of the pinned kernel.</summary>
+        [KernelFieldBits("geneve_opt", "r3", 29, 1)]
+        public byte R3 => throw KernelOnly.Exception();
+        /// <summary><c>geneve_opt.r2</c>, a 1-bit bit-field of a 1-byte integer, at bit 30 of the pinned kernel.</summary>
+        [KernelFieldBits("geneve_opt", "r2", 30, 1)]
+        public byte R2 => throw KernelOnly.Exception();
+        /// <summary><c>geneve_opt.r1</c>, a 1-bit bit-field of a 1-byte integer, at bit 31 of the pinned kernel.</summary>
+        [KernelFieldBits("geneve_opt", "r1", 31, 1)]
+        public byte R1 => throw KernelOnly.Exception();
+    }
+}
+
+public static class XdpMdAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.XdpMd> value)
+    {
+        /// <summary><c>xdp_md.data</c>, a 4-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("xdp_md", "data", 0)]
+        public uint Data => throw KernelOnly.Exception();
+        /// <summary><c>xdp_md.data_end</c>, a 4-byte integer, at byte 4 of the pinned kernel.</summary>
+        [KernelField("xdp_md", "data_end", 4)]
+        public uint DataEnd => throw KernelOnly.Exception();
+        /// <summary><c>xdp_md.data_meta</c>, a 4-byte integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("xdp_md", "data_meta", 8)]
+        public uint DataMeta => throw KernelOnly.Exception();
+        /// <summary><c>xdp_md.ingress_ifindex</c>, a 4-byte integer, at byte 12 of the pinned kernel.</summary>
+        [KernelField("xdp_md", "ingress_ifindex", 12)]
+        public uint IngressIfindex => throw KernelOnly.Exception();
+        /// <summary><c>xdp_md.rx_queue_index</c>, a 4-byte integer, at byte 16 of the pinned kernel.</summary>
+        [KernelField("xdp_md", "rx_queue_index", 16)]
+        public uint RxQueueIndex => throw KernelOnly.Exception();
+        /// <summary><c>xdp_md.egress_ifindex</c>, a 4-byte integer, at byte 20 of the pinned kernel.</summary>
+        [KernelField("xdp_md", "egress_ifindex", 20)]
+        public uint EgressIfindex => throw KernelOnly.Exception();
+    }
+}
+
+public static class UapiSkBuffAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.UapiSkBuff> value)
+    {
+        /// <summary><c>__sk_buff.len</c>, a 4-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "len", 0)]
+        public uint Len => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.pkt_type</c>, a 4-byte integer, at byte 4 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "pkt_type", 4)]
+        public uint PktType => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.mark</c>, a 4-byte integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "mark", 8)]
+        public uint Mark => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.queue_mapping</c>, a 4-byte integer, at byte 12 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "queue_mapping", 12)]
+        public uint QueueMapping => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.protocol</c>, a 4-byte integer, at byte 16 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "protocol", 16)]
+        public uint Protocol => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.vlan_present</c>, a 4-byte integer, at byte 20 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "vlan_present", 20)]
+        public uint VlanPresent => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.vlan_tci</c>, a 4-byte integer, at byte 24 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "vlan_tci", 24)]
+        public uint VlanTci => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.vlan_proto</c>, a 4-byte integer, at byte 28 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "vlan_proto", 28)]
+        public uint VlanProto => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.priority</c>, a 4-byte integer, at byte 32 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "priority", 32)]
+        public uint Priority => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.ingress_ifindex</c>, a 4-byte integer, at byte 36 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "ingress_ifindex", 36)]
+        public uint IngressIfindex => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.ifindex</c>, a 4-byte integer, at byte 40 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "ifindex", 40)]
+        public uint Ifindex => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.tc_index</c>, a 4-byte integer, at byte 44 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "tc_index", 44)]
+        public uint TcIndex => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.cb</c>, an array of 5 4-byte integers, indexed, at byte 48 of the pinned kernel.</summary>
+        [KernelFieldArray("__sk_buff", "cb", 48, 5)]
+        public uint Cb(int index) => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.hash</c>, a 4-byte integer, at byte 68 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "hash", 68)]
+        public uint Hash => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.tc_classid</c>, a 4-byte integer, at byte 72 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "tc_classid", 72)]
+        public uint TcClassid => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.data</c>, a 4-byte integer, at byte 76 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "data", 76)]
+        public uint Data => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.data_end</c>, a 4-byte integer, at byte 80 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "data_end", 80)]
+        public uint DataEnd => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.napi_id</c>, a 4-byte integer, at byte 84 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "napi_id", 84)]
+        public uint NapiId => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.family</c>, a 4-byte integer, at byte 88 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "family", 88)]
+        public uint Family => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.remote_ip4</c>, a 4-byte integer, at byte 92 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "remote_ip4", 92)]
+        public uint RemoteIp4 => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.local_ip4</c>, a 4-byte integer, at byte 96 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "local_ip4", 96)]
+        public uint LocalIp4 => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.remote_ip6</c>, an array of 4 4-byte integers, indexed, at byte 100 of the pinned kernel.</summary>
+        [KernelFieldArray("__sk_buff", "remote_ip6", 100, 4)]
+        public uint RemoteIp6(int index) => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.local_ip6</c>, an array of 4 4-byte integers, indexed, at byte 116 of the pinned kernel.</summary>
+        [KernelFieldArray("__sk_buff", "local_ip6", 116, 4)]
+        public uint LocalIp6(int index) => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.remote_port</c>, a 4-byte integer, at byte 132 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "remote_port", 132)]
+        public uint RemotePort => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.local_port</c>, a 4-byte integer, at byte 136 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "local_port", 136)]
+        public uint LocalPort => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.data_meta</c>, a 4-byte integer, at byte 140 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "data_meta", 140)]
+        public uint DataMeta => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.flow_keys</c>, a pointer to <c>bpf_flow_keys</c>, at byte 144 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "flow_keys", 144, Pointee = "bpf_flow_keys")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.BpfFlowKeys> FlowKeys => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.tstamp</c>, a 8-byte integer, at byte 152 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "tstamp", 152)]
+        public ulong Tstamp => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.wire_len</c>, a 4-byte integer, at byte 160 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "wire_len", 160)]
+        public uint WireLen => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.gso_segs</c>, a 4-byte integer, at byte 164 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "gso_segs", 164)]
+        public uint GsoSegs => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.sk</c>, a pointer to <c>bpf_sock</c>, at byte 168 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "sk", 168, Pointee = "bpf_sock")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.BpfSock> Sk => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.gso_size</c>, a 4-byte integer, at byte 176 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "gso_size", 176)]
+        public uint GsoSize => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.tstamp_type</c>, a 1-byte integer, at byte 180 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "tstamp_type", 180)]
+        public byte TstampType => throw KernelOnly.Exception();
+        /// <summary><c>__sk_buff.hwtstamp</c>, a 8-byte integer, at byte 184 of the pinned kernel.</summary>
+        [KernelField("__sk_buff", "hwtstamp", 184)]
+        public ulong Hwtstamp => throw KernelOnly.Exception();
+    }
+}
+
+public static class BpfFlowKeysAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.BpfFlowKeys> value)
+    {
+        /// <summary><c>bpf_flow_keys.nhoff</c>, a 2-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "nhoff", 0)]
+        public ushort Nhoff => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.thoff</c>, a 2-byte integer, at byte 2 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "thoff", 2)]
+        public ushort Thoff => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.addr_proto</c>, a 2-byte integer, at byte 4 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "addr_proto", 4)]
+        public ushort AddrProto => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.is_frag</c>, a 1-byte integer, at byte 6 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "is_frag", 6)]
+        public byte IsFrag => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.is_first_frag</c>, a 1-byte integer, at byte 7 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "is_first_frag", 7)]
+        public byte IsFirstFrag => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.is_encap</c>, a 1-byte integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "is_encap", 8)]
+        public byte IsEncap => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.ip_proto</c>, a 1-byte integer, at byte 9 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "ip_proto", 9)]
+        public byte IpProto => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.n_proto</c>, a 2-byte integer, at byte 10 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "n_proto", 10)]
+        public ushort NProto => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.sport</c>, a 2-byte integer, at byte 12 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "sport", 12)]
+        public ushort Sport => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.dport</c>, a 2-byte integer, at byte 14 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "dport", 14)]
+        public ushort Dport => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.ipv4_src</c>, a 4-byte integer, at byte 16 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "ipv4_src", 16)]
+        public uint Ipv4Src => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.ipv4_dst</c>, a 4-byte integer, at byte 20 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "ipv4_dst", 20)]
+        public uint Ipv4Dst => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.ipv6_src</c>, an array of 4 4-byte integers, indexed, at byte 16 of the pinned kernel.</summary>
+        [KernelFieldArray("bpf_flow_keys", "ipv6_src", 16, 4)]
+        public uint Ipv6Src(int index) => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.ipv6_dst</c>, an array of 4 4-byte integers, indexed, at byte 32 of the pinned kernel.</summary>
+        [KernelFieldArray("bpf_flow_keys", "ipv6_dst", 32, 4)]
+        public uint Ipv6Dst(int index) => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.flags</c>, a 4-byte integer, at byte 48 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "flags", 48)]
+        public uint Flags => throw KernelOnly.Exception();
+        /// <summary><c>bpf_flow_keys.flow_label</c>, a 4-byte integer, at byte 52 of the pinned kernel.</summary>
+        [KernelField("bpf_flow_keys", "flow_label", 52)]
+        public uint FlowLabel => throw KernelOnly.Exception();
+    }
+}
+
+public static class BpfSkLookupAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.BpfSkLookup> value)
+    {
+        /// <summary><c>bpf_sk_lookup.sk</c>, a pointer to <c>bpf_sock</c>, at byte 0 of the pinned kernel.</summary>
+        [KernelField("bpf_sk_lookup", "sk", 0, Pointee = "bpf_sock")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.BpfSock> Sk => throw KernelOnly.Exception();
+        /// <summary><c>bpf_sk_lookup.cookie</c>, a 8-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("bpf_sk_lookup", "cookie", 0)]
+        public ulong Cookie => throw KernelOnly.Exception();
+        /// <summary><c>bpf_sk_lookup.family</c>, a 4-byte integer, at byte 8 of the pinned kernel.</summary>
+        [KernelField("bpf_sk_lookup", "family", 8)]
+        public uint Family => throw KernelOnly.Exception();
+        /// <summary><c>bpf_sk_lookup.protocol</c>, a 4-byte integer, at byte 12 of the pinned kernel.</summary>
+        [KernelField("bpf_sk_lookup", "protocol", 12)]
+        public uint Protocol => throw KernelOnly.Exception();
+        /// <summary><c>bpf_sk_lookup.remote_ip4</c>, a 4-byte integer, at byte 16 of the pinned kernel.</summary>
+        [KernelField("bpf_sk_lookup", "remote_ip4", 16)]
+        public uint RemoteIp4 => throw KernelOnly.Exception();
+        /// <summary><c>bpf_sk_lookup.remote_ip6</c>, an array of 4 4-byte integers, indexed, at byte 20 of the pinned kernel.</summary>
+        [KernelFieldArray("bpf_sk_lookup", "remote_ip6", 20, 4)]
+        public uint RemoteIp6(int index) => throw KernelOnly.Exception();
+        /// <summary><c>bpf_sk_lookup.remote_port</c>, a 2-byte integer, at byte 36 of the pinned kernel.</summary>
+        [KernelField("bpf_sk_lookup", "remote_port", 36)]
+        public ushort RemotePort => throw KernelOnly.Exception();
+        /// <summary><c>bpf_sk_lookup.local_ip4</c>, a 4-byte integer, at byte 40 of the pinned kernel.</summary>
+        [KernelField("bpf_sk_lookup", "local_ip4", 40)]
+        public uint LocalIp4 => throw KernelOnly.Exception();
+        /// <summary><c>bpf_sk_lookup.local_ip6</c>, an array of 4 4-byte integers, indexed, at byte 44 of the pinned kernel.</summary>
+        [KernelFieldArray("bpf_sk_lookup", "local_ip6", 44, 4)]
+        public uint LocalIp6(int index) => throw KernelOnly.Exception();
+        /// <summary><c>bpf_sk_lookup.local_port</c>, a 4-byte integer, at byte 60 of the pinned kernel.</summary>
+        [KernelField("bpf_sk_lookup", "local_port", 60)]
+        public uint LocalPort => throw KernelOnly.Exception();
+        /// <summary><c>bpf_sk_lookup.ingress_ifindex</c>, a 4-byte integer, at byte 64 of the pinned kernel.</summary>
+        [KernelField("bpf_sk_lookup", "ingress_ifindex", 64)]
+        public uint IngressIfindex => throw KernelOnly.Exception();
+    }
+}
+
+public static class NfHookStateAccessors
+{
+    extension(KPtr<global::Nbpf.Kernel.Vmlinux.NfHookState> value)
+    {
+        /// <summary><c>nf_hook_state.hook</c>, a 1-byte integer, at byte 0 of the pinned kernel.</summary>
+        [KernelField("nf_hook_state", "hook", 0)]
+        public byte Hook => throw KernelOnly.Exception();
+        /// <summary><c>nf_hook_state.pf</c>, a 1-byte integer, at byte 1 of the pinned kernel.</summary>
+        [KernelField("nf_hook_state", "pf", 1)]
+        public byte Pf => throw KernelOnly.Exception();
+        /// <summary><c>nf_hook_state.in</c>, a pointer to <c>net_device</c>, at byte 8 of the pinned kernel.</summary>
+        [KernelField("nf_hook_state", "in", 8, Pointee = "net_device")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.NetDevice> In => throw KernelOnly.Exception();
+        /// <summary><c>nf_hook_state.out</c>, a pointer to <c>net_device</c>, at byte 16 of the pinned kernel.</summary>
+        [KernelField("nf_hook_state", "out", 16, Pointee = "net_device")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.NetDevice> Out => throw KernelOnly.Exception();
+        /// <summary><c>nf_hook_state.sk</c>, a pointer to <c>sock</c>, at byte 24 of the pinned kernel.</summary>
+        [KernelField("nf_hook_state", "sk", 24, Pointee = "sock")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Sock> Sk => throw KernelOnly.Exception();
+        /// <summary><c>nf_hook_state.net</c>, a pointer to <c>net</c>, at byte 32 of the pinned kernel.</summary>
+        [KernelField("nf_hook_state", "net", 32, Pointee = "net")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Net> Net => throw KernelOnly.Exception();
+        /// <summary><c>nf_hook_state.okfn</c>, a pointer to void or to an integer, at byte 40 of the pinned kernel.</summary>
+        [KernelField("nf_hook_state", "okfn", 40, Pointee = "void")]
+        public KPtr<global::Nbpf.Kernel.Vmlinux.Void> Okfn => throw KernelOnly.Exception();
+    }
+}
+
 }
 
 namespace Nbpf.Kernel.Structs
@@ -52154,6 +52721,26 @@ namespace Nbpf.Kernel.Structs
     {
     }
 
+    /// <summary><c>struct arphdr</c>, 8 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(8)]
+    public struct Arphdr
+    {
+        [global::System.Runtime.InteropServices.FieldOffset(0)] private ushort _ArHrd;
+        /// <summary><c>arphdr.ar_hrd</c>, a <c>__be16</c> at byte 0: big-endian in memory, read and written in host order.</summary>
+        public ushort ArHrd { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_ArHrd); set => _ArHrd = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(2)] private ushort _ArPro;
+        /// <summary><c>arphdr.ar_pro</c>, a <c>__be16</c> at byte 2: big-endian in memory, read and written in host order.</summary>
+        public ushort ArPro { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_ArPro); set => _ArPro = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        /// <summary><c>arphdr.ar_hln</c> at byte 4.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(4)] public byte ArHln;
+        /// <summary><c>arphdr.ar_pln</c> at byte 5.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(5)] public byte ArPln;
+        [global::System.Runtime.InteropServices.FieldOffset(6)] private ushort _ArOp;
+        /// <summary><c>arphdr.ar_op</c>, a <c>__be16</c> at byte 6: big-endian in memory, read and written in host order.</summary>
+        public ushort ArOp { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_ArOp); set => _ArOp = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+    }
+
     /// <summary><c>struct array_buffer</c>, 40 bytes, as the pinned kernel lays it out.</summary>
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 40, Pack = 1)]
     [global::Nbpf.Kernel.KernelLayout(40)]
@@ -52845,6 +53432,51 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(40)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.NotifierBlock> Head;
     }
 
+    /// <summary><c>struct bpf_flow_keys</c>, 56 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 56, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(56)]
+    public struct BpfFlowKeysLayout
+    {
+        /// <summary><c>bpf_flow_keys.nhoff</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public ushort Nhoff;
+        /// <summary><c>bpf_flow_keys.thoff</c> at byte 2.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(2)] public ushort Thoff;
+        /// <summary><c>bpf_flow_keys.addr_proto</c> at byte 4.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(4)] public ushort AddrProto;
+        /// <summary><c>bpf_flow_keys.is_frag</c> at byte 6.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(6)] public byte IsFrag;
+        /// <summary><c>bpf_flow_keys.is_first_frag</c> at byte 7.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(7)] public byte IsFirstFrag;
+        /// <summary><c>bpf_flow_keys.is_encap</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public byte IsEncap;
+        /// <summary><c>bpf_flow_keys.ip_proto</c> at byte 9.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(9)] public byte IpProto;
+        [global::System.Runtime.InteropServices.FieldOffset(10)] private ushort _NProto;
+        /// <summary><c>bpf_flow_keys.n_proto</c>, a <c>__be16</c> at byte 10: big-endian in memory, read and written in host order.</summary>
+        public ushort NProto { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_NProto); set => _NProto = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(12)] private ushort _Sport;
+        /// <summary><c>bpf_flow_keys.sport</c>, a <c>__be16</c> at byte 12: big-endian in memory, read and written in host order.</summary>
+        public ushort Sport { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Sport); set => _Sport = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(14)] private ushort _Dport;
+        /// <summary><c>bpf_flow_keys.dport</c>, a <c>__be16</c> at byte 14: big-endian in memory, read and written in host order.</summary>
+        public ushort Dport { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Dport); set => _Dport = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(16)] private uint _Ipv4Src;
+        /// <summary><c>bpf_flow_keys.ipv4_src</c>, a <c>__be32</c> at byte 16: big-endian in memory, read and written in host order.</summary>
+        public uint Ipv4Src { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Ipv4Src); set => _Ipv4Src = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(20)] private uint _Ipv4Dst;
+        /// <summary><c>bpf_flow_keys.ipv4_dst</c>, a <c>__be32</c> at byte 20: big-endian in memory, read and written in host order.</summary>
+        public uint Ipv4Dst { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Ipv4Dst); set => _Ipv4Dst = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        /// <summary><c>bpf_flow_keys.ipv6_src</c> at byte 16.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(16)] public global::Nbpf.Kernel.Structs.Array4<uint> Ipv6Src;
+        /// <summary><c>bpf_flow_keys.ipv6_dst</c> at byte 32.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(32)] public global::Nbpf.Kernel.Structs.Array4<uint> Ipv6Dst;
+        /// <summary><c>bpf_flow_keys.flags</c> at byte 48.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(48)] public uint Flags;
+        [global::System.Runtime.InteropServices.FieldOffset(52)] private uint _FlowLabel;
+        /// <summary><c>bpf_flow_keys.flow_label</c>, a <c>__be32</c> at byte 52: big-endian in memory, read and written in host order.</summary>
+        public uint FlowLabel { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_FlowLabel); set => _FlowLabel = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+    }
+
     /// <summary><c>struct bpf_iter_kmem_cache</c>, 8 bytes, as the pinned kernel lays it out.</summary>
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8, Pack = 1)]
     [global::Nbpf.Kernel.KernelLayout(8)]
@@ -53071,6 +53703,36 @@ namespace Nbpf.Kernel.Structs
     /// <summary><c>struct bpf_run_ctx</c>, 0 bytes, as the pinned kernel lays it out.</summary>
     public struct BpfRunCtx
     {
+    }
+
+    /// <summary><c>struct bpf_sk_lookup</c>, 72 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 72, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(72)]
+    public struct BpfSkLookup
+    {
+        /// <summary><c>bpf_sk_lookup.sk</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.BpfSock> Sk;
+        /// <summary><c>bpf_sk_lookup.cookie</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public ulong Cookie;
+        /// <summary><c>bpf_sk_lookup.family</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public uint Family;
+        /// <summary><c>bpf_sk_lookup.protocol</c> at byte 12.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(12)] public uint Protocol;
+        /// <summary><c>bpf_sk_lookup.remote_ip4</c> at byte 16.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(16)] public uint RemoteIp4;
+        /// <summary><c>bpf_sk_lookup.remote_ip6</c> at byte 20.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(20)] public global::Nbpf.Kernel.Structs.Array4<uint> RemoteIp6;
+        [global::System.Runtime.InteropServices.FieldOffset(36)] private ushort _RemotePort;
+        /// <summary><c>bpf_sk_lookup.remote_port</c>, a <c>__be16</c> at byte 36: big-endian in memory, read and written in host order.</summary>
+        public ushort RemotePort { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_RemotePort); set => _RemotePort = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        /// <summary><c>bpf_sk_lookup.local_ip4</c> at byte 40.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(40)] public uint LocalIp4;
+        /// <summary><c>bpf_sk_lookup.local_ip6</c> at byte 44.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(44)] public global::Nbpf.Kernel.Structs.Array4<uint> LocalIp6;
+        /// <summary><c>bpf_sk_lookup.local_port</c> at byte 60.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(60)] public uint LocalPort;
+        /// <summary><c>bpf_sk_lookup.ingress_ifindex</c> at byte 64.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(64)] public uint IngressIfindex;
     }
 
     /// <summary><c>struct bpf_xdp_entity</c>, 16 bytes, as the pinned kernel lays it out.</summary>
@@ -60411,6 +61073,23 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(4)] public global::Nbpf.Kernel.Structs.Array16<byte> Master;
     }
 
+    /// <summary><c>struct frag_hdr</c>, 8 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(8)]
+    public struct FragHdr
+    {
+        /// <summary><c>frag_hdr.nexthdr</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public byte Nexthdr;
+        /// <summary><c>frag_hdr.reserved</c> at byte 1.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(1)] public byte Reserved;
+        [global::System.Runtime.InteropServices.FieldOffset(2)] private ushort _FragOff;
+        /// <summary><c>frag_hdr.frag_off</c>, a <c>__be16</c> at byte 2: big-endian in memory, read and written in host order.</summary>
+        public ushort FragOff { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_FragOff); set => _FragOff = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(4)] private uint _Identification;
+        /// <summary><c>frag_hdr.identification</c>, a <c>__be32</c> at byte 4: big-endian in memory, read and written in host order.</summary>
+        public uint Identification { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Identification); set => _Identification = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+    }
+
     /// <summary><c>struct frag_v4_compare_key</c>, 20 bytes, as the pinned kernel lays it out.</summary>
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 20, Pack = 1)]
     [global::Nbpf.Kernel.KernelLayout(20)]
@@ -60900,6 +61579,27 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(12)] public uint PasidCnt;
         /// <summary><c>gcr3_tbl_info.domid</c> at byte 16.</summary>
         [global::System.Runtime.InteropServices.FieldOffset(16)] public ushort Domid;
+    }
+
+    /// <summary><c>struct geneve_opt</c>, 4 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 4, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(4)]
+    public struct GeneveOpt
+    {
+        [global::System.Runtime.InteropServices.FieldOffset(0)] private ushort _OptClass;
+        /// <summary><c>geneve_opt.opt_class</c>, a <c>__be16</c> at byte 0: big-endian in memory, read and written in host order.</summary>
+        public ushort OptClass { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_OptClass); set => _OptClass = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        /// <summary><c>geneve_opt.type</c> at byte 2.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(2)] public byte Type;
+        [global::System.Runtime.InteropServices.FieldOffset(3)] private byte _bits3_1;
+        /// <summary><c>geneve_opt.length</c>, 5 bits at bit 24.</summary>
+        public byte Length { readonly get => (byte)(_bits3_1 & 0x1F); set => _bits3_1 = (byte)((_bits3_1 & 0xE0) | ((int)value & 0x1F)); }
+        /// <summary><c>geneve_opt.r3</c>, 1 bit at bit 29.</summary>
+        public byte R3 { readonly get => (byte)((_bits3_1 >> 5) & 0x1); set => _bits3_1 = (byte)((_bits3_1 & 0xDF) | (((int)value & 0x1) << 5)); }
+        /// <summary><c>geneve_opt.r2</c>, 1 bit at bit 30.</summary>
+        public byte R2 { readonly get => (byte)((_bits3_1 >> 6) & 0x1); set => _bits3_1 = (byte)((_bits3_1 & 0xBF) | (((int)value & 0x1) << 6)); }
+        /// <summary><c>geneve_opt.r1</c>, 1 bit at bit 31.</summary>
+        public byte R1 { readonly get => (byte)((_bits3_1 >> 7) & 0x1); set => _bits3_1 = (byte)((_bits3_1 & 0x7F) | (((int)value & 0x1) << 7)); }
     }
 
     /// <summary><c>struct gfn_to_hva_cache</c>, 40 bytes, as the pinned kernel lays it out.</summary>
@@ -63780,6 +64480,44 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(4)] public global::Nbpf.Kernel.Structs.In6Addr Secret;
     }
 
+    /// <summary><c>struct ipv6hdr</c>, 40 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 40, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(40)]
+    public struct Ipv6hdr
+    {
+        [global::System.Runtime.InteropServices.FieldOffset(0)] private byte _bits0_1;
+        /// <summary><c>ipv6hdr.priority</c>, 4 bits at bit 0.</summary>
+        public byte Priority { readonly get => (byte)(_bits0_1 & 0xF); set => _bits0_1 = (byte)((_bits0_1 & 0xF0) | ((int)value & 0xF)); }
+        /// <summary><c>ipv6hdr.version</c>, 4 bits at bit 4.</summary>
+        public byte Version { readonly get => (byte)((_bits0_1 >> 4) & 0xF); set => _bits0_1 = (byte)((_bits0_1 & 0xF) | (((int)value & 0xF) << 4)); }
+        /// <summary><c>ipv6hdr.flow_lbl</c> at byte 1.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(1)] public global::Nbpf.Kernel.Structs.Array3<byte> FlowLbl;
+        [global::System.Runtime.InteropServices.FieldOffset(4)] private ushort _PayloadLen;
+        /// <summary><c>ipv6hdr.payload_len</c>, a <c>__be16</c> at byte 4: big-endian in memory, read and written in host order.</summary>
+        public ushort PayloadLen { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_PayloadLen); set => _PayloadLen = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        /// <summary><c>ipv6hdr.nexthdr</c> at byte 6.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(6)] public byte Nexthdr;
+        /// <summary><c>ipv6hdr.hop_limit</c> at byte 7.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(7)] public byte HopLimit;
+        /// <summary><c>ipv6hdr.saddr</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public global::Nbpf.Kernel.Structs.In6Addr Saddr;
+        /// <summary><c>ipv6hdr.daddr</c> at byte 24.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(24)] public global::Nbpf.Kernel.Structs.In6Addr Daddr;
+        /// <summary>The unnamed struct of <c>ipv6hdr.addrs</c>, 32 bytes.</summary>
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 32, Pack = 1)]
+        [global::Nbpf.Kernel.KernelLayout(32)]
+        public struct AddrsStruct
+        {
+            /// <summary><c>ipv6hdr.addrs.saddr</c> at byte 0.</summary>
+            [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.In6Addr Saddr;
+            /// <summary><c>ipv6hdr.addrs.daddr</c> at byte 16.</summary>
+            [global::System.Runtime.InteropServices.FieldOffset(16)] public global::Nbpf.Kernel.Structs.In6Addr Daddr;
+        }
+
+        /// <summary><c>ipv6hdr.addrs</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public AddrsStruct Addrs;
+    }
+
     /// <summary><c>struct irq_2_iommu</c>, 16 bytes, as the pinned kernel lays it out.</summary>
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 16, Pack = 1)]
     [global::Nbpf.Kernel.KernelLayout(16)]
@@ -66222,6 +66960,27 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(60)] public uint Hooknum;
         /// <summary><c>nf_hook_ops.priority</c> at byte 64.</summary>
         [global::System.Runtime.InteropServices.FieldOffset(64)] public int Priority;
+    }
+
+    /// <summary><c>struct nf_hook_state</c>, 48 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 48, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(48)]
+    public struct NfHookState
+    {
+        /// <summary><c>nf_hook_state.hook</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public byte Hook;
+        /// <summary><c>nf_hook_state.pf</c> at byte 1.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(1)] public byte Pf;
+        /// <summary><c>nf_hook_state.in</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.NetDevice> In;
+        /// <summary><c>nf_hook_state.out</c> at byte 16.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(16)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.NetDevice> Out;
+        /// <summary><c>nf_hook_state.sk</c> at byte 24.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(24)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.Sock> Sk;
+        /// <summary><c>nf_hook_state.net</c> at byte 32.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(32)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.Net> Net;
+        /// <summary><c>nf_hook_state.okfn</c> at byte 40.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(40)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.Void> Okfn;
     }
 
     /// <summary><c>typedef struct { ... } nfs4_verifier</c>, 8 bytes, as the pinned kernel lays it out.</summary>
@@ -77771,6 +78530,24 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(1216)] public global::Nbpf.Kernel.Structs.NumaDropCounters DropCounters;
     }
 
+    /// <summary><c>struct udphdr</c>, 8 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 8, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(8)]
+    public struct Udphdr
+    {
+        [global::System.Runtime.InteropServices.FieldOffset(0)] private ushort _Source;
+        /// <summary><c>udphdr.source</c>, a <c>__be16</c> at byte 0: big-endian in memory, read and written in host order.</summary>
+        public ushort Source { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Source); set => _Source = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(2)] private ushort _Dest;
+        /// <summary><c>udphdr.dest</c>, a <c>__be16</c> at byte 2: big-endian in memory, read and written in host order.</summary>
+        public ushort Dest { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Dest); set => _Dest = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(4)] private ushort _Len;
+        /// <summary><c>udphdr.len</c>, a <c>__be16</c> at byte 4: big-endian in memory, read and written in host order.</summary>
+        public ushort Len { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Len); set => _Len = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        /// <summary><c>udphdr.check</c> at byte 6.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(6)] public ushort Check;
+    }
+
     /// <summary><c>struct uhs2_command</c>, 36 bytes, as the pinned kernel lays it out.</summary>
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 36, Pack = 1)]
     [global::Nbpf.Kernel.KernelLayout(36)]
@@ -78225,6 +79002,19 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(0)] public ushort MaxTxVq;
         /// <summary><c>virtio_net_rss_config_trailer.hash_key_length</c> at byte 2.</summary>
         [global::System.Runtime.InteropServices.FieldOffset(2)] public byte HashKeyLength;
+    }
+
+    /// <summary><c>struct vlan_hdr</c>, 4 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 4, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(4)]
+    public struct VlanHdr
+    {
+        [global::System.Runtime.InteropServices.FieldOffset(0)] private ushort _HVlanTCI;
+        /// <summary><c>vlan_hdr.h_vlan_TCI</c>, a <c>__be16</c> at byte 0: big-endian in memory, read and written in host order.</summary>
+        public ushort HVlanTCI { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_HVlanTCI); set => _HVlanTCI = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(2)] private ushort _HVlanEncapsulatedProto;
+        /// <summary><c>vlan_hdr.h_vlan_encapsulated_proto</c>, a <c>__be16</c> at byte 2: big-endian in memory, read and written in host order.</summary>
+        public ushort HVlanEncapsulatedProto { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_HVlanEncapsulatedProto); set => _HVlanEncapsulatedProto = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
     }
 
     /// <summary><c>struct vm_area_struct</c>, 192 bytes, as the pinned kernel lays it out.</summary>

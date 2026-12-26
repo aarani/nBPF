@@ -870,7 +870,8 @@ Two groups, handled differently because their sizes differ by three orders of ma
 
 **How the internal types ship** (decided): everything, pre-generated, split into packages named for what is in them. The core,
 `Nbpf.Kernel.Types`, has the marker type of every structure (`Vmlinux.TaskStruct`, so a pointer to any of them can be named) and the
-accessors of a curated list (`eng/vmlinux/roots.txt`: `task_struct` and what it embeds, `sk_buff`). The rest of the accessors are in
+accessors of a curated list (`eng/vmlinux/roots.txt`: `task_struct` and what it embeds, `sk_buff`, the packet headers and the
+`BPF_PROG_TEST_RUN` contexts that `Nbpf.Testing` reads and writes). The rest of the accessors are in
 `Nbpf.Kernel.Types.Net`, `.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, `.Virt`, `.Arch`, and `.Misc` for what the map does not know, so a project references only the packages whose structures it reads. BTF says nothing of subsystems, so which
 package a structure is in is a guess from the first word of its name, in `eng/vmlinux/groups.txt`, kept by hand; `dotnet run eng/gen-vmlinux.cs --
 --where <struct>` says where one is. The packages are generated at build time from the pinned BTF (`eng/build-kernel-types.sh`), so the repository
@@ -878,7 +879,7 @@ holds no more than the core's source, and the core's accessors are what the comp
 describe (a scan for `Vmlinux.*`, generating the closure with pointer fields cut off) is not needed: compiling everything is cheap, as measured below.
 
 **Measured** on the pinned BTF, Ubuntu 26.04's Linux 7.0.0-48-generic for x86_64 (`eng/fetch-ubuntu-btf.sh`; 11,861 structures and unions, a 7.0 MiB BTF):
-the core, `Nbpf.Kernel.Types`, is 0.6 MiB (a marker type for every structure and 394 accessors for the curated ones; 419 accessors today), and the other accessors are 12
+the core, `Nbpf.Kernel.Types`, is 0.6 MiB (a marker type for every structure and 394 accessors for the curated ones; 566 accessors today), and the other accessors are 12
 packages totalling 15.4 MiB, the largest `Misc` (4,933 structures, 27,281 accessors, 5.9 MiB) and `Drivers` (2.8 MiB), built one after another in about a minute.
 BTF names no source file or subsystem, so which package a structure is in is a guess from the first word of its name, and `Misc` is where the guesses give out.
 (The first measurement, on a 7,515-structure minimal-config BTF, was 10.5 MiB in one assembly in 11.5 s with a peak of 1.7 GB; that is the figure the next
@@ -1168,7 +1169,7 @@ compiled-program tests here on 5.15 and every newer kernel of the matrix. Compil
 | `Nbpf.Build` | MSBuild targets, clang orchestration, `vmlinux.h`. Not built: the targets that exist ship inside `Nbpf.Compiler` (compile on build) and `Nbpf.Core` (embed the objects in the host). | — |
 | `Nbpf.SourceGen` | incremental generator — P1, P2, P3. **Built (first slice of P1, the skeleton).** | netstandard2.0 |
 | `Nbpf.Analyzers` | design-time verifier — P4. Not built (#59). | netstandard2.0 |
-| `Nbpf.Testing` | `PROG_TEST_RUN`, packet builders, xunit helpers. Not built (#51). | net10.0+ |
+| `Nbpf.Testing` | for a program's tests: packet builders and a packet reader, over the header structures of `Nbpf.Kernel.Types` and the constants of `Nbpf.Kernel`, which it depends on. It references no test framework (xunit is Apache-2.0, incompatible with GPL-2.0-only). **Built:** the builders and the reader. `PROG_TEST_RUN` helpers and requirement checks are not (#51). | net10.0+ |
 | `Nbpf.Tool` | `dotnet nbpf` global tool. Not built (#51). | net10.0+ |
 | `Nbpf.LibBpf` | libbpf P/Invoke backend — bootstrap, then permanent test oracle. Not built (#65). | net10.0+ |
 | *(the website)* | not a package: `website/`, a Docusaurus site at nbpf.io that holds pages written for people learning eBPF and nBPF (concepts, a tutorial whose code is `examples/Tutorial`, how-to pages), the project pages (these Markdown files), a blog, the API reference generated from the libraries' XML documentation, an availability matrix by kernel built from `eng/helper-probes`, and the browser playground (`playground/`, VS Code for the Web with an nBPF extension, framed on `/playground`). Published to GitHub Pages by `.github/workflows/pages.yml`. The kernel structures in its API reference carry the GPL-2.0-only notice of `Nbpf.Kernel.Types`. | Docusaurus (Node) |

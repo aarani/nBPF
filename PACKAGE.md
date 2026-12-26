@@ -5,6 +5,8 @@ Write eBPF programs in C#, compile them without clang, and load them from .NET: 
 - **`Nbpf.Kernel.All`**: the kernel side, the code that runs in the kernel. The authoring surface, the `Nbpf.Compiler` build tool (it compiles your program on `dotnet build`) and the generated kernel types (structures, and a context type for each tracepoint).
 - **`Nbpf.Userspace.All`**: the userspace side, the code that runs in your program. `Nbpf.Core` loads and attaches the compiled objects, with `Nbpf.Btf` and `Nbpf.Elf` as the parsers it uses, and `Nbpf.SourceGen` writes a typed class for each program your project embeds.
 
-The other packages are the parts of these two and can be referenced alone. Project page, quick start and what works today: <https://github.com/aarani/nBPF>.
+- **`Nbpf.Testing`**: for a program's tests. Builds packets (Ethernet to VXLAN and Geneve) with correct lengths and checksums, and reads the packet a program sends out. It works with any test framework.
+
+The other packages are the parts of the first two and can be referenced alone. Project page, quick start and what works today: <https://github.com/aarani/nBPF>.
 
 Licensed GPL-2.0-only.

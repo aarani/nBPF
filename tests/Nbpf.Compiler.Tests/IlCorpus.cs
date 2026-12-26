@@ -40,8 +40,8 @@ internal static class IlCorpus
     /// <summary>The generated kernel types: their own assembly, so that Nbpf.Kernel holds nothing derived from the kernel's internals.</summary>
     internal static LoadedAssembly KernelTypes => Set.Find("Nbpf.Kernel.Types")!;
 
-    /// <summary>The networking package of the kernel types, which holds the headers nothing else embeds (<c>Udphdr</c>).</summary>
-    internal static LoadedAssembly KernelNet => Set.Open(typeof(Nbpf.Kernel.Structs.Udphdr).Assembly.Location);
+    /// <summary>The networking package of the kernel types, which holds the structures of the network that are not in the core (<c>Sctphdr</c>).</summary>
+    internal static LoadedAssembly KernelNet => Set.Open(typeof(Nbpf.Kernel.Structs.Sctphdr).Assembly.Location);
 
     /// <summary>The assemblies a program is written against.</summary>
     internal static IEnumerable<LoadedAssembly> KernelSurface => [Kernel, KernelTypes, KernelNet];
