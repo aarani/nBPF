@@ -74,6 +74,9 @@ public static class ControlFlow
 
     public static long SignedDivision(long a, long b) => a / (b | 1) + a % (b | 1);
 
+    /// <summary>Signed division by a power of two, which needs no signed division instruction: it rounds toward zero, for negative dividends too.</summary>
+    public static long DivisionByPowersOfTwo(long a, int b) => a / 1 + a / 8 * 3 + a / (1L << 40) * 5 + b / 1 * 7 + b / 4 * 11 + b / (1 << 30) * 13;
+
     public static uint UnsignedDivision(uint a, uint b) => a / (b | 1) + a % (b | 1) + (a > b ? 1u : 0u);
 
     public static int Compares(uint a, uint b, int c, int d)
