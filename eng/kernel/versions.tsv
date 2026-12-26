@@ -1,6 +1,6 @@
 # The kernels eng/build-kernel.sh can build: one line each, whitespace-separated.
 #
-#   version    the kernel to build (a release from cdn.kernel.org, newest patch of an LTS series
+#   version    the kernel to build (a release from cdn.kernel.org, newest patch of its series
 #              at the time it was added)
 #   sha256     of linux-<version>.tar.xz, from kernel.org's sha256sums.asc. The signature on that
 #              file has NOT been checked against kernel.org's keys; check it when updating a pin
@@ -27,4 +27,5 @@
 6.8.12     19b31956d229b5b9ca5671fa1c74320179682a3d8d00fc86794114b21da86039  debian:trixie-slim      kata-6.18.15.config     nbpf-pre-6.10.config
 6.12.123   392e4f76ff9c70efabf4dc6d35ed340934b8b8c58e1c02fe8e19c53d842d37d5  debian:trixie-slim      kata-6.18.15.config     -
 6.18.64    020d45510c539972e6f14c5c71566878d3b7ef56fb082b3e09134f2ebaade562  debian:trixie-slim      kata-6.18.15.config     -
-7.0.14     de9999b784d2293f00d39c62d8f92a08ab8a54bc4e80ffd250a0c09cb07a0f98  debian:trixie-slim      kata-6.18.15.config     -
+7.3.11     8113b22d40f3b971283e134e5c666b3ad7f3874d9c1e9bbc0356ca3ff6cfc65e  debian:trixie-slim      kata-6.18.15.config     -
+7.4        59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6  debian:trixie-slim      kata-6.18.15.config     -

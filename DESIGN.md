@@ -17,7 +17,7 @@ module is built (§4.5), and the exit criterion holds on booted kernels: the Lin
 suite, including CO-RE against the running kernel's own BTF, passes on 6.8.12
 under Apple `container` and on 5.4.302 in QEMU in CI (§8.4). That completes
 phase 2. Carried over, by decision rather than oversight: the probes of §4.5 that
-wait on attachment went to phase 3, which deferred them (they are built since), and the
+wait on attachment went to phase 3, which deferred them again (below), and the
 extern steps of §4.4 are done (#46). Phase 3 is done, and these attach targets of §4.6 are built:
 - **XDP.** Programs load from objects, and their packet logic is tested through
   `BPF_PROG_TEST_RUN` (§8.1). They attach through a bpf_link where the kernel has
@@ -44,9 +44,10 @@ extern steps of §4.4 are done (#46). Phase 3 is done, and these attach targets 
   LSM and lsm_cgroup, BPF iterators, syscall programs, perf_event programs,
   struct_ops, and freplace, fentry and fexit on BPF programs (§4.6).
 
-That completes phase 3. XDP on a physical NIC, which neither CI nor the dev
-container has, was deferred on purpose. So were the attach-related probes of §4.5
-(`bpf_link`, TCX), which are built since. Past phase 3, the first slice of the skeleton generator of
+That completes phase 3. Two items were deferred on purpose: the attach-related
+probes of §4.5 (`bpf_link`, TCX), whose `EINVAL` fallbacks
+already work, and XDP on a physical NIC, which neither CI nor the dev
+container has. Past phase 3, the first slice of the skeleton generator of
 [§6.1](#61-p1--skeleton-from-bpfo) is built (`Nbpf.SourceGen`) and the packages of
 [§10](#10-package-layout) are published as previews; the rest of phases 4 to 8 is still design. A compiler from a
 restricted subset of C# straight to BPF is a parallel track
@@ -55,7 +56,7 @@ restricted subset of C# straight to BPF is a parallel track
 authoring surface, the first fixture with its clang oracle, `Nbpf.Compiler`'s IL
 reader with a `dump` command, its SSA front end with pointer-kind analysis and the
 null-check diagnostic, the restriction checker with stack accounting, the backend that
-compiles to BPF instructions and writes them as a BPF object file the loader reads, loops, CO-RE against generated kernel types, and the MSBuild targets that run it on `dotnet build`, which can also sign what they build ([§7.3](#73-signed-programs-nbpfsign)); kernels from 5.15 to 7.0 load and run those objects in CI. See STATUS.md for what actually works today.
+compiles to BPF instructions and writes them as a BPF object file the loader reads, loops, CO-RE against generated kernel types, and the MSBuild targets that run it on `dotnet build`; kernels from 5.15 to 7.4 load and run those objects in CI. See STATUS.md for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime
 loader), Linux 5.15+ (programs compiled from C#).
 
@@ -398,15 +399,9 @@ answer for the life of the process.
   per-CPU arrays and LPM tries 5.13, maps of maps 5.19; arrays have no delete or
   lookup-and-delete, LPM tries no lookup-and-delete). The fallback for both is the
   per-key commands, with the same results (§5.3).
-- **Attach features.** `HasAttachFeature` answers for what attaching needs: `bpf_link`
-  itself (`BPF_LINK_CREATE` on no program: `EBADF` where the command exists), TCX (a
-  link on an interface there is none of: `ENODEV`), `kprobe_multi`, `uprobe_multi` and
-  their session forms, netkit (as TCX), a perf-event link's cookie and `xdp.frags`. The attach code asks
-  after an `EINVAL`, falls back where the feature is missing and there is another way,
-  and otherwise throws `BpfFeatureUnsupportedException` with the release from the
-  catalog. An `EINVAL` from a kernel that has TCX is reported as it is.
-- **Gaps.** `EXT` needs the same treatment once built. Each probe lands with its consumer, so every probe ships with
-  its fallback or error.
+- **Gaps.** `EXT` needs the same treatment once built. `bpf_link` and TCX
+  wait on the code that would use them; each lands with its consumer, so every
+  probe ships with its fallback or error.
 
 ### 4.6 Attachment
 
@@ -424,7 +419,6 @@ answer for the life of the process.
 | struct_ops | struct_ops map with `BPF_F_LINK` + `BPF_LINK_CREATE` (6.4+) | the map's update alone |
 | XDP | `BPF_LINK_CREATE` | netlink `IFLA_XDP` |
 | tc | TCX link (6.6+) | netlink `clsact` qdisc + filter |
-| netkit | netkit link (6.7+) | — |
 | cgroup | `BPF_LINK_CREATE` with cgroup dirfd | `BPF_PROG_ATTACH` |
 
 The netlink fallbacks are the unpleasant part. Get an `AF_NETLINK` socket by
@@ -564,22 +558,6 @@ tc attach details, as built:
   attach tests run in their own xunit collection with parallelization disabled.
 - **Verdicts.** `TC_ACT_OK` (0) and `TC_ACT_SHOT` (2) mean `TCX_PASS` and `TCX_DROP`
   under TCX, so one program serves both mechanisms.
-- **Order.** A TCX link takes a place among the hook's programs (`BpfAttachOrder`: first,
-  last, before or after a program or link, by object or id) and may require the hook's
-  revision (`BPF_F_BEFORE`, `BPF_F_AFTER`, `BPF_F_ID`, `BPF_F_LINK`,
-  `expected_revision`). A netlink filter has a priority the kernel picks and no such
-  order, so asking for one there is refused.
-
-netkit attach, as built:
-
-- A netkit program is a tc (`SchedCls`) program on one end of a netkit pair (6.7,
-  `CONFIG_NETKIT`), loaded from a `netkit/primary` or `netkit/peer` section with that
-  expected attach type, or written in C# with `[Netkit]`. `AttachNetkit` creates a
-  `BPF_LINK_TYPE_NETKIT` link through the pair's primary device (the kernel takes both
-  ends there), ordered as TCX links are; it updates, pins and detaches like any link. The
-  link's information gives the device of the end the program is on, not the primary's.
-  There is no older mechanism to fall back to: an older kernel gets
-  `BpfFeatureUnsupportedException` naming 6.7.
 
 cgroup attach details, as built:
 
@@ -692,36 +670,6 @@ Replacing an attached program, as built:
   expected fd (5.7), tc netlink `NLM_F_REPLACE` on the filter's handle and priority.
   Where the older kernel has no atomic form, the new program is in before the old one
   is out. Perf-event, tracing and probe attachments refuse.
-
-Listing what the kernel holds, as built:
-
-- **By id.** `BPF_{PROG,MAP,BTF,LINK}_GET_NEXT_ID` and the matching `GET_FD_BY_ID`
-  (CAP_SYS_ADMIN, links from 5.8, BTF from 5.4) behind `List`, `ListIds` and `OpenById`
-  on `BpfProgram`, `BpfObjectMap`, `BpfLink` and `BpfBtfInfo`. `List` leaves out an
-  object freed between the two calls.
-- **What each is** comes from `BPF_OBJ_GET_INFO_BY_FD`. A link's is a record of its kind
-  (`BpfCgroupLinkInfo`, `BpfPerfEventLinkInfo` and the rest) with where it is attached:
-  the interface and attach type of XDP, TCX and netkit links, the cgroup, namespace,
-  map or function of the others. Names and lists come with a second request, no longer
-  than the first says the kernel's structure is, since a pointer past that is refused.
-- **The layouts are generated** from the pinned kernel BTF (`eng/gen-bpf-uapi.cs`), as
-  the attach types and commands of bpf(2) are.
-
-Asking what is attached, as built:
-
-- **`BpfQuery`** is `BPF_PROG_QUERY` (CAP_NET_ADMIN), every target the kernel serves:
-  cgroup hooks, attached or effective (4.15); lirc devices (4.18); a network
-  namespace's flow dissector (5.0) and sk_lookup programs (5.9); the parts of a
-  sockmap (5.18); TCX (6.6) and netkit (6.7). The answer has the programs in the order
-  they run, the hook's flags and its revision (which a TCX hook loses with its last
-  program), and link ids for TCX and netkit, the
-  only hooks the kernel gives them for.
-- **`InterfaceAttachments.Query`** is everything on one interface: for ingress and
-  egress the TCX programs and the `cls_bpf` filters of a netlink dump
-  (`RTM_GETTFILTER`; a plain `ingress` qdisc has no egress hook, which the qdisc dump
-  tells), XDP's program ids per mode from the link's netlink attributes, and both ends
-  of a netkit pair. A netkit pair is asked through its primary device, so a peer whose
-  primary is in another namespace has no answer.
 
 **Multi-buffer XDP** is a load flag: `BPF_F_XDP_HAS_FRAGS` for `xdp.frags` sections
 (5.18), refused by name on older kernels, since the program would load as a different
@@ -1146,43 +1094,6 @@ frustration; mapping `"invalid mem access 'scalar'"` or
 `"R1 type=inv expected=fp"` to a plain-English cause and fix is a genuine
 differentiator.
 
-### 7.3 Signed programs (`NbpfSign`)
-
-*Built.* Linux 6.18 verifies a PKCS#7 signature at `BPF_PROG_LOAD`. An ordinary program cannot be signed as built: what a loader hands the kernel is not
-what was compiled (map descriptors, CO-RE, kfunc ids). So what is signed is a **loader program** (`BPF_PROG_TYPE_SYSCALL`), which creates the maps and
-loads the programs from inside the kernel, with everything it installs in one frozen map that only that loader may use. 7.3 changed what the signature
-covers, and the two forms do not verify on each other's kernels:
-
-| Kernel | The signature covers | The loader's data is checked by | Made by |
-|---|---|---|---|
-| 6.18 to 7.2 | the loader's instructions | the loader, against a hash in those instructions | libbpf 1.7, `bpftool` 7.7 |
-| 7.3 on | the instructions, then the data | the kernel | libbpf 1.8, `bpftool` 7.8 |
-
-**Who generates and signs.** The loader is generated by libbpf (`gen_loader.c`), which also handles the object as libbpf loads it. A second generator in
-C# would be a second loader whose output is security-sensitive and has to follow the kernel's changes, as above. The tools that ship libbpf's, `bpftool`
-and Shirudo's `shirudo-build`, sign in the same step, and asking them for a signed loader is what turns off the parts of it that take map sizes and initial
-values from the caller. So the build runs those tools, and `nbpf-compiler sign` holds the logic around them: it refuses what the generator cannot carry
-(`struct_ops`, `__arena` variables, pinned maps, static program arrays, freplace, `__kconfig`, perf event arrays with no size, which would take the CPU
-count of the build's machine), checks the signature against the certificate, which also tells which of the two forms the tool made, and only then writes
-the file. A file under a signed name is one whose signature verified.
-
-**Loading.** A `<Type>.bpf.signed` file holds the loader's instructions, data and signature, the names of its maps and programs in the order it returns
-their descriptors, and the object it was generated from. `BpfObject.LoadSigned` does what libbpf's light skeleton does (the exclusive map, frozen; the
-load with the signature; one `BPF_PROG_TEST_RUN`), then wraps the descriptors as the `BpfObject` that `Load` gives, reading names, types, globals and
-section names from the object. The object is not signed: the signature covers what runs, and not where the host attaches it, which is also so of
-libbpf's light skeleton. The kernel only records the verdict; refusing unsigned programs is a security module's job.
-
-**Shirudo** ([shirudo-dev/shirudo](https://github.com/shirudo-dev/shirudo)) delivers signed loaders to target machines that then load nothing else. Its
-`.upatch` is a loader as above (the 7.3 form), signed with ML-DSA-87 only, with the attach metadata signed too; the target checks it against the `.bpf`
-keyring (7.4). `shirudo-build` takes a `.bpf.o`, so nBPF's objects go to it as they are, but for one thing: it takes XDP programs only from
-`xdp/<mask>` sections, naming classes of device, which nothing else loads them from. So the build compiles a second copy with those names
-(`NbpfShirudoXdpDevices`) and signs that. Loading a `.upatch` is Shirudo's (`shirudo upatch load`), not `Nbpf.Core`'s.
-
-**Checked.** In the kernels of CI from 6.18 on, every compiled fixture that the loader loads from its object, and that can be signed, is also loaded from
-its signed loader with the same maps and programs, and a changed or unknown signature is refused; the certificate is added to a keyring at run time, so
-the CI kernels need no configuration for it (RSA). Shirudo's builder, at a pinned commit, signs a compiled program in CI, and openssl verifies the
-signature. A `.upatch` is not loaded in CI: that takes ML-DSA in the kernel, Shirudo's kernel patches and a TPM.
-
 ---
 
 ## 8. Testing strategy
@@ -1295,8 +1206,8 @@ each now a comment in the scripts:
 - Output must go to a file, not only the slow serial console.
 
 On the first 5.4.302 run: 75 passed, and 8 skipped because there's no ring buffer. The
-matrix has since grown past the five kernels above to eight (5.4.302, 5.10.276, 5.15.227,
-6.1.196, 6.6.166, 6.12.123, 6.18.64 and 7.0.14), and carries the attach-path tests phase 3 built.
+matrix has since grown past the five kernels above to nine (5.4.302, 5.10.276, 5.15.227,
+6.1.196, 6.6.166, 6.12.123, 6.18.64, 7.3.11 and 7.4), and carries the attach-path tests phase 3 built.
 
 The compiler track ([§11.1](#111-parallel-track-compiling-c-to-bpf)) runs its
 compiled-program tests here on 5.15 and every newer kernel of the matrix. Compiled programs require
@@ -1383,7 +1294,7 @@ use — **resist the temptation to start there.**
 | **0** | Syscall layer, map CRUD, hand-assembled program, ringbuf | A hand-written instruction array loads and emits events | ✅ done |
 | **1** | ELF + BTF parse; map / global / subprog relocations | Real clang output for a tracepoint loads on the build kernel | ✅ done — `BpfObject.Load` passes the exit criterion in the container tests |
 | **2** | CO-RE field relos, vmlinux BTF, feature probes | Same binary runs on 5.4 and 6.8 unmodified | ✅ done — the suite passes on booted 6.8.12 (Apple `container`) and 5.4.302 (QEMU in CI); the attachment-dependent probes move to phase 3 |
-| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | ✅ done. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, through `PROG_TEST_RUN`, and in native mode on a veth pair, which meets the exit criterion. Tracepoints, kprobes and uprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. Every cgroup hook 5.4 has (cgroup_skb, sock, sock_addr, device, sysctl) attaches by cgroup bpf_link (5.7+) or `BPF_PROG_ATTACH`. tc attaches by TCX (6.6+) or netlink clsact + cls_bpf. fentry/fexit load against kernel BTF and attach by `BPF_RAW_TRACEPOINT_OPEN` (5.5+). Deferred: XDP on a physical NIC (the attach feature probes, deferred with it, are built since) |
+| **3** | Attachment breadth: XDP, TC/TCX, cgroup, fentry, netlink | XDP drop counter on a live NIC | ✅ done. XDP is done: it attaches by bpf_link (5.9+) or netlink `IFLA_XDP`, and the drop counter is verified on loopback in generic mode on 6.18 and 5.4, through `PROG_TEST_RUN`, and in native mode on a veth pair, which meets the exit criterion. Tracepoints, kprobes and uprobes attach by perf-event bpf_link (5.15+) or `PERF_EVENT_IOC_SET_BPF`. Every cgroup hook 5.4 has (cgroup_skb, sock, sock_addr, device, sysctl) attaches by cgroup bpf_link (5.7+) or `BPF_PROG_ATTACH`. tc attaches by TCX (6.6+) or netlink clsact + cls_bpf. fentry/fexit load against kernel BTF and attach by `BPF_RAW_TRACEPOINT_OPEN` (5.5+). Deferred: the attach feature probes and XDP on a physical NIC |
 | **4** | **P1** skeleton generator + MSBuild + templates | The [§3](#3-target-ux) snippet is the complete program | Started: the build embeds the objects of referenced projects in the host's assembly and `BpfObject.Load(typeof(XdpDrop))` finds them (no file name); structs shared by both sides (declared in a project or a package that both reference) and `RingBuffer<TEvent>` work; the generator that types maps, programs and read-only globals as C# members has its first slice (`src/Nbpf.SourceGen`: programs, typed maps and read-only globals, packaged and run in a kernel; it reads the embedded object, not the program's assembly). Writable globals are properties too (mapped into the host on 5.5 and later). A typed ring buffer is a `BpfRingBuf<TEvent>` (the event type travels in a BTF decl tag). A program is typed by kind (`XdpProgram`, `TracepointProgram`, ...), chosen from its section, with only that kind's ways of attaching. The attach *surface* of §6.2 (every tracepoint and kprobe target as a type) is separate and not started. For programs written in C# its input can be the embedded object itself: the names, kinds, types and defaults of the globals are in its BTF and `.rodata` |
 | **5** | **P3** kernel types + `PROG_TEST_RUN` contexts | `Vmlinux.XdpMd` test input; the whole UAPI surface is generated with docs and license; the internal-type package size is measured and the shipping form chosen; the compiler track's CO-RE (M10) uses the same types | — |
 | **6** | **P4** design-time verifier analyzer | Verifier error appears as a squiggle on the right line of `.bpf.c` | — |

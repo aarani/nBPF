@@ -1,6 +1,6 @@
 name: Live kernels
 
-# Runs the Linux test suite on the supported LTS kernels (and 7.0), booted in QEMU/KVM on the
+# Runs the Linux test suite on the supported LTS kernels (and 7.4), booted in QEMU/KVM on the
 # runner (eng/qemu-test.sh): phase 2's live exit criterion, including kernels Apple's `container`
 # can't run (5.4). Each kernel is built by eng/build-kernel.sh's qemu flavor and
 # cached under a key over everything that shapes it, so it is only rebuilt when the
@@ -64,7 +64,7 @@ jobs:
   test:
     name: test (${{ matrix.kernel }})
     needs: build
-    # Also when the build failed, so that the eight checks appear under their names and fail (at the download) rather than
+    # Also when the build failed, so that the nine checks appear under their names and fail (at the download) rather than
     # being skipped.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -75,8 +75,8 @@ jobs:
         # Each needs a line, with its pinned sha256, in eng/kernel/versions.tsv. 5.4 and 5.10 are
         # older than the C# to BPF compiler's floor (5.15, COMPILER.md decision 4), so they run
         # the loader suite alone: a compiled program would be rejected by them. The rest also run
-        # the compiled-program tests and record which helpers each program type may call. 6.18 is
-        # the newest LTS; 7.0 is not one, but it is what ubuntu-latest (26.04) runs.
+        # the compiled-program tests and record which helpers each program type may call. 7.3 is
+        # the newest LTS; 7.4 is not one, but it is the newest stable release.
         include:
           - kernel: 5.4.302
             compiler-tests: false
@@ -92,7 +92,10 @@ jobs:
             compiler-tests: true
           - kernel: 6.18.64
             compiler-tests: true
-          - kernel: 7.0.14
+          - kernel: 7.3.11
+            compiler-tests: true
+          # Quoted: unquoted, YAML reads 7.4 as a number. It has no patch release yet.
+          - kernel: "7.4"
             compiler-tests: true
     steps:
       - uses: actions/checkout@v4
