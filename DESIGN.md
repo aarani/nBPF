@@ -1426,7 +1426,8 @@ After M10, the packet headers became generated types (`Nbpf.Kernel.Structs`, in 
 bounds analysis made what the verifier would refuse of a packet access a compile error.
 
 After M10, programs on kernel functions were added: `[Fentry]` and `[Fexit]`, and `[Kprobe]` programs whose parameters are
-typed from the function's prototype. The compiler carries the pinned BTF for that (it never reads the running kernel's),
+typed from the function's prototype. The compiler carries the pinned BTF for that (it never reads the running kernel's; where a newer release changed a
+security hook's parameters, the target kernel says which it types, and the loader checks them against the running one's),
 reads the pointers the verifier knows the type of with plain loads and every other with probe reads, and each tracepoint
 has a generated context type ([COMPILER.md, decision 9](COMPILER.md#kernel-pointers-decision-9)).
 

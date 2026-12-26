@@ -275,6 +275,9 @@ public sealed class IrFunction(string name, ClrMethod method)
     public List<IrShape> ParamShapes { get; } = [];
     public IrShape ReturnShape { get; internal set; }
 
+    /// <summary>True where <c>ctx.ReturnValue</c> is read, whose place in the context depends on how many parameters the traced function has.</summary>
+    internal bool ReadsReturnSlot { get; set; }
+
     /// <summary>The register (from 0) the first parameter arrives in: not 0 for a callback whose kernel signature passes something first.</summary>
     public int FirstParameterRegister { get; internal init; }
 

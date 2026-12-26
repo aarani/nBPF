@@ -111,8 +111,9 @@ eng/gen-net-constants.cs  Generates the loader's networking constants and the ne
                        kernel BTF (dotnet run; CI runs it with --check)
 eng/gen-helpers.cs     Generates the compiler's helper table, the Bpf.* stubs and the layouts of the structures helpers take (dotnet run)
 eng/gen-bpf-uapi.cs    Generates the loader's bpf(2) commands, attach types and info structures from the pinned kernel BTF (dotnet run; CI runs it with --check)
-eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool, from the pinned release's kernel/bpf/bpf_lsm.c, which it downloads
-                       once and checks against a pinned sha256 (dotnet run; CI runs it with --check)
+eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool (the pinned release's kernel/bpf/bpf_lsm.c) and of the hooks and
+                       security_* functions whose parameters newer releases changed (their headers), from sources it downloads once and checks against pinned
+                       sha256s (dotnet run; CI runs it with --check)
 eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
 eng/gen-tracepoints.cs Generates the context types of the tracepoints from the formats in eng/tracefs/ and the pinned BTF (dotnet run; Group.csproj runs it)
 eng/dump-tracefs.sh    Writes the formats of the running kernel's tracepoints (the content of a file in eng/tracefs/)
@@ -1245,7 +1246,9 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   "Program contexts and program types"). A netfilter program takes `(KPtr<Vmlinux.NfHookState> state, KPtr<Vmlinux.SkBuff> skb)`. The skeleton has
   a typed wrapper for each kind. Tested in real kernels (`KernelProgramTypeTests`).
   **Other tracing, hook and interface programs.** `[RawTracepoint]`, `[BtfTracepoint]`, `[FmodRet]`, `[Lsm]`, `[LsmCgroup]` and `[Iterator]` programs take the
-  tracepoint's, function's, hook's or iterator's arguments as parameters, checked against the pinned BTF as for fentry. `[Syscall]` takes `ref` a struct of the
+  tracepoint's, function's, hook's or iterator's arguments as parameters, checked against the pinned BTF as for fentry. The hooks and `security_*`
+  functions whose parameters newer kernels changed (7.4 put an idmap before the inode of `inode_permission` and five like it) take the `--target-kernel`'s,
+  and the loader refuses the program on a kernel with others ([COMPILER.md](COMPILER.md#tracing-hook-and-interface-programs)). `[Syscall]` takes `ref` a struct of the
   host's (`Bpf.SysBpf` makes BPF system calls), `[PerfEvent]` a `PerfEventContext` (the sample and the interrupted registers), and iterators write with
   `Bpf.SeqPrintf`, `Bpf.SeqWrite` and `Vmlinux.SeqPrintfBtf`. `[RawTracepoint("...", Writable = true)]` (`raw_tp.w/`) may write the buffer a writable
   tracepoint hands it, taken by `ref`. A `[StructOps("tcp_congestion_ops")]` class nested in the object implements one of the kernel's

@@ -681,7 +681,8 @@ internal sealed partial class FunctionBuilder
         if (_fn.Program is not { Kind: ProgramKind.Fexit or ProgramKind.FmodRet } program)
             throw Unsupported(DiagnosticCodes.DisallowedCall, "'ReturnValue' is read in the [Fexit] or [FmodRet] program itself: where the value is depends on which function it is on. Pass it on as an argument.");
 
-        return ProgramParameters.Bind(_fn.Method, program, out _)?.ReturnSlot
+        _fn.ReadsReturnSlot = true;
+        return ProgramParameters.Bind(_fn.Method, program, _owner.Options.TargetKernel, out _)?.ReturnSlot
             ?? throw Unsupported(DiagnosticCodes.DisallowedCall,
                 $"'ReturnValue' needs the compiler to know '{ProgramParameters.Function(program)}' and that it returns something; declare the arguments and then the return value as parameters instead.");
     }
