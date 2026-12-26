@@ -1451,7 +1451,11 @@ guest's kernel log as an artifact, `rhel8-results`. It is a measurement, not a s
 instead. `eng/qemu-init.sh` mounts the package's modules over `/lib/modules`, and the kernel loads each as it is asked
 for. The kernel reports 4.18, below what most tests ask for, so the runs set `NBPF_IGNORE_KERNEL_RELEASE=1`, which
 turns off the tests' release-number gates (`tests/Nbpf.Core.Tests/KernelReleaseGate.cs`) and leaves the gates that
-probe the kernel. To run it by hand on a Linux machine with KVM (needs `qemu-system-x86`, `virtiofsd`,
+probe the kernel. The kernel panics when an fentry program on another program is attached a second time, so the loader
+test that does that is left out of the loader run and run alone, in a boot of its own (`LOADER_PANICS` in the workflow).
+Each test's start and end are written to the kernel log, so that a panic or a warning names the tests that were running.
+
+To run it by hand on a Linux machine with KVM (needs `qemu-system-x86`, `virtiofsd`,
 `busybox-static` and `bsdtar`, and `sudo` for `virtiofsd`):
 
 ```bash

@@ -91,11 +91,13 @@ if (alone.Count > 0)
     foreach (var file in alone)
     {
         var run = Path.GetFileName(file)[..^".console.log".Length];
-        var results_ = Path.Combine(results, run + ".trx");
+        var resultFile = Path.Combine(results, run + ".trx");
+        var outcomes = File.Exists(resultFile)
+            ? XDocument.Load(resultFile).Descendants(trx + "UnitTestResult").Select(r => (string)r.Attribute("outcome")!).ToList()
+            : [];
         var outcome = Panic(run) is { } panic ? $"panicked: {panic}"
-            : File.Exists(results_)
-                ? "did not panic: " + string.Join(", ", XDocument.Load(results_).Descendants(trx + "UnitTestResult").Select(r => (string)r.Attribute("outcome")!))
-                : null;
+            : outcomes.Count > 0 ? "did not panic: " + string.Join(", ", outcomes)
+            : null;
         if (outcome is null)
             missing.Add($"{run}: neither a result nor a panic");
         summary.AppendLine($"- `{run["panic-".Length..]}` {outcome ?? "did not run"}");
