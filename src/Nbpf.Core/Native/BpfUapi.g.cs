@@ -664,4 +664,66 @@ namespace Nbpf.Core.Native
             [FieldOffset(8)] public ulong ExpectedRevision;
         }
     }
+
+    /// <summary>The member of <c>union bpf_attr</c> that has <c>excl_prog_hash</c>.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 96)]
+    internal unsafe struct KernelMapCreateAttr
+    {
+        [FieldOffset(0)] public uint MapType;
+        [FieldOffset(4)] public uint KeySize;
+        [FieldOffset(8)] public uint ValueSize;
+        [FieldOffset(12)] public uint MaxEntries;
+        [FieldOffset(16)] public uint MapFlags;
+        [FieldOffset(20)] public uint InnerMapFd;
+        [FieldOffset(24)] public uint NumaNode;
+        [FieldOffset(28)] public fixed byte MapName[16];
+        [FieldOffset(44)] public uint MapIfindex;
+        [FieldOffset(48)] public uint BtfFd;
+        [FieldOffset(52)] public uint BtfKeyTypeId;
+        [FieldOffset(56)] public uint BtfValueTypeId;
+        [FieldOffset(60)] public uint BtfVmlinuxValueTypeId;
+        [FieldOffset(64)] public ulong MapExtra;
+        [FieldOffset(72)] public int ValueTypeBtfObjFd;
+        [FieldOffset(76)] public int MapTokenFd;
+        [FieldOffset(80)] public ulong ExclProgHash;
+        [FieldOffset(88)] public uint ExclProgHashSize;
+    }
+
+    /// <summary>The member of <c>union bpf_attr</c> that has <c>fd_array_cnt</c>.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 168)]
+    internal unsafe struct KernelProgLoadAttr
+    {
+        [FieldOffset(0)] public uint ProgType;
+        [FieldOffset(4)] public uint InsnCnt;
+        [FieldOffset(8)] public ulong Insns;
+        [FieldOffset(16)] public ulong License;
+        [FieldOffset(24)] public uint LogLevel;
+        [FieldOffset(28)] public uint LogSize;
+        [FieldOffset(32)] public ulong LogBuf;
+        [FieldOffset(40)] public uint KernVersion;
+        [FieldOffset(44)] public uint ProgFlags;
+        [FieldOffset(48)] public fixed byte ProgName[16];
+        [FieldOffset(64)] public uint ProgIfindex;
+        [FieldOffset(68)] public uint ExpectedAttachType;
+        [FieldOffset(72)] public uint ProgBtfFd;
+        [FieldOffset(76)] public uint FuncInfoRecSize;
+        [FieldOffset(80)] public ulong FuncInfo;
+        [FieldOffset(88)] public uint FuncInfoCnt;
+        [FieldOffset(92)] public uint LineInfoRecSize;
+        [FieldOffset(96)] public ulong LineInfo;
+        [FieldOffset(104)] public uint LineInfoCnt;
+        [FieldOffset(108)] public uint AttachBtfId;
+        [FieldOffset(112)] public uint AttachProgFd;
+        [FieldOffset(112)] public uint AttachBtfObjFd;
+        [FieldOffset(116)] public uint CoreReloCnt;
+        [FieldOffset(120)] public ulong FdArray;
+        [FieldOffset(128)] public ulong CoreRelos;
+        [FieldOffset(136)] public uint CoreReloRecSize;
+        [FieldOffset(140)] public uint LogTrueSize;
+        [FieldOffset(144)] public int ProgTokenFd;
+        [FieldOffset(148)] public uint FdArrayCnt;
+        [FieldOffset(152)] public ulong Signature;
+        [FieldOffset(160)] public uint SignatureSize;
+        [FieldOffset(164)] public int KeyringId;
+    }
 }

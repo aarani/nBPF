@@ -1,6 +1,6 @@
 // Generates src/Nbpf.Core/Native/BpfUapi.g.cs: the layouts of the structures bpf(2) fills or reads that nBPF's loader needs field by field (what
-// BPF_OBJ_GET_INFO_BY_FD says of a program, map, link or BTF; the arguments of BPF_PROG_QUERY and of the by-id commands), and the kernel's enums of
-// commands and attach types. The input is the pinned kernel BTF in eng/vmlinux/, so no offset is typed in by hand. Run with the .NET 10 SDK:
+// BPF_OBJ_GET_INFO_BY_FD says of a program, map, link or BTF; the arguments of BPF_PROG_QUERY, of the by-id commands, and of the map and program a signed
+// loader takes), and the kernel's enums of commands and attach types. The input is the pinned kernel BTF in eng/vmlinux/, so no offset is typed in by hand. Run with the .NET 10 SDK:
 //
 //   dotnet run eng/gen-bpf-uapi.cs              rewrites the checked-in file
 //   dotnet run eng/gen-bpf-uapi.cs -- --check   fails if it is out of date
@@ -54,7 +54,7 @@ if (graph.Find("bpf_attr", BtfKind.Union) is not IBtfUnion attributes)
     return Fail($"no union bpf_attr in {Path.GetFileName(pinned)}");
 
 // The arguments of one command are a member of union bpf_attr: named for the newer commands, unnamed for the older, which are told apart by a field of theirs.
-foreach (var (member, field, name) in new[] { ((string?)null, "next_id", "KernelObjIdAttr"), ("query", "", "KernelProgQueryAttr"), ("link_create", "", "KernelLinkCreateAttr") })
+foreach (var (member, field, name) in new[] { ((string?)null, "next_id", "KernelObjIdAttr"), ("query", "", "KernelProgQueryAttr"), ("link_create", "", "KernelLinkCreateAttr"), (null, "excl_prog_hash", "KernelMapCreateAttr"), (null, "fd_array_cnt", "KernelProgLoadAttr") })
 {
     var found = attributes.Members.FirstOrDefault(m => member is null
         ? m.Name.Length == 0 && Strip(m.Type) is IBtfStruct s && s.Members.Any(f => f.Name == field)

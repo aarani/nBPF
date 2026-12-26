@@ -85,6 +85,28 @@ internal static class BpfLinker
         return programs;
     }
 
+    /// <summary>The object's programs, each with its section and type, without relocating anything.</summary>
+    internal static IReadOnlyList<(string Name, string SectionName, BpfProgType Type)> Programs(IElfObject elf)
+    {
+        var programs = new List<(string, string, BpfProgType)>();
+        foreach (var section in ProgramSections(elf))
+        {
+            if (!ProgSections.TryResolve(section.Name, out var progType))
+                throw new NotSupportedException(
+                    $"Program section '{section.Name}' has no known type; " +
+                    $"supported prefixes: {ProgSections.SupportedPrefixes};" +
+                    $" or exact names: {ProgSections.SupportedFixedNames}.");
+
+            foreach (var symbol in elf.Symbols)
+            {
+                if (symbol.Type == ElfSymbolType.Func && symbol.SectionIndex == section.Index)
+                    programs.Add((symbol.Name, section.Name, progType));
+            }
+        }
+
+        return programs;
+    }
+
     /// <summary>
     /// What an object is refused for as soon as its ELF is read, as libbpf refuses it when it opens it: a byte order other than this loader's, and
     /// a static function in a program section, which is neither a program (nothing outside the object names it) nor a subprogram (those are in

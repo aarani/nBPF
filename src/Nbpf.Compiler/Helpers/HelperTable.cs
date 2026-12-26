@@ -35,6 +35,13 @@ public sealed record CompilerOptions
     public static readonly KernelVersion Floor = new(5, 15);
 
     /// <summary>
+    /// Shirudo's mask of the classes of device an XDP program is for (1 network-facing, 2 virtual, 8 VM, 16 unknown), or 0 for an object that is not for
+    /// Shirudo. Shirudo takes XDP programs from <c>xdp/&lt;mask&gt;</c> sections alone, and no other loader takes them from those, so this is what the
+    /// build's signing step sets for the copy of the object it signs (<c>NbpfShirudoXdpDevices</c>).
+    /// </summary>
+    public int ShirudoXdpDevices { get; init; }
+
+    /// <summary>
     /// Whether every access to packet memory has to be proved inside the packet (NBPF1003 to NBPF1006), as the verifier will require. Turn it off only to see
     /// what the verifier says, as for <see cref="CheckLoopBounds"/>.
     /// </summary>

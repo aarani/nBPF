@@ -22,6 +22,14 @@
                                       BPF privileges); a refusal fails the build, at the C# line
       NbpfVerifyCommand      -        what to run for NbpfVerify, with the object files appended: the compiler's verify command
                                       by default on Linux, eng/verify-linux.sh to use the Linux container from a Mac
+      NbpfSign                  -        sign what was built, for a kernel that verifies BPF signatures: "kernel" writes <Type>.bpf.signed, which Nbpf.Core's
+                                         BpfObject.LoadSigned loads (needs bpftool 7.7 or newer, and NbpfTargetKernel 6.18 or later), "shirudo" writes
+                                         <Type>.upatch, which Shirudo loads (needs Shirudo's shirudo-build, and NbpfTargetKernel 7.4 or later)
+      NbpfSigningKey            -        with NbpfSign: the private key to sign with, a PEM file kept outside the repository
+      NbpfSigningCertificate    -        with NbpfSign: its X.509 certificate (DER or PEM; Shirudo takes DER)
+      NbpfBpftool               bpftool  with NbpfSign=kernel: the bpftool to run
+      NbpfShirudoBuild          -        with NbpfSign=shirudo: the shirudo-build to run; by default the one `shirudo build` would run
+      NbpfShirudoXdpDevices     -        with NbpfSign=shirudo: the classes of device XDP programs are for (1 network-facing, 2 virtual, 8 VM, 16 unknown)
 
     A project that references this one and loads its programs (Nbpf.Core.targets, in the loader's package) asks for the objects with the NbpfGetObjects
     target, and embeds them in its own assembly: BpfObject.Load(typeof(Counter)). The program's project is built optimized in every configuration by itself (NbpfOptimize), so a Debug application
@@ -145,6 +153,94 @@
     </ItemGroup>
     <ItemGroup>
       <NbpfExportedObject Include="@(NbpfObjectFile->'%(FullPath)')" AssemblyName="$(AssemblyName)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Signing (NbpfSign). The compiler's sign command does the work: it has bpftool or shirudo-build generate each object's loader program and sign it, checks
+       the signature against the certificate, and writes the signed file only then. The key is named by its path, and only the signing tool reads it. -->
+  <Target Name="_NbpfPrepareSigning" DependsOnTargets="_NbpfPrepare" Condition="'$(NbpfEnabled)' == 'true' And '$(NbpfSign)' != ''">
+    <Error Condition="'$(NbpfSign)' != 'kernel' And '$(NbpfSign)' != 'shirudo'" Code="NBPFBUILD3" File="$(MSBuildProjectFile)"
+           Text="NbpfSign is '$(NbpfSign)'. It is kernel (a signed loader for Nbpf.Core) or shirudo (a .upatch for Shirudo), or not set." />
+    <Error Condition="'$(NbpfSigningKey)' == '' Or '$(NbpfSigningCertificate)' == ''" Code="NBPFBUILD3" File="$(MSBuildProjectFile)"
+           Text="NbpfSign needs NbpfSigningKey, the private key to sign with, and NbpfSigningCertificate, its X.509 certificate." />
+
+    <PropertyGroup>
+      <_NbpfSignFormat>$(NbpfSign.ToLowerInvariant())</_NbpfSignFormat>
+      <_NbpfSigningKey>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(NbpfSigningKey)'))</_NbpfSigningKey>
+      <_NbpfSigningCertificate>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(NbpfSigningCertificate)'))</_NbpfSigningCertificate>
+      <_NbpfSignTool Condition="'$(_NbpfSignFormat)' == 'kernel'">$(NbpfBpftool)</_NbpfSignTool>
+      <_NbpfSignTool Condition="'$(_NbpfSignFormat)' == 'shirudo'">$(NbpfShirudoBuild)</_NbpfSignTool>
+      <_NbpfShirudoDevices Condition="'$(_NbpfSignFormat)' == 'shirudo'">$(NbpfShirudoXdpDevices)</_NbpfShirudoDevices>
+      <_NbpfSignManifest>$(IntermediateOutputPath)nbpf-signed.txt</_NbpfSignManifest>
+      <_NbpfSignStamp>$(IntermediateOutputPath)nbpf-sign.stamp</_NbpfSignStamp>
+      <_NbpfSignOptionsFile>$(IntermediateOutputPath)nbpf-sign.options</_NbpfSignOptionsFile>
+    </PropertyGroup>
+
+    <WriteLinesToFile File="$(_NbpfSignOptionsFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="$(_NbpfSignFormat);$(_NbpfSigningKey);$(_NbpfSigningCertificate);$(_NbpfSignTool);$(_NbpfShirudoDevices);$(NbpfTargetKernel);$(NbpfObjectDirectory)" />
+  </Target>
+
+  <!-- A signed file that somebody deleted is a reason to sign again. -->
+  <Target Name="_NbpfCheckSigned" DependsOnTargets="_NbpfPrepareSigning" Condition="'$(NbpfEnabled)' == 'true' And '$(NbpfSign)' != ''">
+    <ReadLinesFromFile File="$(_NbpfSignManifest)" Condition="Exists('$(_NbpfSignManifest)')">
+      <Output TaskParameter="Lines" ItemName="_NbpfPreviouslySigned" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_NbpfSignedMissing Include="@(_NbpfPreviouslySigned)" Condition="!Exists('%(Identity)')" />
+    </ItemGroup>
+    <Delete Files="$(_NbpfSignStamp)" Condition="'@(_NbpfSignedMissing)' != ''" />
+  </Target>
+
+  <Target Name="NbpfSignObjects"
+          AfterTargets="NbpfRegisterOutputs"
+          DependsOnTargets="_NbpfPrepareSigning;_NbpfCheckSigned"
+          Condition="'$(NbpfEnabled)' == 'true' And '$(NbpfSign)' != '' And '@(NbpfObjectFile)' != ''"
+          Inputs="@(NbpfObjectFile);$(_NbpfSigningKey);$(_NbpfSigningCertificate);$(NbpfCompilerPath);$(_NbpfSignOptionsFile)"
+          Outputs="$(_NbpfSignStamp)">
+    <Delete Files="$(_NbpfSignStamp)" />
+
+    <!-- Shirudo takes XDP programs from xdp/<mask> sections, which nothing else loads them from, so what is signed is a copy of the objects compiled that way. -->
+    <Exec Condition="'$(_NbpfShirudoDevices)' != ''"
+          Command="&quot;$(_NbpfDotnet)&quot; &quot;$(NbpfCompilerPath)&quot; obj &quot;$(TargetPath)&quot; --out &quot;$(IntermediateOutputPath)nbpf-shirudo&quot; --list &quot;$(IntermediateOutputPath)nbpf-shirudo.txt&quot; $(_NbpfRefs) $(_NbpfOptions) --shirudo-xdp-devices $(_NbpfShirudoDevices)" />
+    <ReadLinesFromFile File="$(IntermediateOutputPath)nbpf-shirudo.txt" Condition="'$(_NbpfShirudoDevices)' != ''">
+      <Output TaskParameter="Lines" ItemName="_NbpfToSign" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_NbpfToSign Include="@(NbpfObjectFile)" Condition="'$(_NbpfShirudoDevices)' == ''" />
+    </ItemGroup>
+
+    <PropertyGroup>
+      <_NbpfSignArguments>--format $(_NbpfSignFormat) --key &quot;$(_NbpfSigningKey)&quot; --cert &quot;$(_NbpfSigningCertificate)&quot;</_NbpfSignArguments>
+      <_NbpfSignArguments Condition="'$(_NbpfSignTool)' != ''">$(_NbpfSignArguments) --tool &quot;$(_NbpfSignTool)&quot;</_NbpfSignArguments>
+      <_NbpfSignArguments Condition="'$(NbpfTargetKernel)' != ''">$(_NbpfSignArguments) --target-kernel $(NbpfTargetKernel)</_NbpfSignArguments>
+    </PropertyGroup>
+    <Exec Command="&quot;$(_NbpfDotnet)&quot; &quot;$(NbpfCompilerPath)&quot; sign @(_NbpfToSign->'&quot;%(FullPath)&quot;', ' ') $(_NbpfSignArguments) --out &quot;$(NbpfObjectDirectory)&quot; --list &quot;$(_NbpfSignManifest)&quot;" />
+    <Touch Files="$(_NbpfSignStamp)" AlwaysCreate="true" />
+  </Target>
+
+  <!-- As NbpfRegisterOutputs does for the objects: the signed files belong to this project's outputs. -->
+  <Target Name="NbpfRegisterSigned" DependsOnTargets="_NbpfPrepareSigning" AfterTargets="NbpfSignObjects" Condition="'$(NbpfEnabled)' == 'true' And '$(NbpfSign)' != ''">
+    <ReadLinesFromFile File="$(_NbpfSignManifest)" Condition="Exists('$(_NbpfSignManifest)')">
+      <Output TaskParameter="Lines" ItemName="NbpfSignedFile" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_NbpfShirudoCopy Include="$(IntermediateOutputPath)nbpf-shirudo/*.bpf.o;$(IntermediateOutputPath)nbpf-shirudo.txt" />
+      <FileWrites Include="@(NbpfSignedFile);@(_NbpfShirudoCopy);$(_NbpfSignStamp);$(_NbpfSignOptionsFile);$(_NbpfSignManifest)" />
+    </ItemGroup>
+    <Message Importance="high" Condition="'@(NbpfSignedFile)' != ''" Text="nbpf: @(NbpfSignedFile->Count()) signed file(s) in $(NbpfObjectDirectory)" />
+  </Target>
+
+  <!-- The signed loaders, for a project that references this one to embed beside the objects (BpfObject.LoadSigned(Type)). A .upatch is Shirudo's to load. -->
+  <!-- As for NbpfGetObjects, an editor's background build answers with what the last real build signed, so that it sees the LoadSigned of the skeleton classes. -->
+  <Target Name="NbpfGetSignedObjects" DependsOnTargets="NbpfGetObjects;NbpfRegisterSigned" Returns="@(NbpfExportedSigned)">
+    <ReadLinesFromFile File="$(IntermediateOutputPath)nbpf-signed.txt" Condition="'$(DesignTimeBuild)' == 'true' And '$(NbpfEnabled)' != 'true' And Exists('$(IntermediateOutputPath)nbpf-signed.txt')">
+      <Output TaskParameter="Lines" ItemName="_NbpfDesignTimeSigned" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <NbpfSignedFile Include="@(_NbpfDesignTimeSigned)" Condition="Exists('%(Identity)')" />
+    </ItemGroup>
+    <ItemGroup>
+      <NbpfExportedSigned Include="@(NbpfSignedFile->'%(FullPath)')" Condition="'$(NbpfSign)' == 'kernel'" AssemblyName="$(AssemblyName)" />
     </ItemGroup>
   </Target>
 
