@@ -22,7 +22,7 @@ and MSBuild targets that run it on `dotnet build`. Kernels from 5.15 to 7.0 load
 
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Past that, three things are code and the rest is design:
-> the C# compiler (milestones M0 to M13, M7 mostly done; M13's verify step not yet run on 5.15; M14, hardening, not started),
+> the C# compiler (milestones M0 to M13, M7 mostly done; M13's verify step not yet run on 5.15; M14, hardening, under way),
 > the first slice of the skeleton generator (`Nbpf.SourceGen`), and the NuGet packages (`0.1.0-preview.5` is on nuget.org).
 
 > **AI disclosure:** nBPF is developed with [Claude](https://claude.com/claude-code),
@@ -1296,6 +1296,9 @@ The C# compiler track's tests also run anywhere:
 ```bash
 dotnet test tests/Nbpf.Compiler.Tests
 ```
+
+The instructions every fixture compiles to are checked in (`tests/Nbpf.Compiler.Tests/Goldens`); after a change that is meant to alter them,
+`NBPF_UPDATE_GOLDENS=1 dotnet test tests/Nbpf.Compiler.Tests --filter FullyQualifiedName~GoldenTests` rewrites them.
 
 Its oracles (`tests/Nbpf.Compiler.Fixtures/Oracles/*.bpf.o`) are checked in too.
 After changing a `.bpf.c` there, run `eng/gen-oracles.sh` (needs clang with a BPF
