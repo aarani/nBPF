@@ -456,6 +456,69 @@ public partial class DiagnosticsTests
         Assert.All(reasons, reason => Assert.Single(diagnostics, d => d.Message.Contains(reason, StringComparison.Ordinal)));
     }
 
+    /// <summary>The front end's diagnostics for one of the objects of <c>MapSizes</c>, built for a kernel.</summary>
+    private static List<Diagnostic> MapSizes(string type, KernelVersion target)
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        new IlToIr(ReadOne(assembly, diagnostics, type), diagnostics, new CompilerOptions { TargetKernel = target }).BuildModule();
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.UnsupportedType), (d.Severity, d.Code)));
+        return [.. diagnostics];
+    }
+
+    [Fact]
+    public void Keys_and_values_as_large_as_the_kernel_takes_are_accepted()
+    {
+        Assert.Empty(MapSizes("MapSizesAtTheLimits", CompilerOptions.Floor));
+    }
+
+    [Fact]
+    public void Keys_and_values_the_kernel_would_not_create_a_map_with_are_refused()
+    {
+        var diagnostics = MapSizes("MapSizesOverTheLimits", CompilerOptions.Floor);
+
+        (string Map, string Reason)[] expected =
+        [
+            ("hashed", "keys of 4 bytes and values of 4194252"),
+            ("wideKeyed", "keys of 4194252 bytes and values of 4"),
+            ("perCpuHashed", "a per-CPU value is at most 32768"),
+            ("perCpuRecent", "a per-CPU value is at most 32768"),
+            ("perCpuIndexed", "a per-CPU value is at most 32768"),
+            ("queued", "a queue or a stack takes at most 4194304"),
+            ("stacked", "a queue or a stack takes at most 4194304"),
+            ("seen", "a bloom filter takes at most 4194304"),
+            ("longKeyed", "has keys of 261 bytes: a trie takes at most 260"),
+            ("bigRoutes", "takes at most 4194008"),
+            ("sockets", "has keys of 513 bytes: a sockhash takes at most 512"),
+            ("perSocket", "has values of 65408 bytes: a storage map takes at most 65407"),
+            ("perInode", "a storage map takes at most 65407"),
+            ("perTask", "a storage map takes at most 65407"),
+            ("perCgrp", "a storage map takes at most 65407"),
+            ("perCgroup", "a storage map takes at most 65407"),
+            ("perCgroupAndCpu", "a per-CPU storage map takes at most 32768"),
+            ("nested", "each of whose inner maps, has keys of 4 bytes and values of 4194252"),
+        ];
+        Assert.Equal(expected.Length, diagnostics.Count);
+        Assert.All(expected, e =>
+        {
+            var found = Assert.Single(diagnostics, d => d.Message.StartsWith($"map '{e.Map}'", StringComparison.Ordinal));
+            Assert.Contains(e.Reason, found.Message);
+            Assert.EndsWith($"MapSizesOverTheLimits.{e.Map}", found.Member);
+        });
+    }
+
+    [Theory]
+    [InlineData(5, 15, "indexed,routes")]
+    [InlineData(6, 0, "routes")]
+    [InlineData(6, 13, "")]
+    public void A_size_only_older_kernels_refuse_is_refused_for_them(int major, int minor, string refused)
+    {
+        var diagnostics = MapSizes("MapSizesOfOlderKernels", new KernelVersion(major, minor));
+
+        Assert.Equal(refused, string.Join(",", diagnostics.Select(d => d.Message.Split('\'')[1]).Order()));
+    }
+
     [Fact]
     public void A_program_with_several_problems_gets_all_of_them_not_just_the_first()
     {

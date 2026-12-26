@@ -53,5 +53,8 @@ public sealed record CompilerOptions
     /// </summary>
     public bool CheckHelpers { get; init; } = true;
 
+    /// <summary>Whether map key and value sizes are checked against what the kernel creates maps with. The tests turn it off to hear from the kernel itself.</summary>
+    internal bool CheckMapSizes { get; init; } = true;
+
     public static CompilerOptions Default { get; } = new();
 }
