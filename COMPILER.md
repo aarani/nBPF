@@ -106,7 +106,8 @@ loader suite unchanged. STATUS and DESIGN must state that the two floors differ.
   wrapping the R1 pointer.
 - **`.rodata` config is a `static readonly` field with an initializer,** set by
   the host before load (M11). This is the one static-constructor shape the
-  compiler recognizes, and only for constants.
+  compiler recognizes, and only for constants stored in the class's own fields. A map or global is found by which field
+  it is, never by the field's name alone.
 - **Kernel types are generated, not hand-written, and all of them are there:** `Vmlinux.Sock` and the like,
   from the pinned BTF by P3 (decisions 8, 10 and 11). Each field access emits a CO-RE
   relocation (M10), so the offsets in the generated struct are only defaults.

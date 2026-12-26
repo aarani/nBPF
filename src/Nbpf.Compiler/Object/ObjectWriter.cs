@@ -93,7 +93,7 @@ public static partial class ObjectWriter
         foreach (var relocation in module.Functions.SelectMany(f => f.Relocations))
         {
             if (relocation.Kind == RelocKind.Kfunc && relocation.Target is string kfunc && !taken.Add(kfunc)
-                && (obj.Programs.Any(p => p.Name == kfunc) || obj.FindMap(kfunc) is not null || obj.FindGlobal(kfunc) is not null))
+                && (obj.Programs.Any(p => p.Name == kfunc) || obj.Maps.Any(m => m.Name == kfunc) || obj.Globals.Any(g => g.Name == kfunc)))
             {
                 // A map and a global have their field's name. A program of a [StructOps] class is named after the class and the method, which is in the class.
                 var program = obj.Programs.FirstOrDefault(p => p.Name == kfunc);

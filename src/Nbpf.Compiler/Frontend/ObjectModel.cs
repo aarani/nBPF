@@ -1,4 +1,5 @@
 using System.Reflection.Emit;
+using System.Reflection.Metadata;
 using Nbpf.Compiler.IL;
 
 namespace Nbpf.Compiler.Frontend;
@@ -174,8 +175,11 @@ public sealed class GlobalInfo
 {
     public GlobalInfo(ClrField field, TypeSig type, long? initial)
     {
-        (Name, Type, ReadOnly, Initial) = (field.Name, type, field.IsInitOnly, initial);
+        (Field, Name, Type, ReadOnly, Initial) = (field, field.Name, type, field.IsInitOnly, initial);
     }
+
+    /// <summary>The field that declares the global; a string literal has none.</summary>
+    public ClrField? Field { get; }
 
     /// <summary>True for an <c>[ArenaGlobal]</c> field, which lives in the object's arena.</summary>
     public bool InArena { get; init; }
@@ -200,7 +204,11 @@ public sealed class GlobalInfo
 }
 
 /// <summary>A variable of the kernel a <c>[Ksym]</c> field declares: the field's name is the variable's, and <see cref="Type"/> the variable's type.</summary>
-public sealed record KernelVariable(string Name, TypeSig Type);
+public sealed record KernelVariable(string Name, TypeSig Type)
+{
+    /// <summary>The <c>[Ksym]</c> field that declares it.</summary>
+    public ClrField? Field { get; init; }
+}
 
 /// <summary>One <c>[BpfObject]</c> class: what it declares, before any code is compiled.</summary>
 public sealed class BpfObjectModel(ClrType type, string license)
@@ -214,12 +222,20 @@ public sealed class BpfObjectModel(ClrType type, string license)
     public List<KernelVariable> KernelVariables { get; } = [];
     public List<StructOpsInfo> StructOps { get; } = [];
 
-    public KernelVariable? FindKernelVariable(string fieldName) => KernelVariables.FirstOrDefault(v => v.Name == fieldName);
+    // What a program names is a field, found by which field it is and not by what it is called: another class may have one of the same name.
+    public KernelVariable? FindKernelVariable(FieldRef field) => KernelVariables.FirstOrDefault(v => Is(v.Field, field));
 
     /// <summary>The map a static field belongs to, if it is one.</summary>
-    public MapInfo? FindMap(string fieldName) => Maps.FirstOrDefault(m => m.Name == fieldName);
+    public MapInfo? FindMap(FieldRef field) => Maps.FirstOrDefault(m => Is(m.Field, field));
 
-    public GlobalInfo? FindGlobal(string fieldName) => Globals.FirstOrDefault(g => g.Name == fieldName);
+    public GlobalInfo? FindGlobal(FieldRef field) => Globals.FirstOrDefault(g => Is(g.Field, field));
+
+    /// <summary>True for a field the object's class declares.</summary>
+    internal bool Declares(FieldRef field) =>
+        field.Definition is { } definition && definition.Assembly == Type.Assembly && Type.Fields.Any(f => definition.Handle == f.Handle);
+
+    private static bool Is(ClrField? declared, FieldRef field) =>
+        declared is not null && field.Definition is { } definition && definition.Assembly == declared.DeclaringType.Assembly && definition.Handle == declared.Handle;
 
     private readonly Dictionary<(string, bool), GlobalInfo> _literals = [];
 
@@ -317,7 +333,7 @@ public static class ObjectModelReader
             if (field.CustomAttributes.Any(a => a.TypeName == "Nbpf.Kernel.KsymAttribute"))
             {
                 if (field.FieldType is GenericInstSig { Generic.FullName: "Nbpf.Kernel.PercpuPtr`1" } perCpu)
-                    model.KernelVariables.Add(new KernelVariable(field.Name, perCpu.Arguments[0]));
+                    model.KernelVariables.Add(new KernelVariable(field.Name, perCpu.Arguments[0]) { Field = field });
                 else
                     diagnostics.Error(DiagnosticCodes.UnsupportedGlobal, $"'{type.FullName}.{field.Name}' is [Ksym] and has type '{field.FieldType}'; a kernel variable is declared as a PercpuPtr<T>.", null, $"{type.FullName}.{field.Name}");
                 continue;
@@ -344,10 +360,16 @@ public static class ObjectModelReader
                 continue;
             }
 
-            initializers.TryGetValue(field.Name, out var initial);
+            initializers.TryGetValue(field.Handle, out var initial);
             var inArena = field.CustomAttributes.Any(a => a.TypeName == "Nbpf.Kernel.ArenaGlobalAttribute");
             model.Globals.Add(new GlobalInfo(field, field.FieldType, initial) { InArena = inArena });
         }
+
+        // The maps of Nbpf.Kernel an object takes in have names in the object, which a field of the class's cannot have too: each is a symbol, found by its name.
+        foreach (var same in model.Maps.Select(m => m.Name).Concat(model.Globals.Select(g => g.Name)).Concat(model.KernelVariables.Select(v => v.Name))
+                     .GroupBy(name => name, StringComparer.Ordinal).Where(g => g.Count() > 1))
+            diagnostics.Error(DiagnosticCodes.AmbiguousName,
+                $"'{type.FullName}.{same.Key}' has the name of a map that Nbpf.Kernel adds to an object with USDT programs: rename the field.", null, $"{type.FullName}.{same.Key}");
 
         foreach (var map in model.Maps)
             map.PinByName = map.Field.CustomAttributes.Any(a => a.TypeName == PinByNameAttribute);
@@ -503,9 +525,9 @@ public static class ObjectModelReader
     /// Reads the one static-constructor shape the compiler accepts (COMPILER.md §4): a constant
     /// stored into a static field, <c>ldc; stsfld</c>, repeated. Anything else is reported.
     /// </summary>
-    private static Dictionary<string, long> ReadInitializers(ClrType type, DiagnosticBag diagnostics)
+    private static Dictionary<FieldDefinitionHandle, long> ReadInitializers(ClrType type, DiagnosticBag diagnostics)
     {
-        var values = new Dictionary<string, long>();
+        var values = new Dictionary<FieldDefinitionHandle, long>();
         var cctor = type.Methods.FirstOrDefault(m => m.Name == ".cctor");
         if (cctor?.Body is not { } body)
             return values;
@@ -526,7 +548,16 @@ public static class ObjectModelReader
                 pending = converted;
             else if (op == OpCodes.Stsfld && instruction.Operand is FieldRef field && pending is { } value)
             {
-                values[field.Name] = value is int narrow ? narrow : (long)value;
+                if (type.Fields.FirstOrDefault(f => field.Definition is { } definition && definition.Assembly == type.Assembly && definition.Handle == f.Handle) is not { } own)
+                {
+                    diagnostics.Error(DiagnosticCodes.BadStaticConstructor,
+                        $"the static constructor of '{type.FullName}' stores to '{field.DeclaringType}.{field.Name}', which is not one of its own fields: the object has no such global to give the value to. " +
+                        "Set it where it is declared.",
+                        body.SourceAt(instruction.Offset) is { } stored ? SourceLocations.Of(stored) : null);
+                    break;
+                }
+
+                values[own.Handle] = value is int narrow ? narrow : (long)value;
                 pending = null;
             }
             else
