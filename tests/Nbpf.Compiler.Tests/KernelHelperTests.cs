@@ -119,7 +119,8 @@ public class KernelHelperTests
             }
             catch (BpfVerifierException refused) when (refused.Message.Contains("is not sleepable", StringComparison.Ordinal))
             {
-                // A kernel without function error injection lets no fentry program sleep. It says so only to a program that asks to, which is what is checked here.
+                // Before 7.1, a kernel without function error injection lets no fentry program sleep. It says so only to a program that asks to, which is what is checked here.
+                Assert.True(Environment.OSVersion.Version < new Version(7, 1), "from 7.1 a system call needs no error injection to sleep");
                 return;
             }
 
@@ -128,7 +129,8 @@ public class KernelHelperTests
             Assert.Equal($"fentry.s/__{(fixture == "SleepableArm64" ? "arm64" : "x64")}_sys_getpgid", program.SectionName);
             using var link = program.AttachTracing();
 
-            Assert.True(GetProcessGroup(0) > 0);
+            // -1 is a failure. 0 is a group like any other: the one the QEMU guest's processes are in.
+            Assert.True(GetProcessGroup(0) >= 0);
 
             Assert.Equal(0x0123456789ABCDEFul, obj.Maps["seen"].AsTyped<uint, ulong>()[0u]);
         }

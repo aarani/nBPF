@@ -781,7 +781,7 @@ helper it cannot account for.
   loader points at the appended function. The kernel wants the object's function info for that, so it needs the BTF (#42).
 - **Spin locks and timers** are `BpfSpinLock` and `BpfTimer` fields of a map value, written to the BTF under the kernel's names.
 - **Sleepable programs** (`[Fentry(..., Sleepable = true)]`, `fentry.s`) may call `CopyFromUser`. The kernel lets an fentry program sleep on a function that
-  error injection allows (system calls, on a kernel built with it).
+  error injection allows (system calls, on a kernel built with it); from Linux 7.1, system calls need no error injection.
 
 ### Map types beyond tables
 
