@@ -897,8 +897,16 @@ told the release it needs (`BpfFeatureUnsupportedException`).
   is); the kernel compares an freplace program's signature with it. An freplace
   program is a bpf_link; from 5.10 it can be attached again, and also to the same
   function of another program (`AttachFreplace(target, function)`). fentry and
-  fexit on a program attach once per load. The kernel refuses fmod_ret on a BPF
-  program, and takes no replacement of a function it traces.
+  fexit on a program attach once per load: from 5.10 the kernel refuses a second
+  attach, detached or not (`ENOENT`, from 5.13 `EINVAL`), and upstream 5.13 to
+  6.7 (5.15 before 5.15.148, 6.1 before 6.1.75, 6.6 before 6.6.14) and RHEL
+  8.10's kernel dereference a null pointer instead. `AttachTracing()` refuses it
+  itself (`BpfException`), before it asks the kernel, for every `BpfProgram` of
+  the program in this process, one opened from a pin included; a program another
+  process loaded and pinned is not tracked, and attaching it again is up to the
+  kernel. Before 5.10 (told by the kernel not knowing `BPF_PROG_BIND_MAP`) the
+  kernel is asked. The kernel refuses fmod_ret on a BPF program, and takes no
+  replacement of a function it traces.
 - **LSM** programs run only where `bpf` is among the active security modules.
   The kernel loads and attaches them elsewhere too, so the attach reads
   `/sys/kernel/security/lsm` and fails there instead of never running.
@@ -1452,9 +1460,9 @@ guest's kernel log as an artifact, `rhel8-results`. It is a measurement, not a s
 instead. `eng/qemu-init.sh` mounts the package's modules over `/lib/modules`, and the kernel loads each as it is asked
 for. The kernel reports 4.18, below what most tests ask for, so the runs set `NBPF_IGNORE_KERNEL_RELEASE=1`, which
 turns off the tests' release-number gates (`tests/Nbpf.Core.Tests/KernelReleaseGate.cs`) and leaves the gates that
-probe the kernel. The kernel panics when an fentry program on another program is attached a second time, so the loader
-test that does that is left out of the loader run and run alone, in a boot of its own (`LOADER_PANICS` in the workflow).
-Each test's start and end are written to the kernel log, so that a panic or a warning names the tests that were running.
+probe the kernel. A test that panics the kernel can be left out of the loader run and run alone, in a boot of its own
+(`LOADER_PANICS` in the workflow, empty now). Each test's start and end are written to the kernel log, so that a panic or
+a warning names the tests that were running.
 
 To run it by hand on a Linux machine with KVM (needs `qemu-system-x86`, `virtiofsd`,
 `busybox-static` and `bsdtar`, and `sudo` for `virtiofsd`):

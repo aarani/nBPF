@@ -37,6 +37,10 @@ public sealed partial class BpfProgram : IDisposable
     /// <summary>For an freplace, fentry or fexit program loaded for a function of another program, that function; null for every other program.</summary>
     internal ResolvedProgramTarget? ProgramTarget { get; init; }
 
+    /// <summary>For an fentry or fexit program on a function of a BPF program that this process loaded, whether it has been attached, shared by every
+    /// view of it; null for every other program.</summary>
+    internal OnProgramAttach? OnProgram { get; init; }
+
     /// <summary>
     /// Whether the program was loaded for a multi-probe link, which the kernel then refuses anything else; false when it was not, and null for a
     /// program opened from a pin, which the kernel does not say it of.
@@ -359,6 +363,15 @@ public sealed partial class BpfProgram : IDisposable
     /// on its return, <c>SEC("lsm/file_open")</c> on that security hook. The attachment is a file descriptor, so the program detaches when
     /// this process exits. Dispose the result to detach sooner.
     /// </summary>
+    /// <remarks>
+    /// <para>A program on a kernel function, tracepoint or hook can be attached again once it is detached, from Linux 5.13 and before 5.10.</para>
+    /// <para>An fentry or fexit program on a function of another BPF program (<see cref="ObjectFile.BpfLoadOptions.AttachTargets"/>) attaches once: from
+    /// Linux 5.10 the kernel refuses a second attach, detached or not, with ENOENT and from 5.13 with EINVAL, and some kernels crash instead. nBPF refuses
+    /// it itself, before it asks the kernel: load the program again to attach it again. It knows of the attaches this process made, through any
+    /// <see cref="BpfProgram"/> of the program, one opened from a pin included. It knows nothing of a program another process loaded and pinned: attaching
+    /// such a one after it has been attached is up to the kernel, and can crash it.</para>
+    /// </remarks>
+    /// <exception cref="BpfException">The program is on a function of a BPF program and has been attached before.</exception>
     public TracingAttachment AttachTracing() => TracingAttachment.Attach(this);
 
     /// <summary>

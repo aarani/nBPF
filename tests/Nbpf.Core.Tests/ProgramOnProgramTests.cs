@@ -99,7 +99,71 @@ public class ProgramOnProgramTests
 
         DetachSettle.Settle(() => filter.TestRun(Packet), () => entries.Value);
         DetachSettle.Settle(() => filter.TestRun(Packet), () => exits.Value);
-        Assert.Contains("once", Assert.Throws<BpfException>(() => entry.AttachTracing()).Message);
+
+        // Before 5.10 the kernel attaches it again. From then on it does not, and nBPF says so itself: asked, some kernels crash.
+        if (KernelReleaseGate.IsOlderThan("5.10"))
+            return;
+        AssertAttachesOnce(entry);
+
+        // What the exception says to do.
+        using var reloaded = BpfObject.Load(OnProgram, On(target));
+        using var again = reloaded.Programs["count_entry"].AttachTracing();
+        filter.TestRun(Packet);
+        Assert.Equal(1ul, reloaded.Global<ulong>("entries").Value);
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Ext, Pinning = true, MinKernel = "5.10")] // before 5.10 the kernel attaches it again
+    public void A_program_on_a_programs_function_attaches_once_through_any_view_of_it()
+    {
+        using var pins = new PinDirectory();
+        using var target = BpfObject.Load(Target);
+        using var obj = BpfObject.Load(OnProgram, On(target));
+        var entry = obj.Programs["count_entry"];
+        entry.Pin(pins["entry"]);
+
+        using var opened = BpfProgram.Open(pins["entry"], "fentry/packet_verdict");
+        using (opened.AttachTracing())
+            AssertAttachesOnce(entry);
+
+        AssertAttachesOnce(opened);
+        using var openedLater = BpfProgram.Open(pins["entry"], "fentry/packet_verdict");
+        AssertAttachesOnce(openedLater);
+    }
+
+    [Fact]
+    public void A_second_attach_of_a_program_on_a_programs_function_is_refused_before_the_kernel_is_asked()
+    {
+        var once = new OnProgramAttach(kernelAttachesAgain: () => false);
+        using var program = new BpfProgram(
+            new BpfProgHandle(), BpfProgType.Tracing, "fentry/packet_verdict", new TracingTarget(TracingAttachType.Fentry, "packet_verdict"))
+        {
+            OnProgram = once,
+        };
+
+        // An attach the kernel refused is none.
+        Assert.Equal(-16, once.Attach("fentry/packet_verdict", () => -16));
+        Assert.Equal(7, once.Attach("fentry/packet_verdict", () => 7));
+
+        AssertAttachesOnce(program);
+        Assert.Throws<BpfException>(() => once.Attach("fentry/packet_verdict", () => throw new InvalidOperationException("the kernel was asked")));
+    }
+
+    [Fact]
+    public void A_kernel_that_attaches_such_a_program_again_is_asked_again()
+    {
+        var onProgram = new OnProgramAttach(kernelAttachesAgain: () => true);
+
+        Assert.Equal(7, onProgram.Attach("fentry/packet_verdict", () => 7));
+        Assert.Equal(8, onProgram.Attach("fentry/packet_verdict", () => 8));
+    }
+
+    [Theory]
+    [InlineData(-22, true)] // EINVAL: it does not know BPF_PROG_BIND_MAP
+    [InlineData(-9, false)] // EBADF: it does, and was given no program
+    [InlineData(-1, false)] // EPERM: not known, so not risked
+    public void A_kernel_is_taken_to_be_older_than_5_10_only_when_it_does_not_know_BIND_MAP(int result, bool older)
+    {
+        Assert.Equal(older, OnProgramAttach.PredatesBindMap(result));
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Ext)]
@@ -123,5 +187,13 @@ public class ProgramOnProgramTests
         crossed["replace_skb"] = new(filter, "packet_verdict");
         Assert.Equal("replace_skb", Assert.Throws<BpfVerifierException>(
             () => BpfObject.Load(OnProgram, new BpfLoadOptions { AttachTargets = crossed })).ProgramName);
+    }
+
+    /// <summary>That nBPF refuses to attach <paramref name="program"/>, in its own words rather than the kernel's.</summary>
+    private static void AssertAttachesOnce(BpfProgram program)
+    {
+        var refused = Assert.Throws<BpfException>(() => program.AttachTracing());
+        Assert.Contains("Load it again", refused.Message);
+        Assert.Equal(22, refused.Errno);
     }
 }

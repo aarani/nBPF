@@ -89,13 +89,11 @@ public sealed class TracingAttachment : BpfAttachment
         // The target was fixed at load time; BPF_RAW_TRACEPOINT_OPEN with no name attaches
         // the program there. It exists wherever fentry does (5.5+), which is why libbpf
         // uses it too; BPF_LINK_CREATE would only add cookies.
-        int result = BpfSyscall.TryRawTracepointOpen(program.Handle);
-
-        // A program on a BPF program's function has no target to be attached to again once it has been: the kernel keeps only the kernel's.
-        if (result < 0 && program.ProgramTarget is not null && program.TracingAttachedBefore)
-            throw new BpfException(
-                $"BPF_RAW_TRACEPOINT_OPEN ({ToSectionPrefix(target.AttachType)}/{target.Function}) failed with errno {-result}: a program on a BPF program's function " +
-                "attaches once. Load it again to attach it again.", -result);
+        // A program on a BPF program's function has no target to be attached to again once it has been: the kernel keeps only the kernel's. Some kernels
+        // crash when asked, so that one is refused here.
+        int result = program.OnProgram is { } onProgram
+            ? onProgram.Attach($"{ToSectionPrefix(target.AttachType)}/{target.Function}", () => BpfSyscall.TryRawTracepointOpen(program.Handle))
+            : BpfSyscall.TryRawTracepointOpen(program.Handle);
 
         // Before 5.13 the first attach clears the program's saved target, so a second attach of the
         // same program finds nothing to attach to and the kernel answers ENOENT (5.10 does, 5.12 does
