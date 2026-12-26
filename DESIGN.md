@@ -356,7 +356,9 @@ answer for the life of the process.
   `EINVAL` or a verifier rejection. They turn it into
   `BpfFeatureUnsupportedException` with the feature's name and the release that
   introduced it, from a small catalog. CO-RE's poison call is excluded, so it
-  stays a verifier error.
+  stays a verifier error. A helper is probed for the program type first, except
+  one the kernel calls "unknown": it names the helpers it has, so that one it
+  lacks altogether, which is what a tracing program's refusal can still say.
 - **First fallback.** `bpf_probe_read_{kernel,user}[_str]` (5.5) are rewritten
   to `bpf_probe_read[_str]` on kernels that lack them, as libbpf does. This is
   what lets clang output written against current headers load on 5.4.

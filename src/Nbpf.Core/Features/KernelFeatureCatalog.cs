@@ -147,6 +147,19 @@ internal static partial class KernelFeatureCatalog
             ? id
             : null;
 
+    /// <summary>
+    /// The helper id the verifier refused because the kernel has no such helper at all, or null: it names the helpers it has, and calls the rest
+    /// "unknown". Unlike <see cref="RejectedHelper"/>'s answer, this one needs no probe of the program type to confirm it.
+    /// </summary>
+    internal static int? AbsentHelper(string verifierLog) =>
+        NamelessHelper().Match(verifierLog) is { Success: true } m &&
+        int.TryParse(m.Groups[1].ValueSpan, out int id)
+            ? id
+            : null;
+
     [GeneratedRegex(@"(?:invalid func|unknown func|program of this type cannot use helper) \S+#(-?\d+)")]
     private static partial Regex MissingHelper();
+
+    [GeneratedRegex(@"(?:invalid func|unknown func|program of this type cannot use helper) unknown#(-?\d+)")]
+    private static partial Regex NamelessHelper();
 }

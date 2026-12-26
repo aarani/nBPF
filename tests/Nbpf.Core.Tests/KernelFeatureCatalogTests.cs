@@ -18,6 +18,14 @@ public class KernelFeatureCatalogTests
         Assert.Equal(helper, KernelFeatureCatalog.RejectedHelper(log));
     }
 
+    [Theory]
+    [InlineData("0: (85) call unknown#173\ninvalid func unknown#173\n", 173)]  // past the end of the kernel's list
+    [InlineData("0: (85) call bpf_get_current_task_btf#158\nunknown func bpf_get_current_task_btf#158\n", null)] // there, for other program types
+    public void A_helper_the_kernel_has_no_name_for_is_one_it_lacks(string log, int? helper)
+    {
+        Assert.Equal(helper, KernelFeatureCatalog.AbsentHelper(log));
+    }
+
     [Fact]
     public void Other_rejections_name_no_helper()
     {
