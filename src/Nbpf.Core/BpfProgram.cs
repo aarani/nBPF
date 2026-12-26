@@ -10,7 +10,7 @@ namespace Nbpf.Core;
 /// kprobe programs with <see cref="AttachKprobe(PerfEventAttachMechanism)"/> or, on user-space
 /// code, <see cref="AttachUprobe(PerfEventAttachMechanism)"/>,
 /// cgroup programs with <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>,
-/// tc programs with <see cref="AttachTc(string, TcAttachMechanism)"/>,
+/// tc programs with <see cref="AttachTc(string, TcAttachMechanism, BpfAttachOrder)"/> or, on a netkit device, <see cref="AttachNetkit(string, BpfAttachOrder)"/>,
 /// fentry, fexit, fmod_ret, tp_btf and LSM programs with <see cref="AttachTracing"/>,
 /// freplace programs with <see cref="AttachFreplace()"/>,
 /// raw tracepoint programs with <see cref="AttachRawTracepoint()"/>, iterators with <see cref="AttachIterator"/>,
@@ -328,30 +328,52 @@ public sealed partial class BpfProgram : IDisposable
     /// <exception cref="InvalidOperationException">The section names no direction (plain
     /// <c>tc</c> or <c>classifier</c>, or a hand-assembled program); use the overload
     /// that takes the attach type.</exception>
-    public TcAttachment AttachTc(string interfaceName, TcAttachMechanism mechanism = TcAttachMechanism.Auto)
+    public TcAttachment AttachTc(string interfaceName, TcAttachMechanism mechanism = TcAttachMechanism.Auto, BpfAttachOrder? order = null)
     {
         if (SectionName is null)
             throw new InvalidOperationException(
                 "This program has no section name to take the direction from; pass the attach type to AttachTc.");
         var attachType = TcAttachment.ParseSection(SectionName);
-        return TcAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, mechanism);
+        return TcAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, mechanism, order);
     }
 
     /// <summary>
     /// Attaches this tc program to the named interface's ingress or egress. With
     /// <see cref="TcAttachMechanism.Auto"/> it is a TCX link where the kernel has one
     /// (6.6+) and a direct-action cls_bpf filter on a clsact qdisc otherwise;
-    /// <see cref="TcAttachment.DetachesOnProcessExit"/> says which happened.
+    /// <see cref="TcAttachment.DetachesOnProcessExit"/> says which happened. An
+    /// <paramref name="order"/> places the program among a TCX hook's others, and needs TCX.
     /// </summary>
     public TcAttachment AttachTc(
-        string interfaceName, TcAttachType attachType, TcAttachMechanism mechanism = TcAttachMechanism.Auto)
-        => TcAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, mechanism);
+        string interfaceName, TcAttachType attachType, TcAttachMechanism mechanism = TcAttachMechanism.Auto, BpfAttachOrder? order = null)
+        => TcAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, mechanism, order);
 
     /// <summary>Attaches this tc program to the interface with the given index; see
-    /// <see cref="AttachTc(string, TcAttachType, TcAttachMechanism)"/>.</summary>
+    /// <see cref="AttachTc(string, TcAttachType, TcAttachMechanism, BpfAttachOrder)"/>.</summary>
     public TcAttachment AttachTc(
-        int interfaceIndex, TcAttachType attachType, TcAttachMechanism mechanism = TcAttachMechanism.Auto)
-        => TcAttachment.Attach(this, interfaceIndex, attachType, mechanism);
+        int interfaceIndex, TcAttachType attachType, TcAttachMechanism mechanism = TcAttachMechanism.Auto, BpfAttachOrder? order = null)
+        => TcAttachment.Attach(this, interfaceIndex, attachType, mechanism, order);
+
+    /// <summary>
+    /// Attaches this program to the end of a netkit pair its section names (<c>netkit/primary</c> or <c>netkit/peer</c>), through the pair's primary
+    /// device <paramref name="interfaceName"/> (Linux 6.7). Dispose the result to detach.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The section names no end; use the overload that takes it.</exception>
+    public NetkitAttachment AttachNetkit(string interfaceName, BpfAttachOrder? order = null)
+    {
+        if (SectionName is null)
+            throw new InvalidOperationException("This program has no section name to take the end from; pass the attach type to AttachNetkit.");
+        var attachType = NetkitAttachment.ParseSection(SectionName);
+        return NetkitAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, order);
+    }
+
+    /// <summary>Attaches this program to one end of the netkit pair whose primary device is <paramref name="interfaceName"/> (Linux 6.7).</summary>
+    public NetkitAttachment AttachNetkit(string interfaceName, NetkitAttachType attachType, BpfAttachOrder? order = null)
+        => NetkitAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, order);
+
+    /// <summary>Attaches this program to one end of the netkit pair whose primary device has the given index.</summary>
+    public NetkitAttachment AttachNetkit(int interfaceIndex, NetkitAttachType attachType, BpfAttachOrder? order = null)
+        => NetkitAttachment.Attach(this, interfaceIndex, attachType, order);
 
     /// <summary>
     /// Attaches this fentry, fexit, fmod_ret, tp_btf or LSM program to what it was loaded for:

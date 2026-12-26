@@ -91,6 +91,7 @@ internal static partial class KernelFeatureCatalog
         [BpfAttachFeature.XdpFrags] = ("XDP programs that take packets in several buffers (xdp.frags)", "5.18"),
         [BpfAttachFeature.UprobeMulti] = ("uprobe_multi links", "6.6"),
         [BpfAttachFeature.Tcx] = ("TCX (BPF_LINK_CREATE with BPF_TCX_INGRESS/EGRESS)", "6.6"),
+        [BpfAttachFeature.Netkit] = ("netkit (BPF_LINK_CREATE with BPF_NETKIT_PRIMARY/PEER, CONFIG_NETKIT)", "6.7"),
         [BpfAttachFeature.KprobeSession] = ("kprobe.session programs", "6.12"),
         [BpfAttachFeature.UprobeSession] = ("uprobe.session programs", "6.13"),
     };

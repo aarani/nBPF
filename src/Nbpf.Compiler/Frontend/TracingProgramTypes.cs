@@ -34,6 +34,7 @@ internal static class TracingProgramTypes
     internal static Helpers.KernelVersion? Since(ProgramInfo program) => program.Kind switch
     {
         ProgramKind.LsmCgroup => new Helpers.KernelVersion(6, 0),
+        ProgramKind.Netkit => new Helpers.KernelVersion(6, 7),
         ProgramKind.StructOps when program.Slot!.Structure == "sched_ext_ops" => new Helpers.KernelVersion(6, 12),
         _ => null,
     };

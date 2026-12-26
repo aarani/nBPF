@@ -21,6 +21,7 @@ In nBPF you choose the program type with an attribute on the method, and the met
 |---|---|---|---|
 | See or drop packets as early as possible, as they arrive | XDP | `[Xdp]` | `XdpAction Name(XdpContext ctx)` |
 | See or change packets arriving or leaving, with more of the kernel's information about them | tc (traffic control) | `[Tc]` | `TcAction Name(SkBuffContext ctx)` |
+| See or drop what a container sends or receives, on a netkit device (Linux 6.7) | netkit | `[Netkit]`, `[Netkit(Peer = true)]` | `NetkitAction Name(SkBuffContext ctx)` |
 | Run at a named event the kernel promises to keep | Tracepoint | `[Tracepoint("sched", "sched_process_exec")]` | `int Name(TracepointContext ctx)` |
 | Run when any kernel function is called, or returns | Kprobe, kretprobe | `[Kprobe("kernel_clone")]`, `[Kretprobe("kernel_clone")]` | `int Name(...)`, with the function's arguments |
 | The same, faster and with typed arguments, on newer kernels | fentry, fexit | `[Fentry("tcp_v4_connect")]`, `[Fexit("tcp_v4_connect")]` | `int Name(...)`, with the function's arguments |

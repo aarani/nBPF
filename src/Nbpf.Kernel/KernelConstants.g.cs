@@ -70,6 +70,23 @@ public enum TcAction : int
     Trap = 8,
 }
 
+/// <summary>What a netkit program returns (<c>enum netkit_action</c> of <c>linux/if_link.h</c>): what the kernel does with the packet next.</summary>
+public enum NetkitAction : int
+{
+    /// <summary><c>NETKIT_NEXT</c> = -1, added in Linux 6.7. Not decided: the next program on the device runs, and after the last the packet goes through.</summary>
+    [KernelConstant("NETKIT_NEXT")]
+    Next = -1,
+    /// <summary><c>NETKIT_PASS</c> = 0, added in Linux 6.7. Let the packet go on to the other device of the pair.</summary>
+    [KernelConstant("NETKIT_PASS")]
+    Pass = 0,
+    /// <summary><c>NETKIT_DROP</c> = 2, added in Linux 6.7. Drop the packet.</summary>
+    [KernelConstant("NETKIT_DROP")]
+    Drop = 2,
+    /// <summary><c>NETKIT_REDIRECT</c> = 7, added in Linux 6.7. The packet is redirected, by <c>Bpf.Redirect</c> or one of its relatives.</summary>
+    [KernelConstant("NETKIT_REDIRECT")]
+    Redirect = 7,
+}
+
 /// <summary>What a map is created with (the kernel's <c>BPF_F_NO_PREALLOC</c> and the rest of the flags of <c>BPF_MAP_CREATE</c>); a program asks for them with <c>[MapFlags]</c> on the map.</summary>
 [Flags]
 public enum MapCreateFlags : uint

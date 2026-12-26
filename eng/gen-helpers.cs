@@ -174,6 +174,14 @@ var tcAction = ReadMacroEnum(File.ReadAllText(pktCls), "TC_ACT_");
 if (tcAction.Members.Count < 9)
     return Fail("TC_ACT_* macros not found in " + Path.GetFileName(pktCls));
 standalone.Add(("TcAction", "What a traffic control program returns (the <c>TC_ACT_*</c> values of <c>linux/pkt_cls.h</c>): what the kernel does with the packet next.", tcAction, false, "int"));
+// What a netkit program returns: an enum of if_link.h (NETKIT_NEXT is -1).
+var ifLink = Path.Combine(uapi, $"if_link-{releases[^1].Tag}.h");
+if (!File.Exists(ifLink))
+    return Fail($"no {Path.GetFileName(ifLink)} in artifacts/kernel-uapi: run eng/fetch-uapi.sh");
+var netkitAction = ReadNamedEnum(File.ReadAllText(ifLink), "netkit_action");
+if (netkitAction is null || netkitAction.Members.Count < 4)
+    return Fail("no `enum netkit_action` in " + Path.GetFileName(ifLink));
+standalone.Add(("NetkitAction", "What a netkit program returns (<c>enum netkit_action</c> of <c>linux/if_link.h</c>): what the kernel does with the packet next.", netkitAction, false, "int"));
 standalone.Add(("MapCreateFlags", "What a map is created with (the kernel's <c>BPF_F_NO_PREALLOC</c> and the rest of the flags of <c>BPF_MAP_CREATE</c>); a program asks for them with <c>[MapFlags]</c> on the map.", mapCreate, true, "uint"));
 
 // What the other program types return and are told: enums of bpf.h, found by name, by the comment above them or by their first member.
@@ -307,6 +315,14 @@ foreach (var release in releases)
     var pktClsPath = Path.Combine(uapi, $"pkt_cls-{release.Tag}.h");
     if (File.Exists(pktClsPath))
         foreach (Match d in Regex.Matches(File.ReadAllText(pktClsPath), @"^#define\s+(?<n>TC_ACT_[A-Z0-9_]+)\b", RegexOptions.Multiline))
+            if (flagNames.Contains(d.Groups["n"].Value))
+                flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
+}
+foreach (var release in releases)
+{
+    var ifLinkPath = Path.Combine(uapi, $"if_link-{release.Tag}.h");
+    if (File.Exists(ifLinkPath))
+        foreach (Match d in Regex.Matches(File.ReadAllText(ifLinkPath), @"^[ \t]*(?<n>NETKIT_[A-Z0-9_]+)\b", RegexOptions.Multiline))
             if (flagNames.Contains(d.Groups["n"].Value))
                 flagFirstSeen.TryAdd(d.Groups["n"].Value, release.Version);
 }
@@ -924,6 +940,10 @@ var spelledMembers = new Dictionary<string, string> { ["BPF_NOEXIST"] = "NoExist
 // What the headers do not say about a value, in words, for the members whose meaning is a convention rather than something in the enum.
 var memberDocs = new Dictionary<string, string>
 {
+    ["NETKIT_NEXT"] = "Not decided: the next program on the device runs, and after the last the packet goes through.",
+    ["NETKIT_PASS"] = "Let the packet go on to the other device of the pair.",
+    ["NETKIT_DROP"] = "Drop the packet.",
+    ["NETKIT_REDIRECT"] = "The packet is redirected, by <c>Bpf.Redirect</c> or one of its relatives.",
     ["XDP_ABORTED"] = "Something went wrong: the packet is dropped, and the <c>xdp:xdp_exception</c> tracepoint fires.",
     ["XDP_DROP"] = "Drop the packet, at the driver, before the kernel has spent anything on it.",
     ["XDP_PASS"] = "Let the packet go on into the kernel's network stack.",
@@ -1281,11 +1301,13 @@ static List<FlagEnum> ReadHelperEnums(string header, HashSet<string> helperNames
 /// <summary>A C constant expression as the headers write them: integers (hex, with ULL), <c>&lt;&lt;</c>, <c>|</c>, parentheses and earlier names.</summary>
 static ulong EvalConst(string expression, Dictionary<string, ulong> known)
 {
-    var tokens = Regex.Matches(expression, @"0[xX][0-9a-fA-F]+[uUlL]*|\d+[uUlL]*|<<|\||\(|\)|[A-Z_][A-Z0-9_]*").Select(t => t.Value).ToList();
+    var tokens = Regex.Matches(expression, @"0[xX][0-9a-fA-F]+[uUlL]*|\d+[uUlL]*|<<|-|\||\(|\)|[A-Z_][A-Z0-9_]*").Select(t => t.Value).ToList();
     var position = 0;
     ulong Primary()
     {
         var t = tokens[position++];
+        if (t == "-")
+            return unchecked(0 - Primary());
         if (t == "(")
         {
             var inner = Or();

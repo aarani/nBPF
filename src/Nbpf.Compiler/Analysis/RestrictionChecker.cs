@@ -189,6 +189,7 @@ public static class RestrictionChecker
             {
                 ProgramKind.Xdp => ("[Xdp]", "XdpContext"),
                 ProgramKind.Tc => ("[Tc]", "SkBuffContext"),
+                ProgramKind.Netkit => ("[Netkit]", "SkBuffContext"),
                 _ => ("[Tracepoint]", "TracepointContext"),
             };
             if (program.Kind == ProgramKind.Tracepoint && parameters is [var only] && TracepointFields.EventOf(only) is var (group, name))
@@ -214,6 +215,13 @@ public static class RestrictionChecker
             {
                 if (returns is not (NamedSig { FullName: "Nbpf.Kernel.TcAction" } or PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 }))
                     Report(method, -1, DiagnosticCodes.Signature, $"a [Tc] program returns a TcAction; '{method.Name}' returns '{returns}'.");
+                return;
+            }
+
+            if (program.Kind == ProgramKind.Netkit)
+            {
+                if (returns is not (NamedSig { FullName: "Nbpf.Kernel.NetkitAction" } or PrimitiveSig { Code: System.Reflection.Metadata.PrimitiveTypeCode.Int32 }))
+                    Report(method, -1, DiagnosticCodes.Signature, $"a [Netkit] program returns a NetkitAction; '{method.Name}' returns '{returns}'.");
                 return;
             }
 
