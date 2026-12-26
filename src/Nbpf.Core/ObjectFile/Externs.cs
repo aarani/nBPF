@@ -260,7 +260,10 @@ internal sealed class Externs
         KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.PerfLinkCookie)
         && KernelFeatures.Running.HasHelper(BpfProgType.Kprobe, GetAttachCookie);
 
-    /// <summary>KERNEL_VERSION(major, minor, patch) of the running kernel; Ubuntu's signature file has the upstream version where uname does not.</summary>
+    /// <summary>
+    /// KERNEL_VERSION(major, minor, patch) of the running kernel; Ubuntu's signature file has the upstream version where uname does not. The loader decides
+    /// nothing by it: it is the value of <c>LINUX_KERNEL_VERSION</c>, a number the object asks for by name, as libbpf gives it.
+    /// </summary>
     private static int KernelVersionCode()
     {
         var release = File.Exists("/proc/version_signature")

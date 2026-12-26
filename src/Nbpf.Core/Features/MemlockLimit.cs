@@ -80,7 +80,8 @@ public static class MemlockLimit
         catch (BpfPermissionException)
         {
             // Refused for want of capabilities, or by the memlock limit itself, where it is
-            // tiny enough to refuse even the probe. The release has to do.
+            // tiny enough to refuse even the probe. The release has to do: the probe was the
+            // way to ask, and there is no other.
         }
         _charging = Classify(memcg, Environment.OSVersion.Version);
         if (_charging == Charging.Memcg)
@@ -89,7 +90,9 @@ public static class MemlockLimit
     }
 
     /// <summary>The probe's answer (null when it was refused) goes first, since distributions
-    /// backport; the release is only for when there is none.</summary>
+    /// backport; the release is only for when there is none. It is trusted only where it says 5.11 or
+    /// newer, which a backport cannot make wrong: below that, a distribution's kernel may or may not
+    /// charge the cgroup, so the answer is <see cref="Charging.Unknown"/> and not <see cref="Charging.Memlock"/>.</summary>
     internal static Charging Classify(bool? probedMemcg, Version release) => probedMemcg switch
     {
         true => Charging.Memcg,
