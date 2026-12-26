@@ -1,3 +1,4 @@
+using Nbpf.Testing;
 using Xunit;
 
 namespace Nbpf.Core.Tests;
@@ -10,11 +11,5 @@ namespace Nbpf.Core.Tests;
 /// </summary>
 public sealed class KernelBtfFactAttribute : FactAttribute
 {
-    public KernelBtfFactAttribute()
-    {
-        if (!OperatingSystem.IsLinux())
-            Skip = "bpf(2) requires Linux — run via eng/test-linux.sh";
-        else if (!File.Exists(KernelBtf.VmlinuxPath))
-            Skip = $"This kernel does not expose {KernelBtf.VmlinuxPath} (CONFIG_DEBUG_INFO_BTF).";
-    }
+    public KernelBtfFactAttribute() => Skip = LinuxOnly.SkipReason ?? Requirements.KernelBtf();
 }

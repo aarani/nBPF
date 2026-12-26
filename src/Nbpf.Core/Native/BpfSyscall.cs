@@ -426,6 +426,46 @@ internal static unsafe partial class BpfSyscall
         }
     }
 
+    /// <summary>BPF_PROG_TEST_RUN with what <paramref name="options"/> says: what it handed back, with the outputs cut to the sizes the kernel reports.</summary>
+    internal static BpfTestRunResult ProgTestRun(BpfProgHandle prog, BpfTestRunOptions options)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(options.DataOutSize, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfNegative(options.ContextOutSize, nameof(options));
+        var dataOut = new byte[options.DataOutSize];
+        var contextOut = new byte[options.ContextOutSize];
+        using var dataIn = options.Data.Pin();
+        using var contextIn = options.Context.Pin();
+        fixed (byte* dataOutPtr = dataOut)
+        fixed (byte* contextOutPtr = contextOut)
+        {
+            var attr = new ProgTestRunAttr
+            {
+                ProgFd = (uint)prog.Fd,
+                DataSizeIn = (uint)options.Data.Length,
+                DataIn = options.Data.IsEmpty ? 0 : (ulong)dataIn.Pointer,
+                DataSizeOut = (uint)dataOut.Length,
+                DataOut = dataOut.Length == 0 ? 0 : (ulong)dataOutPtr,
+                CtxSizeIn = (uint)options.Context.Length,
+                CtxIn = options.Context.IsEmpty ? 0 : (ulong)contextIn.Pointer,
+                CtxSizeOut = (uint)contextOut.Length,
+                CtxOut = contextOut.Length == 0 ? 0 : (ulong)contextOutPtr,
+                Repeat = options.Repeat,
+                Flags = (uint)options.Flags,
+                Cpu = options.Cpu,
+                BatchSize = options.BatchSize,
+            };
+            int result = Invoke(BpfCmd.ProgTestRun, ref attr);
+            if (result < 0)
+                throw TranslateError(-result, "BPF_PROG_TEST_RUN");
+            // A program type that hands nothing back leaves a size as it was given, so from those the caller asks for none.
+            return new BpfTestRunResult(
+                attr.Retval,
+                dataOut.AsSpan(0, (int)Math.Min(attr.DataSizeOut, (uint)dataOut.Length)).ToArray(),
+                contextOut.AsSpan(0, (int)Math.Min(attr.CtxSizeOut, (uint)contextOut.Length)).ToArray(),
+                attr.Duration);
+        }
+    }
+
     /// <summary>
     /// BPF_LINK_CREATE without any error interpretation: the new link fd, or the
     /// negated errno. Attachment decides what an error means, because the same

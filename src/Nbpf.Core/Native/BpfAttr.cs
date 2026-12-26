@@ -84,6 +84,10 @@ internal struct ProgTestRunAttr
     public uint CtxSizeOut;
     public ulong CtxIn;      // user-space pointer; a syscall program's is written back here
     public ulong CtxOut;
+    public uint Flags;       // BPF_F_TEST_*
+    public uint Cpu;
+    public uint BatchSize;
+    public uint Padding;     // the attr's own, up to its alignment: the kernel wants what follows the last field zero
 }
 
 /// <summary>Attr for BPF_PROG_LOAD.</summary>

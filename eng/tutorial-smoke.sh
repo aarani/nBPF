@@ -2,6 +2,7 @@
 # Builds the tutorial of the website (examples/Tutorial, the code the pages under website/docs/learn show) from the packages eng/pack.sh made, the way a reader
 # would: restored from the local feed alone into a package cache of its own. With --run it then runs every chapter's application for a few seconds, as root, and
 # checks that it printed what the chapter says it prints. That loads programs into the running kernel, so it is for CI and for a machine you may break.
+# The tests of the how-to page on testing a program (examples/Tutorial/Tests) are built too, and with --run run as root: every one of them has to pass.
 #
 #   eng/pack.sh && eng/tutorial-smoke.sh [--run]
 set -euo pipefail
@@ -39,7 +40,35 @@ for host in "$dir"/Host.*/; do
     echo "ok: built $(basename "$host")"
 done
 
+# The tests also need a test framework, which only nuget.org has: the Nbpf packages still come from the local feed alone.
+cat > "$dir/nuget.tests.config" <<XML
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="local" value="$root/artifacts/packages" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="local"><package pattern="Nbpf.*" /></packageSource>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+  </packageSourceMapping>
+</configuration>
+XML
+( cd "$dir/Tests" && dotnet build --configfile ../nuget.tests.config -nologo -v:q )
+echo "ok: built Tests"
+
 [ "${1:-}" = "--run" ] || exit 0
+
+tests="$dir/Tests.log"
+sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" "NUGET_PACKAGES=$NUGET_PACKAGES" dotnet test "$dir/Tests" --no-build -l "console;verbosity=normal" > "$tests" 2>&1 \
+    || { echo "error: the tests failed:" >&2; cat "$tests" >&2; exit 1; }
+# A skipped test counts in the total and not in the passed: as root on this kernel none may be skipped.
+if ! grep -Eq '^ +Passed: 3$' "$tests" || grep -Eq '^ +Skipped: ' "$tests"; then
+    echo "error: not all three tests ran and passed:" >&2
+    cat "$tests" >&2
+    exit 1
+fi
+echo "ok: ran Tests"
 
 # Something for the programs to see while they run: new processes, pings and datagrams for the port the firewall blocks.
 (

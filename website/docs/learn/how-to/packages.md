@@ -40,6 +40,7 @@ You can reference the individual packages instead.
 |---|---|
 | `Nbpf.Core` | Always. It brings `Nbpf.Btf` and `Nbpf.Elf` |
 | `Nbpf.SourceGen` | You want the generated skeleton classes (`HelloSkeleton`). Without it, load with `BpfObject.Load(typeof(Hello))` and find maps and programs by name |
+| `Nbpf.Testing` | In a test project: [packet builders, test runs and skip checks](test-a-program.md) |
 
 ## The command-line tool
 
