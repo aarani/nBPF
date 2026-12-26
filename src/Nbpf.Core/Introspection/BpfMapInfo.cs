@@ -80,7 +80,7 @@ namespace Nbpf.Core.ObjectFile
             KernelObjects.List(KernelObjects.Maps, () => new BpfMapHandle(), BpfMapInfo.Read);
 
         /// <summary>
-        /// Opens the map with id <paramref name="id"/> (needs CAP_SYS_ADMIN), with its type and sizes as the kernel has them, as <see cref="Open"/> does
+        /// Opens the map with id <paramref name="id"/> (needs CAP_SYS_ADMIN), with its type and sizes as the kernel has them, as <see cref="Open(string, BpfMapAccess)"/> does
         /// a pinned one. Dispose it to close the map's fd.
         /// </summary>
         public static BpfObjectMap OpenById(uint id, BpfMapAccess access = BpfMapAccess.ReadWrite)
