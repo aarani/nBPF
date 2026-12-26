@@ -265,7 +265,9 @@ reference rather than a type entry, which is why `IBtfPtr.Pointee` and the quali
 targets are nullable: `const void *` really does encode as PTR → CONST → void. A module's BTF is *split BTF*: its type ids and string
 offsets continue the kernel's, so `BtfReader.ReadSplit` parses it on top of the kernel's graph, without copying the kernel's types for
 every module (libbpf's `btf__new_split`).
-Sanitization and vmlinux BTF loading are in `Nbpf.Core`; module BTF loading is still outstanding.
+Sanitization and BTF loading are in `Nbpf.Core`. What a load looks for is searched in the kernel's own BTF first, and only what that has not in the
+loaded modules' (libbpf's `load_module_btfs`): their BTF objects are listed with `BPF_BTF_GET_NEXT_ID` (which needs `CAP_SYS_ADMIN`; without it, as in
+libbpf, no module is searched), and each one's name and data come from `BPF_OBJ_GET_INFO_BY_FD` (the name from 5.11).
 
 ### 4.4 Relocations
 
@@ -301,7 +303,8 @@ only the distance, and is followed all the same.
 
 **4. CO-RE.** Driven by `.BTF.ext`'s `core_relo` records. Each relocation is a "spec" —
 an access string like `0:1:2` against a local type — re-resolved against target vmlinux
-BTF by structural name matching, then patched into the instruction immediate.
+BTF by structural name matching, then patched into the instruction immediate. Where the kernel's BTF has no type of the name, each module's own types are the
+candidates, as libbpf; not when the caller gives a target BTF (`BpfLoadOptions.TargetBtf`).
 
 Implement in this order:
 
@@ -313,7 +316,10 @@ Implement in this order:
 
 **5. Externs** (done, #46). `BPF_PSEUDO_BTF_ID` for kernel variables, `BPF_PSEUDO_KFUNC_CALL` for
 kfuncs, the address for untyped symbols and a read-only map for `.kconfig`. A kfunc is found by its name without the last `___flavour` suffix, as libbpf
-finds it. The BTF is rewritten for the kernel as libbpf does it.
+finds it. A function or a variable only a module has is named with the module's BTF: a variable's `ld_imm64` carries the module's BTF fd, and a kfunc
+call carries, in its offset, the place of that fd in the array the program is loaded with (`fd_array`, a module kfunc from 5.16; a weak one on an older
+kernel is left unresolved). A `module:function` section of fentry, fexit, fmod_ret, tp_btf or LSM names the module to look in, and its BTF fd is given as
+`attach_btf_obj_fd` (5.11). The BTF is rewritten for the kernel as libbpf does it.
 
 ### 4.5 Feature probes
 

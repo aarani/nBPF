@@ -249,18 +249,18 @@ internal static unsafe partial class BpfSyscall
     /// not of the kernel (0 for the kernel).</summary>
     internal static BpfProgHandle LoadProgram(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null,
-        uint expectedAttachType = 0, uint attachBtfId = 0, ProgramBtfInfo btf = default, uint progFlags = 0, int attachProgFd = 0)
+        uint expectedAttachType = 0, uint attachBtfId = 0, ProgramBtfInfo btf = default, uint progFlags = 0, int attachProgFd = 0, int[]? fdArray = null)
     {
         MemlockLimit.EnsureRaised();
-        int result = TryLoadProgram(type, insns, license, name, out _, withLog: false, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
+        int result = TryLoadProgram(type, insns, license, name, out _, withLog: false, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd, fdArray: fdArray);
         if (result < 0 && -result is EACCES or EINVAL or EFAULT)
         {
             // Retry with the verifier log enabled so the exception can carry it.
-            result = TryLoadProgram(type, insns, license, name, out string log, withLog: true, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
+            result = TryLoadProgram(type, insns, license, name, out string log, withLog: true, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd, fdArray: fdArray);
             // Before 6.4 a log that does not fit is cut off at its end, where the reason is, and line info makes logs long: ask for a bigger one.
             if (result == -ENOSPC)
                 result = TryLoadProgram(type, insns, license, name, out log, withLog: true, expectedAttachType, attachBtfId,
-                                        logBytes: 16 * 1024 * 1024, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
+                                        logBytes: 16 * 1024 * 1024, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd, fdArray: fdArray);
             if (result < 0 && log.Length > 0)
             {
                 // A helper this kernel lacks (or doesn't offer this program type) is a
@@ -290,7 +290,7 @@ internal static unsafe partial class BpfSyscall
             // The log says whether the program is long or too much work to verify.
             // A verifier that gave up has walked a lot: ask for a log big enough to hold a good part of it.
             TryLoadProgram(type, insns, license, name, out string tooBigLog, withLog: true, expectedAttachType, attachBtfId, logBytes: 8 * 1024 * 1024, btf: btf, progFlags: progFlags,
-                           attachProgFd: attachProgFd);
+                           attachProgFd: attachProgFd, fdArray: fdArray);
             throw new BpfProgramTooLargeException(insns.Length, errno, tooBigLog);
         }
         // An unknown program type is rejected with EINVAL before the verifier runs,
@@ -321,7 +321,7 @@ internal static unsafe partial class BpfSyscall
     internal static int TryLoadProgram(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license, string? name,
         out string log, bool withLog, uint expectedAttachType = 0, uint attachBtfId = 0, int logBytes = 256 * 1024,
-        ProgramBtfInfo btf = default, uint progFlags = 0, int attachProgFd = 0)
+        ProgramBtfInfo btf = default, uint progFlags = 0, int attachProgFd = 0, int[]? fdArray = null)
     {
         // The kernel only takes a syscall program as one that may sleep.
         if (type == BpfProgType.Syscall)
@@ -336,6 +336,7 @@ internal static unsafe partial class BpfSyscall
         fixed (byte* logPtr = logBuf)
         fixed (byte* funcInfoPtr = btf.FuncInfo)
         fixed (byte* lineInfoPtr = btf.LineInfo)
+        fixed (int* fdArrayPtr = fdArray)
         {
             var attr = new ProgLoadAttr
             {
@@ -347,6 +348,7 @@ internal static unsafe partial class BpfSyscall
                 AttachBtfId = attachBtfId,
                 AttachBtfObjFd = (uint)attachProgFd, // attach_prog_fd and attach_btf_obj_fd are one member
                 ProgFlags = progFlags,
+                FdArray = (ulong)fdArrayPtr,
             };
             CopyName(name, attr.ProgName);
             if (btf.FuncInfoCount > 0 || btf.LineInfoCount > 0)

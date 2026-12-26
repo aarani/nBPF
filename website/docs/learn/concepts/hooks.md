@@ -57,7 +57,8 @@ sudo ls /sys/kernel/tracing/events/sched
 the next kernel version, so a kprobe is a looser promise. A **kretprobe** runs when the function returns and sees what it returned.
 
 **fentry and fexit** do the same job as kprobe and kretprobe with less overhead, and the kernel checks the argument types. They
-need a newer kernel and are not available for every function on every architecture.
+need a newer kernel and are not available for every function on every architecture. A function of a kernel module works too: name it
+alone, or with its module, as in `[Fentry("nf_conntrack:nf_conntrack_in")]`.
 
 ## How to choose
 

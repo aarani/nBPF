@@ -5,7 +5,7 @@
 //   dotnet run eng/gen-vmlinux.cs -- --check            fails if the checked-in file is out of date
 //   dotnet run eng/gen-vmlinux.cs -- --all --out <f>    every structure, to measure what that costs (never checked in)
 //
-// The input is the kernel's own BTF, a pinned file in the repository (eng/vmlinux/*.btf.gz), never the running kernel's:
+// The input is the kernel's own BTF and that of its modules, pinned files in the repository (eng/vmlinux/*.btf.gz), never the running kernel's:
 // a build that read /sys/kernel/btf/vmlinux would produce different code on every machine.
 //
 // For each structure in the roots, a marker type (`Vmlinux.TaskStruct`) and one extension property per field a program
@@ -51,10 +51,14 @@ byte[] bytes = btfPath.EndsWith(".gz", StringComparison.Ordinal)
     ? Decompress(File.ReadAllBytes(btfPath))
     : File.ReadAllBytes(btfPath);
 var graph = BtfReader.Read(bytes);
+// The pinned kernel's modules, split BTF on top of it: the structures they add are generated with the kernel's. Not for another kernel's BTF (--btf).
+var modules = btfPath != pinned ? [] : Directory.GetFiles(Path.GetDirectoryName(pinned)!, "module-*.btf.gz").Order(StringComparer.Ordinal)
+    .Select(path => BtfReader.ReadSplit(Decompress(File.ReadAllBytes(path)), graph)).ToList();
+var allTypes = graph.Types.Concat(modules.SelectMany(m => m.OwnTypes)).ToList();
 
 // Every named structure or union, once: the kernel BTF has duplicates only for different definitions, so the first wins.
 var structs = new Dictionary<string, IBtfType>(StringComparer.Ordinal);
-foreach (var type in graph.Types)
+foreach (var type in allTypes)
 {
     if (type.Kind is BtfKind.Struct or BtfKind.Union && !string.IsNullOrEmpty(type.Name) && type.Name != "")
         structs.TryAdd(type.Name!, type);
@@ -189,7 +193,7 @@ foreach (var name in allNames)
 
 // Structures with no name of their own but the typedef that names them (atomic_t, ...): the value types need them.
 var typedefStructs = new Dictionary<string, IBtfType>(StringComparer.Ordinal);
-foreach (var typedef in graph.Types.OfType<IBtfTypedef>())
+foreach (var typedef in allTypes.OfType<IBtfTypedef>())
 {
     if (typedef.Target is { Kind: BtfKind.Struct or BtfKind.Union } target && string.IsNullOrEmpty(target.Name) && !structs.ContainsKey(typedef.Name!))
         typedefStructs.TryAdd(typedef.Name!, target);

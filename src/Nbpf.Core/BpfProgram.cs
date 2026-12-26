@@ -109,7 +109,7 @@ public sealed partial class BpfProgram : IDisposable
 
     /// <summary>
     /// Loads a hand-assembled BTF-typed program for <paramref name="function"/> (a kernel function, tracepoint, security hook or iterator, as
-    /// <paramref name="attachType"/> says), which is looked up in the running kernel's BTF. Attach it with <see cref="AttachTracing"/>,
+    /// <paramref name="attachType"/> says), which is looked up in the running kernel's BTF and then in its modules' (<c>module:function</c> names the module). Attach it with <see cref="AttachTracing"/>,
     /// <see cref="AttachIterator"/> or, for lsm_cgroup, <see cref="AttachCgroup(string, CgroupAttachMechanism)"/>.
     /// </summary>
     /// <remarks>The license is what the kernel is told the program has, and decides whether it may call GPL-only helpers: leaving <c>license</c> out declares the program GPL.</remarks>
@@ -118,11 +118,11 @@ public sealed partial class BpfProgram : IDisposable
         string license = "GPL", string? name = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(function);
-        var target = new TracingTarget(attachType, function);
-        var (expectedAttachType, attachBtfId) = TracingAttachment.ResolveForLoad(
-            target, TracingAttachment.LoadKernelBtf, KernelFeatures.Running);
+        var target = TracingTarget.Of(attachType, function);
+        using var kernel = KernelTypes.Running(KernelFeatures.Running);
+        var (expectedAttachType, attachBtfId, moduleFd) = TracingAttachment.ResolveForLoad(target, kernel, KernelFeatures.Running);
         var type = TracingAttachment.ProgramTypeFor(attachType);
-        var handle = BpfSyscall.LoadProgram(type, insns, license, name, expectedAttachType, attachBtfId);
+        var handle = BpfSyscall.LoadProgram(type, insns, license, name, expectedAttachType, attachBtfId, attachProgFd: moduleFd);
         return new BpfProgram(handle, type, tracingTarget: target,
             cgroupAttachType: attachType == TracingAttachType.LsmCgroup ? Nbpf.Core.CgroupAttachType.LsmCgroup : null);
     }

@@ -38,7 +38,7 @@
     <ProjectReference Include="../Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <GeneratorInput Include="$(RepoRoot)$(Generator);$(RepoRoot)eng/vmlinux/roots.txt;$(RepoRoot)eng/vmlinux/groups.txt;$(RepoRoot)eng/vmlinux/vmlinux-ubuntu-7.0.0-48-generic-amd64.btf.gz" />
+    <GeneratorInput Include="$(RepoRoot)$(Generator);$(RepoRoot)eng/vmlinux/roots.txt;$(RepoRoot)eng/vmlinux/groups.txt;$(RepoRoot)eng/vmlinux/vmlinux-ubuntu-7.0.0-48-generic-amd64.btf.gz;$(RepoRoot)eng/vmlinux/module-*.btf.gz" />
     <GeneratorInput Condition="'$(Group)' == 'Tracepoints'" Include="$(RepoRoot)eng/tracefs/*.formats.gz;$(RepoRoot)src/Nbpf.Kernel.Types/Vmlinux.g.cs" />
   </ItemGroup>
   <Target Name="GenerateKernelTypesGroup" BeforeTargets="CoreCompile;BeforeCompile" Inputs="@(GeneratorInput)" Outputs="$(GroupSource)">

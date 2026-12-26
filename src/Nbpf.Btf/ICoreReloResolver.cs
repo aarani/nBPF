@@ -15,5 +15,5 @@ public interface ICoreReloResolver
     /// Throws <see cref="CoreReloException"/> only when the relocation itself is broken;
     /// a missing target comes back as an exists-probe zero or a poisoned result.
     /// </summary>
-    CoreReloResult Resolve(BtfCoreRelo relo, IBtfTypeGraph localBtf, IBtfTypeGraph targetBtf);
+    CoreReloResult Resolve(BtfCoreRelo relo, IBtfTypeGraph localBtf, IBtfTypeGraph targetBtf, Func<IReadOnlyList<IBtfTypeGraph>>? moduleBtfs = null);
 }

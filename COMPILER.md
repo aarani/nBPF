@@ -237,7 +237,9 @@ public static int OnConnected(FexitContext ctx, KPtr<Vmlinux.Sock> sk, ulong uad
   `KPtr<Vmlinux.Void>` or a 64-bit integer; an integer or enum the C# integer of its size and sign (`bool` for `_Bool`); a
   structure passed by value an integer of its size. A kernel whose function has another type there than the pinned one is what
   `[Unchecked]` on the parameter is for.
-- A function the pinned BTF does not have (a module's, a point inside a function) leaves the parameters unchecked, read in
+- A function of a module is named as libbpf names it, `[Fentry("nf_conntrack:nf_conntrack_in")]`, or by its name alone where the kernel has none of that name,
+  and its parameters are checked against the module's prototype where the pinned modules have it (`eng/vmlinux`).
+- A function neither the pinned kernel nor its pinned modules have (another module's, a point inside a function) leaves the parameters unchecked, read in
   order as declared, with a warning (NBPF3006).
 - The program compiles to a function of one argument, the context, as the kernel calls it; the parameters are read from it at
   the start: context slots for fentry and fexit, registers of `struct pt_regs` (x86_64's or arm64's, by CO-RE) for a kprobe,
@@ -811,7 +813,7 @@ gives each type its kernel number and its BTF definition, and the object model, 
   are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)
 
-`eng/gen-kfuncs.cs` writes a `[KfuncStub]` for each function of the pinned BTF tagged `bpf_kfunc`, from its prototype: a struct pointer is a `KPtr<T>`, a
+`eng/gen-kfuncs.cs` writes a `[KfuncStub]` for each function of the pinned BTF tagged `bpf_kfunc`, the kernel's own and its modules', from its prototype: a struct pointer is a `KPtr<T>`, a
 pointer before an `__sz`/`__szk` argument and it are one `ref T`, `__str` is a literal, `__map` a map, `__ign` an address, and the iterator and work structures are
 opaque value types, and a `rdwr_buf_size` or `rdonly_buf_size` argument is the size of the type the caller asks for (`HidBpfGetData<T>`). It fails on a function
 it cannot generate. Casts, callbacks, `vprintk`, sched_ext's message functions (`ScxBpfError`, `ScxBpfDump`, `ScxBpfExit`) and the two session functions are
@@ -823,8 +825,27 @@ The kfuncs of struct_ops interfaces (sched_ext, the congestion controls, HID-BPF
 kernel has depends on its release and configuration. A qdisc's `enqueue` takes its drop list as `KPtr<Vmlinux.BpfSkBuffPtr>`, which is how the verifier types the
 `struct sk_buff **` of the kernel's prototype.
 
+**Kfuncs of modules.** The kfuncs of the pinned release's modules (conntrack's and NAT's, flow tables', FOU's, XFRM interfaces', BBR's and DCTCP's) are generated
+from their pinned split BTF, and each stub says its module, which has to be loaded. Conntrack is the usual one, `nf_conntrack` being a module on common
+distributions: a tc or XDP program looks a flow up and reads its `struct nf_conn` (`Nbpf.Kernel.Types.Net`), rather than keep an LRU map of its own.
+
+```csharp
+BpfSockTuple.Ipv4Struct flow = default;   // Nbpf.Kernel.Structs, from Nbpf.Kernel.Types.Bpf; filled from the packet
+BpfCtOpts opts = default;
+opts.NetnsId = -1;                        // the current network namespace
+opts.L4proto = 17;                        // UDP
+var ct = Kfuncs.BpfSkbCtLookup(skb, ref flow, ref opts);   // BpfXdpCtLookup in XDP
+if (ct.IsNull)
+    return TcAction.Ok;                   // opts.Error says why
+var status = ct.Status;
+Kfuncs.BpfCtRelease(ct);
+```
+
+The generated `bpf_ct_opts` is 16 bytes, which the kfuncs take from Linux 6.11; older kernels take only its first 12: declare a struct of those for them. A pointer to a structure the caller fills
+(`bpf_xfrm_info`, `bpf_fou_encap`, `nf_inet_addr`, the flow lookup's `bpf_fib_lookup` and `bpf_flowtable_opts`) is a `ref T` or `in T` of the program's own.
+
 A call is a `call` with `BPF_PSEUDO_KFUNC_CALL` relocated against an undefined symbol; the object's BTF declares the function `extern` with the pinned
-prototype, in `.ksyms`, which is what libbpf and nBPF's loader resolve by name against the running kernel. The verifier enforces the rest: trusted arguments,
+prototype, in `.ksyms`, which is what libbpf and nBPF's loader resolve by name against the running kernel and its modules. The verifier enforces the rest: trusted arguments,
 references released, the program types and the release that have the function.
 
 **Names with a suffix.** libbpf takes an extern's last `___flavour` suffix off before it looks the name up, and nBPF's loader does the same. Two sched_ext kfuncs
@@ -1360,7 +1381,7 @@ Still to do, as work lands:
     its address), bit-fields (`task.InExecve`, read as libbpf does: a relocated unit, size and two shifts), and enums of every size (a 64-bit one
     is described in the object by a 32-bit enum of the same name, a compatible kind that every kernel accepts). Anonymous members with no name are
     flattened into the parent. Each structure's accessors are a static class of its own (`TaskStructAccessors`), which keeps the compiler's time
-    and memory near linear (DESIGN.md §6.3). Everything in the pinned BTF is generated: the core (`Nbpf.Kernel.Types`) has every structure's marker type
+    and memory near linear (DESIGN.md §6.3). Everything in the pinned BTF is generated, the modules' structures with the kernel's: the core (`Nbpf.Kernel.Types`) has every structure's marker type
     and the curated accessors; the other accessors are packages named for what is in them (`eng/vmlinux/groups.txt`), generated at build time
     (`eng/build-kernel-types.sh`). The generator never numbers or invents a name: a collision it cannot resolve by rule stops it, and `eng/vmlinux/names.txt` holds the
     hand-chosen spellings.

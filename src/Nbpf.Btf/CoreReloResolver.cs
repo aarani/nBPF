@@ -17,7 +17,8 @@ namespace Nbpf.Btf;
 /// compatible with the local root's and whose <em>essential name</em> matches — the name
 /// with any "___flavor" suffix stripped, on both sides. Every candidate that matches the
 /// spec must agree on the resulting values; disagreement is a
-/// <see cref="CoreReloException"/>. Matching walks the spec by member <em>name</em>
+/// <see cref="CoreReloException"/>. Only when the target BTF has no type of the name is
+/// each module's own searched (libbpf's <c>bpf_core_find_cands</c>). Matching walks the spec by member <em>name</em>
 /// (recursing into anonymous target members), rechecking array bounds, and requires
 /// leaf field compatibility: any int matches any int, any pointer any pointer, arrays
 /// recurse on elements, composites match composites, enums match by essential name.</para>
@@ -40,8 +41,10 @@ public sealed class CoreReloResolver : ICoreReloResolver
     /// of types and in nested members or parameters, before the relocation fails.</summary>
     private const int MaxTypeDepth = 32;
 
-    public CoreReloResult Resolve(BtfCoreRelo relo, IBtfTypeGraph localBtf, IBtfTypeGraph targetBtf)
+    public CoreReloResult Resolve(
+        BtfCoreRelo relo, IBtfTypeGraph localBtf, IBtfTypeGraph targetBtf, Func<IReadOnlyList<IBtfTypeGraph>>? moduleBtfs = null)
     {
+        var target = new Target(targetBtf, moduleBtfs);
         var spec = ParseAccessString(relo);
 
         if (relo.TypeId > int.MaxValue || !localBtf.TryGetType((int)relo.TypeId, out var root))
@@ -56,7 +59,7 @@ public sealed class CoreReloResolver : ICoreReloResolver
             case BtfCoreReloKind.FieldSigned:
             case BtfCoreReloKind.FieldLShiftU64:
             case BtfCoreReloKind.FieldRShiftU64:
-                return ResolveField(relo, spec, root, targetBtf);
+                return ResolveField(relo, spec, root, target);
 
             case BtfCoreReloKind.TypeIdLocal:
                 // Needs no target at all — and ids drift during linking, so no validation.
@@ -67,11 +70,11 @@ public sealed class CoreReloResolver : ICoreReloResolver
             case BtfCoreReloKind.TypeExists:
             case BtfCoreReloKind.TypeSize:
             case BtfCoreReloKind.TypeMatches:
-                return ResolveType(relo, spec, root, targetBtf);
+                return ResolveType(relo, spec, root, target);
 
             case BtfCoreReloKind.EnumValExists:
             case BtfCoreReloKind.EnumValValue:
-                return ResolveEnumVal(relo, spec, root, targetBtf);
+                return ResolveEnumVal(relo, spec, root, target);
 
             default:
                 throw new CoreReloException($"Unsupported CO-RE relocation kind {relo.Kind}.");
@@ -81,7 +84,7 @@ public sealed class CoreReloResolver : ICoreReloResolver
     // ---- field relocations -------------------------------------------------------
 
     private static CoreReloResult ResolveField(
-        BtfCoreRelo relo, int[] spec, IBtfType root, IBtfTypeGraph targetBtf)
+        BtfCoreRelo relo, int[] spec, IBtfType root, Target target)
     {
         var local = WalkLocalField(relo, spec, root);
 
@@ -93,7 +96,7 @@ public sealed class CoreReloResolver : ICoreReloResolver
         ulong? newValue = null;
         IBtfType? newLeaf = null;
         byte newBitfieldSize = 0;
-        foreach (var candidate in Candidates(root, targetBtf))
+        foreach (var candidate in Candidates(root, target))
         {
             if (!TryMatchField(spec[0], local.Accessors, candidate,
                     out long bitOffset, out var leaf, out byte bitfieldSize))
@@ -378,7 +381,7 @@ public sealed class CoreReloResolver : ICoreReloResolver
     // ---- enum-value relocations --------------------------------------------------
 
     private static CoreReloResult ResolveEnumVal(
-        BtfCoreRelo relo, int[] spec, IBtfType root, IBtfTypeGraph targetBtf)
+        BtfCoreRelo relo, int[] spec, IBtfType root, Target target)
     {
         if (spec.Length != 1)
             throw new CoreReloException(
@@ -396,7 +399,7 @@ public sealed class CoreReloResolver : ICoreReloResolver
         ulong oldValue = relo.Kind == BtfCoreReloKind.EnumValExists ? 1 : localValue;
 
         ulong? newValue = null;
-        foreach (var candidate in Candidates(root, targetBtf))
+        foreach (var candidate in Candidates(root, target))
         {
             if (EnumValuesOf(candidate) is not { } values)
                 continue;
@@ -427,7 +430,7 @@ public sealed class CoreReloResolver : ICoreReloResolver
     // ---- type relocations --------------------------------------------------------
 
     private static CoreReloResult ResolveType(
-        BtfCoreRelo relo, int[] spec, IBtfType root, IBtfTypeGraph targetBtf)
+        BtfCoreRelo relo, int[] spec, IBtfType root, Target target)
     {
         RequireTypeSpec(relo, spec);
 
@@ -439,7 +442,7 @@ public sealed class CoreReloResolver : ICoreReloResolver
         };
 
         ulong? newValue = null;
-        foreach (var candidate in Candidates(root, targetBtf))
+        foreach (var candidate in Candidates(root, target))
         {
             bool matches = relo.Kind == BtfCoreReloKind.TypeMatches
                 ? TypesMatch(root, candidate, behindPtr: false, MaxTypeDepth)
@@ -662,19 +665,39 @@ public sealed class CoreReloResolver : ICoreReloResolver
 
     /// <summary>Target types that can stand in for the local root: compatible kind and
     /// the same essential name. Enums and 64-bit enums are interchangeable kinds.</summary>
-    private static IEnumerable<IBtfType> Candidates(IBtfType localRoot, IBtfTypeGraph targetBtf)
+    private static IEnumerable<IBtfType> Candidates(IBtfType localRoot, Target target)
     {
         string name = EssentialName(localRoot.Name);
         if (name.Length == 0)
             throw new CoreReloException(
                 $"Cannot search target candidates for anonymous local type id {localRoot.Id}.");
 
-        foreach (var type in targetBtf.Types)
+        var found = false;
+        foreach (var type in target.Btf.Types)
         {
             if (KindsCompatible(localRoot, type) && EssentialName(type.Name) == name)
+            {
+                found = true;
                 yield return type;
+            }
+        }
+
+        if (found || target.Modules is null)
+            yield break;
+
+        // The kernel's own BTF has no type of the name: a module's may. Only what each adds, not the kernel's again.
+        foreach (var module in target.Modules())
+        {
+            foreach (var type in module.OwnTypes)
+            {
+                if (KindsCompatible(localRoot, type) && EssentialName(type.Name) == name)
+                    yield return type;
+            }
         }
     }
+
+    /// <summary>What a relocation is resolved against: the target's BTF, and where to get the modules'.</summary>
+    private readonly record struct Target(IBtfTypeGraph Btf, Func<IReadOnlyList<IBtfTypeGraph>>? Modules);
 
     /// <summary>The name with any "___flavor" suffix stripped.</summary>
     private static string EssentialName(string name)

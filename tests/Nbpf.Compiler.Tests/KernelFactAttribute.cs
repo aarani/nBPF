@@ -54,6 +54,9 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>The test probes usdt-target.so, which only an x86_64 process can load.</summary>
     public bool UsdtTarget { get; set; }
 
+    /// <summary>A kernel module the test needs loaded, with its BTF (<see cref="TestModules"/>).</summary>
+    public string? NeedsModule { get; set; }
+
     public override string? Skip
     {
         get => base.Skip
@@ -62,6 +65,7 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
                 : null)
             ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
             ?? (NeedsFile is { } file && !File.Exists(file) ? $"there is no {file}" : null)
+            ?? (NeedsModule is { } module ? TestModules.SkipReason(module) : null)
             ?? (UsdtTarget && RuntimeInformation.ProcessArchitecture != Architecture.X64 ? "usdt-target.so is an x86_64 library." : null)
             ?? KernelRequirement.SkipReason(ProgType)
             ?? (Tracefs ? KernelRequirement.TracefsSkipReason() : null)
@@ -81,10 +85,15 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
 public sealed class KernelTheoryAttribute : TheoryAttribute, ITraitAttribute
 {
     public BpfProgType ProgType { get; set; } = BpfProgType.Xdp;
+    public string? MinKernel { get; set; }
+    public string? NeedsModule { get; set; }
 
     public override string? Skip
     {
-        get => base.Skip ?? KernelRequirement.SkipReason(ProgType);
+        get => base.Skip
+            ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
+            ?? (NeedsModule is { } module ? TestModules.SkipReason(module) : null)
+            ?? KernelRequirement.SkipReason(ProgType);
         set => base.Skip = value;
     }
 }
@@ -100,11 +109,17 @@ public sealed class KernelTraitDiscoverer : ITraitDiscoverer
 internal static class KernelRequirement
 {
     private static readonly Lazy<HashSet<string>> Functions = new(() =>
-        KernelBtf.TryLoadVmlinux(out var btf)
-            ? btf.Types.OfType<Nbpf.Btf.IBtfFunc>().Select(f => f.Name).ToHashSet(StringComparer.Ordinal)
-            : []);
+    {
+        if (!KernelBtf.TryLoadVmlinux(out var btf))
+            return [];
+        var names = btf.Types.OfType<Nbpf.Btf.IBtfFunc>().Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+        // And those of the loaded modules, which the loader looks in too.
+        foreach (var module in Directory.GetFiles("/sys/kernel/btf").Where(path => Path.GetFileName(path) != "vmlinux"))
+            names.UnionWith(Nbpf.Btf.BtfReader.ReadSplit(File.ReadAllBytes(module), btf).OwnTypes.OfType<Nbpf.Btf.IBtfFunc>().Select(f => f.Name));
+        return names;
+    });
 
-    /// <summary>Whether the running kernel's BTF has a function of this name.</summary>
+    /// <summary>Whether the BTF of the running kernel, or of a loaded module, has a function of this name.</summary>
     internal static bool HasFunction(string name) => OperatingSystem.IsLinux() && Functions.Value.Contains(name);
 
     internal static string? BpfLsmSkipReason()
