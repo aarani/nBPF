@@ -32,6 +32,7 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/on-program.bpf.o        freplace, fentry and fexit programs on those functions
 #   tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o            __kconfig, __ksym and kfunc externs
 #   tests/Nbpf.Elf.Tests/Fixtures/module-conntrack.bpf.o  kfuncs, fentry, fexit and CO-RE in a module (nf_conntrack)
+#   tests/Nbpf.Elf.Tests/Fixtures/module-testmod.bpf.o, module-struct-ops.bpf.o  the same, and struct_ops, in the tests' module (eng/kernel/testmod)
 #   tests/Nbpf.Elf.Tests/Fixtures/net-attach.bpf.o, lwt*.bpf.o  programs attached to sockmaps, sockets, the flow dissector and routes
 #   tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o     subprograms and globals, for the BTF tests
 #   tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o   globals in sections of their own, and string literals
@@ -91,8 +92,10 @@ compile "$elf_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/sample.bpf.o"
 # The externs fixture: kfuncs need ISA v3 kernels anyway.
 compile "$root/tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/extern.bpf.o" -mcpu=v3
 
-# The module BTF fixture, likewise.
-compile "$root/tests/Nbpf.Elf.Tests/Fixtures/module-conntrack.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/module-conntrack.bpf.o" -mcpu=v3 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+# The module BTF fixtures, likewise.
+for name in module-conntrack module-testmod module-struct-ops; do
+    compile "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/$name.bpf.o" -mcpu=v3 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+done
 
 # The CO-RE fixture: an object whose .BTF.ext actually carries core_relo records, for
 # the resolver fixture tests and the end-to-end CO-RE load in the container tests.
@@ -218,7 +221,7 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/elf-sample.btf.ext" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/sample.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/core-sample.bpf.o" \
-         "$root/tests/Nbpf.Elf.Tests/Fixtures/module-conntrack.bpf.o" \
+         "$root"/tests/Nbpf.Elf.Tests/Fixtures/{module-conntrack,module-testmod,module-struct-ops}.bpf.o \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/core-sample.btf.ext" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/xdp-drop.bpf.o" \

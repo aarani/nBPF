@@ -1417,7 +1417,7 @@ them: `i *= 2`, a bound that is only a parameter, a bound that cannot be ranged,
 Tail calls: no check of the stack budget or of the JIT when they mix with subprogram calls, none that the slots are filled or hold the right program type, and `TailCall` takes an `XdpContext`.
 
 **Program types.** `ctx.Arg(n)` of a kprobe with a runtime index is not provided, only `Arg0` to `Arg5`.
-struct_ops structures of kernel modules are not supported (module BTF is not read).
+A `[StructOps]` class implements a structure the pinned kernel or one of its pinned modules has; another module's structure is not known to the compiler (the loader implements it from a clang object).
 
 **Context fields.** Reading a field newer than the target kernel is not a compile error (the verifier refuses it).
 

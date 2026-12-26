@@ -29,9 +29,12 @@
 # that `make olddefconfig` drops for an unmet dependency fails the build instead of
 # producing a kernel that quietly lacks it.
 #
+# The qemu flavor also builds, for 6.1 and newer, the module the module BTF tests load (eng/kernel/testmod), against the kernel it built.
+#
 # Output, in OUT_DIR (default artifacts/kernel/, git-ignored):
 #   vmlinux-<ver>-nbpf   container: uncompressed arm64 Image (named like Apple's own)
 #   bzImage-<ver>-nbpf   qemu: x86_64 bzImage
+#   nbpf_testmod-<ver>-nbpf.ko   qemu, 6.1 and newer: the tests' module
 #   config-<ver>-nbpf    the final .config
 #   SHA256SUMS
 #
@@ -90,6 +93,7 @@ for since_fragment in "$root"/eng/kernel/nbpf-since-*.config "$root"/eng/kernel/
     fi
 done
 
+testmod=""
 case "$flavor" in
     container)
         arch=aarch64 image=arch/arm64/boot/Image make_target=Image out_name=vmlinux
@@ -105,6 +109,8 @@ case "$flavor" in
             dwarf=qemu-x86-dwarf-plain.config
         fi
         extra_fragments="$extra_fragments qemu-x86.config $dwarf"
+        # The tests' module (eng/kernel/testmod) is built for the kernels that take what it registers.
+        if [ "$(printf '%s\n' 6.1 "$kernel_version" | sort -V | head -n1)" = 6.1 ]; then testmod=1; fi
         arch=x86_64 image=arch/x86/boot/bzImage make_target=bzImage out_name=bzImage
         ;;
     *)
@@ -134,6 +140,7 @@ exec "$CONTAINER_RUNTIME" run --rm -i ${resources[@]+"${resources[@]}"} "${mount
     -e ARCH_EXPECTED="$arch" -e IMAGE="$image" -e MAKE_TARGET="$make_target" \
     -e OUT_NAME="$out_name" \
     -e CONFIG_ONLY="${CONFIG_ONLY:-}" \
+    -e TESTMOD="$testmod" \
     "$builder_image" bash -s <<'EOF'
 set -euo pipefail
 
@@ -209,7 +216,18 @@ fi
 
 make -s -j"$(nproc)" "$MAKE_TARGET"
 cp "$IMAGE" "/out/$OUT_NAME-$suffix"
+outputs=("$OUT_NAME-$suffix" "config-$suffix")
+if [ -n "$TESTMOD" ]; then
+    # `make modules` first, for Module.symvers, which a module built outside the tree is linked against.
+    make -s -j"$(nproc)" modules
+    cp -r /src/eng/kernel/testmod /build/testmod
+    make -s -j"$(nproc)" M=/build/testmod modules
+    # Without its BTF, made from the kernel's, the loader would find nothing in it, and the build only warns.
+    objdump -h /build/testmod/nbpf_testmod.ko | grep -qF ' .BTF ' || { echo "error: nbpf_testmod.ko has no BTF" >&2; exit 1; }
+    cp /build/testmod/nbpf_testmod.ko "/out/nbpf_testmod-$suffix.ko"
+    outputs+=("nbpf_testmod-$suffix.ko")
+fi
 cd /out
-sha256sum "$OUT_NAME-$suffix" "config-$suffix" > SHA256SUMS
+sha256sum "${outputs[@]}" > SHA256SUMS
 cat SHA256SUMS
 EOF

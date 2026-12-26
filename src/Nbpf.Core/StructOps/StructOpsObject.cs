@@ -12,9 +12,12 @@ namespace Nbpf.Core.ObjectFile;
 internal sealed record StructOpsDefinition(
     string Name, string Structure, bool Link, IBtfStruct Type, byte[] Data, IReadOnlyDictionary<int, string> Programs);
 
-/// <summary>A definition in the running kernel's layout: the types it names, the map value with its data members set, and where the programs' fds go in it.</summary>
+/// <summary>
+/// A definition in the running kernel's layout: the types it names, the map value with its data members set, and where the programs' fds go in it. For a
+/// structure of a module, the type ids are in <see cref="Module"/>'s BTF, which the programs and the map are given.
+/// </summary>
 internal sealed record StructOpsLayout(
-    int KernelTypeId, int ValueTypeId, byte[] Value, IReadOnlyList<(int Offset, string Program, int MemberIndex)> Functions);
+    int KernelTypeId, int ValueTypeId, byte[] Value, IReadOnlyList<(int Offset, string Program, int MemberIndex)> Functions, ModuleBtf? Module = null);
 
 /// <summary>
 /// Reads an object's struct_ops variables (as libbpf does) and lays them out for the running kernel, matching members by name. Pure: no syscalls.
@@ -78,11 +81,14 @@ internal static class StructOpsObject
         throw new InvalidDataException($"A member of '{variable}' points at '{symbol.Name}', which is not a program.");
     }
 
-    internal static StructOpsLayout Layout(StructOpsDefinition definition, IBtfTypeGraph kernel)
+    internal static StructOpsLayout Layout(StructOpsDefinition definition, KernelTypes types)
     {
         var (name, structure) = (definition.Name, definition.Structure);
+        // As libbpf: the map's value type, which the kernel declares where the structure may be implemented, says whose BTF has both, the kernel's or a module's.
+        var module = types.Find("bpf_struct_ops_" + structure, BtfKind.Struct)?.Module;
+        var kernel = module?.Btf ?? types.Vmlinux;
         if (kernel.Find(structure, BtfKind.Struct) is not IBtfStruct type)
-            throw new InvalidOperationException($"'{name}': the running kernel's BTF has no 'struct {structure}'.");
+            throw new InvalidOperationException($"'{name}': the running kernel's BTF has no 'struct {structure}'. {types.ModulesSearched}");
         // The map's value is the structure inside the kernel's own bookkeeping, which it declares for each structure BPF may implement.
         if (kernel.Find("bpf_struct_ops_" + structure, BtfKind.Struct) is not IBtfStruct value ||
             value.Members.Where(m => Strip(m.Type)?.Id == type.Id).ToList() is not [var data])
@@ -142,7 +148,7 @@ internal static class StructOpsObject
         if (placed != definition.Programs.Count)
             throw new InvalidDataException($"'{name}' has a relocation that is at no member of 'struct {structure}'.");
 
-        return new StructOpsLayout(type.Id, value.Id, bytes, functions);
+        return new StructOpsLayout(type.Id, value.Id, bytes, functions, module);
     }
 
     /// <summary>

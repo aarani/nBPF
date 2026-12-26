@@ -142,9 +142,18 @@ internal sealed class KernelTypes : IDisposable
         }
     }
 
+    /// <summary>
+    /// Leaves the module's BTF open past this, for the caller to close: what is made with it later needs it (a struct_ops map). Null where it is the caller's
+    /// already, or nothing owns it.
+    /// </summary>
+    internal BpfBtfHandle? Keep(ModuleBtf module) => module.Handle is { } handle && _kept.Add(handle) ? handle : null;
+
+    private readonly HashSet<BpfBtfHandle> _kept = [];
+
     public void Dispose()
     {
         foreach (var module in _modules?.Modules ?? [])
-            module.Handle?.Dispose();
+            if (module.Handle is { } handle && !_kept.Contains(handle))
+                handle.Dispose();
     }
 }

@@ -26,4 +26,7 @@ public enum BpfAttachFeature
 
     /// <summary>A program calls a kfunc of a kernel module (Linux 5.16).</summary>
     ModuleKfunc,
+
+    /// <summary>A struct_ops map implements a structure of a kernel module (Linux 6.9).</summary>
+    ModuleStructOps,
 }

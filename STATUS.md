@@ -136,6 +136,7 @@ eng/helper-probes/     The recorded results per kernel
 eng/gen-kernel-btf.sh  Regenerates the minimized 5.4/6.8 kernel BTF fixtures
 eng/build-kernel.sh    Builds BPF-capable kernels: arm64 for Apple `container`, x86_64 for QEMU
 eng/kernel/            Their base config (Apple's default kernel) and config fragments
+eng/kernel/testmod/    The module the module BTF tests load (C), which eng/build-kernel.sh builds for the QEMU kernels from 6.1 on
 eng/qemu-test.sh       Boots a kernel in QEMU and runs the Linux tests inside it (CI)
 eng/qemu-init.sh       The QEMU guest's init: mounts, runs the tests, powers off
 ```
@@ -919,8 +920,8 @@ told the release it needs (`BpfFeatureUnsupportedException`).
 - **struct_ops:** the object's variables name the programs that implement each
   member, and set the data members. Members are matched by name with the running
   kernel's `bpf_struct_ops_<structure>`, so `tcp_congestion_ops`, `sched_ext_ops`
-  and any other structure the kernel registers from BPF work alike; structures
-  of kernel modules don't (module BTF isn't read). Each `Attach` makes a map and,
+  and any other structure the kernel registers from BPF work alike, a module's too
+  (found in its BTF, 6.9). Each `Attach` makes a map and,
   from 6.4, a link, which goes with the process; before 6.4, on 6.4 and 6.5 for
   a structure they cannot link (one without `validate` and `update`), or with
   `StructOpsAttachMechanism.Map`, the registration stays until disposed. Linux
@@ -1410,7 +1411,9 @@ x86_64 bzImage from the kernel's own defconfig and KVM guest config, plus
 bullseye container (gcc 10, pahole 1.20) and fetches bullseye from
 `archive.debian.org`, now that its security updates are gone from the regular
 mirrors. The kernel is cached on the build script and fragments, so it's only
-rebuilt when they change. The workflow also uploads it as a workflow artifact,
+rebuilt when they change. From 6.1 the build also makes the tests' module, `nbpf_testmod` (`eng/kernel/testmod`: kfuncs, a function and a
+tracepoint to trace, a per-CPU variable and, from 6.12, a struct_ops), which the guest loads before the tests, so that the module BTF cases run
+on kernels with no distribution modules. The workflow also uploads it as a workflow artifact,
 `qemu-kernel-<version>-<hash of the script and fragments>`, which a later run
 (another pull request, whose cache can't see this one's) downloads instead of
 building.
@@ -1430,7 +1433,8 @@ eng/qemu-test.sh artifacts/kernel/bzImage-7.0.14-nbpf
 filesystem is the runner's own, shared read-only over 9p, so the same .NET SDK
 and paths are there. The checkout is shared writable at its own path.
 `eng/qemu-init.sh`, the guest's init, mounts `/proc`, `/sys`, `/dev`, tracefs, cgroup v2 and tmpfs,
-brings up loopback (`dotnet test` talks to its test host over localhost), gives
+brings up loopback (`dotnet test` talks to its test host over localhost), loads
+the tests' module where the build made one, gives
 IMA a policy that measures what is executed from tmpfs (for the LSM test that
 asks for a digest), runs the prebuilt tests with `--no-build`, and powers off. The output is written to
 `artifacts/qemu/output.log`, which the script prints, and the test exit code
