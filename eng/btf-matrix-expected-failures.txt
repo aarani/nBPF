@@ -1,0 +1,15 @@
+# CO-RE relocations of the fixtures that a kernel of the matrix (eng/btf-matrix.tsv) cannot satisfy, for CoreReloMatrixTests (DESIGN.md 8.3).
+# Each line:
+#
+#   <object, from the repository's root> <what is relocated> <kernels> <why>
+#
+# The kernels are *, or a comma-separated list of names of the matrix and of series such as <5.14 and >=6.1. A relocation that fails on a
+# kernel and is not listed for it fails the tests, and so does one listed for a kernel where it resolves.
+tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o task_struct.__state <5.14 the field is called state before 5.14
+tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o task_struct___old.state >=5.14 the field is called __state from 5.14
+tests/Nbpf.Elf.Tests/Fixtures/core-relos.bpf.o task_struct.__state <5.14 the field is called state before 5.14
+tests/Nbpf.Elf.Tests/Fixtures/core-relos.bpf.o task_struct.pid * the fixture declares pid as a long on purpose: the kernel's is 4 bytes, and a signed access cannot be resized
+tests/Nbpf.Elf.Tests/Fixtures/core-relos.bpf.o bpf_map_type::BPF_MAP_TYPE_RINGBUF <5.8 ring buffers are new in 5.8
+tests/Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o kernfs_node.id <5.5 kernfs_node's id is a union before 5.5, not a number
+artifacts/interop/theirs/xdp_firewall.bpf.o xdp_md.data <5.6 the 5.4 kernels' BTF has no struct xdp_md: the kernel itself does not use the type
+artifacts/interop/theirs/xdp_firewall.bpf.o xdp_md.data_end <5.6 the 5.4 kernels' BTF has no struct xdp_md: the kernel itself does not use the type

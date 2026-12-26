@@ -4,7 +4,7 @@
 //
 //   dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz> <output.btf>
 //
-// Needs zstd, xz and gzip on the PATH for whichever the image uses.
+// Needs zstd, xz, gzip and lz4 on the PATH for whichever the image uses.
 #:property PublishAot=false
 #:property TreatWarningsAsErrors=false
 #:property NuGetAudit=false
@@ -39,6 +39,7 @@ static byte[]? Vmlinux(byte[] image)
         ([0x28, 0xb5, 0x2f, 0xfd], "zstd"),
         ([0xfd, (byte)'7', (byte)'z', (byte)'X', (byte)'Z', 0x00], "xz"),
         ([0x1f, 0x8b, 0x08], "gzip"),
+        ([0x02, 0x21, 0x4c, 0x18], "lz4"), // the legacy frame the kernel writes
     ];
     foreach (var (magic, tool) in codecs)
     {

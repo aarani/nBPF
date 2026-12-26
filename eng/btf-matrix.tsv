@@ -1,0 +1,36 @@
+# The kernels of the CO-RE portability matrix (DESIGN.md 8.3), whose BTF eng/fetch-btf-matrix.sh downloads: one line each, whitespace-separated.
+#
+#   name      what the tests call the kernel: distribution, its release, the kernel
+#   series    the kernel series, which the expected failures (eng/btf-matrix-expected-failures.txt) compare with
+#   kind      btfhub: a tarball of BTFHub's archive, for kernels that shipped without BTF. deb, rpm: the distribution's kernel package, whose
+#             boot image carries the BTF. repo: a file of this repository
+#   sha256    of what is downloaded ("-" for a file of the repository)
+#   source    a URL that keeps serving the same file (BTFHub by commit, Launchpad, snapshot.debian.org, the vault or archive of the others), or the path
+#
+# x86_64 only, as CI (KERNELS.md). Every series KERNELS.md supports has a kernel here, and a test fails if one does not.
+#
+# name                                series  kind    sha256                                                            source
+ubuntu-18.04-5.4.0-91                 5.4     btfhub  0f819370fc42469c85bbc26f29fa183992b1bd2eac2298c39119568488fad1aa  https://github.com/aquasecurity/btfhub-archive/raw/39d06418ebdf3cd3cc80267d2efe68bb227092c2/ubuntu/18.04/x86_64/5.4.0-91-generic.btf.tar.xz
+ubuntu-20.04-5.4.0-26                 5.4     btfhub  f5435aba2a2f85c289dec4c52f7f3f01f7139f3143561e9c1b02ced174514b9d  https://github.com/aquasecurity/btfhub-archive/raw/39d06418ebdf3cd3cc80267d2efe68bb227092c2/ubuntu/20.04/x86_64/5.4.0-26-generic.btf.tar.xz
+centos-7-5.4.28                       5.4     btfhub  67ed4dc0a63f332855262907509b6d80a3732a492e08ae791cdb82ebc2334259  https://github.com/aquasecurity/btfhub-archive/raw/39d06418ebdf3cd3cc80267d2efe68bb227092c2/centos/7/x86_64/5.4.28-200.el7.x86_64.btf.tar.xz
+oracle-7-uek6-5.4.17                  5.4     btfhub  168df8f88ae0e8e8d8e23e5cea2cd88c170936b92d7605ef312c2c354d6d6e46  https://github.com/aquasecurity/btfhub-archive/raw/39d06418ebdf3cd3cc80267d2efe68bb227092c2/ol/7/x86_64/5.4.17-2136.301.0.el7uek.x86_64.btf.tar.xz
+fedora-30-5.6.13                      5.6     btfhub  77221f36f2101ef26a7532d6e829e2f13d76ceb67a090348a23fe4e1358858c8  https://github.com/aquasecurity/btfhub-archive/raw/39d06418ebdf3cd3cc80267d2efe68bb227092c2/fedora/30/x86_64/5.6.13-100.fc30.x86_64.btf.tar.xz
+ubuntu-20.04-5.8.0-63                 5.8     btfhub  d00037ea649e2ac209267619c88dceecc31f5bbf4ef9f2d139dddeabc2c0f2a6  https://github.com/aquasecurity/btfhub-archive/raw/39d06418ebdf3cd3cc80267d2efe68bb227092c2/ubuntu/20.04/x86_64/5.8.0-63-generic.btf.tar.xz
+debian-10-backports-5.10              5.10    btfhub  c5a7363909f8991fbeb89f2e0a4ff66ccd1cdc1461bac80cb802475c6cd157f9  https://github.com/aquasecurity/btfhub-archive/raw/39d06418ebdf3cd3cc80267d2efe68bb227092c2/debian/10/x86_64/5.10.0-0.deb10.30-cloud-amd64.btf.tar.xz
+debian-11-5.10.46                     5.10    deb     3ef2cf49cd1a8c8e69fb8e549f8dfd96a6652261c1f319774df23e797a9ff89d  https://snapshot.debian.org/file/d8f40df2e83b8701209eb5846a2ca9a79d74895d
+ubuntu-20.04-5.11.0-1027-azure        5.11    btfhub  e38684dcfc1177146fcb481be073eb4556dff7d6c10424cc1b5f37eb7d0e92f3  https://github.com/aquasecurity/btfhub-archive/raw/39d06418ebdf3cd3cc80267d2efe68bb227092c2/ubuntu/20.04/x86_64/5.11.0-1027-azure.btf.tar.xz
+rocky-9.0-5.14.0-70                   5.14    rpm     022935690ee9e6e182c424041075885216411fd0720b89e29251ec12f5ffe3a9  https://dl.rockylinux.org/vault/rocky/9.0/BaseOS/x86_64/os/Packages/k/kernel-core-5.14.0-70.30.1.el9_0.x86_64.rpm
+rocky-9.4-5.14.0-427                  5.14    rpm     a81f796ae7fb4c8c72dea60a344c5dd9755dc0bdfe84a1325129abfa5fba9715  https://dl.rockylinux.org/vault/rocky/9.4/BaseOS/x86_64/os/Packages/k/kernel-core-5.14.0-427.16.1.el9_4.x86_64.rpm
+ubuntu-22.04-5.15.0-25                5.15    deb     ac69df20790c48217eb1386ef81fd10d3f20a4ede4dab81cc107c65d29549fa0  https://launchpad.net/ubuntu/+archive/primary/+files/linux-image-unsigned-5.15.0-25-generic_5.15.0-25.25_amd64.deb
+debian-12-6.1.27                      6.1     deb     0328d7edbb888a79f71882f288efb426ce09e7c571db730c6a3ce7148a0388b0  https://snapshot.debian.org/file/d2818e802c0a68202be054e7e47b5dada968167b
+opensuse-leap-15.6-6.4.0              6.4     rpm     736fd07323ac9c4d7a11a07903bc1528d51dc7e2a8fe5ae21c3c8796db694a9d  https://download.opensuse.org/distribution/leap/15.6/repo/oss/x86_64/kernel-default-base-6.4.0-150600.21.2.150600.10.76.x86_64.rpm
+fedora-39-6.5.6                       6.5     rpm     32f85c18ea50ace652bcd92d4f04352cecd32e06eae55cd8552614df87430425  https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/39/Everything/x86_64/os/Packages/k/kernel-core-6.5.6-300.fc39.x86_64.rpm
+azurelinux-3.0-6.6.57                 6.6     rpm     02b48e1df41ca4835cbe1f5c53fd04e4a63d8571422a5f0afe67dab148542b42  https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/k/kernel-6.6.57.1-5.azl3.x86_64.rpm
+ubuntu-24.04-6.8.0-31                 6.8     deb     35115ceb5ddc1e73034a73d6b064b9c6d38c534f20279fd7229c510515b931d8  https://launchpad.net/ubuntu/+archive/primary/+files/linux-image-unsigned-6.8.0-31-generic_6.8.0-31.31_amd64.deb
+fedora-41-6.11.4                      6.11    rpm     2eaba605e414161229e6606209a5b7bacb2807e658d4fe63e733d1ce1127a8f0  https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/Everything/x86_64/os/Packages/k/kernel-core-6.11.4-301.fc41.x86_64.rpm
+debian-13-6.12.38                     6.12    deb     fad24f62fbf7df4cb0c987fe76abf0b694f504d0084913f7280965f19cd71303  https://snapshot.debian.org/file/83cf97c1c065a3ca23e0acdd2d16e75798606acf
+rocky-10.0-6.12.0-55                  6.12    rpm     fab067ee2c602366c9687592dc5792d6ba44a024c14806ef8662b465d4a9be15  https://dl.rockylinux.org/vault/rocky/10.0/BaseOS/x86_64/os/Packages/k/kernel-core-6.12.0-55.12.1.el10_0.x86_64.rpm
+fedora-42-6.14.0                      6.14    rpm     d096d400392005e28c0664a88491be4df9109152489a4bf0dc5031d802a158a5  https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Everything/x86_64/os/Packages/k/kernel-core-6.14.0-63.fc42.x86_64.rpm
+ubuntu-25.10-6.17.0-5                 6.17    deb     dcdfa5c283745b77660e4743d3ef980b8430f486df5e3bffbaa8498bd93e3bc4  https://launchpad.net/ubuntu/+archive/primary/+files/linux-image-unsigned-6.17.0-5-generic_6.17.0-5.5_amd64.deb
+debian-13-backports-6.18.15           6.18    deb     38e4ed31979895fa43401b01e2a6ec256d3a7ff3850f6408cf638d5df617eb27  https://snapshot.debian.org/file/fe820dd65f52f52369869425fcb210fea09135a7
+ubuntu-26.04-7.0.0-48                 7.0     repo    -                                                                 eng/vmlinux/vmlinux-ubuntu-7.0.0-48-generic-amd64.btf.gz

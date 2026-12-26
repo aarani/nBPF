@@ -2,8 +2,8 @@
 # The libbpf differential oracle (DESIGN.md 8.2): every clang-built object of the tests, relocated by libbpf and by nBPF against the same
 # BTF, and the two compared instruction for instruction.
 #
-#   eng/interop-libbpf-oracle.sh   (Linux, root or sudo, clang, gcc, make, git, libelf and zlib headers, the solution built in Release,
-#                                   and eng/interop-libbpf-objects.sh run before, which builds the objects of tests/Interop)
+#   eng/interop-libbpf-oracle.sh   (Linux, root or sudo, clang, gcc, make, git, libelf and zlib headers, what eng/fetch-btf-matrix.sh needs,
+#                                   the solution built in Release, and eng/interop-libbpf-objects.sh run before, which builds tests/Interop)
 #
 # The libbpf side is tests/Interop/libbpf-relocate.c, built against the libbpf release pinned below, so that the oracle does not move with
 # the runner's image. It writes what it relocated to artifacts/interop/oracle, and Nbpf.Core.Tests' LibbpfOracleTests relocates the same
@@ -43,12 +43,15 @@ objects=(tests/Nbpf.Elf.Tests/Fixtures/*.bpf.o "$theirs"/*.bpf.o tests/Nbpf.Comp
 gzip -dc eng/vmlinux/*.btf.gz > "$out/vmlinux-pinned.btf"
 $sudo "$out/libbpf-relocate" "$out/vmlinux-pinned.btf" "${objects[@]}" > "$out/pinned.libbpf.txt" 2> "$out/pinned.libbpf.log" \
     || { cat "$out/pinned.libbpf.log"; exit 2; }
-# The cross-kernel fixture again against older kernels, where its relocations have other answers, and some have none.
-for btf in tests/Nbpf.Btf.Tests/Fixtures/vmlinux-*.min.btf; do
-    name="$(basename "$btf" .min.btf)"
-    $sudo "$out/libbpf-relocate" "$btf" tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o > "$out/$name.libbpf.txt" 2> "$out/$name.libbpf.log" \
+# The objects with CO-RE relocations again against every kernel of the portability matrix, where they have other answers, and some have none.
+# The test fails if an object that has relocations is missing from this list.
+eng/fetch-btf-matrix.sh
+core=(tests/Nbpf.Elf.Tests/Fixtures/{core-sample,core-kernels,core-relos,iter-walk}.bpf.o "$theirs"/*.bpf.o)
+while read -r name _ <&3; do
+    [[ -z "$name" || "$name" == \#* ]] && continue
+    $sudo "$out/libbpf-relocate" "artifacts/btf-matrix/$name.btf" "${core[@]}" > "$out/$name.libbpf.txt" 2> "$out/$name.libbpf.log" < /dev/null \
         || { cat "$out/$name.libbpf.log"; exit 2; }
-done
+done 3< eng/btf-matrix.tsv
 
 # The variables go through `env` so that sudo cannot drop them; NBPF_ORACLE_REQUIRED makes a test that finds no dumps fail instead of passing without doing anything.
 $sudo env "NBPF_ORACLE_DIR=$PWD/$out" "NBPF_ORACLE_ROOT=$PWD" "NBPF_ORACLE_REQUIRED=1" "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" "HOME=$HOME" \

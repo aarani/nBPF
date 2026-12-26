@@ -24,5 +24,7 @@
     <InternalsVisibleTo Include="Nbpf.Core.Tests" />
     <!-- The compiler's tests run its objects through the loader's pure stages (map planning, linking). -->
     <InternalsVisibleTo Include="Nbpf.Compiler.Tests" />
+    <!-- The CO-RE portability matrix patches instructions as the loader does, without loading them. -->
+    <InternalsVisibleTo Include="Nbpf.Btf.Tests" />
   </ItemGroup>
 </Project>
