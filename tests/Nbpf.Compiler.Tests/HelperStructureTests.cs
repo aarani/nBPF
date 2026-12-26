@@ -25,7 +25,7 @@ public class HelperStructureTests
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "nBPF.sln")))
             root = root.Parent;
-        var path = Directory.GetFiles(Path.Combine(root!.FullName, "eng", "vmlinux"), "*.btf.gz").Single();
+        var path = Directory.GetFiles(Path.Combine(root!.FullName, "eng", "vmlinux"), "vmlinux-*.btf.gz").Single();
         using var input = new GZipStream(File.OpenRead(path), CompressionMode.Decompress);
         var bytes = new MemoryStream();
         input.CopyTo(bytes);
