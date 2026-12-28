@@ -24,7 +24,7 @@ public class KernelChecksumTests
 {
     private const int EthernetLength = 14;
     private const long Invalid = -22, Fault = -14, BadMessage = -74; // EINVAL, EFAULT, EBADMSG
-    private const uint ChecksumComplete = 1u << 2; // BPF_F_TEST_SKB_CHECKSUM_COMPLETE
+    private const BpfTestRunFlags ChecksumComplete = BpfTestRunFlags.SkbChecksumComplete;
 
     private static readonly Lazy<byte[]> Object = new(() => ObjectWriterTests.WriteObject("ChecksumRewrite"));
 
@@ -200,41 +200,17 @@ public class KernelChecksumTests
 
     // ------------------------------------------------------------ running
 
-    /// <summary>The attributes of BPF_PROG_TEST_RUN with the flags after them, which the loader has no use for.</summary>
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FlaggedTestRun
-    {
-        public ProgTestRunAttr Run;
-        public uint Flags;
-    }
-
     /// <summary>BPF_PROG_TEST_RUN, with the packet the program leaves, or the negative errno the run ends with (and no packet).</summary>
-    private static (long Error, uint Action, byte[] Frame) TestRun(BpfProgram program, byte[] frame, uint flags = 0)
+    private static (long Error, uint Action, byte[] Frame) TestRun(BpfProgram program, byte[] frame, BpfTestRunFlags flags = BpfTestRunFlags.None)
     {
-        var output = new byte[frame.Length + 256];
-        var input = GCHandle.Alloc(frame, GCHandleType.Pinned);
-        var pinned = GCHandle.Alloc(output, GCHandleType.Pinned);
         try
         {
-            var attr = new FlaggedTestRun
-            {
-                Run = new ProgTestRunAttr
-                {
-                    ProgFd = (uint)program.Handle.Fd,
-                    DataSizeIn = (uint)frame.Length,
-                    DataIn = (ulong)input.AddrOfPinnedObject(),
-                    DataSizeOut = (uint)output.Length,
-                    DataOut = (ulong)pinned.AddrOfPinnedObject(),
-                },
-                Flags = flags,
-            };
-            var error = BpfSyscall.Invoke(BpfCmd.ProgTestRun, ref attr);
-            return error < 0 ? (error, 0, []) : (0, attr.Run.Retval, output[..(int)attr.Run.DataSizeOut]);
+            var result = program.TestRun(new BpfTestRunOptions { Data = frame, DataOutSize = frame.Length + 256, Flags = flags });
+            return (0, result.ReturnValue, result.Data);
         }
-        finally
+        catch (BpfException e)
         {
-            input.Free();
-            pinned.Free();
+            return (-e.Errno, 0, []);
         }
     }
 
@@ -245,7 +221,7 @@ public class KernelChecksumTests
         return (output, result);
     }
 
-    private static (long Error, byte[] Frame, NatResult Result) TryRewrite(string program, byte[] frame, NatRule rule, uint flags = 0)
+    private static (long Error, byte[] Frame, NatResult Result) TryRewrite(string program, byte[] frame, NatRule rule, BpfTestRunFlags flags = BpfTestRunFlags.None)
     {
         using var obj = BpfObject.Load(Object.Value);
         obj.Maps["rule"].AsTyped<uint, NatRule>()[0u] = rule;

@@ -93,7 +93,7 @@ public sealed class KernelTheoryAttribute : TheoryAttribute, ITraitAttribute
     public override string? Skip
     {
         get => base.Skip
-            ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
+            ?? (MinKernel is { } oldest && OperatingSystem.IsLinux() ? Requirements.KernelVersion(oldest) : null)
             ?? KernelRequirement.SkipReason(ProgType);
         set => base.Skip = value;
     }
