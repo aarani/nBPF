@@ -25,6 +25,21 @@ public class XdpAttachTests
     private const int Datagrams = 10;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>Each test starts with nothing on loopback, whatever the one before it has just closed.</summary>
+    public XdpAttachTests()
+    {
+        if (KernelFeatureRequirement.SkipReason(BpfMapType.Unspec, BpfProgType.Xdp) is null)
+            LoopbackIsFree();
+    }
+
+    /// <summary>
+    /// Waits until loopback has no XDP program. Closing a link's descriptor detaches the program only once the last copy of the descriptor is closed, and a
+    /// process that another test is starting holds one until it runs its own program (<see cref="DetachSettle"/>): for that moment the interface is still
+    /// taken, and an attach is refused with EBUSY. A netlink detach is done when it returns.
+    /// </summary>
+    private static void LoopbackIsFree() =>
+        DetachSettle.Until(() => InterfaceAttachments.Query(Loopback).Xdp.Count == 0, "loopback still had an XDP program");
+
     [Fact]
     public void Non_xdp_program_is_refused()
     {
@@ -101,6 +116,7 @@ public class XdpAttachTests
             Assert.Equal(Loopback, attachment.InterfaceName);
 
         // Detached: the interface takes another.
+        LoopbackIsFree();
         using var again = program.Attach(Loopback, XdpAttachMode.Generic);
         Assert.Equal(Loopback, again.InterfaceName);
     }
@@ -123,6 +139,7 @@ public class XdpAttachTests
         }
 
         // Detaching really freed the interface.
+        LoopbackIsFree();
         using var again = program.AttachXdp(Loopback, XdpAttachMode.Generic, mechanism);
         Assert.Equal(Loopback, again.InterfaceName);
     }
@@ -148,6 +165,7 @@ public class XdpAttachTests
             hasLinks = false;
         }
 
+        LoopbackIsFree();
         using var auto = program.AttachXdp(Loopback, XdpAttachMode.Generic);
         Assert.Equal(hasLinks ? XdpAttachMechanism.Link : XdpAttachMechanism.Netlink, auto.Mechanism);
     }
