@@ -9,7 +9,7 @@ You need the .NET 10 SDK. [README.md](README.md#building-and-testing) says more 
 
 ```bash
 dotnet build
-dotnet test tests/Nbpf.Btf.Tests tests/Nbpf.Elf.Tests tests/Nbpf.Compiler.Tests   # these need no kernel
+dotnet test tests/Nbpf.Btf.Tests tests/Nbpf.Elf.Tests tests/Nbpf.Testing.Tests tests/Nbpf.Compiler.Tests   # these need no kernel
 eng/test-linux.sh                                                                 # the loader tests, in a privileged Linux container
 ```
 

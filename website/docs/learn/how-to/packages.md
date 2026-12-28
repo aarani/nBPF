@@ -29,8 +29,8 @@ You can reference the individual packages instead.
 |---|---|
 | `Nbpf.Kernel` | Always |
 | `Nbpf.Compiler` | Always: without it nothing is compiled to BPF |
-| `Nbpf.Kernel.Types` | The program reads kernel structures (`Vmlinux.CurrentTask()`, `task_struct`) or the common packet headers (`Ethhdr`, `Iphdr`) |
-| `Nbpf.Kernel.Types.Net` | It reads `Udphdr`, `Tcphdr`, sockets and other networking structures |
+| `Nbpf.Kernel.Types` | The program reads kernel structures (`Vmlinux.CurrentTask()`, `task_struct`) or packet headers (`Ethhdr`, `Iphdr`, `Udphdr`, `Tcphdr`) |
+| `Nbpf.Kernel.Types.Net` | It reads sockets and other networking structures of the kernel |
 | `Nbpf.Kernel.Types.Tracepoints` | A tracepoint program reads the fields of its event |
 | `Nbpf.Kernel.Types.Fs`, `.Mm`, `.Sched`, `.Block`, `.Trace`, `.Bpf`, `.Security`, `.Drivers`, `.Virt`, `.Arch`, `.Misc` | It reads structures of that part of the kernel |
 
