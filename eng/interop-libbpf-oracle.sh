@@ -46,7 +46,7 @@ $sudo "$out/libbpf-relocate" "$out/vmlinux-pinned.btf" "${objects[@]}" > "$out/p
 # The objects with CO-RE relocations again against every kernel of the portability matrix, where they have other answers, and some have none.
 # The test fails if an object that has relocations is missing from this list.
 eng/fetch-btf-matrix.sh
-core=(tests/Nbpf.Elf.Tests/Fixtures/{core-sample,core-kernels,core-relos,iter-walk}.bpf.o "$theirs"/*.bpf.o)
+core=(tests/Nbpf.Elf.Tests/Fixtures/{core-sample,core-kernels,core-relos,iter-walk,test-run-netfilter}.bpf.o "$theirs"/*.bpf.o)
 while read -r name _ <&3; do
     [[ -z "$name" || "$name" == \#* ]] && continue
     $sudo "$out/libbpf-relocate" "artifacts/btf-matrix/$name.btf" "${core[@]}" > "$out/$name.libbpf.txt" 2> "$out/$name.libbpf.log" < /dev/null \
