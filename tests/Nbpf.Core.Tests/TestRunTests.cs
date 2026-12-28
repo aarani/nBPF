@@ -176,6 +176,52 @@ public class TestRunTests
         Assert.Equal(TcAction.Shot, program.Run(Udp(53).Build(), new SkbRunOptions { Context = new SkbContext { Mark = 0xdead } }).Action);
     }
 
+    [KernelFeatureFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.19")]
+    public void Tc_reads_the_linear_part_directly_and_the_fragments_through_helpers()
+    {
+        using var obj = Load("test-run");
+        var lengths = new TcProgram(obj.Programs["linear_length"]);
+        var frame = Udp(53).Build();
+        const int Headers = 14 + 20; // Ethernet and IPv4: the UDP header and the payload go in a fragment
+
+        var whole = lengths.Run(frame);
+        Assert.Equal(((uint)frame.Length, (uint)frame.Length), (whole.Context.Cb[0], whole.Context.Cb[1]));
+
+        var split = lengths.Run(frame, new SkbRunOptions { LinearLength = Headers });
+        Assert.Equal(((uint)Headers, (uint)frame.Length), (split.Context.Cb[0], split.Context.Cb[1]));
+        Assert.Equal(frame, split.Data);
+
+        // The helpers reach what the program cannot read directly: the UDP checksum they fix is in the fragment. The IP header stays in the linear part,
+        // which newer kernels refuse a run without.
+        var rewritten = new TcProgram(obj.Programs["redirect_address"]).Run(frame, new SkbRunOptions { LinearLength = Headers });
+        Assert.Equal(IPAddress.Parse(NatAddress), rewritten.Packet.IPv4!.Destination);
+        Assert.True(rewritten.Packet.ChecksumsValid);
+        Assert.Equal("test"u8.ToArray(), rewritten.Packet.Payload.ToArray());
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.SchedCls)]
+    public void The_linear_part_is_an_Ethernet_header_at_least_and_the_frame_at_most()
+    {
+        using var obj = Load("test-run");
+        var program = new TcProgram(obj.Programs["linear_length"]);
+        var frame = Udp(53).Build();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => program.Run(frame, new SkbRunOptions { LinearLength = 13 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => program.Run(frame, new SkbRunOptions { LinearLength = frame.Length + 1 }));
+        // All of the frame is what every kernel does, so this runs on the ones that take no fragments too.
+        Assert.Equal((uint)frame.Length, program.Run(frame, new SkbRunOptions { LinearLength = frame.Length }).Context.Cb[0]);
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.LwtXmit, MinKernel = "6.19")]
+    public void A_lightweight_tunnel_run_takes_no_fragments()
+    {
+        using var obj = Load("lwt");
+        var program = new LwtProgram(obj.Programs["route_xmit"]);
+
+        var refused = Assert.ThrowsAny<BpfException>(() => program.Run(Udp(53).Build(), new SkbRunOptions { LinearLength = 14 + 20 }));
+        Assert.Equal(22, refused.Errno); // EINVAL
+    }
+
     // ---- the other programs that see a socket buffer ----
 
     [KernelFeatureFact(ProgType = BpfProgType.SocketFilter)]

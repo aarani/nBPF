@@ -190,6 +190,14 @@ __attribute__((section("tc"), used)) int redirect_address(struct __sk_buff *skb)
     return TC_ACT_OK;
 }
 
+// How much of the packet it can read directly, in cb[0], and how long the packet is, in cb[1]: longer when part of it is in fragments.
+__attribute__((section("tc"), used)) int linear_length(struct __sk_buff *skb)
+{
+    skb->cb[0] = skb->data_end - skb->data;
+    skb->cb[1] = skb->len;
+    return TC_ACT_OK;
+}
+
 // Keeps IPv4 packets whole and drops the rest: a socket filter sees the packet from its network header.
 __attribute__((section("socket"), used)) int keep_ipv4(struct __sk_buff *skb)
 {

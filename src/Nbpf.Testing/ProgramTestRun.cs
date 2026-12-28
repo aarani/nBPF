@@ -138,6 +138,9 @@ public static class ProgramTestRun
     /// Runs any program that sees a socket buffer: a tc classifier or action, a socket filter, cgroup_skb, or lightweight tunnel program. The frame starts with
     /// its Ethernet header; <see cref="PacketRunResult.Data"/> does for tc programs, and starts at the network header for the others, as what they see does.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="SkbRunOptions.LinearLength"/> is less than an Ethernet header or more than the frame.</exception>
+    /// <exception cref="BpfException">The kernel refused the run: a frame shorter than an Ethernet header, or something in the options that this kernel or this
+    /// program type does not take (EINVAL).</exception>
     public static SkbRunResult RunSkb(this BpfProgram program, ReadOnlySpan<byte> frame, SkbRunOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(program);
@@ -148,6 +151,11 @@ public static class ProgramTestRun
             _ => throw new InvalidOperationException($"A {program.Type} program does not run on a socket buffer."),
         };
         options ??= new SkbRunOptions();
+        if (options.LinearLength is { } linear && (linear < EthernetHeaderLength || linear > frame.Length))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(options), linear, $"The linear part is at least the {EthernetHeaderLength} bytes of the Ethernet header and at most the {frame.Length} of the frame.");
+        }
         var given = options.Context ?? new SkbContext();
         var context = new UapiSkBuff
         {
@@ -160,7 +168,8 @@ public static class ProgramTestRun
             GsoSegs = given.GsoSegs,
             GsoSize = given.GsoSize,
             Hwtstamp = given.Hwtstamp,
-            DataEnd = checked((uint)(options.LinearLength ?? 0)),
+            // All of the frame is what a kernel does without being told, and every kernel takes that.
+            DataEnd = options.LinearLength is { } part && part < frame.Length ? (uint)part : 0,
         };
         for (var i = 0; i < 5; i++)
             context.Cb[i] = given.Cb[i];

@@ -80,8 +80,10 @@ public sealed record SkbRunOptions
     public SkbContext? Context { get; init; }
 
     /// <summary>
-    /// How many bytes of the frame are in the linear part; the rest is in fragments, which a program reads with <c>bpf_skb_load_bytes</c> or
-    /// <c>bpf_skb_pull_data</c> and not directly. Null for all of it. Lightweight tunnel programs take no fragments.
+    /// How many bytes of the frame are in the linear part, the 14 of the Ethernet header at least; the rest is in fragments, which a program reads with
+    /// <c>bpf_skb_load_bytes</c> or <c>bpf_skb_pull_data</c> and not directly. Null for all of it. Keep the IPv4 or IPv6 header of an IP packet in the linear
+    /// part: newer kernels refuse the run with EINVAL otherwise. Needs Linux 6.19: an older kernel refuses the run with
+    /// EINVAL, as every kernel does for a lightweight tunnel program, which takes no fragments.
     /// </summary>
     public int? LinearLength { get; init; }
 
