@@ -48,7 +48,7 @@ internal sealed partial class FunctionBuilder
         context.Imm = 0;
         _fn.ParamShapes.Add(IrShape.Ptr);
 
-        var bindings = ProgramParameters.Bind(_fn.Method, program, out var problems);
+        var bindings = ProgramParameters.Bind(_fn.Method, program, _owner.Options.TargetKernel, out var problems);
         if (bindings is null)
             throw Unsupported(DiagnosticCodes.Signature, problems.FirstOrDefault(p => !p.Warning)?.Message ?? $"the parameters of '{_fn.Method.Name}' cannot be read.");
 

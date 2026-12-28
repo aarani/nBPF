@@ -717,7 +717,7 @@ the real shape of the verifier problems is known.
   The generator folds those into `HelperPrograms.g.cs`. Where the hooks of a type may call different helpers (`cgroup_sockopt`: only
   setsockopt may set options; `cgroup_sock_addr`: only connect may bind), the type's line is one hook (getsockopt, connect4) and every
   other hook has a line of its own (`CgroupSockopt/setsockopt`). A hook a recording has no line for (the one of 6.8.12 is from before the hooks were measured apart) is not measured there, and the compiler
-  refuses nothing on it: what another hook may call says nothing of it. Recorded: **5.15.227, 6.8.12 and 6.18.64**, as a process with
+  refuses nothing on it: what another hook may call says nothing of it. Recorded: **5.15.227, 6.8.12, 6.18.64, 7.3.11 and 7.4**, as a process with
   every capability (an unprivileged one is refused more). They differ in ways that matter: XDP may call
   `bpf_get_current_pid_tgid` on 6.18 but not on 6.8, `bpf_ktime_get_coarse_ns` is refused to tracepoint and kprobe
   programs on both, `bpf_redirect_peer` to XDP on both. Tracing programs (fentry, fexit) cannot be probed, since
@@ -726,7 +726,8 @@ the real shape of the verifier problems is known.
   `asm` and `obj`, default **5.15**. `HelperChecker` runs after the IR is built, for every program and
   everything it calls, at the C# line of the call:
   - **NBPF5001**: the helper was added after the target. The message names the release.
-  - **NBPF5002**: every measured kernel at or below the target refuses this program type the helper.
+  - **NBPF5002**: every measured kernel at or below the target refuses this program type the helper. Also what the verifier of the target refuses and an
+    older one took (below).
   - **NBPF5003**: refused on the measured kernel at or below the target and allowed on a newer one: it names that
     release.
   - **NBPF5004** (a warning): the helper is given a structure's size, as a constant, that is larger than the structure was on the
@@ -736,12 +737,26 @@ the real shape of the verifier problems is known.
     older one; a size the compiler does not see is left alone. The sizes are generated (`HelperStructureSizes.g.cs`),
     so a structure that grows in a later header is warned about after the generator has run. MSBuild treats it as it does any
     warning: `NoWarn` silences it, `MSBuildTreatWarningsAsErrors` makes it an error.
+  - **NBPF5005** (a warning): the program does what the verifier of a release newer than the target refuses, so it loads on the target and not there.
+
   Where no measured kernel is at or below the target, **the compiler makes no claim about program types** and
   allows the call: a wrong error blocks a valid program, while the verifier is the last line of defense for a
   missed one. 5.15 is measured now, so that is only a target below 5.15. A measured kernel speaks only for a helper it already had:
   one older than the helper says nothing about which program types may call it, and the rule looks for the first kernel above the
   target that allows the helper, not just the next one up (both faults were found when the 5.15 data arrived).
   `--no-helper-check` (`NbpfCheckHelpers` in MSBuild) hands the decision to the verifier.
+
+  **A target kernel is a floor**: the object is to load on that release and on every one after it. The rules above say what a release does not have yet; a
+  verifier also stops taking things. Each of those is a line of a table in `HelperChecker` (`Removals`): the release, the kinds of program that lose it, the
+  instructions that do it and what to do instead. For a target of that release or newer it is an error; for an older one it is the warning NBPF5005, at the
+  same C# line. The table has two lines, both of the verifier's `may_update_sockmap`, and both an error as NBPF5002:
+  - From Linux 7.3, XDP, tc, socket filter and flow dissector programs cannot `Delete` from a `SockMap` or `SockHash`.
+  - From Linux 7.4, neither can an iterator on anything but `sockmap`.
+  `sockops`, `sk_lookup` and `sk_reuseport` programs still can, as can an iterator on `sockmap` and the host.
+
+  `--no-helper-check` turns these off too. The compiler cannot see that a delete is never reached: one behind a constant the host sets only for
+  older kernels is warned about too.
+
 - **`Bpf.*` stubs** are generated too (`src/Nbpf.Kernel/Bpf.g.cs`) for the helpers whose arguments and result
   are integers: 20 of 211, among them `KtimeGetNs`, `GetPrandomU32`, `GetSmpProcessorId`, `GetCurrentPidTgid`,
   `Redirect`, `Jiffies64`, `GetCurrentAncestorCgroupId`, `KtimeGetBootNs` and `KtimeGetCoarseNs`. A call lowers
@@ -760,7 +775,7 @@ the real shape of the verifier problems is known.
     kfuncs have their own section after it).
   - **License gating.** Some helpers need a GPL-licensed program; the headers do not say which. The verifier
     reports it.
-  - **5.4 program-type data.** Only 5.15, 6.8 and 6.18 are measured; the loader's 5.4 floor is below the compiler's.
+  - **5.4 program-type data.** Nothing older than 5.15 is measured; the loader's 5.4 floor is below the compiler's.
 
 ### Helpers that take more than integers
 
@@ -781,7 +796,7 @@ helper it cannot account for.
   loader points at the appended function. The kernel wants the object's function info for that, so it needs the BTF (#42).
 - **Spin locks and timers** are `BpfSpinLock` and `BpfTimer` fields of a map value, written to the BTF under the kernel's names.
 - **Sleepable programs** (`[Fentry(..., Sleepable = true)]`, `fentry.s`) may call `CopyFromUser`. The kernel lets an fentry program sleep on a function that
-  error injection allows (system calls, on a kernel built with it).
+  error injection allows (system calls, on a kernel built with it); from Linux 7.1, system calls need no error injection.
 
 ### Map types beyond tables
 
@@ -829,7 +844,9 @@ gives each type its kernel number and its BTF definition, and the object model, 
 - **Arena pages** are kfuncs, generated with the rest: `Kfuncs.BpfArenaAllocPages`, `BpfArenaFreePages` and `BpfArenaReservePages` take the arena (an `Arena`, no
   other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
 - **Socket maps.** The helpers that redirect to their sockets, fill them and pick from them are members: `SockMap.Redirect` and `SockHash.Redirect` (for `sk_skb`
-  and `sk_msg` programs), their `Update` (`sockops`) and `ReusePortSockArray.Select` (`sk_reuseport`).
+  and `sk_msg` programs), their `Update` (`sockops`) and `ReusePortSockArray.Select` (`sk_reuseport`). From Linux 7.3 the verifier refuses a `Delete` in XDP,
+  tc, socket filter and flow dissector programs, and from 7.4 in iterators on anything but `sockmap`; `sockops`, `sk_lookup` and `sk_reuseport` programs may,
+  and the host's `Remove` as before. The compiler warns of such a delete (NBPF5005), and refuses it for a target that new.
 - **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
   are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.
 ### Kernel functions (kfuncs)
@@ -1217,6 +1234,13 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   (`bpf_lsm_<hook>`), an iterator (`bpf_iter_<target>`, past its `meta`) or a struct_ops member are parameters, checked against the pinned BTF (NBPF2007), after an
   optional context for what has no parameter (`ctx.Arg(n)`, an iterator's `Seq` and `SessionId`). Each is the slot of the same number in the `u64` context; a raw
   tracepoint's pointers are probe read, the others' are loads.
+- **Parameters a newer kernel changed** follow `--target-kernel`, for the security hooks and `security_*` functions: Linux 7.4 put a `const struct mnt_idmap *`
+  before the arguments of `inode_permission`, `inode_create`, `inode_link`, `inode_symlink`, `inode_mkdir` and `inode_mknod`, and 7.2 changed
+  `inode_listsecurity`. `eng/gen-lsm-hooks.cs` reads them from `lsm_hook_defs.h` and `security.h` of the pinned release and of each after it
+  (`PrototypeChanges.g.cs`), and types them with the pinned BTF. This goes for `[Lsm]`, `[LsmCgroup]`, `[Fentry]`, `[Fexit]`, `[FmodRet]` and `[Kprobe]`. A program
+  reads arguments by their places, so on a kernel with others it would read other values than it declares, and the verifier need not mind: the object says in a
+  decl tag, `nbpf:kernel:`, what parameters it was compiled for, and the loader refuses it on a kernel whose function has others (libbpf does not look).
+  `ctx.Arg(n)` alone is taken as written. A kernel function outside the security API that changed is not known: `[Unchecked]` and `ctx.Arg(n)` are for those.
 - **Writable raw tracepoints** are `[RawTracepoint("...", Writable = true)]` (section `raw_tp.w/`). The first argument, which the verifier types as
   `PTR_TO_TP_BUFFER`, may be taken by `ref` (no larger than what it points to in the pinned kernel) and is then read and written in place, at constant offsets; it
   is not given to helpers. The kernel attaches such a program only to a tracepoint declared writable.

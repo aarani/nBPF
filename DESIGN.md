@@ -11,7 +11,7 @@ built: `.BTF.ext` parsing, the resolver, the instruction patcher, and vmlinux
 BTF loading, wired into `BpfObject.Load` and verified end to end in the
 container tests against a suite pinning libbpf's semantics. Its offline
 cross-kernel check is in place: every relocation of the fixtures is resolved
-against the BTF of distribution kernels from 5.4 to 7.0, and checked against libbpf's
+against the BTF of distribution kernels from 5.4 to 7.4, and checked against libbpf's
 answers (see [§8.3](#83-co-re-portability-matrix-in-ci)). The feature probe
 module is built (§4.5), and the exit criterion holds on booted kernels: the Linux
 suite, including CO-RE against the running kernel's own BTF, passes on 6.8.12
@@ -55,7 +55,7 @@ restricted subset of C# straight to BPF is a parallel track
 authoring surface, the first fixture with its clang oracle, `Nbpf.Compiler`'s IL
 reader with a `dump` command, its SSA front end with pointer-kind analysis and the
 null-check diagnostic, the restriction checker with stack accounting, the backend that
-compiles to BPF instructions and writes them as a BPF object file the loader reads, loops, CO-RE against generated kernel types, and the MSBuild targets that run it on `dotnet build`; kernels from 5.15 to 7.0 load and run those objects in CI. See STATUS.md for what actually works today.
+compiles to BPF instructions and writes them as a BPF object file the loader reads, loops, CO-RE against generated kernel types, and the MSBuild targets that run it on `dotnet build`; kernels from 5.15 to 7.4 load and run those objects in CI. See STATUS.md for what actually works today.
 **Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime
 loader), Linux 5.15+ (programs compiled from C#).
 
@@ -1198,7 +1198,7 @@ loading**. You catch "this breaks on RHEL 9" at build time, on a GitHub runner, 
 a single VM. Nothing else in the ecosystem makes this as easy as it could be here — lean on it
 hard.
 
-**Built.** `eng/btf-matrix.tsv` lists two dozen x86_64 kernels, from 5.4 to 7.0, of Ubuntu,
+**Built.** `eng/btf-matrix.tsv` lists two dozen x86_64 kernels, from 5.4 to 7.4, of Ubuntu,
 Debian, CentOS, Oracle, Rocky, Fedora, openSUSE and Azure Linux, at least one of every series
 [KERNELS.md](KERNELS.md) supports. Kernels that shipped without BTF come from
 [BTFHub's archive](https://github.com/aquasecurity/btfhub-archive), which stops at 5.11; a newer
@@ -1258,8 +1258,8 @@ each now a comment in the scripts:
 - Output must go to a file, not only the slow serial console.
 
 On the first 5.4.302 run: 75 passed, and 8 skipped because there's no ring buffer. The
-matrix has since grown past the five kernels above to eight (5.4.302, 5.10.276, 5.15.227,
-6.1.196, 6.6.166, 6.12.123, 6.18.64 and 7.0.14), and carries the attach-path tests phase 3 built.
+matrix has since grown past the five kernels above to nine (5.4.302, 5.10.276, 5.15.227,
+6.1.196, 6.6.166, 6.12.123, 6.18.64, 7.3.11 and 7.4), and carries the attach-path tests phase 3 built.
 
 The compiler track ([§11.1](#111-parallel-track-compiling-c-to-bpf)) runs its
 compiled-program tests here on 5.15 and every newer kernel of the matrix. Compiled programs require
@@ -1426,7 +1426,8 @@ After M10, the packet headers became generated types (`Nbpf.Kernel.Structs`, in 
 bounds analysis made what the verifier would refuse of a packet access a compile error.
 
 After M10, programs on kernel functions were added: `[Fentry]` and `[Fexit]`, and `[Kprobe]` programs whose parameters are
-typed from the function's prototype. The compiler carries the pinned BTF for that (it never reads the running kernel's),
+typed from the function's prototype. The compiler carries the pinned BTF for that (it never reads the running kernel's; where a newer release changed a
+security hook's parameters, the target kernel says which it types, and the loader checks them against the running one's),
 reads the pointers the verifier knows the type of with plain loads and every other with probe reads, and each tracepoint
 has a generated context type ([COMPILER.md, decision 9](COMPILER.md#kernel-pointers-decision-9)).
 

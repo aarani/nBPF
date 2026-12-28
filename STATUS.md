@@ -18,7 +18,7 @@ C# straight to BPF, with no clang, is a parallel track; see
 (`dump` command), a front end that compiles C# programs to SSA IR (`ir` command), a backend that
 compiles that to BPF instructions (`asm` command), an object writer that produces a `.bpf.o` file
 (`obj` command) the repository's own loader and libbpf accept, a `verify` command that loads it into the running kernel,
-and MSBuild targets that run it on `dotnet build`. Kernels from 5.15 to 7.0 load and run what it writes.
+and MSBuild targets that run it on `dotnet build`. Kernels from 5.15 to 7.4 load and run what it writes.
 
 > **Status:** early. Phases 0–3 are done — see
 > [Current status](#current-status) below. Past that, three things are code and the rest is design:
@@ -111,8 +111,9 @@ eng/gen-net-constants.cs  Generates the loader's networking constants and the ne
                        kernel BTF (dotnet run; CI runs it with --check)
 eng/gen-helpers.cs     Generates the compiler's helper table, the Bpf.* stubs and the layouts of the structures helpers take (dotnet run)
 eng/gen-bpf-uapi.cs    Generates the loader's bpf(2) commands, attach types and info structures from the pinned kernel BTF (dotnet run; CI runs it with --check)
-eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool, from the pinned release's kernel/bpf/bpf_lsm.c, which it downloads
-                       once and checks against a pinned sha256 (dotnet run; CI runs it with --check)
+eng/gen-lsm-hooks.cs   Generates the compiler's list of the security hooks that answer a bool (the pinned release's kernel/bpf/bpf_lsm.c) and of the hooks and
+                       security_* functions whose parameters newer releases changed (their headers), from sources it downloads once and checks against pinned
+                       sha256s (dotnet run; CI runs it with --check)
 eng/gen-vmlinux.cs     Generates the kernel-structure accessors (Vmlinux.g.cs, and each group's) from the pinned BTF in eng/vmlinux/ (dotnet run)
 eng/gen-tracepoints.cs Generates the context types of the tracepoints from the formats in eng/tracefs/ and the pinned BTF (dotnet run; Group.csproj runs it)
 eng/dump-tracefs.sh    Writes the formats of the running kernel's tracepoints (the content of a file in eng/tracefs/)
@@ -135,7 +136,7 @@ eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF (Ubuntu's kernel package, 
 eng/extract-vmlinux-btf.cs  Cuts the .BTF section out of a kernel boot image (`dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz> <out.btf>`); the two scripts above run it in the .NET SDK container
 eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
 eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
-eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots eight of them
+eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots nine of them
 eng/helper-probes/     The recorded results per kernel
 eng/gen-kernel-btf.sh  Regenerates the minimized 5.4/6.8 kernel BTF fixtures
 eng/btf-matrix.tsv     The distribution kernels of the CO-RE portability matrix (DESIGN.md 8.3): where their BTF is downloaded from, pinned by sha256
@@ -1093,7 +1094,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   and the release that added each into `src/Nbpf.Compiler/Helpers`, plus a `Bpf.*` stub for the 20 whose
   arguments and result are integers. Which program types may call a helper is not in any header, so
   `eng/gen-helper-probes.sh` measures it on a running kernel (`eng/helper-probes`; recorded for 5.15.227,
-  6.8.12 and 6.18.64). Where the hooks of a program type may call different helpers (`cgroup_sockopt`, `cgroup_sock_addr`), each
+  6.8.12, 6.18.64, 7.3.11 and 7.4). Where the hooks of a program type may call different helpers (`cgroup_sockopt`, `cgroup_sock_addr`), each
   hook is measured. The recording of 6.8.12 is from before that and has only the getsockopt and connect4 hooks of
   those types, so nothing is said about their other hooks on that release. The compiler targets
   Linux 5.15 unless told otherwise:
@@ -1245,7 +1246,9 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   "Program contexts and program types"). A netfilter program takes `(KPtr<Vmlinux.NfHookState> state, KPtr<Vmlinux.SkBuff> skb)`. The skeleton has
   a typed wrapper for each kind. Tested in real kernels (`KernelProgramTypeTests`).
   **Other tracing, hook and interface programs.** `[RawTracepoint]`, `[BtfTracepoint]`, `[FmodRet]`, `[Lsm]`, `[LsmCgroup]` and `[Iterator]` programs take the
-  tracepoint's, function's, hook's or iterator's arguments as parameters, checked against the pinned BTF as for fentry. `[Syscall]` takes `ref` a struct of the
+  tracepoint's, function's, hook's or iterator's arguments as parameters, checked against the pinned BTF as for fentry. The hooks and `security_*`
+  functions whose parameters newer kernels changed (7.4 put an idmap before the inode of `inode_permission` and five like it) take the `--target-kernel`'s,
+  and the loader refuses the program on a kernel with others ([COMPILER.md](COMPILER.md#tracing-hook-and-interface-programs)). `[Syscall]` takes `ref` a struct of the
   host's (`Bpf.SysBpf` makes BPF system calls), `[PerfEvent]` a `PerfEventContext` (the sample and the interrupted registers), and iterators write with
   `Bpf.SeqPrintf`, `Bpf.SeqWrite` and `Vmlinux.SeqPrintfBtf`. `[RawTracepoint("...", Writable = true)]` (`raw_tp.w/`) may write the buffer a writable
   tracepoint hands it, taken by `ref`. A `[StructOps("tcp_congestion_ops")]` class nested in the object implements one of the kernel's
@@ -1436,9 +1439,9 @@ compiling, that every option in it survives `make olddefconfig`.
 Apple's `container` can't run processes on kernels before 5.6: its in-VM agent
 fails with `ENOSYS`, most likely on `openat2`. So the **Live kernels** workflow
 (`.github/workflows/live-kernels.yml`) runs the Linux suite on those in QEMU/KVM
-on a GitHub runner, on every push to `main` and every PR, and on a release tag before anything is published. It covers eight kernels:
+on a GitHub runner, on every push to `main` and every PR, and on a release tag before anything is published. It covers nine kernels:
 5.4.302 and 5.10.276 (the loader suite), and 5.15.227, the C# compiler's floor, 6.1.196, 6.6.166, 6.12.123,
-6.18.64 and 7.0.14 (the loader suite and the compiled-program tests). The test projects are built once, by a job of
+6.18.64, 7.3.11 and 7.4 (the loader suite and the compiled-program tests). The test projects are built once, by a job of
 their own, and each kernel job downloads their `bin/` as an artifact of the run and gives `eng/qemu-test.sh` the built
 test DLLs. Each kernel comes from `KERNEL_FLAVOR=qemu eng/build-kernel.sh`: an
 x86_64 bzImage from the kernel's own defconfig and KVM guest config, plus
@@ -1456,10 +1459,10 @@ uploaded it and hand it to `eng/qemu-test.sh`, after building the test project:
 
 ```bash
 gh api 'repos/aarani/nBPF/actions/artifacts?per_page=100' \
-  --jq '.artifacts[] | select((.name | startswith("qemu-kernel-7.0.14-")) and (.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id) | "\(.workflow_run.id) \(.name)"' | head -1
+  --jq '.artifacts[] | select((.name | startswith("qemu-kernel-7.3.11-")) and (.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id) | "\(.workflow_run.id) \(.name)"' | head -1
 gh run download <run> -R aarani/nBPF -n <name> -D artifacts/kernel
 dotnet build tests/Nbpf.Core.Tests -c Release
-eng/qemu-test.sh artifacts/kernel/bzImage-7.0.14-nbpf
+eng/qemu-test.sh artifacts/kernel/bzImage-7.3.11-nbpf
 ```
 
 `eng/qemu-test.sh <bzImage>` boots it with no disk image. The guest's root

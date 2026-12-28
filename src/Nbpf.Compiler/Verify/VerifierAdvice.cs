@@ -68,7 +68,7 @@ internal static partial class VerifierAdvice
 
         if (StackReason().IsMatch(reason))
             return new Advice(DiagnosticCodes.VerifierStack,
-                "this function reads or writes the stack out of range, or the call chain uses more than the 512 bytes BPF allows in all. " +
+                "this function reads or writes the stack out of range, or the call chain uses more stack than BPF allows in all (512 bytes; from Linux 7.4, more for some programs). " +
                 $"The compiler counts locals and map scratch (NBPF2009), so this may be spills: use fewer live values here{kernel}.");
 
         if (NullDereference().IsMatch(reason))

@@ -241,6 +241,8 @@ public partial class DiagnosticsTests
             DiagnosticCodes.UnknownKernelFunction,
             // A warning too: A_structure_size_the_target_kernel_does_not_take_is_warned_about covers it.
             DiagnosticCodes.HelperStructureTooNew,
+            // And one: SocketMapDeleteTests covers it.
+            DiagnosticCodes.RefusedByNewerKernels,
             // The obj command's own rule, which has no line to mark: ObjectBuilderTests provokes it.
             DiagnosticCodes.DuplicateObjectName,
             // A rule about a class, which has no line to mark: A_class_that_is_not_static_is_refused_as_a_whole provokes it.

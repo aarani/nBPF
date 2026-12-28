@@ -202,7 +202,13 @@ public partial class KernelMapKindTests
     [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "5.15", Cgroup2 = true)]
     public void A_program_finds_sockets_in_socket_maps_and_asks_about_the_packets_cgroup()
     {
-        using var obj = Load("RedirectMaps");
+        // From 7.3 the verifier refuses a tc program that deletes from a socket map.
+        var deletes = Environment.OSVersion.Version < new Version(7, 3);
+        var take = new Dictionary<string, long> { ["TakeFromSocketHash"] = 1 };
+        if (!deletes)
+            Assert.Contains("cannot update sockmap in this context", Assert.Throws<BpfVerifierException>(() => Load("RedirectMaps", take).Dispose()).VerifierLog);
+
+        using var obj = Load("RedirectMaps", deletes ? take : null);
         using var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
         listener.Listen();
@@ -225,9 +231,9 @@ public partial class KernelMapKindTests
         Assert.Equal(1ul, Result(obj, 6));
         Assert.Equal(1ul, Result(obj, 7)); // the socket's storage was deleted
 
-        // The program took the socket out of the socket hash.
+        // Where the program may, it took the socket out of the socket hash, so the next packet does not find it.
         obj.Programs["Socket"].TestRun(Packet());
-        Assert.Equal(1ul, Result(obj, 6));
+        Assert.Equal(deletes ? 1ul : 2ul, Result(obj, 6));
     }
 
     [KernelFact(MinKernel = "5.15")]

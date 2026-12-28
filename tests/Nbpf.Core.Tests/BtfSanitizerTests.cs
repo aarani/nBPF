@@ -158,7 +158,8 @@ public class BtfSanitizerTests
     {
         var b = new BtfBlobBuilder();
         var i = b.AddInt("int", 4);
-        b.AddFunc("not a name", b.AddFuncProto(i), BtfLinkage.Static);
+        // A control character in a name is refused by every kernel. From 7.4 a space, or anything else printable, is accepted.
+        b.AddFunc("not\u0001a\u0001name", b.AddFuncProto(i), BtfLinkage.Static);
 
         var refused = Assert.Throws<BpfException>(() => BpfSyscall.LoadBtf(b.Build()));
 

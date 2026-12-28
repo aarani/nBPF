@@ -147,11 +147,30 @@ internal static class ProgramParameters
     /// <summary>The slots of the context before the first parameter a program can declare: an iterator's first is its <c>bpf_iter_meta</c>.</summary>
     private static int HiddenSlots(ProgramKind kind) => kind == ProgramKind.Iterator ? 1 : 0;
 
-    private static IReadOnlyList<Prototype> Candidates(ProgramInfo program)
+    /// <summary>The kernel function a program's parameters are those of, or null for a program on a tracepoint, an iterator target, a member or no one function.</summary>
+    internal static string? KernelFunction(ProgramInfo program)
     {
         var name = Function(program);
-        static Prototype Of(IBtfFunc f, int hidden) =>
-            new(f.Name, [.. f.Proto.Params.Where(p => p.Type is not null).Skip(hidden)], f.Proto.ReturnType, KernelPrototypes.Describe(f));
+        return program.OnBpfProgram || name.Length == 0 || name.AsSpan().ContainsAny("+*?") ? null : program.Kind switch
+        {
+            ProgramKind.Lsm or ProgramKind.LsmCgroup => "bpf_lsm_" + name,
+            ProgramKind.Fentry or ProgramKind.Fexit or ProgramKind.FmodRet => name,
+            ProgramKind.Kprobe when StyleOf(program) is ProbeStyle.Kernel or ProbeStyle.KernelMulti && !IsReturnProbe(program) => name,
+            _ => null,
+        };
+    }
+
+    private static IReadOnlyList<Prototype> Candidates(ProgramInfo program, Helpers.KernelVersion target)
+    {
+        var name = Function(program);
+        // A function of the pinned kernel, with the parameters the target kernel gives it.
+        Prototype Of(IBtfFunc f, int hidden)
+        {
+            var (changed, releases) = hidden == 0 ? KernelPrototypes.OnTarget(f.Name, target) : (null, "");
+            var parameters = changed ?? f.Proto.Params;
+            return new Prototype(f.Name, [.. parameters.Where(p => p.Type is not null).Skip(hidden)], f.Proto.ReturnType,
+                KernelPrototypes.Describe(f.Proto.ReturnType, f.Name, parameters) + releases);
+        }
 
         switch (program.Kind)
         {
@@ -184,7 +203,7 @@ internal static class ProgramParameters
     }
 
     /// <summary>Binds the parameters of <paramref name="method"/>. Null when they cannot be bound; <paramref name="problems"/> says why.</summary>
-    internal static ProgramBindings? Bind(ClrMethod method, ProgramInfo program, out List<BindingProblem> problems)
+    internal static ProgramBindings? Bind(ClrMethod method, ProgramInfo program, Helpers.KernelVersion target, out List<BindingProblem> problems)
     {
         problems = [];
         var function = Function(program);
@@ -203,7 +222,7 @@ internal static class ProgramParameters
         if (program.OnBpfProgram)
             return Unchecked(method, program, first, problems);
 
-        var candidates = Candidates(program);
+        var candidates = Candidates(program, target);
         if (candidates.Count == 0)
         {
             var bindings = Unchecked(method, program, first, problems);

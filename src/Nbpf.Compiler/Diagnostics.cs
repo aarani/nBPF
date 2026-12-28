@@ -145,7 +145,7 @@ public static class DiagnosticCodes
     /// <summary>A helper added in a release newer than the kernel the object targets.</summary>
     public const string HelperTooNew = "NBPF5001";
 
-    /// <summary>A helper the kernels measured do not let this program type call.</summary>
+    /// <summary>A helper the kernels measured do not let this program type call, or a delete from a socket map the target kernel does not let it make.</summary>
     public const string HelperWrongProgramType = "NBPF5002";
 
     /// <summary>A helper the program type may call only from a release newer than the target.</summary>
@@ -153,6 +153,9 @@ public static class DiagnosticCodes
 
     /// <summary>A warning: a helper is given a structure's size that the target kernel, older than the release that made the structure larger, does not take.</summary>
     public const string HelperStructureTooNew = "NBPF5004";
+
+    /// <summary>A warning: the program does what the verifier of a release newer than the target refuses, so it loads on its target and not there.</summary>
+    public const string RefusedByNewerKernels = "NBPF5005";
 
     /// <summary>A loop whose iterations the compiler cannot bound, so the verifier would have to walk them all.</summary>
     public const string UnboundedLoop = "NBPF6001";

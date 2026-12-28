@@ -20,22 +20,24 @@ public static class RestrictionChecker
 
     /// <summary>
     /// Checks the roots and their callees. <paramref name="obj"/> is the object the roots belong to
-    /// (null for loose methods, which may then touch no static state).
+    /// (null for loose methods, which may then touch no static state), and <paramref name="target"/> the oldest kernel it has to load on, which says what
+    /// parameters some kernel functions have.
     /// </summary>
     /// <returns>The roots with a problem in themselves or in anything they call; those are not compiled.</returns>
     public static HashSet<ClrMethod> Check(
         IEnumerable<(ClrMethod Method, ProgramInfo? Program)> roots,
         BpfObjectModel? obj,
-        DiagnosticBag diagnostics)
+        DiagnosticBag diagnostics,
+        Helpers.KernelVersion target = default)
     {
-        var checker = new Checker(obj, diagnostics);
+        var checker = new Checker(obj, diagnostics, target);
         var list = roots.ToList();
         foreach (var (method, program) in list)
             checker.Visit(method, program);
         return checker.FailedRoots(list.Select(r => r.Method));
     }
 
-    private sealed class Checker(BpfObjectModel? obj, DiagnosticBag diagnostics)
+    private sealed class Checker(BpfObjectModel? obj, DiagnosticBag diagnostics, Helpers.KernelVersion target)
     {
         private readonly HashSet<ClrMethod> _visited = [];
         private readonly List<ClrMethod> _active = [];
@@ -299,7 +301,7 @@ public static class RestrictionChecker
         /// <summary>A program on a prototype of the kernel: what its parameters are is checked against the prototype (NBPF2007, or a warning where it cannot be).</summary>
         private void CheckKernelFunctionSignature(ClrMethod method, ProgramInfo program)
         {
-            ProgramParameters.Bind(method, program, out var problems);
+            ProgramParameters.Bind(method, program, target, out var problems);
             foreach (var problem in problems)
             {
                 if (problem.Warning)
