@@ -1446,7 +1446,7 @@ Apple's `container` can't run processes on kernels before 5.6: its in-VM agent
 fails with `ENOSYS`, most likely on `openat2`. So the **Live kernels** workflow
 (`.github/workflows/live-kernels.yml`) runs the Linux suite on those in QEMU/KVM
 on a GitHub runner, on every push to `main` and every PR, and on a release tag before anything is published. It covers nine kernels:
-5.4.302 and 5.10.276 (the loader suite), and 5.15.227, the C# compiler's floor, 6.1.196, 6.6.166, 6.12.123,
+5.4.302 and 5.10.276 (the loader suite, and the compiled checksum rewrites of `KernelChecksumTests`), and 5.15.227, the C# compiler's floor, 6.1.196, 6.6.166, 6.12.123,
 6.18.64, 7.3.11 and 7.4 (the loader suite and the compiled-program tests). The test projects are built once, by a job of
 their own, and each kernel job downloads their `bin/` as an artifact of the run and gives `eng/qemu-test.sh` the built
 test DLLs. Each kernel comes from `KERNEL_FLAVOR=qemu eng/build-kernel.sh`: an
