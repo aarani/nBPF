@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Nbpf.Core.Native;
+using Nbpf.Testing;
 using Xunit;
 
 namespace Nbpf.Core.Tests;
@@ -25,31 +26,12 @@ public sealed class AttachFeatureFactAttribute : FactAttribute
 
 internal static class AttachFeatureRequirement
 {
-    internal static string? SkipReason(bool kprobeMulti, bool uprobeMulti, bool cookies, bool xdpFrags, bool usdtTarget)
-    {
-        if (!OperatingSystem.IsLinux())
-            return LinuxOnly.Reason;
-        if (usdtTarget && RuntimeInformation.ProcessArchitecture != Architecture.X64)
-            return "usdt-target.so is an x86_64 library.";
-        try
-        {
-            if (!KernelFeatures.Running.HasProgramType(BpfProgType.Kprobe))
-                return "The running kernel has no kprobe programs.";
-            foreach (var (needed, feature) in new[]
-            {
-                (kprobeMulti, BpfAttachFeature.KprobeMulti), (uprobeMulti, BpfAttachFeature.UprobeMulti),
-                (cookies, BpfAttachFeature.PerfLinkCookie), (xdpFrags, BpfAttachFeature.XdpFrags),
-            })
-            {
-                if (needed && !KernelFeatures.Running.HasAttachFeature(feature))
-                    return $"The running kernel has no {feature}.";
-            }
-        }
-        catch (BpfPermissionException e)
-        {
-            return $"Can't probe kernel features without BPF privileges: {e.Message}";
-        }
-
-        return null;
-    }
+    internal static string? SkipReason(bool kprobeMulti, bool uprobeMulti, bool cookies, bool xdpFrags, bool usdtTarget) =>
+        LinuxOnly.SkipReason ?? Requirements.All(
+            usdtTarget && Requirements.Architecture(Architecture.X64) is { } other ? $"usdt-target.so is an x86_64 library. {other}" : null,
+            Requirements.ProgramType(BpfProgType.Kprobe),
+            kprobeMulti ? Requirements.AttachFeature(BpfAttachFeature.KprobeMulti) : null,
+            uprobeMulti ? Requirements.AttachFeature(BpfAttachFeature.UprobeMulti) : null,
+            cookies ? Requirements.AttachFeature(BpfAttachFeature.PerfLinkCookie) : null,
+            xdpFrags ? Requirements.AttachFeature(BpfAttachFeature.XdpFrags) : null);
 }

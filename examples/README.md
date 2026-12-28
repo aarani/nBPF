@@ -13,7 +13,8 @@ Both ask for `0.1.0-preview.5`.
 
 The code of the [tutorial on nbpf.io](https://nbpf.io/learn/tutorial/setup), which teaches eBPF and nBPF one small step at a time. `Kernel/` has one
 `[BpfObject]` class for each chapter, and each `Host.<Chapter>/` is that chapter's application: its `Program.cs` is what the page tells the reader to put
-in their own `Host/Program.cs`. The pages show these files, and the website's build fails if a page and its file differ.
+in their own `Host/Program.cs`. `Tests/` is an xunit project that tests the firewall with `Nbpf.Testing`, the code of the how-to page on testing a program;
+`Nbpf.Testing` is published from the release after `0.1.0-preview.5`. The pages show these files, and the website's build fails if a page and its file differ.
 
 | Chapter | Object | What it teaches |
 |---|---|---|
@@ -32,8 +33,8 @@ dotnet build
 sudo dotnet bin/Debug/net10.0/Host.dll
 ```
 
-`eng/tutorial-smoke.sh` builds all of it from `artifacts/packages`; with `--run` it runs each application for a few seconds as root and checks its output, which
-is what CI does.
+`eng/tutorial-smoke.sh` builds all of it from `artifacts/packages`; with `--run` it runs each application for a few seconds as root and checks its output, and
+runs the tests, which is what CI does.
 
 ## Mistakes
 
