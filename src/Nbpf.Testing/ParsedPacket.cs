@@ -41,7 +41,7 @@ public sealed class ParsedPacket
 
     public ParsedIpv6? IPv6 { get; private set; }
 
-    /// <summary>The IPv6 extension headers (and authentication headers), in order.</summary>
+    /// <summary>The IPv6 extension headers, in order, and the authentication headers, which an IPv4 packet can have too.</summary>
     public IReadOnlyList<ParsedIpv6Extension> Extensions => _extensions;
 
     public ParsedIpv6Fragment? IPv6Fragment { get; private set; }
@@ -198,9 +198,23 @@ public sealed class ParsedPacket
             Payload = data;
             return;
         }
+        // An authentication header (RFC 4302) is between the IPv4 header and what it protects, as it is after an IPv6 header.
+        var protocol = header.Protocol;
+        while (protocol == (byte)IpProto.Ah)
+        {
+            var size = data.Length < 8 ? int.MaxValue : (data.Span[1] + 2) * 4;
+            if (size > data.Length)
+            {
+                Cut(data);
+                return;
+            }
+            _extensions.Add(new ParsedIpv6Extension(protocol, data.Span[0], data[2..size]));
+            protocol = data.Span[0];
+            data = data[size..];
+        }
         // The addresses the transport checksum covers: the destination of a source route is its last address.
         var destination = new Ipv4Header { Destination = IPv4.Destination, Options = IPv4.Options.ToArray() }.FinalDestination();
-        ReadTransport(header.Protocol, data, IPv4.Source, destination, whole && !more, options);
+        ReadTransport(protocol, data, IPv4.Source, destination, whole && !more, options);
     }
 
     private void ReadIpv6(ReadOnlyMemory<byte> bytes, PacketReaderOptions options)

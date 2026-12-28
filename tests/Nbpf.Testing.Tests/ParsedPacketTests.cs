@@ -90,6 +90,30 @@ public class ParsedPacketTests
     }
 
     [Fact]
+    public void Reads_what_an_authentication_header_protects_after_either_IP_header()
+    {
+        var bytes = Vectors.All["IPv4 authentication header"].Bytes;
+        var packet = ParsedPacket.Parse(bytes);
+        Assert.Equal(IpProto.Ah, packet.IPv4!.Protocol);
+        var header = Assert.Single(packet.Extensions);
+        // The header is 24 bytes, of which the two first are not data: the reserved bytes, the SPI, the sequence number and twelve of check value are.
+        Assert.Equal((IpProto.Ah, IpProto.Tcp, 22), (header.Protocol, header.NextHeader, header.Data.Length));
+        Assert.Equal((49152, 80, TcpFlags.Syn), (packet.Tcp!.SourcePort, packet.Tcp.DestinationPort, packet.Tcp.Flags));
+        Assert.True(packet.Tcp.ChecksumValid);
+        Assert.Equal("x"u8.ToArray(), packet.Payload.ToArray());
+
+        // Cut inside the authentication header, what is left of it is the payload.
+        var cut = ParsedPacket.Parse(bytes.AsSpan(0, 14 + 20 + 10));
+        Assert.True(cut.Truncated);
+        Assert.Null(cut.Tcp);
+        Assert.Equal(10, cut.Payload.Length);
+
+        var v6 = ParsedPacket.Parse(Vectors.All["IPv6 authentication header"].Bytes);
+        Assert.Equal((IpProto.Ah, IpProto.Udp), (Assert.Single(v6.Extensions).Protocol, v6.Extensions[0].NextHeader));
+        Assert.Equal(6, v6.Udp!.DestinationPort);
+    }
+
+    [Fact]
     public void A_tunnel_on_another_port_is_read_when_told()
     {
         var frame = new PacketBuilder().Ethernet().IPv4("10.0.0.1", "10.0.0.2").Udp(50000, 8472).Vxlan(7).Ethernet().Payload("x").Build();

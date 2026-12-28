@@ -81,5 +81,8 @@ internal static class Vectors
         ["IPv6 authentication header"] = new(
             () => new PacketBuilder().Ethernet().IPv6("fd00::1", "fd00::2").Authentication(0x100, 1).Udp(5, 6).Payload("x").Build(),
             "02000000000202000000000186DD6000000000213340FD000000000000000000000000000001FD0000000000000000000000000000021104000000000100000000010000000000000000000000000005000600098DCC78"),
+        ["IPv4 authentication header"] = new(
+            () => new PacketBuilder().Ethernet().IPv4("10.0.0.1", "10.0.0.2").Authentication(0x100, 1).Tcp(49152, 80, TcpFlags.Syn).Payload("x").Build(),
+            "02000000000202000000000108004500004100000000403366880A0000010A000002060400000000010000000001000000000000000000000000C000005000000000000000005002FFFF638E000078"),
     };
 }

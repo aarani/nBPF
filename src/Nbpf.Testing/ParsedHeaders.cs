@@ -29,7 +29,10 @@ public sealed record ParsedIpv4(
 /// <summary>An IPv6 header that was read.</summary>
 public sealed record ParsedIpv6(IPAddress Source, IPAddress Destination, byte TrafficClass, uint FlowLabel, ushort PayloadLength, byte NextHeader, byte HopLimit);
 
-/// <summary>An IPv6 extension header that was read: <see cref="Data"/> is what follows its next header and length bytes (of a fragment header, its next header and reserved bytes).</summary>
+/// <summary>
+/// An IPv6 extension header that was read, or an authentication header after an IPv4 header: <see cref="Data"/> is what follows its next header and length bytes
+/// (of a fragment header, its next header and reserved bytes).
+/// </summary>
 public sealed record ParsedIpv6Extension(byte Protocol, byte NextHeader, ReadOnlyMemory<byte> Data);
 
 /// <summary>An IPv6 fragment header that was read. <see cref="Offset"/> is in bytes.</summary>
