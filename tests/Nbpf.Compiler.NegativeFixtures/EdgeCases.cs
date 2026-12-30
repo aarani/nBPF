@@ -170,15 +170,9 @@ public static unsafe partial class EdgeTypes
         public DateTime When;
     }
 
+    // Refused where it is declared, with no line: a ring buffer's events are read by the host, which has to lay them out as the program does.
     [MaxEntries(4096)] static RingBuffer<WithADate> typed;
     [MaxEntries(4096)] static RingBuffer untyped;
-
-    [Xdp]
-    public static XdpAction EventWithNoLayout(XdpContext ctx)
-    {
-        var record = typed.Reserve(); // error NBPF2006
-        return XdpAction.Pass;
-    }
 
     [Xdp]
     public static XdpAction RecordOfATypeWithNoLayout(XdpContext ctx)

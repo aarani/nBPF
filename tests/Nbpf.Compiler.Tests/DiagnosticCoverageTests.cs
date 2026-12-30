@@ -118,7 +118,8 @@ public partial class DiagnosticCoverageTests
         (string Code, string Words)[] expected =
         [
             (DiagnosticCodes.UnsupportedGlobal, "notAPerCpuPointer' is [Ksym] and has type 'int'"),
-            (DiagnosticCodes.UnsupportedType, "the key of LPM trie 'Nbpf.Compiler.NegativeFixtures.EdgeDeclarations.noLayoutKey'"),
+            (DiagnosticCodes.UnsupportedType, "map 'Nbpf.Compiler.NegativeFixtures.EdgeDeclarations.noLayoutKey' has keys of type 'System.Decimal'"),
+            (DiagnosticCodes.UnsupportedType, "map 'Nbpf.Compiler.NegativeFixtures.EdgeTypes.typed' has values of type"),
             (DiagnosticCodes.Signature, "StrayStructOps' is marked [StructOps] and is not nested in a [BpfObject] class"),
             (DiagnosticCodes.UnsupportedType, "the kernel BTF the compiler knows has no 'struct no_such_structure'"),
             (DiagnosticCodes.StaticState, "'Members.Field' is a field"),
