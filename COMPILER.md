@@ -1078,7 +1078,13 @@ structure. Kernel variables that are not per CPU, and `__kconfig` values, have n
 - **The targets** (`src/Nbpf.Compiler/build/Nbpf.Compiler.targets`, copied next to the compiler on build) are imported at the end
   of a project that references `Nbpf.Kernel`. `NbpfCompile` runs after the assembly is copied to the output directory and writes
   `<Type>.bpf.o` next to it (`NbpfObjectDirectory` to change that). Properties: `NbpfEnabled`, `NbpfCompilerPath`,
-  `NbpfTargetKernel`, `NbpfCheckLoopBounds`, `NbpfVerify`, `NbpfVerifyCommand`.
+  `NbpfTargetKernel`, `NbpfCheckLoopBounds`, `NbpfVerify`, `NbpfVerifyCommand`; and for signing, `NbpfSign`, `NbpfSigningKey`,
+  `NbpfSigningCertificate`, `NbpfBpftool`, `NbpfShirudoBuild` and `NbpfShirudoXdpDevices`.
+- **Signing** (`NbpfSign`, later than M13; DESIGN.md §7.3). `NbpfSignObjects` runs after the objects are registered and gives them to the compiler's
+  `sign` command, which has `bpftool` or Shirudo's builder generate and sign each object's loader program. Its inputs are the objects, the key, the
+  certificate, the compiler and the options; its outputs a stamp, with a manifest as for the objects, so that a deleted signed file is signed again,
+  `dotnet clean` removes them, and turning `NbpfSign` off takes them away. An application that references the project embeds the signed loaders
+  beside the objects, and its skeleton classes have `LoadSigned`.
 - **Incremental.** The target's inputs are the assembly, its pdb when there is one, the compiler and a small file of the options;
   its output is a stamp. Because the objects it writes depend on the program (one per `[BpfObject]` class), `obj --list`
   writes their paths to a manifest, and a build first checks that every object named there still exists: a deleted one is a reason

@@ -107,6 +107,8 @@ tests/Nbpf.Compiler.NegativeFixtures/  C# programs that are wrong on purpose (an
                       float), with the expected error lines marked in comments
 tests/Nbpf.Compiler.Tests/     xUnit tests for the authoring surface, the IL reader, the fixtures and the oracles (run on any host)
 eng/test-linux.sh      Runs the Linux-only tests in a privileged container
+eng/fetch-bpftool.sh   Fetches the pinned bpftool releases the signing tests run into artifacts/bpftool/ (they are skipped without them)
+eng/build-shirudo.sh   Builds Shirudo's builder at a pinned commit into artifacts/shirudo/, for the test that signs with it (CI's `shirudo` job)
 eng/container-runtime.sh  Picks Apple `container` (macOS) or docker for the above
 eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
@@ -1187,7 +1189,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   assembly after the C# compiler runs, skips the work when nothing changed, reports the compiler's errors at the C# line, and
   `dotnet clean` removes the objects. `-p:NbpfVerify=true` also loads them into the kernel so the verifier reads them: directly
   on Linux, and from a Mac with `-p:NbpfVerifyCommand=$PWD/eng/verify-linux.sh` (the Linux container, and `CONTAINER_KERNEL`
-  chooses its kernel). `NbpfTargetKernel`, `NbpfCheckLoopBounds` and `NbpfEnabled` set the other options. **Only
+  chooses its kernel). `NbpfTargetKernel`, `NbpfCheckLoopBounds` and `NbpfEnabled` set the other options (and `NbpfSign` signs the objects, README.md). **Only
   optimized IL is compiled**: the build compiles a project that has programs with optimizations on in every configuration, Debug included (a
   target sets `Optimize` when the build runs, overriding even `-p:Optimize=false`), and the compiler refuses a Debug assembly itself (`NBPF3005`), because
   Debug IL hides patterns the compiler relies on and gave false errors in a test. **Loading by type** (built): a project that references the program's project and has `Nbpf.Core` (or `Nbpf.Userspace.All`: the targets ship in `build/` and `buildTransitive/`) is

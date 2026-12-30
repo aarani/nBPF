@@ -11,12 +11,13 @@ namespace Nbpf.Compiler.Tests;
 /// The kernel takes the BTF the compiler writes: every compiled fixture loads with it, each program with a function record for itself and whatever it
 /// calls, and line info to say where it came from. (A kernel that refused the BTF would still load the object, so no other test would say.)
 /// </summary>
+[Collection(SignedLoaderKernelTests.FixedArenaAddresses)]
 public class KernelObjectBtfTests
 {
     /// <summary>The fixtures that use what a kernel newer than the compiled programs' floor brought: a map type, a kfunc or a program type.</summary>
     private static readonly Dictionary<string, Version> Since = new()
     {
-        ["BloomMaps"] = new(5, 16), ["ArenaMaps"] = new(6, 9), ["PinnedArena"] = new(6, 9), ["ArenaPages"] = new(6, 9), ["ArenaReserve"] = new(6, 16),
+        ["BloomMaps"] = new(5, 16), ["ArenaMaps"] = new(6, 9), ["PinnedArena"] = new(6, 9), ["ArenaPages"] = new(6, 9), ["ArenaReserve"] = new(6, 16), ["ArenaAtAddress"] = new(6, 9),
         ["NetfilterPrograms"] = new(6, 4), ["HidKfuncs"] = new(6, 11), ["RefuseBind"] = new(6, 0), ["StreamWithoutArguments"] = new(6, 18),
     };
 

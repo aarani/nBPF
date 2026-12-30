@@ -11,17 +11,17 @@ namespace Nbpf.Core.ObjectFile;
 internal static class EmbeddedObjects
 {
     /// <summary>The resource name of the object <paramref name="program"/> was compiled to: the compiler names a file for the last part of the class's name.</summary>
-    internal static string ResourceName(Type program) =>
-        $"Nbpf/{program.Assembly.GetName().Name}/{program.Name}.bpf.o";
+    internal static string ResourceName(Type program, string extension = ".bpf.o") =>
+        $"Nbpf/{program.Assembly.GetName().Name}/{program.Name}{extension}";
 
     /// <summary>
     /// The object's bytes, from the first assembly that has them. The caller's own assembly is the likely one (it is the project that references the
     /// program), then the entry assembly, then every other assembly that is loaded: a library may load programs for an application that embedded them.
     /// </summary>
-    internal static byte[] Read(Type program, Assembly? caller)
+    internal static byte[] Read(Type program, Assembly? caller, string extension = ".bpf.o")
     {
         ArgumentNullException.ThrowIfNull(program);
-        var name = ResourceName(program);
+        var name = ResourceName(program, extension);
 
         foreach (var assembly in Candidates(caller))
         {
@@ -34,10 +34,11 @@ internal static class EmbeddedObjects
             return bytes;
         }
 
+        var signed = extension == ".bpf.o" ? "" : " and set NbpfSign to \"kernel\", which is what writes a signed loader";
         throw new FileNotFoundException(
             $"No BPF object for {program.FullName} is embedded in any loaded assembly (looked for the resource '{name}'). " +
             "The project that loads it must reference the project that declares the program, and have Nbpf.Core's build targets: they come with the Nbpf.Core and " +
-            "Nbpf.Userspace.All packages. The program's project must not have NbpfEnabled or NbpfEmbedObjects set to false.",
+            "Nbpf.Userspace.All packages. The program's project must not have NbpfEnabled or NbpfEmbedObjects set to false" + signed + ".",
             name);
     }
 

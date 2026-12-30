@@ -58,9 +58,13 @@ jobs:
           eng/fetch-btf-matrix.sh
       - name: Build
         run: dotnet build nBPF.sln -c Release
+      # The bpftool releases the signing tests run (NbpfSign=kernel), pinned by their hashes.
+      - name: Fetch bpftool
+        run: eng/fetch-bpftool.sh
       - name: Test (no kernel required)
         env:
           NBPF_BTF_MATRIX_REQUIRED: 1
+          NBPF_SIGNING_REQUIRED: 1
         run: |
           dotnet test tests/Nbpf.Btf.Tests -c Release --no-build
           dotnet test tests/Nbpf.Elf.Tests -c Release --no-build
@@ -117,8 +121,37 @@ jobs:
       # The C# to BPF compiler's output, loaded into this runner's kernel (the 7.0 leg of
       # COMPILER.md M6; the 5.15 leg is in live-kernels.yml). Uses the checked-in oracles.
       # Category=Kernel is every [KernelFact] and [KernelTheory], whatever class it is in.
+      - name: Fetch bpftool
+        run: eng/fetch-bpftool.sh
       - name: Test compiled programs in the same container
+        env:
+          NBPF_SIGNING_REQUIRED: 1
         run: TEST_PROJECT=tests/Nbpf.Compiler.Tests ./eng/test-linux.sh --filter "Category=Kernel|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests|FullyQualifiedName~BuildIntegrationTests"
+
+  # Shirudo's own builder signs what a build of nBPF's writes (NbpfSign=shirudo), and openssl verifies the signature. Shirudo is built from the commit
+  # eng/build-shirudo.sh pins, once per change of that script.
+  shirudo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: artifacts/shirudo
+          key: shirudo-${{ hashFiles('eng/build-shirudo.sh', 'eng/extract-vmlinux-btf.cs') }}
+      - name: What shirudo-build is built from and runs with
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config clang llvm libssl-dev libelf-dev zlib1g-dev libcurl4-openssl-dev libtss2-dev libluajit-5.1-dev zstd
+      - name: Build shirudo-build
+        run: eng/build-shirudo.sh
+      - name: Shirudo signs a program this compiler built
+        run: |
+          # shirudo-build keeps the key in locked memory, which the runner's limit does not cover.
+          sudo prlimit --pid $$ --memlock=unlimited:unlimited
+          NBPF_SHIRUDO_BUILD="$PWD/artifacts/shirudo/shirudo-build" dotnet test tests/Nbpf.Compiler.Tests -c Release --filter "FullyQualifiedName~Shirudos_builder"
 
   # Interop with libbpf, in both directions (COMPILER.md §14). Direction one: bpftool, which is libbpf, loads every object nBPF's compiler writes (its BTF, its relocations,
   # its maps, and the verifier on the runner's kernel). Direction two: programs built the way libbpf programs are (libbpf's headers, a vmlinux.h made from the runner's BTF)

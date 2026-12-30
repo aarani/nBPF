@@ -10,7 +10,7 @@ namespace Nbpf.SourceGen;
 /// <summary>
 /// For every BPF object the build gives the compiler as an additional file (<c>Nbpf.Core.targets</c> does, for each object of a referenced project), writes the skeleton class
 /// of it: <c>XdpDrop.bpf.o</c> is <c>XdpDropSkeleton</c>, in the project's root namespace (or <c>NbpfSkeletonNamespace</c>). The object is read from the file the build wrote, and the class
-/// reads it back from the resource the same build embedded.
+/// reads it back from the resource the same build embedded. A project that signs (<c>NbpfSign=kernel</c>) gives its signed loader too, and the class has <c>LoadSigned</c>.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class SkeletonGenerator : IIncrementalGenerator
@@ -31,14 +31,21 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
             .Combine(context.AnalyzerConfigOptionsProvider)
             .Select((pair, _) => Read(pair.Left, pair.Right));
 
+        // The signed loaders among the additional files, each as the object it was made from would be named. Only their names matter here.
+        var signed = context.AdditionalTextsProvider
+            .Where(text => text.Path.EndsWith(".bpf.signed", StringComparison.OrdinalIgnoreCase))
+            .Combine(context.AnalyzerConfigOptionsProvider)
+            .Select((pair, _) => Assembly(pair.Left, pair.Right) + "/" + FileName(pair.Left.Path).Substring(0, FileName(pair.Left.Path).Length - ".signed".Length) + ".o")
+            .Collect();
+
         var namespaces = context.AnalyzerConfigOptionsProvider.Select((options, _) =>
             options.GlobalOptions.TryGetValue("build_property.NbpfSkeletonNamespace", out var chosen) && chosen.Length > 0 ? chosen
             : options.GlobalOptions.TryGetValue("build_property.RootNamespace", out var root) && root.Length > 0 ? root
             : null);
 
-        context.RegisterSourceOutput(objects.Combine(namespaces).Combine(context.CompilationProvider), (output, input) =>
+        context.RegisterSourceOutput(objects.Combine(namespaces).Combine(context.CompilationProvider).Combine(signed), (output, input) =>
         {
-            var ((file, rootNamespace), compilation) = input;
+            var (((file, rootNamespace), compilation), signedObjects) = input;
             var name = FileName(file.Path);
             if (file.Bytes is null)
             {
@@ -57,16 +64,20 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
                 return;
             }
 
-            var text = SkeletonWriter.Write(description, rootNamespace ?? compilation.AssemblyName ?? "Nbpf.Skeletons", file.Assembly, shape => FindHostType(compilation, shape, description.Name, output.ReportDiagnostic));
+            var text = SkeletonWriter.Write(description, rootNamespace ?? compilation.AssemblyName ?? "Nbpf.Skeletons", file.Assembly, shape => FindHostType(compilation, shape, description.Name, output.ReportDiagnostic), signedObjects.Contains(file.Assembly + "/" + name));
             output.AddSource($"{file.Assembly}.{description.Name}.Skeleton.g.cs", SourceText.From(text, Encoding.UTF8));
         });
     }
 
-    private static Input Read(AdditionalText text, AnalyzerConfigOptionsProvider options)
-    {
-        var assembly = options.GetOptions(text).TryGetValue("build_metadata.AdditionalFiles.NbpfAssembly", out var value) && value.Length > 0
+    /// <summary>The project a file came from, which the build says of it.</summary>
+    private static string Assembly(AdditionalText text, AnalyzerConfigOptionsProvider options) =>
+        options.GetOptions(text).TryGetValue("build_metadata.AdditionalFiles.NbpfAssembly", out var value) && value.Length > 0
             ? value
             : System.IO.Path.GetFileNameWithoutExtension(text.Path);
+
+    private static Input Read(AdditionalText text, AnalyzerConfigOptionsProvider options)
+    {
+        var assembly = Assembly(text, options);
         try
         {
             // The bytes, not the text: an object is binary, and the compiler's text of it would not be. Reading the file is what the extended analyzer rules ban, and the

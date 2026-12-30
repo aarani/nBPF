@@ -21,7 +21,7 @@ internal static class Cli
           asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check]
               Compile every [BpfObject] class all the way to BPF instructions and print them in
               llvm-objdump style, with --lines the C# line of each. Errors as for ir.
-          obj <assembly> [--out <dir>] [--list <file>] [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check]
+          obj <assembly> [--out <dir>] [--list <file>] [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check] [--shirudo-xdp-devices <mask>]
               Compile every [BpfObject] class to a BPF object file, <Type>.bpf.o in the output directory
               (the current one by default): what a loader such as Nbpf.Core, libbpf or cilium/ebpf opens.
               --list writes the paths of the files it wrote, one per line, for a build to keep track of.
@@ -31,6 +31,12 @@ internal static class Cli
               A loop the compiler cannot prove bounded, or whose iterations are more than the verifier's
               budget, is a compile error too; --no-loop-check turns that check off, to see what the verifier says.
               So is an access to packet memory that is not proved to be inside the packet; --no-packet-check turns that off.
+              --shirudo-xdp-devices names the XDP sections xdp/<mask>, as Shirudo takes them and no other loader does (for sign --format shirudo).
+          sign <file.bpf.o>... --format kernel|shirudo --key <pem> --cert <x509> [--tool <path>] [--target-kernel <x.y>] [--out <dir>] [--list <file>]
+              Sign object files for a kernel that verifies BPF signatures. --format kernel has bpftool (--tool, default "bpftool") generate each object's
+              loader program and sign it, and writes <Type>.bpf.signed, which Nbpf.Core's BpfObject.LoadSigned loads (Linux 6.18; --target-kernel says on
+              which side of 7.3, where what is signed changed). --format shirudo has Shirudo's shirudo-build (--tool) write <Type>.upatch (Linux 7.4).
+              The key is read by the tool; the signature is checked against the certificate before the file is written.
           verify <assembly | file.bpf.o...> [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check]
               Compile every [BpfObject] class (or take the given object files) and load it into the running kernel
               (Linux, with BPF privileges), so the kernel's verifier reads it. A program the verifier refuses is reported as file(line,col): error
@@ -58,6 +64,7 @@ internal static class Cli
             "asm" => Ir(args[1..], output, error, assembly: true),
             "obj" => Obj(args[1..], output, error),
             "verify" => Verify(args[1..], output, error),
+            "sign" => Signing.SignCommand.Run(args[1..], output, error),
             _ => Fail(error, $"unknown command '{args[0]}'"),
         };
     }
@@ -330,6 +337,12 @@ internal static class Cli
                     if (i + 1 >= args.Length || !KernelVersion.TryParse(args[++i], out var target))
                         return Fail(error, "--target-kernel needs a kernel version such as 5.15");
                     options = options with { TargetKernel = target };
+                    break;
+                case "--shirudo-xdp-devices":
+                    // Bit 4 is not a class of Shirudo's, and it refuses a mask with it.
+                    if (i + 1 >= args.Length || !int.TryParse(args[++i], System.Globalization.CultureInfo.InvariantCulture, out var devices) || devices <= 0 || (devices & ~27) != 0)
+                        return Fail(error, "--shirudo-xdp-devices needs a mask of 1 (network-facing), 2 (virtual), 8 (VM) and 16 (unknown)");
+                    options = options with { ShirudoXdpDevices = devices };
                     break;
                 case "--no-loop-check":
                     options = options with { CheckLoopBounds = false };

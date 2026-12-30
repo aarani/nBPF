@@ -73,6 +73,6 @@ public static class BpfCompiler
         if (diagnostics.HasErrors)
             return new(model, null, null);
 
-        return new(model, code, through == CompileStage.Object ? ObjectWriter.Write(code, model, diagnostics) : null);
+        return new(model, code, through == CompileStage.Object ? ObjectWriter.Write(code, model, diagnostics, options?.ShirudoXdpDevices ?? 0) : null);
     }
 }

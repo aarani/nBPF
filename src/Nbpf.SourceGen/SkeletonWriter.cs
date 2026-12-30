@@ -14,7 +14,8 @@ internal static class SkeletonWriter
     /// <param name="namespaceName">The namespace the class goes in (the host's own, by default).</param>
     /// <param name="assemblyName">The assembly of the project the program is in, which names the resource the build embedded the object as (<c>Nbpf/&lt;assembly&gt;/&lt;Type&gt;.bpf.o</c>).</param>
     /// <param name="findHostType">Looks for a type of the host that is a struct the object has, so that a struct shared with the program is one type; null when it has none.</param>
-    internal static string Write(ObjectDescription description, string namespaceName, string assemblyName, Func<StructShape, string?>? findHostType = null)
+    internal static string Write(
+        ObjectDescription description, string namespaceName, string assemblyName, Func<StructShape, string?>? findHostType = null, bool signed = false)
     {
         var className = Names.Pascal(description.Name) + "Skeleton";
         var resource = $"Nbpf/{assemblyName}/{description.Name}.bpf.o";
@@ -186,6 +187,20 @@ internal static class SkeletonWriter
         text.AppendLine($"            return new {className}(global::Nbpf.Core.ObjectFile.BpfObject.Load(ReadObject(), advanced));");
         text.AppendLine("        }");
         text.AppendLine();
+        if (signed)
+        {
+            var loader = $"Nbpf/{assemblyName}/{description.Name}.bpf.signed";
+            text.AppendLine("        /// <summary>Loads the object's signed loader (<c>NbpfSign=kernel</c>): the kernel verifies its signature and runs it, and it makes the maps and loads the programs. Nothing can be set before it, since what it loads is what was signed.</summary>");
+            text.AppendLine($"        public static {className} LoadSigned(global::Nbpf.Core.ObjectFile.BpfSignedLoadOptions? options = null)");
+            text.AppendLine("        {");
+            text.AppendLine($"            using var stream = typeof({className}).Assembly.GetManifestResourceStream(\"{loader}\")");
+            text.AppendLine($"                ?? throw new global::System.InvalidOperationException(\"The signed loader {description.Name}.bpf.signed is not embedded in this assembly (resource '{loader}').\");");
+            text.AppendLine("            var bytes = new global::System.IO.MemoryStream();");
+            text.AppendLine("            stream.CopyTo(bytes);");
+            text.AppendLine($"            return new {className}(global::Nbpf.Core.ObjectFile.BpfObject.LoadSigned(bytes.ToArray(), options));");
+            text.AppendLine("        }");
+            text.AppendLine();
+        }
         text.AppendLine("        /// <summary>Closes the programs and maps, which the kernel then frees once nothing else holds them (an attachment keeps its program).</summary>");
         if (disposables.Count == 0)
             text.AppendLine("        public void Dispose() => Loaded.Dispose();");
