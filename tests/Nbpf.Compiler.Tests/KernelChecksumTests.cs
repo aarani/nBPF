@@ -455,16 +455,24 @@ public class KernelChecksumTests
     /// <summary>The frame with its checksum as the stack leaves it for the device.</summary>
     private static byte[] Partial(byte[] frame) => WithCheck(frame, PseudoHeader(frame));
 
-    private static byte[] Receive(TestPacketSocket socket, byte[] like)
+    /// <summary>
+    /// Sends the frame until it arrives. A veth pair that has only just been brought up drops what it is given for a moment: a device gets its queue
+    /// from work the kernel does after the carrier comes on, and until then what is sent to it is discarded. The flows differ in length, so a copy that
+    /// arrives late is not taken for the next flow's frame.
+    /// </summary>
+    private static byte[] SendUntilReceived(PartialChecksumSocket sender, TestPacketSocket receiver, byte[] frame)
     {
         var waited = Stopwatch.StartNew();
         while (waited.Elapsed < TimeSpan.FromSeconds(5))
         {
-            // The interfaces send frames of their own (IPv6 neighbour discovery); ours have our source address.
-            var frame = socket.Drain().FirstOrDefault(f => f.Length == like.Length && f.AsSpan(6, 6).SequenceEqual(SourceMac));
-            if (frame is not null)
-                return frame;
-            Thread.Sleep(5);
+            sender.Send(frame);
+            for (var sent = Stopwatch.StartNew(); sent.Elapsed < TimeSpan.FromMilliseconds(200); Thread.Sleep(5))
+            {
+                // The interfaces send frames of their own (IPv6 neighbour discovery); ours have our source address.
+                var arrived = receiver.Drain().FirstOrDefault(f => f.Length == frame.Length && f.AsSpan(6, 6).SequenceEqual(SourceMac));
+                if (arrived is not null)
+                    return arrived;
+            }
         }
 
         throw new TimeoutException("the frame did not arrive");
@@ -488,10 +496,8 @@ public class KernelChecksumTests
             rules[0u] = Rule(flow, fields);
             var frame = Partial(Build(flow));
 
-            sender.Send(frame);
-
             // The new addresses in the pseudo-header sum, and nothing of the ports, which the device adds with the rest of the segment.
-            Assert.Equal(Partial(Build(Translated(flow, fields))), Receive(receiver, frame));
+            Assert.Equal(Partial(Build(Translated(flow, fields))), SendUntilReceived(sender, receiver, frame));
         }
     }
 }
