@@ -15,10 +15,23 @@ namespace Nbpf.Compiler.Tests;
 /// Signed loaders in a kernel that verifies them (Linux 6.18): bpftool signs the compiled fixtures with a key made for the test, whose certificate goes
 /// into a keyring of the test's own, and <see cref="BpfObject.LoadSigned(byte[], BpfSignedLoadOptions?)"/> loads them.
 /// </summary>
+[Collection(FixedArenaAddresses)]
 public sealed class SignedLoaderKernelTests : IDisposable
 {
+    /// <summary>
+    /// The collection of the classes that load <c>ArenaAtAddress</c>, so that one does not run while another does: the process can map an arena at its
+    /// address only once.
+    /// </summary>
+    internal const string FixedArenaAddresses = "arenas at fixed addresses";
+
+    /// <summary>
+    /// The fixtures whose kfuncs kernels before 7.0 have only as "..._impl" (bpf_wq_set_callback, bpf_stream_vprintk). The loader of Nbpf.Core looks for
+    /// that name too, and libbpf's loader generator does not, so there their signed loaders fail to find the kfunc (issue #239).
+    /// </summary>
+    private static readonly string[] CallKfuncsNamedImpl = ["KfuncCasts", "StreamWithoutArguments"];
+
     private const uint Drop = 1;
-    private const int ENOKEY = 126, EKEYREJECTED = 129;
+    private const int ENOENT = 2, ENOKEY = 126, EKEYREJECTED = 129;
 
     private readonly string _directory = Directory.CreateTempSubdirectory("nbpf-signed-").FullName;
 
@@ -108,6 +121,7 @@ public sealed class SignedLoaderKernelTests : IDisposable
         var (loaded, refused) = (0, 0);
         var failures = new List<string>();
         var notLoaded = new List<string>();
+        var notFound = new List<string>();
         foreach (var model in ObjectModelReader.Read(IlCorpus.Fixtures, new DiagnosticBag()))
         {
             var name = BpfCompiler.FileName(model)[..^".bpf.o".Length];
@@ -131,35 +145,47 @@ public sealed class SignedLoaderKernelTests : IDisposable
                 continue;
             }
 
-            using (plain)
+            // The unsigned load is let go before the signed one: the process can map an arena at its address only once.
+            var (programs, maps) = Described(plain);
+            plain.Dispose();
+            loaded++;
+            try
             {
-                loaded++;
-                try
+                var file = Sign(name, objectFile, key, certificate);
+                Assert.Equal(coverage, SignedLoaderFile.Read(file).Coverage);
+                if (Running < new Version(7, 0) && CallKfuncsNamedImpl.Contains(name))
                 {
-                    var file = Sign(name, objectFile, key, certificate);
-                    Assert.Equal(coverage, SignedLoaderFile.Read(file).Coverage);
-                    using var signed = BpfObject.LoadSigned(file, options);
-                    Assert.Equal(plain.Programs.Keys.Order(), signed.Programs.Keys.Order());
-                    // .kconfig is the loader's own map, and an object with one is not signed.
-                    Assert.Equal(
-                        plain.Maps.Values.OrderBy(m => m.Name).Select(m => (m.Name, m.Type, m.KeySize, m.ValueSize, m.MaxEntries)),
-                        signed.Maps.Values.OrderBy(m => m.Name).Select(m => (m.Name, m.Type, m.KeySize, m.ValueSize, m.MaxEntries)));
+                    Assert.Equal(ENOENT, Assert.ThrowsAny<BpfException>(() => BpfObject.LoadSigned(file, options).Dispose()).Errno);
+                    notFound.Add(name);
+                    continue;
                 }
-                catch (Exception e)
-                {
-                    failures.Add($"{name}: {e.Message}");
-                }
+
+                using var signed = BpfObject.LoadSigned(file, options);
+                var (signedPrograms, signedMaps) = Described(signed);
+                Assert.Equal(programs, signedPrograms);
+                Assert.Equal(maps, signedMaps);
+            }
+            catch (Exception e)
+            {
+                failures.Add($"{name}: {e.Message}");
             }
         }
 
         // Console, not the test's output: a passing test's output is not in the log at the verbosity CI runs with.
         Console.WriteLine(
-            $"signed loaders on Linux {Running}: {loaded - failures.Count} of {loaded} objects loaded signed, each signed over " +
+            $"signed loaders on Linux {Running}: {loaded - failures.Count - notFound.Count} of {loaded} objects loaded signed, each signed over " +
             $"{(DataSigned ? "its instructions and data (the form of 7.3 on" : "its instructions (the form of 6.18 to 7.2")}, bpftool {(DataSigned ? SigningTools.Newer : SigningTools.Older)}); " +
-            $"{refused} refused by sign; {notLoaded.Count} this kernel does not load unsigned: {string.Join(", ", notLoaded)}");
+            $"{refused} refused by sign; {notLoaded.Count} this kernel does not load unsigned: {string.Join(", ", notLoaded)}; " +
+            $"{notFound.Count} whose loader does not find a kfunc named _impl here: {string.Join(", ", notFound)}");
         Assert.True(failures.Count == 0, $"{failures.Count} of {loaded} objects did not load signed:\n{string.Join("\n", failures)}");
         Assert.True(loaded > 60, $"only {loaded} fixtures loaded at all");
     }
+
+    /// <summary>What an object's programs and maps are, to hold one load of it against another.</summary>
+    private static (string[] Programs, (string, BpfMapType, uint, uint, uint)[] Maps) Described(BpfObject obj) => (
+        [.. obj.Programs.Keys.Order()],
+        // .kconfig is the loader's own map, and an object with one is not signed.
+        [.. obj.Maps.Values.OrderBy(m => m.Name).Select(m => (m.Name, m.Type, m.KeySize, m.ValueSize, m.MaxEntries))]);
 
     [KernelFact(MinKernel = "6.18", Signing = true)]
     public void A_loader_that_was_changed_or_that_no_key_of_the_keyring_signed_is_refused()

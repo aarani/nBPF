@@ -1172,6 +1172,9 @@ first `mmap` of it. A loader runs in the kernel and cannot `mmap`, so a signed o
 generator passes to `BPF_MAP_CREATE` as it is; `LoadSigned` then maps the arena there. An arena map with no address is refused by name, and so is
 `[ArenaGlobal]`, for another reason: there the generator itself crashes (issue #230).
 
+**Kfuncs by another name.** Before 7.0 some kfuncs are only `..._impl` in the kernel. nBPF's loader looks for that name too; libbpf's loader generator
+does not, so a signed loader that calls one fails to load there with `ENOENT` (`bpf_wq_set_callback` and `bpf_stream_vprintk` on 6.18; issue #239).
+
 **What the signature does not hold before 7.3.** The loader of libbpf 1.7 (`bpftool` 7.7) takes two things from the context it is run with: a
 `max_entries` for each map, and the first value of each global-data section, `.rodata` included. Whoever can run the loader can therefore change those
 under a signature that still verifies. libbpf 1.8 takes neither from a signed loader, and what it signs is only loaded from 7.3 on, where the older form
@@ -1193,8 +1196,9 @@ keyring (7.4). `shirudo-build` takes a `.bpf.o`, so nBPF's objects go to it as t
 (`NbpfShirudoXdpDevices`) and signs that. Loading a `.upatch` is Shirudo's (`shirudo upatch load`), not `Nbpf.Core`'s.
 
 **Checked.** In the kernels of CI from 6.18 on (6.18, the runner's 7.0, 7.3 and 7.4), every compiled fixture that the loader loads from its object, and
-that can be signed, is also loaded from its signed loader with the same maps and programs; the ones that cannot are listed with their reasons, and a
-change in that list fails the tests. A changed or unknown signature and a keyring that is not there are refused. Each kernel is signed for in the form it
+that can be signed, is also loaded from its signed loader with the same maps and programs, but for those that call a kfunc by another name before 7.0,
+where the failure is expected; the ones that cannot be signed are listed with their reasons, and a change in that list fails the tests. A changed or
+unknown signature and a keyring that is not there are refused. Each kernel is signed for in the form it
 takes, so both forms are loaded in a kernel: the older one up to 7.0 and the newer on 7.3 and 7.4. The certificate is added to a keyring at run time, so
 the CI kernels need no configuration for it (RSA). The build tests check both forms with openssl too. Shirudo's builder, at a pinned commit, signs a
 compiled program in CI, and openssl verifies the signature. A `.upatch` is not loaded in CI: that takes ML-DSA in the kernel, Shirudo's kernel patches

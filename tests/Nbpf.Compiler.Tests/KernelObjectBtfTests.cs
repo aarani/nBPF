@@ -11,6 +11,7 @@ namespace Nbpf.Compiler.Tests;
 /// The kernel takes the BTF the compiler writes: every compiled fixture loads with it, each program with a function record for itself and whatever it
 /// calls, and line info to say where it came from. (A kernel that refused the BTF would still load the object, so no other test would say.)
 /// </summary>
+[Collection(SignedLoaderKernelTests.FixedArenaAddresses)]
 public class KernelObjectBtfTests
 {
     /// <summary>The fixtures that use what a kernel newer than the compiled programs' floor brought: a map type, a kfunc or a program type.</summary>

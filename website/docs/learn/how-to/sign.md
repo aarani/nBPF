@@ -137,6 +137,10 @@ The build refuses these by name, because libbpf's loader generator, or a loader 
 
 A program array is filled from the application after the load, as ever.
 
+One thing the build does not refuse fails at the load instead. Before Linux 7.0 the kernel has some kfuncs only under a name ending in `_impl`, among
+them `bpf_wq_set_callback` and `bpf_stream_vprintk`. `BpfObject.Load` finds those, and a signed loader does not, so `LoadSigned` fails there with
+errno 2 for a program that calls one.
+
 ## Settings
 
 | Property | |
