@@ -3,14 +3,6 @@ using Nbpf.Kernel.Structs;
 
 namespace Nbpf.Compiler.Fixtures;
 
-/// <summary>The IPv6 form of <c>struct bpf_sock_tuple</c>, in network byte order.</summary>
-public struct Ipv6Tuple
-{
-    public uint Source0, Source1, Source2, Source3;
-    public uint Destination0, Destination1, Destination2, Destination3;
-    public ushort SourcePort, DestinationPort;
-}
-
 /// <summary>
 /// <c>test_sk_lookup_kern.c</c> (<c>sk_lookup_success</c> and <c>sk_lookup_success_simple</c>), at Linux v6.12: a socket looked up by a tuple that is the
 /// frame's own addresses and ports (read from the packet, not copied), and released on every path that got one, which the verifier's reference tracking
@@ -43,7 +35,7 @@ public static unsafe partial class SelftestSkLookup
             if (data + sizeof(Ethhdr) + iph->Ihl * 4 > end || iph->Protocol != IpProto.Tcp)
                 return TcAction.Shot;
 
-            var tuple = (Ipv4Tuple*)((byte*)iph + 12); // &iph->saddr
+            var tuple = (BpfSockTuple.Ipv4Struct*)((byte*)iph + 12); // &iph->saddr
             if ((byte*)tuple + TupleBytes > end)
                 return TcAction.Shot;
             var sk = Bpf.SkLookupTcp(skb, in *tuple, CurrentNetns, 0);
@@ -62,7 +54,7 @@ public static unsafe partial class SelftestSkLookup
             if (data + sizeof(Ethhdr) + sizeof(Ipv6hdr) > end || ip6h->Nexthdr != Tcp)
                 return TcAction.Shot;
 
-            var tuple = (Ipv6Tuple*)((byte*)ip6h + 8); // &ip6h->saddr
+            var tuple = (BpfSockTuple.Ipv6Struct*)((byte*)ip6h + 8); // &ip6h->saddr
             if ((byte*)tuple + TupleBytes > end)
                 return TcAction.Shot;
             var sk = Bpf.SkLookupTcp(skb, in *tuple, CurrentNetns, 0);
@@ -79,7 +71,7 @@ public static unsafe partial class SelftestSkLookup
     [Tc]
     public static int Simple(SkBuffContext skb)
     {
-        Ipv4Tuple tuple = default;
+        BpfSockTuple.Ipv4Struct tuple = default;
         var sk = Bpf.SkLookupTcp(skb, in tuple, CurrentNetns, 0);
         if (!sk.IsNull)
             Bpf.SkRelease(sk);
