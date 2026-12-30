@@ -128,6 +128,9 @@ internal static unsafe partial class BpfSyscall
         var why = errno switch
         {
             EPERM when log.Length == 0 => null,
+            // Before 7.3 the kernel says nothing more than EINVAL of a keyring it cannot find.
+            EINVAL when log.Trim().Length == 0 || log.Contains("cannot resolve signing keyring", StringComparison.Ordinal) =>
+                $"the kernel refused it as invalid (errno {EINVAL}): most often there is no keyring {keyringId} that this process can search",
             ENOKEY => $"no key in keyring {keyringId} verifies the signature: the certificate that signed the loader is not in it",
             EKEYEXPIRED => "the key that signed the loader has expired",
             EKEYREVOKED => "the key that signed the loader has been revoked",

@@ -35,6 +35,9 @@ internal static class SigningPreflight
         {
             if (spec.ArenaData is not null)
                 Refuse("it has [ArenaGlobal] variables, which libbpf's loader generator does not support");
+            // The kernel loads no program that uses an arena until it knows the arena's address: map_extra, or the first mmap, which a loader cannot do.
+            if (spec is { Type: BpfMapType.Arena, MapExtra: 0 })
+                Refuse($"arena map '{spec.Name}' has no address, and a loader that runs in the kernel cannot map an arena to choose one: give it one with [ArenaAddress]");
             if (spec.PinByName)
                 Refuse($"map '{spec.Name}' is pinned by name, which a loader that runs in the kernel cannot do: pin it from the host after the load");
             if (spec.Slots is { } slots && slots.Any(s => s.IsProgram))

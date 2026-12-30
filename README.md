@@ -222,8 +222,9 @@ loads it where the certificate is in a keyring the kernel trusts:
 using var obj = BpfObject.LoadSigned(typeof(XdpDrop), new() { KeyringId = 1 });   // or XdpDropSkeleton.LoadSigned(...)
 ```
 
-Linux 7.3 changed what is signed, so a signed loader works on one side of it: `NbpfTargetKernel` of 7.3 or later needs `bpftool` 7.8 or newer. A
-signature by itself refuses nothing; a security module that requires one does.
+Linux 7.3 changed what is signed, so a signed loader works on one side of it: `NbpfTargetKernel` of 7.3 or later needs `bpftool` 7.8 or newer. Before
+7.3, whoever runs a signed loader can still give it other map sizes and initial values. A signature by itself refuses nothing; a security module that
+requires one does.
 
 **[Shirudo](https://github.com/shirudo-dev/shirudo)** (open source, pre-release) is a platform that delivers signed BPF programs, which it calls
 upatches, to machines that then accept no others. With `<NbpfSign>shirudo</NbpfSign>` the build has Shirudo's own builder write `XdpDrop.upatch`, which

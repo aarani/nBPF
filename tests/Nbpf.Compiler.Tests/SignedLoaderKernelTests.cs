@@ -1,8 +1,10 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using Nbpf.Compiler.Fixtures;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.Signing;
 using Nbpf.Compiler.Tests.Machine;
+using Nbpf.Core;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 using Xunit;
@@ -95,28 +97,38 @@ public sealed class SignedLoaderKernelTests : IDisposable
 
     /// <summary>
     /// Every fixture that can be signed and that this kernel loads from its object is also loaded from its signed loader, with the same maps and
-    /// programs: the loader libbpf generates makes of nBPF's objects what nBPF's own loader makes of them.
+    /// programs: the loader libbpf generates makes of nBPF's objects what nBPF's own loader makes of them. Those that cannot be signed are the ones
+    /// <see cref="SigningTests.CannotBeSigned"/> names, each refused for the reason it gives. What it says of the kernel goes to the test run's log.
     /// </summary>
     [KernelFact(MinKernel = "6.18", Signing = true)]
     public void Every_compiled_fixture_this_kernel_loads_it_loads_signed_too()
     {
         var (key, certificate, options) = Signer();
-        var loaded = 0;
+        var coverage = DataSigned ? SignatureCoverage.InstructionsAndData : SignatureCoverage.Instructions;
+        var (loaded, refused) = (0, 0);
         var failures = new List<string>();
+        var notLoaded = new List<string>();
         foreach (var model in ObjectModelReader.Read(IlCorpus.Fixtures, new DiagnosticBag()))
         {
             var name = BpfCompiler.FileName(model)[..^".bpf.o".Length];
             if (BpfCompiler.Compile(model, new DiagnosticBag()).ObjectFile is not { } objectFile)
                 continue;
+            if (SigningTests.CannotBeSigned.TryGetValue(name, out var why))
+            {
+                Assert.Contains(why, Assert.Throws<NotSupportedException>(() => SigningPreflight.Check(objectFile)).Message);
+                refused++;
+                continue;
+            }
+
             BpfObject plain;
             try
             {
-                SigningPreflight.Check(objectFile);
                 plain = BpfObject.Load(objectFile);
             }
             catch (Exception e) when (e is NotSupportedException or BpfException or InvalidOperationException or ArgumentException)
             {
-                continue; // what a signed loader cannot carry, or what this kernel does not have
+                notLoaded.Add(name); // what this kernel does not have, or what a load needs from the host
+                continue;
             }
 
             using (plain)
@@ -124,7 +136,9 @@ public sealed class SignedLoaderKernelTests : IDisposable
                 loaded++;
                 try
                 {
-                    using var signed = BpfObject.LoadSigned(Sign(name, objectFile, key, certificate), options);
+                    var file = Sign(name, objectFile, key, certificate);
+                    Assert.Equal(coverage, SignedLoaderFile.Read(file).Coverage);
+                    using var signed = BpfObject.LoadSigned(file, options);
                     Assert.Equal(plain.Programs.Keys.Order(), signed.Programs.Keys.Order());
                     // .kconfig is the loader's own map, and an object with one is not signed.
                     Assert.Equal(
@@ -138,6 +152,11 @@ public sealed class SignedLoaderKernelTests : IDisposable
             }
         }
 
+        // Console, not the test's output: a passing test's output is not in the log at the verbosity CI runs with.
+        Console.WriteLine(
+            $"signed loaders on Linux {Running}: {loaded - failures.Count} of {loaded} objects loaded signed, each signed over " +
+            $"{(DataSigned ? "its instructions and data (the form of 7.3 on" : "its instructions (the form of 6.18 to 7.2")}, bpftool {(DataSigned ? SigningTools.Newer : SigningTools.Older)}); " +
+            $"{refused} refused by sign; {notLoaded.Count} this kernel does not load unsigned: {string.Join(", ", notLoaded)}");
         Assert.True(failures.Count == 0, $"{failures.Count} of {loaded} objects did not load signed:\n{string.Join("\n", failures)}");
         Assert.True(loaded > 60, $"only {loaded} fixtures loaded at all");
     }
@@ -173,6 +192,94 @@ public sealed class SignedLoaderKernelTests : IDisposable
         var unknown = Refused(file, other);
         Assert.Equal(ENOKEY, unknown.Errno);
         Assert.Contains("the certificate that signed the loader is not in it", unknown.Message);
+
+        // A keyring that is not there.
+        var none = Refused(file, new BpfSignedLoadOptions { KeyringId = int.MaxValue });
+        Assert.Contains($"no keyring {int.MaxValue} that this process can search", none.Message);
+
+        // A file that names more than its loader makes: the object and the names of another program, around XdpDrop's loader.
+        var events = ObjectWriterTests.WriteObject("Events");
+        var more = SignedLoaderFile.Read(Sign("Events", events, key, certificate));
+        Assert.True(more.Maps.Count > file.Maps.Count);
+        var mixed = file with { Object = more.Object, Maps = more.Maps, Programs = more.Programs };
+        Assert.Contains("did not make every map and program", Assert.Throws<InvalidDataException>(() => BpfObject.LoadSigned(mixed.Write(), options)).Message);
+        Assert.True(File.Exists("/proc/self/fd/0"), "a slot the loader left empty was taken for descriptor 0, and closed");
+    }
+
+    /// <summary>
+    /// What a signature does not stop before 7.3: the loader libbpf 1.7 makes (bpftool 7.7) takes a map's size and a data section's first value from
+    /// whoever runs it. The one libbpf 1.8 makes, which is what is signed for 7.3 on, does not. <see cref="BpfObject.LoadSigned(byte[],
+    /// BpfSignedLoadOptions?)"/> gives a loader neither; this runs one as somebody else would.
+    /// </summary>
+    [KernelFact(MinKernel = "6.18", Signing = true)]
+    public unsafe void Only_a_loader_signed_for_before_7_3_takes_map_sizes_and_initial_values_from_whoever_runs_it()
+    {
+        const int Header = 24, MapSize = 16; // struct bpf_loader_ctx, and each struct bpf_map_desc after it
+        var (key, certificate, options) = Signer();
+        var file = SignedLoaderFile.Read(Sign("XdpDrop", ObjectWriterTests.XdpDropObject.Value, key, certificate));
+        var names = file.Maps.ToList();
+        var (drops, rodata) = (names.IndexOf("drops"), names.IndexOf(".rodata"));
+        var theirs = GC.AllocateArray<byte>(4096, pinned: true);
+        theirs.AsSpan().Fill(0x5a);
+
+        using var data = BpfSyscall.CreateLoaderData(file.Instructions, file.Data, file.Coverage);
+        using var loader = BpfSyscall.LoadSignedLoader(file.Instructions, file.Signature, options.KeyringId, data, file.Coverage);
+        var context = new byte[Header + names.Count * MapSize + file.Programs.Count * sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(context, context.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(context.AsSpan(Header + drops * MapSize + 4), 4); // max_entries
+        fixed (byte* at = theirs)
+            BinaryPrimitives.WriteUInt64LittleEndian(context.AsSpan(Header + rodata * MapSize + 8), (ulong)at); // initial_value
+        Assert.Equal(0, BpfSyscall.RunLoader(loader, context));
+
+        BpfMapHandle Map(int index)
+        {
+            var handle = new BpfMapHandle();
+            handle.SetFd(BinaryPrimitives.ReadInt32LittleEndian(context.AsSpan(Header + index * MapSize)));
+            return handle;
+        }
+
+        using var counts = Map(drops);
+        using var constants = Map(rodata);
+        using var program = new BpfProgHandle();
+        program.SetFd(BinaryPrimitives.ReadInt32LittleEndian(context.AsSpan(Header + names.Count * MapSize)));
+
+        Assert.Equal(DataSigned ? 1u : 4u, BpfMapInfo.Read(counts).MaxEntries);
+        var zero = 0u;
+        var value = stackalloc byte[4096];
+        Assert.True(BpfSyscall.LookupElem(constants, &zero, value));
+        Assert.Equal(DataSigned, value[0] != 0x5a);
+    }
+
+    [KernelFact]
+    public void A_map_that_is_not_of_the_sizes_the_object_says_is_refused()
+    {
+        var spec = new BpfMapSpec("sizes", BpfMapType.Array, 4, 8, 1, 0, InitialValue: null, Freeze: false);
+        var map = BpfObject.CreateMap(spec, mmap: false, btf: null, btfError: null);
+        try
+        {
+            var refused = Assert.Throws<InvalidDataException>(() => BpfObject.WrapLoaded(spec with { ValueSize = 4 }, map.Handle));
+            Assert.Contains("4-byte keys and 8-byte values", refused.Message);
+        }
+        finally
+        {
+            map.Release();
+        }
+    }
+
+    [KernelFact(MinKernel = "6.18", Signing = true, ProgType = BpfProgType.SchedCls)]
+    public void A_signed_loader_makes_an_arena_at_its_address_which_the_host_and_the_program_share()
+    {
+        var (key, certificate, options) = Signer();
+        using var obj = BpfObject.LoadSigned(Sign("ArenaAtAddress", ObjectWriterTests.WriteObject("ArenaAtAddress"), key, certificate), options);
+        var arena = obj.Maps["placed"].AsArena();
+        Assert.Equal(0x2000_0000_0000ul, arena.Address);
+
+        var at = arena.Address + (ulong)Environment.SystemPageSize;
+        arena.Ref<ulong>(at) = 41;
+        obj.Global<ulong>("address").Value = at;
+        obj.Programs["Bump"].TestRun(new byte[64]);
+
+        Assert.Equal(42ul, arena.Ref<ulong>(at));
     }
 
     [KernelFact(MinKernel = "6.18", Signing = true)]

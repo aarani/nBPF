@@ -32,7 +32,8 @@ public sealed partial class BpfObject
     /// </summary>
     /// <remarks>
     /// The signature covers the loader, and with it the programs' instructions, the maps and their initial values. It does not cover where the host then
-    /// attaches them, which is read from the object the file also holds.
+    /// attaches them, which is read from the object the file also holds. A loader signed for before Linux 7.3 takes map sizes and initial values from
+    /// whoever runs it: this method gives it neither, but the signature does not stop somebody else from doing so.
     /// </remarks>
     public static BpfObject LoadSigned(byte[] signedLoader, BpfSignedLoadOptions? options = null)
     {
@@ -61,6 +62,10 @@ public sealed partial class BpfObject
 
         try
         {
+            // A slot the loader did not fill: it makes fewer than the file names.
+            if (((BpfFdHandle[])[.. mapHandles, .. programHandles]).Any(h => h.IsInvalid))
+                throw new InvalidDataException("The signed loader is damaged: it did not make every map and program the file names.");
+
             for (var i = 0; i < mapHandles.Length; i++)
                 maps.Add(file.Maps[i], WrapLoaded(specs[file.Maps[i]], mapHandles[i]));
 
@@ -101,9 +106,12 @@ public sealed partial class BpfObject
             programs[i] = Own(new BpfProgHandle(), LoaderContextSize + maps.Length * LoaderMapSize + i * LoaderProgramSize);
         return (maps, programs);
 
+        // 0 is what an unfilled slot reads, as libbpf's light skeleton takes it too: no descriptor of the loader's is 0, since the data map and the
+        // loader are open while it runs, and they take the low numbers first. An owner of 0 would close this process's standard input.
         THandle Own<THandle>(THandle handle, int at) where THandle : BpfFdHandle
         {
-            handle.SetFd(BinaryPrimitives.ReadInt32LittleEndian(context.AsSpan(at)));
+            if (BinaryPrimitives.ReadInt32LittleEndian(context.AsSpan(at)) is > 0 and var fd)
+                handle.SetFd(fd);
             return handle;
         }
     }
@@ -153,14 +161,23 @@ public sealed partial class BpfObject
         return (result < 0 ? -result : 0, Encoding.UTF8.GetString(log, 0, end < 0 ? log.Length : end).Trim());
     }
 
-    /// <summary>A map the loader made, as the loader's host has it: the object's definition of it, with the size and flags it was made with.</summary>
-    private static BpfObjectMap WrapLoaded(in BpfMapSpec planned, BpfMapHandle handle)
+    /// <summary>
+    /// A map the loader made, as the loader's host has it: the object's definition of it, with what the kernel says it was made with. The object is not
+    /// signed, so where the two differ in a way the host would act on, the object is refused.
+    /// </summary>
+    internal static BpfObjectMap WrapLoaded(in BpfMapSpec planned, BpfMapHandle handle)
     {
         var info = BpfMapInfo.Read(handle);
         if (info.Type != planned.Type)
             throw new InvalidDataException($"The signed loader made a {info.Type} map where the object's '{planned.Name}' is a {planned.Type} map.");
 
-        var spec = planned with { MaxEntries = info.MaxEntries, Flags = (BpfMapCreateFlags)info.Flags };
+        // The host sizes the buffers it gives the kernel by these, and the kernel fills what the map has.
+        if (info.KeySize != planned.KeySize || info.ValueSize != planned.ValueSize)
+            throw new InvalidDataException(
+                $"The signed loader made '{planned.Name}' with {info.KeySize}-byte keys and {info.ValueSize}-byte values, and the object's has " +
+                $"{planned.KeySize} and {planned.ValueSize}.");
+
+        var spec = planned with { MaxEntries = info.MaxEntries, Flags = (BpfMapCreateFlags)info.Flags, MapExtra = info.MapExtra };
         var map = new BpfObjectMap(spec, handle);
         var kind = GlobalDataSections.Classify(spec.Name);
         if (kind is not (null or GlobalDataKind.PerCpu))

@@ -83,7 +83,9 @@ internal static class SignCommand
         bool encrypted;
         try
         {
-            encrypted = File.ReadLines(key).Take(3).Any(line => line.Contains("ENCRYPTED", StringComparison.Ordinal));
+            // PKCS#8 says it in the line that opens the key, the older format in a header line; text may come before either.
+            encrypted = File.ReadLines(key).Any(line =>
+                line.StartsWith("-----BEGIN ENCRYPTED", StringComparison.Ordinal) || line.StartsWith("Proc-Type: 4,ENCRYPTED", StringComparison.Ordinal));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -261,6 +263,9 @@ internal static class SignCommand
         {
             var cms = new SignedCms(new ContentInfo(content), detached: true);
             cms.Decode(signature);
+            // A certificate that came inside the signature would be taken before the one passed in, and says nothing of whose key signed.
+            foreach (var carried in cms.Certificates)
+                cms.RemoveCertificate(carried);
             try
             {
                 cms.CheckSignature([signer], verifySignatureOnly: true);

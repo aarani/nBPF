@@ -503,3 +503,24 @@ public static partial class ArenaMaps
         return TcAction.Ok;
     }
 }
+
+/// <summary>
+/// An arena made at an address (Linux 6.9), and a value in it that the host places: the one kind of arena a signed loader can make, since a loader
+/// that runs in the kernel cannot map an arena to choose where it is.
+/// </summary>
+[BpfObject(License = "GPL")]
+public static partial class ArenaAtAddress
+{
+    static ulong address;
+
+    [MaxEntries(4)] [ArenaAddress(0x2000_0000_0000)] static Arena placed;
+
+    [Tc]
+    public static TcAction Bump(SkBuffContext ctx)
+    {
+        ulong at = address;
+        if (at != 0)
+            placed.Ref<ulong>(at) += 1;
+        return TcAction.Ok;
+    }
+}

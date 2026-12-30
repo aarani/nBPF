@@ -47,11 +47,11 @@ public sealed class SigningTests : IDisposable
     private string Signed => Path.Combine(_directory, "XdpDrop.bpf.signed");
 
     /// <summary>A stand-in for bpftool that writes a skeleton of XdpDrop, signed over what a kernel of one side of 7.3 or the other verifies.</summary>
-    private string FakeBpftool(bool dataSigned, string? key = null, string? certificate = null, string name = "bpftool")
+    private string FakeBpftool(bool dataSigned, string? key = null, string? certificate = null, string name = "bpftool", bool embed = false)
     {
         var content = dataSigned ? (byte[])[.. SignedStandIn.Instructions, .. SignedStandIn.Data] : SignedStandIn.Instructions;
         var header = Path.Combine(_directory, name + ".h");
-        File.WriteAllText(header, SignedStandIn.Header(["drops", "rodata"], ["Filter"], SignedStandIn.Sign(content, key ?? _key, certificate ?? _certificate)));
+        File.WriteAllText(header, SignedStandIn.Header(["drops", "rodata"], ["Filter"], SignedStandIn.Sign(content, key ?? _key, certificate ?? _certificate, embed)));
         return SignedStandIn.Script(Path.Combine(_directory, name), $"cat '{header}'");
     }
 
@@ -86,6 +86,12 @@ public sealed class SigningTests : IDisposable
 
         Assert.Equal(1, exit);
         Assert.Contains("error NBPFBUILD4: the signature does not verify with the certificate", output);
+        Assert.False(File.Exists(Signed));
+
+        // Nor when the signature brings its own certificate along.
+        var (embedded, said) = Sign(objectFile, tool: FakeBpftool(dataSigned: false, otherKey, otherCertificate, "brings-its-own", embed: true));
+        Assert.True(embedded == 1, said);
+        Assert.Contains("does not verify with the certificate", said);
         Assert.False(File.Exists(Signed));
     }
 
@@ -165,18 +171,63 @@ public sealed class SigningTests : IDisposable
         Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
     }
 
-    [Theory]
-    [InlineData("CongestionControl", "struct_ops")]
-    [InlineData("ArenaMaps", "[ArenaGlobal]")]
-    [InlineData("PinnedMaps", "is pinned by name")]
-    [InlineData("TracingMaps", "has no [MaxEntries]")]
-    [InlineData("FilterReplacement", "[Freplace]")]
-    public void What_a_loader_cannot_carry_is_refused_by_name(string fixture, string why)
+    /// <summary>Every fixture that cannot be signed, with what its refusal says of why. The kernel tests expect the same of them.</summary>
+    internal static readonly IReadOnlyDictionary<string, string> CannotBeSigned = new SortedDictionary<string, string>(StringComparer.Ordinal)
     {
-        var refused = Assert.Throws<NotSupportedException>(() => SigningPreflight.Check(File.ReadAllBytes(Object(fixture))));
+        ["AckingCongestionControl"] = "struct_ops",
+        ["ArenaMaps"] = "[ArenaGlobal]",
+        ["ArenaPages"] = "give it one with [ArenaAddress]",
+        ["ArenaReserve"] = "give it one with [ArenaAddress]",
+        ["CongestionControl"] = "struct_ops",
+        ["CongestionKfuncs"] = "struct_ops",
+        ["DroppingQueue"] = "struct_ops",
+        ["FilterReplacement"] = "[Freplace]",
+        ["HidKfuncs"] = "struct_ops",
+        ["LinkedCongestionControl"] = "struct_ops",
+        ["PartialScheduler"] = "struct_ops",
+        ["PinnedArena"] = "[ArenaGlobal]",
+        ["PinnedMapKinds"] = "is pinned by name",
+        ["PinnedMaps"] = "is pinned by name",
+        ["RedirectMaps"] = "has no [MaxEntries]",
+        ["SchedulerKfuncs"] = "struct_ops",
+        ["SchedulerSuffixedKfuncs"] = "struct_ops",
+        ["TracingMaps"] = "has no [MaxEntries]",
+        ["XdpOutputTracing"] = "has no [MaxEntries]",
+    };
 
-        Assert.StartsWith("This object cannot be signed: ", refused.Message);
-        Assert.Contains(why, refused.Message);
+    [Fact]
+    public void What_a_loader_cannot_carry_is_refused_by_name()
+    {
+        var refused = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var model in ObjectModelReader.Read(IlCorpus.Fixtures, new DiagnosticBag()))
+        {
+            if (BpfCompiler.Compile(model, new DiagnosticBag()).ObjectFile is not { } objectFile)
+                continue;
+            try
+            {
+                SigningPreflight.Check(objectFile);
+            }
+            catch (NotSupportedException e)
+            {
+                Assert.StartsWith("This object cannot be signed: ", e.Message);
+                refused.Add(BpfCompiler.FileName(model)[..^".bpf.o".Length], e.Message);
+            }
+        }
+
+        Assert.Equal(CannotBeSigned.Keys, refused.Keys);
+        Assert.All(refused, r => Assert.Contains(CannotBeSigned[r.Key], r.Value));
+    }
+
+    /// <summary>The older kind of encrypted key says so in a header line, and either kind may have text before it.</summary>
+    [Theory]
+    [InlineData("-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-256-CBC,00\n\nAAAA\n-----END RSA PRIVATE KEY-----\n")]
+    [InlineData("Bag Attributes\n    friendlyName: signer\nKey Attributes: <No Attributes>\n-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----\n")]
+    public void An_encrypted_key_is_refused_before_a_tool_can_ask_for_its_passphrase(string text)
+    {
+        var key = Path.Combine(_directory, "encrypted.key");
+        File.WriteAllText(key, text);
+
+        Assert.Contains("is encrypted", Sign(Object("XdpDrop"), key: key).Output);
     }
 
     [Theory]

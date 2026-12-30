@@ -16,13 +16,14 @@ internal static class SignedStandIn
     internal static readonly byte[] Data = "what the loader installs\0\0\0\0"u8.ToArray();
 
     /// <summary>A detached PKCS#7 signature of <paramref name="content"/> as the kernel takes one: the signer by key identifier, and no certificates or attributes.</summary>
-    internal static byte[] Sign(byte[] content, string key, string certificate)
+    /// <param name="embed">Put the signer's certificate inside the signature, as a signing tool does not.</param>
+    internal static byte[] Sign(byte[] content, string key, string certificate, bool embed = false)
     {
         using var rsa = RSA.Create();
         rsa.ImportFromPem(File.ReadAllText(key));
         using var signer = X509CertificateLoader.LoadCertificateFromFile(certificate);
         var cms = new SignedCms(new ContentInfo(content), detached: true);
-        cms.ComputeSignature(new CmsSigner(SubjectIdentifierType.SubjectKeyIdentifier, signer, rsa) { IncludeOption = X509IncludeOption.None });
+        cms.ComputeSignature(new CmsSigner(SubjectIdentifierType.SubjectKeyIdentifier, signer, rsa) { IncludeOption = embed ? X509IncludeOption.EndCertOnly : X509IncludeOption.None });
         return cms.Encode();
     }
 
