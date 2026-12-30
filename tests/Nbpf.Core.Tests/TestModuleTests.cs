@@ -67,6 +67,14 @@ public class TestModuleTests
             obj.Programs["call"].TestRun(Frame);
 
         Assert.Equal(100UL, obj.Global<ulong>("called").Value);
+        // The other tests call the function too, and a detach may not be finished when Dispose returns.
+        DetachSettle.Until(
+            () =>
+            {
+                obj.Programs["call"].TestRun(Frame);
+                return obj.Global<ulong>("called").Value == 42;
+            },
+            "the program still decided what the function returns");
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.StructOps, NeedsModule = Module, MinKernel = "6.12")]
