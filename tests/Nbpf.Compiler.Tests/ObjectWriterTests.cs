@@ -29,9 +29,9 @@ public class ObjectWriterTests
         var module = new IlToIr(model, diagnostics).BuildModule();
         var compiled = BackendCompiler.Compile(module, diagnostics);
         var bytes = ObjectWriter.Write(compiled, model, diagnostics);
-        // Nothing is reported, but for the warnings two fixtures are there to get: HelperStructures tries the whole tunnel key, which the default target does
-        // not take, and RedirectMaps deletes from a socket map in a tc program, which the host has it do only on the kernels that let it.
-        Assert.DoesNotContain(diagnostics, d => (name, d.Code) is not (("HelperStructures", DiagnosticCodes.HelperStructureTooNew) or ("RedirectMaps", DiagnosticCodes.RefusedByNewerKernels)));
+        // Nothing is reported, but for the warnings three fixtures are there to get: HelperStructures and TunnelKeys try the whole tunnel key, which the
+        // default target does not take, and RedirectMaps deletes from a socket map in a tc program, which the host has it do only on the kernels that let it.
+        Assert.DoesNotContain(diagnostics, d => (name, d.Code) is not (("HelperStructures" or "TunnelKeys", DiagnosticCodes.HelperStructureTooNew) or ("RedirectMaps", DiagnosticCodes.RefusedByNewerKernels)));
         return bytes!;
     }
 

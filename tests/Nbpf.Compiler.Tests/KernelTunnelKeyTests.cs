@@ -9,6 +9,7 @@ using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 using Nbpf.Core.Tests;
 using Nbpf.Kernel;
+using Nbpf.Testing;
 using Xunit;
 using Xunit.Sdk;
 
@@ -30,7 +31,7 @@ public class KernelTunnelKeyTests
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
-    private static bool From(int major, int minor) => Environment.OSVersion.Version >= new Version(major, minor);
+    private static bool From(int major, int minor) => Requirements.KernelVersion($"{major}.{minor}") is null;
 
     private static BpfObject Load() => BpfObject.Load(ObjectWriterTests.WriteObject("TunnelKeys"));
 
@@ -545,6 +546,6 @@ internal static class TunnelRequirement
 {
     internal static string? SkipReason(string device, string? minKernel) =>
         KernelRequirement.SkipReason(BpfProgType.SchedCls)
-        ?? (minKernel is { } oldest && Environment.OSVersion.Version < Version.Parse(oldest) ? $"needs Linux {oldest}" : null)
+        ?? (minKernel is { } oldest ? Requirements.KernelVersion(oldest) : null)
         ?? TunnelTopology.SkipReason(device);
 }
