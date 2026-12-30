@@ -4,11 +4,11 @@ MapFlags.Store:  ; 47 slots, stack 32 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x0)
     1: w3 = *(u32 *)(r1 + 0x4)
     2: r4 = r2
-    3: r4 += 0x1
-    4: if r4 > r3 goto +0x26
-    5: w2 = *(u8 *)(r2 + 0x0)
-    6: *(u8 *)(r10 - 0x8) = w2
-    7: w2 = *(u32 *)(r1 + 0x0)
+    3: r6 = r4
+    4: r6 += 0x1
+    5: if r6 > r3 goto +0x25
+    6: w3 = *(u8 *)(r4 + 0x0)
+    7: *(u8 *)(r10 - 0x8) = w3
     8: w1 = *(u32 *)(r1 + 0x4)
     9: r2 += 0x1
    10: r3 = r2

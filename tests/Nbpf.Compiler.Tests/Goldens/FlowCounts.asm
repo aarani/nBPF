@@ -5,11 +5,11 @@ FlowCounts.Count:  ; 50 slots, stack 32 bytes (0 spilled)
     1: w2 = *(u32 *)(r1 + 0x0)
     2: w3 = *(u32 *)(r1 + 0x4)
     3: r4 = r2
-    4: r4 += 0x4
-    5: if r4 > r3 goto +0x28
-    6: w2 = *(u32 *)(r2 + 0x0)
-    7: *(u32 *)(r10 - 0x8) = w2
-    8: w2 = *(u32 *)(r1 + 0x0)
+    4: r6 = r4
+    5: r6 += 0x4
+    6: if r6 > r3 goto +0x27
+    7: w3 = *(u32 *)(r4 + 0x0)
+    8: *(u32 *)(r10 - 0x8) = w3
     9: w1 = *(u32 *)(r1 + 0x4)
    10: r2 += 0x4
    11: r3 = r2
@@ -57,11 +57,11 @@ FlowCounts.Forget:  ; 34 slots, stack 24 bytes (0 spilled)
     1: w2 = *(u32 *)(r1 + 0x0)
     2: w3 = *(u32 *)(r1 + 0x4)
     3: r4 = r2
-    4: r4 += 0x4
-    5: if r4 > r3 goto +0x18
-    6: w2 = *(u32 *)(r2 + 0x0)
-    7: *(u32 *)(r10 - 0x8) = w2
-    8: w2 = *(u32 *)(r1 + 0x0)
+    4: r6 = r4
+    5: r6 += 0x4
+    6: if r6 > r3 goto +0x17
+    7: w3 = *(u32 *)(r4 + 0x0)
+    8: *(u32 *)(r10 - 0x8) = w3
     9: w1 = *(u32 *)(r1 + 0x4)
    10: r2 += 0x4
    11: r3 = r2

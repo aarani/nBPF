@@ -198,7 +198,7 @@ RedirectMaps.Inner:  ; 69 slots, stack 32 bytes (0 spilled)
         ; insn 19: MapFd tenants
         ; insn 49: MapFd rings
 
-RedirectMaps.Socket:  ; 77 slots, stack 16 bytes (0 spilled)
+RedirectMaps.Socket:  ; 81 slots, stack 16 bytes (0 spilled)
     0: r6 = r1
     1: *(u32 *)(r10 - 0x10) = 0x0
     2: r1 = map[socks] ll
@@ -252,23 +252,26 @@ RedirectMaps.Socket:  ; 77 slots, stack 16 bytes (0 spilled)
    55: r2 += -0x8
    56: call 0x1
    57: r7 = r0
-   58: if r7 == 0x0 goto +0x9
+   58: if r7 == 0x0 goto +0xd
    59: r1 = 0x6
    60: call RedirectMaps.Add
    61: r1 = r7
    62: call 0x56
-   63: r1 = map[namedSocks] ll
-   65: r2 = r10
-   66: r2 += -0x8
-   67: call 0x3
-   68: r1 = r6
-   69: r2 = map[cgroups] ll
-   71: r3 = 0x0
-   72: call 0x21
-   73: r1 = r0
-   74: w1 = w1
-   75: w0 = w1
-   76: exit
+   63: r1 = global[TakeFromSocketHash] ll
+   65: r1 = *(u64 *)(r1 + 0x0)
+   66: if r1 == 0x0 goto +0x5
+   67: r1 = map[namedSocks] ll
+   69: r2 = r10
+   70: r2 += -0x8
+   71: call 0x3
+   72: r1 = r6
+   73: r2 = map[cgroups] ll
+   75: r3 = 0x0
+   76: call 0x21
+   77: r1 = r0
+   78: w1 = w1
+   79: w0 = w1
+   80: exit
         ; insn 2: MapFd socks
         ; insn 13: Call RedirectMaps.Store
         ; insn 15: MapFd seenSockets
@@ -277,8 +280,9 @@ RedirectMaps.Socket:  ; 77 slots, stack 16 bytes (0 spilled)
         ; insn 47: Call RedirectMaps.Store
         ; insn 52: MapFd namedSocks
         ; insn 60: Call RedirectMaps.Add
-        ; insn 63: MapFd namedSocks
-        ; insn 69: MapFd cgroups
+        ; insn 63: GlobalData TakeFromSocketHash
+        ; insn 67: MapFd namedSocks
+        ; insn 73: MapFd cgroups
 
 RedirectMaps.Store:  ; 12 slots, stack 8 bytes (0 spilled)
     0: r6 = r2

@@ -4,11 +4,11 @@ Sequences.Push:  ; 79 slots, stack 32 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x0)
     1: w3 = *(u32 *)(r1 + 0x4)
     2: r4 = r2
-    3: r4 += 0x1
-    4: if r4 > r3 goto +0x46
-    5: w2 = *(u8 *)(r2 + 0x0)
-    6: *(u8 *)(r10 - 0x8) = w2
-    7: w2 = *(u32 *)(r1 + 0x0)
+    3: r6 = r4
+    4: r6 += 0x1
+    5: if r6 > r3 goto +0x45
+    6: w3 = *(u8 *)(r4 + 0x0)
+    7: *(u8 *)(r10 - 0x8) = w3
     8: w1 = *(u32 *)(r1 + 0x4)
     9: r2 += 0x1
    10: r3 = r2
@@ -81,7 +81,7 @@ Sequences.Push:  ; 79 slots, stack 32 bytes (0 spilled)
         ; insn 44: MapFd queue
         ; insn 58: MapFd stack
 
-Sequences.Take:  ; 46 slots, stack 24 bytes (0 spilled)
+Sequences.Take:  ; 56 slots, stack 24 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x8) = 0x0
     1: *(u64 *)(r10 - 0x10) = 0x0
     2: *(u32 *)(r10 - 0x18) = 0x2
@@ -96,40 +96,50 @@ Sequences.Take:  ; 46 slots, stack 24 bytes (0 spilled)
    13: r2 += -0x18
    14: call 0x1
    15: r7 = r0
-   16: if r6 == 0x0 goto +0x1b
-   17: if r7 == 0x0 goto +0x1a
+   16: if r6 == 0x0 goto +0x25
+   17: if r7 == 0x0 goto +0x24
    18: r1 = map[queue] ll
    20: r2 = r10
    21: r2 += -0x8
    22: call 0x58
    23: r1 = r0
-   24: if r1 == 0x0 goto +0x2
-   25: w1 = 0xffff
-   26: goto +0x2
-   27: w2 = *(u32 *)(r10 - 0x8)
-   28: r1 = r2
-   29: *(u32 *)(r6 + 0x0) = w1
-   30: r1 = map[stack] ll
-   32: r2 = r10
-   33: r2 += -0x10
-   34: call 0x58
-   35: r1 = r0
-   36: if r1 == 0x0 goto +0x2
-   37: w1 = 0xffff
-   38: goto +0x2
-   39: w2 = *(u32 *)(r10 - 0x10)
-   40: r1 = r2
-   41: *(u32 *)(r7 + 0x0) = w1
-   42: w0 = 0x1
-   43: exit
-   44: w0 = 0x0
-   45: exit
+   24: w2 = 0x1
+   25: if r1 == 0x0 goto +0x1
+   26: w2 = 0x0
+   27: if w2 != 0x0 goto +0x1
+   28: *(u32 *)(r10 - 0x8) = 0x0
+   29: if w2 != 0x0 goto +0x2
+   30: w1 = 0xffff
+   31: goto +0x2
+   32: w2 = *(u32 *)(r10 - 0x8)
+   33: r1 = r2
+   34: *(u32 *)(r6 + 0x0) = w1
+   35: r1 = map[stack] ll
+   37: r2 = r10
+   38: r2 += -0x10
+   39: call 0x58
+   40: r1 = r0
+   41: w2 = 0x1
+   42: if r1 == 0x0 goto +0x1
+   43: w2 = 0x0
+   44: if w2 != 0x0 goto +0x1
+   45: *(u32 *)(r10 - 0x10) = 0x0
+   46: if w2 != 0x0 goto +0x2
+   47: w1 = 0xffff
+   48: goto +0x2
+   49: w2 = *(u32 *)(r10 - 0x10)
+   50: r1 = r2
+   51: *(u32 *)(r7 + 0x0) = w1
+   52: w0 = 0x1
+   53: exit
+   54: w0 = 0x0
+   55: exit
         ; insn 3: MapFd seen
         ; insn 10: MapFd seen
         ; insn 18: MapFd queue
-        ; insn 30: MapFd stack
+        ; insn 35: MapFd stack
 
-Sequences.Look:  ; 46 slots, stack 24 bytes (0 spilled)
+Sequences.Look:  ; 56 slots, stack 24 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x8) = 0x0
     1: *(u64 *)(r10 - 0x10) = 0x0
     2: *(u32 *)(r10 - 0x18) = 0x4
@@ -144,35 +154,45 @@ Sequences.Look:  ; 46 slots, stack 24 bytes (0 spilled)
    13: r2 += -0x18
    14: call 0x1
    15: r7 = r0
-   16: if r6 == 0x0 goto +0x1b
-   17: if r7 == 0x0 goto +0x1a
+   16: if r6 == 0x0 goto +0x25
+   17: if r7 == 0x0 goto +0x24
    18: r1 = map[queue] ll
    20: r2 = r10
    21: r2 += -0x8
    22: call 0x59
    23: r1 = r0
-   24: if r1 == 0x0 goto +0x2
-   25: w1 = 0xffff
-   26: goto +0x2
-   27: w2 = *(u32 *)(r10 - 0x8)
-   28: r1 = r2
-   29: *(u32 *)(r6 + 0x0) = w1
-   30: r1 = map[stack] ll
-   32: r2 = r10
-   33: r2 += -0x10
-   34: call 0x59
-   35: r1 = r0
-   36: if r1 == 0x0 goto +0x2
-   37: w1 = 0xffff
-   38: goto +0x2
-   39: w2 = *(u32 *)(r10 - 0x10)
-   40: r1 = r2
-   41: *(u32 *)(r7 + 0x0) = w1
-   42: w0 = 0x1
-   43: exit
-   44: w0 = 0x0
-   45: exit
+   24: w2 = 0x1
+   25: if r1 == 0x0 goto +0x1
+   26: w2 = 0x0
+   27: if w2 != 0x0 goto +0x1
+   28: *(u32 *)(r10 - 0x8) = 0x0
+   29: if w2 != 0x0 goto +0x2
+   30: w1 = 0xffff
+   31: goto +0x2
+   32: w2 = *(u32 *)(r10 - 0x8)
+   33: r1 = r2
+   34: *(u32 *)(r6 + 0x0) = w1
+   35: r1 = map[stack] ll
+   37: r2 = r10
+   38: r2 += -0x10
+   39: call 0x59
+   40: r1 = r0
+   41: w2 = 0x1
+   42: if r1 == 0x0 goto +0x1
+   43: w2 = 0x0
+   44: if w2 != 0x0 goto +0x1
+   45: *(u32 *)(r10 - 0x10) = 0x0
+   46: if w2 != 0x0 goto +0x2
+   47: w1 = 0xffff
+   48: goto +0x2
+   49: w2 = *(u32 *)(r10 - 0x10)
+   50: r1 = r2
+   51: *(u32 *)(r7 + 0x0) = w1
+   52: w0 = 0x1
+   53: exit
+   54: w0 = 0x0
+   55: exit
         ; insn 3: MapFd seen
         ; insn 10: MapFd seen
         ; insn 18: MapFd queue
-        ; insn 30: MapFd stack
+        ; insn 35: MapFd stack

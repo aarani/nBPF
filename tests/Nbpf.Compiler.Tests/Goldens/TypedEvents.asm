@@ -5,11 +5,11 @@ TypedEvents.Copies:  ; 63 slots, stack 24 bytes (0 spilled)
     1: w2 = *(u32 *)(r1 + 0x0)
     2: w3 = *(u32 *)(r1 + 0x4)
     3: r4 = r2
-    4: r4 += 0x1
-    5: if r4 > r3 goto +0x35
-    6: w2 = *(u8 *)(r2 + 0x0)
-    7: *(u8 *)(r10 - 0x8) = w2
-    8: w2 = *(u32 *)(r1 + 0x0)
+    4: r6 = r4
+    5: r6 += 0x1
+    6: if r6 > r3 goto +0x34
+    7: w3 = *(u8 *)(r4 + 0x0)
+    8: *(u8 *)(r10 - 0x8) = w3
     9: w1 = *(u32 *)(r1 + 0x4)
    10: r2 += 0x1
    11: r3 = r2
@@ -69,11 +69,11 @@ TypedEvents.Reserves:  ; 69 slots, stack 16 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x0)
     1: w3 = *(u32 *)(r1 + 0x4)
     2: r4 = r2
-    3: r4 += 0x1
-    4: if r4 > r3 goto +0x3c
-    5: w2 = *(u8 *)(r2 + 0x0)
-    6: *(u8 *)(r10 - 0x8) = w2
-    7: w2 = *(u32 *)(r1 + 0x0)
+    3: r6 = r4
+    4: r6 += 0x1
+    5: if r6 > r3 goto +0x3b
+    6: w3 = *(u8 *)(r4 + 0x0)
+    7: *(u8 *)(r10 - 0x8) = w3
     8: w1 = *(u32 *)(r1 + 0x4)
     9: r2 += 0x1
    10: r3 = r2
