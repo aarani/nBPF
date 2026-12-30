@@ -133,11 +133,18 @@ public class KernelSelftestTests
         });
         using var attachment = obj.Programs["TestRingbuf"].AttachTracepoint();
 
-        ProbeThread.Run(() =>
+        // The globals, each where the object's symbol says it is in .bss.
+        var symbols = ElfReader.Read(bytes).Symbols;
+        ulong Global(string name) => obj.Maps[".bss"].AsTyped<uint, Words>()[0u][(int)(symbols.Single(s => s.Name == name).Value / 8)];
+
+        // One run at a time, sequence 0 (submitted) and sequence 1 (copied out, then discarded): a run takes the number, so a call the
+        // kernel skipped is made again without leaving a gap.
+        for (var i = 0; i < 2; i++)
         {
-            GetProcessGroup(0); // sequence 0: submitted
-            GetProcessGroup(0); // sequence 1: copied out, then discarded
-        });
+            ProbeRuns.Count(
+                () => ProbeThread.Run(() => GetProcessGroup(0)),
+                ProbeCount.Exactly(obj.Programs["TestRingbuf"], "records reserved", () => Global("total"), 1));
+        }
 
         var records = new List<SelftestSample>();
         using var ring = obj.Maps["ringbuf"].AsRingBuf<SelftestSample>();
@@ -153,10 +160,6 @@ public class KernelSelftestTests
         Assert.All(records, r => Assert.Equal("nbpf-probed", Encoding.ASCII.GetString(((ReadOnlySpan<byte>)r.Comm)[..11])));
         Assert.All(records, r => Assert.True(r.Pid > 0));
 
-        // The globals, each where the object's symbol says it is in .bss.
-        var bss = obj.Maps[".bss"].AsTyped<uint, Words>()[0u];
-        var symbols = ElfReader.Read(bytes).Symbols;
-        ulong Global(string name) => bss[(int)(symbols.Single(s => s.Name == name).Value / 8)];
         Assert.Equal(2ul, Global("total"));
         Assert.Equal(1ul, Global("discarded"));
         Assert.Equal(0ul, Global("dropped"));

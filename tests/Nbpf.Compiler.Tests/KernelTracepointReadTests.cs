@@ -12,6 +12,7 @@ using Nbpf.Core;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 using Nbpf.Elf;
+using Nbpf.Core.Tests;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -82,37 +83,48 @@ public class KernelTracepointReadTests
         using var onLock = obj.Programs["OnLock"].AttachTracepoint();
         using var onNewTask = obj.Programs["OnNewTask"].AttachTracepoint();
 
-        Marshal.FreeHGlobal(Marshal.AllocHGlobal(1 << 24)); // a mapping made and removed
-
-        // A new process is given its parent's oom_score_adj, which task_newtask records as a short.
-        var score = File.ReadAllText("/proc/self/oom_score_adj");
-        File.WriteAllText("/proc/self/oom_score_adj", "-500");
-        try
-        {
-            using var process = Process.Start(script);
-            process.WaitForExit();
-        }
-        finally
-        {
-            File.WriteAllText("/proc/self/oom_score_adj", score);
-        }
-
-        using (File.OpenHandle("/proc/self/status"))
-        {
-        }
-
-        Thread.Sleep(20); // a switch away from this thread
-        int port;
-        using (var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
-        {
-            listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-            listener.Listen(1);
-            port = ((IPEndPoint)listener.LocalEndPoint!).Port;
-            using var client = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            client.Connect(IPAddress.Loopback, port);
-        }
-
         var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+        var port = 0;
+        // Each program has its event once a round: where the kernel skipped one of them, another round gives it again.
+        ProbeRuns.Count(
+            () =>
+            {
+                Marshal.FreeHGlobal(Marshal.AllocHGlobal(1 << 24)); // a mapping made and removed
+
+                // A new process is given its parent's oom_score_adj, which task_newtask records as a short.
+                var score = File.ReadAllText("/proc/self/oom_score_adj");
+                File.WriteAllText("/proc/self/oom_score_adj", "-500");
+                try
+                {
+                    using var process = Process.Start(script);
+                    process.WaitForExit();
+                }
+                finally
+                {
+                    File.WriteAllText("/proc/self/oom_score_adj", score);
+                }
+
+                using (File.OpenHandle("/proc/self/status"))
+                {
+                }
+
+                Thread.Sleep(20); // a switch away from this thread
+                using (var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+                {
+                    listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+                    listener.Listen(1);
+                    port = ((IPEndPoint)listener.LocalEndPoint!).Port;
+                    using var client = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+                    client.Connect(IPAddress.Loopback, port);
+                }
+            },
+            ProbeCount.Ran(obj.Programs["OnExec"], "the script's exec", () => seen[0u] != 0),
+            ProbeCount.Ran(obj.Programs["OnOpen"], "an open of the current directory", () => seen[2u] != 0),
+            ProbeCount.Ran(obj.Programs["OnSwitch"], "a switch away from this thread", () => seen[4u] != 0),
+            ProbeCount.Ran(obj.Programs["OnState"], "this round's connection", () => seen[5u] == (ulong)port),
+            ProbeCount.Ran(obj.Programs["OnLock"], "a lock of the address space", () => seen[9u] != 0),
+            ProbeCount.Ran(obj.Programs["OnNewTask"], "the new task's score", () => seen[10u] == unchecked((ulong)-500L)));
+
         var path = obj.Maps["path"].AsTyped<uint, PathBytes>()[0u];
         var bytes = MemoryMarshal.AsBytes(new ReadOnlySpan<PathBytes>(ref path));
 

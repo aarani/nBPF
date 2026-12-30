@@ -109,9 +109,13 @@ public class TracepointAttachTests
 
             // The program runs synchronously on the syscall's entry, so the count is
             // already there when getpgid returns; no waiting needed.
-            for (int i = 0; i < Calls; i++)
-                getpgid(MagicPid);
-            Assert.Equal((ulong)Calls, Hits(obj));
+            ProbeRuns.Count(
+                () =>
+                {
+                    for (int i = 0; i < Calls; i++)
+                        getpgid(MagicPid);
+                },
+                ProbeCount.Exactly(program, "calls", () => Hits(obj), Calls));
         }
 
         // Detached. Closing the attachment may not finish detaching before close returns (see DetachSettle), so wait
@@ -132,11 +136,11 @@ public class TracepointAttachTests
         using (first.Programs["count_getpgid"].AttachTracepoint())
         using (second.Programs["count_getpgid"].AttachTracepoint())
         {
-            getpgid(MagicPid);
+            ProbeRuns.Count(
+                () => getpgid(MagicPid),
+                ProbeCount.Exactly(first.Programs["count_getpgid"], "the first program's calls", () => Hits(first), 1),
+                ProbeCount.Exactly(second.Programs["count_getpgid"], "the second program's calls", () => Hits(second), 1));
         }
-
-        Assert.Equal(1ul, Hits(first));
-        Assert.Equal(1ul, Hits(second));
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Tracepoint, Tracefs = true)]
@@ -177,12 +181,14 @@ public class TracepointAttachTests
 
         using (obj.Programs["handle_exec"].AttachTracepoint())
         {
-            using var child = Process.Start(new ProcessStartInfo("/bin/true") { UseShellExecute = false })!;
-            child.WaitForExit();
+            ProbeRuns.Count(
+                () =>
+                {
+                    using var child = Process.Start(new ProcessStartInfo("/bin/true") { UseShellExecute = false })!;
+                    child.WaitForExit();
+                },
+                ProbeCount.AtLeast(obj.Programs["handle_exec"], "execs", () => counts.TryGetValue(0u, out ulong execs) ? execs : 0, 1));
         }
-
-        Assert.True(counts.TryGetValue(0u, out ulong execs), "handle_exec never ran.");
-        Assert.True(execs >= 1);
     }
 
     private static void SetMagic(BpfObject obj)

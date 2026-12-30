@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
+using Nbpf.Core.Tests;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -59,25 +60,35 @@ public class KernelKprobeTests
         using var enter = obj.Programs["Enter"].AttachKprobe();
         using var leave = obj.Programs["Return"].AttachKprobe();
 
-        var opened = new List<long>();
-        for (var i = 0; i < Opens; i++)
-        {
-            using var handle = File.OpenHandle("/proc/self/status");
-            opened.Add(handle.DangerousGetHandle());
-        }
-
-        var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
-        // Every open this thread made reached the function, and came back.
-        Assert.True(counts[0u] >= Opens, $"{counts[0u]} entries for {Opens} opens");
-        Assert.True(counts[2u] >= Opens, $"{counts[2u]} returns for {Opens} opens");
-
         // The arguments and return value are read by Arg0 and ReturnValue, which choose the registers of the architecture by a CO-RE "field exists" relocation. The values are only
         // checked on x86_64, because that is the architecture of the machines that run kprobes here (CI); KprobeRegistersTests resolves the same object for an arm64 kernel's layout.
-        if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != Architecture.X64)
-            return;
-
+        var onX64 = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == Architecture.X64;
+        var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
+        // Every open this thread made reached the function, and came back.
+        List<ProbeCount> expected =
+        [
+            ProbeCount.AtLeast(obj.Programs["Enter"], "entries", () => counts[0u], Opens),
+            ProbeCount.AtLeast(obj.Programs["Return"], "returns", () => counts[2u], Opens),
+        ];
         // The first argument, dfd, is AT_FDCWD for the absolute path .NET opens by.
-        Assert.True(counts[1u] >= Opens, $"{counts[1u]} entries with dfd == AT_FDCWD for {Opens} opens ({AtFdCwd:X})");
+        if (onX64)
+            expected.Add(ProbeCount.AtLeast(obj.Programs["Enter"], $"entries with dfd == AT_FDCWD ({AtFdCwd:X})", () => counts[1u], Opens));
+
+        var opened = new List<long>();
+        ProbeRuns.Count(
+            () =>
+            {
+                opened.Clear();
+                for (var i = 0; i < Opens; i++)
+                {
+                    using var handle = File.OpenHandle("/proc/self/status");
+                    opened.Add(handle.DangerousGetHandle());
+                }
+            },
+            [.. expected]);
+
+        if (!onX64)
+            return;
 
         // The return register held the descriptor, each of which the kretprobe saw.
         var fds = obj.Maps["fds"].AsTyped<uint, ulong>();

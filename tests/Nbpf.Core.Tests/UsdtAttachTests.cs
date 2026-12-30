@@ -263,9 +263,10 @@ public class UsdtAttachTests
 
         using var attachment = obj.Programs["read_args"].AttachUsdt(
             UsdtTarget.Path, "nbpf", "args", processId: Environment.ProcessId, cookie: 0xC00C1E);
-        fire(-3, 0x1234567890, (nint)(&pair), (nint)array, 2);
-
-        Assert.Equal(1u, obj.Global<ulong>("hits").Value);
+        var (pairAt, arrayAt) = ((nint)(&pair), (nint)array);
+        ProbeRuns.Count(
+            () => fire(-3, 0x1234567890, pairAt, arrayAt, 2),
+            ProbeCount.Exactly(obj.Programs["read_args"], "hits", () => obj.Global<ulong>("hits").Value, 1));
         Assert.Equal(0xC00C1Eul, obj.Global<ulong>("cookie").Value);
         Assert.Equal(7, obj.Global<long>("count").Value);
         var arguments = obj.Global<Longs>("arguments").Value;
@@ -299,18 +300,21 @@ public class UsdtAttachTests
             Assert.Equal(
                 KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.UprobeMulti) ? MultiProbeMechanism.Link : MultiProbeMechanism.PerProbe,
                 attachment.Mechanism);
-            twice(10);
-            Assert.Equal(21, sum.Value);
-            Assert.Equal(2u, obj.Global<ulong>("hits").Value);
+            // A run at each place, which adds 10 at one and 11 at the other.
+            var program = obj.Programs["sum_twice"];
+            ProbeRuns.Count(
+                () => twice(10),
+                ProbeCount.Exactly(program, "sum", () => (ulong)sum.Value, 21, mostPerRun: 11),
+                ProbeCount.Exactly(program, "hits", () => obj.Global<ulong>("hits").Value, 2));
         }
 
         DetachSettle.Settle(() => twice(10), () => (ulong)sum.Value);
 
         // The spec ids and addresses were given back: attaching again works.
         using var again = obj.Programs["sum_twice"].AttachUsdt(UsdtTarget.Path, "nbpf", "twice", Environment.ProcessId);
-        var before = sum.Value;
-        twice(1);
-        Assert.Equal(before + 3, sum.Value);
+        ProbeRuns.Count(
+            () => twice(1),
+            ProbeCount.Exactly(obj.Programs["sum_twice"], "sum after attaching again", () => (ulong)sum.Value, 3, mostPerRun: 2));
     }
 
     [AttachFeatureFact(UsdtTarget = true)]
@@ -323,8 +327,9 @@ public class UsdtAttachTests
 
         using (obj.Programs["count_guarded"].AttachUsdt(UsdtTarget.Path, "nbpf", "guarded", Environment.ProcessId))
         {
-            Assert.Equal(1, guarded());
-            Assert.Equal(1u, hits.Value);
+            ProbeRuns.Count(
+                () => Assert.Equal(1, guarded()),
+                ProbeCount.Exactly(obj.Programs["count_guarded"], "hits", () => hits.Value, 1));
         }
 
         DetachSettle.Settle(() => guarded(), () => hits.Value);
@@ -339,8 +344,9 @@ public class UsdtAttachTests
 
         using var attachment = obj.Programs["sum_twice"].AttachUsdt(UsdtTarget.Path, "nbpf", "twice");
         Assert.Null(attachment.ProcessId);
-        twice(10);
-        Assert.Equal(21, obj.Global<long>("sum").Value);
+        ProbeRuns.Count(
+            () => twice(10),
+            ProbeCount.Exactly(obj.Programs["sum_twice"], "sum", () => (ulong)obj.Global<long>("sum").Value, 21, mostPerRun: 11));
     }
 
     [AttachFeatureFact(UsdtTarget = true)]
@@ -367,8 +373,9 @@ public class UsdtAttachTests
 
         using (var attachment = obj.Programs["count_guarded"].AttachUsdt(UsdtTarget.Path, "nbpf", "guarded", Environment.ProcessId))
             attachment.Pin(pins["usdt"]);
-        Assert.Equal(1, guarded());
-        Assert.Equal(1u, hits.Value);
+        ProbeRuns.Count(
+            () => Assert.Equal(1, guarded()),
+            ProbeCount.Exactly(obj.Programs["count_guarded"], "hits", () => hits.Value, 1));
 
         Assert.True(BpfFs.Unpin(pins["usdt"]));
         DetachSettle.Settle(() => guarded(), () => hits.Value);

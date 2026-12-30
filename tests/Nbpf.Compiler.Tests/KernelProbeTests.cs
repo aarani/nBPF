@@ -64,18 +64,18 @@ public class KernelProbeTests
         string[] functions = [Syscall("getpgid"), Syscall("getsid")];
         using var entries = entry.Attach(functions, [100, 1000]);
         using var returns = leave.AttachReturn(functions, [1, 1]);
-        ProbeThread.Run(() =>
-        {
-            for (var i = 0; i < Calls; i++)
+        ProbeRuns.Count(
+            () => ProbeThread.Run(() =>
             {
-                getpgid(0);
-                getsid(0);
-            }
-        });
-
-        Assert.Equal((ulong)(2 * Calls), counts[0u]);
-        Assert.Equal((ulong)(2 * Calls), counts[1u]);
-        Assert.Equal((ulong)(1100 * Calls), counts[2u]);
+                for (var i = 0; i < Calls; i++)
+                {
+                    getpgid(0);
+                    getsid(0);
+                }
+            }),
+            ProbeCount.Exactly(obj.Programs["KernelEntry"], "entries", () => counts[0u], 2 * Calls),
+            ProbeCount.Exactly(obj.Programs["KernelReturn"], "returns", () => counts[1u], 2 * Calls),
+            ProbeCount.Exactly(obj.Programs["KernelEntry"], "cookies added up", () => counts[2u], 1100 * Calls, mostPerRun: 1000));
     }
 
     [KernelFact(ProgType = BpfProgType.Kprobe, MinKernel = "5.15")]
@@ -83,17 +83,18 @@ public class KernelProbeTests
     {
         using var obj = Load("MultiProbes", filtered: true);
         using var attachment = new KprobeMultiProgram(obj.Programs["Open"]).Attach();
-
-        ProbeThread.Run(() =>
-        {
-            for (var i = 0; i < Calls; i++)
-                File.OpenHandle("/proc/self/status").Dispose();
-        });
+        if (!OnX64)
+            return;
 
         // .NET opens an absolute path with AT_FDCWD, which the program reads as the int it is.
-        var opened = obj.Maps["counts"].AsTyped<uint, ulong>()[11u];
-        if (OnX64)
-            Assert.True(opened >= Calls, $"{opened} opens of {Calls} with dfd == AT_FDCWD");
+        var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
+        ProbeRuns.Count(
+            () => ProbeThread.Run(() =>
+            {
+                for (var i = 0; i < Calls; i++)
+                    File.OpenHandle("/proc/self/status").Dispose();
+            }),
+            ProbeCount.AtLeast(obj.Programs["Open"], "opens with dfd == AT_FDCWD", () => counts[11u], Calls));
     }
 
     [KernelFact(ProgType = BpfProgType.Kprobe, MinKernel = "5.15")]
@@ -108,16 +109,16 @@ public class KernelProbeTests
 
         using var enter = new UprobeProgram(obj.Programs["Enter"]).Attach(UsdtTarget.Path, "nbpf_multi_one", processId: Environment.ProcessId);
         using var leave = new UprobeProgram(obj.Programs["Leave"]).AttachReturn(UsdtTarget.Path, "nbpf_multi_one", processId: Environment.ProcessId);
-        ProbeThread.Run(() =>
-        {
-            for (var i = 0; i < Calls; i++)
-                one(10);
-        });
-
-        Assert.Equal((ulong)Calls, counts[7u]);
-        Assert.Equal((ulong)Calls, counts[8u]);
-        Assert.Equal((ulong)(10 * Calls), counts[9u]);
-        Assert.Equal((ulong)(11 * Calls), counts[10u]);
+        ProbeRuns.Count(
+            () => ProbeThread.Run(() =>
+            {
+                for (var i = 0; i < Calls; i++)
+                    one(10);
+            }),
+            ProbeCount.Exactly(obj.Programs["Enter"], "entries", () => counts[7u], Calls),
+            ProbeCount.Exactly(obj.Programs["Leave"], "returns", () => counts[8u], Calls),
+            ProbeCount.Exactly(obj.Programs["Enter"], "arguments added up", () => counts[9u], 10 * Calls, mostPerRun: 10),
+            ProbeCount.Exactly(obj.Programs["Leave"], "return values added up", () => counts[10u], 11 * Calls, mostPerRun: 11));
     }
 
     [KernelFact(ProgType = BpfProgType.Kprobe, MinKernel = "5.15")]
@@ -137,19 +138,19 @@ public class KernelProbeTests
 
         using var entries = new UprobeMultiProgram(obj.Programs["UserEntry"]).Attach(UsdtTarget.Path, "nbpf_multi_*", Environment.ProcessId);
         using var returns = new UprobeMultiProgram(obj.Programs["UserReturn"]).AttachReturn(UsdtTarget.Path, "nbpf_multi_*", Environment.ProcessId);
-        ProbeThread.Run(() =>
-        {
-            for (var i = 0; i < Calls; i++)
+        ProbeRuns.Count(
+            () => ProbeThread.Run(() =>
             {
-                foreach (var function in functions)
-                    function(10);
-            }
-        });
-
-        Assert.Equal((ulong)(3 * Calls), counts[3u]);
-        Assert.Equal((ulong)(3 * Calls), counts[4u]);
-        Assert.Equal((ulong)(30 * Calls), counts[5u]);
-        Assert.Equal((ulong)(36 * Calls), counts[6u]);
+                for (var i = 0; i < Calls; i++)
+                {
+                    foreach (var function in functions)
+                        function(10);
+                }
+            }),
+            ProbeCount.Exactly(obj.Programs["UserEntry"], "entries", () => counts[3u], 3 * Calls),
+            ProbeCount.Exactly(obj.Programs["UserReturn"], "returns", () => counts[4u], 3 * Calls),
+            ProbeCount.Exactly(obj.Programs["UserEntry"], "arguments added up", () => counts[5u], 30 * Calls, mostPerRun: 10),
+            ProbeCount.Exactly(obj.Programs["UserReturn"], "return values added up", () => counts[6u], 36 * Calls, mostPerRun: 13));
     }
 
     [KernelFact(ProgType = BpfProgType.Kprobe, MinKernel = "5.15")]
@@ -164,7 +165,10 @@ public class KernelProbeTests
         ulong* array = stackalloc ulong[] { 10, 20, 30, 40 };
 
         using var attachment = new UprobeProgram(obj.Programs["Arguments"]).Attach(UsdtTarget.Path, "nbpf_usdt_args", processId: Environment.ProcessId);
-        fire(-3, 0x1234567890, (nint)(&pair), (nint)array, 2);
+        var (pairAt, arrayAt) = ((nint)(&pair), (nint)array);
+        ProbeRuns.Count(
+            () => fire(-3, 0x1234567890, pairAt, arrayAt, 2),
+            ProbeCount.Ran(obj.Programs["Arguments"], "the arguments read", () => obj.Global<int>("Number").Value == -3));
 
         Assert.Equal(-3, obj.Global<int>("Number").Value);
         Assert.Equal(-2, obj.Global<short>("Second").Value);
@@ -190,9 +194,11 @@ public class KernelProbeTests
             UsdtTarget.Path, "nbpf", "args", processId: Environment.ProcessId, cookie: 0xC00C1E);
         using var theirs = libbpf.Programs["read_args"].AttachUsdt(
             UsdtTarget.Path, "nbpf", "args", processId: Environment.ProcessId, cookie: 0xC00C1E);
-        fire(-3, 0x1234567890, (nint)(&pair), (nint)array, 2);
-
-        Assert.Equal(1ul, obj.Global<ulong>("Hits").Value);
+        var (pairAt, arrayAt) = ((nint)(&pair), (nint)array);
+        ProbeRuns.Count(
+            () => fire(-3, 0x1234567890, pairAt, arrayAt, 2),
+            ProbeCount.Exactly(obj.Programs["ReadArgs"], "hits", () => obj.Global<ulong>("Hits").Value, 1),
+            ProbeCount.Exactly(libbpf.Programs["read_args"], "libbpf's hits", () => libbpf.Global<ulong>("hits").Value, 1));
         Assert.Equal(libbpf.Global<ulong>("cookie").Value, obj.Global<ulong>("Cookie").Value);
         Assert.Equal(0xC00C1Eul, obj.Global<ulong>("Cookie").Value);
         Assert.Equal(7, obj.Global<int>("Count").Value);
@@ -224,7 +230,10 @@ public class KernelProbeTests
         ulong* array = stackalloc ulong[] { 10, 20, 30, 40 };
 
         using var attachment = new UsdtProgram(obj.Programs["Typed"]).Attach(UsdtTarget.Path, "nbpf", "args", processId: Environment.ProcessId);
-        fire(-3, 0x1234567890, (nint)(&pair), (nint)array, 2);
+        var (pairAt, arrayAt) = ((nint)(&pair), (nint)array);
+        ProbeRuns.Count(
+            () => fire(-3, 0x1234567890, pairAt, arrayAt, 2),
+            ProbeCount.Ran(obj.Programs["Typed"], "the arguments read", () => obj.Global<int>("Number").Value == -3));
 
         Assert.Equal(-3, obj.Global<int>("Number").Value);
         Assert.Equal(0x1234567890ul, obj.Global<ulong>("Value").Value);
@@ -246,10 +255,12 @@ public class KernelProbeTests
         var fire = UsdtTarget.Function<UsdtTarget.Twice>("nbpf_usdt_twice");
 
         using var attachment = new UsdtProgram(obj.Programs["SumTwice"]).Attach(UsdtTarget.Path, "nbpf", "twice", processId: Environment.ProcessId);
-        fire(5);
-
-        Assert.Equal(2ul, obj.Global<ulong>("Hits").Value);
-        Assert.Equal(11, obj.Global<long>("Sum").Value);
-        Assert.Equal(11, obj.Global<long>("SumAgain").Value);
+        // A run at each of the two places, which adds 5 at one and 6 at the other.
+        var program = obj.Programs["SumTwice"];
+        ProbeRuns.Count(
+            () => fire(5),
+            ProbeCount.Exactly(program, "hits", () => obj.Global<ulong>("Hits").Value, 2),
+            ProbeCount.Exactly(program, "sum", () => (ulong)obj.Global<long>("Sum").Value, 11, mostPerRun: 6),
+            ProbeCount.Exactly(program, "sum again", () => (ulong)obj.Global<long>("SumAgain").Value, 11, mostPerRun: 6));
     }
 }

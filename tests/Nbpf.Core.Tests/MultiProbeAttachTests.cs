@@ -195,9 +195,10 @@ public class MultiProbeAttachTests
             Assert.True(exit.IsReturnProbe);
             Assert.Contains(Getpgid, entry.Functions);
 
-            CallGetpgid();
-            Assert.True(entries.Value >= Calls, $"Counted {entries.Value} entries.");
-            Assert.True(returns.Value >= Calls, $"Counted {returns.Value} returns.");
+            ProbeRuns.Count(
+                CallGetpgid,
+                ProbeCount.AtLeast(obj.Programs["kernel_entry"], "entries", () => entries.Value, Calls),
+                ProbeCount.AtLeast(obj.Programs["kernel_return"], "returns", () => returns.Value, Calls));
         }
 
         DetachSettle.Settle(CallGetpgid, () => entries.Value + returns.Value);
@@ -221,8 +222,7 @@ public class MultiProbeAttachTests
 
         using var attachment = program.AttachKprobeMulti([Getpgid, Getsid], mechanism: MultiProbeMechanism.PerProbe);
         Assert.Equal(MultiProbeMechanism.PerProbe, attachment.Mechanism);
-        CallGetpgid();
-        Assert.True(entries.Value >= Calls, $"Counted {entries.Value} entries.");
+        ProbeRuns.Count(CallGetpgid, ProbeCount.AtLeast(program, "entries", () => entries.Value, Calls));
         Assert.Throws<InvalidOperationException>(() => attachment.Pin("/sys/fs/bpf/nbpf-never"));
     }
 
@@ -287,14 +287,14 @@ public class MultiProbeAttachTests
         var cookies = obj.Global<ulong>("kernel_cookies");
 
         using var attachment = obj.Programs["kernel_cookie"].AttachKprobeMulti([Getpgid, Getsid], [1000, 7]);
-        ProbeThread.Run(() =>
-        {
-            getpgid(0);
-            getsid(0);
-            getsid(0);
-        });
-
-        Assert.Equal(1014u, cookies.Value);
+        ProbeRuns.Count(
+            () => ProbeThread.Run(() =>
+            {
+                getpgid(0);
+                getsid(0);
+                getsid(0);
+            }),
+            ProbeCount.Exactly(obj.Programs["kernel_cookie"], "cookies added up", () => cookies.Value, 1014, mostPerRun: 1000));
     }
 
     // ---- uprobe_multi ------------------------------------------------------------------
@@ -316,9 +316,10 @@ public class MultiProbeAttachTests
             Assert.Equal(3, entry.Functions.Count);
             Assert.True(exit.IsReturnProbe);
 
-            CallTargets();
-            Assert.Equal(3u * Calls, entries.Value);
-            Assert.Equal(3u * Calls, returns.Value);
+            ProbeRuns.Count(
+                CallTargets,
+                ProbeCount.Exactly(obj.Programs["user_entry"], "entries", () => entries.Value, 3 * Calls),
+                ProbeCount.Exactly(obj.Programs["user_return"], "returns", () => returns.Value, 3 * Calls));
         }
 
         DetachSettle.Settle(CallTargets, () => entries.Value + returns.Value);
@@ -333,8 +334,7 @@ public class MultiProbeAttachTests
         var program = obj.Programs["user_entry"];
 
         using var attachment = program.AttachUprobeMulti(UsdtTarget.Path, ["nbpf_multi_two"]);
-        CallTargets();
-        Assert.Equal((ulong)Calls, entries.Value);
+        ProbeRuns.Count(CallTargets, ProbeCount.Exactly(program, "entries", () => entries.Value, Calls));
         Assert.Equal(ElfSymbols.FileOffsetOf(UsdtTarget.Path, "nbpf_multi_two"), Assert.Single(attachment.FileOffsets));
     }
 
@@ -347,9 +347,9 @@ public class MultiProbeAttachTests
 
         using var attachment = obj.Programs["user_cookie"].AttachUprobeMulti(
             UsdtTarget.Path, ["nbpf_multi_one", "nbpf_multi_three"], [1000, 7]);
-        CallTargets();
-
-        Assert.Equal(1007u * Calls, cookies.Value);
+        ProbeRuns.Count(
+            CallTargets,
+            ProbeCount.Exactly(obj.Programs["user_cookie"], "cookies added up", () => cookies.Value, 1007 * Calls, mostPerRun: 1000));
     }
 
     [AttachFeatureFact(UprobeMulti = true, UsdtTarget = true)]
