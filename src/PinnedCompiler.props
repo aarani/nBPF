@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    The C# compiler of the projects whose IL the BPF compiler reads: the surface's members with a body are inlined into programs from it, and the
+    fixtures' programs are compiled from it. Each SDK ships another version of Roslyn, and versions differ in the IL they write, so it is pinned:
+    what the packages ship, and what the golden outputs record, does not depend on the SDK that builds (COMPILER.md §12).
+    Raising it is a change like any other: rewrite the goldens and read the diff.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Net.Compilers.Toolset" Version="5.0.0" PrivateAssets="all" />
+  </ItemGroup>
+  <PropertyGroup>
+    <!-- An analyzer of a newer SDK than the pinned compiler is left out, which is no reason to fail a build. -->
+    <NoWarn>$(NoWarn);CS9057</NoWarn>
+  </PropertyGroup>
+</Project>
