@@ -1175,7 +1175,7 @@ generator passes to `BPF_MAP_CREATE` as it is; `LoadSigned` then maps the arena 
 **What the signature does not hold before 7.3.** The loader of libbpf 1.7 (`bpftool` 7.7) takes two things from the context it is run with: a
 `max_entries` for each map, and the first value of each global-data section, `.rodata` included. Whoever can run the loader can therefore change those
 under a signature that still verifies. libbpf 1.8 takes neither from a signed loader, and what it signs is only loaded from 7.3 on, where the older form
-is refused. `LoadSigned` passes neither. A kernel test holds both halves of this.
+is refused. `LoadSigned` passes neither. A kernel test holds both halves of this (issue #237).
 
 **Loading.** A `<Type>.bpf.signed` file holds the loader's instructions, data and signature, the names of its maps and programs in the order it returns
 their descriptors, and the object it was generated from. `BpfObject.LoadSigned` does what libbpf's light skeleton does (the exclusive map, frozen; the
