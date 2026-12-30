@@ -44,6 +44,25 @@ on (the Docusaurus site under `website/`, and the JavaScript of the playground: 
 Anything more than glue is a C# script run with file-based execution, `dotnet run script.cs` (see `eng/gen-vmlinux.cs`),
 not shell that grows logic and not another language. Inside a container that needs it, use the .NET SDK image
 (`mcr.microsoft.com/dotnet/sdk:10.0`) rather than installing an interpreter.
+
+## Hard rule: golden outputs change with the change that alters them
+
+`tests/Nbpf.Compiler.Tests/Goldens` holds the instructions every fixture compiles to, one `.asm` file per `[BpfObject]` class of
+`tests/Nbpf.Compiler.Fixtures`, and `GoldenTests` fails when the compiler writes anything else, or when a fixture has no file or a file
+has no fixture. So a change needs the goldens rewritten when it adds, removes or renames a fixture, or changes what a fixture compiles to:
+the compiler, a member of `Nbpf.Kernel` with a body (it is inlined into programs), the generated kernel types, or the pinned C# compiler
+(`src/PinnedCompiler.props`).
+
+1. Rewrite them: `NBPF_UPDATE_GOLDENS=1 dotnet test tests/Nbpf.Compiler.Tests --filter FullyQualifiedName~GoldenTests`. It writes the
+   changed files, adds the new ones and deletes those of fixtures that are gone. It loads nothing into a kernel, so it runs on any machine.
+2. Read `git diff tests/Nbpf.Compiler.Tests/Goldens` before committing. Every changed instruction has to follow from the change that was
+   made; a file that changed and should not have is a bug to find, not a diff to record.
+3. Commit the goldens with the change that altered them, in the same pull request, and say there why the instructions changed when the
+   diff does not make it plain.
+
+Never edit a `.asm` file by hand, and never resolve a conflict in one by hand: after a rebase, take either side and rewrite them, and in
+a stack of branches do so from the bottom branch up, since each branch records what its own commits compile to.
+
 ## Licensing
 
 The repository is GPL-2.0-only (`LICENSE`), stated for every file in `REUSE.toml`; new files need no header. Generated files that come
