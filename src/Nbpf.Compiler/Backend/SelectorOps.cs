@@ -217,7 +217,8 @@ internal sealed partial class Selector
     {
         var is32 = Is32(inst);
         // C# divides a pointer difference by the size of the element, signed, even when that is 1, and a signed division by a power of two is shifts.
-        if (inst.BinOp == BinOp.SDiv && ShiftOf(inst.Operands[1]) is { } shift)
+        // A divisor narrowed to 32 bits from 2^31 or more is not that power of two any more: it is left to the division below.
+        if (inst.BinOp == BinOp.SDiv && ShiftOf(inst.Operands[1]) is { } shift && shift < (is32 ? 31 : 63))
         {
             DivideByPowerOfTwo(inst, shift);
             return;
