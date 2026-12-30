@@ -62,7 +62,8 @@ public class KernelSkAssignTests
             Refused(network.Client, new IPEndPoint(original.Address, 8443)); // a port the program leaves alone
         }
 
-        Refused(network.Client, original); // detached
+        // Detached: the kernel takes the program off when the last copy of the link's descriptor is closed, which is not always when Dispose returns.
+        Nbpf.Core.Tests.DetachSettle.Until(() => IsRefused(network.Client, original), "the program still steered the flow");
         var counts = Counts(obj);
         Assert.Equal((0ul, 0L), (counts.Failed, counts.Error));
         Assert.True(counts.ToProxy >= 1, "the SYN was not assigned to the listener");
@@ -286,6 +287,20 @@ public class KernelSkAssignTests
     {
         var refusal = Assert.ThrowsAny<SocketException>(() => Connect(netns, to).Dispose());
         Assert.Equal(SocketError.ConnectionRefused, refusal.SocketErrorCode);
+    }
+
+    /// <summary>Whether a connection is refused; one that is made is closed, and any other failure is the test's.</summary>
+    private static bool IsRefused(SkAssignNamespace netns, IPEndPoint to)
+    {
+        try
+        {
+            Connect(netns, to).Dispose();
+            return false;
+        }
+        catch (SocketException e) when (e.SocketErrorCode == SocketError.ConnectionRefused)
+        {
+            return true;
+        }
     }
 
     private static Socket Accept(Socket listener)
