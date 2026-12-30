@@ -8,8 +8,9 @@ Supported means tested: the kernel series the **Live kernels** workflow
 | 5.4, 5.10 | supported | not supported (the compiler's floor is 5.15) |
 | 5.15, 6.1, 6.6, 6.12, 6.18, 7.3, 7.4 | supported | supported |
 
-- On 5.4 and 5.10, CI runs one class of compiled programs besides the loader suite: the checksum rewrites
-  (`KernelChecksumTests`), whose outcome is the kernel's doing. It does not make compiled programs supported there.
+- On 5.4 and 5.10, CI runs two classes of compiled programs besides the loader suite: the checksum rewrites
+  (`KernelChecksumTests`), whose outcome is the kernel's doing, and the tunnel keys (`KernelTunnelKeyTests`), since
+  `struct bpf_tunnel_key` grew after those kernels. It does not make compiled programs supported there.
 - Any other kernel from 5.4 on (a series in between, a newer one, a distribution's patched kernel) and any other
   architecture is best effort: expected to work, and not tested by CI.
 - 7.4 is not a longterm series: it is the newest stable release, booted so that what only it has is tested.

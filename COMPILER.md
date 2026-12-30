@@ -71,9 +71,9 @@ a generic .NET-to-BPF translator (this is a restricted subset, by design).
 Consequence of decision 4: the compiled-program tests are not run on the 5.4 and
 5.10 QEMU jobs, since nothing promises that those kernels take what the compiler
 writes. CI needs a 5.15 kernel built the same way as the 5.4 one. The older jobs
-run the loader suite, and one class of the compiled-program tests whose objects
-they do load, the tunnel key one (DESIGN §8.4). STATUS and DESIGN must state that
-the two floors differ.
+run the loader suite, and two classes of the compiled-program tests whose objects
+they do load, the checksum rewrites and the tunnel keys (DESIGN §8.4). STATUS and
+DESIGN must state that the two floors differ.
 
 ## 4. Assemblies
 
@@ -1306,7 +1306,8 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   disassembly shape, parsed ELF and BTF structure, verifier verdicts, and
   `PROG_TEST_RUN` behavior.
 - **Matrix:** 6.8 container and a new 5.15 kernel in CI. The 5.4 job runs the
-  loader suite, and of the compiled-program tests only the tunnel key ones.
+  loader suite, and of the compiled-program tests only the checksum and the
+  tunnel key ones.
 - **Negative tests:** one per diagnostic.
 - **Golden files:** emitted instructions per fixture.
 - **Fuzzing (M14):** random IR programs through an IR interpreter and through

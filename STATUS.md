@@ -1213,7 +1213,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   delegates), socket lookups (`BpfSocket`), dynptrs, spin locks and timers in map values (`BpfSpinLock`, `BpfTimer`), and sleepable fentry/fexit programs for
   `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`); the structures some helpers take (`bpf_fib_lookup`, a tunnel key, a socket tuple) are
   generated from the UAPI header into `Nbpf.Kernel.Structs`, with an overload that takes the size for a kernel that had a shorter one.
-  The tunnel key helpers are run through VXLAN devices in external mode between two network namespaces, over IPv4 and IPv6 (`KernelTunnelKeyTests`, on all eight
+  The tunnel key helpers are run through VXLAN devices in external mode between two network namespaces, over IPv4 and IPv6 (`KernelTunnelKeyTests`, on all nine
   kernels of CI).
   The helpers of one kind of program take its context or kernel types: socket options (sockops and socket address programs
   give their context, a `cgroup/setsockopt` program the context's socket, `ctx.Sk`), `bind` and `sysctl` for
