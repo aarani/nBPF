@@ -82,11 +82,28 @@ internal static class TestNetlink
         }
     }
 
-    /// <summary>A usable address at once (<see cref="Nbpf.Core.Tests.TestRoutes.AddAddress"/> does without duplicate address detection).</summary>
+    /// <summary>
+    /// A usable address at once (<see cref="Nbpf.Core.Tests.TestRoutes.AddAddress"/> does without duplicate address detection), and one a route lookup
+    /// finds to be the machine's own: the kernel adds an IPv6 address's host route from a work item after the request has returned, and until then a lookup
+    /// of the address finds the route of its prefix, as for any other host on the link.
+    /// </summary>
     public static void AddAddress(string name, string cidr)
     {
         var slash = cidr.IndexOf('/');
-        Nbpf.Core.Tests.TestRoutes.AddAddress(Index(name), IPAddress.Parse(cidr[..slash]), int.Parse(cidr[(slash + 1)..]));
+        var address = IPAddress.Parse(cidr[..slash]);
+        Nbpf.Core.Tests.TestRoutes.AddAddress(Index(name), address, int.Parse(cidr[(slash + 1)..]));
+        if (address.AddressFamily != AddressFamily.InterNetworkV6)
+            return;
+
+        // /proc/net/ipv6_route has a line for each route: the destination as 32 hexadecimal digits, then its prefix length in hexadecimal.
+        var hostRoute = Convert.ToHexString(address.GetAddressBytes()).ToLowerInvariant() + " 80 ";
+        var waited = Stopwatch.StartNew();
+        while (!File.ReadLines("/proc/thread-self/net/ipv6_route").Any(line => line.StartsWith(hostRoute, StringComparison.Ordinal)))
+        {
+            if (waited.Elapsed > TimeSpan.FromSeconds(10))
+                throw new TimeoutException($"{address} on {name} has no host route.");
+            Thread.Sleep(1);
+        }
     }
 
     /// <summary>
