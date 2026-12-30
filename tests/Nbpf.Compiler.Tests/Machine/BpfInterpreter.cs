@@ -42,6 +42,12 @@ internal sealed class BpfInterpreter(
 {
     internal const long StackTop = 0x6000_0000;
     private const int MaxFrames = 8;
+
+    /// <summary>
+    /// The stack of one frame. The kernel gives a whole call chain 512 bytes, which the compiler checks; the interpreter is roomier, so that code whose
+    /// register spills would not fit can still be run, and gives every call a frame of its own, none of which has been written yet.
+    /// </summary>
+    private const int FrameBytes = 4096;
     private const long InstructionLimit = 5_000_000;
 
     private readonly List<Region> _regions = [];
@@ -116,7 +122,7 @@ internal sealed class BpfInterpreter(
     /// <summary>Runs <paramref name="code"/> with R1 to R5 set from <paramref name="arguments"/>; returns R0.</summary>
     internal ulong Run(BpfCode code, params ulong[] arguments)
     {
-        var stack = new Region("stack", StackTop - 512 * MaxFrames, 512 * MaxFrames, true, true, trackInit: true);
+        var stack = new Region("stack", StackTop - FrameBytes * MaxFrames, FrameBytes * MaxFrames, true, true, trackInit: true);
         _regions.Add(stack);
         try
         {
@@ -338,8 +344,9 @@ internal sealed class BpfInterpreter(
                                 calleeReady[r] = ready[r];
                             }
 
-                            calleeRegs[10] = regs[10] - (ulong)FrameSize(code);
+                            calleeRegs[10] = regs[10] - FrameBytes;
                             calleeReady[10] = true;
+                            Forget((long)calleeRegs[10] - FrameBytes, FrameBytes);
                             var returned = callee is null
                                 ? Execute(new BpfCode(code.Name, program[(pc + 1 + insn.Imm)..], code.Relocations.ToDictionary(r => r.Key - (pc + 1 + insn.Imm), r => r.Value)), calleeRegs, calleeReady, depth + 1)
                                 : Execute(callee, calleeRegs, calleeReady, depth + 1);
@@ -404,20 +411,11 @@ internal sealed class BpfInterpreter(
         }
     }
 
-    /// <summary>The stack a function's frame takes: the deepest r10-relative access, rounded to 32 bytes, as the kernel counts it.</summary>
-    private static int FrameSize(BpfCode code)
+    /// <summary>What an earlier call left on the stack is not this one's to read.</summary>
+    private void Forget(long address, int length)
     {
-        var deepest = 0;
-        foreach (var insn in code.Instructions)
-        {
-            var cls = insn.OpCode & 7;
-            if ((cls is 1 && insn.Src == Reg.R10) || (cls is 2 or 3 && insn.Dst == Reg.R10))
-                deepest = Math.Max(deepest, -insn.Offset);
-            if (cls is 7 or 4 && insn.Src == Reg.R10 && (insn.OpCode & 0xF0) == 0xb0)
-                deepest = Math.Max(deepest, 8); // an address of the frame is taken; assume it is used
-        }
-
-        return (Math.Max(deepest, 1) + 31) / 32 * 32;
+        var stack = RegionOf(address, length);
+        Array.Fill(stack.Initialized!, false, (int)(address - stack.Start), length);
     }
 
     private void CheckContextAccess(long address, int size, bool write, int pc)
