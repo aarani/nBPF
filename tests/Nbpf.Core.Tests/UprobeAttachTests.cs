@@ -101,9 +101,7 @@ public class UprobeAttachTests
         using var attachment = obj.Programs[ForThisArchitecture.Entry].AttachUprobe("libc.so.6", "getpgid", processId: Environment.ProcessId);
 
         Assert.True(Path.IsPathRooted(attachment.BinaryPath), attachment.BinaryPath);
-        for (int i = 0; i < Calls; i++)
-            TracepointAttachTests.getpgid(MagicPid);
-        Assert.Equal((ulong)Calls, Hits(obj, 0));
+        ProbeRuns.Count(CallGetpgid, ProbeCount.Exactly(obj.Programs[ForThisArchitecture.Entry], "entries", () => Hits(obj, 0), Calls));
     }
 
     [KernelFeatureTheory(ProgType = BpfProgType.Kprobe)]
@@ -126,9 +124,7 @@ public class UprobeAttachTests
                 Assert.Equal(PerfEventAttachMechanism.Ioctl, attachment.Mechanism);
 
             // The probe fires on the calling thread, before getpgid runs: no waiting.
-            for (int i = 0; i < Calls; i++)
-                TracepointAttachTests.getpgid(MagicPid);
-            Assert.Equal((ulong)Calls, Hits(obj, 0));
+            ProbeRuns.Count(CallGetpgid, ProbeCount.Exactly(obj.Programs[ForThisArchitecture.Entry], "entries", () => Hits(obj, 0), Calls));
         }
 
         // Detached. Closing the attachment may not finish detaching before close returns (see DetachSettle), so wait
@@ -143,16 +139,18 @@ public class UprobeAttachTests
     {
         using var obj = BpfObject.Load(CountObject);
 
-        ulong whileAttached;
         using (var attachment = obj.Programs[ForThisArchitecture.Return].AttachUretprobe(Libc, "getpgid", mechanism: mechanism))
         {
             Assert.True(attachment.IsReturnProbe);
-            for (int i = 0; i < Calls; i++)
-                Assert.Equal(-1, TracepointAttachTests.getpgid(MagicPid));
 
             // Any failing getpgid on the machine counts, so ours are a lower bound.
-            whileAttached = Hits(obj, 1);
-            Assert.True(whileAttached >= Calls, $"Expected at least {Calls} returns of -1, counted {whileAttached}.");
+            ProbeRuns.Count(
+                () =>
+                {
+                    for (int i = 0; i < Calls; i++)
+                        Assert.Equal(-1, TracepointAttachTests.getpgid(MagicPid));
+                },
+                ProbeCount.AtLeast(obj.Programs[ForThisArchitecture.Return], "returns of -1", () => Hits(obj, 1), Calls));
         }
 
         // Detached. Closing the attachment may not finish detaching before close returns (see DetachSettle), so wait
@@ -174,8 +172,7 @@ public class UprobeAttachTests
             using (var elsewhere = program.AttachUprobe(libc, "getpgid", processId: other.Id))
             {
                 Assert.Equal(other.Id, elsewhere.ProcessId);
-                for (int i = 0; i < Calls; i++)
-                    TracepointAttachTests.getpgid(MagicPid);
+                CallGetpgid();
                 Assert.Equal(0ul, Hits(obj, 0));
             }
         }
@@ -186,11 +183,7 @@ public class UprobeAttachTests
 
         // Filtered to this process: they do.
         using (program.AttachUprobe(libc, "getpgid", processId: Environment.ProcessId))
-        {
-            for (int i = 0; i < Calls; i++)
-                TracepointAttachTests.getpgid(MagicPid);
-        }
-        Assert.Equal((ulong)Calls, Hits(obj, 0));
+            ProbeRuns.Count(CallGetpgid, ProbeCount.Exactly(program, "entries", () => Hits(obj, 0), Calls));
     }
 
     [KernelFeatureFact(ProgType = BpfProgType.Kprobe)]
@@ -214,6 +207,12 @@ public class UprobeAttachTests
 
         using var auto = program.AttachUprobe(Libc, "getpgid");
         Assert.Equal(hasLinks ? PerfEventAttachMechanism.Link : PerfEventAttachMechanism.Ioctl, auto.Mechanism);
+    }
+
+    private static void CallGetpgid()
+    {
+        for (int i = 0; i < Calls; i++)
+            TracepointAttachTests.getpgid(MagicPid);
     }
 
     private static ulong Hits(BpfObject obj, uint slot) => obj.Maps["hits"].AsTyped<uint, ulong>()[slot];

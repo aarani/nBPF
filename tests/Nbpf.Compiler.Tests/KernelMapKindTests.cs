@@ -267,7 +267,12 @@ public partial class KernelMapKindTests
         // Detached before the process leaves the cgroup: any thread of it may sleep, and one that did outside would overwrite what the sleep inside stored.
         cgroup.Inside(() =>
         {
-            usleep(1000);
+            // The sleep's program deletes the storage the program of the system call's entry made, so both have to have run.
+            ProbeRuns.Count(
+                () => usleep(1000),
+                ProbeCount.Ran(obj.Programs["OnSleep"], "what the sleep stores", () => Result(obj, 1) == 1),
+                ProbeCount.Ran(
+                    obj.Programs["OnSyscall"], "the task's storage deleted", () => Result(obj, 8) == 1, obj.Programs["OnSleep"]));
             sleeps.Dispose();
             return 0;
         });
@@ -367,9 +372,12 @@ public partial class KernelMapKindTests
         using var cgroup = TestCgroup.Create();
         using var syscalls = obj.Programs["OnSyscall"].AttachTracepoint();
 
-        cgroup.Inside(() => usleep(1000));
-
         using var directory = BpfStorageKey.Cgroup(cgroup.Path);
+        ProbeRuns.Count(
+            () => cgroup.Inside(() => usleep(1000)),
+            ProbeCount.Ran(
+                obj.Programs["OnSyscall"], "the cgroup's count", () => obj.Maps["perCgroup"].AsStorage<ulong>().TryGetValue(directory, out _)));
+
         Assert.True(obj.Maps["perCgroup"].AsStorage<ulong>().TryGetValue(directory, out var calls));
         Assert.True(calls >= 1);
         Assert.Equal(1ul, obj.Maps["results"].AsTyped<uint, ulong>()[1]); // the other storage was deleted

@@ -107,15 +107,19 @@ public class InteropTests
         using var kprobe = obj.Programs["on_open"].AttachKprobe();
 
         const int Calls = 5;
-        for (var i = 0; i < Calls; i++)
-            getpgid(MagicPid);
-        for (var i = 0; i < 3; i++)
-            File.OpenHandle("/proc/self/status").Dispose();
-
         var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
-        Assert.Equal((ulong)Calls, counts[0u]);   // the tracepoint, counted by the magic pid
-        Assert.Equal((ulong)Calls, counts[1u]);   // task->tgid through CO-RE was the helper's tgid, every time
-        Assert.True(counts[2u] >= 3, $"the kprobe saw {counts[2u]} opens with dfd == AT_FDCWD for the 3 this test made");
+        var onGetpgid = obj.Programs["on_getpgid"];
+        ProbeRuns.Count(
+            () =>
+            {
+                for (var i = 0; i < Calls; i++)
+                    getpgid(MagicPid);
+                for (var i = 0; i < 3; i++)
+                    File.OpenHandle("/proc/self/status").Dispose();
+            },
+            ProbeCount.Exactly(onGetpgid, "the tracepoint's calls with the magic pid", () => counts[0u], Calls),
+            ProbeCount.Exactly(onGetpgid, "calls where task->tgid through CO-RE was the helper's tgid", () => counts[1u], Calls),
+            ProbeCount.AtLeast(obj.Programs["on_open"], "the kprobe's opens with dfd == AT_FDCWD", () => counts[2u], 3));
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]

@@ -41,7 +41,7 @@ public class KernelKfuncProgramTests
 
         using var attachment = new KprobeMultiProgram(obj.Programs["Kernel"]).Attach([Getpgid]);
 
-        AssertBothRuns(obj, () => getpgid(0), cookie: 5);
+        AssertBothRuns(obj, "Kernel", () => getpgid(0), cookie: 5);
     }
 
     // Opened from a pin and given no section name, the program does not say that it is a session one: the kernel is asked.
@@ -59,7 +59,7 @@ public class KernelKfuncProgramTests
         using var attachment = opened.AttachKprobeMulti([Getpgid]);
 
         Assert.Equal(MultiProbeMechanism.Link, attachment.Mechanism);
-        AssertBothRuns(obj, () => getpgid(0), cookie: 5);
+        AssertBothRuns(obj, "Kernel", () => getpgid(0), cookie: 5);
     }
 
     // uprobe.session came a release after kprobe.session, with the same kfuncs.
@@ -71,7 +71,7 @@ public class KernelKfuncProgramTests
 
         using var attachment = new UprobeMultiProgram(obj.Programs["User"]).Attach(UsdtTarget.Path, "nbpf_multi_one", Environment.ProcessId);
 
-        AssertBothRuns(obj, () => function(10), cookie: 7);
+        AssertBothRuns(obj, "User", () => function(10), cookie: 7);
     }
 
     [KernelFact(ProgType = BpfProgType.Kprobe, Pinning = true, MinKernel = "6.13", NeedsKfunc = "bpf_session_cookie", UsdtTarget = true)]
@@ -88,20 +88,23 @@ public class KernelKfuncProgramTests
         using var attachment = opened.AttachUprobeMulti(UsdtTarget.Path, "nbpf_multi_one", Environment.ProcessId);
 
         Assert.Equal(MultiProbeMechanism.Link, attachment.Mechanism);
-        AssertBothRuns(obj, () => function(10), cookie: 7);
+        AssertBothRuns(obj, "User", () => function(10), cookie: 7);
     }
 
     /// <summary>Calls from the thread the program counts, which should find an entry run, a return run and the entry's cookie for each.</summary>
-    private static void AssertBothRuns(BpfObject obj, Action call, int cookie)
+    private static void AssertBothRuns(BpfObject obj, string name, Action call, int cookie)
     {
-        ProbeThread.Run(() =>
-        {
-            for (var i = 0; i < Calls; i++)
-                call();
-        });
-
+        var program = obj.Programs[name];
         var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
-        Assert.Equal([(ulong)Calls, Calls, (ulong)(cookie * Calls)], new[] { counts[0u], counts[1u], counts[2u] });
+        ProbeRuns.Count(
+            () => ProbeThread.Run(() =>
+            {
+                for (var i = 0; i < Calls; i++)
+                    call();
+            }),
+            ProbeCount.Exactly(program, "entry runs", () => counts[0u], Calls),
+            ProbeCount.Exactly(program, "return runs", () => counts[1u], Calls),
+            ProbeCount.Exactly(program, "cookies added up", () => counts[2u], (ulong)(cookie * Calls), mostPerRun: (ulong)cookie));
     }
 
     [KernelFact(ProgType = BpfProgType.StructOps, MinKernel = "5.15", NeedsKfunc = "tcp_reno_cong_avoid")]

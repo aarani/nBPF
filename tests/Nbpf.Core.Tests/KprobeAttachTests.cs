@@ -106,9 +106,7 @@ public class KprobeAttachTests
                 Assert.Equal(PerfEventAttachMechanism.Ioctl, attachment.Mechanism);
 
             // The probe fires synchronously in the syscall, so no waiting is needed.
-            for (int i = 0; i < Calls; i++)
-                TracepointAttachTests.getpgid(MagicPid);
-            Assert.Equal((ulong)Calls, Hits(obj, 0));
+            ProbeRuns.Count(CallGetpgid, ProbeCount.Exactly(obj.Programs[entry], "entries", () => Hits(obj, 0), Calls));
         }
 
         // Detached. Closing the attachment may not finish detaching before close returns (see DetachSettle), so wait
@@ -124,18 +122,20 @@ public class KprobeAttachTests
         var (_, @return, wrapper) = ForThisArchitecture;
         using var obj = BpfObject.Load(CountObject);
 
-        ulong whileAttached;
         // By function name, through the explicit kretprobe API.
         using (var attachment = obj.Programs[@return].AttachKretprobe(wrapper, mechanism))
         {
             Assert.True(attachment.IsReturnProbe);
             Assert.Equal(0ul, attachment.Offset);
 
-            for (int i = 0; i < Calls; i++)
-                Assert.Equal(-1, TracepointAttachTests.getpgid(MagicPid));
             // Every -ESRCH return on the machine counts, so ours are a lower bound.
-            whileAttached = Hits(obj, 1);
-            Assert.True(whileAttached >= Calls, $"Expected at least {Calls} returns, counted {whileAttached}.");
+            ProbeRuns.Count(
+                () =>
+                {
+                    for (int i = 0; i < Calls; i++)
+                        Assert.Equal(-1, TracepointAttachTests.getpgid(MagicPid));
+                },
+                ProbeCount.AtLeast(obj.Programs[@return], "returns of -ESRCH", () => Hits(obj, 1), Calls));
         }
 
         // Detached. Closing the attachment may not finish detaching before close returns (see DetachSettle), so wait
@@ -199,10 +199,7 @@ public class KprobeAttachTests
         }
 
         // Disposed, probe and all, and still counting.
-        var before = Hits(obj, 0);
-        for (int i = 0; i < Calls; i++)
-            TracepointAttachTests.getpgid(MagicPid);
-        Assert.True(Hits(obj, 0) >= before + Calls);
+        ProbeRuns.Count(CallGetpgid, ProbeCount.AtLeast(program, "entries after dispose", () => Hits(obj, 0), Calls));
 
         using (var link = BpfLink.Open(pins["kprobe"]))
         {
@@ -213,11 +210,17 @@ public class KprobeAttachTests
         }
 
         BpfFs.Unpin(pins["kprobe"]);
-        before = Hits(obj, 0);
-        TracepointAttachTests.getpgid(MagicPid);
-        Assert.True(Hits(obj, 0) > before); // the second pin holds it
+        ProbeRuns.Count( // the second pin holds it
+            () => TracepointAttachTests.getpgid(MagicPid),
+            ProbeCount.AtLeast(program, "entries with the second pin", () => Hits(obj, 0), 1));
         BpfFs.Unpin(pins["second"]);
         DetachSettle.Settle(() => TracepointAttachTests.getpgid(MagicPid), () => Hits(obj, 0));
+    }
+
+    private static void CallGetpgid()
+    {
+        for (int i = 0; i < Calls; i++)
+            TracepointAttachTests.getpgid(MagicPid);
     }
 
     private static ulong Hits(BpfObject obj, uint slot) => obj.Maps["hits"].AsTyped<uint, ulong>()[slot];

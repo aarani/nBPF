@@ -7,6 +7,7 @@ using Nbpf.Core;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 using Nbpf.Elf;
+using Nbpf.Core.Tests;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -147,9 +148,12 @@ public class KernelTracingTests
         using var leave = obj.Programs["Return"].AttachKprobe();
 
         const int Connections = 3;
-        Connect(Connections);
-
         var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
-        Assert.Equal((Connections, Connections, 2), ((int)seen[0u], (int)seen[1u], (int)seen[2u]));
+        ProbeRuns.Count(
+            () => Connect(Connections),
+            ProbeCount.Exactly(obj.Programs["Enter"], "connects", () => seen[0u], Connections),
+            ProbeCount.Exactly(obj.Programs["Return"], "connects that returned 0", () => seen[1u], Connections));
+
+        Assert.Equal(2ul, seen[2u]); // AF_INET
     }
 }

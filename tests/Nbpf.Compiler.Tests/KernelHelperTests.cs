@@ -15,6 +15,7 @@ using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
 using Nbpf.Elf;
 using Nbpf.Kernel;
+using Nbpf.Core.Tests;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -55,11 +56,11 @@ public class KernelHelperTests
         using var obj = Load();
         using var link = obj.Programs["OnOpen"].AttachTracepoint();
 
-        using (File.OpenHandle(Path))
-        {
-        }
-
         var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+        ProbeRuns.Count(
+            () => File.OpenHandle(Path).Dispose(),
+            ProbeCount.Ran(obj.Programs["OnOpen"], "the open seen", () => seen[2u] != 0));
+
         var path = obj.Maps["paths"].AsTyped<uint, PathBytes>()[0u];
         var bytes = MemoryMarshal.AsBytes(new ReadOnlySpan<PathBytes>(ref path));
         Assert.Equal(Path, Encoding.UTF8.GetString(bytes[..bytes.IndexOf((byte)0)]));

@@ -160,8 +160,10 @@ public partial class MapKindTests
 
         using var attachment = obj.Programs["trace"].AttachTracepoint();
 
-        cgroup.Inside(() => getpgid(MagicPid));
-        Assert.Equal(1ul, Value(obj, "results", 1));
+        var trace = obj.Programs["trace"];
+        ProbeRuns.Count(
+            () => cgroup.Inside(() => getpgid(MagicPid)),
+            ProbeCount.Ran(trace, "the call seen inside the cgroup", () => Value(obj, "results", 1) == 1));
         var counter = (long)Value(obj, "results", 2);
         Assert.True(counter > 0, $"bpf_perf_event_read gave {counter}.");
 
@@ -182,8 +184,9 @@ public partial class MapKindTests
         Assert.NotEmpty(userFrames);
 
         // Outside the cgroup of the array the answer is no.
-        getpgid(MagicPid);
-        Assert.Equal(0ul, Value(obj, "results", 1));
+        ProbeRuns.Count(
+            () => getpgid(MagicPid),
+            ProbeCount.Ran(trace, "the call seen outside the cgroup", () => Value(obj, "results", 1) == 0));
         Assert.True(cgroups.Remove(0));
     }
 

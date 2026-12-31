@@ -3,6 +3,7 @@ using Nbpf.Btf;
 using Nbpf.Core;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
+using Nbpf.Core.Tests;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -59,10 +60,19 @@ public class KernelTaskPidTests
         using var attachment = obj.Programs["Run"].AttachTracepoint();
 
         const int Calls = 5;
-        for (var i = 0; i < Calls; i++)
-            getpgid(0);
-
         var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
+        var program = obj.Programs["Run"];
+        ProbeRuns.Count(
+            () =>
+            {
+                for (var i = 0; i < Calls; i++)
+                    getpgid(0);
+            },
+            ProbeCount.AtLeast(program, "calls", () => counts[0u], Calls),
+            ProbeCount.AtLeast(program, "calls from a thread named like this one", () => counts[5u], Calls),
+            ProbeCount.AtLeast(program, "reads of sched_reset_on_fork == 1", () => counts[7u], Calls),
+            ProbeCount.AtLeast(program, "calls with a mapped mm", () => counts[8u], Calls));
+
         var calls = counts[0u];
         var agreed = counts[1u];
         var led = counts[2u];
