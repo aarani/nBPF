@@ -46,6 +46,8 @@ internal sealed partial class FunctionBuilder
     /// <summary>A call of a helper through its stub: each register gets an argument as it is (a value, or the address a <c>ref</c> or <c>in</c> takes), or the size of what one refers to.</summary>
     private Entry? EmitHelperStub(MethodRef method, Entry[] args, HelperStub stub)
     {
+        if (stub.Kfunc)
+            RefusePointersAsMemory(method, stub);
         var values = args.Select(PopLike).ToArray();
         // The bytes of the array of the arguments from "v" or "V" on, which "z" is the size of.
         var listed = 0;
@@ -98,6 +100,35 @@ internal sealed partial class FunctionBuilder
         if (stub.Node is { } kind && cls.IsMapValue)
             return Entry.Of(ContainerOf(call, NodeOffset(method, method.GenericArguments[0], kind)));
         return cls.Kind == ClassKind.Void ? null : Entry.Of(call);
+    }
+
+    /// <summary>
+    /// A kfunc's structure given as the caller's memory is a type parameter of the stub, which C# fills with whatever it is given: with a <c>KPtr</c> of another
+    /// structure, for which there is no overload that takes a kernel object, it takes the address of the pointer for the address of the structure, and says
+    /// no more than a warning (none where the parameter is <c>in</c>). That is refused here: no pointer of Nbpf.Kernel's is the memory of a structure.
+    /// </summary>
+    private void RefusePointersAsMemory(MethodRef method, HelperStub stub)
+    {
+        var registers = stub.Registers.ToList();
+        for (var i = 0; i < method.Signature.Parameters.Length; i++)
+        {
+            var declared = method.Signature.Parameters[i];
+            while (declared is ModifiedSig modified)
+                declared = modified.Unmodified;
+            if (declared is not ByRefSig { Element: GenericParamSig { IsMethod: true } generic })
+                continue;
+
+            var type = method.GenericArguments[generic.Index];
+            if (TypeClass.Classify(type).Kind != ClassKind.Wrapper && !TypeLayouts.IsStoredPointer(type))
+                continue;
+
+            // The kernel's parameter is the place of this one among the registers, which a buffer's size and the like have places of their own in.
+            var parameter = registers.IndexOf(i.ToString(CultureInfo.InvariantCulture));
+            if (parameter >= 0 && KernelPrototypes.PointedStructure(stub.Helper, parameter) is { } structure)
+                throw Unsupported(DiagnosticCodes.UnsupportedType,
+                    $"'{method.Name}' takes a struct {structure}, and is given '{type}' as the memory of one, which would be the address of the pointer: "
+                    + $"pass a pointer to a struct {structure} itself, by value, where the kfunc has an overload for it, or memory that holds the structure.");
+        }
     }
 
     /// <summary>A size the program passes for the memory of the <c>ref</c> or <c>in</c> parameter <paramref name="buffered"/>: a constant one beyond what its type holds is refused.</summary>

@@ -27,7 +27,7 @@ public partial class DiagnosticsTests
     [GeneratedRegex(@"// error (NBPF\d+)")]
     private static partial Regex Marker();
 
-    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "AutoLayoutUse", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "InnerMapMisuse", "ContextIndexes", "ContextSockets", "TracingMisuse", "HelperSizes");
+    public static TheoryData<string> Objects => new("NullChecks", "Restrictions", "StackUse", "BackendLimits", "HelperTooNew", "HelperUse", "LoopUnbounded", "LoopForever", "LoopHuge", "LoopBounds", "AutoLayoutUse", "RingBufferMisuse", "StackBufferMisuse", "PacketBounds", "MapChoice", "ProbeMisuse", "MapOfMapsMisuse", "InnerMapMisuse", "ContextIndexes", "ContextSockets", "TracingMisuse", "HelperSizes", "KfuncMemoryMisuse");
 
     /// <summary>The kernel an object is compiled for, where it is not the default (5.15): the helper rules depend on it.</summary>
     private static CompilerOptions OptionsFor(string name) =>
@@ -89,6 +89,21 @@ public partial class DiagnosticsTests
         Assert.Contains("add a null check after the lookup", unchecked1.Message);
         Assert.Matches(@"NullChecks\.cs\(\d+,\d+\): error NBPF1001: ", unchecked1.ToString());
         Assert.True(unchecked1.Location!.Value.Column > 0);
+    }
+
+    [Fact]
+    public void A_pointer_given_as_a_structures_memory_is_told_the_structure_and_to_pass_the_pointer()
+    {
+        using var set = new AssemblySet();
+        var assembly = set.Open(NegativePath);
+        var diagnostics = new DiagnosticBag();
+        var model = ReadOne(assembly, diagnostics, "KfuncMemoryMisuse");
+        new IlToIr(model, diagnostics).BuildModule();
+
+        // The kernel's parameters: cpumask kfuncs' is `const struct cpumask *` or `struct bpf_cpumask *`, and the `in` one is a sized buffer.
+        foreach (var structure in new[] { "cpumask", "bpf_cpumask", "bpf_crypto_params" })
+            Assert.Contains(diagnostics, d => d.Message.Contains($"takes a struct {structure}, and is given", StringComparison.Ordinal)
+                && d.Message.Contains($"pass a pointer to a struct {structure} itself", StringComparison.Ordinal));
     }
 
     private static int FindLine(DiagnosticBag diagnostics, string text, int occurrence)

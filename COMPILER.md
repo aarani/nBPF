@@ -509,7 +509,7 @@ the real shape of the verifier problems is known.
   | NBPF2003 | exceptions | `throw`, `try`/`finally`/`using`/`lock`, `checked` arithmetic |
   | NBPF2004 | indirect calls | function pointers and delegates (but a static method given to a helper that calls it back), virtual and interface methods |
   | NBPF2005 | disallowed call | the framework, generic methods, instance methods of classes, a program called or given as a callback |
-  | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a `LayoutKind.Auto` struct, a map's attribute on a map of another kind, a map or `MapValue` passed or returned, a map chosen at run time (but the one a map of maps holds) |
+  | NBPF2006 | unsupported type | strings (but a literal given to a helper), objects, arrays, a `LayoutKind.Auto` struct, a map's attribute on a map of another kind, a map or `MapValue` passed or returned, a map chosen at run time (but the one a map of maps holds), a pointer of `Nbpf.Kernel`'s given to a kfunc as the memory of a structure |
   | NBPF2007 | signature | more than 5 register arguments (a `Packet` is two); an `[Xdp]` program that is not `(XdpContext) -> XdpAction`; a parameter that is not what the probed function has; an fentry program that may not return 0; an attribute given a hook its enum does not have |
   | NBPF2008 | recursion | a function that reaches itself, with the cycle named |
   | NBPF2009 | stack | a call chain needing more than 512 bytes, with where they go |
@@ -874,7 +874,9 @@ kernel object is taken as that object, whatever the structure is, and anything e
 structure of scalars (`__btf_type_is_scalar_struct`: integers, 32-bit enums, arrays of them, and structures and unions of those, three deep). The generator
 computes the same from the BTF, for every kfunc. A structure that is not scalars only is a `KPtr<Vmlinux.X>`. One that is has both, as overloads: the `KPtr`, and
 `ref TX` (`ref readonly` where the kernel's parameter is `const`) of any unmanaged type laid out as the structure, so a `cpumask` kfunc takes `task.CpusPtr` or a
-mask in a map value, and `BpfSkbSetFouEncap` takes a `bpf_fou_encap` on the stack. A kfunc's flags are not in BTF, so the generator cannot leave out an
+mask in a map value, and `BpfSkbSetFouEncap` takes a `bpf_fou_encap` on the stack. `TX` is whatever C# is given, so a `KPtr` of another structure (or one a
+map value keeps) fits it too, with no more than a warning from C#, and none where the parameter is `in` (`BpfCryptoCtxCreate`): the compiler refuses it
+(NBPF2006), since the kfunc would be given the address of the pointer for the address of the structure. A kfunc's flags are not in BTF, so the generator cannot leave out an
 overload that they rule out: `BpfCpumaskRelease` has a memory overload, which the verifier refuses, since only a reference it handed out can be released.
 (Dynptrs, iterators, `bpf_wq`, `bpf_res_spin_lock` and `bpf_task_work` have their own types, as the verifier has rules of their own for them.)
 

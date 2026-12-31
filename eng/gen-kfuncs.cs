@@ -189,7 +189,8 @@ foreach (var function in kfuncs)
 
                 pointers.Add((declarations.Count, forms));
                 declarations.Add("");
-                break;            case IBtfPtr when pointee is IBtfEnum pointedEnum && scalars.TryGetValue(((int)pointedEnum.SizeBytes, false), out var enumPointed):
+                break;
+            case IBtfPtr when pointee is IBtfEnum pointedEnum && scalars.TryGetValue(((int)pointedEnum.SizeBytes, false), out var enumPointed):
                 declarations.Add($"ref {enumPointed} {cName}");
                 break;
             case IBtfPtr when pointee is null:

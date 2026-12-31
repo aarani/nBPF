@@ -32,6 +32,12 @@ public static class TypeLayouts
     /// <summary>A kernel pointer in a structure (<c>KPtr&lt;T&gt;</c>) is the address it holds.</summary>
     private const string KernelPointer = "Nbpf.Kernel.KPtr`1";
 
+    /// <summary>The kernel pointers a map value keeps (<c>Kptr&lt;T&gt;</c>, <c>PercpuKptr&lt;T&gt;</c>).</summary>
+    private const string StoredPointer = "Nbpf.Kernel.Kptr`1", StoredPerCpuPointer = "Nbpf.Kernel.PercpuKptr`1";
+
+    /// <summary>True for the kernel pointers a map value keeps.</summary>
+    internal static bool IsStoredPointer(TypeSig type) => type is GenericInstSig { Generic.FullName: StoredPointer or StoredPerCpuPointer };
+
     /// <summary>A kernel structure embeds dozens of others, and each access to a field asks for its layout: they are computed once per definition and set of arguments.</summary>
     private static readonly ConditionalWeakTable<LoadedAssembly, ConcurrentDictionary<(TypeDefinitionHandle, string), (TypeLayout?, string?)>> Cache = new();
 
@@ -54,7 +60,7 @@ public static class TypeLayouts
                 return new TypeLayout(8, 8, EmptyFields);
             case ModifiedSig m:
                 return Of(m.Unmodified, out reason);
-            case GenericInstSig { Generic.FullName: KernelPointer or "Nbpf.Kernel.Kptr`1" or "Nbpf.Kernel.PercpuKptr`1" }:
+            case GenericInstSig { Generic.FullName: KernelPointer or StoredPointer or StoredPerCpuPointer }:
                 return new TypeLayout(8, 8, EmptyFields);
             case GenericInstSig { Generic.FullName: "Nbpf.Kernel.BpfListHead`1" or "Nbpf.Kernel.BpfRbRoot`1" }:
                 return new TypeLayout(16, 8, EmptyFields);

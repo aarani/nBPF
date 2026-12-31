@@ -62,6 +62,16 @@ internal static class KernelPrototypes
 
     private const string Vmlinux = "vmlinux";
 
+    /// <summary>The structure or union that a parameter of a kernel function (the kernel's own, or else a module's) points at, or null where it points at none.</summary>
+    internal static string? PointedStructure(string function, int parameter)
+    {
+        var found = Functions.Value[function].FirstOrDefault() ?? ModuleFunctions.Value[function].Select(f => f.Function).FirstOrDefault();
+        return found is not null && parameter < found.Proto.Params.Count && Strip(found.Proto.Params[parameter].Type) is IBtfPtr pointer
+            && Strip(pointer.Pointee) is IBtfStruct or IBtfUnion or IBtfFwd
+            ? Strip(pointer.Pointee)!.Name
+            : null;
+    }
+
     internal static bool HasStructure(string name) => FindType(name, BtfKind.Struct) is not null;
 
     /// <summary>A structure of the pinned kernel.</summary>
