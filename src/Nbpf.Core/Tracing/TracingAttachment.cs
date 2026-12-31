@@ -32,7 +32,28 @@ public enum TracingAttachType
 /// What a BTF-typed program was loaded for. <paramref name="Function"/> is the name its section gives: a kernel function (fentry, fexit, fmod_ret), a
 /// tracepoint (tp_btf), a security hook (lsm, lsm_cgroup) or an iterator (iter). Unlike other program types, this is fixed when the program is loaded.
 /// </summary>
-public sealed record TracingTarget(TracingAttachType AttachType, string Function, bool Sleepable = false);
+public sealed record TracingTarget(TracingAttachType AttachType, string Function, bool Sleepable = false)
+{
+    /// <summary>
+    /// The kernel module the section names, as libbpf's <c>module:function</c> (<c>fentry/nf_conntrack:nf_conntrack_in</c>), or null where it names none:
+    /// the function is then looked for in the kernel itself and after it in the loaded modules. <c>vmlinux:function</c> is the kernel's only.
+    /// </summary>
+    public string? Module { get; init; }
+
+    /// <summary>As the section writes it.</summary>
+    internal string Name => Module is null ? Function : $"{Module}:{Function}";
+
+    /// <summary>The target of a name as sections and <c>LoadTracing</c> give it, <c>function</c> or <c>module:function</c>.</summary>
+    internal static TracingTarget Of(TracingAttachType type, string name, bool sleepable = false)
+    {
+        var colon = name.IndexOf(':', StringComparison.Ordinal);
+        return colon < 0
+            ? new(type, name, sleepable)
+            : colon > 0 && colon < name.Length - 1
+            ? new(type, name[(colon + 1)..], sleepable) { Module = name[..colon] }
+            : throw new InvalidOperationException($"'{name}' is not a function or module:function.");
+    }
+}
 
 /// <summary>
 /// An fentry, fexit, fmod_ret, tp_btf or lsm program attached to what it was loaded for.
@@ -94,7 +115,7 @@ public sealed class TracingAttachment : BpfAttachment
         // A program on a BPF program's function has no target to be attached to again once it has been: the kernel keeps only the kernel's.
         if (result < 0 && program.ProgramTarget is not null && program.TracingAttachedBefore)
             throw new BpfException(
-                $"BPF_RAW_TRACEPOINT_OPEN ({ToSectionPrefix(target.AttachType)}/{target.Function}) failed with errno {-result}: a program on a BPF program's function " +
+                $"BPF_RAW_TRACEPOINT_OPEN ({ToSectionPrefix(target.AttachType)}/{target.Name}) failed with errno {-result}: a program on a BPF program's function " +
                 "attaches once. Load it again to attach it again.", -result);
 
         // Before 5.13 the first attach clears the program's saved target, so a second attach of the
@@ -105,7 +126,7 @@ public sealed class TracingAttachment : BpfAttachment
             throw new BpfFeatureUnsupportedException("attaching a tracing program a second time", "5.13", 2);
         if (result < 0)
             throw BpfSyscall.TranslateError(-result,
-                $"BPF_RAW_TRACEPOINT_OPEN ({ToSectionPrefix(target.AttachType)}/{target.Function})");
+                $"BPF_RAW_TRACEPOINT_OPEN ({ToSectionPrefix(target.AttachType)}/{target.Name})");
 
         var link = new BpfLinkHandle();
         link.SetFd(result);
@@ -170,7 +191,7 @@ public sealed class TracingAttachment : BpfAttachment
             if (name.Length == 0 || name.Contains('/'))
                 throw new InvalidOperationException(
                     $"Section '{sectionName}' names nothing to attach to; expected '{prefix}<name>'.");
-            return new TracingTarget(type, name, sleepable);
+            return TracingTarget.Of(type, name, sleepable);
         }
         return null;
     }
@@ -185,8 +206,8 @@ public sealed class TracingAttachment : BpfAttachment
     /// BTF too, as bpf_fentry_test1 is on 5.4, and "no such function" would hide the real
     /// cause. It also spares parsing kernel BTF where they can't work anyway.
     /// </summary>
-    internal static (uint ExpectedAttachType, uint AttachBtfId) ResolveForLoad(
-        TracingTarget target, Func<IBtfTypeGraph> kernelBtf, IKernelFeatures features)
+    internal static (uint ExpectedAttachType, uint AttachBtfId, int ModuleFd) ResolveForLoad(
+        TracingTarget target, KernelTypes kernel, IKernelFeatures features)
     {
         var type = ProgramTypeFor(target.AttachType);
         var present = features.HasProgramType(type);
@@ -198,20 +219,21 @@ public sealed class TracingAttachment : BpfAttachment
             TracingAttachType.LsmCgroup => "6.0",
             _ => null,
         };
-        if (since is not null && (!present || features is KernelFeatures kernel && !kernel.HasAttachTarget(type, AttachTypeFor(target.AttachType))))
+        if (since is not null && (!present || features is KernelFeatures probes && !probes.HasAttachTarget(type, AttachTypeFor(target.AttachType))))
             throw new BpfFeatureUnsupportedException($"{ToSectionPrefix(target.AttachType)} programs", since, EINVAL);
         if (!present)
             throw KernelFeatureCatalog.Unsupported(type, EINVAL);
-        return Resolve(target, kernelBtf());
+        return Resolve(target, kernel);
     }
 
     /// <summary>
     /// The load-time attach arguments for <paramref name="target"/>: the expected_attach_type,
-    /// and the type id in the running kernel's BTF that stands for what it names, which is
-    /// how the kernel names attach points. The id must come from the running kernel,
-    /// never from a CO-RE target BTF of some other kernel.
+    /// the type id that stands for what it names, which is how the kernel names attach points,
+    /// and, where that id is of a module's BTF, the module's fd (0 for the kernel's). The id must
+    /// come from the running kernel, never from a CO-RE target BTF of some other kernel. As
+    /// libbpf's <c>find_kernel_btf_id</c>, the kernel's own BTF is searched and then the modules'.
     /// </summary>
-    internal static (uint ExpectedAttachType, uint AttachBtfId) Resolve(TracingTarget target, IBtfTypeGraph kernelBtf)
+    internal static (uint ExpectedAttachType, uint AttachBtfId, int ModuleFd) Resolve(TracingTarget target, KernelTypes kernel)
     {
         // As libbpf names them: a tracepoint by the typedef of its probe's type, a hook and an iterator by the function the kernel declares for them.
         var (symbol, kind) = target.AttachType switch
@@ -222,20 +244,58 @@ public sealed class TracingAttachment : BpfAttachment
             _ => (target.Function, BtfKind.Func),
         };
 
-        if (kernelBtf.Find(symbol, kind) is not { } found)
-            throw new InvalidOperationException(target.AttachType switch
-            {
-                TracingAttachType.BtfTracepoint => $"The running kernel's BTF has no tracepoint '{target.Function}'.",
-                TracingAttachType.Lsm or TracingAttachType.LsmCgroup => $"The running kernel's BTF has no security hook '{target.Function}'.",
-                TracingAttachType.Iterator => $"The running kernel's BTF has no iterator '{target.Function}'; newer kernels add iterators.",
-                _ => $"The running kernel's BTF has no function '{target.Function}' to attach " +
-                     $"{ToSectionPrefix(target.AttachType)} to. It may not exist on this kernel, or be " +
-                     "inlined (only functions with a body of their own can be traced).",
-            });
+        var expected = (uint)AttachTypeFor(target.AttachType);
+        if (target.Module is null or Vmlinux && kernel.Vmlinux.Find(symbol, kind) is { } found)
+            return (expected, (uint)found.Id, 0);
 
-        return ((uint)AttachTypeFor(target.AttachType), (uint)found.Id);
+        if (target.Module != Vmlinux)
+        {
+            foreach (var module in kernel.Modules)
+            {
+                if (target.Module is null || module.Name == target.Module)
+                {
+                    if (module.Btf.FindOwn(symbol, kind) is { } own)
+                        return (expected, (uint)own.Id, module.Fd);
+                }
+            }
+        }
+
+        throw NotFound(target, kernel);
     }
 
+    private const string Vmlinux = "vmlinux";
+
+    private static Exception NotFound(TracingTarget target, KernelTypes kernel)
+    {
+        var what = target.AttachType switch
+        {
+            TracingAttachType.BtfTracepoint => $"tracepoint '{target.Function}'",
+            TracingAttachType.Lsm or TracingAttachType.LsmCgroup => $"security hook '{target.Function}'",
+            TracingAttachType.Iterator => $"iterator '{target.Function}'",
+            _ => $"function '{target.Function}'",
+        };
+        if (target.Module is { } module && module != Vmlinux)
+        {
+            if (kernel.ModulesNeedNewerKernel)
+                return new BpfFeatureUnsupportedException(
+                    $"{ToSectionPrefix(target.AttachType)} programs on a function of the kernel module '{module}'", KernelTypes.ModulesSince, EINVAL);
+            return kernel.Modules.Any(m => m.Name == module)
+                ? new InvalidOperationException($"The kernel module '{module}' has no {what} in its BTF.")
+                : new InvalidOperationException($"The kernel module '{module}' is not loaded, or has no BTF. {kernel.ModulesSearched}");
+        }
+
+        var more = target.AttachType switch
+        {
+            TracingAttachType.Iterator => " Newer kernels add iterators.",
+            TracingAttachType.Fentry or TracingAttachType.Fexit or TracingAttachType.ModifyReturn =>
+                $" It may not exist on this kernel, or be inlined (only functions with a body of their own can be traced).",
+            _ => "",
+        };
+        var article = target.AttachType is TracingAttachType.Fentry or TracingAttachType.Fexit or TracingAttachType.ModifyReturn
+            ? $" to attach {ToSectionPrefix(target.AttachType)} to" : "";
+        return new InvalidOperationException(
+            $"The running kernel's BTF has no {what}{article}.{more}" + (target.Module == Vmlinux ? "" : $" {kernel.ModulesSearched}"));
+    }
     internal static BpfAttachType AttachTypeFor(TracingAttachType type) => type switch
     {
         TracingAttachType.Fentry => BpfAttachType.TraceFentry,

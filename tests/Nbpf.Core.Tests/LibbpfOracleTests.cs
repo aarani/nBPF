@@ -133,8 +133,9 @@ public class LibbpfOracleTests
         var relocated = new Relocated();
         try
         {
-            var kernelBtf = new Lazy<IBtfTypeGraph>(TracingAttachment.LoadKernelBtf);
-            var opened = BpfObject.Open(bytes, new BpfLoadOptions { TargetBtf = target }, kernelBtf);
+            // The externs against the running kernel and its modules, as libbpf resolves them; CO-RE against the BTF given, and no module's.
+            using var kernel = KernelTypes.Running(KernelFeatures.Running);
+            var opened = BpfObject.Open(bytes, new BpfLoadOptions { TargetBtf = target }, kernel);
             relocated.HasCoreRelocations = opened.ExtInfo is { CoreRelos.Count: > 0 };
             var specs = BpfMapPlanner.Plan(opened.Elf, opened.Btf);
             var names = specs.Select(s => s.Name).Concat(opened.Externs.Config is null ? [] : [".kconfig"]).ToList();

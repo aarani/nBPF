@@ -106,6 +106,8 @@ internal static partial class KernelFeatureCatalog
         [BpfAttachFeature.Netkit] = ("netkit (BPF_LINK_CREATE with BPF_NETKIT_PRIMARY/PEER, CONFIG_NETKIT)", "6.7"),
         [BpfAttachFeature.KprobeSession] = ("kprobe.session programs", "6.12"),
         [BpfAttachFeature.UprobeSession] = ("uprobe.session programs", "6.13"),
+        [BpfAttachFeature.ModuleBtf] = ("the BTF of kernel modules", "5.11"),
+        [BpfAttachFeature.ModuleKfunc] = ("calls of a kernel module's kfuncs", "5.16"),
     };
 
     internal static string Describe(BpfAttachFeature feature) => AttachFeatures[feature].Name;

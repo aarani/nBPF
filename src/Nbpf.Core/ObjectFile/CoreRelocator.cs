@@ -22,11 +22,12 @@ internal static class CoreRelocator
     /// Resolves every CO-RE relocation in <paramref name="extInfo"/> against
     /// <paramref name="targetBtf"/> and patches the ELF program sections' instruction
     /// bytes in place (each record's <see cref="BtfCoreRelo.InsnByteOffset"/> is a byte
-    /// offset into the section named by its group).
+    /// offset into the section named by its group). <paramref name="moduleBtfs"/> gives the modules'
+    /// BTF, for a type that <paramref name="targetBtf"/> has not.
     /// </summary>
     internal static void Apply(
         IElfObject elf, IBtfTypeGraph localBtf, IBtfExtInfo extInfo,
-        IBtfTypeGraph targetBtf, ICoreReloResolver resolver)
+        IBtfTypeGraph targetBtf, ICoreReloResolver resolver, Func<IReadOnlyList<IBtfTypeGraph>>? moduleBtfs = null)
     {
         if (!BitConverter.IsLittleEndian)
             throw new NotSupportedException(
@@ -50,7 +51,7 @@ internal static class CoreRelocator
                         $"'{group.SectionName}' does not land on an instruction in the section.");
 
                 Patch(insns, (int)(relo.InsnByteOffset / 8),
-                    resolver.Resolve(relo, localBtf, targetBtf));
+                    resolver.Resolve(relo, localBtf, targetBtf, moduleBtfs));
             }
         }
     }

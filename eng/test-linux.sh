@@ -20,6 +20,7 @@ exec "$CONTAINER_RUNTIME" run --rm "${BPF_PRIVILEGE[@]}" \
   -v nbpf-nuget:/root/.nuget/packages \
   -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
   -e "NBPF_DUMP_HELPER_PROBES=${NBPF_DUMP_HELPER_PROBES:-}" \
+  -e "NBPF_EXPECT_MODULES=${NBPF_EXPECT_MODULES:-}" \
   mcr.microsoft.com/dotnet/sdk:10.0 \
   sh -c 'mount -t tracefs nodev /sys/kernel/tracing 2>/dev/null || true; mount -t bpf bpf /sys/fs/bpf 2>/dev/null || true; mount -t securityfs securityfs /sys/kernel/security 2>/dev/null || true; exec "$@"' sh \
   dotnet test "${TEST_PROJECT:-tests/Nbpf.Core.Tests}" -l "console;verbosity=normal" "$@"

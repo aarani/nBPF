@@ -310,7 +310,7 @@ internal static unsafe partial class BpfSyscall
     /// not of the kernel (0 for the kernel).</summary>
     internal static BpfProgHandle LoadProgram(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license = "GPL", string? name = null,
-        uint expectedAttachType = 0, uint attachBtfId = 0, ProgramBtfInfo btf = default, uint progFlags = 0, int attachProgFd = 0)
+        uint expectedAttachType = 0, uint attachBtfId = 0, ProgramBtfInfo btf = default, uint progFlags = 0, int attachProgFd = 0, int[]? fdArray = null)
     {
         MemlockLimit.EnsureRaised();
         // The kernel looks for a program's functions in a map of its data for the first load that uses the map, and a second load would complain of
@@ -321,17 +321,19 @@ internal static unsafe partial class BpfSyscall
         string log = "";
         int result = callsThroughRegisters
             ? TryLoadProgram(type, insns, license, name, out log, withLog: true, expectedAttachType, attachBtfId,
-                             logBytes: 16 * 1024 * 1024, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd)
-            : TryLoadProgram(type, insns, license, name, out _, withLog: false, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
+                             logBytes: 16 * 1024 * 1024, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd, fdArray: fdArray)
+            : TryLoadProgram(type, insns, license, name, out _, withLog: false, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd,
+                             fdArray: fdArray);
         if (result < 0 && (-result is EACCES or EINVAL or EFAULT || (callsThroughRegisters && -result == ENOSPC)))
         {
             // Retry with the verifier log enabled so the exception can carry it.
             if (!callsThroughRegisters)
-                result = TryLoadProgram(type, insns, license, name, out log, withLog: true, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
+                result = TryLoadProgram(type, insns, license, name, out log, withLog: true, expectedAttachType, attachBtfId, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd,
+                                        fdArray: fdArray);
             // Before 6.4 a log that does not fit is cut off at its end, where the reason is, and line info makes logs long: ask for a bigger one.
             if (result == -ENOSPC && !callsThroughRegisters)
                 result = TryLoadProgram(type, insns, license, name, out log, withLog: true, expectedAttachType, attachBtfId,
-                                        logBytes: 16 * 1024 * 1024, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd);
+                                        logBytes: 16 * 1024 * 1024, btf: btf, progFlags: progFlags, attachProgFd: attachProgFd, fdArray: fdArray);
             if (result < 0 && result != -EAGAIN && log.Length > 0)
             {
                 // What an older kernel says of such a program depends on what it looks at first: ask it whether it knows the instruction.
@@ -373,7 +375,7 @@ internal static unsafe partial class BpfSyscall
             var tooBigLog = log;
             if (!callsThroughRegisters)
                 TryLoadProgram(type, insns, license, name, out tooBigLog, withLog: true, expectedAttachType, attachBtfId, logBytes: 8 * 1024 * 1024, btf: btf,
-                               progFlags: progFlags, attachProgFd: attachProgFd);
+                               progFlags: progFlags, attachProgFd: attachProgFd, fdArray: fdArray);
             throw new BpfProgramTooLargeException(insns.Length, errno, tooBigLog);
         }
         // An unknown program type is rejected with EINVAL before the verifier runs,
@@ -405,7 +407,7 @@ internal static unsafe partial class BpfSyscall
     internal static int TryLoadProgram(
         BpfProgType type, ReadOnlySpan<BpfInsn> insns, string license, string? name,
         out string log, bool withLog, uint expectedAttachType = 0, uint attachBtfId = 0, int logBytes = 256 * 1024,
-        ProgramBtfInfo btf = default, uint progFlags = 0, int attachProgFd = 0)
+        ProgramBtfInfo btf = default, uint progFlags = 0, int attachProgFd = 0, int[]? fdArray = null)
     {
         // The kernel only takes a syscall program as one that may sleep.
         if (type == BpfProgType.Syscall)
@@ -420,6 +422,7 @@ internal static unsafe partial class BpfSyscall
         fixed (byte* logPtr = logBuf)
         fixed (byte* funcInfoPtr = btf.FuncInfo)
         fixed (byte* lineInfoPtr = btf.LineInfo)
+        fixed (int* fdArrayPtr = fdArray)
         {
             var attr = new ProgLoadAttr
             {
@@ -431,6 +434,7 @@ internal static unsafe partial class BpfSyscall
                 AttachBtfId = attachBtfId,
                 AttachBtfObjFd = (uint)attachProgFd, // attach_prog_fd and attach_btf_obj_fd are one member
                 ProgFlags = progFlags,
+                FdArray = (ulong)fdArrayPtr,
             };
             CopyName(name, attr.ProgName);
             if (btf.FuncInfoCount > 0 || btf.LineInfoCount > 0)
