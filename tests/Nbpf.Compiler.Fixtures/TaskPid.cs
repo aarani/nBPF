@@ -7,8 +7,10 @@ namespace Nbpf.Compiler.Fixtures;
 /// thread's <c>task_struct.pid</c> and <c>tgid</c> through a <c>KPtr</c>, and compares them with what
 /// <c>bpf_get_current_pid_tgid</c> says, which is the kernel's own answer. The offsets of those two fields differ
 /// between kernels (2264 and 2268 on Ubuntu's 5.4, 2464 and 2468 on its 6.8) and between builds of one, so the two agree
-/// only where the loader's CO-RE relocation has corrected the offsets this object was compiled with. Every process's
-/// calls are counted, so the test cannot depend on which process it was, or on the PID namespace it runs in.
+/// only where the loader's CO-RE relocation has corrected the offsets this object was compiled with. Only the calls
+/// whose argument is <c>MarkerPid</c> are counted, which are the test's own: the host reads the counters one at a time,
+/// so nothing else may move them, and another process's thread need not weigh what its group's leader does. A process
+/// id to compare with would differ inside a PID namespace; an argument of the call does not.
 /// </summary>
 [BpfObject(License = "GPL")]
 public static partial class TaskPid
@@ -45,10 +47,14 @@ public static partial class TaskPid
 
     static readonly int EnumCheck = 0;
     static readonly ulong ExpectedComm = 0;
+    static readonly int MarkerPid = 0;
 
     [Tracepoint("syscalls", "sys_enter_getpgid")]
-    public static int Run(TracepointContext ctx)
+    public static int Run(Tracepoints.Syscalls.SysEnterGetpgid ctx)
     {
+        if ((int)ctx.Pid != MarkerPid)
+            return 0;
+
         var task = Vmlinux.CurrentTask();
         var current = Bpf.GetCurrentPidTgid();
 
