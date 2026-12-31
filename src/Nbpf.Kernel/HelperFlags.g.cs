@@ -223,7 +223,7 @@ public enum RingbufQueryFlags : ulong
     ProdPos = 3UL,
 }
 
-/// <summary>The flags of <c>Bpf.SkAssign</c>: the kernel's <c>BPF_SK_LOOKUP_F_REPLACE</c>, <c>BPF_SK_LOOKUP_F_NO_REUSEPORT</c>.</summary>
+/// <summary>The flags of <c>Bpf.SkAssign</c>, in the form that takes a <c>SkLookupContext</c>: the kernel's <c>BPF_SK_LOOKUP_F_REPLACE</c>, <c>BPF_SK_LOOKUP_F_NO_REUSEPORT</c>.</summary>
 [Flags]
 public enum SkAssignFlags : ulong
 {

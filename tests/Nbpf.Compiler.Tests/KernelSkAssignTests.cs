@@ -14,12 +14,12 @@ namespace Nbpf.Compiler.Tests;
 /// <summary>
 /// <c>bpf_sk_assign</c> in a real kernel: a tc ingress program (<c>SkAssignSteering</c>) hands TCP and UDP flows sent to an address nobody has to a
 /// proxy's sockets, over a veth pair between two network namespaces (<see cref="SkAssignNetwork"/>), and the ways the helper and the verifier say no.
-/// The helper is from Linux 5.7.
+/// The helper is from Linux 5.7. In an <c>sk_lookup</c> program (<c>SkLookupSteering</c>) it has another form, which selects the listener for a new connection.
 /// </summary>
 public class KernelSkAssignTests
 {
     private const int TlsPort = 443, DnsPort = 53, TcpProxyPort = 15001, UdpProxyPort = 15053; // SkAssignSteering's
-    private const long EINVAL = 22, ESOCKTNOSUPPORT = 94, EOPNOTSUPP = 95, ENETUNREACH = 101;
+    private const long EEXIST = 17, EINVAL = 22, ESOCKTNOSUPPORT = 94, EOPNOTSUPP = 95, ENETUNREACH = 101;
     private const string Kernel = "5.7";
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
@@ -116,6 +116,41 @@ public class KernelSkAssignTests
         Assert.Equal(3ul, counts.ToFlow);
     }
 
+    // ------------------------------------------------------------ selecting a socket in sk_lookup
+
+    [KernelFact(ProgType = BpfProgType.SkLookup, MinKernel = "5.15")]
+    public void An_sk_lookup_program_selects_the_listener_for_an_IPv4_port_nobody_listens_on() => Select(AddressFamily.InterNetwork);
+
+    [KernelFact(ProgType = BpfProgType.SkLookup, MinKernel = "5.15")]
+    public void An_sk_lookup_program_selects_the_listener_for_an_IPv6_port_nobody_listens_on() => Select(AddressFamily.InterNetworkV6);
+
+    private static void Select(AddressFamily family)
+    {
+        using var network = SkAssignNetwork.Create();
+        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("SkLookupSteering"));
+        using var proxy = Listen(network.Node, Loopback(family));
+        obj.Maps["listeners"].AsSockMap<uint>().Set(0u, proxy);
+        var answers = obj.Maps["answers"].AsTyped<uint, SelectAnswers>();
+        var original = new IPEndPoint(SkAssignNetwork.Unowned(family), TlsPort);
+        Refused(network.Client, original); // with no program, nothing answers there
+
+        // The thread's namespace, the node's: /proc/self's is the process's.
+        using var link = network.Node.Run(() => obj.Programs["Steer"].AttachSkLookup("/proc/thread-self/ns/net"));
+        using var client = Connect(network.Client, original);
+        using var accepted = Accept(proxy);
+        Assert.Equal(original, accepted.LocalEndPoint);
+        Assert.Equal(client.LocalEndPoint, accepted.RemoteEndPoint);
+        Passes(client, accepted, "request");
+        Passes(accepted, client, "response");
+        var steered = answers[0u];
+        Assert.Equal((0L, -EEXIST, 0L), (steered.First, steered.Again, steered.Replaced));
+
+        // There the program selects the listener and takes the selection back, so the kernel's own lookup finds nothing.
+        Refused(network.Client, new IPEndPoint(original.Address, 8443));
+        var cleared = answers[0u];
+        Assert.Equal((0L, 0L, 2ul), (cleared.Cleared, cleared.ClearedByLookup, cleared.LeftNone));
+    }
+
     // ------------------------------------------------------------ what the helper answers when it will not
 
     [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = Kernel)]
@@ -171,8 +206,10 @@ public class KernelSkAssignTests
 
     // ------------------------------------------------------------ what the compiler or the verifier refuses
 
-    [Fact]
-    public void The_steering_programs_compile() => Assert.NotEmpty(ObjectWriterTests.WriteObject("SkAssignSteering"));
+    [Theory]
+    [InlineData("SkAssignSteering")]
+    [InlineData("SkLookupSteering")]
+    public void The_steering_programs_compile(string name) => Assert.NotEmpty(ObjectWriterTests.WriteObject(name));
 
     [Theory]
     [InlineData("SkAssignUnchecked", "NBPF1001")]

@@ -1502,7 +1502,7 @@ public struct BpfIterTaskVma
 [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
 public struct BpfResSpinLock
 {
-    private ulong _o0;
+    private uint _o0;
 }
 
 /// <summary><c>struct bpf_task_work</c>, which only kfuncs look inside (8 bytes).</summary>

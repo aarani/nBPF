@@ -45,8 +45,8 @@ public static partial class SkAssignSteering
     [Tc]
     public static TcAction SteerWithFlags(SkBuffContext skb)
     {
-        Handle(skb, SkAssignFlags.NoReuseport, CurrentNetns);
-        Handle(skb, SkAssignFlags.Replace, CurrentNetns);
+        Handle(skb, (ulong)SkAssignFlags.NoReuseport, CurrentNetns);
+        Handle(skb, (ulong)SkAssignFlags.Replace, CurrentNetns);
         return TcAction.Ok;
     }
 
@@ -81,7 +81,7 @@ public static partial class SkAssignSteering
         return TcAction.Ok;
     }
 
-    private static void Handle(SkBuffContext skb, SkAssignFlags flags, ulong proxyNetns)
+    private static void Handle(SkBuffContext skb, ulong flags, ulong proxyNetns)
     {
         BpfSockTuple tuple = default;
         bool ipv6 = false;

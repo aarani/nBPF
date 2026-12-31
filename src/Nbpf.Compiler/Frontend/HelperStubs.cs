@@ -35,7 +35,7 @@ internal static class HelperStubs
     {
         if (register is "z" or "sR")
             return (register[^1], 0);
-        var kind = register.Length > 0 && "#sbcilNtwnvV".Contains(register[0]) ? register[0] : '\0';
+        var kind = register.Length > 0 && "#sbcilNtwnvVo".Contains(register[0]) ? register[0] : '\0';
         var style = kind == '#' ? NumberStyles.AllowLeadingSign : NumberStyles.None;
         return long.TryParse(register.AsSpan(kind == '\0' ? 0 : 1), style, CultureInfo.InvariantCulture, out var number) ? (kind, number) : null;
     }
@@ -55,6 +55,8 @@ internal sealed partial class FunctionBuilder
             .Select(register => HelperStubs.ParseRegister(register) switch
             {
                 ('\0', var n) => values[(int)n],
+                // "o": the argument as it is, which may be a null pointer (the socket a sk_lookup program clears its selection with).
+                ('o', var n) => values[(int)n],
                 ('#', var n) => Const(IrShape.I64, n),
                 ('R', _) => Const(IrShape.I32, SizeOfResult(method)),
                 ('s', var n) => Const(IrShape.I32, SizeOfReferent(method, (int)n)),
@@ -85,6 +87,7 @@ internal sealed partial class FunctionBuilder
         // An "s" register is the size of what a ref or in parameter refers to, and a "c" register the size the program gives of one; that parameter's own
         // register is the memory of that size. A size that is not a constant here can be anything up to the type's.
         var registers = stub.Registers.ToList();
+        call.MayBeNull = registers.Select((register, position) => (register, position)).Where(r => r.register[0] == 'o').Select(r => r.position).ToList();
         call.Buffers = registers
             .Select((register, position) => (register, position))
             .Where(r => r.register[0] is 's' or 'c')
