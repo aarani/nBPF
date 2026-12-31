@@ -148,7 +148,7 @@ public class KernelSkAssignTests
         // There the program selects the listener and takes the selection back, so the kernel's own lookup finds nothing.
         Refused(network.Client, new IPEndPoint(original.Address, 8443));
         var cleared = answers[0u];
-        Assert.Equal((0L, 0L, 2ul), (cleared.Cleared, cleared.ClearedByLookup, cleared.LeftNone));
+        Assert.Equal((0L, 1ul), (cleared.Cleared, cleared.LeftNone));
     }
 
     // ------------------------------------------------------------ what the helper answers when it will not
@@ -214,12 +214,13 @@ public class KernelSkAssignTests
     [Theory]
     [InlineData("SkAssignUnchecked", "NBPF1001")]
     [InlineData("SkAssignFromCgroup", "NBPF5002")]
+    [InlineData("SkLookupAssignUnchecked", "NBPF1001")]
     public void Misuse_the_compiler_sees_is_reported_at_its_line(string type, string code)
     {
         var (exit, error) = Run("asm", NegativePath, "--type", type);
 
         Assert.Equal(1, exit);
-        var line = MarkedLine(type == "SkAssignFromCgroup" ? "verifier NBPF7002" : code);
+        var line = MarkedLine(type switch { "SkAssignFromCgroup" => "verifier NBPF7002", "SkLookupAssignUnchecked" => code + ", sk_lookup", _ => code });
         Assert.Matches($@"SkAssignMisuse\.cs\({line},\d+\): error {code}: ", error);
     }
 

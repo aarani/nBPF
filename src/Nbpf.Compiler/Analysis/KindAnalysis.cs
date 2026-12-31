@@ -155,7 +155,7 @@ public static class KindAnalysis
                 break;
             // Submit and discard of a ring buffer record have a message of their own (ReferenceAnalysis).
             case Op.CallHelper or Op.CallKfunc when inst.Aux is not ("bpf_ringbuf_submit" or "bpf_ringbuf_discard" or "bpf_kptr_xchg"):
-                foreach (var argument in inst.Operands.Where((o, position) => o.Shape == IrShape.Ptr && inst.MayBeNull?.Contains(position) != true))
+                foreach (var argument in inst.Operands.Where((o, position) => o.Shape == IrShape.Ptr && !(o.Kind == PtrKind.Null && inst.TakesNull?.Contains(position) == true)))
                     RequireChecked(argument, inst, diagnostics, "passing it to a helper");
                 break;
         }

@@ -796,8 +796,10 @@ helper it cannot account for.
   refused when it is a constant beyond what the buffer's type holds).
 - **A helper overloaded by program type** (`bpf_sk_assign`, `bpf_get_socket_cookie`) has a prototype in the header for each form, and each has its stub, told
   apart by the context or the socket it takes. What one form says of an argument is that form's alone: the `SkAssignFlags` of `linux/bpf.h` are the `sk_lookup`
-  form's (the tc form's `flags` must be zero, and is a `ulong`), and only the `sk_lookup` form's socket may be null (`o` in `"0,o1,2"`), which gives up the
-  selection made before. That program gets its socket from a `SockMap` or `SockHash`:
+  form's (the tc form's `flags` must be zero, and is a `ulong`), and only the `sk_lookup` form takes a null socket (`o` in `"0,o1,2"`): `default`, which
+  gives up the selection made before. A socket that only may be null is checked first, as for every helper: up to Linux 7.0 the verifier takes what a
+  sockmap lookup gave as a socket only after the check (7.3 takes it unchecked), and 5.15 takes no maybe-null socket at all. That program gets its socket
+  from a `SockMap` or `SockHash`:
   `var sk = listeners.Lookup(0); if (!sk.IsNull) { Bpf.SkAssign(ctx, sk, default); Bpf.SkRelease(sk); }`.
 - **Kernel pointers** are `KPtr<T>`; stubs that name kernel structures are in `Nbpf.Kernel.Types` (`Vmlinux.*`). The socket helpers give `BpfSocket` and
   `BpfTcpSocket`, the UAPI's structures, checked for null like a map value and then read with plain loads. A `ref struct` of the program's may keep them in fields.

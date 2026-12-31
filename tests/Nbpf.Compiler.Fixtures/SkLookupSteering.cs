@@ -14,10 +14,10 @@ public struct SelectAnswers
     /// <summary>Selecting it again with <c>Replace</c> and <c>NoReuseport</c>.</summary>
     public long Replaced;
 
-    /// <summary>Clearing the selection with a null socket: with <c>default</c>, and with what a lookup of an empty slot gave, unchecked.</summary>
-    public long Cleared, ClearedByLookup;
+    /// <summary>Clearing the selection with a null socket, <c>default</c>.</summary>
+    public long Cleared;
 
-    /// <summary>How many of the two clearings left the context with no socket.</summary>
+    /// <summary>Whether that left the context with no socket.</summary>
     public ulong LeftNone;
 }
 
@@ -30,8 +30,7 @@ public static partial class SkLookupSteering
 {
     private const uint SteeredPort = 443, ClearedPort = 8443;
 
-    /// <summary>Slot 0 is the listener; slot 1 stays empty.</summary>
-    [MaxEntries(2)] static SockMap listeners;
+    [MaxEntries(1)] static SockMap listeners;
     [MaxEntries(1)] static ArrayMap<uint, SelectAnswers> answers;
 
     [SkLookup]
@@ -59,14 +58,6 @@ public static partial class SkLookupSteering
             answer.Cleared = Bpf.SkAssign(ctx, default, SkAssignFlags.Replace);
             if (ctx.Sk.IsNull)
                 answer.LeftNone++;
-
-            Bpf.SkAssign(ctx, listener, default);
-            var none = listeners.Lookup(1);
-            answer.ClearedByLookup = Bpf.SkAssign(ctx, none, SkAssignFlags.Replace);
-            if (ctx.Sk.IsNull)
-                answer.LeftNone++;
-            if (!none.IsNull)
-                Bpf.SkRelease(none);
         }
 
         Bpf.SkRelease(listener);

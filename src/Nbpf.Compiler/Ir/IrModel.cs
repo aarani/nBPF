@@ -215,8 +215,11 @@ public sealed class IrInst
     /// <summary>For a helper call: the operands that are memory the helper reads or writes, and how many bytes of each.</summary>
     internal IReadOnlyList<(int Operand, int Size)>? Buffers { get; set; }
 
-    /// <summary>For a helper call: the operands the helper takes a null pointer for, which need no check.</summary>
-    internal IReadOnlyList<int>? MayBeNull { get; set; }
+    /// <summary>
+    /// For a helper call: the operands the helper takes a literal null pointer for (<c>default</c>). A pointer that only may be null is checked as for any
+    /// helper: up to Linux 7.0 the verifier takes what a sockmap lookup gave as a socket only after the check, and 5.15 takes no maybe-null socket at all.
+    /// </summary>
+    internal IReadOnlyList<int>? TakesNull { get; set; }
 
     /// <summary>What this pointer points into, once <c>KindAnalysis</c> has run.</summary>
     public PtrKind Kind { get; internal set; }
