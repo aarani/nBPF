@@ -24,6 +24,8 @@ namespace Nbpf.Compiler.Tests;
 /// </summary>
 public class KernelSelftestTests
 {
+    private static readonly ProbeThread Probe = new();
+
     private const uint Ok = 0, Shot = 2, Unspec = uint.MaxValue;
 
     private static BpfObject Load(string name, params (string Name, long Value)[] constants) => BpfObject.Load(
@@ -129,7 +131,7 @@ public class KernelSelftestTests
         var bytes = ObjectWriterTests.WriteObject("SelftestRingbuf");
         using var obj = BpfObject.Load(bytes, new BpfLoadOptions
         {
-            Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)ProbeThread.CommLow, ["ExpectedHigh"] = (long)ProbeThread.CommHigh },
+            Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)Probe.CommLow, ["ExpectedHigh"] = (long)Probe.CommHigh },
         });
         using var attachment = obj.Programs["TestRingbuf"].AttachTracepoint();
 
@@ -142,7 +144,7 @@ public class KernelSelftestTests
         for (var i = 0; i < 2; i++)
         {
             ProbeRuns.Count(
-                () => ProbeThread.Run(() => GetProcessGroup(0)),
+                () => Probe.Run(() => GetProcessGroup(0)),
                 ProbeCount.Exactly(obj.Programs["TestRingbuf"], "records reserved", () => Global("total"), 1));
         }
 
@@ -157,7 +159,7 @@ public class KernelSelftestTests
         }, stop.Token);
 
         Assert.Equal([0, 1], records.Select(r => r.Sequence));
-        Assert.All(records, r => Assert.Equal("nbpf-probed", Encoding.ASCII.GetString(((ReadOnlySpan<byte>)r.Comm)[..11])));
+        Assert.All(records, r => Assert.Equal(Probe.Name, Encoding.ASCII.GetString(((ReadOnlySpan<byte>)r.Comm).TrimEnd((byte)0))));
         Assert.All(records, r => Assert.True(r.Pid > 0));
 
         Assert.Equal(2ul, Global("total"));

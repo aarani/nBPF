@@ -16,6 +16,8 @@ namespace Nbpf.Compiler.Tests;
 /// </summary>
 public class KernelProbeTests
 {
+    private static readonly ProbeThread Probe = new();
+
     private const int Calls = 5;
 
     [InlineArray(8)]
@@ -49,7 +51,7 @@ public class KernelProbeTests
         filtered
             ? new BpfLoadOptions
             {
-                Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)ProbeThread.CommLow, ["ExpectedHigh"] = (long)ProbeThread.CommHigh },
+                Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)Probe.CommLow, ["ExpectedHigh"] = (long)Probe.CommHigh },
             }
             : null);
 
@@ -65,7 +67,7 @@ public class KernelProbeTests
         using var entries = entry.Attach(functions, [100, 1000]);
         using var returns = leave.AttachReturn(functions, [1, 1]);
         ProbeRuns.Count(
-            () => ProbeThread.Run(() =>
+            () => Probe.Run(() =>
             {
                 for (var i = 0; i < Calls; i++)
                 {
@@ -89,7 +91,7 @@ public class KernelProbeTests
         // .NET opens an absolute path with AT_FDCWD, which the program reads as the int it is.
         var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
         ProbeRuns.Count(
-            () => ProbeThread.Run(() =>
+            () => Probe.Run(() =>
             {
                 for (var i = 0; i < Calls; i++)
                     File.OpenHandle("/proc/self/status").Dispose();
@@ -110,7 +112,7 @@ public class KernelProbeTests
         using var enter = new UprobeProgram(obj.Programs["Enter"]).Attach(UsdtTarget.Path, "nbpf_multi_one", processId: Environment.ProcessId);
         using var leave = new UprobeProgram(obj.Programs["Leave"]).AttachReturn(UsdtTarget.Path, "nbpf_multi_one", processId: Environment.ProcessId);
         ProbeRuns.Count(
-            () => ProbeThread.Run(() =>
+            () => Probe.Run(() =>
             {
                 for (var i = 0; i < Calls; i++)
                     one(10);
@@ -139,7 +141,7 @@ public class KernelProbeTests
         using var entries = new UprobeMultiProgram(obj.Programs["UserEntry"]).Attach(UsdtTarget.Path, "nbpf_multi_*", Environment.ProcessId);
         using var returns = new UprobeMultiProgram(obj.Programs["UserReturn"]).AttachReturn(UsdtTarget.Path, "nbpf_multi_*", Environment.ProcessId);
         ProbeRuns.Count(
-            () => ProbeThread.Run(() =>
+            () => Probe.Run(() =>
             {
                 for (var i = 0; i < Calls; i++)
                 {

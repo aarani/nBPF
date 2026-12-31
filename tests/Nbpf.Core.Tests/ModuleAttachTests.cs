@@ -12,6 +12,8 @@ namespace Nbpf.Core.Tests;
 [Collection(TracingAttachTests.TestRuns)]
 public class ModuleAttachTests
 {
+    private static readonly ProbeThread Probe = new();
+
     private const string Module = "nf_conntrack";
 
     /// <summary>IPS_CONFIRMED: the entry is in the table.</summary>
@@ -21,7 +23,7 @@ public class ModuleAttachTests
 
     private static BpfObject Load() => BpfObject.Load(Fixture, new BpfLoadOptions
     {
-        Constants = new Dictionary<string, long> { ["expected_low"] = (long)ProbeThread.CommLow, ["expected_high"] = (long)ProbeThread.CommHigh },
+        Constants = new Dictionary<string, long> { ["expected_low"] = (long)Probe.CommLow, ["expected_high"] = (long)Probe.CommHigh },
     });
 
     // The conntrack kfuncs take 16 bytes of options from Linux 6.11 (and make entries from 6.0).
@@ -33,7 +35,7 @@ public class ModuleAttachTests
         using var exit = obj.Programs["returned"].AttachTracing();
         var frame = new byte[64];
 
-        ProbeThread.Run(() =>
+        Probe.Run(() =>
         {
             obj.Programs["track"].TestRun(frame);
             obj.Programs["look"].TestRun(frame);

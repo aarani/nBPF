@@ -13,6 +13,8 @@ namespace Nbpf.Compiler.Tests;
 [Collection(TestCgroup.Collection)]
 public class KernelProgramMapHelperTests
 {
+    private static readonly ProbeThread Probe = new();
+
     private static BpfObject Load(string name) => BpfObject.Load(ObjectWriterTests.WriteObject(name));
 
     private static Socket Tcp() => new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
@@ -233,13 +235,13 @@ public class KernelProgramMapHelperTests
     {
         using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("InodeChecks"), new BpfLoadOptions
         {
-            Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)ProbeThread.CommLow, ["ExpectedHigh"] = (long)ProbeThread.CommHigh },
+            Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)Probe.CommLow, ["ExpectedHigh"] = (long)Probe.CommHigh },
         });
         var file = Path.GetTempFileName();
         try
         {
             using var attachment = new LsmProgram(obj.Programs["OnOpen"]).Attach();
-            ProbeThread.Run(() =>
+            Probe.Run(() =>
             {
                 for (var i = 0; i < 3; i++)
                     File.ReadAllBytes(file);
