@@ -9,9 +9,6 @@ A packet program can be tested without sending a packet: the kernel runs a loade
 verdict and the packet as the program left it. Nothing is attached, so a test cannot disturb the machine's network. `Nbpf.Testing` builds the packets, runs
 the program and reads what comes out.
 
-`Nbpf.Testing` is published from the release after `0.1.0-preview.5`. Until then, make the packages from a clone of the repository with `eng/pack.sh` and use
-`artifacts/packages` as a NuGet source.
-
 ## A test project
 
 This project tests the firewall of the tutorial's [chapter 6](../tutorial/firewall.md). It references the project with the BPF program, the loader and
@@ -28,8 +25,8 @@ This project tests the firewall of the tutorial's [chapter 6](../tutorial/firewa
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Kernel/Kernel.csproj" />
-    <PackageReference Include="Nbpf.Userspace.All" Version="0.1.0-preview.5" />
-    <PackageReference Include="Nbpf.Testing" Version="0.1.0-preview.5" />
+    <PackageReference Include="Nbpf.Userspace.All" Version="0.1.0-preview.6" />
+    <PackageReference Include="Nbpf.Testing" Version="0.1.0-preview.6" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />

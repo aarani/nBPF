@@ -30,10 +30,10 @@ mkdir nbpf-tutorial && cd nbpf-tutorial
 
 dotnet new classlib -n Kernel
 rm Kernel/Class1.cs
-dotnet add Kernel package Nbpf.Kernel.All --version 0.1.0-preview.5
+dotnet add Kernel package Nbpf.Kernel.All --version 0.1.0-preview.6
 
 dotnet new console -n Host
-dotnet add Host package Nbpf.Userspace.All --version 0.1.0-preview.5
+dotnet add Host package Nbpf.Userspace.All --version 0.1.0-preview.6
 dotnet add Host reference Kernel
 ```
 
@@ -50,7 +50,7 @@ assigns, which the C# compiler would otherwise warn about.
     <NoWarn>CS0649;CS8618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Nbpf.Kernel.All" Version="0.1.0-preview.5" />
+    <PackageReference Include="Nbpf.Kernel.All" Version="0.1.0-preview.6" />
   </ItemGroup>
 </Project>
 ```
@@ -68,7 +68,7 @@ assigns, which the C# compiler would otherwise warn about.
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Kernel/Kernel.csproj" />
-    <PackageReference Include="Nbpf.Userspace.All" Version="0.1.0-preview.5" />
+    <PackageReference Include="Nbpf.Userspace.All" Version="0.1.0-preview.6" />
   </ItemGroup>
 </Project>
 ```
