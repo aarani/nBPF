@@ -40,7 +40,7 @@ sudo=""
 objects=(tests/Nbpf.Elf.Tests/Fixtures/*.bpf.o "$theirs"/*.bpf.o tests/Nbpf.Compiler.Fixtures/Oracles/*.bpf.o)
 
 # The target of CO-RE is the BTF the kernel types are generated from, the same on both sides whatever kernel this runs on.
-gzip -dc eng/vmlinux/*.btf.gz > "$out/vmlinux-pinned.btf"
+gzip -dc eng/vmlinux/vmlinux-*.btf.gz > "$out/vmlinux-pinned.btf"
 $sudo "$out/libbpf-relocate" "$out/vmlinux-pinned.btf" "${objects[@]}" > "$out/pinned.libbpf.txt" 2> "$out/pinned.libbpf.log" \
     || { cat "$out/pinned.libbpf.log"; exit 2; }
 # The objects with CO-RE relocations again against every kernel of the portability matrix, where they have other answers, and some have none.
