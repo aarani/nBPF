@@ -5349,6 +5349,10 @@ public static partial class Vmlinux
     [KernelType("bpf_struct_ops_sched_ext_ops")]
     public struct BpfStructOpsSchedExtOps;
 
+    /// <summary><c>struct bpf_struct_ops_smc_hs_ctrl</c>.</summary>
+    [KernelType("bpf_struct_ops_smc_hs_ctrl")]
+    public struct BpfStructOpsSmcHsCtrl;
+
     /// <summary><c>struct bpf_struct_ops_tcp_congestion_ops</c>.</summary>
     [KernelType("bpf_struct_ops_tcp_congestion_ops")]
     public struct BpfStructOpsTcpCongestionOps;
@@ -9252,6 +9256,30 @@ public static partial class Vmlinux
     /// <summary><c>struct dh_safe_prime_tfm_ctx</c>.</summary>
     [KernelType("dh_safe_prime_tfm_ctx")]
     public struct DhSafePrimeTfmCtx;
+
+    /// <summary><c>struct dibs_client</c>.</summary>
+    [KernelType("dibs_client")]
+    public struct DibsClient;
+
+    /// <summary><c>struct dibs_client_ops</c>.</summary>
+    [KernelType("dibs_client_ops")]
+    public struct DibsClientOps;
+
+    /// <summary><c>struct dibs_dev</c>.</summary>
+    [KernelType("dibs_dev")]
+    public struct DibsDev;
+
+    /// <summary><c>struct dibs_dev_ops</c>.</summary>
+    [KernelType("dibs_dev_ops")]
+    public struct DibsDevOps;
+
+    /// <summary><c>struct dibs_dmb</c>.</summary>
+    [KernelType("dibs_dmb")]
+    public struct DibsDmb;
+
+    /// <summary><c>struct dibs_event</c>.</summary>
+    [KernelType("dibs_event")]
+    public struct DibsEvent;
 
     /// <summary><c>struct dictionary</c>.</summary>
     [KernelType("dictionary")]
@@ -17345,6 +17373,10 @@ public static partial class Vmlinux
     [KernelType("ib_ah_attr")]
     public struct IbAhAttr;
 
+    /// <summary><c>struct ib_client</c>.</summary>
+    [KernelType("ib_client")]
+    public struct IbClient;
+
     /// <summary><c>struct ib_core_device</c>.</summary>
     [KernelType("ib_core_device")]
     public struct IbCoreDevice;
@@ -17408,6 +17440,10 @@ public static partial class Vmlinux
     /// <summary><c>struct ib_event</c>.</summary>
     [KernelType("ib_event")]
     public struct IbEvent;
+
+    /// <summary><c>struct ib_event_handler</c>.</summary>
+    [KernelType("ib_event_handler")]
+    public struct IbEventHandler;
 
     /// <summary><c>struct ib_flow</c>.</summary>
     [KernelType("ib_flow")]
@@ -17597,6 +17633,10 @@ public static partial class Vmlinux
     [KernelType("ib_qp_security")]
     public struct IbQpSecurity;
 
+    /// <summary><c>struct ib_rdma_wr</c>.</summary>
+    [KernelType("ib_rdma_wr")]
+    public struct IbRdmaWr;
+
     /// <summary><c>struct ib_rdmacg_object</c>.</summary>
     [KernelType("ib_rdmacg_object")]
     public struct IbRdmacgObject;
@@ -17604,6 +17644,10 @@ public static partial class Vmlinux
     /// <summary><c>struct ib_recv_wr</c>.</summary>
     [KernelType("ib_recv_wr")]
     public struct IbRecvWr;
+
+    /// <summary><c>struct ib_reg_wr</c>.</summary>
+    [KernelType("ib_reg_wr")]
+    public struct IbRegWr;
 
     /// <summary><c>struct ib_rss_caps</c>.</summary>
     [KernelType("ib_rss_caps")]
@@ -34073,13 +34117,353 @@ public static partial class Vmlinux
     [KernelType("smack_rule")]
     public struct SmackRule;
 
+    /// <summary><c>struct smc_buf_desc</c>.</summary>
+    [KernelType("smc_buf_desc")]
+    public struct SmcBufDesc;
+
+    /// <summary><c>struct smc_cdc_conn_state_flags</c>.</summary>
+    [KernelType("smc_cdc_conn_state_flags")]
+    public struct SmcCdcConnStateFlags;
+
+    /// <summary><c>union smc_cdc_cursor</c>.</summary>
+    [KernelType("smc_cdc_cursor")]
+    public struct SmcCdcCursor;
+
+    /// <summary><c>struct smc_cdc_msg</c>.</summary>
+    [KernelType("smc_cdc_msg")]
+    public struct SmcCdcMsg;
+
+    /// <summary><c>struct smc_cdc_producer_flags</c>.</summary>
+    [KernelType("smc_cdc_producer_flags")]
+    public struct SmcCdcProducerFlags;
+
+    /// <summary><c>struct smc_cdc_tx_pend</c>.</summary>
+    [KernelType("smc_cdc_tx_pend")]
+    public struct SmcCdcTxPend;
+
+    /// <summary><c>struct smc_clc_eid_entry</c>.</summary>
+    [KernelType("smc_clc_eid_entry")]
+    public struct SmcClcEidEntry;
+
+    /// <summary><c>struct smc_clc_eid_table</c>.</summary>
+    [KernelType("smc_clc_eid_table")]
+    public struct SmcClcEidTable;
+
+    /// <summary><c>struct smc_clc_fce_gid_ext</c>.</summary>
+    [KernelType("smc_clc_fce_gid_ext")]
+    public struct SmcClcFceGidExt;
+
+    /// <summary><c>struct smc_clc_first_contact_ext</c>.</summary>
+    [KernelType("smc_clc_first_contact_ext")]
+    public struct SmcClcFirstContactExt;
+
+    /// <summary><c>struct smc_clc_first_contact_ext_v2x</c>.</summary>
+    [KernelType("smc_clc_first_contact_ext_v2x")]
+    public struct SmcClcFirstContactExtV2x;
+
+    /// <summary><c>struct smc_clc_ipv6_prefix</c>.</summary>
+    [KernelType("smc_clc_ipv6_prefix")]
+    public struct SmcClcIpv6Prefix;
+
+    /// <summary><c>struct smc_clc_msg_accept_confirm</c>.</summary>
+    [KernelType("smc_clc_msg_accept_confirm")]
+    public struct SmcClcMsgAcceptConfirm;
+
+    /// <summary><c>struct smc_clc_msg_decline</c>.</summary>
+    [KernelType("smc_clc_msg_decline")]
+    public struct SmcClcMsgDecline;
+
+    /// <summary><c>struct smc_clc_msg_decline_v2</c>.</summary>
+    [KernelType("smc_clc_msg_decline_v2")]
+    public struct SmcClcMsgDeclineV2;
+
+    /// <summary><c>struct smc_clc_msg_hdr</c>.</summary>
+    [KernelType("smc_clc_msg_hdr")]
+    public struct SmcClcMsgHdr;
+
+    /// <summary><c>struct smc_clc_msg_local</c>.</summary>
+    [KernelType("smc_clc_msg_local")]
+    public struct SmcClcMsgLocal;
+
+    /// <summary><c>struct smc_clc_msg_proposal</c>.</summary>
+    [KernelType("smc_clc_msg_proposal")]
+    public struct SmcClcMsgProposal;
+
+    /// <summary><c>struct smc_clc_msg_proposal_area</c>.</summary>
+    [KernelType("smc_clc_msg_proposal_area")]
+    public struct SmcClcMsgProposalArea;
+
+    /// <summary><c>struct smc_clc_msg_proposal_prefix</c>.</summary>
+    [KernelType("smc_clc_msg_proposal_prefix")]
+    public struct SmcClcMsgProposalPrefix;
+
+    /// <summary><c>struct smc_clc_msg_smcd</c>.</summary>
+    [KernelType("smc_clc_msg_smcd")]
+    public struct SmcClcMsgSmcd;
+
+    /// <summary><c>struct smc_clc_msg_trail</c>.</summary>
+    [KernelType("smc_clc_msg_trail")]
+    public struct SmcClcMsgTrail;
+
+    /// <summary><c>struct smc_clc_smcd_gid_chid</c>.</summary>
+    [KernelType("smc_clc_smcd_gid_chid")]
+    public struct SmcClcSmcdGidChid;
+
+    /// <summary><c>struct smc_clc_smcd_v2_extension</c>.</summary>
+    [KernelType("smc_clc_smcd_v2_extension")]
+    public struct SmcClcSmcdV2Extension;
+
+    /// <summary><c>struct smc_clc_smcd_v2_extension_fixed</c>.</summary>
+    [KernelType("smc_clc_smcd_v2_extension_fixed")]
+    public struct SmcClcSmcdV2ExtensionFixed;
+
+    /// <summary><c>struct smc_clc_v2_extension</c>.</summary>
+    [KernelType("smc_clc_v2_extension")]
+    public struct SmcClcV2Extension;
+
+    /// <summary><c>struct smc_clc_v2_extension_fixed</c>.</summary>
+    [KernelType("smc_clc_v2_extension_fixed")]
+    public struct SmcClcV2ExtensionFixed;
+
+    /// <summary><c>struct smc_clc_v2_flag</c>.</summary>
+    [KernelType("smc_clc_v2_flag")]
+    public struct SmcClcV2Flag;
+
+    /// <summary><c>struct smc_clnt_opts_area_hdr</c>.</summary>
+    [KernelType("smc_clnt_opts_area_hdr")]
+    public struct SmcClntOptsAreaHdr;
+
+    /// <summary><c>struct smc_connection</c>.</summary>
+    [KernelType("smc_connection")]
+    public struct SmcConnection;
+
+    /// <summary><c>struct smc_gidlist</c>.</summary>
+    [KernelType("smc_gidlist")]
+    public struct SmcGidlist;
+
     /// <summary><c>struct smc_hashinfo</c>.</summary>
     [KernelType("smc_hashinfo")]
     public struct SmcHashinfo;
 
+    /// <summary><c>struct smc_host_cdc_msg</c>.</summary>
+    [KernelType("smc_host_cdc_msg")]
+    public struct SmcHostCdcMsg;
+
+    /// <summary><c>union smc_host_cursor</c>.</summary>
+    [KernelType("smc_host_cursor")]
+    public struct SmcHostCursor;
+
     /// <summary><c>struct smc_hs_ctrl</c>.</summary>
     [KernelType("smc_hs_ctrl")]
     public struct SmcHsCtrl;
+
+    /// <summary><c>struct smc_ib_device</c>.</summary>
+    [KernelType("smc_ib_device")]
+    public struct SmcIbDevice;
+
+    /// <summary><c>struct smc_ib_devices</c>.</summary>
+    [KernelType("smc_ib_devices")]
+    public struct SmcIbDevices;
+
+    /// <summary><c>struct smc_init_info</c>.</summary>
+    [KernelType("smc_init_info")]
+    public struct SmcInitInfo;
+
+    /// <summary><c>struct smc_init_info_smcrv2</c>.</summary>
+    [KernelType("smc_init_info_smcrv2")]
+    public struct SmcInitInfoSmcrv2;
+
+    /// <summary><c>struct smc_ism_event_work</c>.</summary>
+    [KernelType("smc_ism_event_work")]
+    public struct SmcIsmEventWork;
+
+    /// <summary><c>struct smc_ism_seid</c>.</summary>
+    [KernelType("smc_ism_seid")]
+    public struct SmcIsmSeid;
+
+    /// <summary><c>struct smc_ism_vlanid</c>.</summary>
+    [KernelType("smc_ism_vlanid")]
+    public struct SmcIsmVlanid;
+
+    /// <summary><c>struct smc_lgr_list</c>.</summary>
+    [KernelType("smc_lgr_list")]
+    public struct SmcLgrList;
+
+    /// <summary><c>struct smc_link</c>.</summary>
+    [KernelType("smc_link")]
+    public struct SmcLink;
+
+    /// <summary><c>struct smc_link_group</c>.</summary>
+    [KernelType("smc_link_group")]
+    public struct SmcLinkGroup;
+
+    /// <summary><c>struct smc_llc_flow</c>.</summary>
+    [KernelType("smc_llc_flow")]
+    public struct SmcLlcFlow;
+
+    /// <summary><c>struct smc_llc_hdr</c>.</summary>
+    [KernelType("smc_llc_hdr")]
+    public struct SmcLlcHdr;
+
+    /// <summary><c>union smc_llc_msg</c>.</summary>
+    [KernelType("smc_llc_msg")]
+    public struct SmcLlcMsg;
+
+    /// <summary><c>struct smc_llc_msg_add_link</c>.</summary>
+    [KernelType("smc_llc_msg_add_link")]
+    public struct SmcLlcMsgAddLink;
+
+    /// <summary><c>struct smc_llc_msg_add_link_cont</c>.</summary>
+    [KernelType("smc_llc_msg_add_link_cont")]
+    public struct SmcLlcMsgAddLinkCont;
+
+    /// <summary><c>struct smc_llc_msg_add_link_cont_rt</c>.</summary>
+    [KernelType("smc_llc_msg_add_link_cont_rt")]
+    public struct SmcLlcMsgAddLinkContRt;
+
+    /// <summary><c>struct smc_llc_msg_add_link_v2_ext</c>.</summary>
+    [KernelType("smc_llc_msg_add_link_v2_ext")]
+    public struct SmcLlcMsgAddLinkV2Ext;
+
+    /// <summary><c>struct smc_llc_msg_confirm_link</c>.</summary>
+    [KernelType("smc_llc_msg_confirm_link")]
+    public struct SmcLlcMsgConfirmLink;
+
+    /// <summary><c>struct smc_llc_msg_confirm_rkey</c>.</summary>
+    [KernelType("smc_llc_msg_confirm_rkey")]
+    public struct SmcLlcMsgConfirmRkey;
+
+    /// <summary><c>struct smc_llc_msg_del_link</c>.</summary>
+    [KernelType("smc_llc_msg_del_link")]
+    public struct SmcLlcMsgDelLink;
+
+    /// <summary><c>struct smc_llc_msg_delete_rkey</c>.</summary>
+    [KernelType("smc_llc_msg_delete_rkey")]
+    public struct SmcLlcMsgDeleteRkey;
+
+    /// <summary><c>struct smc_llc_msg_delete_rkey_v2_inline</c>.</summary>
+    [KernelType("smc_llc_msg_delete_rkey_v2_inline")]
+    public struct SmcLlcMsgDeleteRkeyV2Inline;
+
+    /// <summary><c>struct smc_llc_msg_req_add_link_v2</c>.</summary>
+    [KernelType("smc_llc_msg_req_add_link_v2")]
+    public struct SmcLlcMsgReqAddLinkV2;
+
+    /// <summary><c>struct smc_llc_msg_test_link</c>.</summary>
+    [KernelType("smc_llc_msg_test_link")]
+    public struct SmcLlcMsgTestLink;
+
+    /// <summary><c>struct smc_llc_qentry</c>.</summary>
+    [KernelType("smc_llc_qentry")]
+    public struct SmcLlcQentry;
+
+    /// <summary><c>struct smc_mark_woken</c>.</summary>
+    [KernelType("smc_mark_woken")]
+    public struct SmcMarkWoken;
+
+    /// <summary><c>struct smc_net</c>.</summary>
+    [KernelType("smc_net")]
+    public struct SmcNet;
+
+    /// <summary><c>struct smc_nl_dmp_ctx</c>.</summary>
+    [KernelType("smc_nl_dmp_ctx")]
+    public struct SmcNlDmpCtx;
+
+    /// <summary><c>struct smc_pci_dev</c>.</summary>
+    [KernelType("smc_pci_dev")]
+    public struct SmcPciDev;
+
+    /// <summary><c>struct smc_pnetentry</c>.</summary>
+    [KernelType("smc_pnetentry")]
+    public struct SmcPnetentry;
+
+    /// <summary><c>struct smc_pnetids_ndev</c>.</summary>
+    [KernelType("smc_pnetids_ndev")]
+    public struct SmcPnetidsNdev;
+
+    /// <summary><c>struct smc_pnetids_ndev_entry</c>.</summary>
+    [KernelType("smc_pnetids_ndev_entry")]
+    public struct SmcPnetidsNdevEntry;
+
+    /// <summary><c>struct smc_pnettable</c>.</summary>
+    [KernelType("smc_pnettable")]
+    public struct SmcPnettable;
+
+    /// <summary><c>struct smc_rdma_sge</c>.</summary>
+    [KernelType("smc_rdma_sge")]
+    public struct SmcRdmaSge;
+
+    /// <summary><c>struct smc_rdma_sges</c>.</summary>
+    [KernelType("smc_rdma_sges")]
+    public struct SmcRdmaSges;
+
+    /// <summary><c>struct smc_rdma_wr</c>.</summary>
+    [KernelType("smc_rdma_wr")]
+    public struct SmcRdmaWr;
+
+    /// <summary><c>struct smc_rmb_rtoken</c>.</summary>
+    [KernelType("smc_rmb_rtoken")]
+    public struct SmcRmbRtoken;
+
+    /// <summary><c>struct smc_rtoken</c>.</summary>
+    [KernelType("smc_rtoken")]
+    public struct SmcRtoken;
+
+    /// <summary><c>struct smc_sock</c>.</summary>
+    [KernelType("smc_sock")]
+    public struct SmcSock;
+
+    /// <summary><c>struct smc_spd_priv</c>.</summary>
+    [KernelType("smc_spd_priv")]
+    public struct SmcSpdPriv;
+
+    /// <summary><c>struct smc_stats</c>.</summary>
+    [KernelType("smc_stats")]
+    public struct SmcStats;
+
+    /// <summary><c>struct smc_stats_fback</c>.</summary>
+    [KernelType("smc_stats_fback")]
+    public struct SmcStatsFback;
+
+    /// <summary><c>struct smc_stats_memsize</c>.</summary>
+    [KernelType("smc_stats_memsize")]
+    public struct SmcStatsMemsize;
+
+    /// <summary><c>struct smc_stats_rmbcnt</c>.</summary>
+    [KernelType("smc_stats_rmbcnt")]
+    public struct SmcStatsRmbcnt;
+
+    /// <summary><c>struct smc_stats_rsn</c>.</summary>
+    [KernelType("smc_stats_rsn")]
+    public struct SmcStatsRsn;
+
+    /// <summary><c>struct smc_stats_tech</c>.</summary>
+    [KernelType("smc_stats_tech")]
+    public struct SmcStatsTech;
+
+    /// <summary><c>struct smc_wr_buf</c>.</summary>
+    [KernelType("smc_wr_buf")]
+    public struct SmcWrBuf;
+
+    /// <summary><c>struct smc_wr_rx_handler</c>.</summary>
+    [KernelType("smc_wr_rx_handler")]
+    public struct SmcWrRxHandler;
+
+    /// <summary><c>struct smc_wr_rx_hdr</c>.</summary>
+    [KernelType("smc_wr_rx_hdr")]
+    public struct SmcWrRxHdr;
+
+    /// <summary><c>struct smc_wr_tx_pend</c>.</summary>
+    [KernelType("smc_wr_tx_pend")]
+    public struct SmcWrTxPend;
+
+    /// <summary><c>struct smc_wr_tx_pend_priv</c>.</summary>
+    [KernelType("smc_wr_tx_pend_priv")]
+    public struct SmcWrTxPendPriv;
+
+    /// <summary><c>struct smc_wr_v2_buf</c>.</summary>
+    [KernelType("smc_wr_v2_buf")]
+    public struct SmcWrV2Buf;
 
     /// <summary><c>struct smca_bank</c>.</summary>
     [KernelType("smca_bank")]
@@ -34088,6 +34472,38 @@ public static partial class Vmlinux
     /// <summary><c>struct smca_hwid</c>.</summary>
     [KernelType("smca_hwid")]
     public struct SmcaHwid;
+
+    /// <summary><c>union smcd_cdc_cursor</c>.</summary>
+    [KernelType("smcd_cdc_cursor")]
+    public struct SmcdCdcCursor;
+
+    /// <summary><c>struct smcd_cdc_msg</c>.</summary>
+    [KernelType("smcd_cdc_msg")]
+    public struct SmcdCdcMsg;
+
+    /// <summary><c>struct smcd_clc_msg_accept_confirm_common</c>.</summary>
+    [KernelType("smcd_clc_msg_accept_confirm_common")]
+    public struct SmcdClcMsgAcceptConfirmCommon;
+
+    /// <summary><c>struct smcd_dev</c>.</summary>
+    [KernelType("smcd_dev")]
+    public struct SmcdDev;
+
+    /// <summary><c>struct smcd_dev_list</c>.</summary>
+    [KernelType("smcd_dev_list")]
+    public struct SmcdDevList;
+
+    /// <summary><c>struct smcd_gid</c>.</summary>
+    [KernelType("smcd_gid")]
+    public struct SmcdGid;
+
+    /// <summary><c>union smcd_sw_event_info</c>.</summary>
+    [KernelType("smcd_sw_event_info")]
+    public struct SmcdSwEventInfo;
+
+    /// <summary><c>struct smcr_clc_msg_accept_confirm</c>.</summary>
+    [KernelType("smcr_clc_msg_accept_confirm")]
+    public struct SmcrClcMsgAcceptConfirm;
 
     /// <summary><c>struct sme_populate_pgd_data</c>.</summary>
     [KernelType("sme_populate_pgd_data")]
@@ -39213,6 +39629,18 @@ public static partial class Vmlinux
     [KernelType("trace_event_data_offsets_smbus_write")]
     public struct TraceEventDataOffsetsSmbusWrite;
 
+    /// <summary><c>struct trace_event_data_offsets_smc_msg_event</c>.</summary>
+    [KernelType("trace_event_data_offsets_smc_msg_event")]
+    public struct TraceEventDataOffsetsSmcMsgEvent;
+
+    /// <summary><c>struct trace_event_data_offsets_smc_switch_to_fallback</c>.</summary>
+    [KernelType("trace_event_data_offsets_smc_switch_to_fallback")]
+    public struct TraceEventDataOffsetsSmcSwitchToFallback;
+
+    /// <summary><c>struct trace_event_data_offsets_smcr_link_down</c>.</summary>
+    [KernelType("trace_event_data_offsets_smcr_link_down")]
+    public struct TraceEventDataOffsetsSmcrLinkDown;
+
     /// <summary><c>struct trace_event_data_offsets_sock_exceed_buf_limit</c>.</summary>
     [KernelType("trace_event_data_offsets_sock_exceed_buf_limit")]
     public struct TraceEventDataOffsetsSockExceedBufLimit;
@@ -41988,6 +42416,18 @@ public static partial class Vmlinux
     /// <summary><c>struct trace_event_raw_smbus_write</c>.</summary>
     [KernelType("trace_event_raw_smbus_write")]
     public struct TraceEventRawSmbusWrite;
+
+    /// <summary><c>struct trace_event_raw_smc_msg_event</c>.</summary>
+    [KernelType("trace_event_raw_smc_msg_event")]
+    public struct TraceEventRawSmcMsgEvent;
+
+    /// <summary><c>struct trace_event_raw_smc_switch_to_fallback</c>.</summary>
+    [KernelType("trace_event_raw_smc_switch_to_fallback")]
+    public struct TraceEventRawSmcSwitchToFallback;
+
+    /// <summary><c>struct trace_event_raw_smcr_link_down</c>.</summary>
+    [KernelType("trace_event_raw_smcr_link_down")]
+    public struct TraceEventRawSmcrLinkDown;
 
     /// <summary><c>struct trace_event_raw_sock_exceed_buf_limit</c>.</summary>
     [KernelType("trace_event_raw_sock_exceed_buf_limit")]
@@ -50634,6 +51074,13 @@ namespace Nbpf.Kernel.Structs
         private T _element0;
     }
 
+    /// <summary>An array of 765 elements in a kernel structure, indexed like any array (<c>x[0]</c>).</summary>
+    [global::System.Runtime.CompilerServices.InlineArray(765)]
+    public struct Array765<T> where T : unmanaged
+    {
+        private T _element0;
+    }
+
     /// <summary>An array of 768 elements in a kernel structure, indexed like any array (<c>x[0]</c>).</summary>
     [global::System.Runtime.CompilerServices.InlineArray(768)]
     public struct Array768<T> where T : unmanaged
@@ -56744,6 +57191,25 @@ namespace Nbpf.Kernel.Structs
 
         /// <summary><c>device_driver.p_cb</c> at byte 144.</summary>
         [global::System.Runtime.InteropServices.FieldOffset(144)] public PCbStruct PCb;
+    }
+
+    /// <summary><c>struct dibs_event</c>, 48 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 48, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(48)]
+    public struct DibsEvent
+    {
+        /// <summary><c>dibs_event.type</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public uint Type;
+        /// <summary><c>dibs_event.subtype</c> at byte 4.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(4)] public uint Subtype;
+        /// <summary><c>dibs_event.gid</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public global::Nbpf.Kernel.Structs.UuidT Gid;
+        /// <summary><c>dibs_event.buffer_tok</c> at byte 24.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(24)] public ulong BufferTok;
+        /// <summary><c>dibs_event.time</c> at byte 32.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(32)] public ulong Time;
+        /// <summary><c>dibs_event.data</c> at byte 40.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(40)] public ulong Data;
     }
 
     /// <summary><c>typedef struct { ... } disc_information</c>, 36 bytes, as the pinned kernel lays it out.</summary>
@@ -62982,6 +63448,283 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(24)] public uint DigitalFilterWidthNs;
         /// <summary><c>i2c_timings.analog_filter_cutoff_freq_hz</c> at byte 28.</summary>
         [global::System.Runtime.InteropServices.FieldOffset(28)] public uint AnalogFilterCutoffFreqHz;
+    }
+
+    /// <summary><c>struct ib_ah_attr</c>, 4 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 4, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(4)]
+    public struct IbAhAttr
+    {
+        /// <summary><c>ib_ah_attr.dlid</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public ushort Dlid;
+        /// <summary><c>ib_ah_attr.src_path_bits</c> at byte 2.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(2)] public byte SrcPathBits;
+    }
+
+    /// <summary><c>struct ib_event_handler</c>, 32 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 32, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(32)]
+    public struct IbEventHandler
+    {
+        /// <summary><c>ib_event_handler.device</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.IbDevice> Device;
+        /// <summary><c>ib_event_handler.handler</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.Void> Handler;
+        /// <summary><c>ib_event_handler.list</c> at byte 16.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(16)] public global::Nbpf.Kernel.Structs.ListHead List;
+    }
+
+    /// <summary><c>union ib_gid</c>, 16 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 16, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(16)]
+    public struct IbGid
+    {
+        /// <summary><c>ib_gid.raw</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.Array16<byte> Raw;
+        /// <summary>The unnamed struct of <c>ib_gid.global</c>, 16 bytes.</summary>
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 16, Pack = 1)]
+        [global::Nbpf.Kernel.KernelLayout(16)]
+        public struct GlobalStruct
+        {
+            [global::System.Runtime.InteropServices.FieldOffset(0)] private ulong _SubnetPrefix;
+            /// <summary><c>ib_gid.global.subnet_prefix</c>, a <c>__be64</c> at byte 0: big-endian in memory, read and written in host order.</summary>
+            public ulong SubnetPrefix { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_SubnetPrefix); set => _SubnetPrefix = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+            [global::System.Runtime.InteropServices.FieldOffset(8)] private ulong _InterfaceId;
+            /// <summary><c>ib_gid.global.interface_id</c>, a <c>__be64</c> at byte 8: big-endian in memory, read and written in host order.</summary>
+            public ulong InterfaceId { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_InterfaceId); set => _InterfaceId = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        }
+
+        /// <summary><c>ib_gid.global</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public GlobalStruct Global;
+    }
+
+    /// <summary><c>struct ib_global_route</c>, 32 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 32, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(32)]
+    public struct IbGlobalRoute
+    {
+        /// <summary><c>ib_global_route.sgid_attr</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.IbGidAttr> SgidAttr;
+        /// <summary><c>ib_global_route.dgid</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public global::Nbpf.Kernel.Structs.IbGid Dgid;
+        /// <summary><c>ib_global_route.flow_label</c> at byte 24.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(24)] public uint FlowLabel;
+        /// <summary><c>ib_global_route.sgid_index</c> at byte 28.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(28)] public byte SgidIndex;
+        /// <summary><c>ib_global_route.hop_limit</c> at byte 29.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(29)] public byte HopLimit;
+        /// <summary><c>ib_global_route.traffic_class</c> at byte 30.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(30)] public byte TrafficClass;
+    }
+
+    /// <summary><c>struct ib_port_attr</c>, 72 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 72, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(72)]
+    public struct IbPortAttr
+    {
+        /// <summary><c>ib_port_attr.subnet_prefix</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public ulong SubnetPrefix;
+        /// <summary><c>ib_port_attr.state</c>, an <c>enum ib_port_state</c>, at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public uint State;
+        /// <summary><c>ib_port_attr.max_mtu</c>, an <c>enum ib_mtu</c>, at byte 12.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(12)] public uint MaxMtu;
+        /// <summary><c>ib_port_attr.active_mtu</c>, an <c>enum ib_mtu</c>, at byte 16.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(16)] public uint ActiveMtu;
+        /// <summary><c>ib_port_attr.phys_mtu</c> at byte 20.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(20)] public uint PhysMtu;
+        /// <summary><c>ib_port_attr.gid_tbl_len</c> at byte 24.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(24)] public int GidTblLen;
+        [global::System.Runtime.InteropServices.FieldOffset(28)] private byte _bits28_1;
+        /// <summary><c>ib_port_attr.ip_gids</c>, 1 bit at bit 224.</summary>
+        public uint IpGids { readonly get => (uint)(_bits28_1 & 0x1); set => _bits28_1 = (byte)((_bits28_1 & 0xFE) | ((int)value & 0x1)); }
+        /// <summary><c>ib_port_attr.port_cap_flags</c> at byte 32.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(32)] public uint PortCapFlags;
+        /// <summary><c>ib_port_attr.max_msg_sz</c> at byte 36.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(36)] public uint MaxMsgSz;
+        /// <summary><c>ib_port_attr.bad_pkey_cntr</c> at byte 40.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(40)] public uint BadPkeyCntr;
+        /// <summary><c>ib_port_attr.qkey_viol_cntr</c> at byte 44.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(44)] public uint QkeyViolCntr;
+        /// <summary><c>ib_port_attr.pkey_tbl_len</c> at byte 48.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(48)] public ushort PkeyTblLen;
+        /// <summary><c>ib_port_attr.sm_lid</c> at byte 52.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(52)] public uint SmLid;
+        /// <summary><c>ib_port_attr.lid</c> at byte 56.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(56)] public uint Lid;
+        /// <summary><c>ib_port_attr.lmc</c> at byte 60.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(60)] public byte Lmc;
+        /// <summary><c>ib_port_attr.max_vl_num</c> at byte 61.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(61)] public byte MaxVlNum;
+        /// <summary><c>ib_port_attr.sm_sl</c> at byte 62.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(62)] public byte SmSl;
+        /// <summary><c>ib_port_attr.subnet_timeout</c> at byte 63.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(63)] public byte SubnetTimeout;
+        /// <summary><c>ib_port_attr.init_type_reply</c> at byte 64.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(64)] public byte InitTypeReply;
+        /// <summary><c>ib_port_attr.active_width</c> at byte 65.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(65)] public byte ActiveWidth;
+        /// <summary><c>ib_port_attr.active_speed</c> at byte 66.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(66)] public ushort ActiveSpeed;
+        /// <summary><c>ib_port_attr.phys_state</c> at byte 68.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(68)] public byte PhysState;
+        /// <summary><c>ib_port_attr.port_cap_flags2</c> at byte 70.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(70)] public ushort PortCapFlags2;
+    }
+
+    /// <summary><c>struct ib_qp_attr</c>, 216 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 216, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(216)]
+    public struct IbQpAttr
+    {
+        /// <summary><c>ib_qp_attr.qp_state</c>, an <c>enum ib_qp_state</c>, at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public uint QpState;
+        /// <summary><c>ib_qp_attr.cur_qp_state</c>, an <c>enum ib_qp_state</c>, at byte 4.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(4)] public uint CurQpState;
+        /// <summary><c>ib_qp_attr.path_mtu</c>, an <c>enum ib_mtu</c>, at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public uint PathMtu;
+        /// <summary><c>ib_qp_attr.path_mig_state</c>, an <c>enum ib_mig_state</c>, at byte 12.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(12)] public uint PathMigState;
+        /// <summary><c>ib_qp_attr.qkey</c> at byte 16.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(16)] public uint Qkey;
+        /// <summary><c>ib_qp_attr.rq_psn</c> at byte 20.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(20)] public uint RqPsn;
+        /// <summary><c>ib_qp_attr.sq_psn</c> at byte 24.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(24)] public uint SqPsn;
+        /// <summary><c>ib_qp_attr.dest_qp_num</c> at byte 28.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(28)] public uint DestQpNum;
+        /// <summary><c>ib_qp_attr.qp_access_flags</c> at byte 32.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(32)] public int QpAccessFlags;
+        /// <summary><c>ib_qp_attr.cap</c> at byte 36.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(36)] public global::Nbpf.Kernel.Structs.IbQpCap Cap;
+        /// <summary><c>ib_qp_attr.ah_attr</c> at byte 64.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(64)] public global::Nbpf.Kernel.Structs.RdmaAhAttr AhAttr;
+        /// <summary><c>ib_qp_attr.alt_ah_attr</c> at byte 120.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(120)] public global::Nbpf.Kernel.Structs.RdmaAhAttr AltAhAttr;
+        /// <summary><c>ib_qp_attr.pkey_index</c> at byte 176.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(176)] public ushort PkeyIndex;
+        /// <summary><c>ib_qp_attr.alt_pkey_index</c> at byte 178.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(178)] public ushort AltPkeyIndex;
+        /// <summary><c>ib_qp_attr.en_sqd_async_notify</c> at byte 180.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(180)] public byte EnSqdAsyncNotify;
+        /// <summary><c>ib_qp_attr.sq_draining</c> at byte 181.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(181)] public byte SqDraining;
+        /// <summary><c>ib_qp_attr.max_rd_atomic</c> at byte 182.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(182)] public byte MaxRdAtomic;
+        /// <summary><c>ib_qp_attr.max_dest_rd_atomic</c> at byte 183.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(183)] public byte MaxDestRdAtomic;
+        /// <summary><c>ib_qp_attr.min_rnr_timer</c> at byte 184.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(184)] public byte MinRnrTimer;
+        /// <summary><c>ib_qp_attr.port_num</c> at byte 188.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(188)] public uint PortNum;
+        /// <summary><c>ib_qp_attr.timeout</c> at byte 192.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(192)] public byte Timeout;
+        /// <summary><c>ib_qp_attr.retry_cnt</c> at byte 193.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(193)] public byte RetryCnt;
+        /// <summary><c>ib_qp_attr.rnr_retry</c> at byte 194.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(194)] public byte RnrRetry;
+        /// <summary><c>ib_qp_attr.alt_port_num</c> at byte 196.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(196)] public uint AltPortNum;
+        /// <summary><c>ib_qp_attr.alt_timeout</c> at byte 200.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(200)] public byte AltTimeout;
+        /// <summary><c>ib_qp_attr.rate_limit</c> at byte 204.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(204)] public uint RateLimit;
+        /// <summary><c>ib_qp_attr.xmit_slave</c> at byte 208.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(208)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.NetDevice> XmitSlave;
+    }
+
+    /// <summary><c>struct ib_qp_cap</c>, 24 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 24, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(24)]
+    public struct IbQpCap
+    {
+        /// <summary><c>ib_qp_cap.max_send_wr</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public uint MaxSendWr;
+        /// <summary><c>ib_qp_cap.max_recv_wr</c> at byte 4.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(4)] public uint MaxRecvWr;
+        /// <summary><c>ib_qp_cap.max_send_sge</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public uint MaxSendSge;
+        /// <summary><c>ib_qp_cap.max_recv_sge</c> at byte 12.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(12)] public uint MaxRecvSge;
+        /// <summary><c>ib_qp_cap.max_inline_data</c> at byte 16.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(16)] public uint MaxInlineData;
+        /// <summary><c>ib_qp_cap.max_rdma_ctxs</c> at byte 20.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(20)] public uint MaxRdmaCtxs;
+    }
+
+    /// <summary><c>struct ib_rdma_wr</c>, 56 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 56, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(56)]
+    public struct IbRdmaWr
+    {
+        /// <summary><c>ib_rdma_wr.wr</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.IbSendWr Wr;
+        /// <summary><c>ib_rdma_wr.remote_addr</c> at byte 40.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(40)] public ulong RemoteAddr;
+        /// <summary><c>ib_rdma_wr.rkey</c> at byte 48.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(48)] public uint Rkey;
+    }
+
+    /// <summary><c>struct ib_reg_wr</c>, 56 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 56, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(56)]
+    public struct IbRegWr
+    {
+        /// <summary><c>ib_reg_wr.wr</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.IbSendWr Wr;
+        /// <summary><c>ib_reg_wr.mr</c> at byte 40.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(40)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.IbMr> Mr;
+        /// <summary><c>ib_reg_wr.key</c> at byte 48.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(48)] public uint Key;
+        /// <summary><c>ib_reg_wr.access</c> at byte 52.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(52)] public int Access;
+    }
+
+    /// <summary><c>struct ib_send_wr</c>, 40 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 40, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(40)]
+    public struct IbSendWr
+    {
+        /// <summary><c>ib_send_wr.next</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.IbSendWr> Next;
+        /// <summary><c>ib_send_wr.wr_id</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public ulong WrId;
+        /// <summary><c>ib_send_wr.wr_cqe</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.IbCqe> WrCqe;
+        /// <summary><c>ib_send_wr.sg_list</c> at byte 16.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(16)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.IbSge> SgList;
+        /// <summary><c>ib_send_wr.num_sge</c> at byte 24.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(24)] public int NumSge;
+        /// <summary><c>ib_send_wr.opcode</c>, an <c>enum ib_wr_opcode</c>, at byte 28.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(28)] public uint Opcode;
+        /// <summary><c>ib_send_wr.send_flags</c> at byte 32.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(32)] public int SendFlags;
+        /// <summary>The unnamed union of <c>ib_send_wr.ex</c>, 4 bytes.</summary>
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 4, Pack = 1)]
+        [global::Nbpf.Kernel.KernelLayout(4)]
+        public struct ExUnion
+        {
+            [global::System.Runtime.InteropServices.FieldOffset(0)] private uint _ImmData;
+            /// <summary><c>ib_send_wr.ex.imm_data</c>, a <c>__be32</c> at byte 0: big-endian in memory, read and written in host order.</summary>
+            public uint ImmData { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_ImmData); set => _ImmData = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+            /// <summary><c>ib_send_wr.ex.invalidate_rkey</c> at byte 0.</summary>
+            [global::System.Runtime.InteropServices.FieldOffset(0)] public uint InvalidateRkey;
+        }
+
+        /// <summary><c>ib_send_wr.ex</c> at byte 36.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(36)] public ExUnion Ex;
+    }
+
+    /// <summary><c>struct ib_sge</c>, 16 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 16, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(16)]
+    public struct IbSge
+    {
+        /// <summary><c>ib_sge.addr</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public ulong Addr;
+        /// <summary><c>ib_sge.length</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public uint Length;
+        /// <summary><c>ib_sge.lkey</c> at byte 12.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(12)] public uint Lkey;
     }
 
     /// <summary><c>struct icmp6hdr</c>, 8 bytes, as the pinned kernel lays it out.</summary>
@@ -69869,6 +70612,31 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.TaskStruct> Task;
     }
 
+    /// <summary><c>struct rdma_ah_attr</c>, 56 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 56, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(56)]
+    public struct RdmaAhAttr
+    {
+        /// <summary><c>rdma_ah_attr.grh</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.IbGlobalRoute Grh;
+        /// <summary><c>rdma_ah_attr.sl</c> at byte 32.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(32)] public byte Sl;
+        /// <summary><c>rdma_ah_attr.static_rate</c> at byte 33.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(33)] public byte StaticRate;
+        /// <summary><c>rdma_ah_attr.port_num</c> at byte 36.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(36)] public uint PortNum;
+        /// <summary><c>rdma_ah_attr.ah_flags</c> at byte 40.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(40)] public byte AhFlags;
+        /// <summary><c>rdma_ah_attr.type</c>, an <c>enum rdma_ah_attr_type</c>, at byte 44.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(44)] public uint Type;
+        /// <summary><c>rdma_ah_attr.ib</c> at byte 48.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(48)] public global::Nbpf.Kernel.Structs.IbAhAttr Ib;
+        /// <summary><c>rdma_ah_attr.roce</c> at byte 48.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(48)] public global::Nbpf.Kernel.Structs.RoceAhAttr Roce;
+        /// <summary><c>rdma_ah_attr.opa</c> at byte 48.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(48)] public global::Nbpf.Kernel.Structs.OpaAhAttr Opa;
+    }
+
     /// <summary><c>struct rdmacg_device</c>, 40 bytes, as the pinned kernel lays it out.</summary>
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 40, Pack = 1)]
     [global::Nbpf.Kernel.KernelLayout(40)]
@@ -72880,6 +73648,157 @@ namespace Nbpf.Kernel.Structs
         [global::System.Runtime.InteropServices.FieldOffset(24)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.Void> Request;
         /// <summary><c>smack_audit_data.result</c> at byte 32.</summary>
         [global::System.Runtime.InteropServices.FieldOffset(32)] public int Result;
+    }
+
+    /// <summary><c>struct smc_cdc_conn_state_flags</c>, 1 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 1, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(1)]
+    public struct SmcCdcConnStateFlags
+    {
+        [global::System.Runtime.InteropServices.FieldOffset(0)] private byte _bits0_1;
+        /// <summary><c>smc_cdc_conn_state_flags.reserved</c>, 5 bits at bit 0.</summary>
+        public byte Reserved { readonly get => (byte)(_bits0_1 & 0x1F); set => _bits0_1 = (byte)((_bits0_1 & 0xE0) | ((int)value & 0x1F)); }
+        /// <summary><c>smc_cdc_conn_state_flags.peer_conn_abort</c>, 1 bit at bit 5.</summary>
+        public byte PeerConnAbort { readonly get => (byte)((_bits0_1 >> 5) & 0x1); set => _bits0_1 = (byte)((_bits0_1 & 0xDF) | (((int)value & 0x1) << 5)); }
+        /// <summary><c>smc_cdc_conn_state_flags.peer_conn_closed</c>, 1 bit at bit 6.</summary>
+        public byte PeerConnClosed { readonly get => (byte)((_bits0_1 >> 6) & 0x1); set => _bits0_1 = (byte)((_bits0_1 & 0xBF) | (((int)value & 0x1) << 6)); }
+        /// <summary><c>smc_cdc_conn_state_flags.peer_done_writing</c>, 1 bit at bit 7.</summary>
+        public byte PeerDoneWriting { readonly get => (byte)((_bits0_1 >> 7) & 0x1); set => _bits0_1 = (byte)((_bits0_1 & 0x7F) | (((int)value & 0x1) << 7)); }
+    }
+
+    /// <summary><c>struct smc_cdc_producer_flags</c>, 1 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 1, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(1)]
+    public struct SmcCdcProducerFlags
+    {
+        [global::System.Runtime.InteropServices.FieldOffset(0)] private byte _bits0_1;
+        /// <summary><c>smc_cdc_producer_flags.reserved</c>, 3 bits at bit 0.</summary>
+        public byte Reserved { readonly get => (byte)(_bits0_1 & 0x7); set => _bits0_1 = (byte)((_bits0_1 & 0xF8) | ((int)value & 0x7)); }
+        /// <summary><c>smc_cdc_producer_flags.failover_validation</c>, 1 bit at bit 3.</summary>
+        public byte FailoverValidation { readonly get => (byte)((_bits0_1 >> 3) & 0x1); set => _bits0_1 = (byte)((_bits0_1 & 0xF7) | (((int)value & 0x1) << 3)); }
+        /// <summary><c>smc_cdc_producer_flags.cons_curs_upd_req</c>, 1 bit at bit 4.</summary>
+        public byte ConsCursUpdReq { readonly get => (byte)((_bits0_1 >> 4) & 0x1); set => _bits0_1 = (byte)((_bits0_1 & 0xEF) | (((int)value & 0x1) << 4)); }
+        /// <summary><c>smc_cdc_producer_flags.urg_data_present</c>, 1 bit at bit 5.</summary>
+        public byte UrgDataPresent { readonly get => (byte)((_bits0_1 >> 5) & 0x1); set => _bits0_1 = (byte)((_bits0_1 & 0xDF) | (((int)value & 0x1) << 5)); }
+        /// <summary><c>smc_cdc_producer_flags.urg_data_pending</c>, 1 bit at bit 6.</summary>
+        public byte UrgDataPending { readonly get => (byte)((_bits0_1 >> 6) & 0x1); set => _bits0_1 = (byte)((_bits0_1 & 0xBF) | (((int)value & 0x1) << 6)); }
+        /// <summary><c>smc_cdc_producer_flags.write_blocked</c>, 1 bit at bit 7.</summary>
+        public byte WriteBlocked { readonly get => (byte)((_bits0_1 >> 7) & 0x1); set => _bits0_1 = (byte)((_bits0_1 & 0x7F) | (((int)value & 0x1) << 7)); }
+    }
+
+    /// <summary><c>struct smc_clc_msg_local</c>, 30 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 30, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(30)]
+    public struct SmcClcMsgLocal
+    {
+        /// <summary><c>smc_clc_msg_local.id_for_peer</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.Array8<byte> IdForPeer;
+        /// <summary><c>smc_clc_msg_local.gid</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public global::Nbpf.Kernel.Structs.Array16<byte> Gid;
+        /// <summary><c>smc_clc_msg_local.mac</c> at byte 24.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(24)] public global::Nbpf.Kernel.Structs.Array6<byte> Mac;
+    }
+
+    /// <summary><c>struct smc_hs_ctrl</c>, 64 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 64, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(64)]
+    public struct SmcHsCtrl
+    {
+        /// <summary><c>smc_hs_ctrl.list</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.ListHead List;
+        /// <summary><c>smc_hs_ctrl.owner</c> at byte 16.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(16)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.Module> Owner;
+        /// <summary><c>smc_hs_ctrl.name</c> at byte 24.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(24)] public global::Nbpf.Kernel.Structs.Array16<byte> Name;
+        /// <summary><c>smc_hs_ctrl.flags</c> at byte 40.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(40)] public int Flags;
+        /// <summary><c>smc_hs_ctrl.syn_option</c> at byte 48.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(48)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.Void> SynOption;
+        /// <summary><c>smc_hs_ctrl.synack_option</c> at byte 56.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(56)] public global::Nbpf.Kernel.KPtr<global::Nbpf.Kernel.Vmlinux.Void> SynackOption;
+    }
+
+    /// <summary><c>struct smc_wr_rx_hdr</c>, 1 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 1, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(1)]
+    public struct SmcWrRxHdr
+    {
+        /// <summary><c>smc_wr_rx_hdr.type</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public byte Type;
+        [global::System.Runtime.InteropServices.FieldOffset(0)] private byte _bits0_1;
+        /// <summary><c>smc_wr_rx_hdr.llc_type</c>, 4 bits at bit 0.</summary>
+        public byte LlcType { readonly get => (byte)(_bits0_1 & 0xF); set => _bits0_1 = (byte)((_bits0_1 & 0xF0) | ((int)value & 0xF)); }
+        /// <summary><c>smc_wr_rx_hdr.llc_version</c>, 4 bits at bit 4.</summary>
+        public byte LlcVersion { readonly get => (byte)((_bits0_1 >> 4) & 0xF); set => _bits0_1 = (byte)((_bits0_1 & 0xF) | (((int)value & 0xF) << 4)); }
+    }
+
+    /// <summary><c>struct smcd_clc_msg_accept_confirm_common</c>, 24 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 24, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(24)]
+    public struct SmcdClcMsgAcceptConfirmCommon
+    {
+        [global::System.Runtime.InteropServices.FieldOffset(0)] private ulong _Gid;
+        /// <summary><c>smcd_clc_msg_accept_confirm_common.gid</c>, a <c>__be64</c> at byte 0: big-endian in memory, read and written in host order.</summary>
+        public ulong Gid { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Gid); set => _Gid = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(8)] private ulong _Token;
+        /// <summary><c>smcd_clc_msg_accept_confirm_common.token</c>, a <c>__be64</c> at byte 8: big-endian in memory, read and written in host order.</summary>
+        public ulong Token { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Token); set => _Token = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        /// <summary><c>smcd_clc_msg_accept_confirm_common.dmbe_idx</c> at byte 16.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(16)] public byte DmbeIdx;
+        [global::System.Runtime.InteropServices.FieldOffset(17)] private byte _bits17_1;
+        /// <summary><c>smcd_clc_msg_accept_confirm_common.reserved3</c>, 4 bits at bit 136.</summary>
+        public byte Reserved3 { readonly get => (byte)(_bits17_1 & 0xF); set => _bits17_1 = (byte)((_bits17_1 & 0xF0) | ((int)value & 0xF)); }
+        /// <summary><c>smcd_clc_msg_accept_confirm_common.dmbe_size</c>, 4 bits at bit 140.</summary>
+        public byte DmbeSize { readonly get => (byte)((_bits17_1 >> 4) & 0xF); set => _bits17_1 = (byte)((_bits17_1 & 0xF) | (((int)value & 0xF) << 4)); }
+        /// <summary><c>smcd_clc_msg_accept_confirm_common.reserved4</c> at byte 18.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(18)] public ushort Reserved4;
+        [global::System.Runtime.InteropServices.FieldOffset(20)] private uint _Linkid;
+        /// <summary><c>smcd_clc_msg_accept_confirm_common.linkid</c>, a <c>__be32</c> at byte 20: big-endian in memory, read and written in host order.</summary>
+        public uint Linkid { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_Linkid); set => _Linkid = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+    }
+
+    /// <summary><c>struct smcd_gid</c>, 16 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 16, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(16)]
+    public struct SmcdGid
+    {
+        /// <summary><c>smcd_gid.gid</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public ulong Gid;
+        /// <summary><c>smcd_gid.gid_ext</c> at byte 8.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(8)] public ulong GidExt;
+    }
+
+    /// <summary><c>struct smcr_clc_msg_accept_confirm</c>, 56 bytes, as the pinned kernel lays it out.</summary>
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = 56, Pack = 1)]
+    [global::Nbpf.Kernel.KernelLayout(56)]
+    public struct SmcrClcMsgAcceptConfirm
+    {
+        /// <summary><c>smcr_clc_msg_accept_confirm.lcl</c> at byte 0.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(0)] public global::Nbpf.Kernel.Structs.SmcClcMsgLocal Lcl;
+        /// <summary><c>smcr_clc_msg_accept_confirm.qpn</c> at byte 30.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(30)] public global::Nbpf.Kernel.Structs.Array3<byte> Qpn;
+        [global::System.Runtime.InteropServices.FieldOffset(33)] private uint _RmbRkey;
+        /// <summary><c>smcr_clc_msg_accept_confirm.rmb_rkey</c>, a <c>__be32</c> at byte 33: big-endian in memory, read and written in host order.</summary>
+        public uint RmbRkey { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_RmbRkey); set => _RmbRkey = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        /// <summary><c>smcr_clc_msg_accept_confirm.rmbe_idx</c> at byte 37.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(37)] public byte RmbeIdx;
+        [global::System.Runtime.InteropServices.FieldOffset(38)] private uint _RmbeAlertToken;
+        /// <summary><c>smcr_clc_msg_accept_confirm.rmbe_alert_token</c>, a <c>__be32</c> at byte 38: big-endian in memory, read and written in host order.</summary>
+        public uint RmbeAlertToken { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_RmbeAlertToken); set => _RmbeAlertToken = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        [global::System.Runtime.InteropServices.FieldOffset(42)] private byte _bits42_1;
+        /// <summary><c>smcr_clc_msg_accept_confirm.qp_mtu</c>, 4 bits at bit 336.</summary>
+        public byte QpMtu { readonly get => (byte)(_bits42_1 & 0xF); set => _bits42_1 = (byte)((_bits42_1 & 0xF0) | ((int)value & 0xF)); }
+        /// <summary><c>smcr_clc_msg_accept_confirm.rmbe_size</c>, 4 bits at bit 340.</summary>
+        public byte RmbeSize { readonly get => (byte)((_bits42_1 >> 4) & 0xF); set => _bits42_1 = (byte)((_bits42_1 & 0xF) | (((int)value & 0xF) << 4)); }
+        /// <summary><c>smcr_clc_msg_accept_confirm.reserved</c> at byte 43.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(43)] public byte Reserved;
+        [global::System.Runtime.InteropServices.FieldOffset(44)] private ulong _RmbDmaAddr;
+        /// <summary><c>smcr_clc_msg_accept_confirm.rmb_dma_addr</c>, a <c>__be64</c> at byte 44: big-endian in memory, read and written in host order.</summary>
+        public ulong RmbDmaAddr { readonly get => global::Nbpf.Kernel.NetworkOrder.ToHost(_RmbDmaAddr); set => _RmbDmaAddr = global::Nbpf.Kernel.NetworkOrder.ToNetwork(value); }
+        /// <summary><c>smcr_clc_msg_accept_confirm.reserved2</c> at byte 52.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(52)] public byte Reserved2;
+        /// <summary><c>smcr_clc_msg_accept_confirm.psn</c> at byte 53.</summary>
+        [global::System.Runtime.InteropServices.FieldOffset(53)] public global::Nbpf.Kernel.Structs.Array3<byte> Psn;
     }
 
     /// <summary><c>struct sock</c>, 808 bytes, as the pinned kernel lays it out.</summary>
@@ -77514,6 +78433,11 @@ namespace Nbpf.Kernel.Structs
 
     /// <summary><c>struct trace_event_data_offsets_smbus_write</c>, 0 bytes, as the pinned kernel lays it out.</summary>
     public struct TraceEventDataOffsetsSmbusWrite
+    {
+    }
+
+    /// <summary><c>struct trace_event_data_offsets_smc_switch_to_fallback</c>, 0 bytes, as the pinned kernel lays it out.</summary>
+    public struct TraceEventDataOffsetsSmcSwitchToFallback
     {
     }
 

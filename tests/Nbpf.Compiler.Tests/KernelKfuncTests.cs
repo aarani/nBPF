@@ -41,6 +41,27 @@ public class KernelKfuncTests
         Assert.Equal(1ul, obj.Maps["seen"].AsTyped<uint, ulong>()[0u]);
     }
 
+    [KernelFact(ProgType = BpfProgType.Tracing, MinKernel = "6.10")]
+    public void The_programs_own_memory_is_taken_where_the_structure_is_scalars_only()
+    {
+        Assert.Equal(0, PrctlSetName(15, "nbpf-memory", 0, 0, 0)); // PR_SET_NAME
+        using var obj = BpfObject.Load(
+            ObjectWriterTests.WriteObject("KfuncMemory"),
+            new BpfLoadOptions { Constants = new Dictionary<string, long> { ["ExpectedLow"] = BitConverter.ToInt64("nbpf-mem"u8), ["ExpectedHigh"] = BitConverter.ToInt64("ory\0\0\0\0\0"u8) } });
+        var mask = default(OwnCpumask);
+        mask[0] = 1; // CPU 0, which every machine has
+        obj.Maps["masks"].AsTyped<uint, OwnCpumask>()[0u] = mask;
+        var program = obj.Programs["OnTest"];
+        using var link = program.AttachTracing();
+
+        program.TestRunTracing();
+
+        var seen = obj.Maps["seen"].AsTyped<uint, ulong>();
+        Assert.Equal(1ul, seen[0u]);
+        Assert.Equal(1ul, seen[1u]);
+        Assert.Equal(1ul, seen[2u]);
+    }
+
     [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.10")]
     public void Casts_and_a_work_queue_do_what_they_say()
     {

@@ -137,8 +137,9 @@ eng/cla.cs             Checks that the authors of a pull request agreed to the c
                       commit status "CLA" (the CLA workflow, cla.yml; the record is signatures.json on the branch cla-signatures)
 eng/version.sh         The version of the checked-out commit, from the git tags (MinVer, in eng/version/); eng/check-release-tag.sh refuses a release tag that must not be published
 eng/build-kernel-types.sh  Builds the group packages (Nbpf.Kernel.Types.Net, ...) from it
-eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF, and that of the modules with kfuncs (Ubuntu's kernel packages, verified by apt and pinned hashes), to eng/vmlinux/
-eng/extract-vmlinux-btf.cs  Cuts the .BTF section out of a kernel boot image or a module (`dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz or .ko.zst> <out.btf>`); the two scripts above run it in the .NET SDK container
+eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF, and that of the modules with kfuncs or a struct_ops structure of their own (every module package of Ubuntu's release, verified by apt and the hashes in eng/vmlinux/packages.sha256, which --pin rewrites), to eng/vmlinux/
+eng/scan-module-btf.cs Finds those modules, by the BTF of every module in the packages; the script above runs it, and nothing names a module
+eng/extract-vmlinux-btf.cs  Cuts the .BTF section out of a kernel boot image or a module (`dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz or .ko.zst> <out.btf>`); eng/fetch-ubuntu-btf.sh and eng/gen-kernel-btf.sh run it in the .NET SDK container
 eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
 eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
 eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots nine of them
@@ -1214,7 +1215,7 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
 
   **Externs and kfuncs.** The loader resolves what an object declares with `__ksym` and `__kconfig` (libbpf's externs): kernel functions by name in the running
   kernel's BTF, or else a loaded module's (without a `___flavour` suffix, as libbpf; a module's kfunc is called through the program's fd array, 5.16), typed variables likewise, untyped symbols from `/proc/kallsyms`, and configuration values into a read-only map (weak ones the kernel lacks are
-  zero). In C#, `Kfuncs.*` in `Nbpf.Kernel.Types` has a stub for each of the 302 kernel functions the pinned kernel and its modules tag (`eng/gen-kfuncs.cs`): conntrack, task, cgroup and
+  zero). In C#, `Kfuncs.*` in `Nbpf.Kernel.Types` has a stub for each of the 302 kernel functions the pinned kernel and its modules tag (`eng/gen-kfuncs.cs`; a pointer to a structure of scalars only, which the verifier takes as a kernel object or as the program's own memory, has an overload for each): conntrack, task, cgroup and
   cpumask references, RCU locks, dynptrs, packet slices, open-coded iterators, crypto, work queues, casts, allocated objects in linked lists and red-black trees
   (`Kptr<T>` and `PercpuKptr<T>` in map values), arena pages and more. A per-CPU kernel variable is declared `[Ksym]` and read through `Bpf.ThisCpuPtr` and its siblings. Those of struct_ops interfaces (sched_ext,
   TCP congestion control, HID-BPF, qdiscs) are called from `[StructOps]` members. Run on real kernels (`ExternTests`, `KernelKfuncTests`,
