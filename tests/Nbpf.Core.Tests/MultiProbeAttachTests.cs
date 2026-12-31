@@ -13,6 +13,8 @@ namespace Nbpf.Core.Tests;
 /// </summary>
 public class MultiProbeAttachTests
 {
+    private static readonly ProbeThread Probe = new();
+
     private const int Calls = 5;
 
     private static readonly byte[] ProbeObject = Fixture("multi-probe.bpf.o");
@@ -288,7 +290,7 @@ public class MultiProbeAttachTests
 
         using var attachment = obj.Programs["kernel_cookie"].AttachKprobeMulti([Getpgid, Getsid], [1000, 7]);
         ProbeRuns.Count(
-            () => ProbeThread.Run(() =>
+            () => Probe.Run(() =>
             {
                 getpgid(0);
                 getsid(0);
@@ -375,17 +377,17 @@ public class MultiProbeAttachTests
 
     private static void Target(BpfObject obj)
     {
-        obj.Global<ulong>("target_comm_low").Value = ProbeThread.CommLow;
-        obj.Global<ulong>("target_comm_high").Value = ProbeThread.CommHigh;
+        obj.Global<ulong>("target_comm_low").Value = Probe.CommLow;
+        obj.Global<ulong>("target_comm_high").Value = Probe.CommHigh;
     }
 
-    private static void CallGetpgid() => ProbeThread.Run(() =>
+    private static void CallGetpgid() => Probe.Run(() =>
     {
         for (var i = 0; i < Calls; i++)
             getpgid(0);
     });
 
-    private static void CallTargets() => ProbeThread.Run(() =>
+    private static void CallTargets() => Probe.Run(() =>
     {
         for (var i = 0; i < Calls; i++)
         {

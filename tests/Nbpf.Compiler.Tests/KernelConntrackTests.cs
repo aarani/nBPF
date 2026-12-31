@@ -13,6 +13,8 @@ namespace Nbpf.Compiler.Tests;
 /// </summary>
 public class KernelConntrackTests
 {
+    private static readonly ProbeThread Probe = new();
+
     private const string Module = "nf_conntrack";
 
     /// <summary>IPS_CONFIRMED: the entry is in the table.</summary>
@@ -53,13 +55,13 @@ public class KernelConntrackTests
     {
         using var probes = Load("ConntrackProbes", new BpfLoadOptions
         {
-            Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)ProbeThread.CommLow, ["ExpectedHigh"] = (long)ProbeThread.CommHigh },
+            Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)Probe.CommLow, ["ExpectedHigh"] = (long)Probe.CommHigh },
         });
         using var entry = probes.Programs["OnLookup"].AttachTracing();
         using var exit = probes.Programs["OnReturn"].AttachTracing();
         using var obj = Load("Conntrack");
 
-        ProbeThread.Run(() => obj.Programs["Tc"].TestRun(new byte[64]));
+        Probe.Run(() => obj.Programs["Tc"].TestRun(new byte[64]));
 
         // Once where the entry is there, twice where it is made: each lookup is given the 12 bytes of an IPv4 tuple.
         var returns = probes.Global<ulong>("returns").Value;

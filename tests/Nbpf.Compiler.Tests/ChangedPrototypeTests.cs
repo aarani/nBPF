@@ -19,6 +19,8 @@ namespace Nbpf.Compiler.Tests;
 /// </summary>
 public class ChangedPrototypeTests
 {
+    private static readonly ProbeThread Probe = new();
+
     private static byte[]? Compile(string type, int major, int minor, out DiagnosticBag diagnostics)
     {
         using var set = new AssemblySet();
@@ -81,7 +83,7 @@ public class ChangedPrototypeTests
         Assert.Empty(diagnostics);
         var options = new BpfLoadOptions
         {
-            Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)ProbeThread.CommLow, ["ExpectedHigh"] = (long)ProbeThread.CommHigh },
+            Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)Probe.CommLow, ["ExpectedHigh"] = (long)Probe.CommHigh },
         };
 
         if (Environment.OSVersion.Version >= new Version(7, 4) != (minor == 4))
@@ -96,7 +98,7 @@ public class ChangedPrototypeTests
         try
         {
             using var attachment = new LsmProgram(obj.Programs["OnPermission"]).Attach();
-            ProbeThread.Run(() =>
+            Probe.Run(() =>
             {
                 for (var i = 0; i < 3; i++)
                     File.ReadAllBytes(file);

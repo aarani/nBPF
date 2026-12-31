@@ -17,6 +17,8 @@ namespace Nbpf.Compiler.Tests;
 [Collection(TestCgroup.Collection)] // one sched_ext scheduler can be registered at a time, and KernelTracingProgramTests registers one too
 public class KernelKfuncProgramTests
 {
+    private static readonly ProbeThread Probe = new();
+
     private const int Calls = 3;
 
     [DllImport("libc")]
@@ -31,7 +33,7 @@ public class KernelKfuncProgramTests
 
     private static BpfObject LoadForProbeThread(string name) => BpfObject.Load(ObjectWriterTests.WriteObject(name), new BpfLoadOptions
     {
-        Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)ProbeThread.CommLow, ["ExpectedHigh"] = (long)ProbeThread.CommHigh },
+        Constants = new Dictionary<string, long> { ["ExpectedLow"] = (long)Probe.CommLow, ["ExpectedHigh"] = (long)Probe.CommHigh },
     });
 
     [KernelFact(ProgType = BpfProgType.Kprobe, MinKernel = "5.15", NeedsKfunc = "bpf_session_cookie")]
@@ -97,7 +99,7 @@ public class KernelKfuncProgramTests
         var program = obj.Programs[name];
         var counts = obj.Maps["counts"].AsTyped<uint, ulong>();
         ProbeRuns.Count(
-            () => ProbeThread.Run(() =>
+            () => Probe.Run(() =>
             {
                 for (var i = 0; i < Calls; i++)
                     call();
