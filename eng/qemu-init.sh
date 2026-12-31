@@ -48,6 +48,18 @@ state="$NBPF_ROOT/artifacts/qemu"
 echo "nbpf guest: kernel $(uname -r)"
 
 . "$state/env"
+
+# The module of the module BTF tests, which eng/build-kernel.sh builds beside the kernels from 6.1 on. On those the tests that need it run, and fail if it
+# did not load, rather than skip. The file is named by the version the kernel was built as, which leaves out the .0 that a series' first release says of itself.
+release=$(uname -r)
+if [ "$(printf '%s\n' 6.1 "${release%%-*}" | sort -V | head -n1)" = 6.1 ]; then
+    export NBPF_EXPECT_MODULES=nbpf_testmod
+    testmod="$NBPF_ROOT/artifacts/kernel/nbpf_testmod-$(echo "$release" | sed 's/^\([0-9]*\.[0-9]*\)\.0-/\1-/').ko"
+    if ! insmod "$testmod"; then
+        echo "nbpf guest: error: insmod $testmod failed" >&2
+        dmesg | tail -n 20 >&2
+    fi
+fi
 export HOME=/tmp/home DOTNET_CLI_HOME=/tmp/home TMPDIR=/tmp
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 mkdir -p "$HOME"

@@ -195,6 +195,33 @@ public class ModuleResolutionTests
     }
 
     [Fact]
+    public void A_struct_ops_structure_only_a_module_has_is_laid_out_from_the_modules_BTF()
+    {
+        var vmlinux = new BtfBlobBuilder();
+        var i32 = vmlinux.AddInt("int", 4, BtfBlobBuilder.IntEncoding.Signed);
+        var module = new BtfBlobBuilder(vmlinux);
+        var ops = module.AddStruct("module_ops", 4, new BtfBlobBuilder.Member("flags", i32, 0));
+        var value = module.AddStruct("bpf_struct_ops_module_ops", 4, new BtfBlobBuilder.Member("data", ops, 0));
+        var graph = BtfReader.Read(vmlinux.Build());
+        ModuleBtf[] modules = [new("first_module", BtfReader.ReadSplit(module.Build(), graph), FirstFd)];
+        using var kernel = new KernelTypes(() => graph, _ => new(modules, null));
+        var local = new BtfBlobBuilder();
+        var integer = local.AddInt("int", 4, BtfBlobBuilder.IntEncoding.Signed);
+        var type = (IBtfStruct)BtfReader.Read(Declare(local, integer))[2];
+
+        var layout = StructOpsObject.Layout(new StructOpsDefinition("ops", "module_ops", false, type, new byte[4], new Dictionary<int, string>()), kernel);
+
+        Assert.Equal((ops, value), (layout.KernelTypeId, layout.ValueTypeId));
+        Assert.Equal("first_module", layout.Module!.Name);
+
+        static byte[] Declare(BtfBlobBuilder builder, int integer)
+        {
+            builder.AddStruct("module_ops", 4, new BtfBlobBuilder.Member("flags", integer, 0));
+            return builder.Build();
+        }
+    }
+
+    [Fact]
     public void A_kfunc_neither_the_kernel_nor_a_module_has_says_what_was_searched()
     {
         var vmlinux = new BtfBlobBuilder();
