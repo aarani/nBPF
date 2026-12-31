@@ -5,7 +5,7 @@ reference into `src/`. `examples/Directory.Build.props` is empty on purpose, so 
 reach them, and `examples/nuget.config` restores from nuget.org alone. They are not part of `nBPF.sln`. CI does not build the
 Playground; it builds and runs the Tutorial, from the packages it has just packed.
 
-Both ask for `0.1.0-preview.5`.
+Both ask for `0.1.0-preview.6`.
 
 `Mistakes/` is the exception: programs that are wrong on purpose, with no project to build them. See [Mistakes](#mistakes).
 
@@ -13,8 +13,8 @@ Both ask for `0.1.0-preview.5`.
 
 The code of the [tutorial on nbpf.io](https://nbpf.io/learn/tutorial/setup), which teaches eBPF and nBPF one small step at a time. `Kernel/` has one
 `[BpfObject]` class for each chapter, and each `Host.<Chapter>/` is that chapter's application: its `Program.cs` is what the page tells the reader to put
-in their own `Host/Program.cs`. `Tests/` is an xunit project that tests the firewall with `Nbpf.Testing`, the code of the how-to page on testing a program;
-`Nbpf.Testing` is published from the release after `0.1.0-preview.5`. The pages show these files, and the website's build fails if a page and its file differ.
+in their own `Host/Program.cs`. `Tests/` is an xunit project that tests the firewall with `Nbpf.Testing`, the code of the how-to page on testing a program.
+The pages show these files, and the website's build fails if a page and its file differ.
 
 | Chapter | Object | What it teaches |
 |---|---|---|

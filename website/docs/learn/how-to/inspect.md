@@ -21,7 +21,7 @@ This gives you `nbpf-compiler`.
 
 ```bash
 nbpf-compiler asm Kernel/bin/Debug/net10.0/Kernel.dll --type Hello \
-    --ref ~/.nuget/packages/nbpf.kernel/0.1.0-preview.5/lib/net10.0
+    --ref ~/.nuget/packages/nbpf.kernel/0.1.0-preview.6/lib/net10.0
 ```
 
 ```text
