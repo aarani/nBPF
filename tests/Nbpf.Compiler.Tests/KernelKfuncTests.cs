@@ -141,6 +141,17 @@ public class KernelKfuncTests
         Assert.Equal(1ul, seen[2u]);
     }
 
+    [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.15")]
+    public void A_resilient_spin_lock_in_a_map_value_is_taken_and_released()
+    {
+        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("ResSpinLockCounts"));
+        obj.Programs["Count"].TestRun(new byte[64]);
+        obj.Programs["Count"].TestRun(new byte[64]);
+
+        Assert.Equal(2ul, obj.Maps["seen"].AsTyped<uint, ulong>()[0u]);
+        Assert.Equal(4u, obj.Maps["guarded"].AsTyped<uint, Guarded>()[0u].Count); // twice each packet, under the lock
+    }
+
     [KernelFact(ProgType = BpfProgType.SchedCls, MinKernel = "6.4")]
     public void A_dynptr_over_a_packet_gives_its_bytes()
     {

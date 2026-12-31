@@ -120,6 +120,16 @@ public static partial class Bpf
     /// <summary><c>bpf_get_socket_cookie</c> (helper 46), added in Linux 4.12. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_socket_cookie/">bpf_get_socket_cookie on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static ulong GetSocketCookie(SkBuffContext skb) => throw KernelOnly.Exception();
 
+    /// <summary><c>bpf_get_socket_cookie</c> (helper 46), added in Linux 4.12. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_socket_cookie/">bpf_get_socket_cookie on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    public static ulong GetSocketCookie(SockAddrContext ctx) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_get_socket_cookie</c> (helper 46), added in Linux 4.12. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_socket_cookie/">bpf_get_socket_cookie on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    public static ulong GetSocketCookie(SockOpsContext ctx) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_get_socket_cookie</c> (helper 46), added in Linux 4.12. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_socket_cookie/">bpf_get_socket_cookie on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("get_socket_cookie", "0")]
+    public static ulong GetSocketCookie<TSock>(KPtr<TSock> sk) where TSock : struct => throw KernelOnly.Exception();
+
     /// <summary><c>bpf_get_socket_uid</c> (helper 47), added in Linux 4.12. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_socket_uid/">bpf_get_socket_uid on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static uint GetSocketUid(SkBuffContext skb) => throw KernelOnly.Exception();
 
@@ -363,9 +373,13 @@ public static partial class Bpf
     /// <summary><c>bpf_get_current_ancestor_cgroup_id</c> (helper 123), added in Linux 5.7. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_get_current_ancestor_cgroup_id/">bpf_get_current_ancestor_cgroup_id on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static ulong GetCurrentAncestorCgroupId(int ancestorLevel) => throw KernelOnly.Exception();
 
-    /// <summary><c>bpf_sk_assign</c> (helper 124), added in Linux 5.7. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_assign/">bpf_sk_assign on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    /// <summary><c>bpf_sk_assign</c> (helper 124), added in Linux 5.7. The <paramref name="flags"/> argument must be zero. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_assign/">bpf_sk_assign on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     [HelperStub("sk_assign", "0,1,2")]
-    public static long SkAssign(SkBuffContext skb, BpfSocket sk, SkAssignFlags flags) => throw KernelOnly.Exception();
+    public static long SkAssign(SkBuffContext skb, BpfSocket sk, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary><c>bpf_sk_assign</c> (helper 124), added in Linux 5.7. <paramref name="sk"/> can also be NULL to reset any previous selection. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_sk_assign/">bpf_sk_assign on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
+    [HelperStub("sk_assign", "0,o1,2")]
+    public static long SkAssign(SkLookupContext ctx, BpfSocket sk, SkAssignFlags flags) => throw KernelOnly.Exception();
 
     /// <summary><c>bpf_ktime_get_boot_ns</c> (helper 125), added in Linux 5.8. See <see href="https://docs.ebpf.io/linux/helper-function/bpf_ktime_get_boot_ns/">bpf_ktime_get_boot_ns on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>
     public static ulong KtimeGetBootNs() => throw KernelOnly.Exception();

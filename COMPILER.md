@@ -794,6 +794,13 @@ helper it cannot account for.
   with a small table in the generator where the header only says `void *`.
   A buffer that is one of the kernel's structures has a second stub with a `size` of the program's choosing (`"0,1,c2,3"`: `c` is the argument as it is,
   refused when it is a constant beyond what the buffer's type holds).
+- **A helper overloaded by program type** (`bpf_sk_assign`, `bpf_get_socket_cookie`) has a prototype in the header for each form, and each has its stub, told
+  apart by the context or the socket it takes. What one form says of an argument is that form's alone: the `SkAssignFlags` of `linux/bpf.h` are the `sk_lookup`
+  form's (the tc form's `flags` must be zero, and is a `ulong`), and only the `sk_lookup` form takes a null socket (`o` in `"0,o1,2"`): `default`, which
+  gives up the selection made before. A socket that only may be null is checked first, as for every helper: up to Linux 7.0 the verifier takes what a
+  sockmap lookup gave as a socket only after the check (7.3 takes it unchecked), and 5.15 takes no maybe-null socket at all. That program gets its socket
+  from a `SockMap` or `SockHash`:
+  `var sk = listeners.Lookup(0); if (!sk.IsNull) { Bpf.SkAssign(ctx, sk, default); Bpf.SkRelease(sk); }`.
 - **Kernel pointers** are `KPtr<T>`; stubs that name kernel structures are in `Nbpf.Kernel.Types` (`Vmlinux.*`). The socket helpers give `BpfSocket` and
   `BpfTcpSocket`, the UAPI's structures, checked for null like a map value and then read with plain loads. A `ref struct` of the program's may keep them in fields.
 - **Strings** are literals only, kept in `.rodata` (`__str<n>`, which the generated host classes leave out): `TracePrintk`, `Snprintf`, `Strncmp`.
@@ -859,7 +866,7 @@ gives each type its kernel number and its BTF definition, and the object model, 
 
 `eng/gen-kfuncs.cs` writes a `[KfuncStub]` for each function of the pinned BTF tagged `bpf_kfunc`, the kernel's own and its modules', from its prototype: a struct pointer is a `KPtr<T>`, a
 pointer before an `__sz`/`__szk` argument and it are one `ref T`, `__str` is a literal, `__map` a map, `__ign` an address, and the iterator and work structures are
-opaque value types, and a `rdwr_buf_size` or `rdonly_buf_size` argument is the size of the type the caller asks for (`HidBpfGetData<T>`). It fails on a function
+opaque value types (of the structure's size and alignment in the BTF: the kernel finds a lock or a work queue in a map value by its name and exact size), and a `rdwr_buf_size` or `rdonly_buf_size` argument is the size of the type the caller asks for (`HidBpfGetData<T>`). It fails on a function
 it cannot generate. Casts, callbacks, `vprintk`, sched_ext's message functions (`ScxBpfError`, `ScxBpfDump`, `ScxBpfExit`) and the two session functions are
 written by hand (`KfuncsByHand.cs`), so every kfunc of the pinned kernel has a form. The message functions and `vprintk` take their arguments as an array on the
 stack, which a kfunc takes no null pointer for: without arguments they are given an array of one zero, as scx's `scx_bpf_bstr_preamble` gives it (a helper such

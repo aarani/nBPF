@@ -1226,7 +1226,8 @@ milestones M0 to M6 are done, M7 is mostly done, M8, M9, M11 and M12 are done on
   `RingBuffer.Query`, the socket maps' `Redirect` and `Update`, `ReusePortSockArray.Select`, ...). Among them: probe reads and user memory, packet bytes and
   tunnel keys, stacks, `TracePrintk`, `Snprintf`, `Strncmp` (literal format strings), `SnprintfBtf`, `Bpf.Loop` and the other callbacks (static methods named as
   delegates), socket lookups (`BpfSocket`), dynptrs, spin locks and timers in map values (`BpfSpinLock`, `BpfTimer`), and sleepable fentry/fexit programs for
-  `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`; `SkAssign` steering TCP and UDP flows to a proxy's sockets in `KernelSkAssignTests`); the structures some helpers take (`bpf_fib_lookup`, a tunnel key, a socket tuple) are
+  `CopyFromUser`. Each kind is loaded and run on real kernels (`KernelHelperTests`; `SkAssign` steering TCP and UDP flows to a proxy's sockets from tc, and
+  an `sk_lookup` program selecting a listener, in `KernelSkAssignTests`); the structures some helpers take (`bpf_fib_lookup`, a tunnel key, a socket tuple) are
   generated from the UAPI header into `Nbpf.Kernel.Structs`, with an overload that takes the size for a kernel that had a shorter one.
   The tunnel key helpers are run through VXLAN devices in external mode between two network namespaces, over IPv4 and IPv6 (`KernelTunnelKeyTests`, on all nine
   kernels of CI).

@@ -58,7 +58,7 @@ var scalars = new Dictionary<(int Size, bool Signed), string>
 var keywords = new HashSet<string> { "lock", "event", "params", "ref", "out", "in", "object", "string", "base", "checked", "fixed", "operator" };
 
 var text = new StringBuilder();
-var opaque = new SortedDictionary<string, int>(StringComparer.Ordinal); // structures kept on the stack or in map values, by size
+var opaque = new SortedDictionary<string, IBtfStruct>(StringComparer.Ordinal); // structures kept on the stack or in map values
 var count = 0;
 var variants = 0; // the stubs beyond one per kfunc
 
@@ -153,7 +153,7 @@ foreach (var function in kfuncs)
                 declarations.Add($"{(isConst ? "in" : "ref")} BpfDynptr {cName}");
                 break;
             case IBtfPtr when pointee is IBtfStruct s && (s.Name.StartsWith("bpf_iter_", StringComparison.Ordinal) || s.Name is "bpf_wq" or "bpf_res_spin_lock" or "bpf_task_work"):
-                opaque[s.Name] = (int)s.SizeBytes;
+                opaque[s.Name] = s;
                 declarations.Add($"ref {Pascal(s.Name)} {cName}");
                 break;
             case IBtfPtr when pointee is IBtfInt { IsBool: true }:
@@ -281,18 +281,25 @@ file.AppendLine("{");
 file.Append(text.ToString().TrimEnd('\n'));
 file.AppendLine();
 file.AppendLine("}");
-opaque["bpf_task_work"] = (int)((IBtfStruct)graph.Find("bpf_task_work", BtfKind.Struct)!).SizeBytes;
-opaque["bpf_wq"] = (int)((IBtfStruct)graph.Find("bpf_wq", BtfKind.Struct)!).SizeBytes;
-foreach (var (name, size) in opaque)
+opaque["bpf_task_work"] = (IBtfStruct)graph.Find("bpf_task_work", BtfKind.Struct)!;
+opaque["bpf_wq"] = (IBtfStruct)graph.Find("bpf_wq", BtfKind.Struct)!;
+foreach (var (name, structure) in opaque)
 {
-    var words = (size + 7) / 8;
+    // The kernel finds such a field of a map value by its name and its exact size, at an offset its alignment divides (btf_find_field_one and
+    // btf_find_struct, kernel/bpf/btf.c), and takes one of another size for any other member: so the C# struct has the size the BTF gives, in integers
+    // of the structure's alignment.
+    var size = structure.SizeBytes;
+    var alignment = Alignment(structure);
+    if (size == 0 || size % alignment != 0)
+        return Fail($"struct {name}: {size} bytes are no whole number of its alignment, {alignment}");
+    var unit = scalars[(alignment, false)];
     file.AppendLine();
     file.AppendLine($"/// <summary><c>struct {name}</c>, which only kfuncs look inside ({size} bytes).</summary>");
     file.AppendLine($"[KernelType(\"{name}\")]");
     file.AppendLine("[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]");
     file.AppendLine($"public struct {Pascal(name)}");
     file.AppendLine("{");
-    file.AppendLine($"    private ulong {string.Join(", ", Enumerable.Range(0, words).Select(w => "_o" + w))};");
+    file.AppendLine($"    private {unit} {string.Join(", ", Enumerable.Range(0, size / alignment).Select(w => "_o" + w))};");
     file.AppendLine("}");
 }
 
@@ -339,6 +346,20 @@ static IBtfType? Strip(IBtfType? type)
         }
     }
 }
+
+// The alignment C gives a type: an integer's or enum's size, a pointer's eight bytes, an array's element, the largest of a structure's or union's members.
+// (BTF does not record an __aligned attribute; none of these structures asks for more than its members do.)
+static int Alignment(IBtfType? type) => Strip(type) switch
+{
+    IBtfInt i => i.SizeBytes,
+    IBtfEnum e => e.SizeBytes,
+    IBtfEnum64 e => e.SizeBytes,
+    IBtfPtr => 8,
+    IBtfArray a => Alignment(a.ElementType),
+    IBtfStruct s => s.Members.Select(m => Alignment(m.Type)).DefaultIfEmpty(1).Max(),
+    IBtfUnion u => u.Members.Select(m => Alignment(m.Type)).DefaultIfEmpty(1).Max(),
+    var other => throw new InvalidOperationException($"no alignment for {other?.Kind}"),
+};
 
 // __btf_type_is_scalar_struct, kernel/bpf/verifier.c (7.0): a structure or union whose members are all integers or 32-bit enums (not enum64, which its
 // btf_type_is_scalar does not count), arrays of those with at least one element, or structures and unions of the same, three deep below the outermost.

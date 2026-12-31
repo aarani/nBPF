@@ -70,6 +70,9 @@ public class HelperTableTests
         Assert.Equal(["struct bpf_map *map", "const void *key", "const void *value", "u64 flags"], update.Parameters);
 
         Assert.Equal("void *", HelperTable.Find(1)!.ReturnType);
+        // Overloaded by program type: the header documents a prototype for each.
+        Assert.Equal([["struct bpf_sk_lookup *ctx", "struct bpf_sock *sk", "u64 flags"]], HelperTable.FindByKernelName("bpf_sk_assign")!.OtherForms);
+        Assert.Equal(3, HelperTable.FindByKernelName("bpf_get_socket_cookie")!.OtherForms.Length);
         Assert.Empty(HelperTable.FindByKernelName("bpf_ktime_get_ns")!.Parameters);
         Assert.Equal(["const char *fmt", "u32 fmt_size", "..."], HelperTable.FindByKernelName("bpf_trace_printk")!.Parameters);
         Assert.All(HelperTable.All, h => Assert.False(string.IsNullOrWhiteSpace(h.ReturnType), h.KernelName));
@@ -108,8 +111,17 @@ public class HelperTableTests
 
     /// <summary>The program's own context, which the stubs take as a parameter of its own type ("struct sk_buff *skb" is how the headers' doc comments name <c>__sk_buff</c>).</summary>
     private static Type? ContextType(string parameter) =>
-        System.Text.RegularExpressions.Regex.Match(parameter, @"^struct (?<struct>__sk_buff|sk_buff|xdp_md|xdp_buff|pt_regs|bpf_sock_ops|sk_msg_buff) \*\w+$") is { Success: true } m
-            ? (m.Groups["struct"].Value == "pt_regs" ? typeof(Nbpf.Kernel.KprobeContext) : m.Groups["struct"].Value == "bpf_sock_ops" ? typeof(Nbpf.Kernel.SockOpsContext) : m.Groups["struct"].Value == "sk_msg_buff" ? typeof(Nbpf.Kernel.SkMsgContext) : m.Groups["struct"].Value.Contains("sk_buff") ? typeof(Nbpf.Kernel.SkBuffContext) : typeof(Nbpf.Kernel.XdpContext))
+        System.Text.RegularExpressions.Regex.Match(parameter, @"^struct (?<struct>\w+) \*\w+$") is { Success: true } m
+            ? m.Groups["struct"].Value switch
+            {
+                "__sk_buff" or "sk_buff" => typeof(Nbpf.Kernel.SkBuffContext),
+                "xdp_md" or "xdp_buff" => typeof(Nbpf.Kernel.XdpContext),
+                "pt_regs" => typeof(Nbpf.Kernel.KprobeContext),
+                "bpf_sock_ops" => typeof(Nbpf.Kernel.SockOpsContext),
+                "bpf_sock_addr" => typeof(Nbpf.Kernel.SockAddrContext),
+                "sk_msg_buff" => typeof(Nbpf.Kernel.SkMsgContext),
+                _ => null,
+            }
             : null;
 
     private static bool IsExpressibleParameter(string parameter) => IsScalarParameter(parameter) || ContextType(parameter) is not null;
@@ -152,7 +164,10 @@ public class HelperTableTests
             {
                 if (register is "sR" or "z" || register[0] == '#')
                     continue;
-                var index = int.Parse(register.TrimStart('s', 't', 'n', 'v', 'b', 'c'));
+                var index = int.Parse(register.TrimStart('s', 't', 'n', 'v', 'b', 'c', 'o'));
+                // What may be null is a socket: the one pointer of a program's that a helper takes a null one of.
+                if (register[0] == 'o')
+                    Assert.Equal(typeof(Nbpf.Kernel.BpfSocket), parameters[index]);
                 Assert.InRange(index, 0, register[0] == 'v' ? parameters.Count : parameters.Count - 1);
                 if (register[0] == 's')
                     Assert.True(parameters[index].IsByRef && parameters[index].GetElementType()!.IsGenericMethodParameter, $"{stub.Name}: {register} is the size of something that is not a ref to a type argument");
@@ -172,9 +187,10 @@ public class HelperTableTests
             var helper = HelperTable.FindByMethodName(stub.Name);
             Assert.True(helper is not null, $"Bpf.{stub.Name} is not a helper");
             Assert.Equal(helper!.ReturnType == "void" ? typeof(void) : Scalars[helper.ReturnType], stub.ReturnType);
-            Assert.All(helper.Parameters, p => Assert.True(IsExpressibleParameter(p), p));
             // A flags, mode or level the headers define values for is an enum of the parameter's integer type.
-            Assert.Equal(helper.Parameters.Select(TypeOfParameter), stub.GetParameters().Select(p => p.ParameterType.IsEnum ? Enum.GetUnderlyingType(p.ParameterType) : p.ParameterType));
+            var declared = stub.GetParameters().Select(p => p.ParameterType.IsEnum ? Enum.GetUnderlyingType(p.ParameterType) : p.ParameterType).ToList();
+            // One of the helper's forms, the only one where it has no other.
+            Assert.Single(helper.OtherForms.Prepend(helper.Parameters), form => form.All(IsExpressibleParameter) && form.Select(TypeOfParameter).SequenceEqual(declared));
         }
     }
 

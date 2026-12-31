@@ -76,7 +76,10 @@ if (gaps.Count > 0)
 
 // Prototypes: from the newest header's doc comments.
 var newest = releases[^1];
-var prototypes = ReadPrototypes(File.ReadAllText(newest.Path), helpers.Values.Select(h => h.Name).ToHashSet());
+// A helper overloaded by program type is documented once for each (bpf_sk_assign, bpf_get_socket_cookie): a stub is written for every one. What says one thing
+// of a helper (the table, which enum its flags are) reads the first.
+var forms = ReadPrototypes(File.ReadAllText(newest.Path), helpers.Values.Select(h => h.Name).ToHashSet());
+var prototypes = forms.ToDictionary(f => f.Key, f => (f.Value[0].ReturnType, f.Value[0].Parameters));
 var missing = helpers.Where(h => h.Key != 0 && !prototypes.ContainsKey(h.Value.Name)).Select(h => h.Value.Name).ToList();
 if (missing.Count > 0)
     return Fail($"no prototype in {newest.Tag} for: {string.Join(", ", missing)}");
@@ -100,7 +103,9 @@ text.AppendLine("    [");
 foreach (var (id, info) in helpers.Where(h => h.Key != 0))
 {
     var (returnType, parameters) = prototypes[info.Name];
-    text.Append($"        new({id}, \"{info.Name}\", new({info.Since.Major}, {info.Since.Minor}), {Quote(returnType)}, [{string.Join(", ", parameters.Select(Quote))}]),\n");
+    var others = forms[info.Name].Skip(1).Select(form => $"[{string.Join(", ", form.Parameters.Select(Quote))}]").ToList();
+    var also = others.Count == 0 ? "" : $" {{ OtherForms = [{string.Join(", ", others)}] }}";
+    text.Append($"        new({id}, \"{info.Name}\", new({info.Since.Major}, {info.Since.Minor}), {Quote(returnType)}, [{string.Join(", ", parameters.Select(Quote))}]){also},\n");
 }
 text.AppendLine("    ];");
 text.AppendLine();
@@ -479,6 +484,7 @@ var roles = new Dictionary<string, string[]>
 var contextParameters = new Dictionary<string, string>
 {
     ["sk_msg_buff"] = "SkMsgContext", ["bpf_sock_ops"] = "SockOpsContext", ["bpf_sock_addr"] = "SockAddrContext", ["bpf_sysctl"] = "SysctlContext",
+    ["bpf_sk_lookup"] = "SkLookupContext",
 };
 var returns = new Dictionary<string, string> { ["task_pt_regs"] = "struct pt_regs *" };
 
@@ -609,12 +615,18 @@ var accounted = new HashSet<string>(byHand.Keys);
 foreach (var unknown in accounted.Concat(roles.Keys).Concat(returns.Keys).Concat(notes.Keys).Where(n => !helpers.Values.Any(h => h.Name == n)))
     return Fail($"'{unknown}' is listed in the generator and is no helper");
 
-foreach (var (id, info) in helpers.Where(h => h.Key != 0))
+var signatures = new HashSet<string>();
+foreach (var (key, e) in flagByParameter.Where(k => k.Value.Context is not null))
+    if (!forms[key.Helper].Any(f => TakesContext(f, e.Context!)))
+        return Fail($"no form of bpf_{key.Helper} takes a struct {e.Context}, the context its {key.Parameter} are said to be for");
+
+foreach (var (id, info, form) in helpers.Where(h => h.Key != 0 && !accounted.Contains(h.Value.Name)).SelectMany(h => forms[h.Value.Name].Select(form => (h.Key, h.Value, form))))
 {
-    if (accounted.Contains(info.Name))
-        continue;
-    var (returnType, parameters) = prototypes[info.Name];
+    var (returnType, parameters) = (form.ReturnType, form.Parameters);
     returnType = returns.GetValueOrDefault(info.Name, returnType);
+    // "*sk* can also be NULL to reset any previous selection.": the argument a form takes a null pointer for.
+    var nullable = Regex.Match(form.Description, @"\*(?<name>\w+)\* can also be NULL[^.]*\.");
+    var nulls = 0;
 
     var declarations = new List<string>();
     var generics = new List<(string Name, string Constraint)>();
@@ -644,7 +656,7 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
                 : structure == "pt_regs" ? "kprobe"
                 : sized ? (parsed.Groups["const"].Success ? "in" : "buf")
                 : cName is "unsafe_ptr" or "user_ptr" ? "addr"
-                : type == "void" && cName is "sk" or "sock" ? "sock"
+                : (type == "void" || structure == "sock") && cName is "sk" or "sock" ? "sock"
                 : structure is "task_struct" or "path" or "file" or "linux_binprm" or "inode" ? "kptr"
                 : scalars.ContainsKey(type) ? "outref"
                 : structure is not null ? "ref"
@@ -668,7 +680,9 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
         {
             case "scalar" or "size" when scalars.ContainsKey(type):
                 // The flags, mode or level the headers define values for are an enum, not a bare integer.
-                var scalar = flagTypeOf.TryGetValue((info.Name, ParameterName(parameters[i])), out var enumName) ? enumName : scalars[type];
+                var scalar = flagTypeOf.TryGetValue((info.Name, ParameterName(parameters[i])), out var enumName)
+                    && !(flagByParameter.TryGetValue((info.Name, ParameterName(parameters[i])), out var values) && values.Context is { } only && !TakesContext(form, only))
+                        ? enumName : scalars[type];
                 declarations.Add($"{scalar} {name}");
                 registers.Add(index.ToString());
                 break;
@@ -706,7 +720,15 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
                 break;
             case "socket":
                 declarations.Add($"BpfSocket {name}");
-                registers.Add(index.ToString());
+                if (nullable.Success && nullable.Groups["name"].Value == cName)
+                {
+                    registers.Add("o" + index);
+                    nulls++;
+                }
+                else
+                {
+                    registers.Add(index.ToString());
+                }
                 break;
             case "dynptr":
                 declarations.Add($"{(parsed.Groups["const"].Success ? "in" : "ref")} BpfDynptr {name}");
@@ -742,6 +764,8 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
 
     if (registers.Contains("buffer"))
         return Fail($"{info.Name}: a buffer has no size after it");
+    if (nullable.Success && nulls != 1)
+        return Fail($"{info.Name}: the header says that {nullable.Groups["name"].Value} can be null, and the generator has no rule for a null one of its kind");
 
     string result;
     if (registers.Contains("sR"))
@@ -763,6 +787,10 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
     var method = string.Concat(info.Name.Split('_').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
     var into = onTypes ? typed : stubs;
     var memory = buffers.Count == 0 ? "" : $" The size of {string.Join(" and ", buffers.Select(b => $"<paramref name=\"{b}\"/>"))} is its type's.";
+    // What tells the forms of an overloaded helper apart, from each one's own description.
+    if (forms[info.Name].Count > 1)
+        foreach (Match said in Regex.Matches(form.Description, @"The \*(?<name>\w+)\* argument must be zero\.|\*(?<name>\w+)\* can also be NULL[^.]*\."))
+            memory += " " + System.Net.WebUtility.HtmlEncode(said.Value).Replace($"*{said.Groups["name"].Value}*", $"<paramref name=\"{said.Groups["name"].Value}\"/>");
     into.AppendLine($"    /// <summary><c>bpf_{info.Name}</c> (helper {id}), added in Linux {info.Since.Major}.{info.Since.Minor}.{memory}{notes.GetValueOrDefault(info.Name)} See <see href=\"https://docs.ebpf.io/linux/helper-function/bpf_{info.Name}/\">bpf_{info.Name} on docs.ebpf.io</see> and the kernel's bpf-helpers(7).</summary>");
     if (!registers.SequenceEqual(Enumerable.Range(0, declarations.Count).Select(n => n.ToString())) || onTypes || generics.Count > 0 || declarations.Any(d => d.StartsWith("ref ") || d.StartsWith("Bpf")))
         into.AppendLine($"    [HelperStub(\"{info.Name}\", \"{string.Join(",", registers)}\")]");
@@ -772,6 +800,8 @@ foreach (var (id, info) in helpers.Where(h => h.Key != 0))
         declarations = declarations.Select(d => d.StartsWith("in ") || d.StartsWith("ref ") || d.StartsWith("TContext ") ? "scoped " + d : d).ToList();
     var names = generics.Count == 0 ? "" : $"<{string.Join(", ", generics.Select(g => g.Name))}>";
     var constraints = string.Concat(generics.Select(g => $" where {g.Name} : {g.Constraint}"));
+    if (!signatures.Add($"{method}{names}({string.Join(", ", declarations.Select(d => d[..d.LastIndexOf(' ')]))})"))
+        return Fail($"{info.Name}: two of its forms would be one C# method; say in the generator what tells them apart");
     into.AppendLine($"    public static {result} {method}{names}({string.Join(", ", declarations)}){constraints} => throw KernelOnly.Exception();");
     into.AppendLine();
     stubCount++;
@@ -1055,7 +1085,8 @@ foreach (var (name, e) in flagTypes.OrderBy(t => t.Value.Order))
         return Fail($"{name} is the {e.Parameter} of helpers whose parameters are {string.Join(" and ", underlyings)}; split it in the generator");
     var underlying = underlyings[0];
     flagText.AppendLine();
-    flagText.AppendLine($"/// <summary>The {e.Parameter} of {string.Join(", ", users)}: the kernel's {string.Join(", ", e.Members.Take(3).Select(m => $"<c>{m.Name}</c>"))}{(e.Members.Count > 3 ? ", ..." : "")}.</summary>");
+    var where = e.Context is null ? "" : $", in the form that takes a <c>{contextParameters[e.Context]}</c>";
+    flagText.AppendLine($"/// <summary>The {e.Parameter} of {string.Join(", ", users)}{where}: the kernel's {string.Join(", ", e.Members.Take(3).Select(m => $"<c>{m.Name}</c>"))}{(e.Members.Count > 3 ? ", ..." : "")}.</summary>");
     var problem = WriteEnum(flagText, name, e, underlying, e.Parameter == "flags");
     if (problem is not null)
         return Fail(problem);
@@ -1502,6 +1533,9 @@ static (List<HeaderField> Members, int Size) ReadFields(string header, string st
     return (result, (total + outer - 1) / outer * outer / 8);
 }
 
+/// <summary>Whether a form of a helper is the one for programs whose context is <c>struct</c> <paramref name="structure"/>.</summary>
+static bool TakesContext(Prototype form, string structure) => form.Parameters.Length > 0 && form.Parameters[0].StartsWith($"struct {structure} *", StringComparison.Ordinal);
+
 /// <summary>The C name of a prototype parameter: "u64 flags" is flags, "struct sk_buff *skb" is skb.</summary>
 static string ParameterName(string parameter) => Regex.Match(parameter, @"(\w+)$").Groups[1].Value;
 
@@ -1557,7 +1591,10 @@ static List<FlagEnum> ReadHelperEnums(string header, HashSet<string> helperNames
         }
 
         if (members.Count > 0)
-            result.Add(new FlagEnum(m.Groups["name"].Value, parameter, named, members, order++));
+        {
+            var context = Regex.Match(sentence, @"\bin (?<context>bpf_\w+) context\b");
+            result.Add(new FlagEnum(m.Groups["name"].Value, parameter, named, members, order++) { Context = context.Success ? context.Groups["context"].Value : null });
+        }
     }
 
     return result;
@@ -1752,26 +1789,37 @@ static Dictionary<int, string> ReadEnum(string header)
     return result;
 }
 
-static Dictionary<string, (string ReturnType, string[] Parameters)> ReadPrototypes(string header, HashSet<string> names)
+static Dictionary<string, List<Prototype>> ReadPrototypes(string header, HashSet<string> names)
 {
-    var result = new Dictionary<string, (string, string[])>();
+    var result = new Dictionary<string, List<Prototype>>();
     var lines = header.Split('\n');
+    const string Heading = @"^ \* (?<type>[A-Za-z_][\w \*]*?)\s*\*?\bbpf_(?<name>\w+)\((?<rest>.*)$";
     for (var i = 0; i < lines.Length; i++)
     {
-        var m = Regex.Match(lines[i], @"^ \* (?<type>[A-Za-z_][\w \*]*?)\s*\*?\bbpf_(?<name>\w+)\((?<rest>.*)$");
+        var m = Regex.Match(lines[i], Heading);
         if (!m.Success || !names.Contains(m.Groups["name"].Value))
             continue;
 
         // The prototype may continue on the next lines until its closing parenthesis.
         var rest = m.Groups["rest"].Value;
-        for (var j = i + 1; !rest.TrimEnd().EndsWith(')') && j < lines.Length; j++)
-            rest += " " + lines[j].TrimStart(' ', '*', '\t');
+        var end = i + 1;
+        while (!rest.TrimEnd().EndsWith(')') && end < lines.Length)
+            rest += " " + lines[end++].TrimStart(' ', '*', '\t');
+        // A heading is followed by its description: a sentence that names a helper with its parentheses is not one.
+        if (end >= lines.Length || !Regex.IsMatch(lines[end], @"^ \*\s+Description\s*$"))
+            continue;
+        var description = new List<string>();
+        for (var j = end + 1; j < lines.Length && lines[j].StartsWith(" *", StringComparison.Ordinal) && !lines[j].StartsWith(" */", StringComparison.Ordinal)
+            && !(Regex.Match(lines[j], Heading) is { Success: true } next && names.Contains(next.Groups["name"].Value) && Regex.IsMatch(lines[j], @"\)\s*$|,\s*$")); j++)
+            description.Add(lines[j][2..].Trim());
         var close = rest.LastIndexOf(')');
         var parameters = rest[..close].Split(',').Select(p => Regex.Replace(p.Trim(), @"\s+", " ")).Where(p => p.Length > 0 && p != "void").ToArray();
 
         // `void *bpf_x(...)`: the star belongs to the type.
         var prefix = lines[i][3..lines[i].IndexOf("bpf_" + m.Groups["name"].Value + "(", StringComparison.Ordinal)];
-        result.TryAdd(m.Groups["name"].Value, (Regex.Replace(prefix.Trim(), @"\s+", " "), parameters));
+        if (!result.TryGetValue(m.Groups["name"].Value, out var found))
+            result[m.Groups["name"].Value] = found = [];
+        found.Add(new Prototype(Regex.Replace(prefix.Trim(), @"\s+", " "), parameters, Regex.Replace(string.Join(" ", description), @"\s+", " ")));
     }
     return result;
 }
@@ -1814,6 +1862,9 @@ enum StructureKind
     Socket,
 }
 
+/// <summary>One documented form of a helper: what it returns, its parameters, and its description on one line.</summary>
+sealed record Prototype(string ReturnType, string[] Parameters, string Description);
+
 /// <summary>One enum of a helper's flags, mode or level, as a header defines it.</summary>
 sealed class FlagEnum(string cName, string parameter, List<string> helpers, List<(string Name, ulong Value)> members, int order)
 {
@@ -1824,9 +1875,14 @@ sealed class FlagEnum(string cName, string parameter, List<string> helpers, List
     public List<(string Name, ulong Value)> Members { get; } = members;
     public int Order { get; } = order;
 
+    /// <summary>The context structure of the one form of the helper that takes these values, where the comment says ("flags in bpf_sk_lookup context"); else null.</summary>
+    public string? Context { get; init; }
+
     /// <summary>The members of both, for a helper two enums are defined for.</summary>
     public FlagEnum Merge(FlagEnum other)
     {
+        if (Context != other.Context)
+            throw new InvalidOperationException($"{Members[0].Name} and {other.Members[0].Name} are of one parameter in different contexts");
         var merged = new List<(string Name, ulong Value)>(Members);
         foreach (var member in other.Members)
         {
@@ -1837,7 +1893,7 @@ sealed class FlagEnum(string cName, string parameter, List<string> helpers, List
                 throw new InvalidOperationException($"{member.Name} is {merged[known].Value} in one enum and {member.Value} in another");
         }
 
-        return new FlagEnum(CName, Parameter, Helpers.Union(other.Helpers).ToList(), merged, Math.Min(Order, other.Order));
+        return new FlagEnum(CName, Parameter, Helpers.Union(other.Helpers).ToList(), merged, Math.Min(Order, other.Order)) { Context = Context };
     }
 
     /// <summary>The C# type's name: a named enum's own (<c>bpf_adj_room_mode</c> is AdjRoomMode), else the helper's and the parameter's (SkbStoreBytesFlags).</summary>

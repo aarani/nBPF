@@ -40,6 +40,26 @@ public static partial class SkAssignUnchecked
     }
 }
 
+/// <summary>
+/// The sk_lookup form takes <c>default</c>, a null socket, but not one that only may be null: up to Linux 7.0 the verifier takes what a sockmap lookup
+/// gave as a socket after the check alone.
+/// </summary>
+[BpfObject(License = "GPL")]
+public static partial class SkLookupAssignUnchecked
+{
+    [MaxEntries(1)] static SockMap listeners;
+
+    [SkLookup]
+    public static SkAction Run(SkLookupContext ctx)
+    {
+        var sk = listeners.Lookup(0);
+        Bpf.SkAssign(ctx, sk, default); // NBPF1001, sk_lookup
+        if (!sk.IsNull)
+            Bpf.SkRelease(sk);
+        return SkAction.Pass;
+    }
+}
+
 /// <summary>The context of a cgroup's packet hook is that of a tc program, and the helper is not for it.</summary>
 [BpfObject(License = "GPL")]
 public static partial class SkAssignFromCgroup

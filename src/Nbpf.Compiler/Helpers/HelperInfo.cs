@@ -40,6 +40,9 @@ internal sealed record GrownStructureArgument(string Helper, int SizeParameter, 
 /// <param name="Parameters">The C parameters, each as the header writes them.</param>
 internal sealed record HelperInfo(int Id, string Name, KernelVersion Since, string ReturnType, string[] Parameters)
 {
+    /// <summary>The parameters of the further forms the header documents, for a helper overloaded by program type (<c>bpf_sk_assign</c>).</summary>
+    internal string[][] OtherForms { get; init; } = [];
+
     /// <summary>The kernel's own name, <c>bpf_ktime_get_ns</c>.</summary>
     internal string KernelName => "bpf_" + Name;
 
