@@ -7,7 +7,8 @@ namespace Nbpf.Kernel;
 
 /// <summary>
 /// The kernel functions programs may call (kfuncs), 274 of the 302 the pinned kernel and its modules tag (28 more are written by hand). The loader resolves each by name
-/// in the running kernel's BTF and its modules', and says which neither has.
+/// in the running kernel's BTF and its modules', and says which neither has. A pointer to a structure of scalars takes a kernel object or the program's
+/// own memory, and has an overload for each. Flags of a kfunc that BTF does not record (that it releases a reference, say) are the verifier's to check.
 /// </summary>
 public static partial class Kfuncs
 {
@@ -19,9 +20,25 @@ public static partial class Kfuncs
     [KfuncStub("__scx_bpf_dsq_insert_vtime", "0,1")]
     public static bool ScxBpfDsqInsertVtime(KPtr<Vmlinux.TaskStruct> p, KPtr<Vmlinux.ScxBpfDsqInsertVtimeArgs> args) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>__scx_bpf_dsq_insert_vtime</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>args</c> is the program's own memory (a map value, its stack) laid out as <c>scx_bpf_dsq_insert_vtime_args</c> (<c>Nbpf.Kernel.Structs.ScxBpfDsqInsertVtimeArgs</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("__scx_bpf_dsq_insert_vtime", "0,1")]
+    public static bool ScxBpfDsqInsertVtime<TScxBpfDsqInsertVtimeArgs>(KPtr<Vmlinux.TaskStruct> p, ref TScxBpfDsqInsertVtimeArgs args) where TScxBpfDsqInsertVtimeArgs : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>__scx_bpf_select_cpu_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("__scx_bpf_select_cpu_and", "0,1,2")]
     public static int ScxBpfSelectCpuAnd(KPtr<Vmlinux.TaskStruct> p, KPtr<Vmlinux.Cpumask> cpusAllowed, KPtr<Vmlinux.ScxBpfSelectCpuAndArgs> args) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>__scx_bpf_select_cpu_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>args</c> is the program's own memory (a map value, its stack) laid out as <c>scx_bpf_select_cpu_and_args</c> (<c>Nbpf.Kernel.Structs.ScxBpfSelectCpuAndArgs</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("__scx_bpf_select_cpu_and", "0,1,2")]
+    public static int ScxBpfSelectCpuAnd<TScxBpfSelectCpuAndArgs>(KPtr<Vmlinux.TaskStruct> p, KPtr<Vmlinux.Cpumask> cpusAllowed, ref TScxBpfSelectCpuAndArgs args) where TScxBpfSelectCpuAndArgs : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>__scx_bpf_select_cpu_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpusAllowed</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("__scx_bpf_select_cpu_and", "0,1,2")]
+    public static int ScxBpfSelectCpuAnd<TCpumask>(KPtr<Vmlinux.TaskStruct> p, ref readonly TCpumask cpusAllowed, KPtr<Vmlinux.ScxBpfSelectCpuAndArgs> args) where TCpumask : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>__scx_bpf_select_cpu_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpusAllowed</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>args</c> is the program's own memory (a map value, its stack) laid out as <c>scx_bpf_select_cpu_and_args</c> (<c>Nbpf.Kernel.Structs.ScxBpfSelectCpuAndArgs</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("__scx_bpf_select_cpu_and", "0,1,2")]
+    public static int ScxBpfSelectCpuAnd<TCpumask, TScxBpfSelectCpuAndArgs>(KPtr<Vmlinux.TaskStruct> p, ref readonly TCpumask cpusAllowed, ref TScxBpfSelectCpuAndArgs args) where TCpumask : unmanaged where TScxBpfSelectCpuAndArgs : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bbr_cwnd_event</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bbr_cwnd_event", "0,1")]
@@ -34,6 +51,10 @@ public static partial class Kfuncs
     /// <summary>The kernel function <c>bbr_main</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bbr_main", "0,1,2,3")]
     public static void BbrMain(KPtr<Vmlinux.Sock> sk, uint ack, int flag, KPtr<Vmlinux.RateSample> rs) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bbr_main</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>rs</c> is the program's own memory (a map value, its stack) laid out as <c>rate_sample</c> (<c>Nbpf.Kernel.Structs.RateSample</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bbr_main", "0,1,2,3")]
+    public static void BbrMain<TRateSample>(KPtr<Vmlinux.Sock> sk, uint ack, int flag, ref readonly TRateSample rs) where TRateSample : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bbr_min_tso_segs</c> (a kfunc of the module <c>tcp_bbr</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bbr_min_tso_segs", "0")]
@@ -115,29 +136,97 @@ public static partial class Kfuncs
     [KfuncStub("bpf_cpumask_acquire", "0")]
     public static KPtr<Vmlinux.BpfCpumask> BpfCpumaskAcquire(KPtr<Vmlinux.BpfCpumask> cpumask) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_acquire</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_acquire", "0")]
+    public static KPtr<Vmlinux.BpfCpumask> BpfCpumaskAcquire<TBpfCpumask>(ref TBpfCpumask cpumask) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_and", "0,1,2")]
     public static bool BpfCpumaskAnd(KPtr<Vmlinux.BpfCpumask> dst, KPtr<Vmlinux.Cpumask> src1, KPtr<Vmlinux.Cpumask> src2) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_and", "0,1,2")]
+    public static bool BpfCpumaskAnd<TSrc2>(KPtr<Vmlinux.BpfCpumask> dst, KPtr<Vmlinux.Cpumask> src1, ref readonly TSrc2 src2) where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_and", "0,1,2")]
+    public static bool BpfCpumaskAnd<TSrc1>(KPtr<Vmlinux.BpfCpumask> dst, ref readonly TSrc1 src1, KPtr<Vmlinux.Cpumask> src2) where TSrc1 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_and", "0,1,2")]
+    public static bool BpfCpumaskAnd<TSrc1, TSrc2>(KPtr<Vmlinux.BpfCpumask> dst, ref readonly TSrc1 src1, ref readonly TSrc2 src2) where TSrc1 : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_and", "0,1,2")]
+    public static bool BpfCpumaskAnd<TBpfCpumask>(ref TBpfCpumask dst, KPtr<Vmlinux.Cpumask> src1, KPtr<Vmlinux.Cpumask> src2) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_and", "0,1,2")]
+    public static bool BpfCpumaskAnd<TBpfCpumask, TSrc2>(ref TBpfCpumask dst, KPtr<Vmlinux.Cpumask> src1, ref readonly TSrc2 src2) where TBpfCpumask : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_and", "0,1,2")]
+    public static bool BpfCpumaskAnd<TBpfCpumask, TSrc1>(ref TBpfCpumask dst, ref readonly TSrc1 src1, KPtr<Vmlinux.Cpumask> src2) where TBpfCpumask : unmanaged where TSrc1 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_and", "0,1,2")]
+    public static bool BpfCpumaskAnd<TBpfCpumask, TSrc1, TSrc2>(ref TBpfCpumask dst, ref readonly TSrc1 src1, ref readonly TSrc2 src2) where TBpfCpumask : unmanaged where TSrc1 : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cpumask_any_and_distribute</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_any_and_distribute", "0,1")]
     public static uint BpfCpumaskAnyAndDistribute(KPtr<Vmlinux.Cpumask> src1, KPtr<Vmlinux.Cpumask> src2) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_any_and_distribute</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_any_and_distribute", "0,1")]
+    public static uint BpfCpumaskAnyAndDistribute<TSrc2>(KPtr<Vmlinux.Cpumask> src1, ref readonly TSrc2 src2) where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_any_and_distribute</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_any_and_distribute", "0,1")]
+    public static uint BpfCpumaskAnyAndDistribute<TSrc1>(ref readonly TSrc1 src1, KPtr<Vmlinux.Cpumask> src2) where TSrc1 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_any_and_distribute</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_any_and_distribute", "0,1")]
+    public static uint BpfCpumaskAnyAndDistribute<TSrc1, TSrc2>(ref readonly TSrc1 src1, ref readonly TSrc2 src2) where TSrc1 : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_any_distribute</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_any_distribute", "0")]
     public static uint BpfCpumaskAnyDistribute(KPtr<Vmlinux.Cpumask> cpumask) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_any_distribute</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_any_distribute", "0")]
+    public static uint BpfCpumaskAnyDistribute<TCpumask>(ref readonly TCpumask cpumask) where TCpumask : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cpumask_clear</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_clear", "0")]
     public static void BpfCpumaskClear(KPtr<Vmlinux.BpfCpumask> cpumask) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_clear</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_clear", "0")]
+    public static void BpfCpumaskClear<TBpfCpumask>(ref TBpfCpumask cpumask) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_clear_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_clear_cpu", "0,1")]
     public static void BpfCpumaskClearCpu(uint cpu, KPtr<Vmlinux.BpfCpumask> cpumask) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_clear_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_clear_cpu", "0,1")]
+    public static void BpfCpumaskClearCpu<TBpfCpumask>(uint cpu, ref TBpfCpumask cpumask) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_copy</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_copy", "0,1")]
     public static void BpfCpumaskCopy(KPtr<Vmlinux.BpfCpumask> dst, KPtr<Vmlinux.Cpumask> src) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_copy</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_copy", "0,1")]
+    public static void BpfCpumaskCopy<TCpumask>(KPtr<Vmlinux.BpfCpumask> dst, ref readonly TCpumask src) where TCpumask : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_copy</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_copy", "0,1")]
+    public static void BpfCpumaskCopy<TBpfCpumask>(ref TBpfCpumask dst, KPtr<Vmlinux.Cpumask> src) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_copy</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only. <c>src</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_copy", "0,1")]
+    public static void BpfCpumaskCopy<TBpfCpumask, TCpumask>(ref TBpfCpumask dst, ref readonly TCpumask src) where TBpfCpumask : unmanaged where TCpumask : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cpumask_create</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_create", "")]
@@ -147,73 +236,225 @@ public static partial class Kfuncs
     [KfuncStub("bpf_cpumask_empty", "0")]
     public static bool BpfCpumaskEmpty(KPtr<Vmlinux.Cpumask> cpumask) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_empty</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_empty", "0")]
+    public static bool BpfCpumaskEmpty<TCpumask>(ref readonly TCpumask cpumask) where TCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_equal</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_equal", "0,1")]
     public static bool BpfCpumaskEqual(KPtr<Vmlinux.Cpumask> src1, KPtr<Vmlinux.Cpumask> src2) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_equal</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_equal", "0,1")]
+    public static bool BpfCpumaskEqual<TSrc2>(KPtr<Vmlinux.Cpumask> src1, ref readonly TSrc2 src2) where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_equal</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_equal", "0,1")]
+    public static bool BpfCpumaskEqual<TSrc1>(ref readonly TSrc1 src1, KPtr<Vmlinux.Cpumask> src2) where TSrc1 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_equal</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_equal", "0,1")]
+    public static bool BpfCpumaskEqual<TSrc1, TSrc2>(ref readonly TSrc1 src1, ref readonly TSrc2 src2) where TSrc1 : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cpumask_first</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_first", "0")]
     public static uint BpfCpumaskFirst(KPtr<Vmlinux.Cpumask> cpumask) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_first</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_first", "0")]
+    public static uint BpfCpumaskFirst<TCpumask>(ref readonly TCpumask cpumask) where TCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_first_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_first_and", "0,1")]
     public static uint BpfCpumaskFirstAnd(KPtr<Vmlinux.Cpumask> src1, KPtr<Vmlinux.Cpumask> src2) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_first_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_first_and", "0,1")]
+    public static uint BpfCpumaskFirstAnd<TSrc2>(KPtr<Vmlinux.Cpumask> src1, ref readonly TSrc2 src2) where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_first_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_first_and", "0,1")]
+    public static uint BpfCpumaskFirstAnd<TSrc1>(ref readonly TSrc1 src1, KPtr<Vmlinux.Cpumask> src2) where TSrc1 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_first_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_first_and", "0,1")]
+    public static uint BpfCpumaskFirstAnd<TSrc1, TSrc2>(ref readonly TSrc1 src1, ref readonly TSrc2 src2) where TSrc1 : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cpumask_first_zero</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_first_zero", "0")]
     public static uint BpfCpumaskFirstZero(KPtr<Vmlinux.Cpumask> cpumask) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_first_zero</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_first_zero", "0")]
+    public static uint BpfCpumaskFirstZero<TCpumask>(ref readonly TCpumask cpumask) where TCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_full</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_full", "0")]
     public static bool BpfCpumaskFull(KPtr<Vmlinux.Cpumask> cpumask) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_full</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_full", "0")]
+    public static bool BpfCpumaskFull<TCpumask>(ref readonly TCpumask cpumask) where TCpumask : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cpumask_intersects</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_intersects", "0,1")]
     public static bool BpfCpumaskIntersects(KPtr<Vmlinux.Cpumask> src1, KPtr<Vmlinux.Cpumask> src2) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_intersects</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_intersects", "0,1")]
+    public static bool BpfCpumaskIntersects<TSrc2>(KPtr<Vmlinux.Cpumask> src1, ref readonly TSrc2 src2) where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_intersects</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_intersects", "0,1")]
+    public static bool BpfCpumaskIntersects<TSrc1>(ref readonly TSrc1 src1, KPtr<Vmlinux.Cpumask> src2) where TSrc1 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_intersects</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_intersects", "0,1")]
+    public static bool BpfCpumaskIntersects<TSrc1, TSrc2>(ref readonly TSrc1 src1, ref readonly TSrc2 src2) where TSrc1 : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_or</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_or", "0,1,2")]
     public static void BpfCpumaskOr(KPtr<Vmlinux.BpfCpumask> dst, KPtr<Vmlinux.Cpumask> src1, KPtr<Vmlinux.Cpumask> src2) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_or</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_or", "0,1,2")]
+    public static void BpfCpumaskOr<TSrc2>(KPtr<Vmlinux.BpfCpumask> dst, KPtr<Vmlinux.Cpumask> src1, ref readonly TSrc2 src2) where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_or</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_or", "0,1,2")]
+    public static void BpfCpumaskOr<TSrc1>(KPtr<Vmlinux.BpfCpumask> dst, ref readonly TSrc1 src1, KPtr<Vmlinux.Cpumask> src2) where TSrc1 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_or</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_or", "0,1,2")]
+    public static void BpfCpumaskOr<TSrc1, TSrc2>(KPtr<Vmlinux.BpfCpumask> dst, ref readonly TSrc1 src1, ref readonly TSrc2 src2) where TSrc1 : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_or</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_or", "0,1,2")]
+    public static void BpfCpumaskOr<TBpfCpumask>(ref TBpfCpumask dst, KPtr<Vmlinux.Cpumask> src1, KPtr<Vmlinux.Cpumask> src2) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_or</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_or", "0,1,2")]
+    public static void BpfCpumaskOr<TBpfCpumask, TSrc2>(ref TBpfCpumask dst, KPtr<Vmlinux.Cpumask> src1, ref readonly TSrc2 src2) where TBpfCpumask : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_or</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_or", "0,1,2")]
+    public static void BpfCpumaskOr<TBpfCpumask, TSrc1>(ref TBpfCpumask dst, ref readonly TSrc1 src1, KPtr<Vmlinux.Cpumask> src2) where TBpfCpumask : unmanaged where TSrc1 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_or</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_or", "0,1,2")]
+    public static void BpfCpumaskOr<TBpfCpumask, TSrc1, TSrc2>(ref TBpfCpumask dst, ref readonly TSrc1 src1, ref readonly TSrc2 src2) where TBpfCpumask : unmanaged where TSrc1 : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cpumask_populate</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
     [KfuncStub("bpf_cpumask_populate", "0,1,s1")]
     public static int BpfCpumaskPopulate<T>(KPtr<Vmlinux.BpfCpumask> cpumask, ref T src) where T : unmanaged => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_populate</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_populate", "0,1,s1")]
+    public static int BpfCpumaskPopulate<T, TBpfCpumask>(ref TBpfCpumask cpumask, ref T src) where T : unmanaged where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_release</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_release", "0")]
     public static void BpfCpumaskRelease(KPtr<Vmlinux.BpfCpumask> cpumask) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_release</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_release", "0")]
+    public static void BpfCpumaskRelease<TBpfCpumask>(ref TBpfCpumask cpumask) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cpumask_set_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_set_cpu", "0,1")]
     public static void BpfCpumaskSetCpu(uint cpu, KPtr<Vmlinux.BpfCpumask> cpumask) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_set_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_set_cpu", "0,1")]
+    public static void BpfCpumaskSetCpu<TBpfCpumask>(uint cpu, ref TBpfCpumask cpumask) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_setall</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_setall", "0")]
     public static void BpfCpumaskSetall(KPtr<Vmlinux.BpfCpumask> cpumask) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_setall</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_setall", "0")]
+    public static void BpfCpumaskSetall<TBpfCpumask>(ref TBpfCpumask cpumask) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cpumask_subset</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_subset", "0,1")]
     public static bool BpfCpumaskSubset(KPtr<Vmlinux.Cpumask> src1, KPtr<Vmlinux.Cpumask> src2) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_subset</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_subset", "0,1")]
+    public static bool BpfCpumaskSubset<TSrc2>(KPtr<Vmlinux.Cpumask> src1, ref readonly TSrc2 src2) where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_subset</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_subset", "0,1")]
+    public static bool BpfCpumaskSubset<TSrc1>(ref readonly TSrc1 src1, KPtr<Vmlinux.Cpumask> src2) where TSrc1 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_subset</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_subset", "0,1")]
+    public static bool BpfCpumaskSubset<TSrc1, TSrc2>(ref readonly TSrc1 src1, ref readonly TSrc2 src2) where TSrc1 : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_test_and_clear_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_test_and_clear_cpu", "0,1")]
     public static bool BpfCpumaskTestAndClearCpu(uint cpu, KPtr<Vmlinux.BpfCpumask> cpumask) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_test_and_clear_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_test_and_clear_cpu", "0,1")]
+    public static bool BpfCpumaskTestAndClearCpu<TBpfCpumask>(uint cpu, ref TBpfCpumask cpumask) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cpumask_test_and_set_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_test_and_set_cpu", "0,1")]
     public static bool BpfCpumaskTestAndSetCpu(uint cpu, KPtr<Vmlinux.BpfCpumask> cpumask) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_test_and_set_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_test_and_set_cpu", "0,1")]
+    public static bool BpfCpumaskTestAndSetCpu<TBpfCpumask>(uint cpu, ref TBpfCpumask cpumask) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_test_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_test_cpu", "0,1")]
     public static bool BpfCpumaskTestCpu(uint cpu, KPtr<Vmlinux.Cpumask> cpumask) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_test_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_test_cpu", "0,1")]
+    public static bool BpfCpumaskTestCpu<TCpumask>(uint cpu, ref readonly TCpumask cpumask) where TCpumask : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_cpumask_weight</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_weight", "0")]
     public static uint BpfCpumaskWeight(KPtr<Vmlinux.Cpumask> cpumask) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_cpumask_weight</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_weight", "0")]
+    public static uint BpfCpumaskWeight<TCpumask>(ref readonly TCpumask cpumask) where TCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_cpumask_xor</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_cpumask_xor", "0,1,2")]
     public static void BpfCpumaskXor(KPtr<Vmlinux.BpfCpumask> dst, KPtr<Vmlinux.Cpumask> src1, KPtr<Vmlinux.Cpumask> src2) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_xor</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_xor", "0,1,2")]
+    public static void BpfCpumaskXor<TSrc2>(KPtr<Vmlinux.BpfCpumask> dst, KPtr<Vmlinux.Cpumask> src1, ref readonly TSrc2 src2) where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_xor</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_xor", "0,1,2")]
+    public static void BpfCpumaskXor<TSrc1>(KPtr<Vmlinux.BpfCpumask> dst, ref readonly TSrc1 src1, KPtr<Vmlinux.Cpumask> src2) where TSrc1 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_xor</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_xor", "0,1,2")]
+    public static void BpfCpumaskXor<TSrc1, TSrc2>(KPtr<Vmlinux.BpfCpumask> dst, ref readonly TSrc1 src1, ref readonly TSrc2 src2) where TSrc1 : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_xor</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_xor", "0,1,2")]
+    public static void BpfCpumaskXor<TBpfCpumask>(ref TBpfCpumask dst, KPtr<Vmlinux.Cpumask> src1, KPtr<Vmlinux.Cpumask> src2) where TBpfCpumask : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_xor</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_xor", "0,1,2")]
+    public static void BpfCpumaskXor<TBpfCpumask, TSrc2>(ref TBpfCpumask dst, KPtr<Vmlinux.Cpumask> src1, ref readonly TSrc2 src2) where TBpfCpumask : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_xor</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_xor", "0,1,2")]
+    public static void BpfCpumaskXor<TBpfCpumask, TSrc1>(ref TBpfCpumask dst, ref readonly TSrc1 src1, KPtr<Vmlinux.Cpumask> src2) where TBpfCpumask : unmanaged where TSrc1 : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_cpumask_xor</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>dst</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_cpumask</c> (<c>Nbpf.Kernel.Structs.BpfCpumask</c>), which the verifier allows for a structure of scalars only. <c>src1</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only. <c>src2</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_cpumask_xor", "0,1,2")]
+    public static void BpfCpumaskXor<TBpfCpumask, TSrc1, TSrc2>(ref TBpfCpumask dst, ref readonly TSrc1 src1, ref readonly TSrc2 src2) where TBpfCpumask : unmanaged where TSrc1 : unmanaged where TSrc2 : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_crypto_ctx_acquire</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_crypto_ctx_acquire", "0")]
@@ -251,7 +492,11 @@ public static partial class Kfuncs
     [KfuncStub("bpf_ct_release", "0")]
     public static void BpfCtRelease(KPtr<Vmlinux.NfConn> nfct) => throw KernelOnly.Exception();
 
-    /// <summary>The kernel function <c>bpf_ct_set_nat_info</c> (a kfunc of the module <c>nf_nat</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>addr</c> is a <c>nf_inet_addr</c> (<c>Nbpf.Kernel.Structs.NfInetAddr</c>).</summary>
+    /// <summary>The kernel function <c>bpf_ct_set_nat_info</c> (a kfunc of the module <c>nf_nat</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_ct_set_nat_info", "0,1,2,3")]
+    public static int BpfCtSetNatInfo(KPtr<Vmlinux.NfConnInit> nfct, KPtr<Vmlinux.NfInetAddr> addr, int port, uint manip) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_ct_set_nat_info</c> (a kfunc of the module <c>nf_nat</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>addr</c> is the program's own memory (a map value, its stack) laid out as <c>nf_inet_addr</c> (<c>Nbpf.Kernel.Structs.NfInetAddr</c>), which the verifier allows for a structure of scalars only.</summary>
     [KfuncStub("bpf_ct_set_nat_info", "0,1,2,3")]
     public static int BpfCtSetNatInfo<TNfInetAddr>(KPtr<Vmlinux.NfConnInit> nfct, ref TNfInetAddr addr, int port, uint manip) where TNfInetAddr : unmanaged => throw KernelOnly.Exception();
 
@@ -471,6 +716,10 @@ public static partial class Kfuncs
     [KfuncStub("bpf_kfunc_call_memb_release", "0")]
     public static void BpfKfuncCallMembRelease(KPtr<Vmlinux.ProgTestMember> p) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_kfunc_call_memb_release</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>p</c> is the program's own memory (a map value, its stack) laid out as <c>prog_test_member</c> (<c>Nbpf.Kernel.Structs.ProgTestMember</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_kfunc_call_memb_release", "0")]
+    public static void BpfKfuncCallMembRelease<TProgTestMember>(ref TProgTestMember p) where TProgTestMember : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_kfunc_call_test_release</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_kfunc_call_test_release", "0")]
     public static void BpfKfuncCallTestRelease(KPtr<Vmlinux.ProgTestRefKfunc> p) => throw KernelOnly.Exception();
@@ -631,7 +880,11 @@ public static partial class Kfuncs
     [KfuncStub("bpf_skb_ct_lookup", "0,1,s1,2,s2")]
     public static KPtr<Vmlinux.NfConn> BpfSkbCtLookup<T, TBuffer>(SkBuffContext skbCtx, ref T bpfTuple, ref TBuffer opts) where T : unmanaged where TBuffer : unmanaged => throw KernelOnly.Exception();
 
-    /// <summary>The kernel function <c>bpf_skb_get_fou_encap</c> (a kfunc of the module <c>fou</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>encap</c> is a <c>bpf_fou_encap</c> (<c>Nbpf.Kernel.Structs.BpfFouEncap</c>).</summary>
+    /// <summary>The kernel function <c>bpf_skb_get_fou_encap</c> (a kfunc of the module <c>fou</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_skb_get_fou_encap", "0,1")]
+    public static int BpfSkbGetFouEncap(SkBuffContext skbCtx, KPtr<Vmlinux.BpfFouEncap> encap) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_skb_get_fou_encap</c> (a kfunc of the module <c>fou</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>encap</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_fou_encap</c> (<c>Nbpf.Kernel.Structs.BpfFouEncap</c>), which the verifier allows for a structure of scalars only.</summary>
     [KfuncStub("bpf_skb_get_fou_encap", "0,1")]
     public static int BpfSkbGetFouEncap<TBpfFouEncap>(SkBuffContext skbCtx, ref TBpfFouEncap encap) where TBpfFouEncap : unmanaged => throw KernelOnly.Exception();
 
@@ -639,17 +892,29 @@ public static partial class Kfuncs
     [KfuncStub("bpf_skb_get_hash", "0")]
     public static uint BpfSkbGetHash(KPtr<Vmlinux.SkBuff> skb) => throw KernelOnly.Exception();
 
-    /// <summary>The kernel function <c>bpf_skb_get_xfrm_info</c> (a kfunc of the module <c>xfrm_interface</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>to</c> is a <c>bpf_xfrm_info</c> (<c>Nbpf.Kernel.Structs.BpfXfrmInfo</c>).</summary>
+    /// <summary>The kernel function <c>bpf_skb_get_xfrm_info</c> (a kfunc of the module <c>xfrm_interface</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_skb_get_xfrm_info", "0,1")]
+    public static int BpfSkbGetXfrmInfo(SkBuffContext skbCtx, KPtr<Vmlinux.BpfXfrmInfo> to) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_skb_get_xfrm_info</c> (a kfunc of the module <c>xfrm_interface</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>to</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_xfrm_info</c> (<c>Nbpf.Kernel.Structs.BpfXfrmInfo</c>), which the verifier allows for a structure of scalars only.</summary>
     [KfuncStub("bpf_skb_get_xfrm_info", "0,1")]
     public static int BpfSkbGetXfrmInfo<TBpfXfrmInfo>(SkBuffContext skbCtx, ref TBpfXfrmInfo to) where TBpfXfrmInfo : unmanaged => throw KernelOnly.Exception();
 
-    /// <summary>The kernel function <c>bpf_skb_set_fou_encap</c> (a kfunc of the module <c>fou</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>encap</c> is a <c>bpf_fou_encap</c> (<c>Nbpf.Kernel.Structs.BpfFouEncap</c>).</summary>
+    /// <summary>The kernel function <c>bpf_skb_set_fou_encap</c> (a kfunc of the module <c>fou</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_skb_set_fou_encap", "0,1,2")]
+    public static int BpfSkbSetFouEncap(SkBuffContext skbCtx, KPtr<Vmlinux.BpfFouEncap> encap, int type) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_skb_set_fou_encap</c> (a kfunc of the module <c>fou</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>encap</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_fou_encap</c> (<c>Nbpf.Kernel.Structs.BpfFouEncap</c>), which the verifier allows for a structure of scalars only.</summary>
     [KfuncStub("bpf_skb_set_fou_encap", "0,1,2")]
     public static int BpfSkbSetFouEncap<TBpfFouEncap>(SkBuffContext skbCtx, ref TBpfFouEncap encap, int type) where TBpfFouEncap : unmanaged => throw KernelOnly.Exception();
 
-    /// <summary>The kernel function <c>bpf_skb_set_xfrm_info</c> (a kfunc of the module <c>xfrm_interface</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>from</c> is a <c>bpf_xfrm_info</c> (<c>Nbpf.Kernel.Structs.BpfXfrmInfo</c>).</summary>
+    /// <summary>The kernel function <c>bpf_skb_set_xfrm_info</c> (a kfunc of the module <c>xfrm_interface</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_skb_set_xfrm_info", "0,1")]
-    public static int BpfSkbSetXfrmInfo<TBpfXfrmInfo>(SkBuffContext skbCtx, in TBpfXfrmInfo from) where TBpfXfrmInfo : unmanaged => throw KernelOnly.Exception();
+    public static int BpfSkbSetXfrmInfo(SkBuffContext skbCtx, KPtr<Vmlinux.BpfXfrmInfo> from) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_skb_set_xfrm_info</c> (a kfunc of the module <c>xfrm_interface</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>from</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_xfrm_info</c> (<c>Nbpf.Kernel.Structs.BpfXfrmInfo</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_skb_set_xfrm_info", "0,1")]
+    public static int BpfSkbSetXfrmInfo<TBpfXfrmInfo>(SkBuffContext skbCtx, ref readonly TBpfXfrmInfo from) where TBpfXfrmInfo : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>bpf_sock_addr_set_sun_path</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. A buffer's size is its type's.</summary>
     [KfuncStub("bpf_sock_addr_set_sun_path", "0,1,s1")]
@@ -759,6 +1024,10 @@ public static partial class Kfuncs
     [KfuncStub("bpf_timer_cancel_async", "0")]
     public static int BpfTimerCancelAsync(KPtr<Vmlinux.BpfTimer> timer) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>bpf_timer_cancel_async</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>timer</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_timer</c> (<c>Nbpf.Kernel.Structs.BpfTimer</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_timer_cancel_async", "0")]
+    public static int BpfTimerCancelAsync<TBpfTimer>(ref TBpfTimer timer) where TBpfTimer : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>bpf_verify_pkcs7_signature</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("bpf_verify_pkcs7_signature", "0,1,2")]
     public static int BpfVerifyPkcs7Signature(ref BpfDynptr dataP, ref BpfDynptr sigP, KPtr<Vmlinux.BpfKey> trustedKeyring) => throw KernelOnly.Exception();
@@ -779,7 +1048,19 @@ public static partial class Kfuncs
     [KfuncStub("bpf_xdp_ct_lookup", "0,1,s1,2,s2")]
     public static KPtr<Vmlinux.NfConn> BpfXdpCtLookup<T, TBuffer>(XdpContext xdpCtx, ref T bpfTuple, ref TBuffer opts) where T : unmanaged where TBuffer : unmanaged => throw KernelOnly.Exception();
 
-    /// <summary>The kernel function <c>bpf_xdp_flow_lookup</c> (a kfunc of the module <c>nf_flow_table</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>fibTuple</c> is a <c>bpf_fib_lookup</c> (<c>Nbpf.Kernel.Structs.BpfFibLookup</c>). <c>opts</c> is a <c>bpf_flowtable_opts</c> (<c>Nbpf.Kernel.Structs.BpfFlowtableOpts</c>).</summary>
+    /// <summary>The kernel function <c>bpf_xdp_flow_lookup</c> (a kfunc of the module <c>nf_flow_table</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say.</summary>
+    [KfuncStub("bpf_xdp_flow_lookup", "0,1,2,3")]
+    public static KPtr<Vmlinux.FlowOffloadTupleRhash> BpfXdpFlowLookup(XdpContext ctx, KPtr<Vmlinux.BpfFibLookup> fibTuple, KPtr<Vmlinux.BpfFlowtableOpts> opts, uint optsLen) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_xdp_flow_lookup</c> (a kfunc of the module <c>nf_flow_table</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>opts</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_flowtable_opts</c> (<c>Nbpf.Kernel.Structs.BpfFlowtableOpts</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_xdp_flow_lookup", "0,1,2,3")]
+    public static KPtr<Vmlinux.FlowOffloadTupleRhash> BpfXdpFlowLookup<TBpfFlowtableOpts>(XdpContext ctx, KPtr<Vmlinux.BpfFibLookup> fibTuple, ref TBpfFlowtableOpts opts, uint optsLen) where TBpfFlowtableOpts : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_xdp_flow_lookup</c> (a kfunc of the module <c>nf_flow_table</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>fibTuple</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_fib_lookup</c> (<c>Nbpf.Kernel.Structs.BpfFibLookup</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("bpf_xdp_flow_lookup", "0,1,2,3")]
+    public static KPtr<Vmlinux.FlowOffloadTupleRhash> BpfXdpFlowLookup<TBpfFibLookup>(XdpContext ctx, ref TBpfFibLookup fibTuple, KPtr<Vmlinux.BpfFlowtableOpts> opts, uint optsLen) where TBpfFibLookup : unmanaged => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>bpf_xdp_flow_lookup</c> (a kfunc of the module <c>nf_flow_table</c>, which has to be loaded); which program types may call it, and from which release, is the kernel's to say. <c>fibTuple</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_fib_lookup</c> (<c>Nbpf.Kernel.Structs.BpfFibLookup</c>), which the verifier allows for a structure of scalars only. <c>opts</c> is the program's own memory (a map value, its stack) laid out as <c>bpf_flowtable_opts</c> (<c>Nbpf.Kernel.Structs.BpfFlowtableOpts</c>), which the verifier allows for a structure of scalars only.</summary>
     [KfuncStub("bpf_xdp_flow_lookup", "0,1,2,3")]
     public static KPtr<Vmlinux.FlowOffloadTupleRhash> BpfXdpFlowLookup<TBpfFibLookup, TBpfFlowtableOpts>(XdpContext ctx, ref TBpfFibLookup fibTuple, ref TBpfFlowtableOpts opts, uint optsLen) where TBpfFibLookup : unmanaged where TBpfFlowtableOpts : unmanaged => throw KernelOnly.Exception();
 
@@ -811,6 +1092,10 @@ public static partial class Kfuncs
     [KfuncStub("crash_kexec", "0")]
     public static void CrashKexec(KPtr<Vmlinux.PtRegs> regs) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>crash_kexec</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>regs</c> is the program's own memory (a map value, its stack) laid out as <c>pt_regs</c> (<c>Nbpf.Kernel.Structs.PtRegs</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("crash_kexec", "0")]
+    public static void CrashKexec<TPtRegs>(ref TPtRegs regs) where TPtRegs : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>css_rstat_flush</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("css_rstat_flush", "0")]
     public static void CssRstatFlush(KPtr<Vmlinux.CgroupSubsysState> css) => throw KernelOnly.Exception();
@@ -822,6 +1107,10 @@ public static partial class Kfuncs
     /// <summary>The kernel function <c>cubictcp_acked</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("cubictcp_acked", "0,1")]
     public static void CubictcpAcked(KPtr<Vmlinux.Sock> sk, KPtr<Vmlinux.AckSample> sample) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>cubictcp_acked</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>sample</c> is the program's own memory (a map value, its stack) laid out as <c>ack_sample</c> (<c>Nbpf.Kernel.Structs.AckSample</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("cubictcp_acked", "0,1")]
+    public static void CubictcpAcked<TAckSample>(KPtr<Vmlinux.Sock> sk, ref readonly TAckSample sample) where TAckSample : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>cubictcp_cong_avoid</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("cubictcp_cong_avoid", "0,1,2")]
@@ -1027,25 +1316,49 @@ public static partial class Kfuncs
     [KfuncStub("scx_bpf_pick_any_cpu", "0,1")]
     public static int ScxBpfPickAnyCpu(KPtr<Vmlinux.Cpumask> cpusAllowed, ulong flags) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>scx_bpf_pick_any_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpusAllowed</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("scx_bpf_pick_any_cpu", "0,1")]
+    public static int ScxBpfPickAnyCpu<TCpumask>(ref readonly TCpumask cpusAllowed, ulong flags) where TCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>scx_bpf_pick_any_cpu_node</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("scx_bpf_pick_any_cpu_node", "0,1,2")]
     public static int ScxBpfPickAnyCpuNode(KPtr<Vmlinux.Cpumask> cpusAllowed, int node, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_pick_any_cpu_node</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpusAllowed</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("scx_bpf_pick_any_cpu_node", "0,1,2")]
+    public static int ScxBpfPickAnyCpuNode<TCpumask>(ref readonly TCpumask cpusAllowed, int node, ulong flags) where TCpumask : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>scx_bpf_pick_idle_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("scx_bpf_pick_idle_cpu", "0,1")]
     public static int ScxBpfPickIdleCpu(KPtr<Vmlinux.Cpumask> cpusAllowed, ulong flags) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>scx_bpf_pick_idle_cpu</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpusAllowed</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("scx_bpf_pick_idle_cpu", "0,1")]
+    public static int ScxBpfPickIdleCpu<TCpumask>(ref readonly TCpumask cpusAllowed, ulong flags) where TCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>scx_bpf_pick_idle_cpu_node</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("scx_bpf_pick_idle_cpu_node", "0,1,2")]
     public static int ScxBpfPickIdleCpuNode(KPtr<Vmlinux.Cpumask> cpusAllowed, int node, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_pick_idle_cpu_node</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpusAllowed</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("scx_bpf_pick_idle_cpu_node", "0,1,2")]
+    public static int ScxBpfPickIdleCpuNode<TCpumask>(ref readonly TCpumask cpusAllowed, int node, ulong flags) where TCpumask : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>scx_bpf_put_cpumask</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("scx_bpf_put_cpumask", "0")]
     public static void ScxBpfPutCpumask(KPtr<Vmlinux.Cpumask> cpumask) => throw KernelOnly.Exception();
 
+    /// <summary>The kernel function <c>scx_bpf_put_cpumask</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpumask</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("scx_bpf_put_cpumask", "0")]
+    public static void ScxBpfPutCpumask<TCpumask>(ref readonly TCpumask cpumask) where TCpumask : unmanaged => throw KernelOnly.Exception();
+
     /// <summary>The kernel function <c>scx_bpf_put_idle_cpumask</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("scx_bpf_put_idle_cpumask", "0")]
     public static void ScxBpfPutIdleCpumask(KPtr<Vmlinux.Cpumask> idleMask) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_put_idle_cpumask</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>idleMask</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("scx_bpf_put_idle_cpumask", "0")]
+    public static void ScxBpfPutIdleCpumask<TCpumask>(ref readonly TCpumask idleMask) where TCpumask : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>scx_bpf_reenqueue_local</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("scx_bpf_reenqueue_local", "")]
@@ -1058,6 +1371,10 @@ public static partial class Kfuncs
     /// <summary>The kernel function <c>scx_bpf_select_cpu_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("scx_bpf_select_cpu_and", "0,1,2,3,4")]
     public static int ScxBpfSelectCpuAnd(KPtr<Vmlinux.TaskStruct> p, int prevCpu, ulong wakeFlags, KPtr<Vmlinux.Cpumask> cpusAllowed, ulong flags) => throw KernelOnly.Exception();
+
+    /// <summary>The kernel function <c>scx_bpf_select_cpu_and</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say. <c>cpusAllowed</c> is the program's own memory (a map value, its stack) laid out as <c>cpumask</c> (<c>Nbpf.Kernel.Structs.Cpumask</c>), which the verifier allows for a structure of scalars only.</summary>
+    [KfuncStub("scx_bpf_select_cpu_and", "0,1,2,3,4")]
+    public static int ScxBpfSelectCpuAnd<TCpumask>(KPtr<Vmlinux.TaskStruct> p, int prevCpu, ulong wakeFlags, ref readonly TCpumask cpusAllowed, ulong flags) where TCpumask : unmanaged => throw KernelOnly.Exception();
 
     /// <summary>The kernel function <c>scx_bpf_select_cpu_dfl</c> (a kfunc); which program types may call it, and from which release, is the kernel's to say.</summary>
     [KfuncStub("scx_bpf_select_cpu_dfl", "0,1,2,3")]

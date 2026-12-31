@@ -869,8 +869,19 @@ The kfuncs of struct_ops interfaces (sched_ext, the congestion controls, HID-BPF
 kernel has depends on its release and configuration. A qdisc's `enqueue` takes its drop list as `KPtr<Vmlinux.BpfSkBuffPtr>`, which is how the verifier types the
 `struct sk_buff **` of the kernel's prototype.
 
+**Structure pointers: a kernel object or the program's memory.** The verifier decides this from the register first (`get_kfunc_ptr_arg_type`): a pointer to a
+kernel object is taken as that object, whatever the structure is, and anything else (the stack, a map value) is taken as memory, which it allows only for a
+structure of scalars (`__btf_type_is_scalar_struct`: integers, 32-bit enums, arrays of them, and structures and unions of those, three deep). The generator
+computes the same from the BTF, for every kfunc. A structure that is not scalars only is a `KPtr<Vmlinux.X>`. One that is has both, as overloads: the `KPtr`, and
+`ref TX` (`ref readonly` where the kernel's parameter is `const`) of any unmanaged type laid out as the structure, so a `cpumask` kfunc takes `task.CpusPtr` or a
+mask in a map value, and `BpfSkbSetFouEncap` takes a `bpf_fou_encap` on the stack. A kfunc's flags are not in BTF, so the generator cannot leave out an
+overload that they rule out: `BpfCpumaskRelease` has a memory overload, which the verifier refuses, since only a reference it handed out can be released.
+(Dynptrs, iterators, `bpf_wq`, `bpf_res_spin_lock` and `bpf_task_work` have their own types, as the verifier has rules of their own for them.)
+
 **Kfuncs of modules.** The kfuncs of the pinned release's modules (conntrack's and NAT's, flow tables', FOU's, XFRM interfaces', BBR's and DCTCP's) are generated
-from their pinned split BTF, and each stub says its module, which has to be loaded. Conntrack is the usual one, `nf_conntrack` being a module on common
+from their pinned split BTF, and each stub says its module, which has to be loaded. Which modules are pinned is computed, not listed:
+`eng/fetch-ubuntu-btf.sh` reads the BTF of every module the release ships and keeps each with a kfunc, or with a struct_ops structure of its own (SMC's
+`smc_hs_ctrl`, which a `[StructOps]` class can implement). Conntrack is the usual one, `nf_conntrack` being a module on common
 distributions: a tc or XDP program looks a flow up and reads its `struct nf_conn` (`Nbpf.Kernel.Types.Net`), rather than keep an LRU map of its own.
 
 ```csharp
@@ -885,8 +896,7 @@ var status = ct.Status;
 Kfuncs.BpfCtRelease(ct);
 ```
 
-The generated `bpf_ct_opts` is 16 bytes, which the kfuncs take from Linux 6.11; older kernels take only its first 12: declare a struct of those for them. A pointer to a structure the caller fills
-(`bpf_xfrm_info`, `bpf_fou_encap`, `nf_inet_addr`, the flow lookup's `bpf_fib_lookup` and `bpf_flowtable_opts`) is a `ref T` or `in T` of the program's own.
+The generated `bpf_ct_opts` is 16 bytes, which the kfuncs take from Linux 6.11; older kernels take only its first 12: declare a struct of those for them.
 
 A call is a `call` with `BPF_PSEUDO_KFUNC_CALL` relocated against an undefined symbol; the object's BTF declares the function `extern` with the pinned
 prototype, in `.ksyms`, which is what libbpf and nBPF's loader resolve by name against the running kernel and its modules. The verifier enforces the rest: trusted arguments,
@@ -1286,7 +1296,7 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   (underscores and case aside), constants set data members, and the object writes the variable and its relocations as clang does, so libbpf reads them too. A
   member's program is checked against the member's function type. **A data member is an integer, bool, enum or character array**, what a C# constant can say: a member
   that is a struct or union, or any other array or a pointer, cannot be set (NBPF2006) and is left zero. In the pinned kernel the only structures nested in one a
-  program can implement are the `list` links of `tcp_congestion_ops` and `hid_bpf_ops`, which are the kernel's own. A class, not an interface implementation: a structure's members are all optional, and there are
+  program can implement are the `list` links of `tcp_congestion_ops`, `hid_bpf_ops` and `smc_hs_ctrl`, which are the kernel's own. A class, not an interface implementation: a structure's members are all optional, and there are
   hundreds of structures to stay generic over.
 
 ### What M14 settled

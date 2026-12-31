@@ -39,9 +39,6 @@ var kfuncs = Tagged(graph.Types).Concat(moduleOf.Keys).OrderBy(f => f.Name, Stri
 if (kfuncs.GroupBy(f => f.Name).FirstOrDefault(g => g.Count() > 1) is { } twice)
     return Fail($"'{twice.Key}' is a kfunc of more than one of the kernel and its modules");
 
-// Structures a module's kfunc takes that the caller fills (or the kfunc does), on its stack: taken by reference, not by the address of a kernel object.
-var callerStructs = new HashSet<string> { "bpf_fib_lookup", "bpf_flowtable_opts", "bpf_fou_encap", "bpf_xfrm_info", "nf_inet_addr" };
-
 // Written by hand (KfuncsByHand.cs): their signatures say less than what they take.
 var byHand = new HashSet<string>
 {
@@ -63,6 +60,7 @@ var keywords = new HashSet<string> { "lock", "event", "params", "ref", "out", "i
 var text = new StringBuilder();
 var opaque = new SortedDictionary<string, int>(StringComparer.Ordinal); // structures kept on the stack or in map values, by size
 var count = 0;
+var variants = 0; // the stubs beyond one per kfunc
 
 foreach (var function in kfuncs)
 {
@@ -72,9 +70,12 @@ foreach (var function in kfuncs)
     var declarations = new List<string>();
     var registers = new List<string>();
     var generics = new List<(string Name, string Constraint)>();
-    var callers = new List<string>();
+    // The structure pointers, by their place in the declarations: each has a form or two, and there is a stub for every combination.
+    var pointers = new List<(int At, List<Form> Forms)>();
     string? failed = null;
     var parameters = proto.Params;
+    var taken = parameters.Select(x => Strip(x.Type) is IBtfPtr to ? Strip(to.Pointee)?.Name : null).Where(n => !string.IsNullOrEmpty(n))
+        .GroupBy(n => n!).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
     for (var i = 0; i < parameters.Count; i++)
     {
         var (name, type) = (parameters[i].Name, Strip(parameters[i].Type));
@@ -161,17 +162,34 @@ foreach (var function in kfuncs)
             case IBtfPtr when pointee is IBtfInt target && scalars.TryGetValue(((int)target.SizeBytes, target.IsSigned), out var pointed):
                 declarations.Add($"ref {pointed} {cName}");
                 break;
-            // Its type, a structure of the kernel types packages or the program's own of the same layout, is the caller's to say.
-            case IBtfPtr when pointee is IBtfStruct or IBtfUnion && moduleOf.ContainsKey(function) && callerStructs.Contains(pointee!.Name):
-                var generic = "T" + Pascal(pointee.Name);
-                generics.Add((generic, "unmanaged"));
-                declarations.Add($"{(isConst ? "in" : "ref")} {generic} {cName}");
-                callers.Add($"<c>{cName}</c> is a <c>{pointee.Name}</c> (<c>Nbpf.Kernel.Structs.{Pascal(pointee.Name)}</c>).");
-                break;
-            case IBtfPtr when pointee is IBtfStruct or IBtfUnion or IBtfFwd && markers.TryGetValue(pointee!.Name, out var marker):
-                declarations.Add($"KPtr<Vmlinux.{marker}> {cName}");
-                break;
-            case IBtfPtr when pointee is IBtfEnum pointedEnum && scalars.TryGetValue(((int)pointedEnum.SizeBytes, false), out var enumPointed):
+            // Any other structure or union, the way the verifier takes it (get_kfunc_ptr_arg_type, kernel/bpf/verifier.c): a register that holds a pointer
+            // to a kernel object is taken as that object, whatever the structure is; any other is taken as memory, which it allows only where the structure
+            // is made of scalars (__btf_type_is_scalar_struct). So such a structure has both forms, and a stub for each.
+            case IBtfPtr when pointee is IBtfStruct or IBtfUnion or IBtfFwd:
+                var forms = new List<Form>();
+                if (markers.TryGetValue(pointee!.Name, out var marker))
+                    forms.Add(new Form($"KPtr<Vmlinux.{marker}> {cName}", null, null));
+                if (IsScalarStruct(pointee, 0))
+                {
+                    // Its type, a structure of the kernel types packages or the program's own of the same layout, is the caller's to say. Beside a form
+                    // that takes a KPtr, never `in`: C# would then take a KPtr of another structure as the caller's memory, silently.
+                    var generic = "T" + Pascal(taken.Contains(pointee.Name) ? cName.TrimStart('@') : pointee.Name);
+                    var modifier = !isConst ? "ref" : forms.Count > 0 ? "ref readonly" : "in";
+                    var note = forms.Count > 0
+                        ? $"<c>{cName.TrimStart('@')}</c> is the program's own memory (a map value, its stack) laid out as <c>{pointee.Name}</c> (<c>Nbpf.Kernel.Structs.{Pascal(pointee.Name)}</c>), which the verifier allows for a structure of scalars only."
+                        : $"<c>{cName.TrimStart('@')}</c> is a <c>{pointee.Name}</c> (<c>Nbpf.Kernel.Structs.{Pascal(pointee.Name)}</c>).";
+                    forms.Add(new Form($"{modifier} {generic} {cName}", generic, note));
+                }
+
+                if (forms.Count == 0)
+                {
+                    failed = $"parameter '{name}', a structure no program can name or hand over as memory";
+                    break;
+                }
+
+                pointers.Add((declarations.Count, forms));
+                declarations.Add("");
+                break;            case IBtfPtr when pointee is IBtfEnum pointedEnum && scalars.TryGetValue(((int)pointedEnum.SizeBytes, false), out var enumPointed):
                 declarations.Add($"ref {enumPointed} {cName}");
                 break;
             case IBtfPtr when pointee is null:
@@ -207,23 +225,40 @@ foreach (var function in kfuncs)
     if (failed is not null)
         return Fail($"{function.Name}: {failed}; give it a rule, or write it by hand");
 
-    // A slice points into the dynptr's data or into the buffer, never at the dynptr itself: without scoped, C# assumes it may. The buffer is left.
-    if (result == "MapValue<T>")
-        declarations = declarations.Select(d => d.StartsWith("in ") ? "scoped " + d : d).ToList();
+    // Every combination of the pointers' forms; the first takes each as the first of its forms, a kernel object where it can be one.
+    IEnumerable<List<Form>> combinations = [[]];
+    foreach (var (_, forms) in pointers)
+        combinations = combinations.SelectMany(chosen => forms.Select(form => chosen.Append(form).ToList())).ToList();
 
-    var method = Pascal(function.Name);
-    var generic_ = generics.Count == 0 ? "" : $"<{string.Join(", ", generics.Select(g => g.Name))}>";
-    var constraints = string.Concat(generics.Select(g => $" where {g.Name} : {g.Constraint}"));
-    var memory = generics.Any(g => g.Name is "T" or "TBuffer") ? " A buffer's size is its type's." : "";
-    if (proto.Params.Select(x => x.Type).Append(proto.ReturnType).Any(t => t is IBtfPtr { Pointee: IBtfTypeTag { Name: "address_space(1)" } }))
-        memory += " An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.";
-    var whose = moduleOf.TryGetValue(function, out var module) ? $"a kfunc of the module <c>{module}</c>, which has to be loaded" : "a kfunc";
-    foreach (var caller in callers)
-        memory += " " + caller;
-    text.AppendLine($"    /// <summary>The kernel function <c>{function.Name}</c> ({whose}); which program types may call it, and from which release, is the kernel's to say.{memory}</summary>");
-    text.AppendLine($"    [KfuncStub(\"{function.Name}\", \"{string.Join(",", registers)}\")]");
-    text.AppendLine($"    public static {result} {method}{generic_}({string.Join(", ", declarations)}){constraints} => throw KernelOnly.Exception();");
-    text.AppendLine();
+    var first = true;
+    foreach (var chosen in combinations)
+    {
+        var signature = declarations.ToList();
+        for (var i = 0; i < chosen.Count; i++)
+            signature[pointers[i].At] = chosen[i].Declaration;
+        // A slice points into the dynptr's data or into the buffer, never at the dynptr itself: without scoped, C# assumes it may. The buffer is left.
+        if (result == "MapValue<T>")
+            signature = signature.Select(d => d.StartsWith("in ") ? "scoped " + d : d).ToList();
+
+        var all = generics.Concat(chosen.Where(f => f.Generic is not null).Select(f => (Name: f.Generic!, Constraint: "unmanaged"))).ToList();
+        var method = Pascal(function.Name);
+        var generic_ = all.Count == 0 ? "" : $"<{string.Join(", ", all.Select(g => g.Name))}>";
+        var constraints = string.Concat(all.Select(g => $" where {g.Name} : {g.Constraint}"));
+        var memory = generics.Any(g => g.Name is "T" or "TBuffer") ? " A buffer's size is its type's." : "";
+        if (proto.Params.Select(x => x.Type).Append(proto.ReturnType).Any(t => t is IBtfPtr { Pointee: IBtfTypeTag { Name: "address_space(1)" } }))
+            memory += " An address in the arena is a <c>ulong</c>, which <c>Arena.Ref</c> reaches.";
+        var whose = moduleOf.TryGetValue(function, out var module) ? $"a kfunc of the module <c>{module}</c>, which has to be loaded" : "a kfunc";
+        foreach (var note in chosen.Select(f => f.Note).Where(n => n is not null))
+            memory += " " + note;
+        text.AppendLine($"    /// <summary>The kernel function <c>{function.Name}</c> ({whose}); which program types may call it, and from which release, is the kernel's to say.{memory}</summary>");
+        text.AppendLine($"    [KfuncStub(\"{function.Name}\", \"{string.Join(",", registers)}\")]");
+        text.AppendLine($"    public static {result} {method}{generic_}({string.Join(", ", signature)}){constraints} => throw KernelOnly.Exception();");
+        text.AppendLine();
+        if (!first)
+            variants++;
+        first = false;
+    }
+
     count++;
 }
 
@@ -237,7 +272,8 @@ file.AppendLine("namespace Nbpf.Kernel;");
 file.AppendLine();
 file.AppendLine("/// <summary>");
 file.AppendLine($"/// The kernel functions programs may call (kfuncs), {count} of the {kfuncs.Count} the pinned kernel and its modules tag ({byHand.Count} more are written by hand). The loader resolves each by name");
-file.AppendLine("/// in the running kernel's BTF and its modules', and says which neither has.");
+file.AppendLine("/// in the running kernel's BTF and its modules', and says which neither has. A pointer to a structure of scalars takes a kernel object or the program's");
+file.AppendLine("/// own memory, and has an overload for each. Flags of a kfunc that BTF does not record (that it releases a reference, say) are the verifier's to check.");
 file.AppendLine("/// </summary>");
 file.AppendLine("public static partial class Kfuncs");
 file.AppendLine("{");
@@ -269,7 +305,7 @@ if (args.Contains("--check"))
 }
 
 File.WriteAllText(output, content);
-Console.WriteLine($"wrote {Path.GetRelativePath(root, output)}: {count} of {kfuncs.Count} kfuncs, {opaque.Count} value types");
+Console.WriteLine($"wrote {Path.GetRelativePath(root, output)}: {count} of {kfuncs.Count} kfuncs ({variants} further overloads), {opaque.Count} value types");
 return 0;
 
 string Camel(string name)
@@ -303,6 +339,30 @@ static IBtfType? Strip(IBtfType? type)
     }
 }
 
+// __btf_type_is_scalar_struct, kernel/bpf/verifier.c (7.0): a structure or union whose members are all integers or 32-bit enums (not enum64, which its
+// btf_type_is_scalar does not count), arrays of those with at least one element, or structures and unions of the same, three deep below the outermost.
+static bool IsScalarStruct(IBtfType? type, int depth)
+{
+    var members = type switch { IBtfStruct s => s.Members, IBtfUnion u => u.Members, _ => null };
+    if (members is null)
+        return false;
+
+    foreach (var member in members)
+    {
+        switch (Strip(member.Type))
+        {
+            case IBtfStruct or IBtfUnion when depth < 3 && IsScalarStruct(Strip(member.Type), depth + 1):
+            case IBtfArray { Length: > 0 } array when Strip(array.ElementType) is IBtfInt or IBtfEnum:
+            case IBtfInt or IBtfEnum:
+                break;
+            default:
+                return false;
+        }
+    }
+
+    return true;
+}
+
 static bool HasConst(IBtfType? type) => type switch
 {
     IBtfConst => true,
@@ -324,3 +384,6 @@ static string FindRoot(string from)
             return directory.FullName;
     return from;
 }
+
+// One way a structure pointer is declared: as a kernel object, or as memory of a type the caller says (and then what the documentation says of it).
+sealed record Form(string Declaration, string? Generic, string? Note);

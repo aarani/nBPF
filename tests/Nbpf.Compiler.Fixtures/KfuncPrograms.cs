@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nbpf.Kernel;
 
 namespace Nbpf.Compiler.Fixtures;
@@ -33,6 +34,52 @@ public static partial class KfuncTasks
         if (!entry.IsNull)
             entry.Value = task.Tgid == process ? 1UL : 0;
         Kfuncs.BpfTaskRelease(task);
+        return 0;
+    }
+}
+
+/// <summary>A CPU mask of the program's own, as large as the largest <c>struct cpumask</c> a kernel is built with (8192 CPUs).</summary>
+[InlineArray(128)]
+public struct OwnCpumask
+{
+    private ulong _word;
+}
+
+/// <summary>
+/// Kfuncs of a structure of scalars only, given the program's own memory rather than a kernel object: the cpumask ones on a mask in a map value. Slot 0 of
+/// <c>seen</c> is the mask's weight, 1 whether CPU 0 is in it, and 2 the first CPU in it plus one.
+/// </summary>
+[BpfObject(License = "GPL")]
+public static partial class KfuncMemory
+{
+    static readonly ulong ExpectedLow = 0;
+    static readonly ulong ExpectedHigh = 0;
+
+    [MaxEntries(1)] static ArrayMap<uint, OwnCpumask> masks;
+    [MaxEntries(3)] static ArrayMap<uint, ulong> seen;
+
+    private static void Store(uint slot, ulong value)
+    {
+        var entry = seen.Lookup(slot);
+        if (!entry.IsNull)
+            entry.Value = value;
+    }
+
+    [Fentry("bpf_fentry_test1")]
+    public static int OnTest(FentryContext ctx)
+    {
+        CommBytes comm = default;
+        Bpf.GetCurrentComm(ref comm);
+        if (comm.Low != ExpectedLow || comm.High != ExpectedHigh)
+            return 0;
+
+        var mask = masks.Lookup(0);
+        if (mask.IsNull)
+            return 0;
+
+        Store(0, Kfuncs.BpfCpumaskWeight(ref mask.Value));
+        Store(1, Kfuncs.BpfCpumaskTestCpu(0, ref mask.Value) ? 1UL : 0);
+        Store(2, Kfuncs.BpfCpumaskFirst(ref mask.Value) + 1UL);
         return 0;
     }
 }

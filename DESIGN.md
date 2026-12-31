@@ -1013,6 +1013,11 @@ package a structure is in is a guess from the first word of its name, in `eng/vm
 holds no more than the core's source, and the core's accessors are what the compiler's tests read. The demand-driven alternative this section used to
 describe (a scan for `Vmlinux.*`, generating the closure with pointer fields cut off) is not needed: compiling everything is cheap, as measured below.
 
+**Which modules are pinned** beside the kernel's BTF is computed from the release, not listed: `eng/fetch-ubuntu-btf.sh` takes every package of the release with
+kernel modules, and `eng/scan-module-btf.cs` keeps each module whose own BTF has a kfunc (`bpf_kfunc`) or a struct_ops structure (`bpf_struct_ops_<name>`),
+which is what a program can use of it: 8 of 7,021 in the pinned release (2026-12-31). The packages are pinned by sha256 (`eng/vmlinux/packages.sha256`), and a
+package the release has and the file does not stops the script, so a newer kernel needs no edit of a list.
+
 **Measured** on the pinned BTF, Ubuntu 26.04's Linux 7.0.0-48-generic for x86_64 (`eng/fetch-ubuntu-btf.sh`; 11,861 structures and unions, a 7.0 MiB BTF):
 the core, `Nbpf.Kernel.Types`, is 0.6 MiB (a marker type for every structure and 394 accessors for the curated ones; 566 accessors today), and the other accessors are 12
 packages totalling 15.4 MiB, the largest `Misc` (4,933 structures, 27,281 accessors, 5.9 MiB) and `Drivers` (2.8 MiB), built one after another in about a minute.
