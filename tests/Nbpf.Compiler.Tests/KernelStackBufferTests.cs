@@ -93,6 +93,9 @@ public class KernelStackBufferTests
     [DllImport("libc")]
     private static extern int getpgid(int pid);
 
+    /// <summary>Above any pid_max, so that getpgid of it only fails: the argument that marks this test's calls, the ones <c>CurrentComm</c> counts.</summary>
+    private const int MarkerPid = 0x6E425068;
+
     /// <summary>This thread's <c>comm</c> as the two little-endian 64-bit words the program reads back: its bytes, then zeros to 16.</summary>
     private static (long Low, long High) ThreadComm()
     {
@@ -108,7 +111,7 @@ public class KernelStackBufferTests
         var (low, high) = ThreadComm();
         using var obj = BpfObject.Load(
             ObjectWriterTests.WriteObject("CurrentComm"),
-            new BpfLoadOptions { Constants = new Dictionary<string, long> { ["ExpectedLow"] = low, ["ExpectedHigh"] = high } });
+            new BpfLoadOptions { Constants = new Dictionary<string, long> { ["ExpectedLow"] = low, ["ExpectedHigh"] = high, ["MarkerPid"] = MarkerPid } });
         using var attachment = obj.Programs["Run"].AttachTracepoint();
 
         const int Calls = 5;
@@ -118,15 +121,15 @@ public class KernelStackBufferTests
             () =>
             {
                 for (var i = 0; i < Calls; i++)
-                    getpgid(0);
+                    getpgid(MarkerPid);
             },
-            ProbeCount.AtLeast(program, "calls", () => counts[0u], Calls),
-            ProbeCount.AtLeast(program, "calls from a thread named like this one", () => counts[2u], Calls));
+            ProbeCount.Exactly(program, "calls", () => counts[0u], Calls),
+            ProbeCount.Exactly(program, "calls from a thread named like this one", () => counts[2u], Calls));
 
         var calls = counts[0u];
-        // Every call is counted, whichever process made it; ours are among them, and the helper answered 0 each time.
+        // Only this thread's marked calls are counted. The helper answered 0 each time, and wrote this thread's name each time.
         Assert.True(calls >= Calls, $"the program counted {calls} calls, this thread made {Calls}");
         Assert.Equal(calls, counts[1u]);
-        Assert.InRange(counts[2u], (ulong)Calls, calls);
+        Assert.Equal(calls, counts[2u]);
     }
 }

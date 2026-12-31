@@ -1,61 +1,69 @@
 object Nbpf.Compiler.Fixtures.CurrentComm
 
-CurrentComm.Run:  ; 58 slots, stack 24 bytes (0 spilled)
-    0: *(u32 *)(r10 - 0x18) = 0x0
-    1: r1 = map[counts] ll
-    3: r2 = r10
-    4: r2 += -0x18
-    5: call 0x1
-    6: r6 = r0
-    7: *(u32 *)(r10 - 0x18) = 0x1
-    8: r1 = map[counts] ll
-   10: r2 = r10
-   11: r2 += -0x18
-   12: call 0x1
-   13: r7 = r0
-   14: *(u32 *)(r10 - 0x18) = 0x2
-   15: r1 = map[counts] ll
-   17: r2 = r10
-   18: r2 += -0x18
-   19: call 0x1
-   20: r8 = r0
-   21: if r6 == 0x0 goto +0x22
-   22: if r7 == 0x0 goto +0x21
-   23: if r8 == 0x0 goto +0x20
-   24: *(u64 *)(r10 - 0x10) = 0x0
-   25: *(u64 *)(r10 - 0x8) = 0x0
-   26: r1 = r10
-   27: r1 += -0x10
-   28: r2 = 0x10
-   29: call 0x10
-   30: r1 = r0
-   31: r2 = *(u64 *)(r6 + 0x0)
-   32: r3 = 0x1
-   33: r2 += r3
-   34: *(u64 *)(r6 + 0x0) = r2
-   35: if r1 != 0x0 goto +0x4
-   36: r1 = *(u64 *)(r7 + 0x0)
-   37: r2 = 0x1
-   38: r1 += r2
-   39: *(u64 *)(r7 + 0x0) = r1
-   40: r1 = *(u64 *)(r10 - 0x10)
-   41: r2 = global[ExpectedLow] ll
-   43: r2 = *(u64 *)(r2 + 0x0)
-   44: if r1 != r2 goto +0x9
-   45: r1 = *(u64 *)(r10 - 0x8)
-   46: r2 = global[ExpectedHigh] ll
-   48: r2 = *(u64 *)(r2 + 0x0)
-   49: if r1 != r2 goto +0x4
-   50: r1 = *(u64 *)(r8 + 0x0)
-   51: r2 = 0x1
-   52: r1 += r2
-   53: *(u64 *)(r8 + 0x0) = r1
-   54: w0 = 0x0
-   55: exit
-   56: w0 = 0x0
-   57: exit
-        ; insn 1: MapFd counts
-        ; insn 8: MapFd counts
-        ; insn 15: MapFd counts
-        ; insn 41: GlobalData ExpectedLow
-        ; insn 46: GlobalData ExpectedHigh
+CurrentComm.Run:  ; 66 slots, stack 24 bytes (0 spilled)
+    0: r1 = *(u64 *)(r1 + 0x10)
+    1: w1 = w1
+    2: r2 = global[MarkerPid] ll
+    4: w2 = *(u32 *)(r2 + 0x0)
+    5: if w1 == w2 goto +0x2
+    6: w0 = 0x0
+    7: exit
+    8: *(u32 *)(r10 - 0x18) = 0x0
+    9: r1 = map[counts] ll
+   11: r2 = r10
+   12: r2 += -0x18
+   13: call 0x1
+   14: r6 = r0
+   15: *(u32 *)(r10 - 0x18) = 0x1
+   16: r1 = map[counts] ll
+   18: r2 = r10
+   19: r2 += -0x18
+   20: call 0x1
+   21: r7 = r0
+   22: *(u32 *)(r10 - 0x18) = 0x2
+   23: r1 = map[counts] ll
+   25: r2 = r10
+   26: r2 += -0x18
+   27: call 0x1
+   28: r8 = r0
+   29: if r6 == 0x0 goto +0x22
+   30: if r7 == 0x0 goto +0x21
+   31: if r8 == 0x0 goto +0x20
+   32: *(u64 *)(r10 - 0x10) = 0x0
+   33: *(u64 *)(r10 - 0x8) = 0x0
+   34: r1 = r10
+   35: r1 += -0x10
+   36: r2 = 0x10
+   37: call 0x10
+   38: r1 = r0
+   39: r2 = *(u64 *)(r6 + 0x0)
+   40: r3 = 0x1
+   41: r2 += r3
+   42: *(u64 *)(r6 + 0x0) = r2
+   43: if r1 != 0x0 goto +0x4
+   44: r1 = *(u64 *)(r7 + 0x0)
+   45: r2 = 0x1
+   46: r1 += r2
+   47: *(u64 *)(r7 + 0x0) = r1
+   48: r1 = *(u64 *)(r10 - 0x10)
+   49: r2 = global[ExpectedLow] ll
+   51: r2 = *(u64 *)(r2 + 0x0)
+   52: if r1 != r2 goto +0x9
+   53: r1 = *(u64 *)(r10 - 0x8)
+   54: r2 = global[ExpectedHigh] ll
+   56: r2 = *(u64 *)(r2 + 0x0)
+   57: if r1 != r2 goto +0x4
+   58: r1 = *(u64 *)(r8 + 0x0)
+   59: r2 = 0x1
+   60: r1 += r2
+   61: *(u64 *)(r8 + 0x0) = r1
+   62: w0 = 0x0
+   63: exit
+   64: w0 = 0x0
+   65: exit
+        ; insn 2: GlobalData MarkerPid
+        ; insn 9: MapFd counts
+        ; insn 16: MapFd counts
+        ; insn 23: MapFd counts
+        ; insn 49: GlobalData ExpectedLow
+        ; insn 54: GlobalData ExpectedHigh

@@ -19,6 +19,9 @@ public class KernelTaskPidTests
     [DllImport("libc")]
     private static extern int getpgid(int pid);
 
+    /// <summary>Above any pid_max, so that getpgid of it only fails: the argument that marks this test's calls, the ones <c>TaskPid</c> counts.</summary>
+    private const int MarkerPid = 0x6E425067;
+
     /// <summary>The first 8 bytes of this thread's comm, as a little-endian number: what the program reads through <c>task.Comm(i)</c>.</summary>
     private static long ThreadComm()
     {
@@ -54,6 +57,7 @@ public class KernelTaskPidTests
                 {
                     ["EnumCheck"] = hasVtime ? 1 : 0,
                     ["ExpectedComm"] = ThreadComm(),
+                    ["MarkerPid"] = MarkerPid,
                 },
             });
         Assert.Equal("tracepoint/syscalls/sys_enter_getpgid", obj.Programs["Run"].SectionName);
@@ -66,12 +70,12 @@ public class KernelTaskPidTests
             () =>
             {
                 for (var i = 0; i < Calls; i++)
-                    getpgid(0);
+                    getpgid(MarkerPid);
             },
-            ProbeCount.AtLeast(program, "calls", () => counts[0u], Calls),
-            ProbeCount.AtLeast(program, "calls from a thread named like this one", () => counts[5u], Calls),
-            ProbeCount.AtLeast(program, "reads of sched_reset_on_fork == 1", () => counts[7u], Calls),
-            ProbeCount.AtLeast(program, "calls with a mapped mm", () => counts[8u], Calls));
+            ProbeCount.Exactly(program, "calls", () => counts[0u], Calls),
+            ProbeCount.Exactly(program, "calls from a thread named like this one", () => counts[5u], Calls),
+            ProbeCount.Exactly(program, "reads of sched_reset_on_fork == 1", () => counts[7u], Calls),
+            ProbeCount.Exactly(program, "calls with a mapped mm", () => counts[8u], Calls));
 
         var calls = counts[0u];
         var agreed = counts[1u];
@@ -83,7 +87,8 @@ public class KernelTaskPidTests
         var resetOnFork = counts[7u];
         var mapped = counts[8u];
 
-        // Any process's call counts, so there may be more than ours; every one of them has to agree.
+        // Only this thread's marked calls are counted, and each has run the program by the time it returns, so these reads are of one moment.
+        // There are more than Calls only where a round was repeated because the kernel skipped a run; every counted call has to agree.
         Assert.True(calls >= Calls, $"expected at least {Calls} calls, saw {calls}");
         Assert.Equal(calls, agreed);
 
@@ -95,10 +100,10 @@ public class KernelTaskPidTests
         Assert.Equal(calls, weighed);
 
         // Fields of a structure in another package (Nbpf.Kernel.Types.Mm), reached through a pointer in the core: a live process has mappings.
-        Assert.True(mapped >= Calls, $"expected at least {Calls} calls with a mapped mm, saw {mapped}");
+        Assert.Equal(calls, mapped);
 
-        // A bit-field that is set: a wrong shift or unit would read 0. Other threads' calls read their own flag, which is clear, so ours are what counts.
-        Assert.True(resetOnFork >= Calls, $"expected at least {Calls} reads of sched_reset_on_fork == 1, saw {resetOnFork}");
+        // A bit-field that is set: a wrong shift or unit would read 0.
+        Assert.Equal(calls, resetOnFork);
 
         // A void pointer, a bit-field and an element of an array of structures, each read through the task.
         Assert.Equal(calls, kinds);
@@ -108,8 +113,8 @@ public class KernelTaskPidTests
         Assert.Equal(hasVtime ? calls : 0ul, inEnumRange);
 
         // An array read one element at a time: the first 8 bytes of this thread's comm, which the host read from /proc, are what the program read through the
-        // relocated array. Other processes' calls have other names, so this is a lower bound on the calls, and our own five must all be in it.
-        Assert.True(named >= Calls, $"expected at least {Calls} calls from a thread named like this one, saw {named}");
+        // relocated array.
+        Assert.Equal(calls, named);
     }
 
     [KernelFact(ProgType = BpfProgType.Tracepoint, Tracefs = true)]
