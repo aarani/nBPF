@@ -205,7 +205,7 @@ public class SkeletonWriterTests
         var events = Describe("Events");
         var text = SkeletonWriter.Write(events.WithPrograms([new ProgramDescription("unnamed", "struct_ops/unnamed")]), "Host", "Programs");
 
-        Assert.Contains("public global::Nbpf.Core.BpfProgram Unnamed => Loaded.Programs.TryGetValue(\"unnamed\", out var program) ? program : throw", text);
+        Assert.Contains("public global::Nbpf.Core.BpfProgram Unnamed => Loaded.Programs.TryGetValue(\"unnamed\", out global::Nbpf.Core.BpfProgram? program) ? program! : throw", text);
         Assert.Contains("no struct_ops variable of the object names it", text);
         AssertCompiles(text);
     }

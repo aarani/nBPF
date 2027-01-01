@@ -29,7 +29,7 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType, ICollecti
     public void Reserve(IEnumerable<IBtfType?> types)
     {
         foreach (var type in types)
-            if (Peel(type) is IBtfStruct structure && _objects.Add(Names.Member(structure.Name)))
+            if (Peel(type) is IBtfStruct structure && _objects.Add(Names.Identifier(structure.Name)))
                 Reserve(structure.Members.Select(m => (IBtfType?)m.Type));
     }
 
@@ -89,7 +89,7 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType, ICollecti
         if (_generated.ContainsKey(name))
             return _generatedSize[name] == structure.SizeBytes ? _identifiers[name] : null; // two structs of one name and different sizes: the second is not expressed
 
-        var identifier = Identifier(name, members.Select(m => Names.Member(m.Name)));
+        var identifier = Names.TypeName(Identifier(name, members.Select(m => Names.Identifier(m.Name))));
         var text = new StringBuilder();
         text.AppendLine($"        /// <summary>The object's <c>{name}</c>: {structure.SizeBytes} bytes, laid out as the object has it.</summary>");
         text.AppendLine($"        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = {structure.SizeBytes})]");
@@ -112,8 +112,9 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType, ICollecti
         bool Taken(string candidate) => own.Contains(candidate) || _used.Contains(candidate) || Declared(candidate)
             || ((candidate.StartsWith("get_", StringComparison.Ordinal) || candidate.StartsWith("set_", StringComparison.Ordinal)) && Declared(candidate.Substring(4)));
 
-        var result = Names.Member(name);
-        var suffixed = result.TrimStart('@') + "Struct";
+        // Names are compared as identifiers, without the @ a keyword is written with: <c>@file</c> and a field <c>file</c> are one name to C#.
+        var result = Names.Identifier(name);
+        var suffixed = result + "Struct";
         if (Taken(result))
         {
             result = suffixed;

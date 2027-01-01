@@ -7,13 +7,12 @@
     <NoWarn>$(NoWarn);CS0649;CS0169</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <!-- To compile what the skeleton generator writes (the version the generator is built against). -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
-    <!-- What the skeleton writer asks about identifiers, and the test about what it wrote (the generator keeps its own reference to itself). -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <!-- What the skeleton writer asks about identifiers, and the tests about what it wrote: the C# of the pinned compiler (src/PinnedCompiler.props), which has every keyword
+         a generated class may meet. The generator itself is built against an older Roslyn, so that older compilers can run it. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Machine/objdump-forms.txt" CopyToOutputDirectory="PreserveNewest" />

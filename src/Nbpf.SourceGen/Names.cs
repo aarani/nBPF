@@ -56,30 +56,39 @@ internal static class Names
             var text = new string(part.Select(c => SyntaxFacts.IsIdentifierPartCharacter(c) ? c : '_').ToArray());
             if (!SyntaxFacts.IsIdentifierStartCharacter(text[0]))
                 text = "_" + text;
-            return SyntaxFacts.GetKeywordKind(text) != SyntaxKind.None ? "@" + text : text;
+            return Member(text);
         });
         var result = string.Join(".", parts);
         return result.Length > 0 ? result : "Nbpf.Skeletons";
     }
 
-    /// <summary>A struct member's name as the object has it, made valid: a keyword gets an @, and anything else that cannot start an identifier an underscore.</summary>
-    internal static string Member(string name)
+    /// <summary>A name of the object's made of what an identifier can have: anything else is an underscore, and so is what comes before a first digit. A keyword is still one.</summary>
+    internal static string Identifier(string name)
     {
         var text = new StringBuilder();
         foreach (var c in name)
             text.Append(char.IsLetterOrDigit(c) || c == '_' ? c : '_');
         if (text.Length == 0 || char.IsDigit(text[0]))
             text.Insert(0, '_');
-        var result = text.ToString();
-        return Keywords.Contains(result) ? "@" + result : result;
+        return text.ToString();
     }
 
-    private static readonly HashSet<string> Keywords = new(StringComparer.Ordinal)
+    /// <summary>A name of the object's as a member's: its <see cref="Identifier"/>, with an @ for a keyword. A contextual keyword is a valid member name as it is.</summary>
+    internal static string Member(string name)
     {
-        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue", "decimal", "default", "delegate", "do", "double", "else",
-        "enum", "event", "explicit", "extern", "false", "finally", "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
-        "long", "namespace", "new", "null", "object", "operator", "out", "override", "params", "private", "protected", "public", "readonly", "ref", "return", "sbyte", "sealed",
-        "short", "sizeof", "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort", "using",
-        "virtual", "void", "volatile", "while",
-    };
+        var identifier = Identifier(name);
+        return SyntaxFacts.GetKeywordKind(identifier) != SyntaxKind.None ? "@" + identifier : identifier;
+    }
+
+    /// <summary>
+    /// An identifier where a type is declared or used: a keyword gets an @, and so does a contextual one, since C# does not let a type be named <c>file</c>,
+    /// <c>required</c>, <c>scoped</c> or <c>extension</c> unless it is written that way.
+    /// </summary>
+    internal static string TypeName(string identifier) =>
+        SyntaxFacts.GetKeywordKind(identifier) != SyntaxKind.None || SyntaxFacts.GetContextualKeywordKind(identifier) != SyntaxKind.None || NewerWords.Contains(identifier)
+            ? "@" + identifier
+            : identifier;
+
+    // Words with a meaning of their own that the Roslyn the generator is built against (4.8) does not list as keywords, or no Roslyn does.
+    private static readonly HashSet<string> NewerWords = new(StringComparer.Ordinal) { "allows", "closed", "dynamic", "extension", "field", "nint", "nuint", "union" };
 }

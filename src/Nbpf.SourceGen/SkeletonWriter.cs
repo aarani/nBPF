@@ -52,7 +52,7 @@ internal static class SkeletonWriter
             members.AppendLine($"        /// <summary>The program <c>{program.Name}</c> (section <c>{program.Section}</c>), {use}.</summary>");
             // The loader leaves out a struct_ops program no variable of the object names, as libbpf does: its member says so rather than not being found.
             var found = structOps
-                ? $"Loaded.Programs.TryGetValue(\"{program.Name}\", out var program) ? program : throw new global::System.InvalidOperationException(\"The struct_ops program '{program.Name}' is not loaded: no struct_ops variable of the object names it, so there is no member for it to implement.\")"
+                ? $"Loaded.Programs.TryGetValue(\"{program.Name}\", out global::Nbpf.Core.BpfProgram? program) ? program! : throw new global::System.InvalidOperationException(\"The struct_ops program '{program.Name}' is not loaded: no struct_ops variable of the object names it, so there is no member for it to implement.\")"
                 : $"Loaded.Programs[\"{program.Name}\"]";
             members.AppendLine($"        public global::Nbpf.Core.BpfProgram {name} => {found};");
             members.AppendLine();
@@ -178,11 +178,12 @@ internal static class SkeletonWriter
         text.AppendLine($"        public static {className} Load(Options? options = null)");
         text.AppendLine("        {");
         text.AppendLine("            options ??= new Options();");
-        text.AppendLine("            var constants = new global::System.Collections.Generic.Dictionary<string, long>();");
+        // No var anywhere in the class: a struct of the object's may have that name, and var would then mean it.
+        text.AppendLine("            global::System.Collections.Generic.Dictionary<string, long> constants = new global::System.Collections.Generic.Dictionary<string, long>();");
         text.AppendLine("            if (options.Advanced?.Constants is { } given)");
-        text.AppendLine("                foreach (var pair in given) constants[pair.Key] = pair.Value;");
+        text.AppendLine("                foreach (global::System.Collections.Generic.KeyValuePair<string, long> pair in given) constants[pair.Key] = pair.Value;");
         text.Append(constants);
-        text.AppendLine("            var advanced = (options.Advanced ?? new global::Nbpf.Core.ObjectFile.BpfLoadOptions()).WithConstants(constants);");
+        text.AppendLine("            global::Nbpf.Core.ObjectFile.BpfLoadOptions advanced = (options.Advanced ?? new global::Nbpf.Core.ObjectFile.BpfLoadOptions()).WithConstants(constants);");
         text.AppendLine($"            return new {className}(global::Nbpf.Core.ObjectFile.BpfObject.Load(ReadObject(), advanced));");
         text.AppendLine("        }");
         text.AppendLine();
@@ -201,13 +202,13 @@ internal static class SkeletonWriter
         text.AppendLine();
         text.AppendLine("        private static byte[] ReadObject()");
         text.AppendLine("        {");
-        text.AppendLine($"            using var stream = typeof({className}).Assembly.GetManifestResourceStream(\"{resource}\")");
+        text.AppendLine($"            using global::System.IO.Stream stream = typeof({className}).Assembly.GetManifestResourceStream(\"{resource}\")");
         text.AppendLine($"                ?? throw new global::System.InvalidOperationException(\"The object {description.Name}.bpf.o is not embedded in this assembly (resource '{resource}'): the project must reference the project that declares the program, and have Nbpf.Core's build targets.\");");
-        text.AppendLine("            var bytes = new byte[stream.Length];");
+        text.AppendLine("            byte[] bytes = new byte[stream.Length];");
         text.AppendLine("            int read = 0;");
         text.AppendLine("            while (read < bytes.Length)");
         text.AppendLine("            {");
-        text.AppendLine("                var n = stream.Read(bytes, read, bytes.Length - read);");
+        text.AppendLine("                int n = stream.Read(bytes, read, bytes.Length - read);");
         text.AppendLine("                if (n <= 0) throw new global::System.IO.EndOfStreamException();");
         text.AppendLine("                read += n;");
         text.AppendLine("            }");
