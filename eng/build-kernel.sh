@@ -10,17 +10,18 @@
 #                                            (it boots: virtio, vsock, virtiofs built
 #                                            in, no modules, no initramfs needed)
 #
-#   qemu                 x86_64, for eng/qemu-test.sh on a CI runner. This is the
-#                        route for kernels Apple's `container` can't run processes on:
-#                        its in-VM agent fails on 5.4 with ENOSYS, most likely for
-#                        openat2 (5.6).
-#     config = x86_64 defconfig + the kernel's own KVM guest config
-#            + eng/kernel/qemu-x86.config   9p root, serial console, debug info
+#   qemu                 x86_64 or arm64 (KERNEL_ARCH), for `dotnet nbpf`
+#                        (src/Nbpf.Tool), which boots it in QEMU: the Live kernels
+#                        workflow does, and CI publishes these kernels for the tool.
+#     config, x86_64 = the kernel's x86_64 defconfig + its own KVM guest config
+#                      + eng/kernel/qemu-x86.config    what the tool's guest needs
+#     config, arm64  = eng/kernel/kata-<ver>.config    as the container flavor's
+#                      + eng/kernel/qemu-arm64.config  what the tool's guest needs
 #
 #   either + eng/kernel/nbpf.config          the BPF/tracing options on top
 #          + eng/kernel/nbpf-since-<x.y>.config  the options that exist from x.y on
-#          + eng/kernel/nbpf-<flavor>-since-<x.y>.config  those one flavor's architecture
-#                                            has from x.y on (fprobe: x86_64 5.18, arm64 6.14)
+#          + eng/kernel/nbpf-<arch>-since-<x.y>.config  those one architecture has from
+#                                            x.y on (fprobe: x86_64 5.18, arm64 6.14)
 #          + eng/kernel/nbpf-pre-6.10.config for kernels before 6.10 only: module
 #                                            support, which BPF_JIT and KPROBES
 #                                            depend on there
@@ -29,17 +30,18 @@
 # that `make olddefconfig` drops for an unmet dependency fails the build instead of
 # producing a kernel that quietly lacks it.
 #
-# The qemu flavor also builds, for 6.1 and newer, the module the module BTF tests load (eng/kernel/testmod), against the kernel it built.
+# The x86_64 qemu flavor also builds, for 6.1 and newer, the module the module BTF tests load (eng/kernel/testmod), against the kernel it built.
 #
 # Output, in OUT_DIR (default artifacts/kernel/, git-ignored):
 #   vmlinux-<ver>-nbpf   container: uncompressed arm64 Image (named like Apple's own)
-#   bzImage-<ver>-nbpf   qemu: x86_64 bzImage
-#   nbpf_testmod-<ver>-nbpf.ko   qemu, 6.1 and newer: the tests' module
+#   bzImage-<ver>-nbpf   qemu, x86_64
+#   Image-<ver>-nbpf     qemu, arm64: uncompressed Image
+#   nbpf_testmod-<ver>-nbpf.ko   qemu, x86_64, 6.1 and newer: the tests' module
 #   config-<ver>-nbpf    the final .config
 #   SHA256SUMS
 #
 # Then: CONTAINER_KERNEL=artifacts/kernel/vmlinux-<ver>-nbpf eng/test-linux.sh
-#   or: eng/qemu-test.sh artifacts/kernel/bzImage-<ver>-nbpf
+#   or: dotnet run --project src/Nbpf.Tool -- test <project> --kernel-dir artifacts/kernel --kernels <ver>
 #
 # The build runs in CI, on a native runner for the flavor's architecture
 # (.github/workflows/container-kernel.yml, .github/workflows/live-kernels.yml); it
@@ -47,6 +49,7 @@
 # and needs network access.
 #
 #   KERNEL_FLAVOR=container|qemu  see above (default container)
+#   KERNEL_ARCH=x86_64|arm64  the qemu flavor's architecture (default x86_64)
 #   KERNEL_VERSION=<x.y.z>  kernel to build (default below); each version needs a
 #                           line, with its pinned sha256, in eng/kernel/versions.tsv
 #   CONFIG_ONLY=1           stop after producing and checking the .config (cheap:
@@ -80,12 +83,21 @@ if [ -z "$tarball_sha256" ]; then
     exit 1
 fi
 
+case "$flavor" in
+    container) kernel_arch=arm64 ;;
+    qemu) kernel_arch="${KERNEL_ARCH:-x86_64}" ;;
+    *)
+        echo "error: KERNEL_FLAVOR must be container or qemu, not '$flavor'" >&2
+        exit 1
+        ;;
+esac
+
 # Options that exist only from some release on are in eng/kernel/nbpf-since-<version>.config,
 # merged for that version and every newer one.
 # An option whose first release depends on the architecture is in
-# eng/kernel/nbpf-<flavor>-since-<version>.config instead, merged for that flavor only.
-for since_fragment in "$root"/eng/kernel/nbpf-since-*.config "$root"/eng/kernel/nbpf-"$flavor"-since-*.config; do
-    [ -e "$since_fragment" ] || continue  # no fragment of this flavor: the pattern itself
+# eng/kernel/nbpf-<arch>-since-<version>.config instead, merged for that architecture only.
+for since_fragment in "$root"/eng/kernel/nbpf-since-*.config "$root"/eng/kernel/nbpf-"$kernel_arch"-since-*.config; do
+    [ -e "$since_fragment" ] || continue  # no fragment of this architecture: the pattern itself
     since="${since_fragment##*-since-}"
     since="${since%.config}"
     if [ "$(printf '%s\n' "$since" "$kernel_version" | sort -V | head -n1)" = "$since" ]; then
@@ -94,11 +106,11 @@ for since_fragment in "$root"/eng/kernel/nbpf-since-*.config "$root"/eng/kernel/
 done
 
 testmod=""
-case "$flavor" in
-    container)
+case "$flavor/$kernel_arch" in
+    container/arm64)
         arch=aarch64 image=arch/arm64/boot/Image make_target=Image out_name=vmlinux
         ;;
-    qemu)
+    qemu/x86_64)
         # The kernel's own defaults plus its KVM guest config (`make kvmconfig`
         # before 5.10, `make kvm_guest.config` after) instead of a checked-in base.
         base_config=@x86-defconfig-kvm
@@ -113,8 +125,13 @@ case "$flavor" in
         if [ "$(printf '%s\n' 6.1 "$kernel_version" | sort -V | head -n1)" = 6.1 ]; then testmod=1; fi
         arch=x86_64 image=arch/x86/boot/bzImage make_target=bzImage out_name=bzImage
         ;;
+    qemu/arm64)
+        # The base config of versions.tsv, which has debug info and boots on a virtual machine.
+        extra_fragments="$extra_fragments qemu-arm64.config"
+        arch=aarch64 image=arch/arm64/boot/Image make_target=Image out_name=Image
+        ;;
     *)
-        echo "error: KERNEL_FLAVOR must be container or qemu, not '$flavor'" >&2
+        echo "error: KERNEL_ARCH must be x86_64 or arm64, not '$kernel_arch'" >&2
         exit 1
         ;;
 esac
