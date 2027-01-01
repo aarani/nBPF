@@ -378,6 +378,46 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Equal(2, Lines("RepeatedReads", "ComputedAfterAComparison").Count(l => l.EndsWith("*= 0x3", StringComparison.Ordinal)));
     }
 
+    // ------------------------------------------------------------ spills
+
+    [Fact]
+    public void A_function_that_spills_is_compiled_three_ways_and_the_shortest_is_kept()
+    {
+        // Eight values live round a loop, with the map value's pointer and the counter: more than there are registers.
+        var function = Module("LoopPressure").Functions.Single(f => f.Name == "LoopPressure.Run");
+        var ways = new[] { Spills.ThroughScratch, Spills.ThroughAny, Spills.ThroughAnyWithEveryRegister }
+            .Select(way => BackendCompiler.Compile(function, new DiagnosticBag(), way).Compiled!).ToList();
+        var kept = BackendCompiler.Compile(function, new DiagnosticBag())!;
+
+        Assert.Equal(ways.Min(w => w.Instructions.Length), kept.Instructions.Length);
+        // Here that is the one where R0 and R5 hold values too: one value fewer is left without a register, and the function is shorter for it.
+        Assert.True(kept.Instructions.Length < ways[0].Instructions.Length, $"{ways[0].Instructions.Length} through R0 and R5, {kept.Instructions.Length} kept");
+        Assert.True(kept.SpillBytes < ways[0].SpillBytes);
+        Assert.Equal(ways[2].Instructions.Length, kept.Instructions.Length);
+    }
+
+    [Fact]
+    public void A_reloaded_value_stays_in_the_register_it_was_reloaded_into()
+    {
+        var function = Module("LoopPressure").Functions.Single(f => f.Name == "LoopPressure.Run");
+        string[] Listing(Spills way) => Disassembler.Format(BackendCompiler.Compile(function, new DiagnosticBag(), way).Compiled!).Split('\n');
+        static int Reloads(string[] lines) => lines.Count(l => Regex.IsMatch(l, @": r\d = \*\(u64 \*\)\(r10 - "));
+
+        // Through R0 and R5 a value is loaded again for each instruction that reads it; through a register that is free there, once for several.
+        Assert.True(Reloads(Listing(Spills.ThroughAny)) < Reloads(Listing(Spills.ThroughScratch)),
+            $"{Reloads(Listing(Spills.ThroughScratch))} reloads through R0 and R5, {Reloads(Listing(Spills.ThroughAny))} through any register");
+    }
+
+    [Fact]
+    public void A_function_that_does_not_spill_is_the_same_whichever_way()
+    {
+        var function = Module("XdpDrop").Functions.Single();
+        var (first, spilled) = BackendCompiler.Compile(function, new DiagnosticBag(), Spills.ThroughScratch);
+        Assert.False(spilled);
+        foreach (var way in new[] { Spills.ThroughAny, Spills.ThroughAnyWithEveryRegister })
+            Assert.Equal(Disassembler.Format(first!), Disassembler.Format(BackendCompiler.Compile(function, new DiagnosticBag(), way).Compiled!));
+    }
+
     // ------------------------------------------------------------ loops
 
     private static List<string> BackwardJumps(List<string> lines) => [.. lines.Where(l => l.Contains("goto -", StringComparison.Ordinal))];
