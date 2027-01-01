@@ -474,6 +474,14 @@ jobs:
         shell: bash
         run: eng/tool-demo.sh "$RUNNER_TEMP/tool-packages"
 
+      # The runner is a virtual machine, where the tool emulates unless asked: HVF there stops the machine after a couple of dozen guests. One, asked for.
+      - name: HVF, asked for
+        if: matrix.os == 'macos-15-intel'
+        shell: bash
+        run: |
+          export PATH="$PWD/artifacts/tool-demo/tools:$PATH"
+          dotnet nbpf test examples/Tutorial --kernels target --accel hvf
+
       # What emulation costs: the target's kernel of the other architecture, and of this one without the accelerator.
       - name: A kernel of another architecture, emulated
         if: matrix.other-arch
