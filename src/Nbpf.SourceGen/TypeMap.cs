@@ -74,7 +74,7 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType, ICollecti
 
         var identifier = Names.TypeName(Identifier(name, fields));
         var text = new StringBuilder();
-        text.AppendLine($"        /// <summary>The object's <c>{name}</c>: {structure.Size} bytes, laid out as the object has it.</summary>");
+        text.AppendLine($"        /// <summary>The object's <c>{Names.Comment(name)}</c>: {structure.Size} bytes, laid out as the object has it.</summary>");
         text.AppendLine($"        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = {structure.Size})]");
         text.AppendLine($"        public struct {identifier}");
         text.AppendLine("        {");

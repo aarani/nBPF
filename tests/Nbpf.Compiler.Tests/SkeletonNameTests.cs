@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Nbpf.SourceGen;
 using Xunit;
@@ -106,6 +107,53 @@ public class SkeletonNameTests
         Assert.Contains(" a_b;", text);
         Assert.Contains(" a_b2;", text);
         Assert.Contains(" a_b3;", text);
+        SkeletonCompile.AssertCompiles(text);
+    }
+
+    // What the object's names and sections may hold goes into strings and comments of the class: a quote, a backslash, an end of line, what is markup in a comment.
+    [Fact]
+    public void Names_and_sections_of_any_characters_are_written_as_text()
+    {
+        var description = XdpDrop();
+        var readOnly = description.Globals.Single(g => g.Name == "BlockedPort");
+        const string Odd = "a\"b\\c\nd\u2028e</c>&f*/g{0}";
+        var text = SkeletonWriter.Write(description
+            .WithPrograms([new ProgramDescription(Odd, "uprobe//tmp/" + Odd), new ProgramDescription("ops " + Odd, "struct_ops/" + Odd), new ProgramDescription("plain", Odd)])
+            .WithMaps([Queue(Odd, Synthetic.Struct(Odd, (Odd, Synthetic.UInt32)))])
+            .WithGlobals([readOnly with { Name = Odd }, readOnly with { Name = Odd, Kind = GlobalKind.Data }, readOnly with { Name = "skipped " + Odd, Section = Odd, Size = 16 }])
+            with { Name = Odd, StructOps = new[] { Odd }.ToEquatableArray() }, "Host", "Programs");
+
+        Assert.Contains("loaded.Programs[\"a\\\"b\\\\c\\nd\\u2028e</c>&f*/g{0}\"]", text);
+        SkeletonCompile.AssertCompiles(text);
+        // The doc comments are still XML.
+        var documented = CSharpSyntaxTree.ParseText(text, new CSharpParseOptions(documentationMode: DocumentationMode.Diagnose));
+        Assert.Empty(documented.GetDiagnostics().Select(d => d.ToString()));
+    }
+
+    [Theory]
+    [InlineData("MAP")]
+    [InlineData("BITMAP")]
+    public void A_struct_named_with_what_the_writer_once_replaced_is_left_as_it_is(string name)
+    {
+        var value = Synthetic.Struct(name, ("x", Synthetic.UInt32));
+
+        var text = SkeletonWriter.Write(XdpDrop().WithMaps([Queue("m", value)]), "Host", "Programs");
+
+        Assert.Contains($"loaded.Maps[\"m\"].AsSequence<{name}>()", text);
+        SkeletonCompile.AssertCompiles(text);
+    }
+
+    // A variable may be given more room than its type takes, which is no value of that type to read or to set.
+    [Fact]
+    public void A_global_whose_size_is_not_its_types_is_left_out()
+    {
+        var description = XdpDrop();
+        var readOnly = description.Globals.Single(g => g.Name == "BlockedPort");
+
+        var text = SkeletonWriter.Write(description.WithGlobals([readOnly with { Name = "wide", Size = 4, Default = new byte[] { 1, 2, 3, 4 }.ToEquatableArray(), Type = new IntegerShape(1, false, false) }]),
+            "Host", "Programs");
+
+        Assert.DoesNotContain("Wide", text);
         SkeletonCompile.AssertCompiles(text);
     }
 

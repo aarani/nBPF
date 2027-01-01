@@ -10,6 +10,17 @@ internal static class Names
     private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
         { "Options", "Defaults", "Load", "Loaded", "ReadObject", "Dispose", "Equals", "GetHashCode", "GetType", "ToString", "Finalize", "MemberwiseClone" };
 
+    /// <summary>
+    /// Text of the object's in a comment of the class: what would end the line is a space, and what a doc comment reads as markup is escaped.
+    /// </summary>
+    internal static string Comment(string text)
+    {
+        var comment = new StringBuilder();
+        foreach (var c in text)
+            comment.Append(c switch { '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' => " ", '&' => "&amp;", '<' => "&lt;", '>' => "&gt;", _ => c.ToString() });
+        return comment.ToString();
+    }
+
     /// <summary>Text as a C# string, quotes and all.</summary>
     internal static string Literal(string text) => SymbolDisplay.FormatLiteral(text, quote: true);
 
