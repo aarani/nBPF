@@ -362,7 +362,7 @@ public sealed class BuildIntegrationTests : IDisposable
     private string AnalyzerReferences => string.Concat(new[] { "Nbpf.SourceGen", "Nbpf.Btf", "Nbpf.Elf" }.Select(name =>
         $"""<ProjectReference Include="{Path.Combine(Root, "src", name, name + ".csproj")}" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />"""));
 
-    private void WriteHost(bool skeleton = false)
+    private void WriteHost(bool skeleton = false, string extra = "")
     {
         Directory.CreateDirectory(HostDirectory);
         File.WriteAllText(Path.Combine(HostDirectory, "Host.csproj"), $"""
@@ -385,6 +385,7 @@ public sealed class BuildIntegrationTests : IDisposable
               <!-- From the packages the host gets the compiler's targets too, through the project it references. -->
               <Import Project="{Path.Combine(Path.GetDirectoryName(CompilerPath)!, "build", "Nbpf.Compiler.targets")}" />
               <Import Project="{Path.Combine(Root, "src", "Nbpf.Core", "build", "Nbpf.Core.targets")}" />
+              {extra}
             </Project>
             """);
         File.WriteAllText(Path.Combine(HostDirectory, "Host.cs"), "public static class Host;");
@@ -436,6 +437,43 @@ public sealed class BuildIntegrationTests : IDisposable
         var changed = HostResources()["Nbpf/Sample/Counter.bpf.o"];
         Assert.Equal(File.ReadAllBytes(KernelObject), changed);
         Assert.NotEqual(resources["Nbpf/Sample/Counter.bpf.o"], changed);
+    }
+
+    /// <summary>
+    /// Nbpf.Core.targets adds to the host's <c>EmbeddedResource</c> and <c>AdditionalFiles</c>. Metadata it names without its item list is asked of the host's own
+    /// items of those kinds too, which have none: MSB4096, and the host does not build.
+    /// </summary>
+    [Fact]
+    public void A_host_with_embedded_resources_and_additional_files_of_its_own_keeps_them_and_embeds_the_program()
+    {
+        WriteProject(Counter, KernelDirectory);
+        WriteHost(skeleton: true, extra: """
+            <ItemGroup>
+              <EmbeddedResource Include="own.txt" />
+              <AdditionalFiles Include="own.additional" />
+            </ItemGroup>
+            <!-- The items as the build leaves them, to be read back by the test. -->
+            <Target Name="ListItems" AfterTargets="Build">
+              <WriteLinesToFile File="items.txt" Overwrite="true"
+                                Lines="@(AdditionalFiles->'AdditionalFiles|%(Filename)%(Extension)|%(NbpfAssembly)');@(EmbeddedResource->'EmbeddedResource|%(Filename)%(Extension)|%(LogicalName)')" />
+            </Target>
+            """);
+        File.WriteAllText(Path.Combine(HostDirectory, "own.txt"), "the host's own resource");
+        File.WriteAllText(Path.Combine(HostDirectory, "own.additional"), "the host's own additional file");
+
+        var (exit, output) = DotnetIn(HostDirectory, "build");
+
+        Assert.True(exit == 0, output);
+        var resources = HostResources();
+        Assert.Equal(["App.own.txt", "Nbpf/Sample/Counter.bpf.o"], resources.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("the host's own resource"u8.ToArray(), resources["App.own.txt"]);
+        Assert.Equal(File.ReadAllBytes(KernelObject), resources["Nbpf/Sample/Counter.bpf.o"]);
+        // The host's own items have what they had; the object's have the metadata the targets give them.
+        var items = File.ReadAllLines(Path.Combine(HostDirectory, "items.txt"));
+        Assert.Contains("AdditionalFiles|own.additional|", items);
+        Assert.Contains("EmbeddedResource|own.txt|App.own.txt", items); // the name the SDK gives it
+        Assert.Contains(items, item => item.StartsWith("AdditionalFiles|Counter.bpf.o", StringComparison.Ordinal) && item.EndsWith("|Sample", StringComparison.Ordinal));
+        Assert.Single(Directory.GetFiles(Path.Combine(HostDirectory, "generated"), "*.Skeleton.g.cs", SearchOption.AllDirectories));
     }
 
     [Fact]
