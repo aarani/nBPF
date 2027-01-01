@@ -37,6 +37,27 @@ kernels they run on are in [testing strategy](testing-strategy.md).
   Its input is the IL Roslyn writes, and versions of Roslyn differ in it (the USDT runtime's inlined code did between
   the compilers of SDK 10.0.1xx and 10.0.4xx), so the projects whose IL is compiled (`Nbpf.Kernel`, the kernel types and
   the fixtures) build with a pinned compiler, `src/PinnedCompiler.props`, whatever the SDK.
+- **Sizes.** `Goldens/sizes.tsv`, written by the same command, has one line per program: its instruction slots and its
+  stack bytes, counted with everything it calls (the slots of all of them, the frames along the deepest chain), because
+  clang inlines what this compiler calls. `GoldenTests` fails when a program's size is not the recorded one, so a
+  program that grows is seen, and the pull request says why.
+
+  Where the fixture has a clang oracle with a program of the same name, the line also has clang's two numbers, read from
+  the oracle's object file: the size of the function's symbol and of the `.text` functions it calls, and for the stack
+  the lowest offset from R10 that its instructions reach, since an object file does not say how deep a frame is. The
+  test compares this compiler's numbers and leaves clang's out, because CI builds the oracles with its own clang.
+- **Oracle pairs.** The fixtures with a clang twin are listed in `OraclePair.All`
+  (`tests/Nbpf.Compiler.Tests/OraclePairs.cs`); `HelperStructures.bpf.c` is an oracle of layouts and has no program.
+  Each pair gives the same answers in a kernel (`KernelXdpTests`, `KernelPacketTests`, `KernelPinnedMapTests`,
+  `KernelOraclePairTests`), and some also in the tests' interpreter (`OraclePairTests`).
+- **Times.** A size is gated and a time is not. `KernelOracleTimingTests` runs the programs of each pair with
+  `BPF_PROG_TEST_RUN` on one frame, many runs a round, the builds taking turns round after round with the least of each
+  kept, and prints the table; it fails only if the builds return different actions.
+
+  The time is the kernel's own mean per run, which is whole nanoseconds, with the call's duration over the runs beside
+  it for the fraction. A runner's speed is its own, so what is compared from one run to another is the compiled
+  program's time over clang's, not the nanoseconds. CI's `linux-tests` job puts the table on the run's summary page,
+  and every Live kernels job has it in its log.
 - **Fuzzing.** `tests/Nbpf.Compiler.Tests/Fuzz` makes a random IR program from a seed, runs it in the IR interpreter,
   compiles it (selection, allocation, encoding) and runs the instructions in the machine interpreter, which is strict
   where the verifier is (registers written before read, R1 to R5 lost at a call, stack accesses aligned and
