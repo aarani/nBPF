@@ -12,7 +12,7 @@
   same writer, so each has every field, and a test checks that every member the pinned kernel's BTF has is there.
 
   A field is one load at its offset; an array is a method that takes a constant index (`ctx.Cb(2)`, `ctx.SetCb(2,
-  value)`, `ctx.Sk.SrcIp6(3)`), since the verifier reads a context at fixed offsets only.
+  value)`, `ctx.Sk.SrcIp6(3)`, `ctx.UserPort`, `ctx.FlowKeys`), since the verifier reads a context at fixed offsets only.
 - **Pointers to bytes.**
 
   A pair of pointers is a packet cursor and raw pointers, named from the kernel's fields (`[ContextPacket]`, with the
@@ -39,15 +39,17 @@
 - **Netfilter** programs take the hook's two pointers as parameters (`KPtr<Vmlinux.NfHookState>`, `KPtr<Vmlinux.SkBuff>`), read from the two slots of `bpf_nf_ctx` as
   kernel pointers, so their fields are read directly.
 
-**Cgroup, socket, tunnel and netfilter programs.** `[CgroupSkb]`, `[CgroupSock]`, `[CgroupSockAddr]`, `[CgroupDevice]`,
-`[CgroupSysctl]`, `[CgroupSockopt]`, `[SockOps]`, `[SkMsg]`, `[SkSkb]`, `[SkReuseport]`, `[SkLookup]`,
-`[FlowDissector]`, `[SocketFilter]`, `[Lwt]`, `[LircMode2]` and `[Netfilter]`, each with the hook it needs
-(`[CgroupSockAddr(CgroupSockAddrHook.Connect4)]`).
+## The attributes
 
-Every field of their contexts is generated from the UAPI header (`ctx.UserPort`, `ctx.Sk`, `ctx.SetCb(0, x)`,
-`ctx.FlowKeys`), with packet cursors over `data`, `optval` and `skb_data`; the values they return are generated enums,
-and where the verifier checks them a return the compiler cannot see is in range is NBPF2007 ([Program types and
-contexts](program-types-and-contexts.md)).
+- `[Xdp]`, `[Tc]` and `[Netkit]` are packet programs. A `[Tc]` program's context is a `struct __sk_buff *`
+  (`SkBuffContext`, `TcAction`) whose `data` and `data_end` are at offsets 76 and 80, so `ctx.Packet` is the cursor an XDP
+  program has. `[Netkit]` (`Peer = true` for `netkit/peer`, 6.7) is the same program type and context and returns a
+  `NetkitAction`, generated from `enum netkit_action`: its own enum, since a netkit device drops what it does not know,
+  which most `TC_ACT_*` values are.
+- `[CgroupSkb]`, `[CgroupSock]`, `[CgroupSockAddr]`, `[CgroupDevice]`, `[CgroupSysctl]`, `[CgroupSockopt]`, `[SockOps]`,
+  `[SkMsg]`, `[SkSkb]`, `[SkReuseport]`, `[SkLookup]`, `[FlowDissector]`, `[SocketFilter]`, `[Lwt]`, `[LircMode2]` and
+  `[Netfilter]`, each with the hook it needs (`[CgroupSockAddr(CgroupSockAddrHook.Connect4)]`). The skeleton has a typed
+  wrapper for each kind. Tested in real kernels (`KernelProgramTypeTests`).
+- The tracing, probe and hook attributes are in [tracing programs](tracing-programs.md).
 
-A netfilter program takes `(KPtr<Vmlinux.NfHookState> state, KPtr<Vmlinux.SkBuff> skb)`. The skeleton has a typed
-wrapper for each kind. Tested in real kernels (`KernelProgramTypeTests`).
+Reading a context field newer than the target kernel is refused by the verifier, not yet by the compiler.

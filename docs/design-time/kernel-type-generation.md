@@ -33,8 +33,7 @@ Two groups, handled differently because their sizes differ by three orders of ma
   near-empty marker plus one extension member per field.
 
   Each structure is also laid out in C#, in `Nbpf.Kernel.Structs`, with the BTF's size and offsets, for code that holds
-  the bytes: a packet header read in place or copied out, or a copy on the host (["Packet headers, raw pointers and
-  packet bounds"](../compiler/packet-access.md)).
+  the bytes: a packet header read in place or copied out, or a copy on the host ([packet access](../compiler/packet-access.md)).
 
   BTF carries names and types but no comments, so these fields have no documentation beyond their kernel name and offset
   unless a later step reads the kernel source for kernel-doc text.
@@ -82,9 +81,30 @@ more than the core's source, and the core's accessors are what the compiler's te
 this section used to describe (a scan for `Vmlinux.*`, generating the closure with pointer fields cut off) is not
 needed: compiling everything is cheap, as measured below.
 
+**What a field becomes** (`eng/gen-vmlinux.cs`, input `eng/vmlinux/*.btf.gz`, roots in `eng/vmlinux/roots.txt`, output
+`src/Nbpf.Kernel.Types/Vmlinux.g.cs`): integers; enums (the integer type, with the enum named in the attribute, so the
+object's BTF describes the member as an enum; a 64-bit one is described by a 32-bit enum of the same name, a compatible
+kind that every kernel accepts); pointers to structures, and to anything else (void, integers, pointers to pointers,
+functions) as a `KPtr<Vmlinux.Void>`; embedded structures, as the member's address; arrays read one element at a time
+(`task.Comm(0)`; of integers, enums, pointers, or structures, whose element is its address); and bit-fields
+(`task.InExecve`, read as libbpf does: a relocated unit, size and two shifts). Anonymous members with no name are
+flattened into the parent. What is not generated is in the [compiler's open items](../compiler/open-items.md).
+
+**The pinned BTF** is Ubuntu 26.04's 7.0.0-48-generic for x86_64. `eng/fetch-ubuntu-btf.sh` takes it from Ubuntu's kernel
+package, verified by apt and a pinned hash (BTFHub stops at Ubuntu 20.04, which is older, because later releases ship
+their BTF). The offsets in the attributes are therefore x86 7.0's and only defaults: a field that exists only on x86
+(`fpu`) has a relocation that is poisoned on an arm64 kernel, harmless unless the program reaches it, and a field that
+exists only on arm64 is not generated at all.
+
+**Docs and license.** The packages ship their XML documentation (`GenerateDocumentationFile` in
+`src/Directory.Build.props`); the accessors' docs are built from names and offsets only, because BTF carries no comments,
+and kernel-doc from the source would need a struct-to-header mapping BTF does not have. Kernel-derived files carry an SPDX
+line, and `REUSE.toml` states the license of every file: GPL-2.0-only, the kernel's own (GPL-3.0 until the tag
+`gpl-3.0-final`). The kernel types are their own assembly so that kernel internals enter a build only where a program
+reads them.
 **Which modules are pinned** beside the kernel's BTF is computed from the release, not listed: `eng/fetch-ubuntu-btf.sh` takes every package of the release with
 kernel modules, and `eng/scan-module-btf.cs` keeps each module whose own BTF has a kfunc (`bpf_kfunc`) or a struct_ops structure (`bpf_struct_ops_<name>`),
-which is what a program can use of it: 8 of 7,021 in the pinned release (2026-12-31). The packages are pinned by sha256 (`eng/vmlinux/packages.sha256`), and a
+which is what a program can use of it (SMC's `smc_hs_ctrl` is such a structure, which a `[StructOps]` class can implement): 8 of 7,021 in the pinned release (2026-12-31). The packages are pinned by sha256 (`eng/vmlinux/packages.sha256`), and a
 package the release has and the file does not stops the script, so a newer kernel needs no edit of a list.
 
 **Measured** on the pinned BTF, Ubuntu 26.04's Linux 7.0.0-48-generic for x86_64 (`eng/fetch-ubuntu-btf.sh`; 11,861
@@ -97,7 +117,7 @@ BTF names no source file or subsystem, so which package a structure is in is a g
 and `Misc` is where the guesses give out. (The first measurement, on a 7,515-structure minimal-config BTF, was 10.5 MiB
 in one assembly in 11.5 s with a peak of 1.7 GB; that is the figure the next paragraph is about.)
 
-**With the value types** (issue #41), a layout for every structure, as measured on the same BTF: the 12 group packages grew from 15.8 to 17.8 MB and the core is
+**With the value types** (issue #41), [a layout for every structure](../compiler/packet-access.md), measured on the same BTF: the 12 group packages grew from 15.8 to 17.8 MB and the core is
 1.3 MB, and building the groups one after another went from 54 s to 75 s. A structure that one package's structure embeds by value is in the core, so no package
 needs another.
 
@@ -121,13 +141,4 @@ measured, not estimated.)
 
 For the value structs host code can copy, `LayoutKind.Explicit` with `[FieldOffset]` taken from BTF
 ([C# structs from BTF](../loader/structs-from-btf.md)) still applies, and the pointer-cut rule
-keeps their closure small.
-
-**Compiled C# programs use these types too** ([Roadmap and
-phases](../roadmap-and-phases.md#the-parallel-track-compiling-c-to-bpf)), which is why P3 is phase 5. Inside a BPF
-program a kernel pointer must be followable (a CO-RE-relocated load, or a direct load from a BTF pointer in fentry),
-while `KPtr<T>` is deliberately not dereferenceable and a `ref struct` can't be pointed to.
-
-That is settled ([decision 9](../compiler/kernel-pointers.md)): `KPtr<T>` stays a read-only handle, fields are read
-through generated accessors that the compiler lowers to CO-RE loads, and the generated `T` is a value struct emitted
-only when host code asks for a copy.
+keeps their closure small. How compiled C# programs follow pointers into these types: [kernel pointers](../compiler/kernel-pointers.md).

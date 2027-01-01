@@ -143,7 +143,7 @@ It is early software: the packages are previews and no API is stable. The **load
 ### Programs written in C#
 
 - Only a subset: no `new` objects or arrays, strings, floats, exceptions or recursion
-  ([open items](docs/compiler/open-items.md#everything-that-remains)).
+  ([open items](docs/compiler/open-items.md#language)).
 - Signed `/` and `%` do not compile; use unsigned operands ([#56]).
 - Structs cannot be copied, and maps cannot be passed to methods ([#57]).
 - Tail calls work from XDP programs only ([#50]).

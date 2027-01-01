@@ -70,25 +70,6 @@
 
   `eng/pack-smoke.sh` found the first form of this (the old guard stopping a Debug application over the packages), the
   build tests had not; a test now gives the host both targets.
-- **The skeleton generator** (after M13, phase 4; `src/Nbpf.SourceGen`, see [skeleton classes](skeleton-classes.md)). The host does not read the
-  program's assembly: the object has the names, types and defaults, and a reference assembly drops the program's private
-  fields.
-
-  The compiler loads an analyzer's dependencies only from the analyzers it is given, so the package ships the two
-  parsers beside the generator in `analyzers/dotnet/cs` (NuGet passes every assembly there), and a project that uses the
-  generator by project reference has to pass `Nbpf.Btf` and `Nbpf.Elf` as analyzers too (`OutputItemType="Analyzer"`).
-
-  A build test found a trap in its own setup: files written by `EmitCompilerGeneratedFiles` inside the project are
-  compiled again by the project's `**/*.cs` glob on the next build. Another, found in VS Code: the skeleton classes were
-  missing in the editor, though `dotnet build` was fine.
-
-  An editor's background build is a design-time build, which turns `NbpfEnabled` off (nothing is compiled for it), and
-  `NbpfGetObjects` then returned nothing, so no object reached the generator as an additional file. Now a design-time
-  build answers with the objects the last real build listed in `nbpf-objects.txt` (the ones still on disk); it compiles
-  nothing. Before the first real build there are none.
-
-  Checked by a build test (`An_editors_background_build_of_a_host_hands_the_generator_the_objects_the_last_build_wrote`,
-  which fails without the change); not run in VS Code itself.
 - **Packaging** (the command line is also `Nbpf.Compiler.Tool`, a `dotnet tool` giving `nbpf-compiler`; a tool package
   has its own package type, so it cannot also carry the build targets and is a second package over the same code)
   (built; published to nuget.org by a `v*` tag through `ci.yml` and trusted publishing, see [releasing](../releasing.md)): `Nbpf.Compiler`

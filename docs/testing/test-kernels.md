@@ -18,15 +18,14 @@ Containers start without tracefs or bpffs, so the script mounts them at `/sys/ke
 running the tests (the QEMU guest mounts them too). Where that isn't possible, the tracepoint attach and pinning tests
 skip with the reason.
 
-Apple's runtime cannot boot 5.4 at all (its init needs a system call from 5.6),
-so 5.4 is tested in CI's QEMU only.
-
 Apple's default kernel has `bpf(2)` but no `CONFIG_FTRACE`/`KPROBES` and no
 `CONFIG_DEBUG_INFO_BTF`, so tracepoint programs fail to load with `EINVAL` and
 `/sys/kernel/btf/vmlinux` is absent. Under it, the tests that need tracepoint
 programs (the object loads, the probe_read fallback) and the two kernel-BTF
 tests skip with the reason, while maps, ring buffers and hand-assembled
 programs pass. CI's Ubuntu kernel runs the full suite.
+
+## Container kernels
 
 To run everything locally, boot a BPF-capable kernel instead (`container run
 -k`) by setting `CONTAINER_KERNEL`:
@@ -44,7 +43,7 @@ CONTAINER_KERNEL=artifacts/kernel/vmlinux-6.18.64-nbpf eng/test-linux.sh
 ```
 
 The same works with `container-kernel-6.8.12` and `vmlinux-6.8.12-nbpf`, the 6.8
-kernel phase 2's cross-kernel exit criterion boots.
+kernel phase 2's cross-kernel exit criterion boots. 6.18.64 is the everyday one.
 
 Each kernel is Apple's default kernel config (`eng/kernel/kata-6.18.15.config`) plus the BPF and tracing options in
 `eng/kernel/nbpf.config`, built from a pinned kernel.org tarball by `eng/build-kernel.sh`.
@@ -76,10 +75,10 @@ picks the version; output in `artifacts/kernel/`, git-ignored). After editing a
 fragment, `CONFIG_ONLY=1 eng/build-kernel.sh` checks in about a minute, without
 compiling, that every option in it survives `make olddefconfig`.
 
-### Older kernels, in QEMU (CI)
+## Older kernels, in QEMU (CI)
 
-Apple's `container` can't run processes on kernels before 5.6: its in-VM agent fails with `ENOSYS`, most likely on
-`openat2`. So the **Live kernels** workflow (`.github/workflows/live-kernels.yml`) runs the Linux suite on those in
+Apple's `container` can't run processes on kernels before 5.6: a 5.4 kernel builds and boots, but its in-VM agent
+fails with `ENOSYS`, most likely on `openat2`. So the **Live kernels** workflow (`.github/workflows/live-kernels.yml`) runs the Linux suite on those in
 QEMU/KVM on a GitHub runner, on every push to `main` and every PR, and on a release tag before anything is published.
 
 It covers nine kernels: 5.4.302 and 5.10.276 (the loader suite and, of the compiled programs, the checksum rewrites of
@@ -121,6 +120,15 @@ read-only over 9p, so the same .NET SDK and paths are there. The checkout is sha
 policy that measures what is executed from tmpfs (for the LSM test that asks for a digest), runs the prebuilt tests with
 `--no-build`, and powers off. The output is written to `artifacts/qemu/output.log`, which the script prints, and the
 test exit code becomes the script's.
+
+Bring-up lessons, each also a comment in the scripts:
+
+- The guest's mounts over 9p directories vanish unless the root share uses the default cache mode and
+  `multidevs=remap`.
+- `dotnet test` needs loopback up.
+- Output must go to a file, not only the slow serial console.
+
+## Options of both scripts
 
 `TEST_PROJECT=<path>` makes `eng/test-linux.sh` and `eng/qemu-test.sh` run another test project (the
 compiler's kernel tests, `tests/Nbpf.Compiler.Tests`) instead of `tests/Nbpf.Core.Tests`. `eng/qemu-test.sh` also takes

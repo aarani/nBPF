@@ -31,7 +31,8 @@
   there, and the compiler refuses nothing on it: what another hook may call says nothing of it. Recorded: **5.15.227,
   6.8.12, 6.18.64, 7.3.11 and 7.4**, as a process with every capability (an unprivileged one is refused more).
 
-  They differ in ways that matter: XDP may call `bpf_get_current_pid_tgid` on 6.18 but not on 6.8,
+  XDP may call 58 helpers on 5.15 and 87 on 6.8 (5.15 has no `bpf_get_current_cgroup_id` or
+  `bpf_get_current_ancestor_cgroup_id` for it). They differ in ways that matter: XDP may call `bpf_get_current_pid_tgid` on 6.18 but not on 6.8,
   `bpf_ktime_get_coarse_ns` is refused to tracepoint and kprobe programs on both, `bpf_redirect_peer` to XDP on both.
   Tracing programs (fentry, fexit) cannot be probed, since loading one needs a real attach target, so only their release
   is checked.
@@ -101,9 +102,12 @@
 
 ## Helpers that take more than integers
 
-`eng/gen-helpers.cs` accounts for all 211 helpers: a stub, or a member of the surface (the maps' methods, `RingBuffer`, ...). It also
-writes the UAPI structures the maps' members take and give (`MapStructs.g.cs`). It fails on a
-helper it cannot account for.
+`eng/gen-helpers.cs` accounts for all 211 helpers: a `Bpf.*` stub, a `Vmlinux.*` one in `Nbpf.Kernel.Types` for those
+that take or give kernel structures, or a member of the maps (`ForEach`, `LookupOnCpu`, `InitTimer`, `SetTimerCallback`,
+`RingBuffer.Query`, the socket maps' `Redirect` and `Update`, `ReusePortSockArray.Select`, ...). It also writes the UAPI
+structures the maps' members take and give (`MapStructs.g.cs`). It fails on a helper it cannot account for.
+Structures some helpers take (`bpf_fib_lookup`, a tunnel key, a socket tuple) are generated into `Nbpf.Kernel.Structs`,
+with an overload that takes the size for a kernel that had a shorter one.
 
 - **What fills each register** is on the stub: `[HelperStub("probe_read", "0,s0,1")]` is the first C# argument, the size
   of what it refers to, then the second. A buffer and its size are so one `ref T` or `in T`, sized by its type. The
@@ -125,43 +129,54 @@ helper it cannot account for.
   Bpf.SkAssign(ctx, sk, default); Bpf.SkRelease(sk); }`.
 - **Kernel pointers** are `KPtr<T>`; stubs that name kernel structures are in `Nbpf.Kernel.Types` (`Vmlinux.*`). The socket helpers give `BpfSocket` and
   `BpfTcpSocket`, the UAPI's structures, checked for null like a map value and then read with plain loads. A `ref struct` of the program's may keep them in fields.
-- **Strings** are literals only, kept in `.rodata` (`__str<n>`, which the generated host classes leave out): `TracePrintk`, `Snprintf`, `Strncmp`.
+- **Strings** are literals only, kept in `.rodata` (`__str<n>`, which the generated host classes leave out): `TracePrintk`,
+  `Snprintf`, `SnprintfBtf`, `Strncmp`.
 - **Callbacks** are static methods named where a delegate with `[BpfCallback]` is wanted (`Bpf.Loop`, a map's `ForEach` and `SetTimerCallback`, `Vmlinux.FindVma`).
   The C# compiler's delegate cache is taken out of the IL; the method is compiled as a function, and its address is a `BPF_PSEUDO_FUNC` `ld_imm64` that the
   loader points at the appended function. The kernel wants the object's function info for that, so it needs the BTF (#42).
 - **Spin locks and timers** are `BpfSpinLock` and `BpfTimer` fields of a map value, written to the BTF under the kernel's names.
 - **Sleepable programs** (`[Fentry(..., Sleepable = true)]`, `fentry.s`) may call `CopyFromUser`. The kernel lets an fentry program sleep on a function that
   error injection allows (system calls, on a kernel built with it); from Linux 7.1, system calls need no error injection.
+- **One kind of program's helpers** take its context or kernel types: socket options (sockops and socket address programs
+  give their context, a `cgroup/setsockopt` program the context's socket, `ctx.Sk`), `bind` and `sysctl` for cgroup
+  programs, header options and callback flags for sockops, the sk_msg, lightweight tunnel, SRv6 and infrared ones, branch
+  records for perf events, the sequence file of iterators, `SysBpf`, BTF and symbol lookups for syscall programs, `bprm`
+  flags and IMA digests for LSM programs and `TcpSendAck` for a congestion control. Dynptrs are among the rest.
 
-**Helpers.** Every BPF helper is accounted for by `eng/gen-helpers.cs`: a `Bpf.*` stub (a buffer and its size are one
-`ref T` or `in T`), a `Vmlinux.*` one in `Nbpf.Kernel.Types` for those that take or give kernel structures, or a member
-of the maps (`ForEach`, `LookupOnCpu`, `InitTimer`, `SetTimerCallback`, `RingBuffer.Query`, the socket maps' `Redirect`
-and `Update`, `ReusePortSockArray.Select`, ...).
-
-Among them: probe reads and user memory, packet bytes and tunnel keys, stacks, `TracePrintk`, `Snprintf`, `Strncmp`
-(literal format strings), `SnprintfBtf`, `Bpf.Loop` and the other callbacks (static methods named as delegates), socket
-lookups (`BpfSocket`), dynptrs, spin locks and timers in map values (`BpfSpinLock`, `BpfTimer`), and sleepable
-fentry/fexit programs for `CopyFromUser`.
-
-Each kind is loaded and run on real kernels (`KernelHelperTests`; `SkAssign` steering TCP and UDP flows to a proxy's
-sockets from tc, and an `sk_lookup` program selecting a listener, in `KernelSkAssignTests`); the structures some helpers
-take (`bpf_fib_lookup`, a tunnel key, a socket tuple) are generated from the UAPI header into `Nbpf.Kernel.Structs`,
-with an overload that takes the size for a kernel that had a shorter one.
-
-The tunnel key helpers are run through VXLAN devices in external mode between two network namespaces, over IPv4 and IPv6
-(`KernelTunnelKeyTests`, on all nine kernels of CI).
-
-The helpers of one kind of program take its context or kernel types: socket options (sockops and socket address programs
-give their context, a `cgroup/setsockopt` program the context's socket, `ctx.Sk`), `bind` and `sysctl` for cgroup
-programs, header options and callback flags for sockops, the sk_msg, lightweight tunnel, SRv6 and infrared ones, branch
-records for perf events, the sequence file of iterators, `SysBpf`, BTF and symbol lookups for syscall programs, `bprm`
-flags and IMA digests for LSM programs and `TcpSendAck` for a congestion control (`KernelProgramHelperTests`,
-`KernelProgramMapHelperTests`, `KernelSegmentRoutingTests`, `KernelTracingProgramTests`; reading branch records that are
-there needs a CPU that keeps them, which the CI guests have not).
-
-The levels and option names of the socket options are constants generated from the UAPI headers (`SockOptLevel`,
-`SocketOption`, `TcpSocketOption`, `IpSocketOption`, `Ipv6SocketOption`), so any other number can be given too.
+Each kind is loaded and run on real kernels (`KernelHelperTests`, `KernelProgramHelperTests`,
+`KernelProgramMapHelperTests`, `KernelSegmentRoutingTests`, `KernelTracingProgramTests`; `SkAssign` steering TCP and UDP
+flows to a proxy's sockets from tc, and an `sk_lookup` program selecting a listener, in `KernelSkAssignTests`; reading
+branch records that are there needs a CPU that keeps them, which the CI guests have not).The tunnel key helpers are run through VXLAN devices in external mode between two network namespaces, over IPv4 and IPv6
+(`KernelTunnelKeyTests`).
 
 One kernel bug to know of: `Bpf.SysctlSetNewValue` returns success and the value written is applied instead on Linux
 5.18 to 7.1 unless the kernel has commit `2566c3b24219` ("bpf: Restore sysctl new-value from 1 to 0"); it is in 7.2 and
 in the 6.1.178, 6.6.145, 6.12.96, 6.18.39 and 7.1.4 stable releases, and distribution kernels may or may not carry it.
+
+## Flags, modes and constants
+
+- The flags, modes and levels of the helpers are typed enums, generated by `eng/gen-helpers.cs` from the enums of `bpf.h`:
+  the header puts each under a comment that names its helpers (`linux/seg6_local.h` and `linux/lirc.h` for the SRv6
+  actions and infrared protocols, `linux/if_link.h` for netkit's) (`BPF_FUNC_skb_store_bytes flags.`), which ties it to the
+  `flags`, `mode` or `level` parameter of those helpers (`Bpf.Redirect(ifindex, RedirectFlags.Ingress)`,
+  `Bpf.SkbAdjustRoom(ctx, 0, AdjRoomMode.Net, SkbAdjustRoomFlags.FixedGso)`), whichever release named them. Members are
+  PascalCase without their shared prefix and say the release that added them; each carries
+  `[KernelConstant("BPF_F_INGRESS")]`, and a test checks every value against the pinned kernel's BTF. The release of a
+  constant is the first header that defines its name, as a macro or as an enum member.
+- The C# map methods take them: `Update(key, in value, MapUpdateFlags.NoExist)` (`BPF_ANY`, `BPF_NOEXIST`, `BPF_EXIST`,
+  `BPF_F_LOCK`, from the comment on `BPF_MAP_UPDATE_ELEM`) and `RingBuffer.Output`, `Submit` and `Discard` with `RingbufFlags` (`NoWakeup`, `ForceWakeup`); tested in
+  the kernel. The loader's own `Nbpf.Core.Native.MapUpdateFlags` is separate and written by hand.
+- `XdpAction` is generated from `enum xdp_action` (`KernelConstants.g.cs`), and so are the map creation flags,
+  `MapCreateFlags` (the enum under `flags for BPF_MAP_CREATE command`): `[MapFlags(MapCreateFlags.NoPrealloc)]` is written as the `map_flags` of the map's definition (a trie
+  always has `NoPrealloc`), `BpfObjectMap.Flags` says what the host's map has, and a combination the kernel does not allow
+  for the map's type refuses the object when it is loaded.
+- `TcAction` is generated from the `TC_ACT_*` macros of `linux/pkt_cls.h`; its values are macros, so the BTF test cannot
+  check them.
+- Parameters whose values no comment ties to the helper are listed in the generator (`SockOpsCbFlags`, `LwtEncapMode`,
+  `LoadHdrOptFlags`, `Seg6LocalAction`, `RcProtocol`, `FibLookupFlags`); what `Bpf.FibLookup` answers is
+  `FibLookupResult`.
+- The levels and options of the socket option helpers are constants rather than enums (`SockOptLevel`, `SocketOption`,
+  `TcpSocketOption`, `IpSocketOption`, `Ipv6SocketOption`), like `IpProto`: the helpers take any number, and
+  `SockoptContext.Level` and `Optname` compare with them without a cast.
+
+An enum a helper has no stub for is generated only once there is one.

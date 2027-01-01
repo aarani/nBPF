@@ -1,36 +1,36 @@
 # The ELF reader
 
-A minimal managed ELF64 reader. Roughly 400 lines, not a general-purpose library.
+`Nbpf.Elf` is a minimal managed reader of ELF64 relocatable objects, roughly 400 lines, not a general-purpose library.
+It gives sections with their contents, symbols, and relocations already resolved back onto the section they apply to
+(via `sh_info`), so callers never touch the `.rel*` sections.
 
-Sections that matter:
+## Sections that matter
 
 - program sections (named by `SEC()`)
 - `.maps` (BTF-defined maps)
 - `.rodata`, `.data`, `.bss`, and their `.rodata.*` (e.g. `.rodata.str1.1`), `.data.*`, `.bss.*` forms
-- `license` (an object without one is loaded with an empty license, as libbpf does: not GPL-compatible)
+- `license`
 - `.BTF`, `.BTF.ext`
 - `.rel*` relocation sections
 
-**Where it lives.** `Nbpf.Elf`, netstandard2.0 — *not* `Nbpf.Core` as
-[Packages](../packages.md) first sketched. The P1 generator reads a `.bpf.o` from
-`AdditionalFiles` and parses the BTF inside it ([Build pipeline and command-line tool](../design-time/build-pipeline-and-cli.md#71-the-pipeline)), which means it
-needs the ELF reader as well as the BTF parser, and a generator cannot reference a net10.0
-assembly. Same constraint as [the verifier analyzer, pinned BTF and generator rules](../design-time/verifier-analyzer-and-pinned-btf.md#generator-constraints), same answer.
+## Two traps
 
-**Built.** Relocations are resolved back onto the section they apply to (via `sh_info`), so
-callers never touch the `.rel*` sections directly. Two things the tests pin because they are
-silent-corruption bugs otherwise: `.bss` is `SHT_NOBITS`, so its contents are empty while its
-size is not — size the array map from the section header — and **section symbols are emitted
-with `st_name == 0`**, so a subprogram-call relocation against `.text` resolves to an empty
-name unless the reader substitutes the section's own name.
+Each is a silent-corruption bug if missed, and the tests pin both:
 
-The reader reads either byte order; the loader takes little-endian objects only and refuses a big-endian one as soon as
-it is read, before anything is made in the kernel. It refuses there too, as libbpf does, a static function in a program
-section: a program is a global function, and a subprogram belongs in `.text`.
+- `.bss` is `SHT_NOBITS`, so its contents are empty while its size is not: size the array map from the section header.
+- **Section symbols are emitted with `st_name == 0`**, so a subprogram-call relocation against `.text` resolves to an
+  empty name unless the reader substitutes the section's own name.
 
-- **ELF reader** (`Nbpf.Elf`) — ELF64 relocatable objects: sections with their
-  contents, symbols, and relocations already resolved back to the section they
-  apply to. Verified against a checked-in clang-produced object, with the
-  expectations taken from `llvm-readelf`. Malformed input yields
-  `ElfFormatException` and never a raw index error, which is covered by
-  truncating and corrupting the fixture across several hundred cases.
+## What it refuses
+
+Malformed input yields `ElfFormatException` and never a raw index error, which is covered by truncating and corrupting a
+fixture across several hundred cases. The expectations for a well-formed object are taken from `llvm-readelf`.
+
+The reader reads either byte order; the [loader](object-loading.md) takes little-endian objects only.
+
+## Why it is its own assembly
+
+It targets netstandard2.0 and is not part of `Nbpf.Core`, as [Packages](../packages.md) first sketched it. The
+[skeleton generator](../compiler/skeleton-classes.md) reads a `.bpf.o` from `AdditionalFiles` and parses the BTF inside
+it, so it needs this reader as well as the [BTF parser](btf-parser.md), and a
+[generator cannot reference a net10.0 assembly](../design-time/verifier-analyzer-and-pinned-btf.md#generator-constraints).

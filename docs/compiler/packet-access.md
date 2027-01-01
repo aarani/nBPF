@@ -18,15 +18,27 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   since `Nbpf.Kernel.TcAction` is what a program returns). The `EtherType` and `IpProto` numbers are generated from the
   kernel's `if_ether.h`, `in.h` and `in6.h` by `eng/gen-helpers.cs`, as constants, so that a header field compares with
   one with no cast (`eth.HProto == EtherType.Ip`).
-- **What it cost**, measured on the pinned BTF: the group packages grew from 15.8 to 17.8 MB of assemblies (12 packages; the core is 1.3 MB), and building them one
-  after another from 54 s to 75 s. The alternative considered was to view a packet position as a `KPtr<Vmlinux.X>`; it needs no new types but is read-only,
-  kernel-only and leaves byte order to the program.
+- Viewing a packet position as a `KPtr<Vmlinux.X>` was the alternative; it needs no new types but is read-only,
+  kernel-only and leaves byte order to the program. What the value types cost is in
+  [kernel type generation](../design-time/kernel-type-generation.md).
 - **What the compiler gained:** explicit layouts, inline arrays (C# writes a helper into the program's assembly to index one; a variable index makes a span and is
   refused), `KPtr` fields, `Unsafe.SizeOf<T>()` (the one framework call a program may make) and a 64-bit byte swap.
 - **Raw pointers.** `ctx.Data` and `ctx.DataEnd` are one 32-bit load of the context each (`xdp_md` at 0 and 4, `__sk_buff` at 76 and 80), typed in the IR as
   a packet pointer and the packet's end, and pointer arithmetic, comparison and loads and stores are the ordinary ones. A packet pointer keeps its kind through a
   call when every caller passes one. `ctx.DataMeta` is the same kind of pointer, into the metadata before the packet (`xdp_md` at 8, `__sk_buff` at 140).
-- **The bounds analysis** (`Analysis/PacketBounds`) keeps, at each point, what the verifier would know.
+- The cursor is `ctx.Packet` (`TryRead`, `Has` then `RefAt`, in place and writable). The metadata before a packet, which an
+  XDP program makes room for with `Bpf.XdpAdjustMeta` and the tc program behind it reads, has a cursor and a pointer of
+  its own (`ctx.Metadata`, `ctx.DataMeta`), bounded by `ctx.Data`.
+- `Udphdr` and `Tcphdr` and the rest ship in the core and the group packages and replace the hand-written `EthHdr`,
+  `Ipv4Hdr`, `UdpHdr` and `MacAddress`. The namespace holds a `File` and a `Path` among the rest, so a file that also uses
+  `System.IO` aliases the types it needs.
+- **Helpers that move the packet.** `SkbPullData`, `SkbChangeHead`, `SkbChangeTail`, `SkbAdjustRoom`, `XdpAdjustHead`,
+  `XdpAdjustTail`, the checksum, VLAN, `sk_msg` and header option ones and a tail call move or invalidate what a cursor
+  points at: take `ctx.Packet` again after the call, as the verifier requires.
+- **Header reads are host order.** The headers have private wire-order fields and properties the compiler inlines from
+  their IL, with `NetworkOrder.ToHost`/`ToNetwork` as intrinsics, one byte swap each, so `BitConverter.IsLittleEndian`
+  never reaches it. `VlanHdr` and the others work the same, and an array field is indexed by a constant
+  (`eth.HDest[0]`).- **The bounds analysis** (`Analysis/PacketBounds`) keeps, at each point, what the verifier would know.
 
   The verifier gives a checked range to the registers that hold a packet pointer when the comparison runs, so a
   `ctx.Data` or `ctx.Packet` loaded afterwards is unchecked: the analysis keeps, for each load of the context and each
@@ -66,30 +78,5 @@ The generated headers, `ctx.Data`/`ctx.DataEnd` and a bounds analysis for packet
   checks). A check of the packet's length by subtracting (`data_end - data >= 14`) teaches neither the verifier nor the analysis anything. A structure's array is
   indexed by constants only. The BTF's floats and a few unnamed or zero-length members have no field.
 
-**Packet headers and raw packet pointers** ([Packet headers, raw pointers and packet bounds](packet-access.md)).
-
-Every structure of the pinned BTF also has a value type in `Nbpf.Kernel.Structs` (`Ethhdr`, `VlanHdr`, `Iphdr`,
-`Ipv6hdr`, `Tcphdr`, `Udphdr`, `Icmphdr`, `Icmp6hdr`, `Arphdr`, and about 13,000 more), with the kernel's size and
-offsets: bit-fields, unions, embedded structures, arrays (`eth.HDest[0]`, indexed by a constant) and `__be16`, `__be32`
-and `__be64` fields read and written in host order.
-
-They ship in the core and in the group packages (a structure one package embeds from another is in the core; `Udphdr`
-and `Tcphdr` are in `.Net`), and replace the hand-written `EthHdr`, `Ipv4Hdr`, `UdpHdr` and `MacAddress`. The namespace
-holds a `File` and a `Path` among the rest, so a file that also uses `System.IO` aliases the types it needs.
-
-A map whose value is one of these structures is typed with it in the host's skeleton class too. `EtherType` and
-`IpProto` are constants generated from the kernel's headers. A program reads them with the cursor (`TryRead`, `Has` then
-`RefAt`, in place and writable) or through `ctx.Data` and `ctx.DataEnd` in `unsafe` code (XDP and TC).
-
-The metadata before a packet, which an XDP program makes room for with `Bpf.XdpAdjustMeta` and the tc program behind it
-reads, has a cursor and a pointer of its own (`ctx.Metadata`, `ctx.DataMeta`), bounded by `ctx.Data`.
-
-What the verifier would refuse of a packet access is a compile error at the C# line: a `RefAt` no `Has` covers
-(`NBPF1003`), a raw read or write not proved inside the packet (`NBPF1004`), arithmetic on `DataEnd` or by an unbounded
-value (`NBPF1005`) and a pointer used after a helper that moved the packet (`NBPF1006`); `--no-packet-check`
-(`-p:NbpfCheckPacketBounds=false`) turns the check off.
-
-A `RefAt` at an offset that is not a constant takes the same variable its `Has` did. Fixtures `PacketParse` (XDP and TC,
-cursor and pointers, against clang's build of the same parse) and `PacketRewrite` pass on 6.8.12 and 6.18.64
-(`KernelPacketTests`), where each program the analysis refuses is also refused by the verifier when compiled with the
-check off.
+The fixtures are `PacketParse` (XDP and TC, cursor and pointers, against clang's build of the same parse) and
+`PacketRewrite`, in `KernelPacketTests`.

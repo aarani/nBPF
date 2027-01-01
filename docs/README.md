@@ -79,6 +79,7 @@ Design and reference documents of nBPF, one topic to a file. The user guides and
 - [testing/test-kernels.md](testing/test-kernels.md): eng/test-linux.sh, the container kernels, the QEMU kernels of CI and how to boot one.
 - [testing/testing-strategy.md](testing/testing-strategy.md): test runs, the libbpf differential oracle, the CO-RE portability matrix and live kernels.
 - [testing/compiler-tests.md](testing/compiler-tests.md): loading in real kernels, the 5.15 floor, golden outputs, fuzzing and selftest shapes.
+- [testing/attach-tests.md](testing/attach-tests.md): what a test of attaching has to work around to count exactly.
 
 ## Elsewhere
 

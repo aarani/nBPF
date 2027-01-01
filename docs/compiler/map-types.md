@@ -1,6 +1,33 @@
 # Map types
 
-The maps that are not a table of keys and values, or a sequence, are declared as the others are: a static field of the object. One table (`Frontend/MapSurface.cs`)
+Every kernel map type has a declaration, a static field of the object.
+
+## Tables and sequences
+
+- `ArrayMap`, `HashMap`, `PerCpuArrayMap`, `PerCpuHashMap`, `LruHashMap` and `LruPerCpuHashMap` share `Lookup`, `Update`
+  and `Delete` (one table, `KernelSurface.KeyedMaps`, gives each its kernel type). `Update` and `Delete` (and the socket
+  maps' `Delete`) say with a `bool` whether the helper returned 0; a program that ignores it gets no instruction for it.
+  The hash-style maps take a struct key by `in` (`HashMap<FlowKey, ulong>`), as the trie does.
+- A per-CPU map's `Lookup` is the running CPU's copy. The host reads all of them with
+  `BpfObjectMap.AsPerCpu<TKey, TValue>()` (each value is an array, one copy per possible CPU), and `AsTyped` refuses a
+  per-CPU map, because the kernel would write a copy for every CPU into a one-value buffer.
+- `LpmTrieMap<TKey, TValue>` is longest-prefix match: the key is the kernel's `bpf_lpm_trie_key`, a `uint` prefix length
+  and the data at byte 4, like `Ipv4LpmKey` and `Ipv6LpmKey`. The object asks for `BPF_F_NO_PREALLOC`, which the kernel
+  requires, and a key whose first field is not 32 bits or whose data is not at byte 4 is a compile error.
+- `QueueMap<T>` and `StackMap<T>` hold values in an order, with no keys: `Push(in value, flags)`, `Pop(out value)` and
+  `Peek(out value)` (the helpers `bpf_map_push_elem`, `bpf_map_pop_elem` and `bpf_map_peek_elem`) each say with a `bool`
+  whether they worked, and the compiler zeroes the `out` value on a `false` (from
+  6.6 a call that cannot have the lock, `-EBUSY`, writes nothing). `MapUpdateFlags.Exist` makes a push to a full map drop
+  the oldest. The host gets a `BpfSequenceMap<T>` from `AsSequence<T>()` (`Push`, `TryPeek`, `TryPop`, the last with `BPF_MAP_LOOKUP_AND_DELETE_ELEM`), and `AsTyped`
+  refuses these maps.
+- `[PinByName]` is libbpf's `__uint(pinning, LIBBPF_PIN_BY_NAME)`: the compiler writes the `pinning` member into the
+  map's BTF definition and nothing into the program's code. Where the pin goes is the
+  [host's choice](../attach/pinning-and-privileges.md). On a field that is not a map it is a compile error.
+
+All of these are tested in real kernels.
+
+## Other maps One table (`Frontend/MapSurface.cs`)
+
 gives each type its kernel number and its BTF definition, and the object model, the restriction checker and the IR builder read it.
 
 | Declaration | Kernel map | What a program does with it |
@@ -52,8 +79,7 @@ gives each type its kernel number and its BTF definition, and the object model, 
 - **Programs of device and CPU maps** are `[XdpDevMap]` and `[XdpCpuMap]` methods (sections `xdp/devmap` and `xdp/cpumap`, or with `Frags = true` their `xdp.frags/…` forms, whose expected attach type the loader
   sets). They are not attached: the host puts them in a map's entry.
 - **Arena pointers.** The arena is in BPF address space 1. `[ArenaGlobal]` fields go in the `.addr_space.1` section, and
-  the loader places them in the arena, where libbpf does: at its end from Linux 7.0, and at its start before, when the
-  verifier takes no offset of 512 MiB or more into a map's memory.
+  the loader [places them in the arena](../loader/object-loading.md#maps), where libbpf does.
 
   An access to one, and `Ref<T>` of an address (an arena pointer as the host or the arena holds it), are
   `addr_space_cast`s to address space 0, which the verifier and the JIT turn into the kernel's view. A program must
@@ -61,8 +87,7 @@ gives each type its kernel number and its BTF definition, and the object model, 
 - **Arena pages** are kfuncs, generated with the rest: `Kfuncs.BpfArenaAllocPages`, `BpfArenaFreePages` and `BpfArenaReservePages` take the arena (an `Arena`, no
   other map) and addresses in it as `ulong`, which `Ref<T>` reaches. Which program types may call them, and whether the program has to be sleepable, is the kernel's to say.
 - **Socket maps.** The helpers that redirect to their sockets, fill them and pick from them are members: `SockMap.Redirect` and `SockHash.Redirect` (for `sk_skb`
-  and `sk_msg` programs), their `Update` (`sockops`) and `ReusePortSockArray.Select` (`sk_reuseport`). From Linux 7.3 the verifier refuses a `Delete` in XDP,
-  tc, socket filter and flow dissector programs, and from 7.4 in iterators on anything but `sockmap`; `sockops`, `sk_lookup` and `sk_reuseport` programs may,
-  and the host's `Remove` as before. The compiler warns of such a delete (NBPF5005), and refuses it for a target that new.
+  and `sk_msg` programs), their `Update` (`sockops`) and `ReusePortSockArray.Select` (`sk_reuseport`). Newer kernels take `Delete` from fewer program types, which the compiler
+  [warns about or refuses](helpers.md#the-helper-table); the host's `Remove` is as before.
 - **Release.** A map type newer than the default target (5.15) is refused by the loader on an older kernel with the release it needs; helpers newer than the target
   are compile errors, so user ring buffers and cgroup storage want `--target-kernel`.

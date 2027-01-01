@@ -1,5 +1,19 @@
 # Kernel functions (kfuncs) and externs
 
+## The loader's side: externs
+
+The loader resolves what an object declares with `__ksym` and `__kconfig` (libbpf's externs): kernel functions by name
+in the running kernel's BTF, or else a loaded module's (without a `___flavour` suffix, as libbpf; a module's kfunc is
+called through the program's fd array, 5.16), typed variables likewise, untyped symbols from `/proc/kallsyms`, and
+configuration values into a read-only map (weak ones the kernel lacks are zero). Tested on real kernels (`ExternTests`,
+`KernelKfuncTests`, `KernelKfuncProgramTests`).
+
+## Stubs
+
+`Nbpf.Kernel.Types` has `Kfuncs.*`: conntrack, task, cgroup and cpumask references, RCU locks, dynptrs, packet slices,
+open-coded iterators, crypto, work queues, casts, allocated objects, arena pages and more, 302 in the pinned kernel and
+its modules.
+
 `eng/gen-kfuncs.cs` writes a `[KfuncStub]` for each function of the pinned BTF tagged `bpf_kfunc`, the kernel's own and
 its modules', from its prototype: a struct pointer is a `KPtr<T>`, a pointer before an `__sz`/`__szk` argument and it
 are one `ref T`, `__str` is a literal, `__map` a map, `__ign` an address, and the iterator and work structures are
@@ -44,9 +58,7 @@ own for them.)
 interfaces', BBR's and DCTCP's) are generated from their pinned split BTF, and each stub says its module, which has to
 be loaded.
 
-Which modules are pinned is computed, not listed: `eng/fetch-ubuntu-btf.sh` reads the BTF of every module the release
-ships and keeps each with a kfunc, or with a struct_ops structure of its own (SMC's `smc_hs_ctrl`, which a `[StructOps]`
-class can implement).
+[Which modules are pinned](../design-time/kernel-type-generation.md) is computed from the release, not listed.
 
 Conntrack is the usual one, `nf_conntrack` being a module on common distributions: a tc or XDP program looks a flow up
 and reads its `struct nf_conn` (`Nbpf.Kernel.Types.Net`), rather than keep an LRU map of its own.
@@ -107,20 +119,3 @@ comparison `BpfRbtreeAdd` calls (`RbLess<T>`), which is written over two objects
 the variable is (C's `extern ... __ksym`). Its address is an `ld_imm64` against an undefined symbol, and the object's BTF declares the variable `extern` in
 `.ksyms`; the loader finds it in the running kernel. `Bpf.ThisCpuPtr` and `PerCpuPtr` reach an integer one, `ThisCpuStruct` and `PerCpuStruct` a
 structure. Kernel variables that are not per CPU, and `__kconfig` values, have no C# declaration yet.
-
-**Externs and kfuncs.**
-
-The loader resolves what an object declares with `__ksym` and `__kconfig` (libbpf's externs): kernel functions by name
-in the running kernel's BTF, or else a loaded module's (without a `___flavour` suffix, as libbpf; a module's kfunc is
-called through the program's fd array, 5.16), typed variables likewise, untyped symbols from `/proc/kallsyms`, and
-configuration values into a read-only map (weak ones the kernel lacks are zero).
-
-In C#, `Kfuncs.*` in `Nbpf.Kernel.Types` has a stub for each of the 302 kernel functions the pinned kernel and its
-modules tag (`eng/gen-kfuncs.cs`; a pointer to a structure of scalars only, which the verifier takes as a kernel object
-or as the program's own memory, has an overload for each): conntrack, task, cgroup and cpumask references, RCU locks,
-dynptrs, packet slices, open-coded iterators, crypto, work queues, casts, allocated objects in linked lists and
-red-black trees (`Kptr<T>` and `PercpuKptr<T>` in map values), arena pages and more.
-
-A per-CPU kernel variable is declared `[Ksym]` and read through `Bpf.ThisCpuPtr` and its siblings. Those of struct_ops
-interfaces (sched_ext, TCP congestion control, HID-BPF, qdiscs) are called from `[StructOps]` members. Run on real
-kernels (`ExternTests`, `KernelKfuncTests`, `KernelKfuncProgramTests`).

@@ -28,7 +28,7 @@
 
 - `System.Reflection.Metadata` (dotnet/runtime): IL and metadata reading.
 - ILSpy `ICSharpCode.Decompiler`: control-flow and stack-to-SSA ideas. (Not used as
-  M1's oracle; see "What M1 settled".)
+  M1's oracle; see [how](compiler/pipeline-il-reader-and-ir.md).)
 - ILGPU: restricted-subset frontend, rejection of unsupported constructs.
 - cilium/ebpf (`asm`, BTF packages): instruction model and BTF writer reference.
 - LLVM `lib/Target/BPF` (`BTFDebug.cpp`, `BPFAbstractMemberAccess.cpp`): BTF

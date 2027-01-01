@@ -55,7 +55,7 @@
   scratch a map call stores a key in when the key is not already in memory (8 bytes, reused); a program's
   need is its frame plus the deepest chain of callees below it. Over 512 is NBPF2009, naming the
   functions on the worst chain and the biggest slot. Register spills are not counted, so
-  this is a lower bound; M4 adds them (see "What M4 settled"). The `ir` command prints each function's frame.
+  this is a lower bound; M4 adds them (see [how](backend-and-object-writer.md)). The `ir` command prints each function's frame.
 - **Program signatures.** An `[Xdp]` program takes exactly one `XdpContext` and returns an
   `XdpAction` (or an `int`). The other attributes' context types came later: every attribute of the surface has one now (decision 9
   says what programs on kernel functions and tracepoints take).

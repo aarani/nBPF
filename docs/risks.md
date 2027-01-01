@@ -6,9 +6,9 @@ It is the one component where "mostly working" is indistinguishable from "silent
 corrupting field reads on some kernels."
 
 *Mitigation:* the libbpf differential oracle from day one
-([Testing strategy](testing/testing-strategy.md#82-the-libbpf-differential-oracle)) — relocate the same object with both
+([Testing strategy](testing/testing-strategy.md#the-libbpf-differential-oracle)) — relocate the same object with both
 engines and assert identical instruction streams across the whole kernel matrix of
-[Testing strategy](testing/testing-strategy.md#83-co-re-portability-matrix-in-ci).
+[Testing strategy](testing/testing-strategy.md#co-re-portability-matrix-in-ci).
 
 *Fallback if it slips badly:* ship phases 1, 3, and 4 with build-time-pinned kernel
 targets. Still useful for fleets running one kernel version.
@@ -48,5 +48,5 @@ strategic option given where C# developers actually live.
 | IL variance (Debug vs Release, Roslyn versions) | Fragile pattern recognition | **Release is enforced** (NBPF3005, and an MSBuild guard); the compiler version is pinned (`src/PinnedCompiler.props`); golden outputs cover the relied-on IL shapes |
 | Kernel-version drift | Helper and verifier behavior changes | Generated tables with version metadata; CI matrix |
 | 5.15 kernel not yet in CI | Floor would be untested | Pinned in `eng/build-kernel.sh` and run by `live-kernels.yml` as of M6; built and passing |
-| CI's clang differs from the checked-in oracles' | Oracles are built per run, so shapes can drift between machines | Compare structure and behavior, never bytes; tolerate known differences ([the authoring surface](compiler/authoring-surface.md), "What M0 settled") |
+| CI's clang differs from the checked-in oracles' | Oracles are built per run, so shapes can drift between machines | Compare structure and behavior, never bytes; tolerate known differences ([the authoring surface](compiler/authoring-surface.md), [on the host, and against clang](compiler/authoring-surface.md#on-the-host-and-against-clang)) |
 | P3 not ready by M10 | CO-RE in C# has no kernel types to work on | P3 moved up to phase 5; M11–M14 don't depend on M10 |

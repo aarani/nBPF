@@ -6,8 +6,7 @@
   than registers (so the counter is spilled to the stack).
 
   **Every bounded one was accepted as emitted** on those two kernels, so "canonical-shape emission" looked unnecessary
-  and was dropped. **That was wrong for 5.15**: see "What the 5.15 run settled", which brought it back as a constant
-  exit on a loop bounded by a range.
+  and was dropped. **That was wrong for 5.15** (below).
 
   The three unbounded ones were refused: a counter bounded only by a 32-bit packet value and a constant two million both
   with E2BIG (the verifier's budget of a million processed instructions), and a `while (true)` that ends on packet data
@@ -40,6 +39,12 @@
   product of the bounds of the loops around it), with each called function's cost added at its call sites. It counts
   fewer instructions than the verifier does, so a program it refuses is one the verifier would refuse; one it passes
   can still be too big.
+- **The constant exit (`LoopGuards`).** 6.8 and 6.18 decide `for (i = 0; i < (n & 31); i++)` from the register's range, but
+  **5.15 decides a branch only when one side is a constant**, so it kept exploring "stay in the loop" until it gave up at
+  8,192 jumps. When the analysis proves a bound but the limit is not a constant, the loop gets a second exit that compares
+  the counter with the largest the limit can be, which any verifier can decide. It cannot change what the program does (the
+  original test is already false there), and it is emitted whatever the target. Guarded loops are run in the interpreter
+  for all 256 first bytes against the kernel tests' models, and a constant one too small is caught by four tests.
 - **Escape hatch.** `CompilerOptions.CheckLoopBounds` / `--no-loop-check` turns both checks off, to see what the
   verifier says: a loop the compiler cannot prove bounded can still be one the verifier takes.
 - **How it is checked.** On **6.8.12 and 6.18.64**: each of the 11 bounded shapes runs in the kernel on 10 inputs

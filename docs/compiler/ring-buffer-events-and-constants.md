@@ -21,13 +21,6 @@
   not the framework's to the compiler (it passed `Nbpf.*` only), and a changed shared assembly is an input of the
   target.
 
-  **Struct keys of hash maps** were refused (`Lookup(TKey key)` by value hits NBPF2011) while the trie took `in TKey`;
-  the hash, per-CPU hash and LRU maps now take `in TKey` for `Lookup`, `Update` and `Delete`.
-
-  Nothing in the compiler changed: the backend already treated a key that arrives as an address (a pointer-shaped
-  operand) as the helper's argument, and a scalar `Lookup(0)` becomes a temporary whose address is taken, so scalar keys
-  take the same route (the compiled-versus-clang oracle comparisons all still agree). The array maps keep a by-value
-  key, which is always a `uint`.
 - **Ring buffer.** `RingBuffer` is a map type (`[MaxEntries(1 << 16)] static RingBuffer events;`, BPF type 27, no key or
   value, written to BTF the way libbpf does).
 

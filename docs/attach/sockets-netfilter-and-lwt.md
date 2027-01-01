@@ -1,7 +1,9 @@
 # Sockets, sockmaps, netfilter, LWT and lirc
 
-Programs on sockets, tunnels and netfilter. Each section loads, each program type has a feature probe, and each attaches the way its kind does, as
-a `BpfAttachment` (a bpf_link can be [pinned](pinning-and-privileges.md) and [replaced](replacing-programs.md)):
+Each section loads, each program type has a feature probe, and each attaches the way its kind does, as a
+`BpfAttachment`. There is one method per kind of target. Where the kernel has a bpf_link for the target it is used, with
+`BPF_PROG_ATTACH` as the fallback where there is one; a bpf_link can be [pinned](pinning-and-privileges.md) and
+[replaced](replacing-programs.md).
 
 | Program type | Sections | Attach | Notes |
 |---|---|---|---|
@@ -11,30 +13,34 @@ a `BpfAttachment` (a bpf_link can be [pinned](pinning-and-privileges.md) and [re
 | sk_lookup (5.9) | `sk_lookup` | `AttachSkLookup()` | a bpf_link on a network namespace |
 | flow_dissector (4.20) | `flow_dissector` | `AttachFlowDissector()` | a bpf_link from 5.8, else `BPF_PROG_ATTACH` (this namespace only) |
 | netfilter (6.4) | `netfilter` | `AttachNetfilter(family, hook, priority)` | a bpf_link; IP defragmentation from 6.6 |
-| LWT (4.10), SRv6 `End.BPF` (4.18) | `lwt_in`, `lwt_out`, `lwt_xmit`, `lwt_seg6local` | `AttachLwtRoute(destination, interface)`; `alongside:` the programs of the other hooks | adds a route that runs up to one program of each of `lwt_in`, `lwt_out`, `lwt_xmit` (or one `lwt_seg6local`) and removes it on dispose; it never replaces a route |
+| LWT (4.10), SRv6 `End.BPF` (4.18) | `lwt_in`, `lwt_out`, `lwt_xmit`, `lwt_seg6local` | `AttachLwtRoute(destination, interface)`; `alongside:` the programs of the other hooks | adds a route, removed on dispose |
 | lirc_mode2 (4.18) | `lirc_mode2` | `AttachLirc("/dev/lirc0")` | `BPF_PROG_ATTACH` |
 
-**What replaces what.** A bpf_link and a route are exclusive; the older mechanisms are not:
+## What replaces what
 
-- `BPF_PROG_ATTACH` on a sockmap replaces the program the map has in that part, without saying so (a part a link holds refuses it, and a link
-  created over a program attached this way replaces it). On a flow dissector it replaces too, from 5.8; before, a second one is refused. Disposing
-  detaches only the attachment's own program, except before 5.8 on sockmaps and flow dissectors, where the kernel removes whatever is there.
-- A socket has one filter and a reuseport group one program: attaching replaces, and disposing removes whatever is there by then. The kernel has no way
-  to detach one program only, or to ask which is attached.
-- A lightweight tunnel attachment names its programs uniquely in the route, and disposing removes the route only while it still has them: one replaced
-  with `ip route replace` stays. IPv4 is compared by the kernel as it removes; IPv6, whose removal ignores what a route runs, is read back first.
+A bpf_link and a route are exclusive. The older mechanisms are not, and nBPF does not pretend they are. The XML docs of
+`TargetAttachment` and `SocketAttachment` say so.
 
-## How it works
+- `BPF_PROG_ATTACH` on a sockmap replaces the program the map has in that part, without saying so (a part a link holds
+  refuses it, and a link created over a program attached this way replaces it). On a flow dissector it replaces too,
+  from 5.8; before, a second one is refused.
+- A socket has one filter and a reuseport group one program: attaching (`SO_ATTACH_BPF`, `SO_ATTACH_REUSEPORT_EBPF`)
+  replaces.
+- Detaching names the attachment's own program where the kernel honours it (a flow dissector and a sockmap from 5.8,
+  lirc). Where it cannot (those two before 5.8, and sockets on every kernel), it removes whatever is there by then: the
+  kernel has no way to detach one socket program only, or to ask which is attached.
 
-- **One method per kind of target** (`AttachSockMap`, `AttachSocket`, `AttachSkLookup`, `AttachFlowDissector`, `AttachNetfilter`, `AttachLwtRoute`,
-  `AttachLirc`), each giving a `BpfAttachment`. Where the kernel has a bpf_link for the target it is used, with `BPF_PROG_ATTACH` as the fallback
-  where there is one (sockmap, flow dissector); socket programs are socket options.
-- **The older mechanisms are not exclusive**, and nBPF does not pretend they are. `BPF_PROG_ATTACH` on a sockmap replaces the program there, as
-  `SO_ATTACH_BPF` and `SO_ATTACH_REUSEPORT_EBPF` do on a socket; detaching names the program where the kernel honours it (a flow dissector and a
-  sockmap from 5.8, lirc), and removes whatever is there where it cannot (the same two before 5.8, and sockets on every kernel). The XML docs of
-  `TargetAttachment` and `SocketAttachment` say so.
-- **A lightweight tunnel program is part of a route**, so attaching it adds one (netlink `RTM_NEWROUTE` with `NLM_F_EXCL`, so no route of anyone
-  else's is replaced) and disposing removes it. One route takes up to one program for each of `lwt_in`, `lwt_out` and `lwt_xmit`, given in one call.
-  Each attachment names its programs uniquely, and only a route that still carries the names is removed: the kernel compares them when it removes an
-  IPv4 route (`bpf_encap_cmp`), and ignores them for IPv6, whose route is therefore read back first.
-- **The numbers are generated** from the pinned UAPI headers (`eng/gen-net-constants.cs`), not copied.
+## Lightweight tunnel routes
+
+A lightweight tunnel program is part of a route, so attaching it adds one (netlink `RTM_NEWROUTE` with `NLM_F_EXCL`, so
+no route of anyone else's is replaced) and disposing removes it. One route takes up to one program for each of
+`lwt_in`, `lwt_out` and `lwt_xmit` (or one `lwt_seg6local`), given in one call.
+
+Each attachment names its programs uniquely, and only a route that still carries the names is removed: one replaced with
+`ip route replace` stays. The kernel compares the names when it removes an IPv4 route (`bpf_encap_cmp`), and ignores
+them for IPv6, whose route is therefore read back first.
+
+## Numbers
+
+The numbers of the UAPI headers (netlink routes and encapsulations, socket options, netfilter families and hooks) are
+generated, not copied, by `eng/gen-net-constants.cs` into `Network/NetworkConstants.g.cs`, which CI checks.

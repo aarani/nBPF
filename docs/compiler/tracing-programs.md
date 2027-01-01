@@ -1,5 +1,111 @@
 # Tracing, probe, hook and interface programs
 
+How their parameters are typed and checked. How they attach: [attaching](../attach/how-attaching-works.md).
+
+## Functions: fentry, fexit, kprobe
+
+`[Fentry]` and `[Fexit]` (Linux 5.5) and `[Kprobe]` and `[Kretprobe]` programs take the probed function's arguments as parameters:
+
+```csharp
+[Fexit("tcp_v4_connect")]
+public static int OnConnected(FexitContext ctx, KPtr<Vmlinux.Sock> sk, ulong uaddr, int addrLen, int ret)
+```
+
+- An optional `FentryContext`, `FexitContext` or `KprobeContext` first; then the function's arguments in order, or the first
+  of them; then, for an fexit, after all of them, what it returned. A kretprobe can take only the return value.
+- The compiler checks each against the function's prototype (NBPF2007): a pointer is a `KPtr<T>` of the kernel's structure,
+  `KPtr<Vmlinux.Void>` or a 64-bit integer; an integer or enum the C# integer of its size and sign (`bool` for `_Bool`); a
+  structure passed by value an integer of its size. A kernel whose function has another type there than the pinned one is what
+  `[Unchecked]` on the parameter is for.
+- A function of a module is named as libbpf names it, `[Fentry("nf_conntrack:nf_conntrack_in")]`, or by its name alone where the kernel has none of that name,
+  and its parameters are checked against the module's prototype where the pinned modules have it (`eng/vmlinux`).
+- A function neither the pinned kernel nor its pinned modules have (another module's, a point inside a function) leaves the parameters unchecked, read in
+  order as declared, with a warning (NBPF3006).
+- The program compiles to a function of one argument, the context, as the kernel calls it; the parameters are read from it at
+  the start: context slots for fentry and fexit, registers of `struct pt_regs` (x86_64's or arm64's, by CO-RE) for a kprobe,
+  which can therefore take the first six arguments at most.
+- An fentry or fexit program returns 0, which the verifier requires (NBPF2007 for a return that may be another value).
+- `ctx.Arg(n)` reads an argument by position, and `ctx.ReturnValue` the return value of an fexit.
+- `[Unchecked]` takes a `KPtr<T>` of another structure than the pinned kernel's (`tcp_v4_connect`'s address was a
+  `sockaddr` before it was a `sockaddr_unsized`).
+- The pointers an fentry or fexit program gets, and the structure pointers read from them, are read with plain loads;
+  every other kernel pointer with `bpf_probe_read_kernel` ([kernel pointers](kernel-pointers.md)).
+
+## kprobe registers
+
+`KprobeContext`'s `ctx.Arg0` to `Arg5`, `ctx.ReturnValue`, `ctx.InstructionPointer` and `ctx.StackPointer` read the
+register the architecture uses: x86_64's `di`, `si`, `dx`, `cx`, `r8`, `r9` or arm64's `x0` to `x5`. It is one object:
+`Vmlinux.HasX86Registers()` is a CO-RE "field exists" relocation (`pt_regs.di`) that the loader sets to 1 or 0, so the
+verifier explores only the branch of the architecture it runs on, and arm64's registers are read through the
+`pt_regs___arm64` flavor of the type, which CO-RE matches to the kernel's `pt_regs`. `ctx.Regs()` is the same pointer as
+a `KPtr<PtRegs>`, for any other field, with x86_64's generated from the pinned BTF.
+
+The two layouts are the UAPI ones. The resolver is tested against a kernel BTF of each shape built in the test
+(`KprobeRegistersTests`), and both halves in real kernels (x86_64 in CI, arm64 in the container kernels).
+
+## Uprobes, multi probes and USDT
+
+`[KprobeMulti]`, `[KretprobeMulti]`, `[Uprobe]`, `[Uretprobe]`, `[UprobeMulti]`, `[UretprobeMulti]` and `[Usdt]` are
+all kprobe programs; the section is what tells them apart, and it is libbpf's, written with or without what they attach
+to (`[Uprobe]` or `[Uprobe("/usr/bin/app", "handle")]`).
+
+- A kprobe_multi program that names one function is checked against its prototype like a kprobe; with a pattern or no name
+  there is no one prototype, and the parameters are read as declared. A user-space function has no prototype to read at all,
+  so a uprobe's parameters are integers, and a pointer is refused as a `KPtr<T>`: it is an address in another address space,
+  read with `Bpf.ProbeReadUser`.
+- **USDT arguments are read by C# in `Nbpf.Kernel`** (`UsdtRuntime`, the counterpart of libbpf's `usdt.bpf.h`), inlined
+  into the program, with libbpf's map name and the layout of libbpf 1.7 (a 304-byte `struct __bpf_usdt_spec`, which has
+  the index register and scale of an indexed argument) so one loader serves C and C# objects. The object gets the map
+  only if it has a `[Usdt]` program.
+
+  The spec id is the attach cookie, which the compiled programs' floor of 5.15 has, so there is no address map. An
+  argument index is a constant: the offset into the map value is then fixed, and the verifier needs no bound proved.
+- A parameter of a `[Usdt]` program is the argument at its position; one the probe lacks or that cannot be read is 0, as
+  libbpf's `BPF_USDT` leaves it unchecked. `TryArg` is for telling them apart.
+- **`[Xdp(Frags = true)]`** is `xdp.frags`. The kernel loads it only from 5.18, so its helpers are checked against 5.18
+  when the target is older.
+- A uprobe takes an optional `KprobeContext` and up to six integer arguments.
+- A USDT program takes an optional `UsdtContext` (`Arg(n)`, `TryArg(n, out value)`, `ArgCount`, `Cookie`) and the
+  probe's arguments as parameters, up to twelve.
+- The skeleton has them as `KprobeMultiProgram`, `UprobeMultiProgram` and `UsdtProgram`.
+
+### Session programs
+
+`[KprobeSession]` and `[UprobeSession]`: `Kfuncs.BpfSessionIsReturn(ctx)` says which run it is, and
+`Kfuncs.BpfSessionCookie(ctx)` is what the entry run leaves for the return run. Which kernels libbpf loads them on
+depends on the target ([kfuncs](kfuncs-and-externs.md)).
+
+Tested in real kernels (`KernelProbeTests`, against libbpf's `usdt.bpf.h` reading the same probe, and
+`KernelXdpFragsTests`); the USDT and uprobe runs are x86_64 only.
+
+## Tracepoints
+
+A `[Tracepoint]` program takes `TracepointContext`, which has no fields, or the event's own type,
+`Tracepoints.<Group>.<Event>` from `Nbpf.Kernel.Types.Tracepoints`, which must be the event the attribute names.
+`eng/gen-tracepoints.cs` generates one for each event of a pinned list of tracefs formats (`eng/tracefs`, written by
+`eng/dump-tracefs.sh`), with the kernel structure of the record (`trace_event_raw_*`) from the pinned BTF:
+
+- A number is a property, read with one load of the context (a probe read where it is not aligned); a pointer to a structure is
+  a `KPtr<T>`, any other pointer a `ulong`. An array is a method that takes an index, and a `Read` method that copies it; a
+  field of variable length (`__data_loc`) a `Read` method and a `Length` property. The `common_` fields, which the verifier does
+  not let a program read, are left out.
+- Where the record's structure has the field, the offset is a CO-RE relocation on the load. The syscall events and events of
+  modules have no structure in the kernel's BTF, and read at the format's offsets.
+- An event of a class on the pinned kernel may have been declared on its own by an older one, with a structure named after it (the
+  `mmap_lock` events on 5.15). A read then asks the loader whether that structure is there (FIELD_EXISTS) and relocates against
+  it if so, against the class's if not. A structure renamed any other way is not found, and the program does not load there.
+
+```csharp
+[Tracepoint("sched", "sched_process_exec")]
+static int OnExec(Tracepoints.Sched.SchedProcessExec ctx)   // reads ctx.Pid, copies ctx.ReadFilename(ref name)
+```
+
+The pinned formats are those of the x86_64 7.0 kernel of CI's runner (Ubuntu's 7.0.0 azure kernel; the pinned BTF is its
+7.0.0 generic kernel's), which the interop job uploads for refreshing them; events only arm64 has are not among them.
+Tested in real kernels (`KernelTracingTests`, `KernelTracepointReadTests`).
+
+## Hooks, struct_ops and programs on programs
+
 - **Parameters are the kernel's prototype.** As for fentry, the arguments of a raw or BTF tracepoint (`btf_trace_<name>`), an fmod_ret function, a hook
   (`bpf_lsm_<hook>`), an iterator (`bpf_iter_<target>`, past its `meta`) or a struct_ops member are parameters, checked against the pinned BTF (NBPF2007), after an
   optional context for what has no parameter (`ctx.Arg(n)`, an iterator's `Seq` and `SessionId`). Each is the slot of the same number in the `u64` context; a raw
@@ -50,76 +156,9 @@
 
   A class, not an interface implementation: a structure's members are all optional, and there are hundreds of structures
   to stay generic over.
+- **Syscall, perf_event, iterator and raw tracepoint bodies.** `[Syscall]` takes `ref` a struct of the host's,
+  `[PerfEvent]` a `PerfEventContext` (the sample and the interrupted registers), and iterators write with
+  `Bpf.SeqPrintf`, `Bpf.SeqWrite` and `Vmlinux.SeqPrintfBtf`.
 
-**Tracing programs.** `[Fentry]` and `[Fexit]` (Linux 5.5) and `[Kprobe]` and `[Kretprobe]` programs take the probed
-function's arguments as parameters, after an optional `FentryContext`, `FexitContext` (`ctx.Arg(n)`, and
-`ctx.ReturnValue` for fexit) or `KprobeContext`: `static int Name(KPtr<Vmlinux.Sock> sk, ulong uaddr, int addrLen)`, and
-for fexit the return value after all of them (a kretprobe takes only it).
-
-The compiler checks each against the function's prototype in the pinned BTF, which it carries (NBPF2007); a function it
-does not have is a warning (NBPF3006), and `[Unchecked]` takes a `KPtr<T>` of another structure than the pinned kernel's
-(`tcp_v4_connect`'s address was a `sockaddr` before it was a `sockaddr_unsized`). An fentry or fexit program returns 0
-(NBPF2007).
-
-The pointers an fentry or fexit program gets, and the structure pointers read from them, are read with plain loads;
-every other kernel pointer with `bpf_probe_read_kernel` ([Kernel pointers and CO-RE](kernel-pointers.md)). A kprobe
-takes the first six arguments, read from the registers of x86_64 or arm64 by CO-RE.
-
-**Probes and USDT.** `[KprobeMulti]`, `[KretprobeMulti]`, `[Uprobe]`, `[Uretprobe]`, `[UprobeMulti]`, `[UretprobeMulti]`
-and `[Usdt]` write libbpf's sections, with or without what they attach to (`[Uprobe]` or `[Uprobe("/usr/bin/app",
-"handle")]`).
-
-A uprobe takes an optional `KprobeContext` and up to six integer arguments (a pointer is a `ulong`, read with
-`Bpf.ProbeReadUser`); a kprobe_multi program that names one kernel function is checked against its prototype like a
-kprobe.
-
-A USDT program takes an optional `UsdtContext` (`Arg(n)`, `TryArg(n, out value)`, `ArgCount`, `Cookie`; `n` is a
-constant) and the probe's arguments as parameters, up to twelve; the compiler adds libbpf's `__bpf_usdt_specs` map to
-the object. An `xdp.frags` program's helpers are checked against Linux 5.18 at least. The skeleton has them as
-`KprobeMultiProgram`, `UprobeMultiProgram` and `UsdtProgram`.
-
-Tested in real kernels (`KernelProbeTests`, against libbpf's `usdt.bpf.h` reading the same probe, and
-`KernelXdpFragsTests`); the USDT and uprobe runs are x86_64 only.
-
-`[KprobeSession]` and `[UprobeSession]` are the session programs: `Kfuncs.BpfSessionIsReturn(ctx)` says which run it is
-and `Kfuncs.BpfSessionCookie(ctx)` is what the entry run leaves for the return run. libbpf loads such an object on Linux
-7.0 and newer, or, built with `--target-kernel` 6.12 to 6.19, on those kernels ([Kernel functions (kfuncs) and
-externs](kfuncs-and-externs.md)).
-
-**Other tracing, hook and interface programs.** `[RawTracepoint]`, `[BtfTracepoint]`, `[FmodRet]`, `[Lsm]`,
-`[LsmCgroup]` and `[Iterator]` programs take the tracepoint's, function's, hook's or iterator's arguments as parameters,
-checked against the pinned BTF as for fentry.
-
-The hooks and `security_*` functions whose parameters newer kernels changed (7.4 put an idmap before the inode of
-`inode_permission` and five like it) take the `--target-kernel`'s, and the loader refuses the program on a kernel with
-others ([Tracing, probe, hook and interface programs](tracing-programs.md)).
-
-`[Syscall]` takes `ref` a struct of the host's (`Bpf.SysBpf` makes BPF system calls), `[PerfEvent]` a `PerfEventContext`
-(the sample and the interrupted registers), and iterators write with `Bpf.SeqPrintf`, `Bpf.SeqWrite` and
-`Vmlinux.SeqPrintfBtf`. `[RawTracepoint("...", Writable = true)]` (`raw_tp.w/`) may write the buffer a writable
-tracepoint hands it, taken by `ref`.
-
-A `[StructOps("tcp_congestion_ops")]` class nested in the object implements one of the kernel's interfaces:
-`[StructOpsMember]` methods are the functions, constants the data members (integers, bools, enums and character arrays
-only: a nested struct or union cannot be set, and in the pinned kernel the ones there are, `list` links, are the
-kernel's own), and the object has the `.struct_ops` (or `.struct_ops.link`) variable clang would write.
-
-`[Freplace("function")]` replaces a function of a loaded program, with that function's parameters (a context and
-numbers), and `[Fentry]` and `[Fexit]` with `BpfProgram = true` trace one, their parameters declared as the function has
-them and checked by the loader against its BTF. Values the verifier refuses to be returned are NBPF2007. Each is loaded
-and run on real kernels (`KernelTracingProgramTests`).
-
-**Tracepoint fields.**
-
-`Nbpf.Kernel.Types.Tracepoints` has a context type for each tracepoint of `eng/tracefs` (generated by
-`eng/gen-tracepoints.cs` from the tracefs formats and the pinned BTF): `[Tracepoint("sched", "sched_process_exec")]
-static int OnExec(Tracepoints.Sched.SchedProcessExec ctx)` reads `ctx.Pid`, copies `ctx.ReadFilename(ref name)`, and so
-on; the parameter must be the type of the tracepoint the attribute names.
-
-Numbers and pointers are loads from the context, arrays and variable-length data probe reads, with CO-RE relocations
-where the record's kernel structure has the field (the syscall events and events of modules have none, and read at the
-format's offsets).
-
-The pinned formats are those of the x86_64 7.0 kernel of CI's runner (Ubuntu's 7.0.0 azure kernel; the pinned BTF is its
-7.0.0 generic kernel's), which the interop job uploads for refreshing them; events only arm64 has are not among them.
-Tested in real kernels (`KernelTracingTests`, `KernelTracepointReadTests`).
+`[RawTracepoint]`, `[BtfTracepoint]`, `[FmodRet]`, `[Lsm]`, `[LsmCgroup]`, `[Iterator]`, `[StructOps]` and `[Freplace]`
+programs are each loaded and run on real kernels (`KernelTracingProgramTests`).

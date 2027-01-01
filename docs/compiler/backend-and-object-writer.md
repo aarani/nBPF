@@ -48,7 +48,7 @@
 - **Stack, exactly.** After lowering, NBPF2009 is checked again with spills included, and with the
   verifier's own rule: each frame counts rounded up to 32 bytes, and at least 32.
 - **Output.** `CompiledFunction`: the instructions (`BpfInsn`), relocations (`MapFd`, `GlobalData`, `Call`,
-  by target), a C# line for every slot, and the frame size. M5 turns these into an ELF object (see "What M5 settled").
+  by target), a C# line for every slot, and the frame size. M5 turns these into an ELF object (see [how](backend-and-object-writer.md)).
 - **How it is checked.**
 
   There is no kernel here, so the tests carry an eBPF interpreter written from the specification, as strict as the

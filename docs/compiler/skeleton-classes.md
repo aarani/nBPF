@@ -2,24 +2,24 @@
 
 ## What is generated
 
-Built, first slice; experimental. `src/Nbpf.SourceGen` reads each object a host embeds (the
-targets also hand the objects to the C# compiler as additional files) with the loader's own parsers and writes
-`<Type>Skeleton` into the host's root namespace (or `NbpfSkeletonNamespace`; a name that is not C# is mapped part by
-part, `my-app` to `my_app`, `3d` to `_3d`, `class` to `@class`, and empty parts are dropped): the programs as
-`BpfProgram` members, the maps typed (`BpfMap<K,V>`, per-CPU and sequence maps and the typed views of the other map
-types; the map itself for an untyped ring buffer, a perf event array or a program array), a struct that is a key or a
-value as the host's own type when it has a public one of that name and members laid out as the object's (same size, each
-member at its offset with its size; one with the name and members but another layout is the error NBPFGEN002, unless a
-type that does match exists), otherwise written into the class at the object's offsets, the read-only integer globals as
-nullable `Options` properties (set before the verifier sees them) with their compiled-in values in `Defaults`, the
-writable integer globals (`.data`, `.bss`) as get/set properties (below), and `Load(options)`, which reads the object
-back from the resource the build embedded.
+Built, first slice; experimental. `src/Nbpf.SourceGen` reads each object a host embeds (the targets also hand the
+objects to the C# compiler as additional files) with the loader's own parsers, and writes `<Type>Skeleton` into the
+host's root namespace (or `NbpfSkeletonNamespace`; a name that is not C# is mapped part by part, `my-app` to `my_app`,
+`3d` to `_3d`, `class` to `@class`, and empty parts are dropped).
 
-An editor's background (design-time) build compiles nothing, but `NbpfGetObjects` still answers it with the objects the
-last real build wrote (listed in the program project's `obj/.../nbpf-objects.txt`), so the editor sees the skeleton
-classes too; before the first real build there are none, and the editor shows errors at their uses until `dotnet build`
-has run once.
+The class has:
 
+- the programs, as `BpfProgram` members ([typed by kind](#typed-attaching))
+- the maps, typed: `BpfMap<K,V>`, per-CPU and sequence maps and the typed views of the other map types; the map itself
+  for an untyped ring buffer, a perf event array or a program array
+- for a struct that is a key or a value, the host's own type when it has a public one of that name whose members are laid
+  out as the object's (same size, each member at its offset with its size), and otherwise a struct written into the class
+  at the object's offsets. One with the name and members but another layout is the error NBPFGEN002, unless a type that
+  does match exists
+- the read-only integer globals, as nullable `Options` properties (set before the verifier sees them) with their
+  compiled-in values in `Defaults`
+- the [writable integer globals](#writable-globals), as get and set properties
+- `Load(options)`, which reads the object back from the resource the build embedded
 `XdpDropSkeleton.Load(new() { BlockedPort = 9999 })`, `skeleton.Filter`, `skeleton.Drops[0u]`. It is a package of its
 own, `Nbpf.SourceGen`, an analyzer that carries the two parsers beside it, and a dependency of `Nbpf.Userspace.All`, so
 it reaches an application the way the loader does (`eng/pack-smoke.sh` builds a Debug application from the packages and
@@ -29,6 +29,23 @@ Checked: the object description and the writer on real objects, two host `dotnet
 members; renaming the program's global is a compile error at the host's line that uses it), and, in a Linux container
 (6.18), a test that loads the generated class, runs the program, reads the typed map and sets the global before load (it
 needs the container's 4 GB: `CONTAINER_MEMORY=4G eng/test-linux.sh`; the default 1 GB hangs a build inside it).
+
+## How the generator gets the objects
+
+The generator does not read the program's assembly: the object has the names, types and defaults, and a reference
+assembly drops the program's private fields. The compiler loads an analyzer's dependencies only from the analyzers it is
+given, so the package ships the two parsers beside the generator in `analyzers/dotnet/cs`, and a project that uses the
+generator by project reference has to pass `Nbpf.Btf` and `Nbpf.Elf` as analyzers too (`OutputItemType="Analyzer"`).
+
+An editor's background build is a design-time build, which turns `NbpfEnabled` off: nothing is compiled for it.
+`NbpfGetObjects` still answers it with the objects the last real build listed in `nbpf-objects.txt`, the ones still on
+disk, so the editor sees the skeleton classes. Before the first real build there are none, and the editor shows errors at
+their uses until `dotnet build` has run once. A build test holds this
+(`An_editors_background_build_of_a_host_hands_the_generator_the_objects_the_last_build_wrote`); it was found in VS Code,
+and not run there since.
+
+Another trap, found by a build test: files written by `EmitCompilerGeneratedFiles` inside the project are compiled again
+by the project's `**/*.cs` glob on the next build.
 
 ## Writable globals
 
@@ -52,12 +69,7 @@ object is unloaded, each with and without the mapping; and through a generated c
 
 A `RingBuffer<TEvent>` is `BpfRingBuf<TEvent>` in the skeleton, ready to consume (the event is
 the program's own struct when the host references its project, otherwise one written into the class), and the class
-disposes it before the object.
-
-The object says it with a BTF decl tag on the event struct, `nbpf:ringbuf:<map name>` (a ring buffer's definition cannot
-carry a value type: libbpf would give the map a value size, which the kernel refuses), which the generator reads; the
-untyped `RingBuffer` has none and stays the map itself. libbpf reads the tag: `bpftool btf dump` lists it and `bpftool
-prog loadall` loads the object (bpftool 6.8, in a Linux container).
+disposes it before the object. The object says the event type with a [decl tag](ring-buffer-events-and-constants.md).
 
 ## Typed attaching
 
@@ -92,21 +104,3 @@ with `AsTyped<,>` and `AsRingBuf<>`.
 
 Checked by two `dotnet build` tests (a project reference and a package, restored from a folder of its own) that read the
 struct's size and member offsets back out of the object's BTF.
-
-`RingBuffer<TEvent>` (`[MaxEntries(1 << 16)] static RingBuffer<PacketEvent> events;`) is a ring buffer that carries one
-kind of event: `Output(in e)`, `Reserve()`, `Submit` and `Discard` take no type argument, so sending anything else is a
-C# error, and it compiles to the same instructions and the same map as the untyped `RingBuffer` (checked, with the same
-programs written both ways).
-
-The untyped `RingBuffer` stays for a buffer that carries records of more than one type.
-
-## Struct keys of hash maps
-
-The hash-style maps (`HashMap`, `LruHashMap`, `PerCpuHashMap`, `LruPerCpuHashMap`) take
-their key by `in`, as the longest-prefix trie always has (a by-value struct was refused, NBPF2011), so `HashMap<FlowKey,
-ulong>` works and `flows.Lookup(key)` needs no change at the call; a scalar key still goes as before (the C# compiler
-makes a temporary for `Lookup(0)`).
-
-The `FlowCounts` fixture counts packets per (source, destination) and deletes a key, and passes in the kernel (6.18 in
-the Linux container). The array maps keep their by-value `uint` key. The object carries the event type (a decl tag, see
-the skeleton generator above).

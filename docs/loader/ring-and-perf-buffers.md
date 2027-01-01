@@ -28,3 +28,10 @@ Ship a **perf-buffer implementation** too (per-CPU mmap'd rings) for pre-5.8 ker
 behind the same interface. **Built** as `BpfPerfBuffer<TEvent>` (`Poll`, `Consume`, `ReadAllAsync`, and a count of
 what was lost); its records say which CPU wrote them and may be longer than `TEvent`, so its handler has those two
 extra arguments.
+
+## Who disposes them
+
+The ring buffer consumer (`AsRingBuf<T>`), the perf buffer consumer (`AsPerfBuffer<T>`) and the user ring buffer
+producer (`AsUserRingBuf`) hold mappings and descriptors. The caller disposes them, and a map gives one at a time: a
+second call before the first is disposed throws. Disposing a consumer stops it, also while it is blocked. A record whose
+handler throws is consumed by a perf buffer, and the next read goes on after it.

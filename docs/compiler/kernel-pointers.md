@@ -24,7 +24,7 @@ kernel read.
 3. **The generated `T` is a marker.** A BPF program never holds a `T`, only a `KPtr<T>`, so `Vmlinux.TaskStruct`
    names the structure and holds nothing. The layout is a second type of the same name,
    `Nbpf.Kernel.Structs.TaskStruct`, for code that holds the bytes: a header read from a packet, or a copy on the
-   host (see "Packet headers, raw pointers and packet bounds"). (The plan had one `T` that is a value struct on demand; the layouts
+   host (see [packet access](packet-access.md)). (The plan had one `T` that is a value struct on demand; the layouts
    could not be the markers themselves, since the markers are in the core and the layouts in the packages.)
 
 **How the compiler lowers an accessor.** It recognizes the call by its attribute and emits:
@@ -67,62 +67,6 @@ attribute works too. The accessor itself never runs and has no body that matters
 A probe read is valid wherever a plain load is, so falling back is never an error. The IR carries a field read as
 `KernelLoad` until the pointer kinds are known, and `Analysis/KernelLoads` then makes it one or the other.
 
-**Programs on kernel functions.** `[Fentry]`, `[Fexit]`, `[Kprobe]` and `[Kretprobe]` programs declare what they take:
-
-```csharp
-[Fexit("tcp_v4_connect")]
-public static int OnConnected(FexitContext ctx, KPtr<Vmlinux.Sock> sk, ulong uaddr, int addrLen, int ret)
-```
-
-- An optional `FentryContext`, `FexitContext` or `KprobeContext` first; then the function's arguments in order, or the first
-  of them; then, for an fexit, after all of them, what it returned. A kretprobe can take only the return value.
-- The compiler checks each against the function's prototype (NBPF2007): a pointer is a `KPtr<T>` of the kernel's structure,
-  `KPtr<Vmlinux.Void>` or a 64-bit integer; an integer or enum the C# integer of its size and sign (`bool` for `_Bool`); a
-  structure passed by value an integer of its size. A kernel whose function has another type there than the pinned one is what
-  `[Unchecked]` on the parameter is for.
-- A function of a module is named as libbpf names it, `[Fentry("nf_conntrack:nf_conntrack_in")]`, or by its name alone where the kernel has none of that name,
-  and its parameters are checked against the module's prototype where the pinned modules have it (`eng/vmlinux`).
-- A function neither the pinned kernel nor its pinned modules have (another module's, a point inside a function) leaves the parameters unchecked, read in
-  order as declared, with a warning (NBPF3006).
-- The program compiles to a function of one argument, the context, as the kernel calls it; the parameters are read from it at
-  the start: context slots for fentry and fexit, registers of `struct pt_regs` (x86_64's or arm64's, by CO-RE) for a kprobe,
-  which can therefore take the first six arguments at most.
-- An fentry or fexit program returns 0, which the verifier requires (NBPF2007 for a return that may be another value).
-
-**Uprobes, multi probes and USDT.** `[KprobeMulti]`, `[Uprobe]`, `[UprobeMulti]`, their return forms and `[Usdt]` are all
-kprobe programs; the section is what tells them apart, and it is libbpf's.
-
-- A kprobe_multi program that names one function is checked against its prototype like a kprobe; with a pattern or no name
-  there is no one prototype, and the parameters are read as declared. A user-space function has no prototype to read at all,
-  so a uprobe's parameters are integers, and a pointer is refused as a `KPtr<T>`: it is an address in another address space,
-  read with `Bpf.ProbeReadUser`.
-- **USDT arguments are read by C# in `Nbpf.Kernel`** (`UsdtRuntime`, the counterpart of libbpf's `usdt.bpf.h`), inlined
-  into the program, with libbpf's map name and the layout of libbpf 1.7 (a 304-byte `struct __bpf_usdt_spec`, which has
-  the index register and scale of an indexed argument) so one loader serves C and C# objects. The object gets the map
-  only if it has a `[Usdt]` program.
-
-  The spec id is the attach cookie, which the compiled programs' floor of 5.15 has, so there is no address map. An
-  argument index is a constant: the offset into the map value is then fixed, and the verifier needs no bound proved.
-- A parameter of a `[Usdt]` program is the argument at its position; one the probe lacks or that cannot be read is 0, as
-  libbpf's `BPF_USDT` leaves it unchecked. `TryArg` is for telling them apart.
-- **`[Xdp(Frags = true)]`** is `xdp.frags`. The kernel loads it only from 5.18, so its helpers are checked against 5.18
-  when the target is older.
-
-**Tracepoint context types.** A `[Tracepoint]` program takes `TracepointContext`, which has no fields, or the event's own type,
-`Tracepoints.<Group>.<Event>` from `Nbpf.Kernel.Types.Tracepoints`, which must be the event the attribute names.
-`eng/gen-tracepoints.cs` generates one for each event of a pinned list of tracefs formats (`eng/tracefs`, written by
-`eng/dump-tracefs.sh`), with the kernel structure of the record (`trace_event_raw_*`) from the pinned BTF:
-
-- A number is a property, read with one load of the context (a probe read where it is not aligned); a pointer to a structure is
-  a `KPtr<T>`, any other pointer a `ulong`. An array is a method that takes an index, and a `Read` method that copies it; a
-  field of variable length (`__data_loc`) a `Read` method and a `Length` property. The `common_` fields, which the verifier does
-  not let a program read, are left out.
-- Where the record's structure has the field, the offset is a CO-RE relocation on the load. The syscall events and events of
-  modules have no structure in the kernel's BTF, and read at the format's offsets.
-- An event of a class on the pinned kernel may have been declared on its own by an older one, with a structure named after it (the
-  `mmap_lock` events on 5.15). A read then asks the loader whether that structure is there (FIELD_EXISTS) and relocates against
-  it if so, against the class's if not. A structure renamed any other way is not found, and the program does not load there.
-
 **What it deliberately does not do.**
 
 - No null-dereference diagnostic. A direct load through a bad BTF pointer yields 0, and a failed probe
@@ -131,7 +75,9 @@ kprobe programs; the section is what tells them apart, and it is libbpf's.
 - No type-existence or field-existence queries (`bpf_core_field_exists`) in M10. They come after the tracer
   bullet, as `KPtr` members with the same attribute.
 
-**First step: a tracer bullet** (built). `Vmlinux.TaskStruct` has two hand-written accessors, `Pid` and `Tgid`;
+## How it was built
+
+First a tracer bullet: `Vmlinux.TaskStruct` has two hand-written accessors, `Pid` and `Tgid`;
 `Vmlinux.CurrentTask()` is `bpf_get_current_task` typed as a `KPtr`; a `[Tracepoint]` program (`TracepointContext`, a
 `void *` in BTF as clang writes it) reads both.
 
