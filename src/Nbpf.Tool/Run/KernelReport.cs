@@ -44,6 +44,11 @@ internal sealed partial class KernelReport
         && (Verify is null || (Verify.Refusals.Count == 0 && Verify.Error is null))
         && Tests.All(t => t.Failed == 0 && t.Error is null);
 
+    /// <summary>Whether anything was verified or tested on this kernel, or failed to be: not on one older than all that was to run is built for.</summary>
+    public bool Ran => Verify is not null || Tests.Count > 0 || Errors.Count > 0;
+
+    private string Result => !Ran ? "not run" : Passed ? "passed" : "FAILED";
+
     [GeneratedRegex(@"(^|:\s)error [A-Z]+[0-9]+:")]
     private static partial Regex ErrorLine();
 
@@ -169,7 +174,7 @@ internal sealed partial class KernelReport
     /// <summary>The kernel's section of the report.</summary>
     public void Write(TextWriter output)
     {
-        output.WriteLine($"== Linux {Release} ({Architecture.Name()}, {Accelerator.Name()}), {Duration.TotalSeconds:0} s: {(Passed ? "passed" : "FAILED")}");
+        output.WriteLine($"== Linux {Release} ({Architecture.Name()}, {Accelerator.Name()}), {Duration.TotalSeconds:0} s: {Result}");
         foreach (var note in Notes)
             output.WriteLine($"  {note}");
 
@@ -212,7 +217,7 @@ internal sealed partial class KernelReport
             var tests = report.Tests.Count > 0
                 ? $"{report.Tests.Sum(t => t.Passed)} passed, {report.Tests.Sum(t => t.Failed)} failed, {report.Tests.Sum(t => t.Skipped)} skipped"
                 : "-";
-            output.WriteLine($"{report.Release,-10} {report.Architecture.Name(),-7} {verify,-14} {tests,-34} {report.Duration.TotalSeconds,4:0} s  {(report.Passed ? "passed" : "FAILED")}");
+            output.WriteLine($"{report.Release,-10} {report.Architecture.Name(),-7} {verify,-14} {tests,-34} {report.Duration.TotalSeconds,4:0} s  {report.Result}");
         }
     }
 }

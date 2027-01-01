@@ -166,4 +166,20 @@ public class ReportTests
 
         Assert.Matches(@"5\.15\.227\s+x86_64\s+2/2 accepted\s+1 passed, 0 failed, 0 skipped\s+0 s\s+passed", text.ToString());
     }
+
+    [Fact]
+    public void A_kernel_where_nothing_ran_is_not_one_that_passed()
+    {
+        var report = new KernelReport { Release = "5.4.302", Architecture = GuestArchitecture.X64, Accelerator = Accelerator.Kvm };
+        report.Notes.Add("tests Tests not run: its programs are built for Linux 5.15 or newer (NbpfTargetKernel)");
+        var text = new StringWriter();
+
+        report.Write(text);
+        KernelReport.WriteSummary([report], text);
+
+        Assert.False(report.Ran);
+        Assert.Matches(@"== Linux 5\.4\.302 \(x86_64, KVM\), 0 s: not run", text.ToString());
+        Assert.Matches(@"5\.4\.302\s+x86_64\s+-\s+-\s+0 s\s+not run", text.ToString());
+        Assert.DoesNotContain("passed", text.ToString());
+    }
 }

@@ -92,6 +92,9 @@ internal sealed class Session(RunOptions options, TextWriter output)
         KernelReport.WriteSummary(reports, output);
         if (options.ResultsDirectory is { } results)
             output.WriteLine($"results: {Path.GetFullPath(results)}");
+        // A run that did nothing has shown nothing: it does not pass.
+        if (!reports.Any(r => r.Ran))
+            throw new ToolException("Nothing ran: every kernel chosen is older than what the programs and tests are built for (NbpfTargetKernel).");
         return reports.All(r => r.Passed) ? 0 : 1;
     }
 
