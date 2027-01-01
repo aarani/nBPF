@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
 
 namespace Nbpf.Compiler.IL;
 
@@ -77,9 +78,14 @@ public sealed class LoadedAssembly : IDisposable
 
     internal SignatureProvider Signatures { get; }
 
-    internal static LoadedAssembly Open(string path, AssemblySet set)
+    internal static LoadedAssembly Open(string path, AssemblySet set) => Open(path, new PEReader(File.OpenRead(path)), null, set);
+
+    /// <summary>An assembly that is in memory, with its portable PDB beside it; <paramref name="path"/> is what to call it.</summary>
+    internal static LoadedAssembly Open(string path, byte[] image, byte[]? symbols, AssemblySet set) =>
+        Open(path, new PEReader(ImmutableCollectionsMarshal.AsImmutableArray(image)), symbols, set);
+
+    private static LoadedAssembly Open(string path, PEReader pe, byte[]? symbols, AssemblySet set)
     {
-        var pe = new PEReader(File.OpenRead(path));
         try
         {
             if (!pe.HasMetadata)
@@ -89,8 +95,11 @@ public sealed class LoadedAssembly : IDisposable
             if (!metadata.IsAssembly)
                 throw new BadImageFormatException($"{path} is a module, not an assembly.");
 
-            pe.TryOpenAssociatedPortablePdb(path, pdbPath => File.Exists(pdbPath) ? File.OpenRead(pdbPath) : null,
-                out var pdbProvider, out _);
+            MetadataReaderProvider? pdbProvider;
+            if (symbols is not null)
+                pdbProvider = MetadataReaderProvider.FromPortablePdbImage(ImmutableCollectionsMarshal.AsImmutableArray(symbols));
+            else
+                pe.TryOpenAssociatedPortablePdb(path, pdbPath => File.Exists(pdbPath) ? File.OpenRead(pdbPath) : null, out pdbProvider, out _);
             return new LoadedAssembly(path, pe, metadata, pdbProvider, set);
         }
         catch
@@ -172,6 +181,20 @@ public sealed class AssemblySet : IDisposable
             _byName[assembly.Name] = assembly;
             if (System.IO.Path.GetDirectoryName(path) is { } directory && !_searchDirectories.Contains(directory))
                 _searchDirectories.Add(directory);
+            return assembly;
+        }
+    }
+
+    /// <summary>
+    /// Registers an assembly that is in memory under its own name, to compile it or for a reference to it to find: what an editor has of a project, which is
+    /// no file. Its portable PDB, when given, is where its lines are read from.
+    /// </summary>
+    public LoadedAssembly Add(byte[] image, byte[]? symbols = null)
+    {
+        lock (_lock)
+        {
+            var assembly = LoadedAssembly.Open("(in memory)", image, symbols, this);
+            _byName[assembly.Name] = assembly;
             return assembly;
         }
     }

@@ -376,18 +376,14 @@ internal static class Cli
             var diagnostics = new DiagnosticBag();
             var wanted = typeFilter is null ? null : new Func<ClrType, bool>(t => t.FullName.Contains(typeFilter, StringComparison.OrdinalIgnoreCase));
             var produced = new List<string>();
-            var models = ObjectModelReader.Read(loaded, diagnostics, wanted);
 
-            BpfCompiler.CheckObjectNames(models, diagnostics);
-
-            foreach (var model in models)
+            foreach (var compiled in BpfCompiler.CompileAll(loaded, diagnostics, options, wanted))
             {
-                var compiled = BpfCompiler.Compile(model, diagnostics, options);
                 if (compiled.ObjectFile is not { } bytes)
                     continue;
 
                 Directory.CreateDirectory(outDirectory);
-                var path = Path.Combine(outDirectory, BpfCompiler.FileName(model));
+                var path = Path.Combine(outDirectory, BpfCompiler.FileName(compiled.Model));
                 File.WriteAllBytes(path, bytes);
                 produced.Add(Path.GetFullPath(path));
                 output.WriteLine($"wrote {path} ({bytes.Length} bytes, {compiled.Code!.Functions.Count} functions)");
