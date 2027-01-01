@@ -23,6 +23,8 @@
     <!-- The relocation pipeline (planner/linker) is internal by design; its
          instruction-level tests live in Nbpf.Core.Tests. -->
     <InternalsVisibleTo Include="Nbpf.Core.Tests" />
+    <!-- The hosting package's tests make veth pairs and take XDP programs off from outside with the loader's netlink messages. -->
+    <InternalsVisibleTo Include="Nbpf.Extensions.Hosting.Tests" />
     <!-- The compiler's tests run its objects through the loader's pure stages (map planning, linking). -->
     <InternalsVisibleTo Include="Nbpf.Compiler.Tests" />
     <!-- The CO-RE portability matrix patches instructions as the loader does, without loading them. -->
