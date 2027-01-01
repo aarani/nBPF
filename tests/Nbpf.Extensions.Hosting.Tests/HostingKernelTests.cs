@@ -28,6 +28,12 @@ public class HostingKernelTests
     private static IEnumerable<uint> EgressPrograms(TestCgroup cgroup) =>
         BpfQuery.Cgroup(cgroup.Path, CgroupAttachType.InetEgress).Programs.Select(p => p.ProgramId);
 
+    /// <summary>
+    /// Until nothing is attached there. Closing a bpf_link's last descriptor does not detach it at once on every kernel (on 5.10 it is queued to be done),
+    /// so that a program can still be there for a moment after the host has stopped.
+    /// </summary>
+    private static Task Gone(Func<IEnumerable<uint>> attached) => TestHost.Until(() => !attached().Any(), "the programs to be detached");
+
     /// <summary>Until the kernel has freed the programs, which it does some time after the last thing that held them has gone: nothing runs them then.</summary>
     private static Task Freed(IReadOnlyCollection<uint> programs) =>
         TestHost.Until(() => !BpfProgram.ListIds().Any(programs.Contains), "the programs to be freed");
@@ -72,8 +78,8 @@ public class HostingKernelTests
 
         await host.StopAsync();
 
-        Assert.Empty(XdpPrograms(veth));
-        Assert.Empty(EgressPrograms(cgroup));
+        await Gone(() => XdpPrograms(veth));
+        await Gone(() => EgressPrograms(cgroup));
         Assert.False(File.Exists(pins["calls"]));
         Assert.False(File.Exists(pins["getpgid"]));
         await Freed(ids);
@@ -104,7 +110,7 @@ public class HostingKernelTests
         Assert.Contains("nbpf-none0", error.Message);
         Assert.Contains(log.Bpf, e => e.Id == 4 && e.Message.Contains("count_egress"));
         Assert.Contains(log.Bpf, e => e.Id == 6 && e.Message.Contains("nbpf-none0"));
-        Assert.Empty(EgressPrograms(cgroup));
+        await Gone(() => EgressPrograms(cgroup));
         Assert.False(File.Exists(pins["calls"]));
         Assert.False(File.Exists(pins["getpgid"]));
         await TestHost.Until(() => !BpfProgram.List().Any(p => ProgramNames.Contains(p.Name)), "the programs to be freed");
@@ -127,7 +133,7 @@ public class HostingKernelTests
         var error = await Assert.ThrowsAsync<BpfStartException>(() => host.StartAsync());
 
         Assert.Equal("Ring:Programs:on_getpgid:Interface", error.ConfigurationKey);
-        Assert.Empty(XdpPrograms(veth));
+        await Gone(() => XdpPrograms(veth));
         // The first object started, but the host did not: what it pinned for this start goes, kept pins or not.
         Assert.False(File.Exists(pins["calls"]));
         Assert.False(File.Exists(pins["program"]));
@@ -199,7 +205,7 @@ public class HostingKernelTests
 
         Assert.True(observer.AttachedAtStart);
         Assert.True(observer.ReadableAtStop);
-        Assert.Empty(XdpPrograms(veth));
+        await Gone(() => XdpPrograms(veth));
     }
 
     [HostingKernelFact]
@@ -213,7 +219,7 @@ public class HostingKernelTests
         Assert.NotEmpty(XdpPrograms(veth));
         host.Dispose(); // a netlink attachment outlives the process unless something detaches it
 
-        Assert.Empty(XdpPrograms(veth));
+        await Gone(() => XdpPrograms(veth));
     }
 
     [HostingKernelFact]
@@ -228,7 +234,7 @@ public class HostingKernelTests
         Assert.NotEmpty(XdpPrograms(veth));
         await host.StopAsync();
 
-        Assert.Empty(XdpPrograms(veth));
+        await Gone(() => XdpPrograms(veth));
         Assert.Contains(log.Bpf, e => e.Id == 7 && e.Message.Contains("drop_udp") && e.Message.Contains(veth.Name));
     }
 
@@ -285,7 +291,7 @@ public class HostingKernelTests
 
         await second.StopAsync();
 
-        Assert.Empty(XdpPrograms(veth));
+        await Gone(() => XdpPrograms(veth));
         Assert.False(File.Exists(pins["link"]));
         Assert.False(File.Exists(pins["program"]));
         // The map's pin was the first run's, which was asked to keep it: a pin this run did not make stays.
