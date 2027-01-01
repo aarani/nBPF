@@ -51,22 +51,22 @@ internal static partial class Log
     [LoggerMessage(13, LogLevel.Information, "{Object}: {Message} ({Kind})", EventName = "Adaptation")]
     internal static partial void Adaptation(ILogger logger, string @object, string message, BpfFallbackKind kind);
 
-    [LoggerMessage(14, LogLevel.Debug, "Reading the events of {Map} of {Object}", EventName = "ReadingEvents")]
+    [LoggerMessage(14, LogLevel.Debug, "Reading the events of map {Map} of {Object}", EventName = "ReadingEvents")]
     internal static partial void ReadingEvents(ILogger logger, string map, string @object);
 
-    [LoggerMessage(15, LogLevel.Information, "Stopped reading the events of {Map} of {Object} after {Count}", EventName = "StoppedReading")]
+    [LoggerMessage(15, LogLevel.Information, "Stopped reading the events of map {Map} of {Object}, after {Count} of them", EventName = "StoppedReading")]
     internal static partial void StoppedReading(ILogger logger, string map, string @object, long count);
 
-    [LoggerMessage(16, LogLevel.Error, "The handler of the events of {Map} of {Object} threw ({Suppressed} more failures were not logged since the last one)", EventName = "HandlerFailed")]
+    [LoggerMessage(16, LogLevel.Error, "The handler of the events of map {Map} of {Object} threw ({Suppressed} more failures were not logged since the last one)", EventName = "HandlerFailed")]
     internal static partial void HandlerFailed(ILogger logger, string map, string @object, long suppressed, Exception exception);
 
-    [LoggerMessage(17, LogLevel.Warning, "{Lost} events of {Map} of {Object} were lost, {Total} so far: they are written faster than they are read", EventName = "EventsLost")]
+    [LoggerMessage(17, LogLevel.Warning, "{Lost} events of map {Map} of {Object} were lost, {Total} so far: they are written faster than they are read", EventName = "EventsLost")]
     internal static partial void EventsLost(ILogger logger, string map, string @object, long lost, long total);
 
-    [LoggerMessage(18, LogLevel.Critical, "Reading the events of {Map} of {Object} failed, and stops", EventName = "ConsumerFailed")]
+    [LoggerMessage(18, LogLevel.Critical, "Reading the events of map {Map} of {Object} failed, and stops", EventName = "ConsumerFailed")]
     internal static partial void ConsumerFailed(ILogger logger, string map, string @object, Exception exception);
 
-    [LoggerMessage(19, LogLevel.Critical, "Stopping the host, as the handler of the events of {Map} of {Object} threw", EventName = "StoppingHost")]
+    [LoggerMessage(19, LogLevel.Critical, "Stopping the host, as the handler of the events of map {Map} of {Object} threw", EventName = "StoppingHost")]
     internal static partial void StoppingHost(ILogger logger, string map, string @object);
 
     /// <summary>A fallback that changes how long an attachment lasts, or what can be seen of it, is a warning; one that does the same another way is not.</summary>

@@ -76,7 +76,7 @@ public class EventServiceTests
             // Each failure is counted; the log is not flooded with them.
             var logged = Assert.Single(log.Bpf, e => e.Id == 16);
             Assert.Equal(LogLevel.Error, logged.Level);
-            Assert.Contains("fed of Fed", logged.Message);
+            Assert.Contains("map fed of Fed", logged.Message);
             Assert.False(host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.IsCancellationRequested);
             await host.StopAsync();
         }
@@ -176,7 +176,7 @@ public class EventServiceTests
             var lost = Assert.Single(metrics.Observe(BpfMetrics.EventsLost));
             Assert.Equal((7L, "{event}"), (lost.Value, lost.Unit));
             Assert.Equal(("Fed", "fed"), (lost.Tags[BpfMetrics.ObjectTag], lost.Tags[BpfMetrics.MapTag]));
-            Assert.Contains("7 events of fed of Fed were lost", log.Bpf.First(e => e.Id == 17).Message);
+            Assert.Contains("7 events of map fed of Fed were lost", log.Bpf.First(e => e.Id == 17).Message);
             await host.StopAsync();
         }
 

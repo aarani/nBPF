@@ -55,7 +55,7 @@ public class EventKernelTests
 
         Assert.All(collector.Events, e => Assert.Equal((uint)magic, e.Argument));
         Assert.Equal(collector.Events.Count, metrics.Total(BpfMetrics.EventsRead));
-        Assert.Contains(log.Bpf, e => e.Id == 15 && e.Message.Contains("events of Hosting"));
+        Assert.Contains(log.Bpf, e => e.Id == 15 && e.Message.Contains("map events of Hosting"));
     }
 
     [HostingKernelFact]
@@ -78,7 +78,7 @@ public class EventKernelTests
         await CallUntil(magic, () => metrics.Observe(BpfMetrics.EventsLost).Any(m => m.Value > 0), "the kernel to say what was lost");
         await host.StopAsync();
 
-        Assert.Contains(log.Bpf, e => e.Id == 17 && e.Message.Contains("events of Hosting"));
+        Assert.Contains(log.Bpf, e => e.Id == 17 && e.Message.Contains("events of map events of Hosting were lost"));
         Assert.True(collector.Events.Count < 20_000);
     }
 
@@ -110,7 +110,7 @@ public class EventKernelTests
         await host.StopAsync();
 
         Assert.Equal((long)(written - lost), metrics.Total(BpfMetrics.EventsRead));
-        Assert.Contains(log.Bpf, e => e.Id == 17 && e.Message.Contains("events of HostingRing"));
+        Assert.Contains(log.Bpf, e => e.Id == 17 && e.Message.Contains("events of map ring of HostingRing were lost"));
     }
 
     [HostingKernelFact(RingBuffer = true)]
