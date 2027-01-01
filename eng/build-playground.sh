@@ -54,6 +54,8 @@ cp playground/extension/{package.json,extension.js,worker.js} "$out/extension/"
 projects="$out/extension/projects"
 for host in examples/Tutorial/Host.*; do
     name="${host#examples/Tutorial/Host.}"
+    # The chapters' applications. The one of the how-to page on running as a service references Microsoft.Extensions.*, which the browser does not have.
+    if [ "$name" = Service ]; then continue; fi
     mkdir -p "$projects/$name/Kernel" "$projects/$name/Host"
     cp examples/Tutorial/Kernel/*.cs examples/Tutorial/Kernel/Kernel.csproj "$projects/$name/Kernel/"
     cp "$host"/*.cs "$host"/*.csproj "$projects/$name/Host/"

@@ -15,7 +15,7 @@ public class SessionTests
         var result = await Open(Workspace.Chapter(chapter)).CheckAsync();
 
         Assert.True(result.Problems.All(p => p.Severity != "error"), Describe(result.Problems));
-        Assert.Equal(8, result.Objects.Count);
+        Assert.Equal(9, result.Objects.Count); // one for each chapter, and the firewall of the how-to page on running as a service
     }
 
     [Fact]
