@@ -294,7 +294,7 @@ internal static class LiveCompiler
     }
 
     /// <summary>
-    /// The set the compiler reads (DESIGN.md §6.7): the project's assembly and the live projects it references, emitted in memory, with their source text from the
+    /// The set the compiler reads (docs/compiler/editor-diagnostics-and-live-skeletons.md): the project's assembly and the live projects it references, emitted in memory, with their source text from the
     /// compilations; and of the assemblies that are references, the files the compilation names, which are the one thing read from disk, since Roslyn gives a
     /// reference's metadata and not the bodies of its methods. No folder is searched. The framework's references are left out, as a build leaves them out: those
     /// beside <c>System.Runtime</c>, but for Nbpf's own (the playground keeps all its references in one folder).

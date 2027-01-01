@@ -28,7 +28,7 @@
     that references it needs nothing set.
 
     In an editor nothing here compiles, and nothing has to: this package's analyzer shows the compiler's diagnostics as the program is written, and the skeleton
-    generator writes a referencing project's classes from the program's source (DESIGN.md §6.7).
+    generator writes a referencing project's classes from the program's source (docs/compiler/editor-diagnostics-and-live-skeletons.md).
 
     Incremental: the target is skipped when the assembly, the compiler and the options are unchanged and every object it
     wrote last time is still there. Its outputs are registered so `dotnet clean` removes them.

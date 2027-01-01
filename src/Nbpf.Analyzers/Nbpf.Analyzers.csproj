@@ -2,7 +2,7 @@
   <!--
     What an editor shows of the compiler while a program is written: an analyzer that compiles the project it is in and reports what a build would. It ships in
     Nbpf.Compiler's analyzers/dotnet/cs with what it needs, and Nbpf.Compiler.targets takes it off a real build's compiler, where the build itself reports. net10.0,
-    as the compiler is: every supported editor's C# host runs it (DESIGN.md §6.7).
+    as the compiler is: every supported editor's C# host runs it (docs/compiler/editor-diagnostics-and-live-skeletons.md).
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
