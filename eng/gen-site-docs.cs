@@ -84,7 +84,8 @@ foreach (var (file, page, title, position) in pages)
         var target = pageOf.TryGetValue(repoPath, out var p) ? p : GitHub + repoPath;
         return $"]({target}{m.Groups["anchor"].Value}{m.Groups["title"].Value})";
     });
-    var front = $"---\ntitle: {Quote(title)}\nsidebar_label: {Quote(title)}\nsidebar_position: {position}\nslug: /guide/{page}\ncustom_edit_url: {GitHub}{file}\n---\n\n";
+    var ownHeading = file == "README.md" ? "hide_title: true\n" : ""; // it opens with the logo and the name, so the title is not written above them
+    var front = $"---\ntitle: {Quote(title)}\n{ownHeading}sidebar_label: {Quote(title)}\nsidebar_position: {position}\nslug: /guide/{page}\ncustom_edit_url: {GitHub}{file}\n---\n\n";
     File.WriteAllText(Path.Combine(guide, page + ".md"), front + text);
 }
 File.WriteAllText(Path.Combine(guide, "_category_.json"), """{ "label": "Project", "position": 1 }""" + "\n");

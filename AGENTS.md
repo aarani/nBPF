@@ -17,10 +17,13 @@ Specifically:
   change the target framework, or complete/start a phase, update STATUS.md
   in the same change.
 - **README.md** is the short introduction a newcomer reads first: what the
-  project is, whether it is ready, a quick start, how to build and test. Keep
-  it short and its code samples working (build them when you change what they
-  use). Update it when the quick start, the requirements, the "Is it ready for
-  me?" table or the layout list changes; the detail belongs in STATUS.md.
+  project is, why use it, a quick start, whether it is ready and what does not
+  work yet, how to build and test. Keep it short and its code samples working
+  (build them when you change what they use). Update it when the "Why nBPF"
+  list, the quick start, the requirements, the "Is it ready?" section or the
+  layout list changes; the detail belongs in STATUS.md. It does not list what
+  works: a change that fills a gap deletes that gap's line under "What does not
+  work yet", and one that leaves a user-visible gap adds a line with its issue.
 - **DESIGN.md** is the plan: goals, architecture, phasing, and the
   `Status`/`Target` line at the top. If a change completes a phase, alters
   the architecture it describes, or contradicts a decision recorded there,

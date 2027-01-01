@@ -7,6 +7,6 @@ Write eBPF programs in C#, compile them without clang, and load them from .NET: 
 
 - **`Nbpf.Testing`**: for a program's tests. Builds packets (Ethernet to VXLAN and Geneve) with correct lengths and checksums, runs a loaded program on them (`BPF_PROG_TEST_RUN`), reads the packet it sends out, and says why a test must be skipped on a machine that cannot run it. It works with any test framework.
 
-The other packages are the parts of the first two and can be referenced alone. Project page, quick start and what works today: <https://github.com/aarani/nBPF>.
+The other packages are the parts of the first two and can be referenced alone. Project page, quick start and what does not work yet: <https://github.com/aarani/nBPF>.
 
 Licensed GPL-2.0-only.
