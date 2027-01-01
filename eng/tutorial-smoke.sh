@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the tutorial of the website (examples/Tutorial, the code the pages under website/docs/learn show) from the packages eng/pack.sh made, the way a reader
-# would: restored from the local feed alone into a package cache of its own. With --run it then runs every chapter's application for a few seconds, as root, and
-# checks that it printed what the chapter says it prints. That loads programs into the running kernel, so it is for CI and for a machine you may break.
+# would: restored from the local feed alone into a package cache of its own. With --run it then runs every chapter's application for a few seconds, as root,
+# stops it with Ctrl-C, and checks that it stopped by itself and printed what the chapter says it prints. That loads programs into the running kernel, so it is
+# for CI and for a machine you may break.
 # The tests of the how-to page on testing a program (examples/Tutorial/Tests) are built too, and with --run run as root: every one of them has to pass.
 # So is the application of the how-to page on hosting (examples/Tutorial/Host.Service), which is also published with NativeAOT, with every warning an error,
 # and with --run run both ways: it has to say what it attached, dropped, measured and found healthy, and to leave nothing attached when it is stopped.
@@ -95,12 +96,41 @@ echo "ok: ran Tests"
 activity=$!
 trap 'kill "$activity" 2> /dev/null || true' EXIT
 
+# stop_after <signal> <seconds> <command>...: runs the command as root, and after that many seconds sends the signal to its process group, as a terminal
+# sends Ctrl-C. Its exit code is the command's, so one that did not stop by itself shows: 130 where Ctrl-C ended it with no handler, 137 where it had to
+# be killed 10 seconds later, and 1 where it had ended before it was told to. Not with `timeout`: the one of uutils coreutils (Ubuntu 26.04) sends
+# SIGKILL at once when it is given SIGINT and --kill-after.
+stop_after() {
+    sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" bash -c '
+        signal="$1" seconds="$2"
+        shift 2
+        set -m # job control gives the command a process group of its own; without it, a script starts background jobs with SIGINT ignored
+        "$@" < /dev/null &
+        app=$!
+        sleep "$seconds"
+        kill -0 "$app" 2> /dev/null || { echo "ended before it was stopped" >&2; exit 1; }
+        kill -s "$signal" -- "-$app"
+        for _ in $(seq 100); do kill -0 "$app" 2> /dev/null || break; sleep 0.1; done
+        kill -KILL -- "-$app" 2> /dev/null || true
+        wait "$app"
+    ' stop_after "$@"
+}
+
+# stopped <name> <signal> <output> <exit code>: fails the script unless the application ended by itself.
+stopped() {
+    [ "$4" = 0 ] && return
+    echo "error: $1 did not stop by itself on $2 (exit code $4):" >&2
+    cat "$3" >&2
+    exit 1
+}
+
 # chapter, then what lines of its output have to match
 check() {
-    local name="$1" out="$dir/$1.log"
+    local name="$1" out="$dir/$1.log" status=0
     shift
-    # Ctrl-C after a few seconds: each application stops on it, and detaches its programs.
-    sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" timeout --signal=INT --kill-after=10 8 dotnet "$dir/Host.$name/bin/Debug/net10.0/Host.dll" > "$out" 2>&1 || true
+    # Ctrl-C after a few seconds, as the chapter tells the reader: each application stops on it, and detaches its programs.
+    stop_after INT 8 dotnet "$dir/Host.$name/bin/Debug/net10.0/Host.dll" > "$out" 2>&1 || status=$?
+    stopped "$name" SIGINT "$out" "$status"
     for pattern in "$@"; do
         if ! grep -Eq "$pattern" "$out"; then
             echo "error: $name did not print a line matching '$pattern':" >&2
@@ -122,11 +152,12 @@ check Debugging '^Attached\. '
 
 # The hosted firewall reads appsettings.json from the directory it runs in, so it runs in its output directory: what the package logs, what the application's
 # handler logs of an event, the metrics and the health as the application writes them, and on being stopped the detaching. It is stopped with SIGTERM, as a
-# service manager stops a service, which the host takes as it takes Ctrl-C (and the timeout of uutils coreutils does not stop a .NET process with SIGINT).
+# service manager stops a service, which the host takes as it takes Ctrl-C.
 service() {
-    local name="$1" from="$2" out="$dir/$1.log"
+    local name="$1" from="$2" out="$dir/$1.log" status=0
     shift 2
-    ( cd "$from" && sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" timeout --signal=TERM --kill-after=10 12 "$@" ) > "$out" 2>&1 || true
+    ( cd "$from" && stop_after TERM 12 "$@" ) > "$out" 2>&1 || status=$?
+    stopped "$name" SIGTERM "$out" "$status"
     local pattern
     for pattern in \
         'Attached Filter of ReportingFirewall to interface lo \(XDP\)' \

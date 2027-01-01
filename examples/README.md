@@ -36,7 +36,7 @@ sudo dotnet bin/Debug/net10.0/Host.dll
 ```
 
 `eng/tutorial-smoke.sh` builds all of it from `artifacts/packages` and publishes `Host.Service` with NativeAOT; with `--run` it runs each application for a few
-seconds as root and checks its output, and runs the tests, which is what CI does.
+seconds as root, stops it with Ctrl-C, checks that it stopped by itself and what it printed, and runs the tests, which is what CI does.
 
 ## Mistakes
 
