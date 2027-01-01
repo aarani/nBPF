@@ -1,4 +1,7 @@
+using System.IO.Compression;
 using Nbpf.Tool.Images;
+using Nbpf.Tool.Kernels;
+using Nbpf.Tool.Registry;
 
 namespace Nbpf.Tool.Tests;
 
@@ -101,5 +104,77 @@ public class ImageParentTests
             root.Write(cpio);
 
         Assert.Equal(["usr", "usr/share", "usr/share/file", "usr/share/other"], Archives.ReadCpio(output.ToArray()).Select(e => e.Name));
+    }
+
+    [Fact]
+    public void A_package_installed_into_a_linked_directory_goes_where_the_link_points()
+    {
+        var root = new RootFileSystem();
+        root.Apply(Archives.Tar(("usr/", null, null), ("usr/bin/", null, null), ("usr/sbin/", null, null), ("bin", null, "usr/bin"), ("sbin", null, "/usr/sbin")));
+
+        root.Install(Archives.Tar(("./bin/", null, null), ("./bin/ip", "ip", null), ("./sbin/", null, null), ("./sbin/tc", "tc", null),
+            ("./sbin/ip", null, "/bin/ip"), ("./etc/", null, null), ("./etc/.wh.kept", "not a whiteout here", null)));
+        root.Add("sbin/bpftool", "bpftool"u8.ToArray(), 0b111_101_101);
+        root.Link("sbin/iptables", "xtables-nft-multi");
+
+        Assert.Equal(["bin", "etc", "etc/.wh.kept", "sbin", "usr", "usr/bin", "usr/bin/ip", "usr/sbin", "usr/sbin/bpftool", "usr/sbin/ip", "usr/sbin/iptables", "usr/sbin/tc"],
+            root.Nodes.Keys);
+        Assert.Equal(NodeKind.Symlink, root.Nodes["bin"].Kind);
+        Assert.Equal(NodeKind.Symlink, root.Nodes["sbin"].Kind);
+        Assert.Equal("/bin/ip", root.Nodes["usr/sbin/ip"].Target);
+    }
+
+    [Theory]
+    [InlineData("data.tar.zst")]
+    [InlineData("data.tar.gz")]
+    [InlineData("data.tar")]
+    public void A_package_gives_its_files_however_they_are_compressed(string member)
+    {
+        var package = Archives.Deb(member, Archives.Tar(("usr/bin/tool", "abc", null)).ToArray());
+        var root = new RootFileSystem();
+
+        root.Install(DebPackage.Data(package));
+
+        Assert.Equal("abc"u8.ToArray(), root.Nodes["usr/bin/tool"].Content);
+    }
+
+    [Fact]
+    public void What_is_not_a_package_is_refused()
+    {
+        Assert.Throws<ToolException>(() => DebPackage.Data("not an archive"u8.ToArray()));
+        Assert.Throws<ToolException>(() => DebPackage.Data(Archives.Deb("control.tar.gz", [1, 2, 3])));
+        Assert.Throws<ToolException>(() => DebPackage.Data(Archives.Deb("data.tar.xz", [1, 2, 3])));
+        Assert.Throws<ToolException>(() => DebPackage.Data(Archives.Deb("data.tar", [1, 2, 3])[..^2]));
+    }
+
+    [Fact]
+    public void Bpftool_is_taken_from_its_release_archive()
+    {
+        var root = new RootFileSystem();
+        var archive = new MemoryStream();
+        using (var gzip = new GZipStream(archive, CompressionMode.Compress, leaveOpen: true))
+            Archives.Tar(("bpftool", "static", null)).CopyTo(gzip);
+
+        GuestTools.AddBpftool(root, archive.ToArray());
+
+        Assert.Equal("static"u8.ToArray(), root.Nodes["usr/sbin/bpftool"].Content);
+        Assert.Equal(0b111_101_101, root.Nodes["usr/sbin/bpftool"].Mode);
+    }
+
+    [Theory]
+    [InlineData("amd64")]
+    [InlineData("arm64")]
+    public void Every_command_of_the_guest_is_pinned_for_it(string platform)
+    {
+        var packages = GuestTools.Packages(platform == "amd64" ? GuestArchitecture.X64 : GuestArchitecture.Arm64);
+
+        Assert.Equal(["bpftool", "ethtool", "iproute2", "iptables", "iputils-ping", "kmod", "nftables"],
+            packages.Select(p => p.Name).Intersect(["bpftool", "ethtool", "iproute2", "iptables", "iputils-ping", "kmod", "nftables"]).Order(StringComparer.Ordinal));
+        Assert.All(packages, p =>
+        {
+            Assert.Matches("^[0-9a-f]{64}$", p.Sha256);
+            Assert.Contains(platform, p.Url.AbsoluteUri + p.Architecture);
+            Assert.True(p.Name == "bpftool" ? p.Url.Host == "github.com" : p.Url.Host == "snapshot.ubuntu.com" && p.Url.AbsolutePath.EndsWith(".deb", StringComparison.Ordinal), p.Url.AbsoluteUri);
+        });
     }
 }

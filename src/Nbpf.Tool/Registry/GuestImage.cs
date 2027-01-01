@@ -7,7 +7,8 @@ namespace Nbpf.Tool.Registry;
 
 /// <summary>
 /// The guest's userland: Microsoft's ASP.NET runtime image (Ubuntu, with the .NET runtime and a shell), pulled from mcr.microsoft.com by the digest pinned
-/// here, its layers merged and written as an initramfs. Nothing of it is redistributed, and it is the same on every host.
+/// here, its layers merged, the network tools added (<see cref="GuestTools"/>) and the whole written as an initramfs. Nothing of it is redistributed, and it is the
+/// same on every host.
 /// </summary>
 internal static class GuestImage
 {
@@ -20,12 +21,12 @@ internal static class GuestImage
     public const string Digest = "sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb";
 
     // Raised when what is written from the same image changes, so that a cached initramfs is not used.
-    private const int Format = 1;
+    private const int Format = 2;
 
-    public static async Task<string> GetAsync(Cache cache, GuestArchitecture architecture, Func<OciClient> registry, bool offline, Action<string> log,
-        CancellationToken cancellationToken = default)
+    public static async Task<string> GetAsync(Cache cache, GuestArchitecture architecture, Func<OciClient> registry, HttpClient http,
+        bool offline, Action<string> log, CancellationToken cancellationToken = default)
     {
-        string[] at = ["guest", $"{Digest["sha256:".Length..][..16]}-{architecture.Name()}-{Format}.cpio.gz"];
+        string[] at = ["guest", $"{Digest["sha256:".Length..][..16]}-{GuestTools.Pins}-{architecture.Name()}-{Format}.cpio.gz"];
         var cached = cache.PathOf(at);
         if (File.Exists(cached))
             return cached;
@@ -52,6 +53,8 @@ internal static class GuestImage
             await using var gzip = new GZipStream(compressed, CompressionMode.Decompress);
             root.Apply(gzip);
         }
+
+        await GuestTools.InstallAsync(root, architecture, http, log, cancellationToken);
 
         return await cache.GetOrAddAsync(destination =>
         {

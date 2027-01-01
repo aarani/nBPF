@@ -44,6 +44,35 @@ internal static class Archives
         static int Align(int offset) => (offset + 3) & ~3;
     }
 
+    /// <summary>A Debian package whose second member is <paramref name="member"/>, holding <paramref name="tar"/> compressed as its name says.</summary>
+    public static byte[] Deb(string member, byte[] tar)
+    {
+        if (member.EndsWith(".gz", StringComparison.Ordinal) && member.StartsWith("data", StringComparison.Ordinal))
+        {
+            var compressed = new MemoryStream();
+            using (var gzip = new System.IO.Compression.GZipStream(compressed, System.IO.Compression.CompressionMode.Compress, leaveOpen: true))
+                gzip.Write(tar);
+            tar = compressed.ToArray();
+        }
+        else if (member.EndsWith(".zst", StringComparison.Ordinal))
+        {
+            using var compressor = new ZstdSharp.Compressor();
+            tar = compressor.Wrap(tar).ToArray();
+        }
+
+        var package = new MemoryStream();
+        package.Write("!<arch>\n"u8);
+        foreach (var (name, content) in new[] { ("debian-binary", "2.0\n"u8.ToArray()), (member, tar) })
+        {
+            package.Write(Encoding.ASCII.GetBytes($"{name,-16}{0,-12}{0,-6}{0,-6}{100644,-8}{content.Length,-10}`\n"));
+            package.Write(content);
+            if (content.Length % 2 != 0)
+                package.WriteByte((byte)'\n');
+        }
+
+        return package.ToArray();
+    }
+
     /// <summary>A layer of a container image: an entry for each line, a directory when its name ends in a slash, a link when it has a target.</summary>
     public static MemoryStream Tar(params (string Name, string? Content, string? Link)[] entries)
     {
