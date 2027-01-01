@@ -11,7 +11,10 @@ public abstract partial class BpfAttachment : IDisposable
     // Only the attachments of this library derive from it.
     internal BpfAttachment() { }
 
-    /// <summary>The kernel's id of the program this attachment put where it is; 0 for a struct_ops registration, which is of several.</summary>
+    /// <summary>
+    /// The kernel's id of the program this attachment put where it is; 0 for a struct_ops registration, which is of several, and where the kernel would not
+    /// say (a process without <c>CAP_BPF</c> before Linux 5.19, with unprivileged BPF disabled).
+    /// </summary>
     public uint ProgramId { get; internal set; }
 
     /// <summary>Where a fallback taken after attaching (a replace or a detach without the kernel's check) is reported.</summary>

@@ -25,7 +25,21 @@ internal static class AttachmentOrigin
         return attachment;
     }
 
-    internal static uint IdOf(BpfProgram program) => BpfSyscall.GetProgramId(program.Handle);
+    /// <summary>
+    /// The program's id, or 0 where the kernel will not say: before Linux 5.19, with unprivileged BPF disabled, it refuses every <c>bpf(2)</c> command to a
+    /// process without <c>CAP_BPF</c>, which may still attach a program to a socket of its own. Asking must not fail an attachment that was made.
+    /// </summary>
+    internal static uint IdOf(BpfProgram program)
+    {
+        try
+        {
+            return BpfSyscall.GetProgramId(program.Handle);
+        }
+        catch (BpfException)
+        {
+            return 0;
+        }
+    }
 }
 
 public abstract partial class BpfAttachment
