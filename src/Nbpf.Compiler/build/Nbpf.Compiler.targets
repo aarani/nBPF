@@ -18,10 +18,14 @@
       NbpfCheckLoopBounds    true     set to false for the compiler's no-loop-check option
       NbpfCheckHelpers       true     set to false for the compiler's no-helper-check option (the kernel's verifier then decides)
       NbpfCheckPacketBounds  true     set to false for the compiler's no-packet-check option
-      NbpfVerify             false    also load each object into the running kernel, so the verifier reads it (Linux, needs
-                                      BPF privileges); a refusal fails the build, at the C# line
-      NbpfVerifyCommand      -        what to run for NbpfVerify, with the object files appended: the compiler's verify command
-                                      by default on Linux, eng/verify-linux.sh to use the Linux container from a Mac
+      NbpfVerify             false    also load each object into a kernel, so the verifier reads it; a refusal fails the build, at
+                                      the C# line. On Linux the running kernel (which needs BPF privileges); elsewhere a kernel
+                                      booted in QEMU by `dotnet nbpf`, which is in this package: install QEMU and nothing else
+      NbpfVerifyKernels      -        which kernels to boot for it: target (NbpfTargetKernel's series, the default where there is no
+                                      Linux kernel), all (every supported series), or a list such as 5.15,6.12. Set on Linux, the
+                                      verify step boots these too, and does not load into the running kernel
+      NbpfVerifyCommand      -        what to run for NbpfVerify instead, with the object files appended
+      NbpfToolPath           -        dotnet-nbpf.dll; found next to the compiler
 
     A project that references this one and loads its programs (Nbpf.Core.targets, in the loader's package) asks for the objects with the NbpfGetObjects
     target, and embeds them in its own assembly: BpfObject.Load(typeof(Counter)). The program's project is built optimized in every configuration by itself (NbpfOptimize), so a Debug application
@@ -150,10 +154,17 @@
 
   <Target Name="NbpfVerify" AfterTargets="NbpfRegisterOutputs" Condition="'$(NbpfEnabled)' == 'true' And '$(NbpfVerify)' == 'true' And '@(NbpfObjectFile)' != ''">
     <PropertyGroup>
-      <NbpfVerifyCommand Condition="'$(NbpfVerifyCommand)' == '' And $([MSBuild]::IsOSPlatform('Linux'))">&quot;$(_NbpfDotnet)&quot; &quot;$(NbpfCompilerPath)&quot; verify</NbpfVerifyCommand>
+      <!-- Which kernels `dotnet nbpf` boots for the step: none on Linux unless some are asked for, where the running kernel is there to load into. -->
+      <_NbpfVerifyKernels>$(NbpfVerifyKernels)</_NbpfVerifyKernels>
+      <_NbpfVerifyKernels Condition="'$(_NbpfVerifyKernels)' == '' And !$([MSBuild]::IsOSPlatform('Linux'))">target</_NbpfVerifyKernels>
+      <_NbpfVerifyTarget>$(NbpfTargetKernel)</_NbpfVerifyTarget>
+      <_NbpfVerifyTarget Condition="'$(_NbpfVerifyTarget)' == ''">5.15</_NbpfVerifyTarget>
+      <NbpfToolPath Condition="'$(NbpfToolPath)' == '' And Exists('$([System.IO.Path]::GetDirectoryName($(NbpfCompilerPath)))/dotnet-nbpf.dll')">$([System.IO.Path]::GetDirectoryName($(NbpfCompilerPath)))/dotnet-nbpf.dll</NbpfToolPath>
+      <NbpfVerifyCommand Condition="'$(NbpfVerifyCommand)' == '' And '$(_NbpfVerifyKernels)' == ''">&quot;$(_NbpfDotnet)&quot; &quot;$(NbpfCompilerPath)&quot; verify</NbpfVerifyCommand>
+      <NbpfVerifyCommand Condition="'$(NbpfVerifyCommand)' == '' And '$(NbpfToolPath)' != '' And Exists('$(NbpfToolPath)')">&quot;$(_NbpfDotnet)&quot; &quot;$(NbpfToolPath)&quot; verify --kernels &quot;$(_NbpfVerifyKernels)&quot; --target-kernel $(_NbpfVerifyTarget)</NbpfVerifyCommand>
     </PropertyGroup>
     <Error Condition="'$(NbpfVerifyCommand)' == ''" Code="NBPFBUILD2" File="$(MSBuildProjectFile)"
-           Text="NbpfVerify loads the objects into the running kernel, which needs Linux. Set NbpfVerifyCommand to run it elsewhere, such as eng/verify-linux.sh, which uses the Linux container." />
+           Text="NbpfVerify boots a kernel in QEMU with dotnet nbpf here, and dotnet-nbpf.dll was not found next to the compiler. Set NbpfToolPath to it, or NbpfVerifyCommand to something else that verifies object files." />
     <Exec Command="$(NbpfVerifyCommand) @(NbpfObjectFile->'&quot;%(FullPath)&quot;', ' ')" EnvironmentVariables="NBPF_COMPILER=$(NbpfCompilerPath)" />
   </Target>
 </Project>

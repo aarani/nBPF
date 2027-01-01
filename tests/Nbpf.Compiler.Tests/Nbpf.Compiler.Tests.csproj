@@ -45,6 +45,8 @@
     <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
     <ProjectReference Include="../../src/Nbpf.Kernel.Types/Nbpf.Kernel.Types.csproj" />
     <ProjectReference Include="../../src/Nbpf.Compiler/Nbpf.Compiler.csproj" />
+    <!-- `dotnet nbpf`, which the build integration tests hand NbpfVerify to: built with the tests, not referenced. -->
+    <ProjectReference Include="../../src/Nbpf.Tool/Nbpf.Tool.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/Nbpf.Elf/Nbpf.Elf.csproj" />
     <ProjectReference Include="../../src/Nbpf.Btf/Nbpf.Btf.csproj" />
     <ProjectReference Include="../../src/Nbpf.SourceGen/Nbpf.SourceGen.csproj" />
