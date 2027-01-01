@@ -3,6 +3,7 @@
 # would: restored from the local feed alone into a package cache of its own. With --run it then runs every chapter's application for a few seconds, as root, and
 # checks that it printed what the chapter says it prints. That loads programs into the running kernel, so it is for CI and for a machine you may break.
 # The tests of the how-to page on testing a program (examples/Tutorial/Tests) are built too, and with --run run as root: every one of them has to pass.
+# With --run it also takes the GPL license from chapter 8's program, and what the application then prints has to be what the chapter shows of a refused load.
 #
 #   eng/pack.sh && eng/tutorial-smoke.sh [--run]
 set -euo pipefail
@@ -106,3 +107,17 @@ check Packets '^icmp [1-9][0-9]* '
 check Firewall '^a datagram for port 9999: Drop$' '^a datagram for port 53: Pass$' '^[1-9][0-9]* dropped$'
 check Timing '^[1-9][0-9]* processes, '
 check Debugging '^Attached\. '
+
+# Chapter 8 shows what a refusal looks like: the same program without its GPL license. The page's lines are what the application prints, but for the path.
+sed -i.bak 's/License = "GPL"/License = "Proprietary"/' "$dir/Kernel/Debugging.cs" && rm "$dir/Kernel/Debugging.cs.bak"
+( cd "$dir/Host.Debugging" && dotnet build --configfile ../nuget.config -nologo -v:q )
+check Debugging '^The verifier refused OnExec:$'
+page="$(sed -n '/^The verifier refused OnExec:$/,/^--- verifier log ---$/p' website/docs/learn/tutorial/when-it-fails.md)"
+printed="$(sed -n '/^The verifier refused OnExec:$/,/^--- verifier log ---$/p' "$dir/Debugging.log" | sed -E 's#^/.*/Kernel/Debugging\.cs#/home/you/nbpf-tutorial/Kernel/Debugging.cs#')"
+cat "$dir/Debugging.log"
+if [ -z "$page" ] || [ "$page" != "$printed" ]; then
+    echo "error: chapter 8 (website/docs/learn/tutorial/when-it-fails.md) does not show what a refused load prints; it shows:" >&2
+    echo "$page" >&2
+    exit 1
+fi
+echo "ok: chapter 8 shows what a refused load prints"

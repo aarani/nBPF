@@ -130,12 +130,12 @@ if (drifted.Count > 0)
 
 // ---- the availability matrix ----------------------------------------------------------------------------------------------------------------------------------
 // website/src/data/availability.json, which the page website/src/pages/availability.js shows. What is known comes from the repository, and the page says which is which:
-//  - every helper's id, name and first release: the compiler's table, read from the kernel's headers (eng/gen-helpers.cs);
+//  - every helper's id, name and first release: the loader's and compiler's table, read from the kernel's headers (eng/gen-helpers.cs);
 //  - which program types may call it, measured by loading a program that calls it, on the kernels in eng/helper-probes (eng/gen-helper-probes.sh);
 //  - the first release of every map type and program type the loader knows (KernelFeatureCatalog.cs);
 //  - the kernels CI runs the tests on, and which of them also run the compiler's tests (the matrix of .github/workflows/live-kernels.yml).
 {
-    var helperRows = Regex.Matches(File.ReadAllText(Path.Combine(root, "src", "Nbpf.Compiler", "Helpers", "HelperTable.g.cs")), @"new\((?<id>\d+), ""(?<name>\w+)"", new\((?<major>\d+), (?<minor>\d+)\)")
+    var helperRows = Regex.Matches(File.ReadAllText(Path.Combine(root, "src", "Nbpf.Core", "Verifier", "KernelHelpers.g.cs")), @"new\((?<id>\d+), ""(?<name>\w+)"", new\((?<major>\d+), (?<minor>\d+)\)")
         .Select(m => new { id = int.Parse(m.Groups["id"].Value), name = "bpf_" + m.Groups["name"].Value, since = $"{m.Groups["major"].Value}.{m.Groups["minor"].Value}" }).ToList();
 
     var probed = new List<(string release, string kernel)>();

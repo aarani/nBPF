@@ -168,6 +168,9 @@ public sealed class MapInfo
 
     /// <summary>True for a <c>[PinByName]</c> map (<c>__uint(pinning, LIBBPF_PIN_BY_NAME)</c>).</summary>
     public bool PinByName { get; internal set; }
+
+    /// <summary>True for a map of Nbpf.Kernel's own, which every object that reads it has: its symbol is weak, so that a static linker makes one map of them.</summary>
+    internal bool Weak { get; set; }
 }
 
 /// <summary>
@@ -358,7 +361,10 @@ public static class ObjectModelReader
             if (MapSurface.IsMapType(field.FieldType))
             {
                 if (ReadMap(type, field, diagnostics) is { } map)
+                {
+                    map.Weak = !type.Fields.Contains(field); // one of RuntimeMaps
                     model.Maps.Add(map);
+                }
                 continue;
             }
 

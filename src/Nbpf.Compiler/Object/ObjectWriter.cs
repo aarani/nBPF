@@ -7,13 +7,14 @@ using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
 using Nbpf.Core;
 using Nbpf.Core.Insns;
+using Nbpf.Core.Verifier;
 
 namespace Nbpf.Compiler.Object;
 
 /// <summary>
 /// Assembles compiled functions into a BPF object file the loader can read: program sections, <c>.text</c>
 /// for the functions they call, <c>.maps</c> with BTF map definitions, <c>.rodata</c>/<c>.data</c>/<c>.bss</c>,
-/// <c>license</c>, <c>.BTF</c> and <c>.BTF.ext</c>, symbols, and the relocations that name maps, globals
+/// <c>license</c>, <c>.nbpf.ident</c> (which names the compiler), <c>.BTF</c> and <c>.BTF.ext</c>, symbols, and the relocations that name maps, globals
 /// and call targets. The shape follows clang's, which is the shape the loader (and libbpf) expects.
 /// </summary>
 public static partial class ObjectWriter
@@ -185,7 +186,8 @@ public static partial class ObjectWriter
 
         foreach (var (global, section, offset, size) in placedGlobals)
         {
-            globalSymbols[global] = elf.AddSymbol(new ElfSym(global.Name, ElfSymbolKind.Object, true, dataIndex[section], (ulong)offset, (ulong)size));
+            // A string literal is the object's own, as in C: every object with one has a __str0, and a static linker would take two global ones for one name.
+            globalSymbols[global] = elf.AddSymbol(new ElfSym(global.Name, ElfSymbolKind.Object, global.Literal is null, dataIndex[section], (ulong)offset, (ulong)size));
         }
 
         // ---- maps
@@ -196,7 +198,7 @@ public static partial class ObjectWriter
             var index = elf.Add(maps);
             for (var i = 0; i < obj.Maps.Count; i++)
             {
-                mapSymbols[obj.Maps[i]] = elf.AddSymbol(new ElfSym(obj.Maps[i].Name, ElfSymbolKind.Object, true, index, (ulong)DefinitionOffset(obj.Maps, i), (ulong)DefinitionSize(obj.Maps[i])));
+                mapSymbols[obj.Maps[i]] = elf.AddSymbol(new ElfSym(obj.Maps[i].Name, ElfSymbolKind.Object, true, index, (ulong)DefinitionOffset(obj.Maps, i), (ulong)DefinitionSize(obj.Maps[i])) { Weak = obj.Maps[i].Weak });
             }
         }
 
@@ -205,7 +207,7 @@ public static partial class ObjectWriter
         // ---- license
         var license = Encoding.ASCII.GetBytes(obj.License + "\0");
         var licenseIndex = elf.Add(new ElfSection("license", ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfWrite, 1, license));
-        elf.AddSymbol(new ElfSym(Unused("_license"), ElfSymbolKind.Object, true, licenseIndex, 0, (ulong)license.Length));
+        var licenseSymbol = elf.AddSymbol(new ElfSym(Unused("_license"), ElfSymbolKind.Object, true, licenseIndex, 0, (ulong)license.Length));
 
         // The address of a function (a callback) is relocated against .text itself, with the function's offset in the instruction: libbpf takes a
         // function's own symbol for an address only where it is global.
@@ -261,6 +263,7 @@ public static partial class ObjectWriter
         {
             DescribeMaps(btf, types, obj);
             DescribeGlobals(btf, types, placedGlobals);
+            DescribeLicense(btf, types, licenseSymbol.Name, license.Length);
             DescribeStructOps(btf, structOps);
             var kernelStructs = DescribeKernelStructs(btf, codeSections);
             DescribeFunctions(btf, ext, types, codeSections, names, sources, kernelStructs, module.Source.TargetKernel);
@@ -271,6 +274,9 @@ public static partial class ObjectWriter
             diagnostics.Error(DiagnosticCodes.BackendLimit, $"cannot describe the object in BTF: {e.Message}", null, obj.Name);
             return null;
         }
+
+        // Who wrote the object: the loader words its advice about a refusal for C# by it (VerifierRefusals.WrittenByNbpfCompiler).
+        elf.Add(new ElfSection(VerifierRefusals.IdentSection, ElfBuilder.ShtStrTab, 0, 1, Encoding.ASCII.GetBytes(VerifierRefusals.CompilerIdent + "\0")));
 
         // .BTF.ext names its strings in .BTF's table, so it is built first: building it adds them.
         var extBytes = ext.Build();
@@ -329,6 +335,16 @@ public static partial class ObjectWriter
     /// <summary>The text of the decl tag on the event struct of a <c>RingBuffer&lt;TEvent&gt;</c>, before the map's name.</summary>
     internal const string RingBufferEventTag = "nbpf:ringbuf:";
 
+    /// <summary>
+    /// The license as clang describes it: a global variable of a data section of its name. The kernel does not need it, but libbpf's static linker
+    /// (<c>bpftool gen object</c>) refuses an object with a global symbol that the BTF has no variable or function for.
+    /// </summary>
+    private static void DescribeLicense(BtfBuilder btf, BtfTypes types, string symbol, int length)
+    {
+        var text = btf.Array(btf.Int("char", 1, signed: true), types.ArrayIndex, length);
+        btf.Datasec("license", length, [new BtfSectionVar(btf.Var(symbol, text, global: true), 0, length)]);
+    }
+
     private static void DescribeGlobals(BtfBuilder btf, BtfTypes types, List<(GlobalInfo Global, string Section, int Offset, int Size)> placed)
     {
         foreach (var section in placed.GroupBy(p => p.Section))
@@ -337,7 +353,7 @@ public static partial class ObjectWriter
             foreach (var (global, _, offset, size) in section)
             {
                 var type = global.Literal is { } text ? btf.Array(btf.Int("char", 1, signed: true), btf.Int("__ARRAY_SIZE_TYPE__", 4, signed: false), text.Length) : types.For(global.Type!);
-                variables.Add(new BtfSectionVar(btf.Var(global.Name, global.ReadOnly ? btf.Const(type) : type, global: true), offset, size));
+                variables.Add(new BtfSectionVar(btf.Var(global.Name, global.ReadOnly ? btf.Const(type) : type, global: global.Literal is null), offset, size));
             }
 
             btf.Datasec(section.Key, section.Max(p => p.Offset + p.Size), variables);

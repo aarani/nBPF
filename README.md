@@ -39,7 +39,7 @@
   as members.
 - **Tests without traffic.** [`Nbpf.Testing`](https://nbpf.io/learn/how-to/test-a-program) builds packets and runs your
   program on them in the kernel.
-- **Run on real kernels.** CI boots nine of them, from 5.4 to 7.4, and has libbpf load what the compiler writes.
+- **Run on real kernels.** CI boots nine of them, from 5.4 to 7.4, and has libbpf load and link what the compiler writes.
 
 Curious first? The [playground](https://nbpf.io/playground) compiles C# programs in your browser.
 
@@ -159,7 +159,6 @@ It is early software: the packages are previews and no API is stable. The **load
 
 ### Loading and tools
 
-- A refusal at run time gives the kernel's log, not your C# line ([#246]).
 - The generated classes fail to compile for some names ([#161]).
 - clang objects with jump tables (indirect jumps) do not load ([#209]).
 - XDP hardware offload cannot succeed ([#159]).
@@ -254,5 +253,4 @@ memory is one) are allowed.
 [#209]: https://github.com/aarani/nBPF/issues/209
 [#213]: https://github.com/aarani/nBPF/issues/213
 [#233]: https://github.com/aarani/nBPF/issues/233
-[#246]: https://github.com/aarani/nBPF/issues/246
 [#247]: https://github.com/aarani/nBPF/issues/247

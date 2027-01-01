@@ -23,6 +23,7 @@ of preferring `bpf_link` over legacy attach everywhere.
 *Mitigation:* BTF `line_info` maps a rejection back to a line of C. **Do this early.**
 It changes the experience from "cryptic register dump" to
 `line 42: possible NULL dereference, add a null check after bpf_map_lookup_elem`.
+The loader's exception [says it that way](compiler/verifier-messages.md).
 
 ## Generator performance
 

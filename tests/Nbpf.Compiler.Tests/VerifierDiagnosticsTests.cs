@@ -86,6 +86,37 @@ public class VerifierDiagnosticsTests
     }
 
     [Fact]
+    public void The_report_that_7_3_appends_to_the_reason_is_not_part_of_it()
+    {
+        // As 7.3.11 gave it, which is longer: its source context and suggestion are cut here. The address in it differs from load to load.
+        var verdict = VerifierLog.Parse("""
+            0: R1=ctx() R10=fp0
+            ; sink = Bpf.GetCurrentTask(); // refused here @ RefusedLicense.cs:14
+            0: (85) call bpf_get_current_task#35
+            cannot call GPL-restricted function from non-GPL compatible program
+
+            Verification failed: Policy: Operation is not allowed
+
+            Reason:
+              The helper bpf_get_current_task#35 is not allowed: this helper is restricted to GPL-compatible
+              programs.
+
+            At:
+              Run @ RefusedLicense.cs:14:9
+              Instruction context:
+              >>> 0 | (85) call bpf_get_current_task#35
+                  1 | (bf) r1 = r0
+                  2 | (18) r2 = 0xffffa16fc0d81000
+
+            processed 1 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0
+            """);
+
+        Assert.Equal(0, verdict.Insn);
+        Assert.Equal("call bpf_get_current_task#35", verdict.InsnText);
+        Assert.Equal(["cannot call GPL-restricted function from non-GPL compatible program"], verdict.Reason);
+    }
+
+    [Fact]
     public void A_log_with_no_instruction_lines_has_no_instruction()
     {
         var verdict = VerifierLog.Parse("something went wrong\n");

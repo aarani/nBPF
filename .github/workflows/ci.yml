@@ -127,8 +127,8 @@ jobs:
       - name: Test compiled programs in the same container
         run: TEST_PROJECT=tests/Nbpf.Compiler.Tests ./eng/test-linux.sh --filter "Category=Kernel|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests|FullyQualifiedName~BuildIntegrationTests"
 
-  # Interop with libbpf, in both directions (docs/compiler/open-items.md). Direction one: bpftool, which is libbpf, loads every object nBPF's compiler writes (its BTF, its relocations,
-  # its maps, and the verifier on the runner's kernel). Direction two: programs built the way libbpf programs are (libbpf's headers, a vmlinux.h made from the runner's BTF)
+  # Interop with libbpf, in both directions (docs/testing/testing-strategy.md). Direction one: bpftool, which is libbpf, loads every object nBPF's compiler writes (its BTF, its relocations,
+  # its maps, and the verifier on the runner's kernel), and links each with libbpf's static linker, on its own and with a clang-built object, and loads that too. Direction two: programs built the way libbpf programs are (libbpf's headers, a vmlinux.h made from the runner's BTF)
   # are loaded and run by nBPF's loader. Both need root, so the scripts use sudo.
   interop:
     runs-on: ubuntu-latest
@@ -159,7 +159,7 @@ jobs:
       # Two of the objects are on conntrack's functions and kfuncs, which are in a module here.
       - name: Load nf_conntrack
         run: sudo modprobe nf_conntrack
-      - name: libbpf and bpftool load the objects nBPF's compiler writes
+      - name: libbpf and bpftool load and link the objects nBPF's compiler writes
         run: eng/interop-bpftool.sh
       - name: nBPF's loader runs objects built the libbpf way
         run: eng/interop-libbpf-objects.sh

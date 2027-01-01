@@ -50,15 +50,16 @@
       <Output TaskParameter="TargetOutputs" ItemName="NbpfReferencedObject" />
     </MSBuild>
 
-    <!-- The same objects, as files the C# compiler hands to generators: Nbpf.SourceGen writes a class for each. Nothing else reads them. -->
+    <!-- The same objects, as files the C# compiler hands to generators: Nbpf.SourceGen writes a class for each. Nothing else reads them.
+         The metadata is named with its item list: unqualified, it would be asked of the project's own AdditionalFiles and EmbeddedResource items too, which have none. -->
     <ItemGroup>
-      <AdditionalFiles Include="@(NbpfReferencedObject)" NbpfAssembly="%(AssemblyName)" />
+      <AdditionalFiles Include="@(NbpfReferencedObject)" NbpfAssembly="%(NbpfReferencedObject.AssemblyName)" />
     </ItemGroup>
 
     <ItemGroup>
       <EmbeddedResource Include="@(NbpfReferencedObject)"
                         Type="Non-Resx" WithCulture="false"
-                        LogicalName="Nbpf/%(AssemblyName)/%(Filename)%(Extension)" />
+                        LogicalName="Nbpf/%(NbpfReferencedObject.AssemblyName)/%(NbpfReferencedObject.Filename)%(NbpfReferencedObject.Extension)" />
     </ItemGroup>
   </Target>
 </Project>

@@ -13,9 +13,10 @@ try
 }
 catch (BpfVerifierException e)
 {
-    // The kernel refused the program. Its log says which instruction, and why.
+    // The kernel refused the program. The message begins with the line of your C# and what to change there;
+    // the kernel's own log follows it.
     Console.WriteLine($"The verifier refused {e.ProgramName}:");
-    Console.WriteLine(e.VerifierLog);
+    Console.WriteLine(e.Message);
 }
 catch (BpfPermissionException)
 {

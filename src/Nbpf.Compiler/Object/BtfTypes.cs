@@ -10,6 +10,7 @@ internal sealed class BtfTypes(BtfBuilder btf)
 {
     private readonly Dictionary<string, int> _structs = [];
     private readonly Dictionary<string, int> _contexts = [];
+    private readonly KernelVariableTypes _variables = new(btf);
 
     internal int Int32 => btf.Int("int", 4, true);
 
@@ -70,8 +71,11 @@ internal sealed class BtfTypes(BtfBuilder btf)
 
     private int Opaque(string name, int size) => _structs.TryGetValue(name, out var id) ? id : _structs[name] = btf.Struct(name, size, []);
 
-    /// <summary>The type of an extern variable: a kernel structure is only its name, as in a kfunc's prototype.</summary>
-    internal int Extern(TypeSig type) => type is NamedSig named && KernelName(named) is { } kernel ? Opaque(kernel, 0) : For(type);
+    /// <summary>
+    /// The type of an extern variable: a kernel structure is defined as the pinned kernel has it (<see cref="KernelVariableTypes"/>), and one it has not is
+    /// only its name.
+    /// </summary>
+    internal int Extern(TypeSig type) => type is NamedSig named && KernelName(named) is { } kernel ? _variables.Define(kernel) ?? Opaque(kernel, 0) : For(type);
 
     private int Array(InlineArrayLayout array) => btf.Array(For(array.Element), ArrayIndex, array.Length);
 

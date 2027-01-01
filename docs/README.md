@@ -48,7 +48,7 @@ Design and reference documents of nBPF, one topic to a file. The user guides and
 - [compiler/kernel-pointers.md](compiler/kernel-pointers.md): KPtr<T>, how a program follows kernel pointers, and which reads are direct or probe reads.
 - [compiler/pipeline-il-reader-and-ir.md](compiler/pipeline-il-reader-and-ir.md): from Roslyn's IL to SSA IR, and the null-check analysis.
 - [compiler/restriction-checker.md](compiler/restriction-checker.md): the C# that BPF cannot express, its diagnostics and the stack accounting.
-- [compiler/backend-and-object-writer.md](compiler/backend-and-object-writer.md): instruction selection, register allocation, and the ELF, BTF and BTF.ext it writes.
+- [compiler/backend-and-object-writer.md](compiler/backend-and-object-writer.md): instruction selection, register allocation, the ELF, BTF and BTF.ext it writes, and linking them with bpftool.
 - [compiler/command-line.md](compiler/command-line.md): dump, ir, asm, obj and verify, run from the repository.
 - [compiler/helpers.md](compiler/helpers.md): the generated helper table, which program types may call what, and helpers that take more than integers.
 - [compiler/map-types.md](compiler/map-types.md): every map type beyond the array and hash tables, as C# declarations.
@@ -56,7 +56,7 @@ Design and reference documents of nBPF, one topic to a file. The user guides and
 - [compiler/tail-calls-and-subprograms.md](compiler/tail-calls-and-subprograms.md): program arrays and BPF-to-BPF calls.
 - [compiler/loop-bounds.md](compiler/loop-bounds.md): which loops the compiler can prove bounded, and NBPF6001.
 - [compiler/ring-buffer-events-and-constants.md](compiler/ring-buffer-events-and-constants.md): Output, Reserve and Submit, and static readonly fields set before load.
-- [compiler/verifier-messages.md](compiler/verifier-messages.md): how the kernel verifier's log becomes an NBPF7 diagnostic.
+- [compiler/verifier-messages.md](compiler/verifier-messages.md): how the kernel verifier's log becomes an NBPF7 diagnostic and the loader's exception.
 - [compiler/msbuild-integration.md](compiler/msbuild-integration.md): the targets, incremental builds, the optimized-IL rule, embedding objects in the host and the packages.
 - [compiler/skeleton-classes.md](compiler/skeleton-classes.md): the typed class generated for each embedded object, writable globals, typed ring buffers and shared structs.
 - [compiler/packet-access.md](compiler/packet-access.md): header types, the packet cursor and what is refused at compile time.
@@ -70,7 +70,7 @@ Design and reference documents of nBPF, one topic to a file. The user guides and
 
 - [design-time/type-provider-surfaces.md](design-time/type-provider-surfaces.md): the plan for types generated at design time: why, the skeleton and the attach surface.
 - [design-time/kernel-type-generation.md](design-time/kernel-type-generation.md): every kernel type generated from pinned BTF, split into packages and trimmed from output (P3).
-- [design-time/verifier-analyzer-and-pinned-btf.md](design-time/verifier-analyzer-and-pinned-btf.md): the planned editor-time verifier (P4), why generation uses a checked-in BTF, and what a generator may not do.
+- [design-time/verifier-analyzer-and-pinned-btf.md](design-time/verifier-analyzer-and-pinned-btf.md): what took the place of the editor-time verifier (P4), why generation uses a checked-in BTF, and what a generator may not do.
 - [design-time/build-pipeline-and-cli.md](design-time/build-pipeline-and-cli.md): the plan for clang-built programs in a .NET build, and the dotnet nbpf tool.
 
 ## Testing

@@ -86,9 +86,14 @@ bpf_tunnel_key` grew after those kernels, and they show that what the helpers ar
 
 Both directions run in CI's `interop` job, on the runner's kernel only.
 
-- **libbpf loads what the compiler writes.** `eng/interop-bpftool.sh` compiles every fixture to an object and has bpftool,
-  which is libbpf, parse its BTF and `loadall` it: libbpf reads the ELF, creates the maps and applies the relocations
-  (CO-RE against the runner's BTF included), and the verifier loads each program.
+- **libbpf loads and links what the compiler writes.** `eng/interop-bpftool.sh` compiles every fixture to an object and
+  has bpftool, which is libbpf, parse its BTF and `loadall` it: libbpf reads the ELF, creates the maps and applies the
+  relocations (CO-RE against the runner's BTF included), and the verifier loads each program.
+
+  It then links each with libbpf's [static linker](../compiler/backend-and-object-writer.md#static-linking), on its own
+  and with a clang-built object (`tests/Interop/link/partner.bpf.c`), links two pairs of the compiler's own, and loads
+  what came out. `StaticLinkerTests` checks on any machine what the linker asks of symbols.
+
   `eng/interop-expected-failures.txt` lists the objects that are meant to be refused (one for its map flags, and one per
   architecture that names the other architecture's system call).
 - **nBPF loads what libbpf's headers build.** `eng/interop-libbpf-objects.sh` builds `tests/Interop/*.bpf.c`, programs

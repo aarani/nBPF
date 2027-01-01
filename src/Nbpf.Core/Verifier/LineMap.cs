@@ -2,13 +2,16 @@ using Nbpf.Btf;
 using Nbpf.Core.ObjectFile;
 using Nbpf.Elf;
 
-namespace Nbpf.Compiler.Verify;
+namespace Nbpf.Core.Verifier;
+
+/// <summary>A position in a source file, as an object's line info has it.</summary>
+internal readonly record struct SourceLine(string File, int Line, int Column);
 
 /// <summary>
 /// Turns an instruction of a loaded program back into a line of C#. The program the kernel verified is the program's
 /// own instructions followed by its subprograms, and the loader says where each run came from in the object
 /// (<see cref="BpfInsnSegment"/>); the object's <c>.BTF.ext</c> line info, which the compiler wrote, says which source line
-/// each instruction of a section is.
+/// each instruction of a section is. The compiler and clang both write it.
 /// </summary>
 internal sealed class LineMap
 {
@@ -25,7 +28,7 @@ internal sealed class LineMap
     }
 
     /// <summary>The source position of instruction <paramref name="insn"/> of the linked program, or null when the object does not say.</summary>
-    internal SourceLocation? Find(IReadOnlyList<BpfInsnSegment> segments, int insn)
+    internal SourceLine? Find(IReadOnlyList<BpfInsnSegment> segments, int insn)
     {
         foreach (var segment in segments)
         {
@@ -43,7 +46,7 @@ internal sealed class LineMap
                 found = record;
             }
 
-            return found is { } line ? new SourceLocation(line.FileName, (int)line.LineNumber, (int)line.ColumnNumber) : null;
+            return found is { } line ? new SourceLine(line.FileName, (int)line.LineNumber, (int)line.ColumnNumber) : null;
         }
 
         return null;

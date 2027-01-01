@@ -23,7 +23,7 @@ eng/gen-site-docs.sh   Writes the website's generated pages: the API reference (
 eng/pack.sh            Makes every NuGet package into artifacts/packages (a local feed; the release job in ci.yml publishes them)
 eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone, and runs the tool package on it
 eng/tutorial-smoke.sh  Builds examples/Tutorial from those packages; with --run, runs each chapter's application and the tests as root and checks them
-eng/interop-bpftool.sh, eng/interop-libbpf-objects.sh  Interop with libbpf in both directions (CI's `interop` job): bpftool loads every object our compiler writes; our loader runs the libbpf-style programs of tests/Interop
+eng/interop-bpftool.sh, eng/interop-libbpf-objects.sh  Interop with libbpf in both directions (CI's `interop` job): bpftool loads every object our compiler writes, and links each, alone and with a clang-built one; our loader runs the libbpf-style programs of tests/Interop
 eng/interop-expected-failures.txt  The objects the first of them expects libbpf or the verifier to refuse
 eng/interop-libbpf-oracle.sh  The differential oracle (docs/testing/testing-strategy.md, same job): libbpf and our loader relocate every clang-built object of the tests, and the instructions are compared
 eng/oracle-expected-differences.txt  Where the two are known to differ, with the issue that tracks it

@@ -19,10 +19,13 @@ Map `errno` to typed exceptions with actionable messages:
 | errno | Exception | Message should say |
 |---|---|---|
 | `EPERM` | `BpfPermissionException` | `setcap cap_bpf,cap_perfmon,cap_net_admin+ep` |
-| `EACCES` | `BpfVerifierException` | full verifier log, source line via `line_info` |
+| `EACCES` | `BpfVerifierException` | the source line (via `line_info`) and why, then the full verifier log |
 | `E2BIG` | `BpfProgramTooLargeException` | instruction count vs. limit |
 | `ENOTSUPP` / `EINVAL` on load | `BpfFeatureUnsupportedException` | which feature, minimum kernel |
 | `EAGAIN` on load, after the retries | `BpfException` | signals interrupted every attempt |
+
+A load from an object that the verifier refused (`EACCES`, `E2BIG`, or a missing helper) begins its message with the
+source line and the reason explained, the same as [`nbpf-compiler verify` reports](../compiler/verifier-messages.md).
 
 The verifier gives up with `EAGAIN` while a signal is pending on the loading thread, and a .NET process gets
 signals from its own runtime. So `BPF_PROG_LOAD` is made up to 5 times, libbpf's `PROG_LOAD_ATTEMPTS`; like

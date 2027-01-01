@@ -12,6 +12,9 @@ public readonly record struct KernelVersion(int Major, int Minor) : IComparable<
 
     public override string ToString() => $"{Major}.{Minor}";
 
+    /// <summary>A release as <c>Nbpf.Core</c>'s tables have it.</summary>
+    internal static KernelVersion Of(Version release) => new(release.Major, release.Minor);
+
     /// <summary>Parses "5.15" or "5.15.227".</summary>
     public static bool TryParse(string text, out KernelVersion version)
     {

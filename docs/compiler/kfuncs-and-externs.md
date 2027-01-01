@@ -117,5 +117,6 @@ comparison `BpfRbtreeAdd` calls (`RbLess<T>`), which is written over two objects
 
 **Kernel variables.** A per-CPU variable of the running kernel is a static field of the object, `[Ksym] static PercpuPtr<Vmlinux.Rq> runqueues;`, named as
 the variable is (C's `extern ... __ksym`). Its address is an `ld_imm64` against an undefined symbol, and the object's BTF declares the variable `extern` in
-`.ksyms`; the loader finds it in the running kernel. `Bpf.ThisCpuPtr` and `PerCpuPtr` reach an integer one, `ThisCpuStruct` and `PerCpuStruct` a
+`.ksyms`; the loader finds it in the running kernel. A structure's type is written there from the pinned BTF, which
+[static linking](backend-and-object-writer.md#static-linking) compares. `Bpf.ThisCpuPtr` and `PerCpuPtr` reach an integer one, `ThisCpuStruct` and `PerCpuStruct` a
 structure. Kernel variables that are not per CPU, and `__kconfig` values, have no C# declaration yet.
