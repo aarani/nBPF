@@ -9,7 +9,7 @@ namespace Nbpf.SourceGen;
 
 /// <summary>
 /// For every BPF object the build gives the compiler as an additional file (<c>Nbpf.Core.targets</c> does, for each object of a referenced project), writes the skeleton class
-/// of it: <c>XdpDrop.bpf.o</c> is <c>XdpDropSkeleton</c>, in the project's root namespace (or <c>NbpfSkeletonNamespace</c>). The generator reads no file: the additional file is
+/// of it: <c>XdpDrop.bpf.o</c> is <c>XdpDropSkeleton</c> (<see cref="SkeletonNames"/>), in the project's root namespace (or <c>NbpfSkeletonNamespace</c>). The generator reads no file: the additional file is
 /// the object's bytes in base64 (<c>XdpDrop.bpf.o.base64</c>), which the build writes beside its other intermediate files, and the class reads the object back from the
 /// resource the same build embedded.
 /// <para>
@@ -37,10 +37,10 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
     private sealed record ObjectText(string Path, string Assembly, string? Text);
 
     /// <summary>One object: its description, or why there is none.</summary>
-    private sealed record Input(string FileName, string Assembly, ObjectDescription? Description, string? Error);
+    private sealed record Input(string Path, string FileName, string Assembly, ObjectDescription? Description, string? Error);
 
     /// <summary>All that a class is written from, the namespace apart.</summary>
-    private sealed record Skeleton(ObjectDescription Object, string Assembly, EquatableArray<(StructShape Struct, string Type)> Hosts);
+    private sealed record Skeleton(ObjectDescription Object, string Assembly, string Class, EquatableArray<(StructShape Struct, string Type)> Hosts);
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -69,14 +69,25 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
             .Select((pair, token) => HostStructs.Find(pair.Right, pair.Left, token))
             .WithTrackingName(HostsStep);
 
-        var skeletons = objects.Combine(hosts)
-            .Select((pair, _) => new Skeleton(pair.Left.Description!, pair.Left.Assembly, pair.Right.FoundFor(pair.Left.Description!)))
+        // A class's name depends on which other objects there are.
+        var classes = objects.Collect()
+            .Select((all, _) => SkeletonNames.For(all.Select(input => (input.Path, input.Assembly, input.Description!.Name))));
+
+        var skeletons = objects.Combine(classes).Combine(hosts)
+            .SelectMany((pair, _) =>
+            {
+                var ((input, names), found) = pair;
+                var description = input.Description!;
+                // No name for this file: another one is the same object of the same project, and has its class. (The compiler itself drops a path given twice.)
+                return names.Where(name => name.Path == input.Path).Take(1)
+                    .Select(name => new Skeleton(description, input.Assembly, name.Class, found.FoundFor(description)));
+            })
             .WithTrackingName(SkeletonsStep);
 
         context.RegisterSourceOutput(skeletons.Combine(namespaces), (output, pair) =>
         {
             var (skeleton, rootNamespace) = pair;
-            var text = SkeletonWriter.Write(skeleton.Object, rootNamespace, skeleton.Assembly, Answers(skeleton.Hosts));
+            var text = SkeletonWriter.Write(skeleton.Object, rootNamespace, skeleton.Assembly, Answers(skeleton.Hosts), skeleton.Class);
             output.AddSource($"{skeleton.Assembly}.{skeleton.Object.Name}.Skeleton.g.cs", SourceText.From(text, Encoding.UTF8));
         });
 
@@ -123,18 +134,18 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
         if (file.Text is null)
         {
             var named = name.EndsWith(TextSuffix, StringComparison.OrdinalIgnoreCase) ? name.Substring(0, name.Length - TextSuffix.Length) : name;
-            return new Input(named, file.Assembly, null,
+            return new Input(file.Path, named, file.Assembly, null,
                 $"it is not the base64 form of the object that Nbpf.Core's build targets write ({named}{TextSuffix}): use the same version of Nbpf.Core and Nbpf.SourceGen");
         }
 
         name = name.Substring(0, name.Length - TextSuffix.Length);
         try
         {
-            return new Input(name, file.Assembly, ObjectDescription.Read(name.Substring(0, name.Length - ".bpf.o".Length), Convert.FromBase64String(file.Text)), null);
+            return new Input(file.Path, name, file.Assembly, ObjectDescription.Read(name.Substring(0, name.Length - ".bpf.o".Length), Convert.FromBase64String(file.Text)), null);
         }
         catch (Exception e) when (e is ElfFormatException or BtfFormatException or NotSupportedException or FormatException)
         {
-            return new Input(name, file.Assembly, null, e.Message);
+            return new Input(file.Path, name, file.Assembly, null, e.Message);
         }
     }
 

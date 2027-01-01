@@ -13,9 +13,10 @@ internal static class SkeletonWriter
     /// <param name="namespaceName">The namespace the class goes in (the host's own, by default).</param>
     /// <param name="assemblyName">The assembly of the project the program is in, which names the resource the build embedded the object as (<c>Nbpf/&lt;assembly&gt;/&lt;Type&gt;.bpf.o</c>).</param>
     /// <param name="findHostType">Looks for a type of the host that is a struct the object has, so that a struct shared with the program is one type; null when it has none.</param>
-    internal static string Write(ObjectDescription description, string namespaceName, string assemblyName, Func<StructShape, string?>? findHostType = null)
+    /// <param name="skeletonName">The class's name, when the object's own does not do (<see cref="SkeletonNames"/>).</param>
+    internal static string Write(ObjectDescription description, string namespaceName, string assemblyName, Func<StructShape, string?>? findHostType = null, string? skeletonName = null)
     {
-        var className = Names.Pascal(description.Name) + "Skeleton";
+        var className = skeletonName ?? Names.Pascal(description.Name) + "Skeleton";
         var resource = $"Nbpf/{assemblyName}/{description.Name}.bpf.o";
         var taken = new HashSet<string>(StringComparer.Ordinal) { className };
         var types = new TypeMap(findHostType ?? (_ => null), taken);

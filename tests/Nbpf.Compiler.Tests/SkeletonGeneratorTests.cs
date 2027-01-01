@@ -1,5 +1,7 @@
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Nbpf.SourceGen;
 using Xunit;
 
@@ -23,6 +25,61 @@ public class SkeletonGeneratorTests
         Assert.Empty(run.Diagnostics);
         Assert.Contains("public sealed class XdpDropSkeleton", run.Text);
         Assert.Contains("GetManifestResourceStream(\"Nbpf/Programs/XdpDrop.bpf.o\")", run.Text);
+        SkeletonCompile.AssertCompiles(run.Compilation);
+    }
+
+    // ------------------------------------------------------------ what the classes are called
+
+    private static SkeletonHarness.File XdpDrop(string assembly, string name = "XdpDrop") => SkeletonHarness.Object(name, ObjectWriterTests.XdpDropObject.Value, assembly);
+
+    /// <summary>The class written for each project's object, by the resource it reads.</summary>
+    private static Dictionary<string, string> Classes(SkeletonHarness.Run run) => run.Compilation.SyntaxTrees
+        .SelectMany(tree => tree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>())
+        .Where(c => c.Identifier.Text.Contains("Skeleton"))
+        .ToDictionary(c => Regex.Match(c.ToString(), "GetManifestResourceStream\\(\"(.*?)\"").Groups[1].Value, c => c.Identifier.Text);
+
+    [Fact]
+    public void Two_projects_with_an_object_of_one_name_each_have_a_class_with_the_projects_name()
+    {
+        SkeletonHarness.File[] files = [XdpDrop("Firewall"), XdpDrop("Traffic.Monitor"), XdpDrop("Firewall", "Counter")];
+
+        var run = Generate(files);
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["Nbpf/Firewall/XdpDrop.bpf.o"] = "FirewallXdpDropSkeleton",
+            ["Nbpf/Traffic.Monitor/XdpDrop.bpf.o"] = "TrafficMonitorXdpDropSkeleton",
+            // Only one object is called that.
+            ["Nbpf/Firewall/Counter.bpf.o"] = "CounterSkeleton",
+        }, Classes(run));
+        SkeletonCompile.AssertCompiles(run.Compilation);
+        Assert.Equal(Classes(run), Classes(Generate(files.Reverse().ToArray())));
+    }
+
+    [Fact]
+    public void A_name_with_the_projects_name_that_is_taken_too_is_numbered()
+    {
+        var run = Generate(XdpDrop("my-app"), XdpDrop("my_app"), XdpDrop("other", "MyAppXdpDrop"), XdpDrop("Last", "xdp_drop"));
+
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["Nbpf/other/MyAppXdpDrop.bpf.o"] = "MyAppXdpDropSkeleton",
+            ["Nbpf/Last/xdp_drop.bpf.o"] = "LastXdpDropSkeleton",
+            ["Nbpf/my-app/XdpDrop.bpf.o"] = "MyAppXdpDropSkeleton2",
+            ["Nbpf/my_app/XdpDrop.bpf.o"] = "MyAppXdpDropSkeleton3",
+        }, Classes(run));
+        SkeletonCompile.AssertCompiles(run.Compilation);
+    }
+
+    [Fact]
+    public void One_projects_object_given_from_two_places_has_one_class()
+    {
+        var first = XdpDrop("Firewall");
+
+        var run = Generate(first, new SkeletonHarness.File("/elsewhere" + first.Path, first.GetText().ToString()));
+
+        Assert.Equal("XdpDropSkeleton", Assert.Single(Classes(run)).Value);
         SkeletonCompile.AssertCompiles(run.Compilation);
     }
 
