@@ -166,6 +166,67 @@ public class HostingKernelTests
         BpfFs.Unpin(pins["link"]);
     }
 
+    [HostingKernelFact(MinKernel = "5.9")]
+    public async Task A_start_that_fails_after_moving_a_pinned_link_leaves_what_the_earlier_run_left()
+    {
+        using var old = TestVethPair.Create();
+        using var moved = TestVethPair.Create();
+        using var pins = new PinDirectory();
+        (string, string?)[] Configuration(TestVethPair veth) =>
+        [
+            ("Programs:drop_udp:Interface", veth.Name), ("Programs:drop_udp:LinkPinPath", pins["link"]), ("Programs:drop_udp:PinPath", pins["program"]),
+            ("KeepPins", "true"),
+        ];
+        var (first, _) = TestHost.Build(services => services.AddBpf<HostingSkeleton>(TestHost.Configuration("Hosting", Configuration(old))));
+        await first.StartAsync();
+        await first.StopAsync();
+        first.Dispose();
+        var earlier = Assert.Single(XdpPrograms(old));
+
+        // The new configuration moves the program to another interface, and the host then fails: at a second object, after the first has pinned.
+        var (second, _) = TestHost.Build(services =>
+        {
+            services.AddBpf<HostingSkeleton>(TestHost.Configuration("Hosting", Configuration(moved)));
+            services.AddBpf<HostingRingSkeleton>(TestHost.Configuration("Ring", ("Programs:on_getpgid:Interface", moved.Name)));
+        });
+        using var _ = second;
+        await Assert.ThrowsAsync<BpfStartException>(() => second.StartAsync());
+
+        await Gone(() => XdpPrograms(moved));
+        Assert.Equal([earlier], XdpPrograms(old));
+        Assert.True(File.Exists(pins["link"]));
+        using (var program = BpfProgram.Open(pins["program"]))
+            Assert.Equal(earlier, program.GetInfo().Id);
+        using (var link = BpfLink.Open(pins["link"]))
+            Assert.Equal(earlier, link.ProgramId);
+        BpfFs.Unpin(pins["link"]);
+        BpfFs.Unpin(pins["program"]);
+    }
+
+    [HostingKernelFact(MinKernel = "5.9")]
+    public async Task A_pinned_link_moves_with_the_configuration()
+    {
+        using var old = TestVethPair.Create();
+        using var moved = TestVethPair.Create();
+        using var pins = new PinDirectory();
+        (IHost, LogCapture) Build(TestVethPair veth, string keep) => TestHost.Build(services => services.AddBpf<HostingSkeleton>(
+            TestHost.Configuration("Hosting", ("Programs:drop_udp:Interface", veth.Name), ("Programs:drop_udp:LinkPinPath", pins["link"]), ("KeepPins", keep))));
+        var (first, _) = Build(old, "true");
+        await first.StartAsync();
+        await first.StopAsync();
+        first.Dispose();
+
+        var (second, _) = Build(moved, "false");
+        using var __ = second;
+        await second.StartAsync();
+
+        await Gone(() => XdpPrograms(old));
+        Assert.Equal([Id(second.Services.GetRequiredService<HostingSkeleton>(), "drop_udp")], XdpPrograms(moved));
+        await second.StopAsync();
+        await Gone(() => XdpPrograms(moved));
+        Assert.False(File.Exists(pins["link"]));
+    }
+
     /// <summary>A hosted service that takes the skeleton in its constructor, and looks at the interface as it starts.</summary>
     private sealed class Observer(HostingSkeleton skeleton, TestVethPair veth) : IHostedService
     {

@@ -43,6 +43,12 @@ internal sealed class BpfInstance<TSkeleton>(
 
         /// <summary>For a taken-over link: the program it ran, for a start that fails to put back. Null once the start is done.</summary>
         public BpfProgram? Previous { get; set; }
+
+        /// <summary>
+        /// An earlier run's link on another target, whose pin this attachment's link takes. Holding it keeps it attached until the start is done, which
+        /// lets it go; a start that fails pins it again. Null once the start is done.
+        /// </summary>
+        public (BpfLink Link, string Pin)? Replaced { get; set; }
     }
 
     // Held while the object is loaded, attached or unloaded, and while anything reads it for the host: unloading unmaps memory a read would touch.
@@ -51,7 +57,8 @@ internal sealed class BpfInstance<TSkeleton>(
     private readonly List<Hosted> _hosted = [];
     // The program pins, of the options and made by the host once the object is attached: what an earlier run pinned stays until then.
     private readonly List<(string Name, string Path, string Key)> _programPins = [];
-    private readonly List<string> _pinned = [];
+    // What the host pinned itself, each with what an earlier run had there, which a start that fails pins again.
+    private readonly List<(string Path, BpfProgram? Earlier)> _pinned = [];
     private TSkeleton? _skeleton;
     private BpfOptions? _options;
     private bool _started, _committed, _stopped;
@@ -100,10 +107,18 @@ internal sealed class BpfInstance<TSkeleton>(
         lock (_gate)
         {
             _committed = true;
+            // What an earlier run left and this one replaced is let go of: a link nothing holds detaches.
             foreach (var hosted in _hosted)
             {
                 hosted.Previous?.Dispose();
                 hosted.Previous = null;
+                hosted.Replaced?.Link.Dispose();
+                hosted.Replaced = null;
+            }
+            for (var i = 0; i < _pinned.Count; i++)
+            {
+                _pinned[i].Earlier?.Dispose();
+                _pinned[i] = (_pinned[i].Path, null);
             }
         }
     }
@@ -284,31 +299,49 @@ internal sealed class BpfInstance<TSkeleton>(
         {
             var match = Match(programs.Keys, name)
                 ?? throw new BpfStartException(key, $"{ObjectName} has no program '{name}'; it has {string.Join(", ", programs.Keys.Order(StringComparer.Ordinal))}.");
+            BpfProgram? earlier = null;
             try
             {
-                RemoveEarlierProgramPin(match, path);
+                earlier = RemoveEarlierProgramPin(match, path);
                 programs[match].Pin(path);
             }
             catch (Exception e) when (e is BpfException or ArgumentException or InvalidOperationException)
             {
+                if (earlier is not null)
+                {
+                    Try($"the earlier pin {path}", () => earlier.Pin(path));
+                    earlier.Dispose();
+                }
                 throw new BpfStartException(key, e.Message, e);
             }
-            _pinned.Add(path);
+            _pinned.Add((path, earlier));
         }
     }
 
-    /// <summary>A program pin an earlier run left would fail the new one: it goes, when what is pinned is a program of that name.</summary>
-    private void RemoveEarlierProgramPin(string name, string path)
+    /// <summary>
+    /// A program pin an earlier run left would fail the new one: it goes, when what is pinned is a program of that name. Returns that program, still held,
+    /// or null when the path was free or holds another program's pin, which pinning there then says.
+    /// </summary>
+    private BpfProgram? RemoveEarlierProgramPin(string name, string path)
     {
         if (!File.Exists(path))
-            return;
-        using (var pinned = BpfProgram.Open(path))
+            return null;
+        var pinned = BpfProgram.Open(path);
+        var removed = false;
+        try
         {
             if (pinned.GetInfo().Name != KernelName(name))
-                return; // another program's: pinning there then says that the place is taken
+                return null;
+            BpfFs.Unpin(path);
+            Log.PinRemoved(_logger, path);
+            removed = true;
+            return pinned;
         }
-        BpfFs.Unpin(path);
-        Log.PinRemoved(_logger, path);
+        finally
+        {
+            if (!removed)
+                pinned.Dispose();
+        }
     }
 
     /// <summary>The object's name for what the options call <paramref name="name"/>, in which case may differ, or null.</summary>
@@ -391,9 +424,11 @@ internal sealed class BpfInstance<TSkeleton>(
         {
             try
             {
-                // What an earlier run left on another target goes only now that this run's attachment is made.
+                // What an earlier run left on another target gives up its pin only now that this run's attachment is made, and stays attached, held here,
+                // until the start is done.
                 if (earlier)
                 {
+                    hosted.Replaced = (BpfLink.Open(pin), pin);
                     BpfFs.Unpin(pin);
                     Log.PinRemoved(_logger, pin);
                 }
@@ -561,8 +596,7 @@ internal sealed class BpfInstance<TSkeleton>(
 
             if (_skeleton is not { } skeleton)
                 return;
-            string[] created = [.. skeleton.Loaded.CreatedPins, .. _pinned];
-            _pinned.Clear();
+            string[] created = [.. skeleton.Loaded.CreatedPins, .. _pinned.Select(p => p.Path)];
             _skeleton = null;
             Try("the object", skeleton.Dispose);
             if (!keep)
@@ -577,6 +611,15 @@ internal sealed class BpfInstance<TSkeleton>(
                     });
                 }
             }
+            // A start that failed pins again what it had taken the place of.
+            foreach (var (path, earlier) in _pinned)
+            {
+                if (earlier is null)
+                    continue;
+                Try($"the earlier pin {path}", () => earlier.Pin(path));
+                earlier.Dispose();
+            }
+            _pinned.Clear();
             Log.Unloaded(_logger, ObjectName);
         }
     }
@@ -597,6 +640,13 @@ internal sealed class BpfInstance<TSkeleton>(
                 BpfFs.Unpin(pin);
             hosted.Attachment?.Dispose();
             hosted.Link?.Dispose();
+            // An earlier run's link that this start took the pin of is still attached, held here: it gets its pin back.
+            if (hosted.Replaced is var (replaced, at))
+            {
+                Try($"the earlier link at {at}", () => replaced.Pin(at));
+                replaced.Dispose();
+                hosted.Replaced = null;
+            }
             if (stays)
                 Log.LeftAttached(_logger, hosted.Program, ObjectName, hosted.Target, hosted.LinkPin!);
             else
