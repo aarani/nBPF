@@ -86,7 +86,7 @@ while (!stop.Token.WaitHandle.WaitOne(1000))
 
 - **`HelloSkeleton`** is a class the build generated for you from `Hello`. Each `[BpfObject]` class of the `Kernel` project gets one,
   named after it, in the application's namespace (`Host`). The object file travels inside `Host.dll`, so there is no file to find at run
-  time.
+  time. (If two projects you reference each have a `Hello`, their classes get the project's name in front, such as `KernelHelloSkeleton`.)
 - **`Load()`** hands the program to the kernel. This is the moment the [verifier](../concepts/verifier.md) checks it.
 - **`hello.OnExec.Attach()`** attaches the program to its tracepoint. Until this line the program is loaded but never called.
 - **`hello.Execs`** is the program's global variable `execs`, read from the kernel each time you ask.

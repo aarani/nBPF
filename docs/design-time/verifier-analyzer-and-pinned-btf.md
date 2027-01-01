@@ -57,9 +57,28 @@ These bite hard and are worth planning for rather than discovering:
   generator's dependency graph at **zero**.
 - **All input through `AdditionalFiles`.** A generator that calls `File.ReadAllBytes`
   gets no change tracking, so the IDE will not re-run it and the incremental cache goes
-  stale.
+  stale. The extended analyzer rules ban it (RS1035), and the generator suppresses none.
+
+  **Decided:** Roslyn hands an additional file over as text, which a BPF object is not, so
+  the build writes each object's bytes in base64 (`Nbpf.Core.targets`,
+  `obj/…/nbpf/<AssemblyName>/<Type>.bpf.o.base64`), again only when the object's content
+  changes, and that is the additional file. The bytes and not a text description of the
+  object: the generator has the parsers already, so the text cannot disagree with the
+  object, where a description would be a second format for BTF, written by one package
+  and read by another.
 - **Cache on parsed BTF, not file bytes.** Structure the pipeline as
   `AdditionalTexts → ParsedBtf (IEquatable) → generated source`, with a real equality
   implementation on the intermediate — otherwise every keystroke re-parses a
   multi-megabyte blob.
+
+  **Built** as three stages, each of which passes on a value. Each file is parsed to a
+  description of the object (names, sizes and offsets, with no type ids, instructions or
+  line information, so a program whose code changed and whose maps did not is described as
+  before). The compilation is reduced to the only thing read from it, which of the host's
+  structs answer for the objects' (or why one is refused). A class is written from its
+  object's description, its answers, its name and the namespace.
+
+  An edit elsewhere in the application stops at the second stage, and that search of the
+  host's assemblies is what runs on every edit, once for all objects. Tests drive the
+  generator with step tracking and assert what ran again.
 - **Generator perf is IDE perf.** It runs in-process on every edit. Budget accordingly.

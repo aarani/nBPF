@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Security.Cryptography;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -29,7 +28,7 @@ public sealed partial class PlaygroundSession
     private readonly ProjectId _kernel = ProjectId.CreateNewId();
     private ProjectId? _host;
     private Solution _solution;
-    private readonly Dictionary<string, (DocumentId Id, string Hash)> _objects = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (DocumentId Id, string Content)> _objects = new(StringComparer.Ordinal);
     private DocumentId? _hostConfig;
 
     /// <param name="referenceDirectory">
@@ -247,25 +246,24 @@ public sealed partial class PlaygroundSession
 
         foreach (var (name, bytes) in objects)
         {
-            var path = FullPath(name);
-            var hash = Convert.ToHexString(SHA256.HashData(bytes));
+            // As the build writes it for the generator: the object's bytes in base64. The same text is the same document, so nothing is generated again for it.
+            var content = Convert.ToBase64String(bytes);
             var known = _objects.TryGetValue(name, out var old);
-            if (known && old.Hash == hash)
+            if (known && old.Content == content)
                 continue;
 
-            File.WriteAllBytes(path, bytes);
-            // The generator reads the file; the document's text is its hash, so that a changed object is a changed document and is read again.
             var id = known ? old.Id : DocumentId.CreateNewId(_host);
             _solution = known
-                ? _solution.WithAdditionalDocumentText(id, SourceText.From(hash))
-                : _solution.AddAdditionalDocument(DocumentInfo.Create(id, name, filePath: path, loader: TextLoader.From(TextAndVersion.Create(SourceText.From(hash), VersionStamp.Create()))));
-            _objects[name] = (id, hash);
+                ? _solution.WithAdditionalDocumentText(id, SourceText.From(content))
+                : _solution.AddAdditionalDocument(DocumentInfo.Create(id, name + ".base64", filePath: FullPath(name + ".base64"),
+                    loader: TextLoader.From(TextAndVersion.Create(SourceText.From(content), VersionStamp.Create()))));
+            _objects[name] = (id, content);
         }
 
         // The build properties and item metadata the generator asks for, which MSBuild writes to a global config too.
         var config = new StringBuilder("is_global = true\nbuild_property.RootNamespace = Host\n");
         foreach (var name in _objects.Keys.Order(StringComparer.Ordinal))
-            config.Append($"\n[{FullPath(name)}]\nbuild_metadata.AdditionalFiles.NbpfAssembly = {KernelAssembly}\n");
+            config.Append($"\n[{FullPath(name + ".base64")}]\nbuild_metadata.AdditionalFiles.NbpfAssembly = {KernelAssembly}\n");
         var text = SourceText.From(config.ToString(), Encoding.UTF8);
         if (_hostConfig is { } existing)
         {

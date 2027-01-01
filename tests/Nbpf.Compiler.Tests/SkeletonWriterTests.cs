@@ -1,6 +1,5 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Nbpf.Btf;
 using Nbpf.SourceGen;
 using Xunit;
 
@@ -58,7 +57,7 @@ public class SkeletonWriterTests
         var minFirst = Assert.Single(events.Globals, g => g.Name == "MinFirst");
         Assert.Equal((GlobalKind.ReadOnly, 1), (minFirst.Kind, minFirst.Size));
         var tag = Assert.Single(events.Globals, g => g.Name == "Tag");
-        Assert.Equal(7, BitConverter.ToUInt16(tag.Default)); // what it was compiled as
+        Assert.Equal(7, BitConverter.ToUInt16(tag.Default.ToArray())); // what it was compiled as
         Assert.Equal(GlobalKind.Bss, Assert.Single(events.Globals, g => g.Name == "seen").Kind);
     }
 
@@ -205,7 +204,7 @@ public class SkeletonWriterTests
         var events = Describe("Events");
         var text = SkeletonWriter.Write(events.WithPrograms([new ProgramDescription("unnamed", "struct_ops/unnamed")]), "Host", "Programs");
 
-        Assert.Contains("public global::Nbpf.Core.BpfProgram Unnamed => Loaded.Programs.TryGetValue(\"unnamed\", out var program) ? program : throw", text);
+        Assert.Contains("public global::Nbpf.Core.BpfProgram Unnamed => Loaded.Programs.TryGetValue(\"unnamed\", out global::Nbpf.Core.BpfProgram? program) ? program! : throw", text);
         Assert.Contains("no struct_ops variable of the object names it", text);
         AssertCompiles(text);
     }
@@ -232,7 +231,7 @@ public class SkeletonWriterTests
     {
         // The compiler's objects have none, so the writer is given one: a 16-byte read-only global.
         var events = Describe("Events");
-        var wide = new GlobalDescription("wide", GlobalKind.Data, ".data", 0, 16, events.Globals[0].Type, new byte[16]);
+        var wide = new GlobalDescription("wide", GlobalKind.Data, ".data", 0, 16, events.Globals[0].Type, new byte[16].ToEquatableArray());
         var text = SkeletonWriter.Write(events.WithGlobals(events.Globals.Append(wide).ToList()), "Host", "Programs");
 
         Assert.Contains("wide (.data, 16 bytes, not an integer)", text);
@@ -337,7 +336,7 @@ public class SkeletonWriterTests
         Assert.DoesNotContain("public struct FlowKey", text);
         Assert.Contains("public global::Nbpf.Core.Maps.BpfMap<global::Shared.FlowKey, ulong> Flows { get; }", text);
         Assert.Equal(("FlowKey", 8), (asked!.Name, asked.Size));
-        Assert.Equal(["Source", "Destination"], asked.Members.ToArray());
+        Assert.Equal(["Source", "Destination"], asked.MemberNames.ToArray());
     }
 
     [Theory]
@@ -348,6 +347,7 @@ public class SkeletonWriterTests
     [InlineData("class.event", "@class.@event")]
     [InlineData("a..b", "a.b")]
     [InlineData(".", "Nbpf.Skeletons")]
+    [InlineData("Cafe\u0301.App", "Cafe\u0301.App")] // an accent written as a mark of its own is part of an identifier
     public void A_name_that_is_not_a_namespace_is_made_one(string name, string expected)
     {
         var text = SkeletonWriter.Write(Describe("XdpDrop"), name, "Programs");
@@ -356,18 +356,12 @@ public class SkeletonWriterTests
         Assert.DoesNotContain(CSharpSyntaxTree.ParseText(text).GetDiagnostics(), d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
     }
 
-    private sealed record Struct(string Name, int SizeBytes, IReadOnlyList<BtfMember> Members) : IBtfStruct
-    {
-        public int Id => 0;
-        public BtfKind Kind => BtfKind.Struct;
-    }
 
     [Fact]
     public void A_struct_named_as_something_the_class_declares_is_given_another_name()
     {
-        static Struct Of(string name, params (string Name, IBtfType Type)[] members) =>
-            new(name, 8, members.Select((m, i) => new BtfMember(m.Name, m.Type, (uint)i * 32, 0)).ToList());
-        static MapDescription Map(string name, IBtfType value) => new(name, ObjectDescription.MapQueue, 0, 8, 1, null, value);
+        static StructShape Of(string name, params (string Name, TypeShape Type)[] members) => Synthetic.Struct(name, members);
+        static MapDescription Map(string name, TypeShape value) => new(name, ObjectDescription.MapQueue, 0, 8, 1, null, value);
 
         var stats = Of("Stats"); // a map's name
         var options = Of("Options");

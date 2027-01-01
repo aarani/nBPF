@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Nbpf.Btf;
 
 namespace Nbpf.SourceGen;
 
@@ -14,9 +13,10 @@ internal static class SkeletonWriter
     /// <param name="namespaceName">The namespace the class goes in (the host's own, by default).</param>
     /// <param name="assemblyName">The assembly of the project the program is in, which names the resource the build embedded the object as (<c>Nbpf/&lt;assembly&gt;/&lt;Type&gt;.bpf.o</c>).</param>
     /// <param name="findHostType">Looks for a type of the host that is a struct the object has, so that a struct shared with the program is one type; null when it has none.</param>
-    internal static string Write(ObjectDescription description, string namespaceName, string assemblyName, Func<StructShape, string?>? findHostType = null)
+    /// <param name="skeletonName">The class's name, when the object's own does not do (<see cref="SkeletonNames"/>).</param>
+    internal static string Write(ObjectDescription description, string namespaceName, string assemblyName, Func<StructShape, string?>? findHostType = null, string? skeletonName = null)
     {
-        var className = Names.Pascal(description.Name) + "Skeleton";
+        var className = skeletonName ?? Names.Pascal(description.Name) + "Skeleton";
         var resource = $"Nbpf/{assemblyName}/{description.Name}.bpf.o";
         var taken = new HashSet<string>(StringComparer.Ordinal) { className };
         var types = new TypeMap(findHostType ?? (_ => null), taken);
@@ -34,10 +34,10 @@ internal static class SkeletonWriter
             if (ProgramKinds.WrapperFor(program.Section) is { } wrapper)
             {
                 // Its kind is known, so it is the kind: only the ways of attaching that kind has, and the plain program under Program.
-                members.AppendLine($"        /// <summary>The program <c>{program.Name}</c> (section <c>{program.Section}</c>), as the kind it is: <c>Attach</c> it, and reach the rest through <c>Program</c>.</summary>");
+                members.AppendLine($"        /// <summary>The program <c>{Names.Comment(program.Name)}</c> (section <c>{Names.Comment(program.Section)}</c>), as the kind it is: <c>Attach</c> it, and reach the rest through <c>Program</c>.</summary>");
                 members.AppendLine($"        public global::Nbpf.Core.{wrapper} {name} {{ get; }}");
                 members.AppendLine();
-                assignments.AppendLine($"            {name} = new global::Nbpf.Core.{wrapper}(loaded.Programs[\"{program.Name}\"]);");
+                assignments.AppendLine($"            {name} = new global::Nbpf.Core.{wrapper}(loaded.Programs[{Names.Literal(program.Name)}]);");
                 continue;
             }
 
@@ -49,11 +49,11 @@ internal static class SkeletonWriter
                 _ when structOps => "which is registered as part of the implementation that names it, and is not loaded when none does",
                 _ => "which has no typed kind here: attach it with the <c>Attach…</c> method of <c>BpfProgram</c> for its type",
             };
-            members.AppendLine($"        /// <summary>The program <c>{program.Name}</c> (section <c>{program.Section}</c>), {use}.</summary>");
+            members.AppendLine($"        /// <summary>The program <c>{Names.Comment(program.Name)}</c> (section <c>{Names.Comment(program.Section)}</c>), {use}.</summary>");
             // The loader leaves out a struct_ops program no variable of the object names, as libbpf does: its member says so rather than not being found.
             var found = structOps
-                ? $"Loaded.Programs.TryGetValue(\"{program.Name}\", out var program) ? program : throw new global::System.InvalidOperationException(\"The struct_ops program '{program.Name}' is not loaded: no struct_ops variable of the object names it, so there is no member for it to implement.\")"
-                : $"Loaded.Programs[\"{program.Name}\"]";
+                ? $"Loaded.Programs.TryGetValue({Names.Literal(program.Name)}, out global::Nbpf.Core.BpfProgram? program) ? program! : throw new global::System.InvalidOperationException({Names.Literal($"The struct_ops program '{program.Name}' is not loaded: no struct_ops variable of the object names it, so there is no member for it to implement.")})"
+                : $"Loaded.Programs[{Names.Literal(program.Name)}]";
             members.AppendLine($"        public global::Nbpf.Core.BpfProgram {name} => {found};");
             members.AppendLine();
         }
@@ -61,8 +61,8 @@ internal static class SkeletonWriter
         foreach (var implementation in description.StructOps)
         {
             var name = Names.Unique(Names.Pascal(implementation), "StructOps", taken);
-            members.AppendLine($"        /// <summary>The implementation <c>{implementation}</c> of a kernel interface (struct_ops): <c>Attach</c> registers it.</summary>");
-            members.AppendLine($"        public global::Nbpf.Core.BpfStructOps {name} => Loaded.StructOps[\"{implementation}\"];");
+            members.AppendLine($"        /// <summary>The implementation <c>{Names.Comment(implementation)}</c> of a kernel interface (struct_ops): <c>Attach</c> registers it.</summary>");
+            members.AppendLine($"        public global::Nbpf.Core.BpfStructOps {name} => Loaded.StructOps[{Names.Literal(implementation)}];");
             members.AppendLine();
         }
 
@@ -72,7 +72,7 @@ internal static class SkeletonWriter
             .Select(map => (map, Name: Names.Unique(Names.Pascal(map.Name), "Map", taken))).ToList();
         var globals = description.Globals.Select(global =>
         {
-            var type = global.Size is 1 or 2 or 4 or 8 ? Scalar(global.Type) : null;
+            var type = Scalar(global.Type, global.Size);
             var property = type is not null && global.Kind != GlobalKind.ReadOnly ? Names.Unique(Names.Pascal(global.Name), "Global", taken) : null;
             if (property is not null)
                 taken.Add("_global" + property);
@@ -82,10 +82,11 @@ internal static class SkeletonWriter
         foreach (var (map, name) in maps)
         {
             var (type, create) = MapMember(map, types);
-            members.AppendLine($"        /// <summary>The map <c>{map.Name}</c>{Describe(map)}.</summary>");
+            members.AppendLine($"        /// <summary>The map <c>{Names.Comment(map.Name)}</c>{Describe(map)}.</summary>");
             members.AppendLine($"        public {type} {name} {{ get; }}");
             members.AppendLine();
-            assignments.AppendLine($"            {name} = {create.Replace("MAP", $"loaded.Maps[\"{map.Name}\"]")};");
+            // What makes the member is said of the map, which is what comes first: a type argument may have any name.
+            assignments.AppendLine($"            {name} = loaded.Maps[{Names.Literal(map.Name)}]{create};");
             if (type.StartsWith("global::Nbpf.Core.BpfRingBuf<", StringComparison.Ordinal) || map.Type == ObjectDescription.MapUserRingBuf)
                 disposables.Add(name); // a consumer or producer holds the buffer's pages mapped: it goes before the object does
         }
@@ -94,11 +95,12 @@ internal static class SkeletonWriter
         var options = new StringBuilder();
         var constants = new StringBuilder();
         var defaults = new StringBuilder();
+        var settings = new HashSet<string>(StringComparer.Ordinal); // the names of the read-only globals, in Options and in Defaults alike
         foreach (var (global, type, property) in globals)
         {
             if (type is null)
             {
-                skipped.Add($"{global.Name} ({global.Section}, {global.Size} bytes, not an integer)");
+                skipped.Add(Names.Comment($"{global.Name} ({global.Section}, {global.Size} bytes, not an integer)"));
                 continue;
             }
 
@@ -107,41 +109,41 @@ internal static class SkeletonWriter
             {
                 var field = "_global" + property;
                 fields.AppendLine($"        private readonly global::Nbpf.Core.Maps.BpfGlobal<{type}> {field};");
-                members.AppendLine($"        /// <summary>The program's global <c>{global.Name}</c> ({global.Section}), as the program has it now: read it, or set it for the program's next run.</summary>");
+                members.AppendLine($"        /// <summary>The program's global <c>{Names.Comment(global.Name)}</c> ({Names.Comment(global.Section)}), as the program has it now: read it, or set it for the program's next run.</summary>");
                 members.AppendLine($"        public {type} {property}");
                 members.AppendLine("        {");
                 members.AppendLine($"            get => {field}.Value;");
                 members.AppendLine($"            set => {field}.Value = value;");
                 members.AppendLine("        }");
                 members.AppendLine();
-                assignments.AppendLine($"            {field} = loaded.Global<{type}>(\"{global.Name}\");");
+                assignments.AppendLine($"            {field} = loaded.Global<{type}>({Names.Literal(global.Name)});");
                 continue;
             }
 
-            var name = Names.Pascal(global.Name);
+            var name = Names.Setting(Names.Pascal(global.Name), settings);
             var literal = Literal(type, global.Default);
-            options.AppendLine($"            /// <summary>Sets <c>{global.Name}</c> before the program is verified, which then sees it as a constant. Unset, it stays what the program was compiled with, {literal}.</summary>");
+            options.AppendLine($"            /// <summary>Sets <c>{Names.Comment(global.Name)}</c> before the program is verified, which then sees it as a constant. Unset, it stays what the program was compiled with, {literal}.</summary>");
             options.AppendLine($"            public {type}? {name} {{ get; init; }}");
             options.AppendLine();
             constants.AppendLine(type == "bool"
-                ? $"            if (options.{name} is {{ }} {Local(name)}) constants[\"{global.Name}\"] = {Local(name)} ? 1 : 0;"
+                ? $"            if (options.{name} is {{ }} {Local(name)}) constants[{Names.Literal(global.Name)}] = {Local(name)} ? 1 : 0;"
                 : type == "ulong"
-                    ? $"            if (options.{name} is {{ }} {Local(name)}) constants[\"{global.Name}\"] = unchecked((long){Local(name)});"
-                    : $"            if (options.{name} is {{ }} {Local(name)}) constants[\"{global.Name}\"] = {Local(name)};");
-            defaults.AppendLine($"            /// <summary>What <c>{global.Name}</c> was compiled as.</summary>");
+                    ? $"            if (options.{name} is {{ }} {Local(name)}) constants[{Names.Literal(global.Name)}] = unchecked((long){Local(name)});"
+                    : $"            if (options.{name} is {{ }} {Local(name)}) constants[{Names.Literal(global.Name)}] = {Local(name)};");
+            defaults.AppendLine($"            /// <summary>What <c>{Names.Comment(global.Name)}</c> was compiled as.</summary>");
             defaults.AppendLine($"            public const {type} {name} = {literal};");
         }
 
         var text = new StringBuilder();
         text.AppendLine("// <auto-generated>");
-        text.AppendLine($"// Generated by Nbpf.SourceGen from {description.Name}.bpf.o. Do not edit: it is written again on every build.");
+        text.AppendLine($"// Generated by Nbpf.SourceGen from {Names.Comment(description.Name)}.bpf.o. Do not edit: it is written again on every build.");
         text.AppendLine("// </auto-generated>");
         text.AppendLine("#nullable enable");
         text.AppendLine("#pragma warning disable");
         text.AppendLine();
         text.AppendLine($"namespace {Names.Namespace(namespaceName)}");
         text.AppendLine("{");
-        text.AppendLine($"    /// <summary>The BPF object <c>{description.Name}</c>, loaded: its programs, its maps and its read-only globals as members. <see cref=\"Load\"/> loads it into the kernel, <see cref=\"Dispose\"/> unloads it.</summary>");
+        text.AppendLine($"    /// <summary>The BPF object <c>{Names.Comment(description.Name)}</c>, loaded: its programs, its maps and its read-only globals as members. <see cref=\"Load\"/> loads it into the kernel, <see cref=\"Dispose\"/> unloads it.</summary>");
         text.AppendLine($"    public sealed class {className} : global::System.IDisposable");
         text.AppendLine("    {");
         text.AppendLine("        /// <summary>What can be set before the object is loaded.</summary>");
@@ -178,11 +180,12 @@ internal static class SkeletonWriter
         text.AppendLine($"        public static {className} Load(Options? options = null)");
         text.AppendLine("        {");
         text.AppendLine("            options ??= new Options();");
-        text.AppendLine("            var constants = new global::System.Collections.Generic.Dictionary<string, long>();");
+        // No var anywhere in the class: a struct of the object's may have that name, and var would then mean it.
+        text.AppendLine("            global::System.Collections.Generic.Dictionary<string, long> constants = new global::System.Collections.Generic.Dictionary<string, long>();");
         text.AppendLine("            if (options.Advanced?.Constants is { } given)");
-        text.AppendLine("                foreach (var pair in given) constants[pair.Key] = pair.Value;");
+        text.AppendLine("                foreach (global::System.Collections.Generic.KeyValuePair<string, long> pair in given) constants[pair.Key] = pair.Value;");
         text.Append(constants);
-        text.AppendLine("            var advanced = (options.Advanced ?? new global::Nbpf.Core.ObjectFile.BpfLoadOptions()).WithConstants(constants);");
+        text.AppendLine("            global::Nbpf.Core.ObjectFile.BpfLoadOptions advanced = (options.Advanced ?? new global::Nbpf.Core.ObjectFile.BpfLoadOptions()).WithConstants(constants);");
         text.AppendLine($"            return new {className}(global::Nbpf.Core.ObjectFile.BpfObject.Load(ReadObject(), advanced));");
         text.AppendLine("        }");
         text.AppendLine();
@@ -201,13 +204,13 @@ internal static class SkeletonWriter
         text.AppendLine();
         text.AppendLine("        private static byte[] ReadObject()");
         text.AppendLine("        {");
-        text.AppendLine($"            using var stream = typeof({className}).Assembly.GetManifestResourceStream(\"{resource}\")");
-        text.AppendLine($"                ?? throw new global::System.InvalidOperationException(\"The object {description.Name}.bpf.o is not embedded in this assembly (resource '{resource}'): the project must reference the project that declares the program, and have Nbpf.Core's build targets.\");");
-        text.AppendLine("            var bytes = new byte[stream.Length];");
+        text.AppendLine($"            using global::System.IO.Stream stream = typeof({className}).Assembly.GetManifestResourceStream({Names.Literal(resource)})");
+        text.AppendLine($"                ?? throw new global::System.InvalidOperationException({Names.Literal($"The object {description.Name}.bpf.o is not embedded in this assembly (resource '{resource}'): the project must reference the project that declares the program, and have Nbpf.Core's build targets.")});");
+        text.AppendLine("            byte[] bytes = new byte[stream.Length];");
         text.AppendLine("            int read = 0;");
         text.AppendLine("            while (read < bytes.Length)");
         text.AppendLine("            {");
-        text.AppendLine("                var n = stream.Read(bytes, read, bytes.Length - read);");
+        text.AppendLine("                int n = stream.Read(bytes, read, bytes.Length - read);");
         text.AppendLine("                if (n <= 0) throw new global::System.IO.EndOfStreamException();");
         text.AppendLine("                read += n;");
         text.AppendLine("            }");
@@ -223,7 +226,7 @@ internal static class SkeletonWriter
         return text.ToString();
     }
 
-    /// <summary>The member type of a map, and the expression that makes it from the map ("MAP" stands for it).</summary>
+    /// <summary>The member type of a map, and what follows the map in the expression that makes it (nothing when the member is the map itself).</summary>
     private static (string Type, string Create) MapMember(MapDescription map, TypeMap types)
     {
         const string Untyped = "global::Nbpf.Core.ObjectFile.BpfObjectMap";
@@ -238,60 +241,60 @@ internal static class SkeletonWriter
             case ObjectDescription.MapHash or ObjectDescription.MapArray or ObjectDescription.MapLruHash or ObjectDescription.MapLpmTrie:
             {
                 return Key() is { } key && Value() is { } value
-                    ? ($"{Maps}BpfMap<{key}, {value}>", $"MAP.AsTyped<{key}, {value}>()")
-                    : (Untyped, "MAP");
+                    ? ($"{Maps}BpfMap<{key}, {value}>", $".AsTyped<{key}, {value}>()")
+                    : (Untyped, "");
             }
             case ObjectDescription.MapPerCpuHash or ObjectDescription.MapPerCpuArray or ObjectDescription.MapLruPerCpuHash:
             {
                 return Key() is { } key && Value() is { } value
-                    ? ($"{Maps}BpfPerCpuMap<{key}, {value}>", $"MAP.AsPerCpu<{key}, {value}>()")
-                    : (Untyped, "MAP");
+                    ? ($"{Maps}BpfPerCpuMap<{key}, {value}>", $".AsPerCpu<{key}, {value}>()")
+                    : (Untyped, "");
             }
             case ObjectDescription.MapQueue or ObjectDescription.MapStack:
             {
-                return Value() is { } value ? ($"{Maps}BpfSequenceMap<{value}>", $"MAP.AsSequence<{value}>()") : (Untyped, "MAP");
+                return Value() is { } value ? ($"{Maps}BpfSequenceMap<{value}>", $".AsSequence<{value}>()") : (Untyped, "");
             }
             case ObjectDescription.MapRingBuf when types.Describe(map.Event) is { } carried:
                 // A ring buffer of one kind of event, as its program declared it: the host's consumer of that type.
-                return ($"global::Nbpf.Core.BpfRingBuf<{carried}>", $"MAP.AsRingBuf<{carried}>()");
+                return ($"global::Nbpf.Core.BpfRingBuf<{carried}>", $".AsRingBuf<{carried}>()");
             case ObjectDescription.MapUserRingBuf:
-                return ("global::Nbpf.Core.BpfUserRingBuf", "MAP.AsUserRingBuf()");
+                return ("global::Nbpf.Core.BpfUserRingBuf", ".AsUserRingBuf()");
             case ObjectDescription.MapStackTrace:
-                return ($"{Maps}BpfStackTraceMap", "MAP.AsStackTrace()");
+                return ($"{Maps}BpfStackTraceMap", ".AsStackTrace()");
             case ObjectDescription.MapCgroupArray:
-                return ($"{Maps}BpfCgroupArray", "MAP.AsCgroupArray()");
+                return ($"{Maps}BpfCgroupArray", ".AsCgroupArray()");
             case ObjectDescription.MapDevMap or ObjectDescription.MapDevMapHash:
-                return ($"{Maps}BpfDevMap", "MAP.AsDevMap()");
+                return ($"{Maps}BpfDevMap", ".AsDevMap()");
             case ObjectDescription.MapCpuMap:
-                return ($"{Maps}BpfCpuMap", "MAP.AsCpuMap()");
+                return ($"{Maps}BpfCpuMap", ".AsCpuMap()");
             case ObjectDescription.MapXskMap:
-                return ($"{Maps}BpfXskMap", "MAP.AsXskMap()");
+                return ($"{Maps}BpfXskMap", ".AsXskMap()");
             case ObjectDescription.MapSockMap or ObjectDescription.MapReusePortSockArray:
-                return ($"{Maps}BpfSockMap<uint>", "MAP.AsSockMap<uint>()");
+                return ($"{Maps}BpfSockMap<uint>", ".AsSockMap<uint>()");
             case ObjectDescription.MapSockHash:
             {
-                return Key() is { } key ? ($"{Maps}BpfSockMap<{key}>", $"MAP.AsSockMap<{key}>()") : (Untyped, "MAP");
+                return Key() is { } key ? ($"{Maps}BpfSockMap<{key}>", $".AsSockMap<{key}>()") : (Untyped, "");
             }
             case ObjectDescription.MapSkStorage or ObjectDescription.MapInodeStorage or ObjectDescription.MapTaskStorage or ObjectDescription.MapCgrpStorage:
             {
-                return Value() is { } value ? ($"{Maps}BpfStorageMap<{value}>", $"MAP.AsStorage<{value}>()") : (Untyped, "MAP");
+                return Value() is { } value ? ($"{Maps}BpfStorageMap<{value}>", $".AsStorage<{value}>()") : (Untyped, "");
             }
             case ObjectDescription.MapArrayOfMaps:
-                return ($"{Maps}BpfMapOfMaps<uint>", "MAP.AsMapOfMaps<uint>()"); // an array's key is its index
+                return ($"{Maps}BpfMapOfMaps<uint>", ".AsMapOfMaps<uint>()"); // an array's key is its index
             case ObjectDescription.MapHashOfMaps:
             {
-                return Key() is { } key ? ($"{Maps}BpfMapOfMaps<{key}>", $"MAP.AsMapOfMaps<{key}>()") : (Untyped, "MAP");
+                return Key() is { } key ? ($"{Maps}BpfMapOfMaps<{key}>", $".AsMapOfMaps<{key}>()") : (Untyped, "");
             }
             case ObjectDescription.MapBloomFilter:
             {
-                return Value() is { } value ? ($"{Maps}BpfBloomFilter<{value}>", $"MAP.AsBloomFilter<{value}>()") : (Untyped, "MAP");
+                return Value() is { } value ? ($"{Maps}BpfBloomFilter<{value}>", $".AsBloomFilter<{value}>()") : (Untyped, "");
             }
             case ObjectDescription.MapArena:
-                return ($"{Maps}BpfArena", "MAP.AsArena()");
+                return ($"{Maps}BpfArena", ".AsArena()");
             default:
                 // A ring buffer that does not say what it carries, a perf event array (which holds counters or carries events), a program array and the rest
                 // have no one typed view: the map itself.
-                return (Untyped, "MAP");
+                return (Untyped, "");
         }
     }
 
@@ -309,18 +312,14 @@ internal static class SkeletonWriter
         _ => $" ({map.MaxEntries} entries)",
     };
 
-    private static string? Scalar(IBtfType type) => TypeMap.Peel(type) switch
-    {
-        IBtfInt integer => TypeMap.Integer(integer.SizeBytes, integer.IsSigned, integer.IsBool),
-        IBtfEnum enumeration => TypeMap.Integer(enumeration.SizeBytes, enumeration.IsSigned, false),
-        _ => null,
-    };
+    // An integer of the variable's own size: one given more room than its type takes is no value of that type to read or to set.
+    private static string? Scalar(TypeShape? type, int size) => type is IntegerShape integer && integer.Size == size ? TypeMap.Integer(integer.Size, integer.IsSigned, integer.IsBool) : null;
 
     /// <summary>The value's bytes, little-endian, as a C# literal of the type.</summary>
-    private static string Literal(string type, byte[] bytes)
+    private static string Literal(string type, IReadOnlyList<byte> bytes)
     {
         ulong raw = 0;
-        for (var i = bytes.Length - 1; i >= 0; i--)
+        for (var i = bytes.Count - 1; i >= 0; i--)
             raw = (raw << 8) | bytes[i];
 
         string Signed(long value) => value.ToString(CultureInfo.InvariantCulture);

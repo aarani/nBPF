@@ -7,19 +7,20 @@
     <NoWarn>$(NoWarn);CS0649;CS0169</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <!-- To compile what the skeleton generator writes (the version the generator is built against). -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
-    <!-- What the skeleton writer asks about identifiers, and the test about what it wrote (the generator keeps its own reference to itself). -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <!-- What the skeleton writer asks about identifiers, and the tests about what it wrote: the C# of the pinned compiler (src/PinnedCompiler.props), which has every keyword
+         a generated class may meet. The generator itself is built against an older Roslyn, so that older compilers can run it. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Machine/objdump-forms.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- A clang object with several globals in a section, whose offsets its BTF leaves to the symbol table. -->
     <None Include="../Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o" Link="Fixtures/subprog-calls.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" Link="Fixtures/global-sections.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Every clang-built object the loader's tests load, and any other beside them: the skeleton generator writes a class for each, and each must compile. -->
+    <None Include="../Nbpf.Elf.Tests/Fixtures/*.bpf.o" LinkBase="LoaderFixtures" CopyToOutputDirectory="PreserveNewest" />
     <!-- The USDT and uprobe target the loader's tests use, and the libbpf programs whose reading of its arguments the compiled ones are compared with. -->
     <None Include="../Nbpf.Elf.Tests/Fixtures/usdt-target.so" Link="Fixtures/usdt-target.so" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/usdt-1.7.bpf.o" Link="Fixtures/usdt-1.7.bpf.o" CopyToOutputDirectory="PreserveNewest" />

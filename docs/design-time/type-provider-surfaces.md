@@ -52,6 +52,9 @@ structs through P3's generated types, which is why P3 moved up to phase 5.)
 **Output:** the partial class, config struct, program handles, map wrappers, event
 structs with `[FieldOffset]` from BTF.
 
+The first slice is built, for the objects of the projects an application references:
+[Skeleton classes](../compiler/skeleton-classes.md).
+
 This is the backbone. MSBuild item metadata is the static-parameter analogue:
 
 ```xml

@@ -11,7 +11,7 @@ internal sealed record ProgramDescription(string Name, string Section);
 /// A map the object declares (<c>.maps</c>), with its key and value types as the object's BTF has them. <paramref name="Event"/> is what a ring buffer carries when the object says so
 /// (a <c>RingBuffer&lt;TEvent&gt;</c>: its event struct has a decl tag naming the map), and null for one that carries records of more than one type.
 /// </summary>
-internal sealed record MapDescription(string Name, uint Type, uint KeySize, uint ValueSize, uint MaxEntries, IBtfType? Key, IBtfType? Value, IBtfType? Event = null);
+internal sealed record MapDescription(string Name, uint Type, uint KeySize, uint ValueSize, uint MaxEntries, TypeShape? Key, TypeShape? Value, TypeShape? Event = null);
 
 internal enum GlobalKind { ReadOnly, Data, Bss, Arena }
 
@@ -19,13 +19,16 @@ internal enum GlobalKind { ReadOnly, Data, Bss, Arena }
 /// A global variable of the object: in <paramref name="Section"/>, a <c>.rodata</c> (a <c>static readonly</c> field in C#), <c>.data</c> or <c>.bss</c> one, or
 /// the object's arena (<c>.addr_space.1</c>), with the bytes it starts as.
 /// </summary>
-internal sealed record GlobalDescription(string Name, GlobalKind Kind, string Section, int Offset, int Size, IBtfType Type, byte[] Default);
+internal sealed record GlobalDescription(string Name, GlobalKind Kind, string Section, int Offset, int Size, TypeShape? Type, EquatableArray<byte> Default);
 
 /// <summary>
 /// What a host needs to know about a BPF object to give it a typed class: its programs, maps and globals, read from the object's ELF and BTF
-/// with the loader's own parsers. Pure: no Roslyn, so it can be tested on real objects.
+/// with the loader's own parsers. Pure: no Roslyn, so it can be tested on real objects. Equal when it says the same, whatever else differs between two objects
+/// (their instructions, their line information), so that the generator writes a class again only for an object that says something new.
+/// <paramref name="StructOps"/> names the struct_ops variables (<c>.struct_ops</c> and <c>.struct_ops.link</c>), which the loader registers.
 /// </summary>
-internal sealed class ObjectDescription
+internal sealed record ObjectDescription(
+    string Name, EquatableArray<ProgramDescription> Programs, EquatableArray<MapDescription> Maps, EquatableArray<GlobalDescription> Globals, EquatableArray<string> StructOps)
 {
     /// <summary>The text of the decl tag on a ring buffer's event struct, before the map's name (what the compiler writes: <c>ObjectWriter.RingBufferEventTag</c>).</summary>
     internal const string RingBufferEventTag = "nbpf:ringbuf:";
@@ -36,30 +39,14 @@ internal sealed class ObjectDescription
     internal const uint MapSockHash = 18, MapCgroupStorage = 19, MapReusePortSockArray = 20, MapPerCpuCgroupStorage = 21, MapSkStorage = 24, MapDevMapHash = 25, MapInodeStorage = 28, MapTaskStorage = 29;
     internal const uint MapBloomFilter = 30, MapUserRingBuf = 31, MapCgrpStorage = 32, MapArena = 33;
 
-    public string Name { get; }
-    public IReadOnlyList<ProgramDescription> Programs { get; }
-    public IReadOnlyList<MapDescription> Maps { get; }
-    public IReadOnlyList<GlobalDescription> Globals { get; }
-
-    /// <summary>The names of the struct_ops variables (<c>.struct_ops</c> and <c>.struct_ops.link</c>), which the loader registers.</summary>
-    public IReadOnlyList<string> StructOps { get; private init; } = Array.Empty<string>();
-
-    private ObjectDescription(string name, IReadOnlyList<ProgramDescription> programs, IReadOnlyList<MapDescription> maps, IReadOnlyList<GlobalDescription> globals)
-    {
-        Name = name;
-        Programs = programs;
-        Maps = maps;
-        Globals = globals;
-    }
-
     /// <summary>The same object with other programs, so that a test can give the writer one in a section it would not otherwise meet.</summary>
-    internal ObjectDescription WithPrograms(IReadOnlyList<ProgramDescription> programs) => new(Name, programs, Maps, Globals) { StructOps = StructOps };
+    internal ObjectDescription WithPrograms(IEnumerable<ProgramDescription> programs) => this with { Programs = programs.ToEquatableArray() };
 
     /// <summary>The same object with other maps, so that a test can give the writer types of any name.</summary>
-    internal ObjectDescription WithMaps(IReadOnlyList<MapDescription> maps) => new(Name, Programs, maps, Globals) { StructOps = StructOps };
+    internal ObjectDescription WithMaps(IEnumerable<MapDescription> maps) => this with { Maps = maps.ToEquatableArray() };
 
     /// <summary>The same object with other globals, so that a test can give the writer one that the compiler would not write.</summary>
-    internal ObjectDescription WithGlobals(IReadOnlyList<GlobalDescription> globals) => new(Name, Programs, Maps, globals) { StructOps = StructOps };
+    internal ObjectDescription WithGlobals(IEnumerable<GlobalDescription> globals) => this with { Globals = globals.ToEquatableArray() };
 
     /// <summary>Reads an object. Throws <see cref="ElfFormatException"/> or <see cref="BtfFormatException"/> for one that is not valid.</summary>
     public static ObjectDescription Read(string name, byte[] objectFile)
@@ -81,6 +68,7 @@ internal sealed class ObjectDescription
 
         var maps = new List<MapDescription>();
         var globals = new List<GlobalDescription>();
+        var shapes = new Dictionary<IBtfType, TypeShape?>();
         if (btf is not null)
         {
             // What a ring buffer carries: the structs tagged with its name.
@@ -90,7 +78,8 @@ internal sealed class ObjectDescription
                     events[tag.Value.Substring(RingBufferEventTag.Length)] = tag.Target;
 
             foreach (var def in BtfMapDefReader.Read(btf))
-                maps.Add(new MapDescription(def.Name, def.MapType, def.KeySize, def.ValueSize, def.MaxEntries, def.KeyType, def.ValueType, events.TryGetValue(def.Name, out var carried) ? carried : null));
+                maps.Add(new MapDescription(def.Name, def.MapType, def.KeySize, def.ValueSize, def.MaxEntries,
+                    TypeShape.Of(def.KeyType, shapes), TypeShape.Of(def.ValueType, shapes), events.TryGetValue(def.Name, out var carried) ? TypeShape.Of(carried, shapes) : null));
 
             // Per-CPU variables are no one value to read or set: their section is a per-CPU map of the loaded object, and the skeleton has no member for them.
             var sections = GlobalDataSections.Of(elf).Where(s => s.Kind != GlobalDataKind.PerCpu).Select(s => (
@@ -117,7 +106,7 @@ internal sealed class ObjectDescription
                     var initial = new byte[size];
                     if (bytes is not null && (ulong)variable.Offset + variable.Size <= (ulong)bytes.Length)
                         Array.Copy(bytes, start, initial, 0, size);
-                    globals.Add(new GlobalDescription(variable.Variable.Name, kind, label, start, size, variable.Variable.Type, initial));
+                    globals.Add(new GlobalDescription(variable.Variable.Name, kind, label, start, size, TypeShape.Of(variable.Variable.Type, shapes), initial.ToEquatableArray()));
                 }
             }
         }
@@ -130,6 +119,6 @@ internal sealed class ObjectDescription
                     structOps.Add(variable.Variable.Name);
         }
 
-        return new ObjectDescription(name, programs, maps, globals) { StructOps = structOps };
+        return new ObjectDescription(name, programs.ToEquatableArray(), maps.ToEquatableArray(), globals.ToEquatableArray(), structOps.ToEquatableArray());
     }
 }

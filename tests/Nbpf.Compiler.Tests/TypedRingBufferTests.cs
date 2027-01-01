@@ -70,7 +70,7 @@ public class TypedRingBufferTests
         var typed = ObjectDescription.Read("TypedEvents", ObjectWriterTests.WriteObject("TypedEvents"));
         var untyped = ObjectDescription.Read("Events", ObjectWriterTests.WriteObject("Events"));
 
-        Assert.Equal("PacketEvent", Assert.IsAssignableFrom<IBtfStruct>(Assert.Single(typed.Maps).Event).Name);
+        Assert.Equal("PacketEvent", Assert.IsType<StructShape>(Assert.Single(typed.Maps).Event).Name);
         Assert.Null(Assert.Single(untyped.Maps).Event);
     }
 

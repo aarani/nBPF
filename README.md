@@ -160,7 +160,6 @@ It is early software: the packages are previews and no API is stable. The **load
 ### Loading and tools
 
 - A refusal at run time gives the kernel's log, not your C# line ([#246]).
-- The generated classes fail to compile for some names ([#161]).
 - clang objects with jump tables (indirect jumps) do not load ([#209]).
 - XDP hardware offload cannot succeed ([#159]).
 - A malformed object file can crash the process, so load only files you trust ([#158]).
@@ -247,7 +246,6 @@ memory is one) are allowed.
 [#158]: https://github.com/aarani/nBPF/issues/158
 [#159]: https://github.com/aarani/nBPF/issues/159
 [#160]: https://github.com/aarani/nBPF/issues/160
-[#161]: https://github.com/aarani/nBPF/issues/161
 [#163]: https://github.com/aarani/nBPF/issues/163
 [#203]: https://github.com/aarani/nBPF/issues/203
 [#204]: https://github.com/aarani/nBPF/issues/204
