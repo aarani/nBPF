@@ -61,6 +61,10 @@ These bite hard and are worth planning for rather than discovering:
 - **All input through `AdditionalFiles`.** A generator that calls `File.ReadAllBytes`
   gets no change tracking, so the IDE will not re-run it and the incremental cache goes
   stale. The extended analyzer rules ban it (RS1035), and the generator suppresses none.
+  In an editor it also compiles referenced projects, and the compiler it calls reads the
+  assemblies they reference, which is outside what that rule sees:
+  [what an editor reads](../compiler/editor-diagnostics-and-live-skeletons.md#what-is-read-from-disk)
+  says what, why, and what keeps it current.
 
   **Decided:** Roslyn hands an additional file over as text, which a BPF object is not, so
   the build writes each object's bytes in base64 (`Nbpf.Core.targets`,

@@ -252,6 +252,28 @@ public class LiveCompilerTests
         Assert.Single(Build(alone).Diagnostics);
     }
 
+    // An object quotes the source line of each instruction. In an editor the file on disk is what was last saved, and the project's text is what is typed.
+    [Fact]
+    public void The_lines_an_object_quotes_are_the_projects_text_and_not_the_files()
+    {
+        var directory = Directory.CreateTempSubdirectory("nbpf-live-").FullName;
+        try
+        {
+            var path = Path.Combine(directory, "Second.cs");
+            File.WriteAllText(path, Second.Replace("seen += 1;", "seen += 100;"));
+
+            var built = Assert.Single(Build(SourceProject.Of("Quoted", [SourceProject.Tree(path, Second)])).Objects);
+
+            var strings = System.Text.Encoding.UTF8.GetString(built.ObjectFile!);
+            Assert.Contains("seen += 1;", strings);
+            Assert.DoesNotContain("seen += 100;", strings);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [Fact]
     public void A_project_with_no_program_compiles_nothing()
     {

@@ -43,10 +43,28 @@ which the C# extension defaults to. Diagnostics follow typing either way.
 They come from an analyzer that a build removes from the C# compiler's command line, so a build reports each problem
 once, from the compiler, as before, and writes the same objects.
 
+## What is read from disk
+
+The analyzer and the generator alike read one kind of file: the assemblies the compilation references as files (those of
+packages and of plain assembly references: `Nbpf.Kernel`, the kernel types, a library a program calls into), each with
+the PDB beside it. The compiler inlines what a program calls, and Roslyn gives a reference's metadata and not the bodies
+of its methods, so those cannot come through the compilation. Only the files the compilation names are opened, no folder
+is searched, and each is closed after the compile.
+
+Nothing else of a program is read from disk. Its project, and each one it references as a project, is a live
+compilation, emitted in memory, and the source lines an object quotes are that compilation's text, which the file may
+not be yet.
+
+What keeps the files from going stale: what is kept is keyed on each one's module version id as Roslyn read it. A
+package's assembly does not change (a new version is another file), and for a file that does, the host makes a new
+reference, with a new id.
+
 ## Cost
 
 An object is compiled again only when a declaration it uses, directly or through others, changed, and the project is
-emitted only when an object is to be compiled. With `NBPF_LIVE_LOG` set to a file, what is compiled is appended to it.
+emitted only when an object is to be compiled.
+
+With `NBPF_LIVE_LOG` set to a file, what is compiled is appended to it: the one access to a file that is opt-in.
 
 ## One implementation
 

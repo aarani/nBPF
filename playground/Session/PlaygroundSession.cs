@@ -31,14 +31,12 @@ public sealed partial class PlaygroundSession
     /// <param name="referenceDirectory">
     /// The assemblies the projects see: the framework's reference assemblies (<c>System.*.dll</c>), Nbpf's own, and beside any of them an <c>.xml</c> file of documentation.
     /// </param>
-    /// <param name="workDirectory">A directory the session writes the sources, the kernel assembly and the objects to.</param>
+    /// <param name="workDirectory">The directory the workspace's files are named under; nothing is written there.</param>
     /// <param name="files">The workspace's files by path, <c>Kernel/…</c> and <c>Host/…</c>.</param>
     public PlaygroundSession(string referenceDirectory, string workDirectory, IReadOnlyDictionary<string, string> files)
     {
         _references = Path.GetFullPath(referenceDirectory);
         _work = Path.GetFullPath(workDirectory);
-        Directory.CreateDirectory(Path.Combine(_work, "Kernel"));
-        Directory.CreateDirectory(Path.Combine(_work, "Host"));
 
         var references = Directory.GetFiles(_references, "*.dll").Order(StringComparer.Ordinal).Select(Reference).ToList();
         // A program sees what a kernel project of a real application sees: the framework and the authoring surface, not the loader.
@@ -167,10 +165,6 @@ public sealed partial class PlaygroundSession
 
     private void CompileKernel(Compilation kernel, List<Problem> problems, Dictionary<string, string> instructions)
     {
-        // The object's line information quotes the source from the files the PDB names.
-        foreach (var path in _documents.Keys.Where(p => p.StartsWith("Kernel/", StringComparison.Ordinal)))
-            File.WriteAllText(FullPath(path), Document(path).GetTextAsync().Result.ToString());
-
         // What an editor's analyzer reports of the project, with each object disassembled beside it. With no [BpfObject] class there is nothing.
         var build = LiveCompiler.Build((CSharpCompilation)kernel, CompilerOptions.Default, CancellationToken.None, listing: true);
         if (build is { Errors.IsEmpty: false })

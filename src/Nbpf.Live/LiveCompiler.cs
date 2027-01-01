@@ -294,16 +294,16 @@ internal static class LiveCompiler
     }
 
     /// <summary>
-    /// The set the compiler reads: the project's assembly, the projects it references emitted in memory too, and the folders of the assemblies it references, where
-    /// the compiler finds the bodies of what a program calls. The framework's folder is left out, as a build leaves the framework's references out, unless an
-    /// assembly of Nbpf's is in it too (the playground keeps all its references in one).
+    /// The set the compiler reads (DESIGN.md §6.7): the project's assembly and the live projects it references, emitted in memory, with their source text from the
+    /// compilations; and of the assemblies that are references, the files the compilation names, which are the one thing read from disk, since Roslyn gives a
+    /// reference's metadata and not the bodies of its methods. No folder is searched. The framework's references are left out, as a build leaves them out: those
+    /// beside <c>System.Runtime</c>, but for Nbpf's own (the playground keeps all its references in one folder).
     /// </summary>
     private static AssemblySet Open(Compilation compilation, Image image, CancellationToken token, out LoadedAssembly? assembly)
     {
-        var set = new AssemblySet();
+        var projects = new List<CSharpCompilation>();
+        var files = new List<string>();
         var seen = new HashSet<Compilation>();
-        var directories = new HashSet<string>(StringComparer.Ordinal);
-        var complete = true;
 
         void References(Compilation from)
         {
@@ -311,20 +311,34 @@ internal static class LiveCompiler
             {
                 if (reference is CompilationReference { Compilation: CSharpCompilation project } && seen.Add(project))
                 {
-                    if (Emit(project, token) is { } built)
-                        set.Add(built.Assembly, built.Symbols);
-                    else
-                        complete = false;
+                    projects.Add(project);
                     References(project);
                 }
-                else if (reference is PortableExecutableReference { FilePath: { } path } && Path.GetDirectoryName(path) is { Length: > 0 } directory
-                         && (Path.GetFileName(path).StartsWith("Nbpf.", StringComparison.Ordinal) || !File.Exists(Path.Combine(directory, "System.Runtime.dll")))
-                         && directories.Add(directory))
-                    set.AddSearchDirectory(directory);
+                else if (reference is PortableExecutableReference { FilePath: { Length: > 0 } path })
+                    files.Add(path);
             }
         }
 
         References(compilation);
+        var trees = new Dictionary<string, SyntaxTree>(StringComparer.Ordinal);
+        foreach (var tree in projects.Prepend((CSharpCompilation)compilation).SelectMany(c => c.SyntaxTrees))
+            trees[tree.FilePath] = tree;
+        var set = new AssemblySet
+        {
+            Sources = path => trees.TryGetValue(path, out var tree) ? tree.GetText().Lines.Select(line => line.ToString()).ToArray() : null,
+        };
+
+        var framework = files.Where(path => Path.GetFileName(path) == "System.Runtime.dll").Select(Path.GetDirectoryName).ToHashSet(StringComparer.Ordinal);
+        foreach (var path in files)
+            if (Path.GetFileName(path).StartsWith("Nbpf.", StringComparison.Ordinal) || !framework.Contains(Path.GetDirectoryName(path)))
+                set.AddReference(path);
+
+        var complete = true;
+        foreach (var project in projects)
+            if (Emit(project, token) is { } built)
+                set.Add(built.Assembly, built.Symbols);
+            else
+                complete = false;
         assembly = complete ? set.Add(image.Assembly, image.Symbols) : null;
         return set;
     }

@@ -163,6 +163,23 @@ public sealed class AssemblySet : IDisposable
     private readonly object _lock = new();
     private readonly List<string> _searchDirectories = [];
     private readonly Dictionary<string, LoadedAssembly?> _byName = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _references = new(StringComparer.OrdinalIgnoreCase); // the files named one by one, by assembly name
+
+    /// <summary>
+    /// What reads a source file a PDB names, for the line text an object quotes: the file, unless this says otherwise. An editor gives the text it has, which the
+    /// file may not be yet.
+    /// </summary>
+    public Func<string, string[]?> Sources { get; init; } = path => File.Exists(path) ? File.ReadAllLines(path) : null;
+
+    /// <summary>
+    /// Names the file of one referenced assembly, <c>Name.dll</c>, opened when something in it is looked for: for a caller that knows which assemblies are
+    /// referenced, and has no folder to be searched.
+    /// </summary>
+    public void AddReference(string path)
+    {
+        lock (_lock)
+            _references[System.IO.Path.GetFileNameWithoutExtension(path)] = path;
+    }
 
     /// <summary>Adds a directory in which referenced assemblies (<c>Name.dll</c>) are looked for.</summary>
     public void AddSearchDirectory(string directory)
@@ -212,9 +229,11 @@ public sealed class AssemblySet : IDisposable
             return cached;
 
         LoadedAssembly? found = null;
-        foreach (var directory in _searchDirectories)
+        var candidates = _references.TryGetValue(name, out var reference)
+            ? [reference]
+            : _searchDirectories.Select(directory => System.IO.Path.Combine(directory, name + ".dll"));
+        foreach (var candidate in candidates)
         {
-            var candidate = System.IO.Path.Combine(directory, name + ".dll");
             if (!File.Exists(candidate))
                 continue;
 
