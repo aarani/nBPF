@@ -63,12 +63,19 @@ internal static class AcceleratorProbe
 
     /// <summary>What the probe makes of how QEMU ended, or did not.</summary>
     /// <param name="exitCode">Its exit code, or null when it was still running after the wait.</param>
-    /// <returns>Null when the accelerator works, else the last line QEMU said.</returns>
-    internal static string? Judge(int? exitCode, string errors) => exitCode is null or 0
-        ? null
-        : errors.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? $"exit code {exitCode}";
+    /// <returns>
+    /// Null when the accelerator works, else the last two lines QEMU said: the last is its summary, which for WHPX is "No space left on device" whatever
+    /// happened, and the one before it says what did.
+    /// </returns>
+    internal static string? Judge(int? exitCode, string errors)
+    {
+        if (exitCode is null or 0)
+            return null;
+        var said = errors.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(2).ToList();
+        return said.Count > 0 ? string.Join("; ", said) : $"exit code {exitCode}";
+    }
 
-    /// <summary>Runs the probe: null when QEMU started a machine with the accelerator, else the last line of what it said.</summary>
+    /// <summary>Runs the probe: null when QEMU started a machine with the accelerator, else the end of what it said.</summary>
     public static string? Try(string qemu, GuestArchitecture architecture, Accelerator accelerator)
     {
         var start = new ProcessStartInfo(qemu)

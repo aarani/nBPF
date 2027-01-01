@@ -84,7 +84,8 @@ public class QemuTests
     [Theory]
     [InlineData(0, "", null)]
     [InlineData(null, "", null)] // still running: it has its machine
-    [InlineData(1, "warning\nfailed to initialize kvm: No such file or directory\n", "failed to initialize kvm: No such file or directory")]
+    [InlineData(1, "failed to initialize kvm: No such file or directory\n", "failed to initialize kvm: No such file or directory")]
+    [InlineData(1, "earlier\nWHPX: No accelerator found\nfailed to initialize whpx: No space left on device\n", "WHPX: No accelerator found; failed to initialize whpx: No space left on device")]
     [InlineData(1, "", "exit code 1")]
     public void A_probe_that_exits_with_an_error_is_an_accelerator_that_does_not_work(int? exitCode, string errors, string? says)
     {
