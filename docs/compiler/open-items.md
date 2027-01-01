@@ -41,7 +41,7 @@ What is not there yet or not proved, as an inventory. What a gap is and why is i
 
 - Interop with libbpf beyond the first programs: BTF-defined map-in-map, `bpf_iter`, `SEC("struct_ops")`, skeletons,
   `.kconfig` and `.ksyms` externs, and kernels other than the runner's.
-- The build's verify step has not run on 5.15, and whether Apple's `container` can run the 5.15 kernel locally is
+- Whether Apple's `container` can run the 5.15 kernel locally is
   untested, so `container-kernel.yml` does not build it and 5.15 runs only in CI.
 - The [verifier advice](verifier-messages.md) covers ten kinds of refusal, and the verifier's line is not always where the
   mistake is.
@@ -50,5 +50,5 @@ What is not there yet or not proved, as an inventory. What a gap is and why is i
 ## Host side
 
 - Typed, generated access to maps and programs from host code has a first slice, the [skeleton
-  classes](skeleton-classes.md). The rest of the [design-time surfaces](../design-time/type-provider-surfaces.md) and the
-  [verifier analyzer](../design-time/verifier-analyzer-and-pinned-btf.md) are not built.
+  classes](skeleton-classes.md). The rest of the [design-time surfaces](../design-time/type-provider-surfaces.md) are not built, and the
+  [verifier analyzer](../design-time/verifier-analyzer-and-pinned-btf.md) is not planned.

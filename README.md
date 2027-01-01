@@ -135,9 +135,10 @@ It is early software: the packages are previews and no API is stable. The **load
 ### Where it runs
 
 - Nothing below Linux 5.4, and no programs written in C# below 5.15 ([KERNELS.md](KERNELS.md)).
-- CI tests x86_64 only; arm64 and other architectures are best effort ([KERNELS.md](KERNELS.md)).
-- No eBPF for Windows ([goals](docs/goals-and-scope.md#goals-and-non-goals)), and building on Windows is untested ([#163]).
-- No tool runs your programs on other kernels, or tests them from macOS or Windows ([#247]).
+- The test suite runs on x86_64 only. arm64, where CI boots `dotnet nbpf` with the examples, and other architectures are
+  best effort ([KERNELS.md](KERNELS.md)).
+- No eBPF for Windows ([goals](docs/goals-and-scope.md#goals-and-non-goals)).
+- Programs do not build on Windows with the published packages; the next release fixes that ([#275]).
 - NativeAOT is untested; `BpfObject.Load(typeof(T))` throws under it, which the generated classes avoid ([#61]).
 
 ### Programs written in C#
@@ -180,21 +181,25 @@ It is early software: the packages are previews and no API is stable. The **load
 | An application that loads programs | `Nbpf.Userspace.All` |
 | Tests of your programs | `Nbpf.Testing` |
 | Seeing what the compiler made (`nbpf-compiler`) | `Nbpf.Compiler.Tool`, a .NET tool |
+| Running your tests on every supported kernel (`dotnet nbpf`) | `Nbpf.Tool`, a .NET tool |
 
-All are on [nuget.org](https://www.nuget.org/packages?q=Nbpf) as previews, so add `--prerelease`.
+All are on [nuget.org](https://www.nuget.org/packages?q=Nbpf) as previews, so add `--prerelease`; `Nbpf.Tool` is there
+from the release after `0.1.0-preview.6`.
 [Choose your packages](https://nbpf.io/learn/how-to/packages) says what each brings and how to take less.
 
 ## Building and testing
 
 ```bash
 dotnet build
-for t in Btf Elf Testing Compiler; do dotnet test "tests/Nbpf.$t.Tests"; done   # these need no kernel
+for t in Btf Elf Testing Compiler Tool; do dotnet test "tests/Nbpf.$t.Tests"; done   # these need no kernel
 eng/test-linux.sh                                  # the loader tests, in a privileged Linux container
 eng/test-linux.sh --filter FullyQualifiedName~RingBufTests      # extra arguments go to dotnet test
 ```
 
 The container is Apple's `container` on a Mac and Docker otherwise. CI also boots the [supported kernels](KERNELS.md) in
-QEMU and compares with libbpf; [running the tests](docs/testing/running-tests.md) describes each kind of test.
+QEMU with `dotnet nbpf`, which [does the same from a checkout](docs/testing/test-kernels.md#older-kernels-in-qemu) on
+Linux, macOS or Windows, and compares with libbpf; [running the tests](docs/testing/running-tests.md) describes each kind
+of test.
 
 ## Where things are
 
@@ -206,6 +211,7 @@ src/Nbpf.Kernel/          what C# BPF programs are written against
 src/Nbpf.Kernel.Types*/   the generated kernel structures, derived from the Linux kernel (NOTICE.md there)
 src/Nbpf.Compiler/        the C# to BPF compiler and its MSBuild targets
 src/Nbpf.Compiler.Tool/   the compiler's command line, nbpf-compiler
+src/Nbpf.Tool/            dotnet nbpf: your programs and tests on kernels booted in QEMU
 src/Nbpf.SourceGen/       generates a typed class for each program an application embeds
 src/Nbpf.Testing/         packet builders, test runs and skip checks, for a program's tests
 src/Nbpf.*.All/           the two meta packages
@@ -248,11 +254,10 @@ memory is one) are allowed.
 [#159]: https://github.com/aarani/nBPF/issues/159
 [#160]: https://github.com/aarani/nBPF/issues/160
 [#161]: https://github.com/aarani/nBPF/issues/161
-[#163]: https://github.com/aarani/nBPF/issues/163
 [#203]: https://github.com/aarani/nBPF/issues/203
 [#204]: https://github.com/aarani/nBPF/issues/204
 [#209]: https://github.com/aarani/nBPF/issues/209
 [#213]: https://github.com/aarani/nBPF/issues/213
 [#233]: https://github.com/aarani/nBPF/issues/233
 [#246]: https://github.com/aarani/nBPF/issues/246
-[#247]: https://github.com/aarani/nBPF/issues/247
+[#275]: https://github.com/aarani/nBPF/issues/275

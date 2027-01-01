@@ -27,8 +27,8 @@ from C#).
   ([Generating the kernel's types](design-time/kernel-type-generation.md)).
 - **No stringly-typed API.** Map names, program names, tracepoint names, and event
   struct layouts are all compile-time entities derived from BTF.
-- **Errors move left.** Verifier rejections should surface as IDE squiggles, not as
-  an `errno` at 3am.
+- **Errors move left.** Verifier rejections should surface at the source line, from the
+  build where a kernel can be asked, not as an `errno` at 3am.
 - **Trim- and AOT-clean throughout.** No reflection, no dynamic codegen.
 - **BPF programs in C# too, on a parallel track.** A restricted subset compiled
   straight from IL to a BPF object, with no clang

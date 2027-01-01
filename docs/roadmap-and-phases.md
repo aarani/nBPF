@@ -64,9 +64,15 @@ the embedded object itself: the names, kinds, types and defaults of the globals 
 
 ## Phase 6
 
-**Scope:** **P4** design-time verifier analyzer
+**Scope:** **P4** verifier refusals at the source line, on every kernel, from any machine
+([#59](https://github.com/aarani/nBPF/issues/59))
 
-**Exit criterion:** Verifier error appears as a squiggle on the right line of `.bpf.c`
+**Exit criterion:** A refusal names the C# line at run time ([#246](https://github.com/aarani/nBPF/issues/246)) and for
+every supported kernel in QEMU
+
+**Status:** the QEMU half is done: [`dotnet nbpf`](design-time/running-on-other-kernels.md) and `NbpfVerify`. The
+run-time half is #246. The editor analyzer first planned is
+[dropped](design-time/verifier-analyzer-and-pinned-btf.md#the-verifier-as-a-design-time-oracle-p4).
 
 ## Phase 7
 

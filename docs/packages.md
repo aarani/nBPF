@@ -30,9 +30,8 @@
 
 ## `Nbpf.Analyzers`
 
-**Contents:** design-time verifier — P4. Not built (#59).
-
-**TFM:** netstandard2.0
+**Contents:** not planned: the design-time verifier analyzer it was for is replaced by a refusal that names the C# line at run time (#246) and by `dotnet nbpf`
+([the verifier as a design-time oracle](design-time/verifier-analyzer-and-pinned-btf.md#the-verifier-as-a-design-time-oracle-p4)).
 
 ## `Nbpf.Testing`
 
@@ -42,9 +41,11 @@
 
 ## `Nbpf.Tool`
 
-**Contents:** `dotnet nbpf` global tool. Not built (#51).
+**Contents:** `dotnet nbpf` global tool: verifies a project's programs and runs its tests on kernels booted in QEMU, on Linux, macOS and Windows
+([running on other kernels](design-time/running-on-other-kernels.md)); its files are in `Nbpf.Compiler` too, for `NbpfVerify`. **Built** (`test`, `verify`, `kernels`; the rest of
+[the planned commands](design-time/build-pipeline-and-cli.md#72-dotnet-nbpf-global-tool) is #51).
 
-**TFM:** net10.0+
+**TFM:** net10.0
 
 ## `Nbpf.LibBpf`
 

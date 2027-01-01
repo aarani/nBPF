@@ -82,7 +82,7 @@
 
 **Milestone:** MSBuild integration: target runs after `csc`, incremental, emits the object next to the assembly, optional kernel verify (locally through the container/QEMU harness, and in CI)
 
-**Done when:** `dotnet build` produces a loadable object; unchanged builds skip work. **Done**; the verify step runs on 6.8 and 6.18, and the build tests are not in the 5.15 job. see [how](msbuild-integration.md)
+**Done when:** `dotnet build` produces a loadable object; unchanged builds skip work. **Done**; the verify step runs on 5.15 (Live kernels, through `dotnet nbpf`), 6.8 and 6.18, and the build tests are not in the 5.15 job. see [how](msbuild-integration.md)
 
 ## M14
 

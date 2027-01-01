@@ -2,25 +2,22 @@
 
 ## The verifier as a design-time oracle (P4)
 
-The real payoff of thinking in type-provider terms. F# providers connect to a live
-*database* at design time; the eBPF analogue is connecting to a live **kernel**.
+The real payoff of thinking in type-provider terms: a live **kernel** is to eBPF what a live database is to an F#
+type provider. Verifier rejection is the single worst part of writing eBPF, and by default it happens at the latest
+possible moment, on the one kernel that loads the program.
 
-Ship a Roslyn **analyzer** (not a generator) that:
+The plan was a Roslyn **analyzer** that loads each program while the user edits and shows the refusal as a squiggle,
+with an out-of-process helper for machines that have no Linux kernel. **That analyzer is no longer planned**
+([#59](https://github.com/aarani/nBPF/issues/59)). What it was for is covered by two pieces that need no editor
+integration:
 
-1. loads each program with a scratch fd
-2. reads the verifier log
-3. uses BTF `line_info` to map rejections back to source lines
-4. surfaces them as squiggles — **in the `.bpf.c` file, in the IDE, before
-   `dotnet build` is ever run**
+- **A refusal at run time names the C# line and says what to change** ([#246](https://github.com/aarani/nBPF/issues/246)).
+- **A project's programs are verified, and its tests run, on every supported kernel in QEMU, from Linux, macOS and
+  Windows**: [`dotnet nbpf`](running-on-other-kernels.md). A refusal is an error at the C# line that names the kernel,
+  in the form MSBuild and editors read, and `NbpfVerify=true` runs it on a host with no Linux kernel.
 
-Nothing in any eBPF ecosystem does this today. Verifier rejection is the single worst
-part of writing eBPF, and it currently happens at the latest possible moment.
-
-**Friction to be honest about:** it needs `CAP_BPF` and a Linux kernel. Design it as an
-out-of-process helper spoken to over a Unix socket, so a developer on Windows or macOS
-points it at a VM or container and gets the same experience.
-
-Off by default. Opt in via `<NbpfDesignTimeVerify>true</NbpfDesignTimeVerify>`.
+The rest was there already: the compiler reports what it can predict as build errors at the C# line (the `NBPF1...`
+diagnostics), which an editor underlines.
 
 ## The pinned BTF
 
@@ -42,7 +39,7 @@ wrote btf/6.8-generic.btf (4.2 MB)   # commit this
 
 Live-kernel generation exists behind an explicit flag and prints a warning.
 
-**P4 is the exception** — it is an analyzer producing diagnostics, not types, so a live
+**P4 is the exception** — it produces diagnostics, not types, so a live
 connection there is safe and in fact the whole point.
 
 ## Generator constraints

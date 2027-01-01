@@ -1,6 +1,6 @@
 # The pins of `dotnet nbpf`'s guest, and who moves them
 
-For maintainers. The guest `dotnet nbpf` boots ([DESIGN.md §7.3](../DESIGN.md#73-running-on-other-kernels-in-qemu)) is made of what is
+For maintainers. The guest `dotnet nbpf` boots ([the guest](design-time/guest-image.md)) is made of what is
 downloaded from others, each pinned so that what runs is what was tried:
 
 | Pin | Where | Checked by |
