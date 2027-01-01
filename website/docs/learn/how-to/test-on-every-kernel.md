@@ -58,6 +58,9 @@ You choose the kernels:
 
 You can also give it one project, `dotnet nbpf test Tests/Tests.csproj`, and pass `--filter` as you would to `dotnet test`.
 
+Test projects of both kinds that `dotnet test` knows work: those with `Microsoft.NET.Test.Sdk` (VSTest), and those of Microsoft.Testing.Platform, such as
+[MSTest's and xunit v3's](https://github.com/aarani/nBPF/tree/main/examples/TestingPlatform), which are programs of their own.
+
 The virtual machine has .NET, a shell and the basic commands of Microsoft's Ubuntu runtime image. It has no `ip`, `tc`, `ping` or `bpftool`, so a test that
 runs one of them fails there. Tests that use [`Nbpf.Testing`](test-a-program.md) need none of them.
 

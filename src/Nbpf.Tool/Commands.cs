@@ -17,7 +17,7 @@ internal static class Commands
             ? await new ProjectInspector(options.Configuration, output.WriteLine).LoadAsync(projects, cancellationToken)
             : new Workload([], []);
         var built = assemblies.Select(a => File.Exists(a)
-            ? new TestAssembly(Path.GetFileNameWithoutExtension(a), Path.GetFullPath(a), options.TargetKernel ?? new Version(0, 0), TestingPlatform: false)
+            ? ProjectInspector.OfAssembly(Path.GetFullPath(a), options.TargetKernel ?? new Version(0, 0))
             : throw new ToolException($"There is no '{a}'."));
         workload = workload with { Tests = [.. workload.Tests, .. built] };
 

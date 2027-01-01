@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The same two tests with xunit v3, whose test project is an executable of its own too, with no Microsoft.NET.Test.Sdk. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Tutorial/Kernel/Kernel.csproj" />
+    <PackageReference Include="Nbpf.Userspace.All" Version="0.1.0-preview.6" />
+    <PackageReference Include="Nbpf.Testing" Version="0.1.0-preview.6" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+</Project>

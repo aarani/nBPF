@@ -50,6 +50,8 @@ internal static class GuestJob
         job.Environment["LANG"] = "C.UTF-8";
         job.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         job.Environment["DOTNET_NOLOGO"] = "1";
+        job.Environment["TESTINGPLATFORM_TELEMETRY_OPTOUT"] = "1";
+        job.Environment["TESTINGPLATFORM_NOBANNER"] = "1";
         job.Environment["NBPF_RESULTS"] = Job.Results;
         foreach (var (name, value) in options.Environment)
             job.Environment[name] = value;
@@ -114,8 +116,11 @@ internal static class GuestJob
             if (tests[i].TestingPlatform)
             {
                 command = ["dotnet", guest, "--results-directory", results];
+                if (tests[i].TrxReport)
+                    command.AddRange(["--report-trx", "--report-trx-filename", "results.trx"]);
                 if (options.Filter is { } filter)
                     command.AddRange(["--filter", filter]);
+                command.AddRange(tests[i].Arguments ?? []);
             }
             else
             {

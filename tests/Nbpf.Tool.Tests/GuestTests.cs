@@ -120,6 +120,24 @@ public class GuestTests
     }
 
     [Fact]
+    public void A_testing_platform_application_is_asked_for_a_report_where_it_can_write_one_and_gets_its_own_arguments()
+    {
+        var plan = GuestJob.Create(
+            [],
+            [new TestAssembly("T", "/t/T.dll", new Version(0, 0), TestingPlatform: true, TrxReport: true, ["--timeout", "5m"])],
+            new RunOptions { Filter = "Name~Drops" },
+            Directories,
+            p => p);
+
+        Assert.Equal(
+            [
+                "dotnet", "/t/T.dll", "--results-directory", "/nbpf/results/tests-0", "--report-trx", "--report-trx-filename", "results.trx",
+                "--filter", "Name~Drops", "--timeout", "5m",
+            ],
+            Assert.Single(plan.Job.Steps).Command);
+    }
+
+    [Fact]
     public void The_initramfs_of_a_job_has_init_the_job_and_every_file_once_with_its_directories()
     {
         using var directory = new TemporaryDirectory();

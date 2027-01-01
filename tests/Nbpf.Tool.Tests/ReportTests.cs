@@ -114,6 +114,48 @@ public class ReportTests
         Assert.Contains("exit code 134", crashed.Verify!.Error);
     }
 
+    private const string PlatformSummaryText =
+        "failed T (4ms)\n  expected: 1\n\nTest run summary: Failed! - /t/T.dll (net10.0|x64)\n  total: 4\n  failed: 1\n  succeeded: 2\n  skipped: 1\n  duration: 219ms\n";
+
+    private static KernelReport ReadPlatform(string printed, int exit)
+    {
+        var tests = new TestAssembly[] { new("T", "/t/T.dll", new Version(0, 0), TestingPlatform: true) };
+        var plan = GuestJob.Create([], tests, new RunOptions(), new ToolDirectories("/tool", "/vstest"), p => p);
+        var outcome = new MachineOutcome { Done = true };
+        outcome.Step("tests-0").Output.Write(Encoding.UTF8.GetBytes(printed));
+        outcome.Step("tests-0").ExitCode = exit;
+        var report = new KernelReport { Release = "5.15.227", Architecture = GuestArchitecture.X64, Accelerator = Accelerator.Kvm };
+        KernelReport.Read(report, outcome, plan, [], tests);
+        return report;
+    }
+
+    [Fact]
+    public void A_testing_platform_run_without_a_report_is_counted_from_its_summary_and_a_failure_shows_what_it_printed()
+    {
+        var report = ReadPlatform(PlatformSummaryText, exit: 2);
+
+        var result = Assert.Single(report.Tests);
+        Assert.Equal((2, 1, 1), (result.Passed, result.Failed, result.Skipped));
+        Assert.False(report.Passed);
+        Assert.Contains("expected: 1", result.Error);
+        Assert.Equal((2, 1, 1), KernelReport.PlatformSummary("\u001b[91m" + PlatformSummaryText.Replace("\n", "\u001b[0m\r\n")));
+    }
+
+    [Fact]
+    public void A_testing_platform_run_passes_only_when_it_says_that_tests_ran()
+    {
+        var passed = ReadPlatform("Test run summary: Passed! - /t/T.dll\n  total: 2\n  failed: 0\n  succeeded: 2\n  skipped: 0\n", exit: 0);
+        Assert.True(passed.Passed);
+        Assert.Equal(2, passed.Tests[0].Passed);
+
+        var silent = ReadPlatform("something else\n", exit: 0);
+        Assert.False(silent.Passed);
+        Assert.Contains("no test ran", silent.Tests[0].Error);
+
+        var none = ReadPlatform("Test run summary: Zero tests ran - /t/T.dll\n  total: 0\n  failed: 0\n  succeeded: 0\n  skipped: 0\n", exit: 8);
+        Assert.Contains("exit code 8", none.Tests[0].Error);
+    }
+
     [Fact]
     public void The_summary_has_a_line_for_each_kernel()
     {

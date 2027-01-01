@@ -63,3 +63,46 @@ public class ProjectTests
         Assert.Null(ProjectInspector.Newest(["net11.0", "net48"]));
     }
 }
+
+public class TestingPlatformProjectTests
+{
+    [Theory]
+    [InlineData(true, false, "Library", true, true, false)] // a VSTest project
+    [InlineData(false, true, "Exe", false, true, true)] // MSTest, xunit v3 or TUnit without Microsoft.NET.Test.Sdk, which says nothing of being a test project
+    [InlineData(true, true, "Exe", true, true, false)] // both: the SDK's test host is there, and vstest runs it
+    [InlineData(true, true, "Exe", false, true, true)]
+    [InlineData(false, true, "Library", false, false, false)] // a library that has the platform among its references
+    [InlineData(false, false, "Exe", false, false, false)] // an application
+    public void A_test_project_and_its_runner_are_told_by_what_MSBuild_and_the_output_say(
+        bool testProject, bool platform, string outputType, bool testHost, bool isTest, bool runsItself)
+    {
+        Assert.Equal((isTest, runsItself), ProjectInspector.Classify(testProject, platform, outputType, testHost));
+    }
+
+    [Fact]
+    public void A_built_assembly_is_told_by_what_is_beside_it()
+    {
+        using var directory = new TemporaryDirectory();
+        var assembly = directory.Write("T.dll", "");
+        Assert.False(ProjectInspector.OfAssembly(assembly, new Version(0, 0)).TestingPlatform);
+
+        directory.Write("Microsoft.Testing.Platform.dll", "");
+        var platform = ProjectInspector.OfAssembly(assembly, new Version(0, 0));
+        Assert.Equal((true, false), (platform.TestingPlatform, platform.TrxReport));
+
+        directory.Write("Microsoft.Testing.Extensions.TrxReport.dll", "");
+        Assert.True(ProjectInspector.OfAssembly(assembly, new Version(0, 0)).TrxReport);
+
+        directory.Write("testhost.dll", "");
+        Assert.False(ProjectInspector.OfAssembly(assembly, new Version(0, 0)).TestingPlatform);
+    }
+
+    [Theory]
+    [InlineData("", new string[0])]
+    [InlineData("  --timeout 5m   --report-trx ", new[] { "--timeout", "5m", "--report-trx" })]
+    [InlineData("--filter \"Name=a b\" --x \"\"", new[] { "--filter", "Name=a b", "--x", "" })]
+    public void The_arguments_a_project_gives_its_test_application_are_split_as_a_command_line_is(string line, string[] arguments)
+    {
+        Assert.Equal(arguments, ProjectInspector.SplitArguments(line));
+    }
+}

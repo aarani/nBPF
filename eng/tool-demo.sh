@@ -2,6 +2,7 @@
 # `dotnet nbpf` the way a user runs it, on the machine this is: Linux, macOS or Windows (Git's bash). It installs the tool from the packages eng/pack.sh made and
 #   1. runs examples/Tutorial (on Windows, its code with this checkout's packages), its programs verified and its tests run, on every supported kernel;
 #   2. runs it again on the target alone with --offline, so that everything has to come from the cache;
+#      and examples/TestingPlatform, test projects of Microsoft.Testing.Platform, on the target;
 #   3. builds a project with NbpfVerify=true: the tutorial's programs pass, and a program the verifier refuses fails the build at its C# line.
 # The Live kernels workflow runs it on each system's runner. QEMU has to be installed.
 #
@@ -39,18 +40,15 @@ packages_of_this_checkout="$(native "$PWD/$dir/.packages")"
 # The tutorial as it is committed builds from the packages on nuget.org. Not on Windows yet: up to 0.1.0-preview.6 the compiler's targets could not compile there
 # (a directory's trailing backslash escaped the quote that closed it on the command line), so there it is built from this checkout's packages.
 tutorial=examples/Tutorial
+platform=examples/TestingPlatform
 case "$(uname -s)" in
     MINGW* | MSYS* | CYGWIN*)
-        tutorial="$dir/tutorial"
+        # Beside each other as in examples/, since the test projects reference the tutorial's programs by a relative path.
+        tutorial="$dir/Tutorial"
+        platform="$dir/TestingPlatform"
         export NUGET_PACKAGES="$packages_of_this_checkout"
-        for project in examples/Tutorial/*/; do
-            name="$(basename "$project")"
-            mkdir -p "$tutorial/$name"
-            cp "$project"*.cs "$tutorial/$name/"
-            with_these_packages "$project"*.csproj "$tutorial/$name/$(basename "$project"*.csproj)"
-        done
         # The tests also need a test framework, which only nuget.org has.
-        cat > "$tutorial/nuget.config" <<XML
+        cat > "$dir/nuget.tests.config" <<XML
 <configuration>
   <packageSources>
     <clear />
@@ -63,6 +61,14 @@ case "$(uname -s)" in
   </packageSourceMapping>
 </configuration>
 XML
+        for project in examples/Tutorial/*/ examples/TestingPlatform/*/; do
+            copy="$dir/${project#examples/}"
+            mkdir -p "$copy"
+            cp "$project"*.cs "$copy"
+            with_these_packages "$project"*.csproj "$copy$(basename "$project"*.csproj)"
+        done
+        cp "$dir/nuget.tests.config" "$tutorial/nuget.config"
+        cp "$dir/nuget.tests.config" "$platform/nuget.config"
         ;;
 esac
 
@@ -71,6 +77,13 @@ dotnet nbpf test "$tutorial" --results "$dir/results-all"
 
 echo "=== the target alone, from the cache"
 dotnet nbpf test "$tutorial" --kernels target --offline --results "$dir/results-target"
+
+echo "=== Microsoft.Testing.Platform test projects, MSTest's and xunit v3's, on the target"
+dotnet nbpf test "$platform" --kernels target --results "$dir/results-platform" | tee "$dir/platform.log"
+# Each project's results come back for the kernel, as a vstest project's do, and are counted in its line of the summary.
+for pattern in '^  tests MSTestTests: 2 passed, 0 failed, 0 skipped' '^  tests XunitTests: 2 passed, 0 failed, 0 skipped' '^5\.15\.[0-9]+ .*4 passed, 0 failed, 0 skipped'; do
+    grep -Eq "$pattern" "$dir/platform.log" || { echo "error: no line of the report matches '$pattern'" >&2; exit 1; }
+done
 
 # Projects of their own for the build's verify step, from the packages of this checkout.
 export NUGET_PACKAGES="$packages_of_this_checkout"

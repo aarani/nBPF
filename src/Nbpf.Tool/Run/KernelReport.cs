@@ -128,15 +128,36 @@ internal sealed partial class KernelReport
             }
         }
 
+        // A Testing Platform application without the TRX extension writes no report: its counts are in the summary it prints.
+        var summary = test.TestingPlatform && reports.Count == 0 && step is not null ? PlatformSummary(step.Text) : null;
+        if (summary is { } counted)
+            (passed, failed, skipped) = counted;
+
         string? error = null;
         if (step?.ExitCode is null)
             error = "the tests did not finish" + Tail(step?.Text);
         else if (step.ExitCode != 0 && failed == 0)
             error = $"the test run ended with exit code {step.ExitCode}" + Tail(step.Text);
-        else if (!test.TestingPlatform && passed + failed + skipped == 0)
+        else if (passed + failed + skipped == 0)
             error = "no test ran" + Tail(step.Text);
+        else if (failed > 0 && failures.Count == 0)
+            error = "what the failed run printed" + Tail(step.Text);
 
         return new TestResult(test.Name, passed, failed, skipped, failures, error);
+    }
+
+    [GeneratedRegex(@"\x1B\[[0-9;]*m")]
+    private static partial Regex Colour();
+
+    [GeneratedRegex(@"^Test run summary:.*\n +total: \d+\n +failed: (?<failed>\d+)\n +succeeded: (?<passed>\d+)\n +skipped: (?<skipped>\d+)", RegexOptions.Multiline)]
+    private static partial Regex Summary();
+
+    /// <summary>The counts of Microsoft.Testing.Platform's summary, the last one printed, or null when there is none.</summary>
+    internal static (int Passed, int Failed, int Skipped)? PlatformSummary(string output)
+    {
+        var match = Summary().Matches(Colour().Replace(output, "").Replace("\r\n", "\n")).LastOrDefault();
+        int Count(string name) => int.Parse(match!.Groups[name].Value, System.Globalization.CultureInfo.InvariantCulture);
+        return match is null ? null : (Count("passed"), Count("failed"), Count("skipped"));
     }
 
     private static string Tail(string? text)

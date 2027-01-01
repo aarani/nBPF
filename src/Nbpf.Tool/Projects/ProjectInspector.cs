@@ -13,7 +13,9 @@ internal sealed record ProgramObject(string Path, Version Target, string? Compil
 /// <param name="Assembly">Its assembly on the host.</param>
 /// <param name="Target">The newest target among the programs it references: on an older kernel they are not expected to load.</param>
 /// <param name="TestingPlatform">Whether it is a Microsoft.Testing.Platform application, which runs itself, not a VSTest project.</param>
-internal sealed record TestAssembly(string Name, string Assembly, Version Target, bool TestingPlatform);
+/// <param name="TrxReport">Whether such an application has the platform's TRX extension, and writes the report the counts are read from.</param>
+/// <param name="Arguments">Such an application's <c>TestingPlatformCommandLineArguments</c>, which <c>dotnet test</c> gives it too.</param>
+internal sealed record TestAssembly(string Name, string Assembly, Version Target, bool TestingPlatform, bool TrxReport = false, IReadOnlyList<string>? Arguments = null);
 
 internal sealed record Workload(IReadOnlyList<ProgramObject> Programs, IReadOnlyList<TestAssembly> Tests)
 {
@@ -32,7 +34,9 @@ internal sealed record ProjectFacts(
     IReadOnlyList<string> References,
     IReadOnlyList<string> Objects,
     string? Compiler,
-    Version? TargetKernel);
+    Version? TargetKernel,
+    bool TrxReport = false,
+    IReadOnlyList<string>? Arguments = null);
 
 /// <summary>
 /// Finds the projects of what was given (a project, a solution, a directory), builds them and asks MSBuild which compiled programs and which are tests, over
@@ -85,8 +89,12 @@ internal sealed class ProjectInspector(string configuration, Action<string> log)
         {
             var relative = Path.GetRelativePath(Environment.CurrentDirectory, input);
             log($"building {(relative.StartsWith("..", StringComparison.Ordinal) ? input : relative)}");
-            // NbpfVerify is what this tool does, and a build that verified would call it again.
-            var (exit, _, all) = await Dotnet.RunAsync(["build", input, "-c", configuration, "-p:NbpfVerify=false", "-nologo", "-v:q", "-clp:NoSummary"], cancellationToken);
+            // NbpfVerify is what this tool does, and a build that verified would call it again. UseMicrosoftTestingPlatformRunner is xunit v3's: without it a
+            // test project's executable takes xunit's own command line and not the platform's, which `dotnet test` gets past by a route of its own. It changes
+            // no other framework, and xunit's VSTest runner still runs such an executable.
+            var (exit, _, all) = await Dotnet.RunAsync(
+                ["build", input, "-c", configuration, "-p:NbpfVerify=false", "-p:UseMicrosoftTestingPlatformRunner=true", "-nologo", "-v:q", "-clp:NoSummary"],
+                cancellationToken);
             if (exit != 0)
                 throw new ToolException($"Building {input} failed:\n{all.TrimEnd()}");
             if (IsSolution(input))
@@ -146,7 +154,8 @@ internal sealed class ProjectInspector(string configuration, Action<string> log)
                     queue.Enqueue(Path.GetFullPath(reference));
             }
 
-            tests.Add(new TestAssembly(Path.GetFileNameWithoutExtension(root), project.TargetPath, target ?? new Version(0, 0), project.IsTestingPlatform));
+            tests.Add(new TestAssembly(
+                Path.GetFileNameWithoutExtension(root), project.TargetPath, target ?? new Version(0, 0), project.IsTestingPlatform, project.TrxReport, project.Arguments));
         }
 
         return new Workload(programs, tests);
@@ -167,7 +176,8 @@ internal sealed class ProjectInspector(string configuration, Action<string> log)
     {
         string[] asked =
         [
-            "IsTestProject", "IsTestingPlatformApplication", "TargetPath", "TargetFramework", "TargetFrameworks", "NbpfEnabled",
+            "IsTestProject", "IsTestingPlatformApplication", "TestingPlatformCommandLineArguments", "OutputType", "TargetPath", "TargetFramework",
+            "TargetFrameworks", "NbpfEnabled",
         ];
         List<string> arguments = ["msbuild", project, "-nologo", $"-p:Configuration={configuration}"];
         arguments.AddRange(asked.Select(p => $"-getProperty:{p}"));
@@ -224,19 +234,84 @@ internal sealed class ProjectInspector(string configuration, Action<string> log)
             }
         }
 
-        return new ProjectFacts(
-            project,
+        var assembly = Property(properties, "TargetPath");
+        var (isTest, testingPlatform) = Classify(
             IsTrue(Property(properties, "IsTestProject")),
             IsTrue(Property(properties, "IsTestingPlatformApplication")),
-            Property(properties, "TargetPath"),
+            Property(properties, "OutputType"),
+            Beside(assembly, "testhost.dll"));
+
+        return new ProjectFacts(
+            project,
+            isTest,
+            testingPlatform,
+            assembly,
             chosen ?? framework,
             compiles,
             references,
             objects,
             compiler,
-            target);
+            target,
+            testingPlatform && Beside(assembly, TrxReportAssembly),
+            testingPlatform ? SplitArguments(Property(properties, "TestingPlatformCommandLineArguments")) : null);
 
         static bool IsTrue(string value) => string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private const string TrxReportAssembly = "Microsoft.Testing.Extensions.TrxReport.dll";
+
+    private static bool Beside(string assembly, string file) =>
+        assembly.Length > 0 && File.Exists(Path.Combine(Path.GetDirectoryName(assembly)!, file));
+
+    /// <summary>
+    /// Whether a project is a test project, and which runner takes it. One of Microsoft.Testing.Platform is an executable that runs its own tests and need not
+    /// say it is a test project (MSTest's, xunit v3's and TUnit's do not, without Microsoft.NET.Test.Sdk). With that SDK's test host beside it, vstest runs it,
+    /// as <c>dotnet test</c> does.
+    /// </summary>
+    internal static (bool IsTest, bool TestingPlatform) Classify(bool isTestProject, bool isTestingPlatformApplication, string outputType, bool hasTestHost)
+    {
+        var application = isTestingPlatformApplication && string.Equals(outputType, "Exe", StringComparison.OrdinalIgnoreCase);
+        return (isTestProject || application, application && !hasTestHost);
+    }
+
+    /// <summary>The same for an assembly that is already built, from what is beside it.</summary>
+    public static TestAssembly OfAssembly(string assembly, Version target)
+    {
+        var testingPlatform = Beside(assembly, "Microsoft.Testing.Platform.dll") && !Beside(assembly, "testhost.dll");
+        return new TestAssembly(
+            Path.GetFileNameWithoutExtension(assembly), assembly, target, testingPlatform, testingPlatform && Beside(assembly, TrxReportAssembly));
+    }
+
+    /// <summary>A command line's arguments: separated by white space, which double quotes keep.</summary>
+    internal static IReadOnlyList<string> SplitArguments(string line)
+    {
+        var arguments = new List<string>();
+        var current = new System.Text.StringBuilder();
+        bool quoted = false, any = false;
+        foreach (var c in line)
+        {
+            if (c == '"')
+            {
+                quoted = !quoted;
+                any = true;
+            }
+            else if (char.IsWhiteSpace(c) && !quoted)
+            {
+                if (any)
+                    arguments.Add(current.ToString());
+                current.Clear();
+                any = false;
+            }
+            else
+            {
+                current.Append(c);
+                any = true;
+            }
+        }
+
+        if (any)
+            arguments.Add(current.ToString());
+        return arguments;
     }
 
     /// <summary>The newest of the frameworks the guest's runtime runs, <c>net8.0</c> and the like.</summary>
