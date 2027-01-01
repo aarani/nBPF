@@ -38,7 +38,7 @@ internal sealed record HostStructs(EquatableArray<(StructShape Struct, string Ty
 
     // Not searched for the host's own types: the framework, and Nbpf's own assemblies (Nbpf.Kernel.Types alone has eleven thousand structures).
     private static bool Skipped(string name) =>
-        name.StartsWith("System", StringComparison.Ordinal) || name.StartsWith("Microsoft.", StringComparison.Ordinal) || name is "mscorlib" or "netstandard"
+        name == "System" || name.StartsWith("System.", StringComparison.Ordinal) || name.StartsWith("Microsoft.", StringComparison.Ordinal) || name is "mscorlib" or "netstandard"
         || name.StartsWith("Nbpf.Kernel.Types", StringComparison.Ordinal) || name is "Nbpf.Core" or "Nbpf.Btf" or "Nbpf.Elf";
 
     /// <summary>

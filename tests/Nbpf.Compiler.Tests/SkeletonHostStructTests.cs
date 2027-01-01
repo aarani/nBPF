@@ -213,6 +213,24 @@ public sealed class SkeletonHostStructTests
         }
     }
 
+    /// <summary>The framework's assemblies are not searched, which are <c>System</c> and those named <c>System.</c> something: a project of the user's own may start so.</summary>
+    [Theory]
+    [InlineData("SystemMonitor.Shared")]
+    [InlineData("Systems")]
+    [InlineData("MicrosoftGraphClient")]
+    public void A_reference_whose_name_only_starts_like_the_frameworks_is_searched(string assembly)
+    {
+        var shared = SkeletonHarness.Generate(Host("", Library(assembly, Shared("public struct FlowKey { public uint Source; public uint Destination; }"))), "FlowCounts");
+
+        Assert.Empty(shared.Diagnostics);
+        Assert.Contains("global::Shared.FlowKey", shared.Text);
+        SkeletonCompile.AssertCompiles(shared.Compilation);
+
+        var mislaid = SkeletonHarness.Generate(Host("", Library(assembly, Shared("public struct FlowKey { public ulong Source; public ulong Destination; }"))), "FlowCounts");
+
+        Assert.Equal("NBPFGEN002", Assert.Single(mislaid.Diagnostics).Id);
+    }
+
     [Fact]
     public void A_struct_that_matches_is_taken_over_one_of_the_same_name_that_does_not()
     {
