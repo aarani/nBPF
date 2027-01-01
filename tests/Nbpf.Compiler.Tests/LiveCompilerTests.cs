@@ -216,7 +216,40 @@ public class LiveCompilerTests
         var compilation = Edit(Project("Undeclared"), "/p/First.cs", text => text.Replace("ArrayMap<uint, ulong> hits", "ArrayMap<uint, Missing> hits"));
 
         Assert.All(LiveCompiler.Shapes(compilation, CancellationToken.None), shape => Assert.Null(shape.ObjectFile));
-        Assert.Null(LiveCompiler.Build(compilation, CompilerOptions.Default, CancellationToken.None));
+        // There is nothing for the compiler to report on: the C# compiler's errors are the editor's to show.
+        var build = Build(compilation);
+        Assert.Empty(build.Diagnostics);
+        Assert.Contains(build.Errors, error => error.Id == "CS0246");
+    }
+
+    [Fact]
+    public void An_error_in_a_file_an_object_does_not_use_is_not_remembered_as_the_objects()
+    {
+        var compilation = Project("Elsewhere");
+        var broken = Edit(compilation, "/p/Other.cs", _ => "public static class Other { public static Missing Value; }");
+
+        Assert.All(LiveCompiler.Shapes(broken, CancellationToken.None), shape => Assert.Null(shape.ObjectFile));
+        // Put right, the objects are as they were before anyone asked, and are made.
+        Assert.All(LiveCompiler.Shapes(Edit(broken, "/p/Other.cs", _ => Other), CancellationToken.None), shape => Assert.NotNull(shape.ObjectFile));
+    }
+
+    // A [StructOps] class that no [BpfObject] class holds is a mistake of the assembly's, not of an object's.
+    [Fact]
+    public void A_mistake_outside_every_object_comes_and_goes_with_the_code_that_makes_it()
+    {
+        const string Stray = "[Nbpf.Kernel.StructOps(\"tcp_congestion_ops\")] public static class Stray { }";
+        var compilation = Project("Stray");
+        Assert.Empty(Build(compilation).Diagnostics);
+
+        var stray = compilation.AddSyntaxTrees(SourceProject.Tree("/p/Stray.cs", Stray));
+        var diagnostic = Assert.Single(Build(stray).Diagnostics);
+        Assert.Contains("is not nested in a [BpfObject] class", diagnostic.Message);
+        Assert.Equal("/p/Stray.cs", LiveCompiler.Locate(stray, diagnostic).SourceTree!.FilePath);
+        Assert.Empty(Build(compilation).Diagnostics);
+
+        // With no object at all in the project, a build reports it all the same.
+        var alone = SourceProject.Of("Alone", [SourceProject.Tree("/p/Stray.cs", Stray)]);
+        Assert.Single(Build(alone).Diagnostics);
     }
 
     [Fact]

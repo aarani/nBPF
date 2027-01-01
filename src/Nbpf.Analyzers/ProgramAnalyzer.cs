@@ -42,7 +42,7 @@ public sealed class ProgramAnalyzer : DiagnosticAnalyzer
         bool Off(string name) => Property(name).Equals("false", StringComparison.OrdinalIgnoreCase);
 
         // _NbpfRequested is NbpfEnabled as the project set it: an editor's build of its own turns NbpfEnabled off.
-        if (context.Compilation is not CSharpCompilation compilation || Off("_NbpfRequested") || !ObjectSource.Classes(compilation).Any())
+        if (context.Compilation is not CSharpCompilation compilation || Off("_NbpfRequested") || !ObjectSource.Classes(compilation).Concat(ObjectSource.Strays(compilation)).Any())
             return;
 
         var options = new CompilerOptions
@@ -76,7 +76,7 @@ public sealed class ProgramAnalyzer : DiagnosticAnalyzer
     private static void Report(CSharpCompilation compilation, LiveBuild build, SemanticModelAnalysisContext context)
     {
         var tree = context.SemanticModel.SyntaxTree;
-        var program = ObjectSource.Classes(compilation).First().Locations.First(l => l.IsInSource);
+        var program = ObjectSource.Classes(compilation).Concat(ObjectSource.Strays(compilation)).First().Locations.First(l => l.IsInSource);
         foreach (var diagnostic in build.Diagnostics)
         {
             var location = LiveCompiler.Locate(compilation, diagnostic);

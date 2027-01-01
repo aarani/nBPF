@@ -52,6 +52,9 @@ internal static class LiveCompiler
     // The fingerprints of a compilation do not change, and an editor asks about one compilation many times.
     private static readonly ConditionalWeakTable<Compilation, Lazy<IReadOnlyList<ObjectSource>>> Sources = new();
 
+    // The shapes of a compilation, asked for again with it: a project that cannot be written just now is not emitted again until it changes.
+    private static readonly ConditionalWeakTable<Compilation, IReadOnlyList<LiveObject>> Shaped = new();
+
     private sealed record Image(byte[] Assembly, byte[] Symbols);
 
     private static readonly ConditionalWeakTable<Compilation, Image> Images = new();
@@ -72,11 +75,12 @@ internal static class LiveCompiler
     internal static LiveBuild? Build(CSharpCompilation compilation, CompilerOptions options, CancellationToken token, bool listing = false)
     {
         var sources = SourcesOf(compilation, token);
-        if (sources.Count == 0 && !listing)
+        var strays = ObjectSource.Strays(compilation).Select(s => s.ToDisplayString()).Order(StringComparer.Ordinal).ToList();
+        if (sources.Count == 0 && strays.Count == 0 && !listing)
             return null;
 
         var declarations = sources.OrderBy(s => s.Class.ToDisplayString(), StringComparer.Ordinal).SelectMany(s => s.Declarations).ToList();
-        var key = Key(options) + string.Concat(sources.Select(s => s.Fingerprint).Order(StringComparer.Ordinal));
+        var key = Key(options) + string.Concat(sources.Select(s => s.Fingerprint).Order(StringComparer.Ordinal)) + string.Join(" ", strays);
         if (!listing && Builds.TryGetValue(key, out var kept))
             return new LiveBuild(kept.Diagnostics.Select(d => Back(d, declarations)).ToList(), kept.Objects, []);
 
@@ -128,19 +132,22 @@ internal static class LiveCompiler
         {
             TargetKernel = new KernelVersion(int.MaxValue, 0), CheckHelpers = false, CheckLoopBounds = false, CheckPacketBounds = false,
         };
+        if (Shaped.TryGetValue(compilation, out var shaped))
+            return shaped;
         var sources = SourcesOf(compilation, token);
         var made = new Dictionary<ObjectSource, byte[]?>();
         foreach (var source in sources)
             if (Objects.TryGetValue("shape " + source.Fingerprint, out var known))
                 made[source] = known.ObjectFile;
 
-        void CompileMissing(CSharpCompilation from)
+        // Whether the project was written, so that having no object of one of its classes is that class's own doing.
+        bool CompileMissing(CSharpCompilation from)
         {
-            if (sources.All(s => made.TryGetValue(s, out var bytes) && bytes is not null) || Emit(from, token) is not { } image)
-                return;
+            if (Emit(from, token) is not { } image)
+                return false;
             using var set = Open(from, image, token, out var assembly);
             if (assembly is null)
-                return;
+                return false;
             var diagnostics = new DiagnosticBag();
             foreach (var model in ObjectModelReader.Read(assembly, diagnostics))
             {
@@ -148,17 +155,21 @@ internal static class LiveCompiler
                 if (Source(sources, model) is { } source && !(made.TryGetValue(source, out var bytes) && bytes is not null))
                     made[source] = CompileAlone(model, options).Result.ObjectFile;
             }
+            return true;
         }
+
+        bool Missing() => sources.Any(s => !(made.TryGetValue(s, out var bytes) && bytes is not null));
 
         if (sources.Any(s => !made.ContainsKey(s)))
         {
             CompileMissing(compilation);
-            CompileMissing(Stubs.Of(compilation, token));
+            var written = Missing() && CompileMissing(Stubs.Of(compilation, token));
             foreach (var source in sources)
-                Keep(Objects, "shape " + source.Fingerprint, new KeptObject([], [], made.TryGetValue(source, out var bytes) ? bytes : null));
+                if (made.TryGetValue(source, out var bytes) && (bytes is not null || written))
+                    Keep(Objects, "shape " + source.Fingerprint, new KeptObject([], [], bytes));
         }
 
-        return sources.Select(s => new LiveObject(s.Name, made.TryGetValue(s, out var bytes) ? bytes : null, null)).ToList();
+        return Shaped.GetValue(compilation, _ => sources.Select(s => new LiveObject(s.Name, made.TryGetValue(s, out var bytes) ? bytes : null, null)).ToList());
     }
 
     /// <summary>

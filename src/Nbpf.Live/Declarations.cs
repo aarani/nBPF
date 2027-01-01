@@ -20,13 +20,19 @@ internal sealed record ObjectSource(string Name, INamedTypeSymbol Class, string 
     internal const string BpfObjectAttribute = "Nbpf.Kernel.BpfObjectAttribute";
 
     /// <summary>The <c>[BpfObject]</c> classes the compilation declares, in its order.</summary>
-    internal static IEnumerable<INamedTypeSymbol> Classes(Compilation compilation)
-    {
-        // A project that does not see the attribute has no programs, and is not walked.
-        if (compilation.GetTypeByMetadataName(BpfObjectAttribute) is null)
-            return [];
-        return Types(compilation.Assembly.GlobalNamespace).Where(type => type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == BpfObjectAttribute));
-    }
+    internal static IEnumerable<INamedTypeSymbol> Classes(Compilation compilation) => Declared(compilation).Where(type => Has(type, BpfObjectAttribute));
+
+    /// <summary>
+    /// The <c>[StructOps]</c> classes that no <c>[BpfObject]</c> class holds: a mistake the compiler reports of the assembly, which is part of no object.
+    /// </summary>
+    internal static IEnumerable<INamedTypeSymbol> Strays(Compilation compilation) => Declared(compilation)
+        .Where(type => Has(type, "Nbpf.Kernel.StructOpsAttribute") && (type.ContainingType is not { } outer || !Has(outer, BpfObjectAttribute)));
+
+    private static bool Has(INamedTypeSymbol type, string attribute) => type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == attribute);
+
+    // A project that does not see the attribute has no programs, and is not walked.
+    private static IEnumerable<INamedTypeSymbol> Declared(Compilation compilation) =>
+        compilation.GetTypeByMetadataName(BpfObjectAttribute) is null ? [] : Types(compilation.Assembly.GlobalNamespace);
 
     private static IEnumerable<INamedTypeSymbol> Types(INamespaceOrTypeSymbol container)
     {
