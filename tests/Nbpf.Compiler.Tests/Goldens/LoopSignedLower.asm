@@ -15,9 +15,9 @@ LoopSignedLower.Run:  ; 56 slots, stack 8 bytes (0 spilled)
    12: if r3 <= r2 goto +0x2
    13: w0 = 0x2
    14: exit
-   15: w2 = *(u8 *)(r1 + 0x0)
-   16: w2 &= 0x7
-   17: w1 = *(u8 *)(r1 + 0x0)
+   15: w1 = *(u8 *)(r1 + 0x0)
+   16: r2 = r1
+   17: w2 &= 0x7
    18: w1 <<= 0x18
    19: w1 s>>= 0x18
    20: r3 = 0x0

@@ -11,7 +11,7 @@ internal static class CheckedOffsetModel
     internal const uint Aborted = 0, Drop = 1, Pass = 2, Tx = 3;
 
     internal static readonly string[] Programs =
-        ["AfterAComparison", "SumMadeFirst", "MaskedAfterAComparison", "SignedComparison", "AgainstAValue", "Unbounded", "KeptAcrossACall"];
+        ["AfterAComparison", "FieldCompared", "SumMadeFirst", "MaskedAfterAComparison", "SignedComparison", "AgainstAValue", "Unbounded", "KeptAcrossACall"];
 
     private static readonly uint[][] Words =
     [
@@ -77,7 +77,7 @@ internal static class CheckedOffsetModel
 
         switch (program)
         {
-            case "AfterAComparison" or "SumMadeFirst" when n > 64:
+            case "AfterAComparison" or "FieldCompared" or "SumMadeFirst" when n > 64:
             case "MaskedAfterAComparison" when n > 63:
                 return Pass;
             case "AgainstAValue":

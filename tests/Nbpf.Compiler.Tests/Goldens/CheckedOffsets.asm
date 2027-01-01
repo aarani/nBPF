@@ -23,6 +23,29 @@ CheckedOffsets.AfterAComparison:  ; 21 slots, stack 0 bytes (0 spilled)
    19: w0 = 0x1
    20: exit
 
+CheckedOffsets.FieldCompared:  ; 21 slots, stack 0 bytes (0 spilled)
+    0: w2 = *(u32 *)(r1 + 0x0)
+    1: w1 = *(u32 *)(r1 + 0x4)
+    2: r3 = r2
+    3: r3 += 0x12
+    4: if r3 > r1 goto +0x7
+    5: w3 = *(u32 *)(r2 + 0xe)
+    6: if w3 > 0x40 goto +0x5
+    7: w3 += 0x12
+    8: r2 += r3
+    9: r3 = r2
+   10: r3 += 0x1
+   11: if r3 <= r1 goto +0x2
+   12: w0 = 0x2
+   13: exit
+   14: w1 = *(u8 *)(r2 + 0x0)
+   15: w1 &= 0x1
+   16: if w1 != 0x0 goto +0x2
+   17: w0 = 0x3
+   18: exit
+   19: w0 = 0x1
+   20: exit
+
 CheckedOffsets.SumMadeFirst:  ; 23 slots, stack 0 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x0)
     1: w1 = *(u32 *)(r1 + 0x4)

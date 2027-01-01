@@ -116,14 +116,14 @@ TunnelKeys.EncapsulateWhole:  ; 59 slots, stack 56 bytes (0 spilled)
         ; insn 8: MapFd routes
         ; insn 53: Call TunnelKeys.Store
 
-TunnelKeys.Decapsulate:  ; 68 slots, stack 112 bytes (0 spilled)
+TunnelKeys.Decapsulate:  ; 66 slots, stack 112 bytes (0 spilled)
     0: r6 = r1
     1: *(u32 *)(r10 - 0x70) = 0x0
     2: r1 = map[readFlags] ll
     4: r2 = r10
     5: r2 += -0x70
     6: call 0x1
-    7: if r0 == 0x0 goto +0x3a
+    7: if r0 == 0x0 goto +0x38
     8: r7 = *(u64 *)(r0 + 0x0)
     9: *(u64 *)(r10 - 0x30) = 0x0
    10: *(u64 *)(r10 - 0x28) = 0x0
@@ -145,48 +145,46 @@ TunnelKeys.Decapsulate:  ; 68 slots, stack 112 bytes (0 spilled)
    26: r3 = 0x1c
    27: call 0x14
    28: *(u64 *)(r10 - 0x68) = r0
-   29: r1 = *(u64 *)(r10 - 0x68)
-   30: *(u64 *)(r10 - 0x60) = r1
-   31: r1 = *(u64 *)(r10 - 0x60)
-   32: if r1 == 0x0 goto +0x8
-   33: r7 |= 0x1
-   34: r1 = r6
-   35: r4 = r7
-   36: r2 = r10
-   37: r2 += -0x30
-   38: r3 = 0x1c
-   39: call 0x14
-   40: *(u64 *)(r10 - 0x60) = r0
-   41: w1 = *(u32 *)(r10 - 0x30)
-   42: *(u32 *)(r10 - 0x58) = w1
-   43: w1 = *(u32 *)(r10 - 0x2c)
-   44: *(u32 *)(r10 - 0x54) = w1
-   45: w1 = *(u32 *)(r10 - 0x28)
-   46: *(u32 *)(r10 - 0x50) = w1
-   47: w1 = *(u32 *)(r10 - 0x24)
-   48: *(u32 *)(r10 - 0x4c) = w1
-   49: w1 = *(u32 *)(r10 - 0x20)
-   50: *(u32 *)(r10 - 0x48) = w1
-   51: w1 = *(u8 *)(r10 - 0x1c)
-   52: *(u8 *)(r10 - 0x34) = w1
-   53: w1 = *(u8 *)(r10 - 0x1b)
-   54: *(u8 *)(r10 - 0x33) = w1
-   55: w1 = *(u16 *)(r10 - 0x1a)
-   56: r1 = be16 r1
-   57: *(u16 *)(r10 - 0x32) = w1
-   58: r1 = map[received] ll
-   60: r2 = r10
-   61: r2 += -0x30
-   62: r3 = r10
-   63: r3 += -0x68
-   64: r4 = 0x0
-   65: call 0x2
-   66: w0 = 0x0
-   67: exit
+   29: *(u64 *)(r10 - 0x60) = r0
+   30: if r0 == 0x0 goto +0x8
+   31: r7 |= 0x1
+   32: r1 = r6
+   33: r4 = r7
+   34: r2 = r10
+   35: r2 += -0x30
+   36: r3 = 0x1c
+   37: call 0x14
+   38: *(u64 *)(r10 - 0x60) = r0
+   39: w1 = *(u32 *)(r10 - 0x30)
+   40: *(u32 *)(r10 - 0x58) = w1
+   41: w1 = *(u32 *)(r10 - 0x2c)
+   42: *(u32 *)(r10 - 0x54) = w1
+   43: w1 = *(u32 *)(r10 - 0x28)
+   44: *(u32 *)(r10 - 0x50) = w1
+   45: w1 = *(u32 *)(r10 - 0x24)
+   46: *(u32 *)(r10 - 0x4c) = w1
+   47: w1 = *(u32 *)(r10 - 0x20)
+   48: *(u32 *)(r10 - 0x48) = w1
+   49: w1 = *(u8 *)(r10 - 0x1c)
+   50: *(u8 *)(r10 - 0x34) = w1
+   51: w1 = *(u8 *)(r10 - 0x1b)
+   52: *(u8 *)(r10 - 0x33) = w1
+   53: w1 = *(u16 *)(r10 - 0x1a)
+   54: r1 = be16 r1
+   55: *(u16 *)(r10 - 0x32) = w1
+   56: r1 = map[received] ll
+   58: r2 = r10
+   59: r2 += -0x30
+   60: r3 = r10
+   61: r3 += -0x68
+   62: r4 = 0x0
+   63: call 0x2
+   64: w0 = 0x0
+   65: exit
         ; insn 2: MapFd readFlags
-        ; insn 58: MapFd received
+        ; insn 56: MapFd received
 
-TunnelKeys.DecapsulateWhole:  ; 64 slots, stack 104 bytes (0 spilled)
+TunnelKeys.DecapsulateWhole:  ; 62 slots, stack 104 bytes (0 spilled)
     0: r6 = r1
     1: *(u64 *)(r10 - 0x30) = 0x0
     2: *(u64 *)(r10 - 0x28) = 0x0
@@ -208,49 +206,47 @@ TunnelKeys.DecapsulateWhole:  ; 64 slots, stack 104 bytes (0 spilled)
    18: r4 = 0x0
    19: call 0x14
    20: *(u64 *)(r10 - 0x68) = r0
-   21: r1 = *(u64 *)(r10 - 0x68)
-   22: *(u64 *)(r10 - 0x60) = r1
-   23: r1 = *(u64 *)(r10 - 0x60)
-   24: if r1 == 0x0 goto +0x7
-   25: r1 = r6
-   26: r2 = r10
-   27: r2 += -0x30
-   28: r3 = 0x2c
-   29: r4 = 0x1
-   30: call 0x14
-   31: *(u64 *)(r10 - 0x60) = r0
-   32: w1 = *(u32 *)(r10 - 0x30)
-   33: *(u32 *)(r10 - 0x58) = w1
-   34: w1 = *(u32 *)(r10 - 0x2c)
-   35: *(u32 *)(r10 - 0x54) = w1
-   36: w1 = *(u32 *)(r10 - 0x28)
-   37: *(u32 *)(r10 - 0x50) = w1
-   38: w1 = *(u32 *)(r10 - 0x24)
-   39: *(u32 *)(r10 - 0x4c) = w1
-   40: w1 = *(u32 *)(r10 - 0x20)
-   41: *(u32 *)(r10 - 0x48) = w1
-   42: w1 = *(u32 *)(r10 - 0x14)
-   43: *(u32 *)(r10 - 0x44) = w1
-   44: w1 = *(u32 *)(r10 - 0x10)
-   45: *(u32 *)(r10 - 0x40) = w1
-   46: w1 = *(u32 *)(r10 - 0xc)
-   47: *(u32 *)(r10 - 0x3c) = w1
-   48: w1 = *(u32 *)(r10 - 0x8)
-   49: *(u32 *)(r10 - 0x38) = w1
-   50: w1 = *(u8 *)(r10 - 0x1c)
-   51: *(u8 *)(r10 - 0x34) = w1
-   52: w1 = *(u8 *)(r10 - 0x1b)
-   53: *(u8 *)(r10 - 0x33) = w1
-   54: r1 = map[received] ll
-   56: r2 = r10
-   57: r2 += -0x30
-   58: r3 = r10
-   59: r3 += -0x68
-   60: r4 = 0x0
-   61: call 0x2
-   62: w0 = 0x0
-   63: exit
-        ; insn 54: MapFd received
+   21: *(u64 *)(r10 - 0x60) = r0
+   22: if r0 == 0x0 goto +0x7
+   23: r1 = r6
+   24: r2 = r10
+   25: r2 += -0x30
+   26: r3 = 0x2c
+   27: r4 = 0x1
+   28: call 0x14
+   29: *(u64 *)(r10 - 0x60) = r0
+   30: w1 = *(u32 *)(r10 - 0x30)
+   31: *(u32 *)(r10 - 0x58) = w1
+   32: w1 = *(u32 *)(r10 - 0x2c)
+   33: *(u32 *)(r10 - 0x54) = w1
+   34: w1 = *(u32 *)(r10 - 0x28)
+   35: *(u32 *)(r10 - 0x50) = w1
+   36: w1 = *(u32 *)(r10 - 0x24)
+   37: *(u32 *)(r10 - 0x4c) = w1
+   38: w1 = *(u32 *)(r10 - 0x20)
+   39: *(u32 *)(r10 - 0x48) = w1
+   40: w1 = *(u32 *)(r10 - 0x14)
+   41: *(u32 *)(r10 - 0x44) = w1
+   42: w1 = *(u32 *)(r10 - 0x10)
+   43: *(u32 *)(r10 - 0x40) = w1
+   44: w1 = *(u32 *)(r10 - 0xc)
+   45: *(u32 *)(r10 - 0x3c) = w1
+   46: w1 = *(u32 *)(r10 - 0x8)
+   47: *(u32 *)(r10 - 0x38) = w1
+   48: w1 = *(u8 *)(r10 - 0x1c)
+   49: *(u8 *)(r10 - 0x34) = w1
+   50: w1 = *(u8 *)(r10 - 0x1b)
+   51: *(u8 *)(r10 - 0x33) = w1
+   52: r1 = map[received] ll
+   54: r2 = r10
+   55: r2 += -0x30
+   56: r3 = r10
+   57: r3 += -0x68
+   58: r4 = 0x0
+   59: call 0x2
+   60: w0 = 0x0
+   61: exit
+        ; insn 52: MapFd received
 
 TunnelKeys.SetSizes:  ; 104 slots, stack 48 bytes (0 spilled)
     0: r6 = r1

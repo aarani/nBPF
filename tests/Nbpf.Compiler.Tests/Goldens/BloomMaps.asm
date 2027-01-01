@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.BloomMaps
 
-BloomMaps.Ask:  ; 34 slots, stack 16 bytes (0 spilled)
+BloomMaps.Ask:  ; 33 slots, stack 16 bytes (0 spilled)
     0: r1 = global[probe] ll
     2: r1 = *(u64 *)(r1 + 0x0)
     3: *(u64 *)(r10 - 0x8) = r1
@@ -21,17 +21,16 @@ BloomMaps.Ask:  ; 34 slots, stack 16 bytes (0 spilled)
    20: r1 = global[addition] ll
    22: r1 = *(u64 *)(r1 + 0x0)
    23: *(u64 *)(r10 - 0x10) = r1
-   24: r1 = *(u64 *)(r10 - 0x10)
-   25: if r1 == 0x0 goto +0x6
-   26: r1 = map[seen] ll
-   28: r2 = r10
-   29: r2 += -0x10
-   30: r3 = 0x0
-   31: call 0x57
-   32: w0 = 0x2
-   33: exit
+   24: if r1 == 0x0 goto +0x6
+   25: r1 = map[seen] ll
+   27: r2 = r10
+   28: r2 += -0x10
+   29: r3 = 0x0
+   30: call 0x57
+   31: w0 = 0x2
+   32: exit
         ; insn 0: GlobalData probe
         ; insn 4: MapFd seen
         ; insn 17: GlobalData found
         ; insn 20: GlobalData addition
-        ; insn 26: MapFd seen
+        ; insn 25: MapFd seen

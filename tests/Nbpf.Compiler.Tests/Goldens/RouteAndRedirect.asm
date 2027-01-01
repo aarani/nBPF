@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.RouteAndRedirect
 
-RouteAndRedirect.Lookup:  ; 68 slots, stack 72 bytes (0 spilled)
+RouteAndRedirect.Lookup:  ; 66 slots, stack 72 bytes (0 spilled)
     0: r6 = r1
     1: *(u64 *)(r10 - 0x40) = 0x0
     2: *(u64 *)(r10 - 0x38) = 0x0
@@ -30,49 +30,47 @@ RouteAndRedirect.Lookup:  ; 68 slots, stack 72 bytes (0 spilled)
    28: r2 += -0x48
    29: call 0x1
    30: r8 = r0
-   31: if r7 == 0x0 goto +0x22
-   32: if r8 == 0x0 goto +0x21
+   31: if r7 == 0x0 goto +0x20
+   32: if r8 == 0x0 goto +0x1f
    33: w1 = *(u32 *)(r7 + 0x0)
-   34: if w1 != 0x0 goto +0x2
+   34: if w1 != 0x0 goto +0x1
    35: w1 = *(u32 *)(r6 + 0x24)
-   36: goto +0x1
-   37: w1 = *(u32 *)(r7 + 0x0)
-   38: *(u32 *)(r10 - 0x38) = w1
-   39: w1 = *(u32 *)(r7 + 0x4)
-   40: w1 &= 0x8
-   41: if w1 == 0x0 goto +0x2
-   42: w1 = *(u32 *)(r7 + 0x8)
-   43: *(u32 *)(r10 - 0x10) = w1
-   44: w1 = *(u32 *)(r7 + 0x4)
-   45: w1 &= 0x20
-   46: if w1 == 0x0 goto +0x2
-   47: w1 = *(u32 *)(r7 + 0xc)
-   48: *(u32 *)(r10 - 0xc) = w1
-   49: w1 = *(u32 *)(r7 + 0x10)
-   50: if w1 == 0x0 goto +0x1
-   51: *(u16 *)(r10 - 0x3a) = 0x0
-   52: w4 = *(u32 *)(r7 + 0x4)
-   53: r1 = r6
-   54: r2 = r10
-   55: r2 += -0x40
-   56: r3 = 0x40
-   57: call 0x45
-   58: *(u64 *)(r8 + 0x0) = r0
-   59: r2 = r8
-   60: r1 = r10
-   61: r1 += -0x40
-   62: call RouteAndRedirect.Record
-   63: r1 = *(u64 *)(r8 + 0x10)
-   64: r1 += 0x1
-   65: *(u64 *)(r8 + 0x10) = r1
-   66: w0 = 0x2
-   67: exit
+   36: *(u32 *)(r10 - 0x38) = w1
+   37: w1 = *(u32 *)(r7 + 0x4)
+   38: w1 &= 0x8
+   39: if w1 == 0x0 goto +0x2
+   40: w1 = *(u32 *)(r7 + 0x8)
+   41: *(u32 *)(r10 - 0x10) = w1
+   42: w1 = *(u32 *)(r7 + 0x4)
+   43: w1 &= 0x20
+   44: if w1 == 0x0 goto +0x2
+   45: w1 = *(u32 *)(r7 + 0xc)
+   46: *(u32 *)(r10 - 0xc) = w1
+   47: w1 = *(u32 *)(r7 + 0x10)
+   48: if w1 == 0x0 goto +0x1
+   49: *(u16 *)(r10 - 0x3a) = 0x0
+   50: w4 = *(u32 *)(r7 + 0x4)
+   51: r1 = r6
+   52: r2 = r10
+   53: r2 += -0x40
+   54: r3 = 0x40
+   55: call 0x45
+   56: *(u64 *)(r8 + 0x0) = r0
+   57: r2 = r8
+   58: r1 = r10
+   59: r1 += -0x40
+   60: call RouteAndRedirect.Record
+   61: r1 = *(u64 *)(r8 + 0x10)
+   62: r1 += 0x1
+   63: *(u64 *)(r8 + 0x10) = r1
+   64: w0 = 0x2
+   65: exit
         ; insn 13: Call RouteAndRedirect.Read
         ; insn 18: MapFd request
         ; insn 25: MapFd report
-        ; insn 62: Call RouteAndRedirect.Record
+        ; insn 60: Call RouteAndRedirect.Record
 
-RouteAndRedirect.LookupXdp:  ; 68 slots, stack 72 bytes (0 spilled)
+RouteAndRedirect.LookupXdp:  ; 66 slots, stack 72 bytes (0 spilled)
     0: r6 = r1
     1: *(u64 *)(r10 - 0x40) = 0x0
     2: *(u64 *)(r10 - 0x38) = 0x0
@@ -102,47 +100,45 @@ RouteAndRedirect.LookupXdp:  ; 68 slots, stack 72 bytes (0 spilled)
    28: r2 += -0x48
    29: call 0x1
    30: r8 = r0
-   31: if r7 == 0x0 goto +0x22
-   32: if r8 == 0x0 goto +0x21
+   31: if r7 == 0x0 goto +0x20
+   32: if r8 == 0x0 goto +0x1f
    33: w1 = *(u32 *)(r7 + 0x0)
-   34: if w1 != 0x0 goto +0x2
+   34: if w1 != 0x0 goto +0x1
    35: w1 = *(u32 *)(r6 + 0xc)
-   36: goto +0x1
-   37: w1 = *(u32 *)(r7 + 0x0)
-   38: *(u32 *)(r10 - 0x38) = w1
-   39: w1 = *(u32 *)(r7 + 0x4)
-   40: w1 &= 0x8
-   41: if w1 == 0x0 goto +0x2
-   42: w1 = *(u32 *)(r7 + 0x8)
-   43: *(u32 *)(r10 - 0x10) = w1
-   44: w1 = *(u32 *)(r7 + 0x4)
-   45: w1 &= 0x20
-   46: if w1 == 0x0 goto +0x2
-   47: w1 = *(u32 *)(r7 + 0xc)
-   48: *(u32 *)(r10 - 0xc) = w1
-   49: w1 = *(u32 *)(r7 + 0x10)
-   50: if w1 == 0x0 goto +0x1
-   51: *(u16 *)(r10 - 0x3a) = 0x0
-   52: w4 = *(u32 *)(r7 + 0x4)
-   53: r1 = r6
-   54: r2 = r10
-   55: r2 += -0x40
-   56: r3 = 0x40
-   57: call 0x45
-   58: *(u64 *)(r8 + 0x0) = r0
-   59: r2 = r8
-   60: r1 = r10
-   61: r1 += -0x40
-   62: call RouteAndRedirect.Record
-   63: r1 = *(u64 *)(r8 + 0x10)
-   64: r1 += 0x1
-   65: *(u64 *)(r8 + 0x10) = r1
-   66: w0 = 0x1
-   67: exit
+   36: *(u32 *)(r10 - 0x38) = w1
+   37: w1 = *(u32 *)(r7 + 0x4)
+   38: w1 &= 0x8
+   39: if w1 == 0x0 goto +0x2
+   40: w1 = *(u32 *)(r7 + 0x8)
+   41: *(u32 *)(r10 - 0x10) = w1
+   42: w1 = *(u32 *)(r7 + 0x4)
+   43: w1 &= 0x20
+   44: if w1 == 0x0 goto +0x2
+   45: w1 = *(u32 *)(r7 + 0xc)
+   46: *(u32 *)(r10 - 0xc) = w1
+   47: w1 = *(u32 *)(r7 + 0x10)
+   48: if w1 == 0x0 goto +0x1
+   49: *(u16 *)(r10 - 0x3a) = 0x0
+   50: w4 = *(u32 *)(r7 + 0x4)
+   51: r1 = r6
+   52: r2 = r10
+   53: r2 += -0x40
+   54: r3 = 0x40
+   55: call 0x45
+   56: *(u64 *)(r8 + 0x0) = r0
+   57: r2 = r8
+   58: r1 = r10
+   59: r1 += -0x40
+   60: call RouteAndRedirect.Record
+   61: r1 = *(u64 *)(r8 + 0x10)
+   62: r1 += 0x1
+   63: *(u64 *)(r8 + 0x10) = r1
+   64: w0 = 0x1
+   65: exit
         ; insn 13: Call RouteAndRedirect.Read
         ; insn 18: MapFd request
         ; insn 25: MapFd report
-        ; insn 62: Call RouteAndRedirect.Record
+        ; insn 60: Call RouteAndRedirect.Record
 
 RouteAndRedirect.Neighbour:  ; 58 slots, stack 72 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x40) = 0x0
@@ -205,7 +201,7 @@ RouteAndRedirect.Neighbour:  ; 58 slots, stack 72 bytes (0 spilled)
         ; insn 18: MapFd request
         ; insn 25: MapFd report
 
-RouteAndRedirect.Forward:  ; 76 slots, stack 96 bytes (0 spilled)
+RouteAndRedirect.Forward:  ; 75 slots, stack 96 bytes (0 spilled)
     0: r6 = r1
     1: *(u64 *)(r10 - 0x40) = 0x0
     2: *(u64 *)(r10 - 0x38) = 0x0
@@ -229,7 +225,7 @@ RouteAndRedirect.Forward:  ; 76 slots, stack 96 bytes (0 spilled)
    21: r2 += -0x60
    22: call 0x1
    23: r7 = r0
-   24: if r7 == 0x0 goto +0x31
+   24: if r7 == 0x0 goto +0x30
    25: w1 = *(u32 *)(r6 + 0x24)
    26: *(u32 *)(r10 - 0x38) = w1
    27: r1 = r6
@@ -251,36 +247,35 @@ RouteAndRedirect.Forward:  ; 76 slots, stack 96 bytes (0 spilled)
    43: r1 += 0x1
    44: *(u64 *)(r7 + 0x10) = r1
    45: if w6 == 0x0 goto +0x1
-   46: if w6 != 0x7 goto +0x1b
+   46: if w6 != 0x7 goto +0x1a
    47: *(u64 *)(r10 - 0x58) = 0x0
    48: *(u64 *)(r10 - 0x50) = 0x0
    49: *(u32 *)(r10 - 0x48) = 0x0
    50: w1 = *(u8 *)(r10 - 0x40)
    51: *(u32 *)(r10 - 0x58) = w1
-   52: w1 = *(u8 *)(r10 - 0x40)
-   53: if w1 != 0x2 goto +0x3
-   54: w1 = *(u32 *)(r10 - 0x20)
-   55: *(u32 *)(r10 - 0x54) = w1
-   56: goto +0x8
-   57: w1 = *(u32 *)(r10 - 0x20)
-   58: *(u32 *)(r10 - 0x54) = w1
-   59: w1 = *(u32 *)(r10 - 0x1c)
-   60: *(u32 *)(r10 - 0x50) = w1
-   61: w1 = *(u32 *)(r10 - 0x18)
-   62: *(u32 *)(r10 - 0x4c) = w1
-   63: w1 = *(u32 *)(r10 - 0x14)
-   64: *(u32 *)(r10 - 0x48) = w1
-   65: w1 = *(u32 *)(r10 - 0x38)
-   66: r2 = r10
-   67: r2 += -0x58
-   68: r3 = 0x14
-   69: r4 = 0x0
-   70: call 0x98
-   71: *(u64 *)(r7 + 0x8) = r0
-   72: w0 = w0
-   73: exit
-   74: w0 = 0x2
-   75: exit
+   52: if w1 != 0x2 goto +0x3
+   53: w1 = *(u32 *)(r10 - 0x20)
+   54: *(u32 *)(r10 - 0x54) = w1
+   55: goto +0x8
+   56: w1 = *(u32 *)(r10 - 0x20)
+   57: *(u32 *)(r10 - 0x54) = w1
+   58: w1 = *(u32 *)(r10 - 0x1c)
+   59: *(u32 *)(r10 - 0x50) = w1
+   60: w1 = *(u32 *)(r10 - 0x18)
+   61: *(u32 *)(r10 - 0x4c) = w1
+   62: w1 = *(u32 *)(r10 - 0x14)
+   63: *(u32 *)(r10 - 0x48) = w1
+   64: w1 = *(u32 *)(r10 - 0x38)
+   65: r2 = r10
+   66: r2 += -0x58
+   67: r3 = 0x14
+   68: r4 = 0x0
+   69: call 0x98
+   70: *(u64 *)(r7 + 0x8) = r0
+   71: w0 = w0
+   72: exit
+   73: w0 = 0x2
+   74: exit
         ; insn 13: Call RouteAndRedirect.Read
         ; insn 18: MapFd report
         ; insn 41: Call RouteAndRedirect.Record
@@ -396,110 +391,105 @@ RouteAndRedirect.Leaving:  ; 27 slots, stack 72 bytes (0 spilled)
         ; insn 13: Call RouteAndRedirect.Read
         ; insn 16: MapFd left
 
-RouteAndRedirect.Read:  ; 103 slots, stack 0 bytes (0 spilled)
+RouteAndRedirect.Read:  ; 98 slots, stack 0 bytes (0 spilled)
     0: r4 = r1
     1: r4 += 0xe
-    2: if r4 > r2 goto +0x62
+    2: if r4 > r2 goto +0x5d
     3: w4 = *(u16 *)(r1 + 0xc)
-    4: if w4 != 0x8 goto +0x1f
-    5: r4 = r1
-    6: r4 += 0x22
-    7: if r4 > r2 goto +0x5d
-    8: w4 = *(u8 *)(r1 + 0xe)
-    9: w4 &= 0xf
-   10: if w4 != 0x5 goto +0x5a
-   11: w4 = *(u8 *)(r1 + 0x17)
-   12: if w4 != 0x11 goto +0x58
-   13: r4 = r1
-   14: r4 += 0x2a
-   15: if r4 > r2 goto +0x55
-   16: w4 = *(u16 *)(r1 + 0x24)
-   17: if w4 != 0x8d13 goto +0x53
+    4: if w4 != 0x8 goto +0x1d
+    5: r5 = r1
+    6: r5 += 0x22
+    7: if r5 > r2 goto +0x58
+    8: w5 = *(u8 *)(r1 + 0xe)
+    9: w5 &= 0xf
+   10: if w5 != 0x5 goto +0x55
+   11: w5 = *(u8 *)(r1 + 0x17)
+   12: if w5 != 0x11 goto +0x53
+   13: r0 = r1
+   14: r0 += 0x2a
+   15: if r0 > r2 goto +0x50
+   16: w0 = *(u16 *)(r1 + 0x24)
+   17: if w0 != 0x8d13 goto +0x4e
    18: *(u8 *)(r3 + 0x0) = 0x2
-   19: w4 = *(u8 *)(r1 + 0xf)
-   20: *(u8 *)(r3 + 0xc) = w4
-   21: w4 = *(u8 *)(r1 + 0x17)
-   22: *(u8 *)(r3 + 0x1) = w4
-   23: w4 = *(u16 *)(r1 + 0x22)
-   24: *(u16 *)(r3 + 0x2) = w4
-   25: w4 = *(u16 *)(r1 + 0x24)
-   26: *(u16 *)(r3 + 0x4) = w4
-   27: w4 = *(u16 *)(r1 + 0x10)
-   28: r4 = be16 r4
-   29: *(u16 *)(r3 + 0x6) = w4
-   30: w4 = *(u32 *)(r1 + 0x1a)
-   31: *(u32 *)(r3 + 0x10) = w4
-   32: w4 = *(u32 *)(r1 + 0x1e)
-   33: *(u32 *)(r3 + 0x20) = w4
-   34: w0 = 0x1
-   35: exit
-   36: w4 = *(u16 *)(r1 + 0xc)
-   37: if w4 != 0xdd86 goto +0x3f
-   38: r4 = r1
-   39: r4 += 0x36
-   40: if r4 > r2 goto +0x3c
-   41: w4 = *(u8 *)(r1 + 0x14)
-   42: if w4 != 0x11 goto +0x3a
-   43: r4 = r1
-   44: r4 += 0x3e
-   45: if r4 > r2 goto +0x37
-   46: w4 = *(u16 *)(r1 + 0x38)
-   47: if w4 != 0x8d13 goto +0x35
-   48: r4 = r1
-   49: r4 += 0x1a
-   50: if r4 > r2 goto +0x32
-   51: r4 = r1
-   52: r4 += 0x1e
-   53: if r4 > r2 goto +0x2f
-   54: r4 = r1
-   55: r4 += 0x22
-   56: if r4 > r2 goto +0x2c
-   57: r4 = r1
-   58: r4 += 0x26
-   59: if r4 > r2 goto +0x29
-   60: r4 = r1
-   61: r4 += 0x2a
-   62: if r4 > r2 goto +0x26
-   63: r4 = r1
-   64: r4 += 0x2e
-   65: if r4 > r2 goto +0x23
-   66: r4 = r1
-   67: r4 += 0x32
-   68: if r4 > r2 goto +0x20
-   69: r4 = r1
-   70: r4 += 0x36
-   71: if r4 > r2 goto +0x1d
-   72: *(u8 *)(r3 + 0x0) = 0xa
-   73: w2 = *(u8 *)(r1 + 0x14)
-   74: *(u8 *)(r3 + 0x1) = w2
-   75: w2 = *(u16 *)(r1 + 0x36)
-   76: *(u16 *)(r3 + 0x2) = w2
-   77: w2 = *(u16 *)(r1 + 0x38)
-   78: *(u16 *)(r3 + 0x4) = w2
-   79: w2 = *(u16 *)(r1 + 0x12)
-   80: r2 = be16 r2
-   81: w2 += 0x28
-   82: *(u16 *)(r3 + 0x6) = w2
-   83: w2 = *(u32 *)(r1 + 0x16)
-   84: *(u32 *)(r3 + 0x10) = w2
-   85: w2 = *(u32 *)(r1 + 0x1a)
-   86: *(u32 *)(r3 + 0x14) = w2
-   87: w2 = *(u32 *)(r1 + 0x1e)
-   88: *(u32 *)(r3 + 0x18) = w2
-   89: w2 = *(u32 *)(r1 + 0x22)
-   90: *(u32 *)(r3 + 0x1c) = w2
-   91: w2 = *(u32 *)(r1 + 0x26)
-   92: *(u32 *)(r3 + 0x20) = w2
-   93: w2 = *(u32 *)(r1 + 0x2a)
-   94: *(u32 *)(r3 + 0x24) = w2
-   95: w2 = *(u32 *)(r1 + 0x2e)
-   96: *(u32 *)(r3 + 0x28) = w2
-   97: w1 = *(u32 *)(r1 + 0x32)
-   98: *(u32 *)(r3 + 0x2c) = w1
-   99: w0 = 0x1
-  100: exit
-  101: w0 = 0x0
-  102: exit
+   19: w6 = *(u8 *)(r1 + 0xf)
+   20: *(u8 *)(r3 + 0xc) = w6
+   21: *(u8 *)(r3 + 0x1) = w5
+   22: w5 = *(u16 *)(r1 + 0x22)
+   23: *(u16 *)(r3 + 0x2) = w5
+   24: *(u16 *)(r3 + 0x4) = w0
+   25: w5 = *(u16 *)(r1 + 0x10)
+   26: r5 = be16 r5
+   27: *(u16 *)(r3 + 0x6) = w5
+   28: w5 = *(u32 *)(r1 + 0x1a)
+   29: *(u32 *)(r3 + 0x10) = w5
+   30: w5 = *(u32 *)(r1 + 0x1e)
+   31: *(u32 *)(r3 + 0x20) = w5
+   32: w0 = 0x1
+   33: exit
+   34: if w4 != 0xdd86 goto +0x3d
+   35: r4 = r1
+   36: r4 += 0x36
+   37: if r4 > r2 goto +0x3a
+   38: w4 = *(u8 *)(r1 + 0x14)
+   39: if w4 != 0x11 goto +0x38
+   40: r5 = r1
+   41: r5 += 0x3e
+   42: if r5 > r2 goto +0x35
+   43: w5 = *(u16 *)(r1 + 0x38)
+   44: if w5 != 0x8d13 goto +0x33
+   45: r0 = r1
+   46: r0 += 0x1a
+   47: if r0 > r2 goto +0x30
+   48: r0 = r1
+   49: r0 += 0x1e
+   50: if r0 > r2 goto +0x2d
+   51: r0 = r1
+   52: r0 += 0x22
+   53: if r0 > r2 goto +0x2a
+   54: r0 = r1
+   55: r0 += 0x26
+   56: if r0 > r2 goto +0x27
+   57: r0 = r1
+   58: r0 += 0x2a
+   59: if r0 > r2 goto +0x24
+   60: r0 = r1
+   61: r0 += 0x2e
+   62: if r0 > r2 goto +0x21
+   63: r0 = r1
+   64: r0 += 0x32
+   65: if r0 > r2 goto +0x1e
+   66: r0 = r1
+   67: r0 += 0x36
+   68: if r0 > r2 goto +0x1b
+   69: *(u8 *)(r3 + 0x0) = 0xa
+   70: *(u8 *)(r3 + 0x1) = w4
+   71: w2 = *(u16 *)(r1 + 0x36)
+   72: *(u16 *)(r3 + 0x2) = w2
+   73: *(u16 *)(r3 + 0x4) = w5
+   74: w2 = *(u16 *)(r1 + 0x12)
+   75: r2 = be16 r2
+   76: w2 += 0x28
+   77: *(u16 *)(r3 + 0x6) = w2
+   78: w2 = *(u32 *)(r1 + 0x16)
+   79: *(u32 *)(r3 + 0x10) = w2
+   80: w2 = *(u32 *)(r1 + 0x1a)
+   81: *(u32 *)(r3 + 0x14) = w2
+   82: w2 = *(u32 *)(r1 + 0x1e)
+   83: *(u32 *)(r3 + 0x18) = w2
+   84: w2 = *(u32 *)(r1 + 0x22)
+   85: *(u32 *)(r3 + 0x1c) = w2
+   86: w2 = *(u32 *)(r1 + 0x26)
+   87: *(u32 *)(r3 + 0x20) = w2
+   88: w2 = *(u32 *)(r1 + 0x2a)
+   89: *(u32 *)(r3 + 0x24) = w2
+   90: w2 = *(u32 *)(r1 + 0x2e)
+   91: *(u32 *)(r3 + 0x28) = w2
+   92: w1 = *(u32 *)(r1 + 0x32)
+   93: *(u32 *)(r3 + 0x2c) = w1
+   94: w0 = 0x1
+   95: exit
+   96: w0 = 0x0
+   97: exit
 
 RouteAndRedirect.Record:  ; 56 slots, stack 0 bytes (0 spilled)
     0: w3 = *(u8 *)(r1 + 0x0)

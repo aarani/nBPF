@@ -118,7 +118,7 @@ internal static class DeadStores
     };
 
     /// <summary>The locals whose address an instruction hands on: every use of an address that is not a load from it, a write to it, or a step to a field's.</summary>
-    private static IEnumerable<IrSlot> Escapes(IrInst inst)
+    internal static IEnumerable<IrSlot> Escapes(IrInst inst)
     {
         for (var i = 0; i < inst.Operands.Count; i++)
         {

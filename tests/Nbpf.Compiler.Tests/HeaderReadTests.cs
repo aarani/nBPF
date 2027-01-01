@@ -124,7 +124,7 @@ public class HeaderReadTests
         var check = Assert.Single(optimized.Instructions, i => i.Op == Op.PacketHas);
         Assert.Equal(20, check.Imm);
         var loads = optimized.Instructions.Where(i => i.Op == Op.Load && i.Operands[0].Op == Op.PacketRefAt).ToList();
-        Assert.Equal([12L, 12L, 16L], loads.Select(l => l.Imm)); // saddr twice, daddr
+        Assert.Equal([12L, 16L], loads.Select(l => l.Imm)); // saddr, loaded once for its two reads, and daddr
         Assert.All(loads, l =>
         {
             Assert.Equal(PtrKind.Packet, l.Operands[0].Kind);
