@@ -66,6 +66,7 @@ jobs:
           dotnet test tests/Nbpf.Elf.Tests -c Release --no-build
           dotnet test tests/Nbpf.Testing.Tests -c Release --no-build
           dotnet test tests/Nbpf.Compiler.Tests -c Release --no-build
+          dotnet test tests/Nbpf.Extensions.Hosting.Tests -c Release --no-build
 
   # The NuGet packages, made and used: eng/pack.sh makes every package into a local feed, and eng/pack-smoke.sh builds a program that references only the two
   # meta packages, restored from that feed alone into an empty package cache, and installs and runs the compiler's tool package. Nothing is published.
@@ -119,6 +120,7 @@ jobs:
           sudo modprobe nf_conntrack
           ls -l /sys/kernel/btf/nf_conntrack
           echo "NBPF_EXPECT_MODULES=nf_conntrack" >> "$GITHUB_ENV"
+      # The loader's tests, and then the hosting package's: hosts that start and stop, and what the kernel has attached afterwards.
       - name: Test in privileged Linux container
         run: ./eng/test-linux.sh
       # The C# to BPF compiler's output, loaded into this runner's kernel (the 7.0 leg of
