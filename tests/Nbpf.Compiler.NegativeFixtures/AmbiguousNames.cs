@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nbpf.Kernel;
 
 namespace Nbpf.Compiler.NegativeFixtures;
@@ -48,14 +49,17 @@ public static partial class SharedNames
     [Xdp]
     public static XdpAction run(XdpContext ctx) => XdpAction.Pass;
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     static ulong Add(uint value) => value + SharedNames_Add;
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     static ulong Add(ulong value) => value * 3 + SharedNames_Add;
 
     public static class Nested
     {
         public static class SharedNames
         {
+            [MethodImpl(MethodImplOptions.NoInlining)]
             public static ulong Add(int value) => (ulong)value + 7;
         }
     }

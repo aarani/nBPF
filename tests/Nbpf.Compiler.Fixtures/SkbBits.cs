@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nbpf.Kernel;
 
 namespace Nbpf.Compiler.Fixtures;
@@ -24,5 +25,6 @@ public static partial class SkbBits
     }
 
     /// <summary>The field, in a function of its own so that the host tests can run just it over memory they control.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     public static uint PacketType(KPtr<Vmlinux.SkBuff> skb) => skb.PktType;
 }

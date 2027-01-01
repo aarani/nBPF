@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nbpf.Kernel;
 
 namespace Nbpf.Compiler.Fixtures;
@@ -153,6 +154,7 @@ public static partial class LoopWithCall
 {
     [MaxEntries(1)] static ArrayMap<uint, ulong> total;
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static uint Mix(uint a, uint b) => (a * 31) ^ (b + 7);
 
     [Xdp]

@@ -53,7 +53,7 @@ Subprograms.Mix:  ; 5 slots, stack 0 bytes (0 spilled)
     0: w1 *= 0x1f
     1: w2 += 0x7
     2: w1 ^= w2
-    3: w0 = w1
+    3: r0 = r1
     4: exit
 
 Subprograms.<KeepsValuesAcrossCalls>g__Again|2_0:  ; 2 slots, stack 0 bytes (0 spilled)

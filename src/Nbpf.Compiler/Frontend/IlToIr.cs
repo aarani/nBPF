@@ -62,6 +62,7 @@ public sealed class IlToIr
                 DeadStores.Run(function);
                 Verified(function);
             }
+
         }
 
         StackAccounting.Run(module, Diagnostics);
@@ -70,8 +71,23 @@ public sealed class IlToIr
         LoopChecker.Run(module, Options, Diagnostics);
         if (Options.Optimize && !Diagnostics.HasErrors)
         {
-            // Last, when nothing is left to read the program as it was written: the loop check reads a bound off the very mask this may remove, and is
-            // to say the same of a program whether or not its repeated reads were made one.
+            // Last, when nothing is left to read the program as it was written: the loop check reads a bound off the very mask this may remove, and it
+            // and the stack's count are to say the same of a program whether or not a function of it was inlined or its repeated reads made one.
+
+            // Functions go where they are called, once the locals a header read does not need are gone (a callee's locals are the caller's from then
+            // on). What was a call is then looked at again as one function: a header read in the caller and used in the callee.
+            (callersFirst, var inlined) = Inliner.Run(module.Functions, callersFirst);
+            if (inlined)
+            {
+                HeaderReads.Run(callersFirst);
+                foreach (var function in module.Functions)
+                {
+                    DeadStores.Run(function);
+                    StackAccounting.Frame(function);
+                    Verified(function);
+                }
+            }
+
             var packets = new PacketWrites(callersFirst);
             foreach (var function in module.Functions)
             {

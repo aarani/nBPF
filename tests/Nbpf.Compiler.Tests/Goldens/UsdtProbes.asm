@@ -1430,15 +1430,15 @@ UsdtProbes.Typed:  ; 712 slots, stack 256 bytes (56 spilled)
         ; insn 703: GlobalData Negative
         ; insn 707: GlobalData Beyond
 
-UsdtProbes.SumTwice:  ; 98 slots, stack 32 bytes (0 spilled)
+UsdtProbes.SumTwice:  ; 181 slots, stack 64 bytes (8 spilled)
     0: r6 = r1
     1: *(u64 *)(r10 - 0x8) = 0x0
     2: r1 = r6
     3: call 0xae
-    4: *(u32 *)(r10 - 0x20) = w0
+    4: *(u32 *)(r10 - 0x38) = w0
     5: r1 = map[__bpf_usdt_specs] ll
     7: r2 = r10
-    8: r2 += -0x20
+    8: r2 += -0x38
     9: call 0x1
    10: r7 = r0
    11: if r7 == 0x0 goto +0x43
@@ -1516,20 +1516,102 @@ UsdtProbes.SumTwice:  ; 98 slots, stack 32 bytes (0 spilled)
    83: r1 = *(u64 *)(r10 - 0x8)
    84: r2 = global[Sum] ll
    86: lock *(u64 *)(r2 + 0x0) += r1
-   87: r7 = global[SumAgain] ll
-   89: r1 = r6
-   90: call UsdtProbes.First
-   91: lock *(u64 *)(r7 + 0x0) += r0
-   92: r1 = global[Hits] ll
-   94: r2 = 0x1
-   95: lock *(u64 *)(r1 + 0x0) += r2
-   96: w0 = 0x0
-   97: exit
+   87: r0 = global[SumAgain] ll
+   89: *(u64 *)(r10 - 0x40) = r0
+   90: *(u64 *)(r10 - 0x20) = 0x0
+   91: r1 = r6
+   92: call 0xae
+   93: *(u32 *)(r10 - 0x38) = w0
+   94: r1 = map[__bpf_usdt_specs] ll
+   96: r2 = r10
+   97: r2 += -0x38
+   98: call 0x1
+   99: r8 = r0
+  100: if r8 == 0x0 goto +0x43
+  101: w1 = *(u16 *)(r8 + 0x128)
+  102: w1 <<= 0x10
+  103: w1 s>>= 0x10
+  104: if w1 s<= 0x0 goto +0x3f
+  105: w7 = *(u8 *)(r8 + 0x8)
+  106: *(u64 *)(r10 - 0x28) = 0x0
+  107: if w7 != 0x0 goto +0x3
+  108: r1 = *(u64 *)(r8 + 0x0)
+  109: *(u64 *)(r10 - 0x28) = r1
+  110: goto +0x2a
+  111: r1 = r7
+  112: w1 -= 0x1
+  113: if w1 > 0x2 goto +0x2
+  114: w1 = 0x1
+  115: goto +0x1
+  116: w1 = 0x0
+  117: if w1 == 0x0 goto +0x32
+  118: w1 = *(u16 *)(r8 + 0xe)
+  119: r3 = r6
+  120: r3 += r1
+  121: r1 = r10
+  122: r1 += -0x28
+  123: r2 = 0x8
+  124: call 0x71
+  125: if r0 != 0x0 goto +0x2a
+  126: if w7 != 0x3 goto +0x11
+  127: *(u64 *)(r10 - 0x30) = 0x0
+  128: w1 = *(u16 *)(r8 + 0xa)
+  129: w1 &= 0xfff
+  130: r6 += r1
+  131: r3 = r6
+  132: r1 = r10
+  133: r1 += -0x30
+  134: r2 = 0x8
+  135: call 0x71
+  136: if r0 != 0x0 goto +0x1f
+  137: r1 = *(u64 *)(r10 - 0x28)
+  138: r2 = *(u64 *)(r10 - 0x30)
+  139: w3 = *(u16 *)(r8 + 0xa)
+  140: w3 s>>= 0xc
+  141: r2 <<= r3
+  142: r1 += r2
+  143: *(u64 *)(r10 - 0x28) = r1
+  144: if w7 == 0x1 goto +0x8
+  145: r3 = *(u64 *)(r10 - 0x28)
+  146: r1 = *(u64 *)(r8 + 0x0)
+  147: r3 += r1
+  148: r1 = r10
+  149: r1 += -0x28
+  150: r2 = 0x8
+  151: call 0x70
+  152: if r0 != 0x0 goto +0xf
+  153: w1 = *(u8 *)(r8 + 0x11)
+  154: w1 <<= 0x18
+  155: w1 s>>= 0x18
+  156: r2 = *(u64 *)(r10 - 0x28)
+  157: w1 &= 0x3f
+  158: r2 <<= r1
+  159: *(u64 *)(r10 - 0x28) = r2
+  160: w3 = *(u8 *)(r8 + 0x10)
+  161: if w3 != 0x0 goto +0x2
+  162: r2 >>= r1
+  163: goto +0x1
+  164: r2 s>>= r1
+  165: *(u64 *)(r10 - 0x20) = r2
+  166: w9 = 0x1
+  167: goto +0x1
+  168: w9 = 0x0
+  169: if w9 != 0x0 goto +0x2
+  170: r1 = 0x0
+  171: goto +0x1
+  172: r1 = *(u64 *)(r10 - 0x20)
+  173: r0 = *(u64 *)(r10 - 0x40)
+  174: lock *(u64 *)(r0 + 0x0) += r1
+  175: r1 = global[Hits] ll
+  177: r2 = 0x1
+  178: lock *(u64 *)(r1 + 0x0) += r2
+  179: w0 = 0x0
+  180: exit
         ; insn 5: MapFd __bpf_usdt_specs
         ; insn 84: GlobalData Sum
         ; insn 87: GlobalData SumAgain
-        ; insn 90: Call UsdtProbes.First
-        ; insn 92: GlobalData Hits
+        ; insn 94: MapFd __bpf_usdt_specs
+        ; insn 175: GlobalData Hits
 
 UsdtProbes.Record:  ; 27 slots, stack 8 bytes (0 spilled)
     0: r6 = r1
@@ -1559,90 +1641,3 @@ UsdtProbes.Record:  ; 27 slots, stack 8 bytes (0 spilled)
    26: exit
         ; insn 4: MapFd arguments
         ; insn 11: MapFd read
-
-UsdtProbes.First:  ; 85 slots, stack 32 bytes (0 spilled)
-    0: r6 = r1
-    1: *(u64 *)(r10 - 0x8) = 0x0
-    2: r1 = r6
-    3: call 0xae
-    4: *(u32 *)(r10 - 0x20) = w0
-    5: r1 = map[__bpf_usdt_specs] ll
-    7: r2 = r10
-    8: r2 += -0x20
-    9: call 0x1
-   10: r7 = r0
-   11: if r7 == 0x0 goto +0x43
-   12: w1 = *(u16 *)(r7 + 0x128)
-   13: w1 <<= 0x10
-   14: w1 s>>= 0x10
-   15: if w1 s<= 0x0 goto +0x3f
-   16: w9 = *(u8 *)(r7 + 0x8)
-   17: *(u64 *)(r10 - 0x10) = 0x0
-   18: if w9 != 0x0 goto +0x3
-   19: r1 = *(u64 *)(r7 + 0x0)
-   20: *(u64 *)(r10 - 0x10) = r1
-   21: goto +0x2a
-   22: r1 = r9
-   23: w1 -= 0x1
-   24: if w1 > 0x2 goto +0x2
-   25: w1 = 0x1
-   26: goto +0x1
-   27: w1 = 0x0
-   28: if w1 == 0x0 goto +0x32
-   29: w1 = *(u16 *)(r7 + 0xe)
-   30: r3 = r6
-   31: r3 += r1
-   32: r1 = r10
-   33: r1 += -0x10
-   34: r2 = 0x8
-   35: call 0x71
-   36: if r0 != 0x0 goto +0x2a
-   37: if w9 != 0x3 goto +0x11
-   38: *(u64 *)(r10 - 0x18) = 0x0
-   39: w1 = *(u16 *)(r7 + 0xa)
-   40: w1 &= 0xfff
-   41: r6 += r1
-   42: r3 = r6
-   43: r1 = r10
-   44: r1 += -0x18
-   45: r2 = 0x8
-   46: call 0x71
-   47: if r0 != 0x0 goto +0x1f
-   48: r1 = *(u64 *)(r10 - 0x10)
-   49: r2 = *(u64 *)(r10 - 0x18)
-   50: w3 = *(u16 *)(r7 + 0xa)
-   51: w3 s>>= 0xc
-   52: r2 <<= r3
-   53: r1 += r2
-   54: *(u64 *)(r10 - 0x10) = r1
-   55: if w9 == 0x1 goto +0x8
-   56: r3 = *(u64 *)(r10 - 0x10)
-   57: r1 = *(u64 *)(r7 + 0x0)
-   58: r3 += r1
-   59: r1 = r10
-   60: r1 += -0x10
-   61: r2 = 0x8
-   62: call 0x70
-   63: if r0 != 0x0 goto +0xf
-   64: w1 = *(u8 *)(r7 + 0x11)
-   65: w1 <<= 0x18
-   66: w1 s>>= 0x18
-   67: r2 = *(u64 *)(r10 - 0x10)
-   68: w1 &= 0x3f
-   69: r2 <<= r1
-   70: *(u64 *)(r10 - 0x10) = r2
-   71: w3 = *(u8 *)(r7 + 0x10)
-   72: if w3 != 0x0 goto +0x2
-   73: r2 >>= r1
-   74: goto +0x1
-   75: r2 s>>= r1
-   76: *(u64 *)(r10 - 0x8) = r2
-   77: w8 = 0x1
-   78: goto +0x1
-   79: w8 = 0x0
-   80: if w8 != 0x0 goto +0x2
-   81: r0 = 0x0
-   82: goto +0x1
-   83: r0 = *(u64 *)(r10 - 0x8)
-   84: exit
-        ; insn 5: MapFd __bpf_usdt_specs

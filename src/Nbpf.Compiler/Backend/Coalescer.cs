@@ -7,8 +7,8 @@ namespace Nbpf.Compiler.Backend;
 /// register and the copy nothing (<see cref="Run"/>). Two registers are needed at the same time when one is written where the other still holds a value
 /// that is read later, except by the copy itself: that is the only thing that keeps them apart.</para>
 /// <para>First (<see cref="WidenCleanMoves"/>), a 32-bit move, which exists to clear the upper half of a register, is made a plain copy where the upper
-/// half is clear already: every write of the source is one that clears it (a 32-bit operation, a load of four bytes or less, a byte swap to 16 or 32
-/// bits). That is where <c>w1 = w1</c> came from.</para>
+/// half is clear already: every write of the source that can be the last before the move is one that clears it (a 32-bit operation, a load of four bytes
+/// or less, a byte swap to 16 or 32 bits). That is where <c>w1 = w1</c> came from.</para>
 /// </summary>
 internal static class Coalescer
 {
@@ -44,18 +44,76 @@ internal static class Coalescer
         }
     }
 
-    /// <summary>Makes <c>wA = wB</c> the copy <c>rA = rB</c> where every write of B leaves its upper half zero.</summary>
+    /// <summary>
+    /// Makes <c>wA = wB</c> the copy <c>rA = rB</c> where the upper half of B is zero already: where every write of B that can be the last one before the
+    /// move leaves it zero. That is asked forward over the function, a block starting with the registers that are clear at every jump to it, so that a
+    /// register copied whole from a parameter and then put through 32-bit arithmetic is clear after the arithmetic, though not all its writes clear it.
+    /// </summary>
     internal static void WidenCleanMoves(MFunction function)
     {
-        var all = function.Blocks.SelectMany(b => b.Insts).ToList();
+        // The registers whose upper half is zero where each block starts; a block no jump has reached yet says nothing.
+        var atStart = new Dictionary<MBlock, HashSet<int>> { [function.Blocks[0]] = [] };
+        bool changed;
+        do
+        {
+            changed = false;
+            var arriving = new Dictionary<MBlock, HashSet<int>>();
+            foreach (var block in function.Blocks)
+            {
+                if (atStart.TryGetValue(block, out var start))
+                    Walk(block, start, arriving, widen: false);
+            }
+
+            foreach (var (block, clear) in arriving)
+            {
+                if (block == function.Blocks[0])
+                    clear.Clear(); // and entered from outside, with nothing known
+                if (atStart.TryGetValue(block, out var before) && before.SetEquals(clear))
+                    continue;
+                atStart[block] = clear;
+                changed = true;
+            }
+        }
+        while (changed);
+
+        foreach (var block in function.Blocks)
+        {
+            if (atStart.TryGetValue(block, out var start))
+                Walk(block, start, [], widen: true);
+        }
+    }
+
+    /// <summary>
+    /// Goes through a block with the registers whose upper half is zero, leaves at each jump to another block what is clear there (what every jump to that
+    /// block agrees on), and with <paramref name="widen"/> makes the 32-bit moves of clear registers plain copies.
+    /// </summary>
+    private static void Walk(MBlock block, HashSet<int> start, Dictionary<MBlock, HashSet<int>> arriving, bool widen)
+    {
+        var clear = new HashSet<int>(start);
+        var atLabel = new Dictionary<int, HashSet<int>>();
         var reads = new List<int>();
         var writes = new List<int>();
-        var clean = new HashSet<int>();
-        var copiedFrom = new Dictionary<int, List<int>>();
-        var dirty = new HashSet<int>();
         MInst? previous = null;
-        foreach (var inst in all)
+        foreach (var inst in block.Insts)
         {
+            if (inst.Kind == MKind.Label)
+            {
+                // Reached by falling into it and by the jumps to it, which are all earlier in the block.
+                if (atLabel.TryGetValue(inst.LabelId, out var jumped))
+                    clear.IntersectWith(jumped);
+                previous = inst;
+                continue;
+            }
+
+            if (widen)
+            {
+                if (inst is { Kind: MKind.Insn, Opcode: Mov32, Off: 0 } && clear.Contains(inst.Src))
+                    inst.Opcode = Mov64;
+                // The same for the move into R0 of a 32-bit value that is returned: `w0 = w0` before an exit was this.
+                else if (inst is { Kind: MKind.Return, Is32Return: true } && clear.Contains(inst.Src))
+                    inst.Is32Return = false;
+            }
+
             reads.Clear();
             writes.Clear();
             inst.RegisterUse(reads, writes);
@@ -66,42 +124,31 @@ internal static class Coalescer
             previous = inst;
             foreach (var written in writes.Where(MFunction.IsVirtual))
             {
-                clean.Add(written);
-                if (returnedClear)
-                    continue;
                 // The destination field is the only register an instruction can clear; whatever else is written (the source of a fetching atomic) is not known.
-                var clears = written == inst.Dst ? ClearsUpperHalf(inst) : false;
-                if (clears == false)
-                    dirty.Add(written);
-                else if (clears is null)
-                    (copiedFrom.TryGetValue(written, out var sources) ? sources : copiedFrom[written] = []).Add(inst.Src);
+                var clears = returnedClear ? true : written == inst.Dst ? ClearsUpperHalf(inst) : false;
+                if (clears ?? clear.Contains(inst.Src))
+                    clear.Add(written);
+                else
+                    clear.Remove(written);
             }
-        }
 
-        // A copy of a register that is not clean is not clean; what is left when nothing changes is.
-        bool changed;
-        do
-        {
-            changed = false;
-            foreach (var (register, sources) in copiedFrom)
+            // What is clear here is clear where this jumps to, if every other jump there agrees.
+            if (inst.Target is { } target)
             {
-                if (!dirty.Contains(register) && sources.Any(s => dirty.Contains(s) || !clean.Contains(s)))
-                    changed |= dirty.Add(register);
+                if (arriving.TryGetValue(target, out var there))
+                    there.IntersectWith(clear);
+                else
+                    arriving[target] = new HashSet<int>(clear);
             }
-        }
-        while (changed);
-
-        clean.ExceptWith(dirty);
-        foreach (var inst in all)
-        {
-            if (inst is { Kind: MKind.Insn, Opcode: Mov32, Off: 0 } && clean.Contains(inst.Src))
-                inst.Opcode = Mov64;
-            // The same for the move into R0 of a 32-bit value that is returned: `w0 = w0` before an exit was this.
-            else if (inst is { Kind: MKind.Return, Is32Return: true } && clean.Contains(inst.Src))
-                inst.Is32Return = false;
+            else if (inst.Kind == MKind.Insn && Isa.Class(inst.Opcode) is Isa.JMP or Isa.JMP32 && inst.LabelId >= 0)
+            {
+                if (atLabel.TryGetValue(inst.LabelId, out var there))
+                    there.IntersectWith(clear);
+                else
+                    atLabel[inst.LabelId] = new HashSet<int>(clear);
+            }
         }
     }
-
     /// <summary>
     /// Makes <c>wA = wB</c> the copy <c>rA = rB</c> where the upper half of A is never looked at afterwards: what follows it, on every path, is 32-bit
     /// arithmetic and comparisons, stores of four bytes or less, a 32-bit return, or something that overwrites A or shifts its upper half out. What the

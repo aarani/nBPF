@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Nbpf.Kernel;
 
@@ -62,6 +63,7 @@ public static partial class PackedFields
         return before > 4 ? XdpAction.Drop : XdpAction.Pass;
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int Weigh(ref PartialKey key) => (int)key.Source + key.Port * 3 + key.Flag;
 
     [Xdp]

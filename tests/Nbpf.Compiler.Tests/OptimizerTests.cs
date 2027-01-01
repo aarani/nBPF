@@ -171,8 +171,9 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
     [Fact]
     public void A_narrow_store_stores_the_value_before_it_was_cut_down_to_what_the_store_writes()
     {
+        // Read, which the optimizer puts into the program that calls it.
         var plain = Module("PacketParse", optimize: false).Functions.Single(f => f.Name == "PacketParse.Read");
-        var optimized = Module("PacketParse").Functions.Single(f => f.Name == "PacketParse.Read");
+        var optimized = Module("PacketParse").Functions.Single(f => f.Name == "PacketParse.Parse");
 
         // r.Tags++ on a byte: tags + 1, narrowed, stored as a byte.
         bool Increment(IrInst value) => value is { Op: Op.Binary, BinOp: BinOp.Add } && value.Operands[1] is { Op: Op.Const, Imm: 1 };
@@ -185,7 +186,7 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
     {
         // data + sizeof(Ethhdr): the 14 is widened to 64 bits in the IL, and was loaded into a register to be added.
         var plain = Lines("PacketParse", "ReadRaw", optimize: false);
-        var optimized = Lines("PacketParse", "ReadRaw");
+        var optimized = Lines("PacketParse", "ParseRaw"); // where ReadRaw is inlined
 
         Assert.Contains("r4 = 0xe", plain);
         Assert.DoesNotContain(optimized, l => Regex.IsMatch(l, @"^r\d = 0xe$"));
@@ -311,7 +312,7 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
     {
         // The VLAN loop of the parse goes round twice at most, adding four to the offset, and the loop over the packet counts to twenty: the verifier walks
         // both with the exact counter, and every offset after them is a sum of bounded amounts.
-        Assert.Equal(0, OffsetComparisons(Lines("PacketParse", "Read")));
+        Assert.Equal(0, OffsetComparisons(Lines("PacketParse", "Parse"))); // with Read inlined
         Assert.Equal(0, OffsetComparisons(Lines("LoopOverPacket", "Run")));
         Assert.Equal(7, OffsetComparisons(Lines("PacketParse", "Read", optimize: false)));
     }
@@ -337,12 +338,17 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
         // The plain translation reads the header's copy on the stack at every use: the TTL three times and the protocol once.
         Assert.Equal(4, Loads(Lines("RepeatedReads", "FieldReadAgain", optimize: false), "u8 *)"));
 
-        // The parse: the header length once for its three reads, the flags byte once for its six, and of the record it fills only the count of VLAN
-        // tags is loaded (it is added to in a loop that may not run), where the protocol was loaded back for each of four comparisons.
-        var parse = Lines("PacketParse", "Read");
-        Assert.Equal(1, Loads(parse, "u8 *)(r0 + 0x0)"));
-        Assert.Equal(1, Loads(parse, "u8 *)(r1 + 0xd)"));
-        Assert.Equal(1, parse.Count(l => Regex.IsMatch(l, @"^w\d = \*\(u\d+ \*\)\(r3 \+")));
+        // The parse (Read, inlined into its program): the first byte of a header is loaded once for each of the four headers that have one read (IPv4's
+        // three times in the source, for the version and twice for the length), the TCP flags byte once for its six reads, and of the record it fills
+        // only the count of VLAN tags is loaded (it is added to in a loop that may not run): the protocol, at 0x20 in the record, was loaded back for
+        // each of four comparisons.
+        var parse = Lines("PacketParse", "Parse");
+        int At(string offset) => parse.Count(l => Regex.IsMatch(l, @"^w\d = \*\(u8 \*\)\(r\d \+ " + offset + @"\)$"));
+        Assert.Equal(4, At("0x0"));
+        Assert.Equal(1, At("0xd"));
+        Assert.Equal(1, At("0x1e"));
+        Assert.Equal(0, At("0x20"));
+        Assert.True(Lines("PacketParse", "Read", optimize: false).Count(l => Regex.IsMatch(l, @"^w\d = \*\(u8 \*\)\(r\d \+ 0x20\)$")) > 1);
     }
 
     [Fact]
@@ -370,6 +376,57 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Equal(1, Lines("RepeatedReads", "ComputedTwice").Count(l => l.EndsWith("*= 0x3", StringComparison.Ordinal)));
         // The verifier knows more of the compared register after the branch, so the product made from it there is not the one made before.
         Assert.Equal(2, Lines("RepeatedReads", "ComputedAfterAComparison").Count(l => l.EndsWith("*= 0x3", StringComparison.Ordinal)));
+    }
+
+    // ------------------------------------------------------------ calls
+
+    private static List<string> Calls(string program) =>
+        [.. Lines("InlinedCalls", program).Where(l => l.StartsWith("call InlinedCalls.", StringComparison.Ordinal)).Select(l => l["call InlinedCalls.".Length..])];
+
+    [Fact]
+    public void A_function_no_program_calls_twice_and_a_short_one_are_part_of_their_callers()
+    {
+        // Header is called once by each of two programs, which are each loaded with their own copy of it either way; Twice is as short as a call.
+        Assert.Empty(Calls("CalledOnce"));
+        Assert.Empty(Calls("CalledOnceHereToo"));
+        Assert.Empty(Calls("ShortEverywhere"));
+
+        var left = Module("InlinedCalls").Functions.Select(f => f.Name["InlinedCalls.".Length..]).ToList();
+        Assert.DoesNotContain("Header", left);
+        Assert.DoesNotContain("Twice", left);
+        // The plain translation calls every function.
+        Assert.Contains("InlinedCalls.Header", Module("InlinedCalls", optimize: false).Functions.Select(f => f.Name));
+        Assert.Contains("call InlinedCalls.Header", Lines("InlinedCalls", "CalledOnce", optimize: false));
+
+        // The parse of the packet is one function, as clang's is.
+        Assert.DoesNotContain(Module("PacketParse").Functions, f => f.Name is "PacketParse.Read" or "PacketParse.ReadRaw");
+    }
+
+    [Fact]
+    public void A_function_stays_a_call_where_inlining_it_would_cost()
+    {
+        // Longer than a call and called twice by one program: two copies are more instructions than one and two calls.
+        Assert.Equal(["Fold", "Fold"], Calls("LongTwice"));
+        // Two frames of 160 bytes that take turns on the stack would lie side by side in the program's.
+        Assert.Equal(["First", "Second"], Calls("LargeFramesInTurn"));
+        var compiled = ProgramSizes.CompileFixtures()["InlinedCalls"];
+        var program = compiled.Functions.Single(f => f.Name == "InlinedCalls.LargeFramesInTurn");
+        Assert.True(program.FrameBytes < 160, $"{program.FrameBytes} bytes");
+        Assert.True(ProgramSizes.WithCalls(program, compiled).Stack < 320);
+        // Marked [MethodImpl(MethodImplOptions.NoInlining)].
+        Assert.Equal(["Kept"], Calls("MarkedNotToBe"));
+    }
+
+    [Fact]
+    public void A_function_the_kernel_calls_back_and_a_program_are_never_inlined()
+    {
+        foreach (var (name, module) in ProgramSizes.CompileFixtures())
+        {
+            var functions = module.Functions.Select(f => f.Source).ToList();
+            foreach (var reference in functions.SelectMany(f => f.Instructions).Where(i => i.Op is Op.FuncAddr or Op.Call))
+                Assert.Contains((IrFunction)reference.Aux!, functions); // what is still referred to is still there
+            Assert.All(module.Source.Object.Programs, program => Assert.Contains(functions, f => f.Program == program));
+        }
     }
 
     [Fact]
@@ -449,12 +506,13 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
     {
         var diagnostics = new DiagnosticBag();
         var plain = BackendCompiler.Compile(Module("PacketParse", optimize: false).Functions.Single(f => f.Name == "PacketParse.Read"), diagnostics)!;
-        var optimized = BackendCompiler.Compile(Module("PacketParse").Functions.Single(f => f.Name == "PacketParse.Read"), diagnostics)!;
+        var optimized = BackendCompiler.Compile(Module("PacketParse").Functions.Single(f => f.Name == "PacketParse.Parse"), diagnostics)!;
 
-        // The plain translation spills the record's pointer and reloads it for every field it writes.
+        // The plain translation spills the record's pointer and reloads it for every field it writes. Optimized, Read is part of the program that
+        // calls it, and all the stack the two need is the eight bytes of the map's key.
         Assert.Equal(8, plain.SpillBytes);
-        Assert.Equal((0, 0), (optimized.SpillBytes, optimized.FrameBytes));
-        Assert.DoesNotContain("(r10 -", Disassembler.Format(optimized));
+        Assert.Equal((0, 8), (optimized.SpillBytes, optimized.FrameBytes));
+        Assert.Equal(1, Disassembler.Format(optimized).Split('\n').Count(l => l.Contains("(r10 -")));
     }
 
     [Fact]
@@ -471,7 +529,7 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
     }
 
     [Fact]
-    public void Optimizing_never_makes_a_function_larger_or_its_frame_deeper()
+    public void Optimizing_never_makes_a_program_larger_or_its_stack_deeper()
     {
         var plain = ProgramSizes.CompileFixtures(optimize: false);
         var optimized = ProgramSizes.CompileFixtures();
@@ -479,14 +537,17 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
         var (before, after) = (0, 0);
         foreach (var (name, module) in optimized)
         {
+            // A program with everything it calls, since a function may be part of its caller once optimized: a program is loaded with its own copy
+            // of what it calls, so this is what each costs.
             var was = plain[name].Functions.ToDictionary(f => f.Name);
-            foreach (var function in module.Functions)
+            foreach (var program in module.Functions.Where(f => f.Source.Program is not null))
             {
-                var old = was[function.Name];
-                before += old.Instructions.Length;
-                after += function.Instructions.Length;
-                if (function.Instructions.Length > old.Instructions.Length || function.FrameBytes > old.FrameBytes)
-                    worse.Add($"{function.Name}: {ProgramSizes.Own(old)} plain, {ProgramSizes.Own(function)} optimized");
+                var old = ProgramSizes.WithCalls(was[program.Name], plain[name]);
+                var now = ProgramSizes.WithCalls(program, module);
+                before += old.Slots;
+                after += now.Slots;
+                if (now.Slots > old.Slots || now.Stack > old.Stack)
+                    worse.Add($"{program.Name}: {old} plain, {now} optimized");
             }
         }
 
@@ -897,6 +958,12 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
     [InlineData("PacketRewrite", "Rewrite", "after", 16, false)]
     [InlineData("LoopOverPacket", "Run", "total", 8, false)]
     [InlineData("TcClassifier", "Classify", "seen", 8, true)]
+    [InlineData("InlinedCalls", "CalledOnce", "seen", 16, false)]
+    [InlineData("InlinedCalls", "CalledOnceHereToo", "seen", 16, false)]
+    [InlineData("InlinedCalls", "ShortEverywhere", "seen", 16, false)]
+    [InlineData("InlinedCalls", "LongTwice", "seen", 16, false)]
+    [InlineData("InlinedCalls", "LargeFramesInTurn", "seen", 16, false)]
+    [InlineData("InlinedCalls", "MarkedNotToBe", "seen", 16, false)]
     [InlineData("RepeatedReads", "FieldReadAgain", "seen", 16, false)]
     [InlineData("RepeatedReads", "PacketWrittenBetween", "seen", 16, false)]
     [InlineData("RepeatedReads", "CallBetween", "seen", 16, false)]

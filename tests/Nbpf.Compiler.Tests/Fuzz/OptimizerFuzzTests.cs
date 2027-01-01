@@ -47,7 +47,8 @@ public class OptimizerFuzzTests(ITestOutputHelper log)
     }
 
     /// <summary>The optimizer's passes over the IR, as the front end runs them, on a generated program: callers before what they call.</summary>
-    private static void Optimize(FuzzProgram program)
+    /// <returns>The functions that are left once those that were inlined everywhere are gone, the root first.</returns>
+    private static List<IrFunction> Optimize(FuzzProgram program)
     {
         var order = new List<IrFunction>();
         var seen = new HashSet<IrFunction>();
@@ -68,8 +69,18 @@ public class OptimizerFuzzTests(ITestOutputHelper log)
         HeaderReads.Run(order);
         foreach (var function in order)
             DeadStores.Run(function);
-        var packets = new PacketWrites(order);
-        foreach (var function in order)
+
+        var functions = program.Functions.ToList();
+        var (left, inlined) = Inliner.Run(functions, order, [program.Root]);
+        if (inlined)
+        {
+            HeaderReads.Run(left);
+            foreach (var function in left)
+                DeadStores.Run(function);
+        }
+
+        var packets = new PacketWrites(left);
+        foreach (var function in left)
         {
             Simplify.Run(function);
             if (CommonValues.Run(function, packets))
@@ -77,6 +88,8 @@ public class OptimizerFuzzTests(ITestOutputHelper log)
             Simplify.Run(function);
             Assert.Empty(IrVerifier.Verify(function));
         }
+
+        return functions;
     }
 
     /// <summary>Generates the seed's program twice, optimizes and compiles the second, and compares its instructions with what the first computes.</summary>
@@ -91,10 +104,11 @@ public class OptimizerFuzzTests(ITestOutputHelper log)
             var diagnostics = new DiagnosticBag();
             foreach (var function in lowered.Functions)
                 KindAnalysis.Run(function, diagnostics);
-            Optimize(lowered);
+            var left = Optimize(lowered);
             Assert.Empty(diagnostics);
+            Assert.Same(lowered.Root, left[0]);
 
-            foreach (var function in lowered.Functions)
+            foreach (var function in left)
             {
                 var code = BackendCompiler.Compile(function, diagnostics);
                 Assert.True(code is not null, string.Join('\n', diagnostics));

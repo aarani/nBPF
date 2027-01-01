@@ -19,26 +19,33 @@ public struct SelftestStackBytes
 [BpfObject(License = "GPL")]
 public static unsafe partial class SelftestPktAccess
 {
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int Subprog1(SkBuffContext skb) => (int)(skb.Len * 2);
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int Subprog2(int val, SkBuffContext skb) => (int)skb.Len * val;
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int GetSkbLen(SkBuffContext skb)
     {
         SelftestStackBytes buf = default;
         return (int)skb.Len + buf[383];
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int GetConstant(long val) => (int)(val - 122);
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int GetSkbIfindex(int val, SkBuffContext skb, int var)
     {
         SelftestStackBytes buf = default;
         return (int)skb.Ifindex * val * var + buf[383];
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int Subprog3(int val, SkBuffContext skb) => GetSkbLen(skb) * GetSkbIfindex(val, skb, GetConstant(123));
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int WriteSubprog(SkBuffContext skb, uint off)
     {
         var data = skb.Data;

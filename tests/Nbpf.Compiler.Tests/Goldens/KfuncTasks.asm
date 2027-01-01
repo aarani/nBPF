@@ -17,8 +17,8 @@ KfuncTasks.OnTest:  ; 51 slots, stack 32 bytes (0 spilled)
    15: r2 = *(u64 *)(r2 + 0x0)
    16: if r1 != r2 goto +0x20
    17: call 0xe
-   18: r0 >>= 0x20
-   19: w6 = w0
+   18: r6 = r0
+   19: r6 >>= 0x20
    20: call kfunc bpf_rcu_read_lock
    21: r1 = r6
    22: call kfunc bpf_task_from_pid

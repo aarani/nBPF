@@ -43,50 +43,58 @@ MessageHelpers.Reshape:  ; 41 slots, stack 0 bytes (0 spilled)
    39: w0 = 0x0
    40: exit
 
-MessageHelpers.FourAtATime:  ; 8 slots, stack 0 bytes (0 spilled)
+MessageHelpers.FourAtATime:  ; 25 slots, stack 8 bytes (0 spilled)
     0: r6 = r1
-    1: w1 = *(u32 *)(r6 + 0x44)
-    2: call MessageHelpers.Note
-    3: r1 = r6
-    4: r2 = 0x4
-    5: call 0x3d
-    6: w0 = 0x1
-    7: exit
-        ; insn 2: Call MessageHelpers.Note
+    1: w7 = *(u32 *)(r6 + 0x44)
+    2: *(u32 *)(r10 - 0x8) = 0x0
+    3: r1 = map[seen] ll
+    5: r2 = r10
+    6: r2 += -0x8
+    7: call 0x1
+    8: if r0 == 0x0 goto +0xb
+    9: r1 = *(u64 *)(r0 + 0x0)
+   10: w1 += 0x1
+   11: *(u64 *)(r0 + 0x0) = r1
+   12: *(u32 *)(r10 - 0x8) = w1
+   13: r1 = map[seen] ll
+   15: r2 = r10
+   16: r2 += -0x8
+   17: call 0x1
+   18: if r0 == 0x0 goto +0x1
+   19: *(u64 *)(r0 + 0x0) = r7
+   20: r1 = r6
+   21: r2 = 0x4
+   22: call 0x3d
+   23: w0 = 0x1
+   24: exit
+        ; insn 3: MapFd seen
+        ; insn 13: MapFd seen
 
-MessageHelpers.WaitForEight:  ; 10 slots, stack 0 bytes (0 spilled)
+MessageHelpers.WaitForEight:  ; 27 slots, stack 8 bytes (0 spilled)
     0: r6 = r1
-    1: w1 = *(u32 *)(r6 + 0x44)
-    2: call MessageHelpers.Note
-    3: w1 = *(u32 *)(r6 + 0x44)
-    4: if w1 >= 0x8 goto +0x3
-    5: r1 = r6
-    6: r2 = 0x8
-    7: call 0x3e
-    8: w0 = 0x1
-    9: exit
-        ; insn 2: Call MessageHelpers.Note
-
-MessageHelpers.Note:  ; 22 slots, stack 8 bytes (0 spilled)
-    0: r6 = r1
-    1: *(u32 *)(r10 - 0x8) = 0x0
-    2: r1 = map[seen] ll
-    4: r2 = r10
-    5: r2 += -0x8
-    6: call 0x1
-    7: if r0 == 0x0 goto +0xc
-    8: r1 = *(u64 *)(r0 + 0x0)
-    9: w1 += 0x1
-   10: *(u64 *)(r0 + 0x0) = r1
-   11: *(u32 *)(r10 - 0x8) = w1
-   12: r1 = map[seen] ll
-   14: r2 = r10
-   15: r2 += -0x8
-   16: call 0x1
-   17: if r0 == 0x0 goto +0x2
-   18: w1 = w6
-   19: *(u64 *)(r0 + 0x0) = r1
-   20: r0 = 0x0
-   21: exit
-        ; insn 2: MapFd seen
-        ; insn 12: MapFd seen
+    1: w7 = *(u32 *)(r6 + 0x44)
+    2: *(u32 *)(r10 - 0x8) = 0x0
+    3: r1 = map[seen] ll
+    5: r2 = r10
+    6: r2 += -0x8
+    7: call 0x1
+    8: if r0 == 0x0 goto +0xb
+    9: r1 = *(u64 *)(r0 + 0x0)
+   10: w1 += 0x1
+   11: *(u64 *)(r0 + 0x0) = r1
+   12: *(u32 *)(r10 - 0x8) = w1
+   13: r1 = map[seen] ll
+   15: r2 = r10
+   16: r2 += -0x8
+   17: call 0x1
+   18: if r0 == 0x0 goto +0x1
+   19: *(u64 *)(r0 + 0x0) = r7
+   20: w1 = *(u32 *)(r6 + 0x44)
+   21: if w1 >= 0x8 goto +0x3
+   22: r1 = r6
+   23: r2 = 0x8
+   24: call 0x3e
+   25: w0 = 0x1
+   26: exit
+        ; insn 3: MapFd seen
+        ; insn 13: MapFd seen

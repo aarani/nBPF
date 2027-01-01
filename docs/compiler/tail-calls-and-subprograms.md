@@ -4,6 +4,10 @@
   became real BPF-to-BPF calls in M4 (a `.text` section, `R_BPF_64_32` relocations, R6 to R9 across calls, up to five
   register arguments), and M6 showed that 6.8.12 and 6.18.64 verify and run them (`Subprograms`) and 5.15.227
   verifies the same shape. M8 added nothing for them beyond the test below.
+
+  The optimizer [inlines](optimization.md#a-function-goes-where-it-is-called) a method that no program calls from two
+  places, and a very short one; `[MethodImpl(MethodImplOptions.NoInlining)]` keeps a method a function of its own, and
+  the plain translation (`--no-optimize`) calls every one.
 - **Tail calls.** `ProgramArray` is a map type (`[MaxEntries(n)] static ProgramArray next;`, BPF type 3, key and value
   `u32`, written to BTF like the other maps) with one member, `TailCall(XdpContext ctx, uint index)`.
 
