@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The compiler over a program project that is not built: what an editor has (a Roslyn compilation) emitted in memory and compiled by Nbpf.Compiler, each object
+    again only when something it uses changed. The analyzer (Nbpf.Analyzers, an editor's diagnostics), the skeleton generator (Nbpf.SourceGen) and the playground
+    use it. Not a package of its own: it ships beside the analyzers that use it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!-- It runs in an editor's C# host and in the playground, never ahead of time. -->
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The oldest Roslyn a host may have, as the generator is built against. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" PrivateAssets="all" />
+    <ProjectReference Include="../Nbpf.Compiler/Nbpf.Compiler.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nbpf.Analyzers" />
+    <InternalsVisibleTo Include="Nbpf.SourceGen" />
+    <InternalsVisibleTo Include="Nbpf.Playground" />
+    <InternalsVisibleTo Include="Nbpf.Compiler.Tests" />
+  </ItemGroup>
+</Project>
