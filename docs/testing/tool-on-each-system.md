@@ -10,12 +10,12 @@ and QEMU builds that have never run, with what stands in the way of each, are in
 | Runner | What runs the guest | One kernel takes |
 |---|---|---|
 | `ubuntu-24.04` (x86_64) | KVM | 3 to 5 s |
-| `ubuntu-24.04-arm` (arm64) | TCG: there is no `/dev/kvm` | 36 to 41 s |
-| `macos-15` (Apple silicon) | TCG: HVF answers `HV_UNSUPPORTED`, with no nested virtualisation | 25 to 47 s |
-| `macos-15-intel` (x86_64) | TCG: the runner is a virtual machine itself; one boot asks for HVF | about 55 s |
+| `ubuntu-24.04-arm` (arm64) | TCG: there is no `/dev/kvm` | 36 to 55 s |
+| `macos-15` (Apple silicon) | TCG: HVF answers `HV_UNSUPPORTED`, with no nested virtualisation | 25 to 55 s |
+| `macos-15-intel` (x86_64) | TCG: the runner is a virtual machine itself; one boot asks for HVF | 55 to 120 s |
 | `windows-2025` (x86_64) | WHPX | 9 to 15 s (54 to 60 s emulated) |
-| `windows-11-arm` (arm64) | TCG: WHPX finds no hypervisor | 43 to 57 s |
-| Rocky Linux 9 and 10 containers with `/dev/kvm` | RHEL's `qemu-kvm`, which is KVM only | 4 to 5 s |
+| `windows-11-arm` (arm64) | TCG: WHPX finds no hypervisor | 43 to 60 s |
+| Rocky Linux 9 and 10 containers with `/dev/kvm` | RHEL's `qemu-kvm`, which is KVM only | 3 to 5 s |
 
 A time is from boot to report, with the tutorial's eight objects and three tests.
 
@@ -38,9 +38,9 @@ cannot compile there (a trailing backslash in a quoted directory,
 
 | Kernel, host | Time under TCG |
 |---|---|
-| x86_64 on x86_64 | 33 to 60 s |
-| arm64 on arm64 | 31 to 57 s |
-| arm64 on x86_64 | 27 to 29 s |
+| x86_64 on x86_64 | 33 to 120 s |
+| arm64 on arm64 | 31 to 60 s |
+| arm64 on x86_64 | 27 to 31 s |
 | x86_64 on arm64 | 63 to 70 s |
 
 So a kernel of another architecture costs what losing the accelerator costs, about seven times for arm64 on an x86_64

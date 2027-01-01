@@ -468,7 +468,7 @@ jobs:
       - name: Unit tests of the tool
         run: dotnet test tests/Nbpf.Tool.Tests -c Release
 
-      # It takes 10 to 30 minutes. A limit of its own, so that one that hangs fails with a log rather than with the job.
+      # It takes 5 to 30 minutes. A limit of its own, so that one that hangs fails with a log rather than with the job.
       - name: dotnet nbpf
         timeout-minutes: 60
         shell: bash

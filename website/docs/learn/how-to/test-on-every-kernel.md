@@ -163,10 +163,10 @@ What one kernel costs, from boot to report, for the tutorial's eight programs an
 
 | The kernel runs | Time |
 |---|---|
-| with KVM (Linux) | 4 s |
+| with KVM (Linux) | 3 to 5 s |
 | with WHPX (Windows) | 9 to 15 s |
-| emulated, of the machine's own architecture | 31 to 60 s |
-| emulated, arm64 on an x86_64 machine | 27 to 29 s |
+| emulated, of the machine's own architecture | 31 to 120 s |
+| emulated, arm64 on an x86_64 machine | 27 to 31 s |
 | emulated, x86_64 on an arm64 machine | 63 to 70 s |
 
 Seven kernels take about half a minute with KVM and about five minutes emulated. A larger test suite takes longer in proportion, and emulation
