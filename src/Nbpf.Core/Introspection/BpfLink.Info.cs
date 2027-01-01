@@ -20,7 +20,7 @@ public sealed partial class BpfLink
     public static BpfLink OpenById(uint id) => new(KernelObjects.Open(KernelObjects.Links, id, new BpfLinkHandle()));
 
     /// <summary>What the link is, asked twice where its description has a name or a list whose length the first answer gives.</summary>
-    private static unsafe BpfLinkInfo Describe(BpfLinkHandle handle)
+    internal static unsafe BpfLinkInfo Describe(BpfLinkHandle handle)
     {
         var info = new KernelLinkInfo();
         int result = BpfSyscall.TryGetInfo(handle, new Span<byte>(&info, sizeof(KernelLinkInfo)), out int filled);

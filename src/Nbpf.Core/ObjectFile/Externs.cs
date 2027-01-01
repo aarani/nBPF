@@ -29,7 +29,8 @@ internal enum ExternKind
 /// module, <see cref="ModuleFd"/> is the module's BTF and <see cref="FdIndex"/> its place in the program's fd array, which a call names it by; both 0 for
 /// the kernel's own.
 /// </summary>
-internal readonly record struct Extern(ExternKind Kind, int BtfId = 0, ulong Address = 0, int Offset = 0, bool Missing = false, int ModuleFd = 0, short FdIndex = 0);
+internal readonly record struct Extern(
+    ExternKind Kind, int BtfId = 0, ulong Address = 0, int Offset = 0, bool Missing = false, int ModuleFd = 0, short FdIndex = 0, bool ByImplName = false);
 
 /// <summary>
 /// What the object declares with <c>__ksym</c> and <c>__kconfig</c> (libbpf's externs), resolved: kernel functions and variables against the running kernel's BTF
@@ -53,6 +54,30 @@ internal sealed class Externs
     internal int[]? FdArray => _moduleFds.Count == 0 ? null : [0, .. _moduleFds];
 
     private readonly List<int> _moduleFds = [];
+
+    // The weak values of .kconfig the kernel does not have, which read 0.
+    private readonly List<string> _missingConfig = [];
+
+    /// <summary>The fallbacks resolving took: weak symbols left zero, and kernel functions found by an older name.</summary>
+    internal IEnumerable<BpfFallback> Fallbacks
+    {
+        get
+        {
+            foreach (var (name, found) in _byName)
+            {
+                if (found.Missing)
+                    yield return new BpfFallback(BpfFallbackKind.WeakSymbolMissing, name,
+                        $"The weak symbol '{name}' is not in this kernel, so it is left zero, for the program's own check to skip what uses it.");
+                else if (found.ByImplName)
+                    yield return new BpfFallback(BpfFallbackKind.KfuncImplName, name,
+                        $"The kernel function '{name}' is called as '{EssentialNames.Of(name)}_impl', its name before Linux 7.0.");
+            }
+
+            foreach (var name in _missingConfig)
+                yield return new BpfFallback(BpfFallbackKind.WeakSymbolMissing, name,
+                    $"The weak configuration value '{name}' is not one the kernel has, so the program reads 0.");
+        }
+    }
 
     internal static Externs Resolve(IElfObject elf, IBtfTypeGraph? btf, KernelTypes kernel, IKernelFeatures features)
     {
@@ -104,7 +129,7 @@ internal sealed class Externs
             : kernel.Vmlinux.Find(essential + "_impl", BtfKind.Func) is { } implementation ? (implementation, null)
             : kernel.FindInModules(essential, BtfKind.Func) ?? kernel.FindInModules(essential + "_impl", BtfKind.Func);
         return found is var (function, module)
-            ? new Extern(ExternKind.Function, BtfId: function.Id, ModuleFd: module?.Fd ?? 0)
+            ? new Extern(ExternKind.Function, BtfId: function.Id, ModuleFd: module?.Fd ?? 0, ByImplName: function.Name == essential + "_impl")
             : weak
                 ? new Extern(ExternKind.Function, Missing: true)
                 : throw new InvalidOperationException(
@@ -197,7 +222,9 @@ internal sealed class Externs
 
             if (text is not null)
                 Encode(name, type, text, bytes);
-            else if (!weak.Contains(name))
+            else if (weak.Contains(name))
+                _missingConfig.Add(name);
+            else
                 throw new InvalidOperationException(config is { Count: 0 }
                     ? $"the object reads '{name}', and the kernel's configuration cannot be read (/proc/config.gz or /boot/config-<release>)."
                     : $"the running kernel has no value for '{name}'; declare it __weak to read 0.");

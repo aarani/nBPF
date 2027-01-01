@@ -103,6 +103,23 @@ public static class BpfQuery
     /// <summary>The programs of one end of the pair whose primary is the named interface; see <see cref="Netkit(int, NetkitAttachType)"/>.</summary>
     public static BpfProgramQueryResult Netkit(string interfaceName, NetkitAttachType end) => Netkit(NetworkInterfaces.IndexOf(interfaceName), end);
 
+    /// <summary>
+    /// The ids of the programs at a hook of what <paramref name="target"/> names, or null where the kernel cannot be asked about the hook (a sockmap's,
+    /// before 5.18).
+    /// </summary>
+    internal static IReadOnlyList<uint>? TryProgramIds(uint target, BpfAttachType type)
+    {
+        try
+        {
+            return Query(target, type, "the attachment's target", 0, programFlags: false, links: false, unsupported: ("querying this hook", "5.18"))
+                .Programs.Select(p => p.ProgramId).ToArray();
+        }
+        catch (BpfFeatureUnsupportedException)
+        {
+            return null;
+        }
+    }
+
     private static BpfProgramQueryResult NetworkNamespace(string? path, BpfAttachType type, (string, string)? unsupported)
     {
         var target = path ?? "/proc/self/ns/net";

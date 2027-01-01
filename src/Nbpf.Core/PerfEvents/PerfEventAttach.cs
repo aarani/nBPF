@@ -38,7 +38,7 @@ internal static class PerfEventAttach
     /// bpf_get_attach_cookie gives the program), only a link will do.
     /// </summary>
     internal static (PerfEventAttachMechanism Mechanism, BpfLinkHandle? Link) Attach(
-        BpfProgram program, PerfEventHandle perfEvent, PerfEventAttachMechanism mechanism, string target, ulong? cookie = null)
+        BpfProgram program, PerfEventHandle perfEvent, PerfEventAttachMechanism mechanism, string target, ulong? cookie = null, bool report = true)
     {
         // The kernel refuses such a program a perf link, and the ioctl would run it with the wrong kind of context for its helpers.
         if (program.LoadedForMulti == true || program.SessionAttach is not null)
@@ -83,6 +83,10 @@ internal static class PerfEventAttach
         int enable = PerfEvent.TryIoctl(perfEvent, PerfEvent.PERF_EVENT_IOC_ENABLE, 0);
         if (enable < 0)
             throw IoctlError(-enable, "PERF_EVENT_IOC_ENABLE", target);
+
+        if (report && mechanism == PerfEventAttachMechanism.Auto)
+            program.Report(BpfFallbackKind.PerfEventIoctl,
+                $"{program.Described} is on {target} with PERF_EVENT_IOC_SET_BPF, not with a bpf_link, which this kernel does not have for perf events (Linux 5.15).");
 
         return (PerfEventAttachMechanism.Ioctl, null);
     }

@@ -53,6 +53,17 @@ public sealed partial class BpfProgram : IDisposable
     /// which may attach at any hook of their type.</summary>
     public CgroupAttachType? CgroupAttachType { get; }
 
+    /// <summary>The program's name in the object it was loaded from; null for any other program.</summary>
+    internal string? Name { get; init; }
+
+    /// <summary>Where the fallbacks taken for this program are reported (<see cref="ObjectFile.BpfLoadOptions.OnFallback"/>).</summary>
+    internal Action<BpfFallback>? OnFallback { get; init; }
+
+    /// <summary>How a fallback's message begins.</summary>
+    internal string Described => Name is null ? "The program" : $"Program '{Name}'";
+
+    internal void Report(BpfFallbackKind kind, string message) => OnFallback?.Invoke(new BpfFallback(kind, Name, message));
+
     internal BpfProgram(
         BpfProgHandle handle, BpfProgType type, string? sectionName = null,
         TracingTarget? tracingTarget = null, CgroupAttachType? cgroupAttachType = null)
@@ -170,7 +181,7 @@ public sealed partial class BpfProgram : IDisposable
         string interfaceName,
         XdpAttachMode mode = XdpAttachMode.Default,
         XdpAttachMechanism mechanism = XdpAttachMechanism.Auto)
-        => XdpAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), mode, mechanism);
+        => XdpAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), mode, mechanism).Of(this);
 
     /// <summary>Attaches this XDP program to the interface with the given index;
     /// see <see cref="AttachXdp(string, XdpAttachMode, XdpAttachMechanism)"/>.</summary>
@@ -178,7 +189,7 @@ public sealed partial class BpfProgram : IDisposable
         int interfaceIndex,
         XdpAttachMode mode = XdpAttachMode.Default,
         XdpAttachMechanism mechanism = XdpAttachMechanism.Auto)
-        => XdpAttachment.Attach(this, interfaceIndex, mode, mechanism);
+        => XdpAttachment.Attach(this, interfaceIndex, mode, mechanism).Of(this);
 
     /// <summary>
     /// Attaches this tracepoint program to the tracepoint its section names, as libbpf's
@@ -195,7 +206,7 @@ public sealed partial class BpfProgram : IDisposable
                 "This program has no section name to take the tracepoint from; " +
                 "pass the category and name to AttachTracepoint.");
         var (category, name) = TracepointAttachment.ParseSection(SectionName);
-        return TracepointAttachment.Attach(this, category, name, mechanism);
+        return TracepointAttachment.Attach(this, category, name, mechanism).Of(this);
     }
 
     /// <summary>
@@ -208,7 +219,7 @@ public sealed partial class BpfProgram : IDisposable
     public TracepointAttachment AttachTracepoint(
         string category, string name,
         PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
-        => TracepointAttachment.Attach(this, category, name, mechanism);
+        => TracepointAttachment.Attach(this, category, name, mechanism).Of(this);
 
     /// <summary>
     /// Attaches this kprobe program to the probe its section names, as libbpf's
@@ -225,7 +236,7 @@ public sealed partial class BpfProgram : IDisposable
                 "This program has no section name to take the probe from; " +
                 "pass the function to AttachKprobe or AttachKretprobe.");
         var (function, offset, isReturnProbe) = KprobeAttachment.ParseSection(SectionName);
-        return KprobeAttachment.Attach(this, function, offset, isReturnProbe, mechanism);
+        return KprobeAttachment.Attach(this, function, offset, isReturnProbe, mechanism).Of(this);
     }
 
     /// <summary>
@@ -237,13 +248,13 @@ public sealed partial class BpfProgram : IDisposable
     public KprobeAttachment AttachKprobe(
         string function, ulong offset = 0,
         PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
-        => KprobeAttachment.Attach(this, function, offset, isReturnProbe: false, mechanism);
+        => KprobeAttachment.Attach(this, function, offset, isReturnProbe: false, mechanism).Of(this);
 
     /// <summary>Attaches this kprobe program to kernel function <paramref name="function"/>'s
     /// return (a kretprobe); see <see cref="AttachKprobe(string, ulong, PerfEventAttachMechanism)"/>.</summary>
     public KprobeAttachment AttachKretprobe(
         string function, PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
-        => KprobeAttachment.Attach(this, function, offset: 0, isReturnProbe: true, mechanism);
+        => KprobeAttachment.Attach(this, function, offset: 0, isReturnProbe: true, mechanism).Of(this);
 
     /// <summary>
     /// Attaches this kprobe-type program as the uprobe its section names, as libbpf's
@@ -262,7 +273,7 @@ public sealed partial class BpfProgram : IDisposable
                 "This program has no section name to take the probe from; " +
                 "pass the binary and function to AttachUprobe or AttachUretprobe.");
         var (path, function, offset, isReturnProbe) = UprobeAttachment.ParseSection(SectionName);
-        return UprobeAttachment.Attach(this, path, function, offset, isReturnProbe, processId: null, mechanism);
+        return UprobeAttachment.Attach(this, path, function, offset, isReturnProbe, processId: null, mechanism).Of(this);
     }
 
     /// <summary>
@@ -281,7 +292,7 @@ public sealed partial class BpfProgram : IDisposable
         PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
     {
         ArgumentException.ThrowIfNullOrEmpty(function);
-        return UprobeAttachment.Attach(this, binaryPath, function, offset, isReturnProbe: false, processId, mechanism);
+        return UprobeAttachment.Attach(this, binaryPath, function, offset, isReturnProbe: false, processId, mechanism).Of(this);
     }
 
     /// <summary>Attaches this kprobe-type program as a uretprobe on <paramref name="function"/>'s
@@ -291,7 +302,7 @@ public sealed partial class BpfProgram : IDisposable
         PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
     {
         ArgumentException.ThrowIfNullOrEmpty(function);
-        return UprobeAttachment.Attach(this, binaryPath, function, offset: 0, isReturnProbe: true, processId, mechanism);
+        return UprobeAttachment.Attach(this, binaryPath, function, offset: 0, isReturnProbe: true, processId, mechanism).Of(this);
     }
 
     /// <summary>Attaches this kprobe-type program as a uprobe (or uretprobe) at a raw file
@@ -299,7 +310,7 @@ public sealed partial class BpfProgram : IDisposable
     public UprobeAttachment AttachUprobeAtOffset(
         string binaryPath, ulong fileOffset, bool returnProbe = false, int? processId = null,
         PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
-        => UprobeAttachment.Attach(this, binaryPath, function: null, fileOffset, returnProbe, processId, mechanism);
+        => UprobeAttachment.Attach(this, binaryPath, function: null, fileOffset, returnProbe, processId, mechanism).Of(this);
 
     /// <summary>
     /// Attaches this cgroup program to the cgroup v2 directory <paramref name="cgroupPath"/>,
@@ -319,7 +330,7 @@ public sealed partial class BpfProgram : IDisposable
                     ? "This program wasn't loaded for a cgroup hook; pass the attach type to AttachCgroup."
                     : $"Section '{SectionName}' doesn't name a cgroup hook (such as 'cgroup_skb/egress' " +
                       "or 'cgroup/connect4'); pass the attach type to AttachCgroup.");
-        return CgroupAttachment.Attach(this, cgroupPath, attachType, mechanism);
+        return CgroupAttachment.Attach(this, cgroupPath, attachType, mechanism).Of(this);
     }
 
     /// <summary>
@@ -334,7 +345,7 @@ public sealed partial class BpfProgram : IDisposable
     public CgroupAttachment AttachCgroup(
         string cgroupPath, CgroupAttachType attachType,
         CgroupAttachMechanism mechanism = CgroupAttachMechanism.Auto)
-        => CgroupAttachment.Attach(this, cgroupPath, attachType, mechanism);
+        => CgroupAttachment.Attach(this, cgroupPath, attachType, mechanism).Of(this);
 
     /// <summary>
     /// Attaches this tc program to the named interface's tc hook its section names:
@@ -350,7 +361,7 @@ public sealed partial class BpfProgram : IDisposable
             throw new InvalidOperationException(
                 "This program has no section name to take the direction from; pass the attach type to AttachTc.");
         var attachType = TcAttachment.ParseSection(SectionName);
-        return TcAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, mechanism, order);
+        return TcAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, mechanism, order).Of(this);
     }
 
     /// <summary>
@@ -362,13 +373,13 @@ public sealed partial class BpfProgram : IDisposable
     /// </summary>
     public TcAttachment AttachTc(
         string interfaceName, TcAttachType attachType, TcAttachMechanism mechanism = TcAttachMechanism.Auto, BpfAttachOrder? order = null)
-        => TcAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, mechanism, order);
+        => TcAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, mechanism, order).Of(this);
 
     /// <summary>Attaches this tc program to the interface with the given index; see
     /// <see cref="AttachTc(string, TcAttachType, TcAttachMechanism, BpfAttachOrder)"/>.</summary>
     public TcAttachment AttachTc(
         int interfaceIndex, TcAttachType attachType, TcAttachMechanism mechanism = TcAttachMechanism.Auto, BpfAttachOrder? order = null)
-        => TcAttachment.Attach(this, interfaceIndex, attachType, mechanism, order);
+        => TcAttachment.Attach(this, interfaceIndex, attachType, mechanism, order).Of(this);
 
     /// <summary>
     /// Attaches this program to the end of a netkit pair its section names (<c>netkit/primary</c> or <c>netkit/peer</c>), through the pair's primary
@@ -380,16 +391,16 @@ public sealed partial class BpfProgram : IDisposable
         if (SectionName is null)
             throw new InvalidOperationException("This program has no section name to take the end from; pass the attach type to AttachNetkit.");
         var attachType = NetkitAttachment.ParseSection(SectionName);
-        return NetkitAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, order);
+        return NetkitAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, order).Of(this);
     }
 
     /// <summary>Attaches this program to one end of the netkit pair whose primary device is <paramref name="interfaceName"/> (Linux 6.7).</summary>
     public NetkitAttachment AttachNetkit(string interfaceName, NetkitAttachType attachType, BpfAttachOrder? order = null)
-        => NetkitAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, order);
+        => NetkitAttachment.Attach(this, NetworkInterfaces.IndexOf(interfaceName), attachType, order).Of(this);
 
     /// <summary>Attaches this program to one end of the netkit pair whose primary device has the given index.</summary>
     public NetkitAttachment AttachNetkit(int interfaceIndex, NetkitAttachType attachType, BpfAttachOrder? order = null)
-        => NetkitAttachment.Attach(this, interfaceIndex, attachType, order);
+        => NetkitAttachment.Attach(this, interfaceIndex, attachType, order).Of(this);
 
     /// <summary>
     /// Attaches this fentry, fexit, fmod_ret, tp_btf or LSM program to what it was loaded for:
@@ -397,19 +408,19 @@ public sealed partial class BpfProgram : IDisposable
     /// on its return, <c>SEC("lsm/file_open")</c> on that security hook. The attachment is a file descriptor, so the program detaches when
     /// this process exits. Dispose the result to detach sooner.
     /// </summary>
-    public TracingAttachment AttachTracing() => TracingAttachment.Attach(this);
+    public TracingAttachment AttachTracing() => TracingAttachment.Attach(this).Of(this);
 
     /// <summary>
     /// Puts this freplace program in the place of the function it was loaded for (<see cref="ObjectFile.BpfLoadOptions.AttachTargets"/>): from now on the
     /// target program runs this instead. Dispose the result to put the function back.
     /// </summary>
-    public FreplaceAttachment AttachFreplace() => FreplaceAttachment.Attach(this);
+    public FreplaceAttachment AttachFreplace() => FreplaceAttachment.Attach(this).Of(this);
 
     /// <summary>
     /// Puts this freplace program in the place of <paramref name="function"/> of <paramref name="target"/>, another program or function than it was loaded
     /// for, with the same signature and of the same program type (Linux 5.10).
     /// </summary>
-    public FreplaceAttachment AttachFreplace(BpfProgram target, string function) => FreplaceAttachment.Attach(this, target, function);
+    public FreplaceAttachment AttachFreplace(BpfProgram target, string function) => FreplaceAttachment.Attach(this, target, function).Of(this);
 
     public void Dispose() => Handle.Dispose();
 }

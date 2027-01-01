@@ -21,27 +21,27 @@ public sealed partial class BpfProgram
     }
 
     /// <summary>Attaches this raw tracepoint program to tracepoint <paramref name="name"/> (without a category: <c>sched_process_exec</c>).</summary>
-    public RawTracepointAttachment AttachRawTracepoint(string name) => RawTracepointAttachment.Attach(this, name);
+    public RawTracepointAttachment AttachRawTracepoint(string name) => RawTracepointAttachment.Attach(this, name).Of(this);
 
     /// <summary>
     /// Binds this iterator program to what it walks; read the result to run it. <paramref name="options"/> says what to walk, for the iterators
     /// that need or take that: a map, one process, a cgroup.
     /// </summary>
-    public IteratorAttachment AttachIterator(IteratorOptions? options = null) => IteratorAttachment.Attach(this, options);
+    public IteratorAttachment AttachIterator(IteratorOptions? options = null) => IteratorAttachment.Attach(this, options).Of(this);
 
     /// <summary>
     /// Puts this perf_event program on perf events opened for <paramref name="options"/>: what to sample, how often, and where (by default,
     /// every online CPU). Dispose the result to close them.
     /// </summary>
     public PerfEventProgramAttachment AttachPerfEvent(PerfEventOptions options, PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
-        => PerfEventProgramAttachment.Attach(this, options, mechanism);
+        => PerfEventProgramAttachment.Attach(this, options, mechanism).Of(this);
 
     /// <summary>
     /// Puts this perf_event program on a perf event the caller opened with perf_event_open. The attachment takes the fd over: disposing it closes
     /// the event.
     /// </summary>
     public PerfEventProgramAttachment AttachPerfEvent(int perfEventFd, PerfEventAttachMechanism mechanism = PerfEventAttachMechanism.Auto)
-        => PerfEventProgramAttachment.Attach(this, perfEventFd, mechanism);
+        => PerfEventProgramAttachment.Attach(this, perfEventFd, mechanism).Of(this);
 
     /// <summary>
     /// Runs this syscall program (BPF_PROG_TEST_RUN) with <paramref name="context"/> as its context and returns its return value, an <c>int</c>

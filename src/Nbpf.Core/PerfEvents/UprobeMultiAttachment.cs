@@ -150,7 +150,7 @@ public sealed class UprobeMultiAttachment : BpfAttachment
         {
             for (var i = 0; i < offsets.Length; i++)
                 probes.Add(UprobeAttachment.Attach(
-                    program, path, function: null, offsets[i], returnProbe, processId, PerfEventAttachMechanism.Auto, cookies?[i]));
+                    program, path, function: null, offsets[i], returnProbe, processId, PerfEventAttachMechanism.Auto, cookies?[i], report: false).Of(program));
         }
         catch
         {
@@ -158,6 +158,10 @@ public sealed class UprobeMultiAttachment : BpfAttachment
                 probe.Dispose();
             throw;
         }
+
+        if (mechanism == MultiProbeMechanism.Auto)
+            program.Report(BpfFallbackKind.ProbePerFunction,
+                $"{program.Described} is attached with a uprobe for each of {offsets.Length} places in {path}, not with one uprobe_multi link (Linux 6.6).");
 
         return new UprobeMultiAttachment(path, functions, offsets, returnProbe, processId, MultiProbeMechanism.PerProbe, link: null, probes);
     }
@@ -173,6 +177,9 @@ public sealed class UprobeMultiAttachment : BpfAttachment
             _ => BpfSyscall.TranslateError(errno, $"BPF_LINK_CREATE ({link} on {path})"),
         };
     }
+
+    /// <summary>What the kernel says of the one link, or of every probe.</summary>
+    public override BpfAttachmentState QueryState() => _link is not null ? LinkState(_link) : StateOfAll(_probes);
 
     /// <summary>Detaches the program from every function.</summary>
     public override void Dispose()

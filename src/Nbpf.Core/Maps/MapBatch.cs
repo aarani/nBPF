@@ -39,7 +39,8 @@ internal static unsafe class MapBatch
     /// <paramref name="tooSmall"/> is set, and nothing read or removed, when a hash bucket holds more elements than <paramref name="capacity"/>.
     /// </summary>
     internal static int Read(
-        BpfMapHandle map, IKernelFeatures features, BpfBatchCursor cursor, bool delete, void* keys, void* values, int capacity, int keySize, int valueSize, out bool tooSmall)
+        BpfMapHandle map, IKernelFeatures features, BpfBatchCursor cursor, bool delete, void* keys, void* values, int capacity, int keySize, int valueSize, out bool tooSmall,
+        Action? oneByOne = null)
     {
         tooSmall = false;
         if (cursor.Map is null)
@@ -55,7 +56,10 @@ internal static unsafe class MapBatch
         if (cursor.IsComplete)
             return 0;
         if (!cursor.KeyByKey && !features.HasMapBatchOperations)
+        {
+            oneByOne?.Invoke();
             StartKeyByKey(map, cursor, keySize);
+        }
 
         if (!cursor.KeyByKey)
         {
@@ -83,6 +87,7 @@ internal static unsafe class MapBatch
                 // Older kernels end a batch with EINTR at an empty slot of an array of maps, and would end every batch after it there: the rest is read key by key.
                 case -EINTR:
                 case -ENOTSUPP:
+                    oneByOne?.Invoke();
                     StartKeyByKey(map, cursor, keySize);
                     break;
                 default:
@@ -133,7 +138,7 @@ internal static unsafe class MapBatch
 
     /// <summary>Stores <paramref name="count"/> elements, in order, and stops at the first the kernel refuses, saying how many it had stored.</summary>
     internal static void Update(
-        BpfMapHandle map, IKernelFeatures features, void* keys, void* values, int count, int keySize, int valueSize, MapUpdateFlags flags)
+        BpfMapHandle map, IKernelFeatures features, void* keys, void* values, int count, int keySize, int valueSize, MapUpdateFlags flags, Action? oneByOne = null)
     {
         if (count == 0)
             return;
@@ -150,6 +155,8 @@ internal static unsafe class MapBatch
                 throw Failed(map, -result, "BPF_MAP_UPDATE_BATCH", done == count ? 0 : (int)done, count);
         }
 
+        if (flags == MapUpdateFlags.Any)
+            oneByOne?.Invoke();
         for (var i = 0; i < count; i++)
         {
             var result = BpfSyscall.TryUpdateElem(map, (byte*)keys + (nint)i * keySize, (byte*)values + (nint)i * valueSize, flags);
@@ -159,7 +166,7 @@ internal static unsafe class MapBatch
     }
 
     /// <summary>Removes the keys; one that is not in the map is skipped. How many were removed.</summary>
-    internal static int Delete(BpfMapHandle map, IKernelFeatures features, void* keys, int count, int keySize)
+    internal static int Delete(BpfMapHandle map, IKernelFeatures features, void* keys, int count, int keySize, Action? oneByOne = null)
     {
         var start = 0;
         var removed = 0;
@@ -180,6 +187,8 @@ internal static unsafe class MapBatch
                 throw Failed(map, -result, "BPF_MAP_DELETE_BATCH", start, count);
         }
 
+        if (start < count)
+            oneByOne?.Invoke();
         for (var i = start; i < count; i++)
         {
             var result = BpfSyscall.TryDeleteElem(map, (byte*)keys + (nint)i * keySize);

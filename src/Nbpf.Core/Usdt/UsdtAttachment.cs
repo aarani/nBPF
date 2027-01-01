@@ -127,7 +127,7 @@ public sealed class UsdtAttachment : BpfAttachment
                 for (var i = 0; i < offsets.Length; i++)
                     probes.Add(UprobeAttachment.Attach(
                         program, path, function: null, offsets[i], isReturnProbe: false, processId, PerfEventAttachMechanism.Auto,
-                        cookies ? (ulong)idOfLocation![i] : null, probe.Locations[i].SemaphoreOffset));
+                        cookies ? (ulong)idOfLocation![i] : null, probe.Locations[i].SemaphoreOffset, report: false).Of(program));
             }
             catch
             {
@@ -135,6 +135,13 @@ public sealed class UsdtAttachment : BpfAttachment
                     attached.Dispose();
                 throw;
             }
+
+            if (mechanism == MultiProbeMechanism.Auto)
+                program.Report(BpfFallbackKind.ProbePerFunction,
+                    $"{program.Described} is attached with a uprobe for each of the {offsets.Length} places of {provider}:{name}, not with one uprobe_multi link (Linux 6.6).");
+            if (maps is not null && !Externs.HasBpfCookie)
+                program.Report(BpfFallbackKind.UsdtWithoutCookies,
+                    $"{program.Described} finds the arguments of {provider}:{name} by the probe's address, as this kernel has no BPF cookies (Linux 5.15).");
 
             return new UsdtAttachment(path, provider, name, offsets, processId, cookie, MultiProbeMechanism.PerProbe, null, probes, maps, specs, addresses);
         }
@@ -229,6 +236,10 @@ public sealed class UsdtAttachment : BpfAttachment
         foreach (var spec in specs)
             maps.Release(spec);
     }
+
+    /// <summary>What the kernel says of the one link, or of every probe.</summary>
+    public override BpfAttachmentState QueryState() =>
+        _disposed ? BpfAttachmentState.Detached : _link is not null ? LinkState(_link) : StateOfAll(_probes);
 
     /// <summary>Detaches the program from the probe, unless the attachment is pinned.</summary>
     public override void Dispose()

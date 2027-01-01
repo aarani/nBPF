@@ -174,15 +174,23 @@ public sealed class LwtAttachment : BpfAttachment
         return request;
     }
 
+    /// <summary>Whether a route of the destination's family still runs this attachment's program.</summary>
+    public override BpfAttachmentState QueryState() =>
+        _detached ? BpfAttachmentState.Detached
+        : FindOwnRoute(Destination.BaseAddress.AddressFamily == AddressFamily.InterNetwork ? AddressFamilyInet : AddressFamilyInet6) is not null
+            ? BpfAttachmentState.Attached
+            : BpfAttachmentState.Detached;
+
     /// <summary>
-    /// The priority (metric) of the IPv6 route that has this attachment's program, or null when no route has it. The kernel does not compare what a route
-    /// runs when it removes an IPv6 one (ip6_route_del), so it is read back first. The name is this attachment's alone, which is what finds the route.
+    /// The priority (metric) of the route of <paramref name="family"/> that has this attachment's program, or null when no route has it. The kernel does not
+    /// compare what a route runs when it removes an IPv6 one (ip6_route_del), so it is read back first. The name is this attachment's alone, which is what
+    /// finds the route.
     /// </summary>
-    private uint? FindOwnIpv6Route()
+    private uint? FindOwnRoute(byte family)
     {
         uint sequence = RtNetlink.NextSequence();
         var request = new NetlinkMessageBuilder(RTM_GETROUTE, NLM_F_REQUEST | NLM_F_DUMP, sequence);
-        request.Reserve(RtMsgLength)[0] = AddressFamilyInet6;
+        request.Reserve(RtMsgLength)[0] = family;
         var name = Encoding.UTF8.GetBytes(_programs[0].Name + "\0");
         foreach (var message in RtNetlink.Dump(request.Build(), sequence, "RTM_GETROUTE"))
         {
@@ -217,7 +225,7 @@ public sealed class LwtAttachment : BpfAttachment
         uint? priority = null;
         if (Destination.BaseAddress.AddressFamily == AddressFamily.InterNetworkV6)
         {
-            priority = FindOwnIpv6Route();
+            priority = FindOwnRoute(AddressFamilyInet6);
             if (priority is null)
             {
                 Release();

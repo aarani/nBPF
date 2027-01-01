@@ -41,8 +41,12 @@ public sealed class BpfStructOps
     /// <summary>The object declares it in <c>.struct_ops.link</c>, so it is only registered as a link.</summary>
     public bool RequiresLink { get; }
 
-    internal BpfStructOps(StructOpsDefinition definition, StructOpsLayout layout, IReadOnlyDictionary<string, BpfProgram> programs, BpfBtfHandle btf)
+    private readonly Action<BpfFallback>? _onFallback;
+
+    internal BpfStructOps(StructOpsDefinition definition, StructOpsLayout layout, IReadOnlyDictionary<string, BpfProgram> programs, BpfBtfHandle btf,
+        Action<BpfFallback>? onFallback = null)
     {
+        _onFallback = onFallback;
         Name = definition.Name;
         Structure = definition.Structure;
         RequiresLink = definition.Link;
@@ -104,7 +108,13 @@ public sealed class BpfStructOps
                 throw Refused(-updated, "BPF_MAP_UPDATE_ELEM");
 
             if (!link)
+            {
+                if (mechanism == StructOpsAttachMechanism.Auto)
+                    _onFallback?.Invoke(new BpfFallback(BpfFallbackKind.StructOpsWithoutLink, Name,
+                        $"'{Name}' (struct_ops {Structure}) is registered by its map alone, not with a bpf_link, which this kernel does not have for it " +
+                        "(Linux 6.4): the registration stays if this process ends without disposing it."));
                 return new StructOpsAttachment(Name, map, null);
+            }
 
             int created = BpfSyscall.TryCreateStructOpsLink(map);
             if (created < 0)
@@ -168,6 +178,25 @@ public sealed class StructOpsAttachment : BpfAttachment
         Name = name;
         Map = map;
         _link = link;
+    }
+
+    /// <summary>A link is asked what it holds; a map alone is asked for the state of its registration.</summary>
+    public override unsafe BpfAttachmentState QueryState()
+    {
+        if (_detached)
+            return BpfAttachmentState.Detached;
+        if (_link is not null)
+            return LinkState(_link);
+
+        // struct bpf_struct_ops_<structure> starts with refcnt and state; BPF_STRUCT_OPS_STATE_INUSE is 1.
+        var value = new byte[BpfMapInfo.Read(Map).ValueSize];
+        int key = 0;
+        fixed (byte* into = value)
+        {
+            if (!BpfSyscall.LookupElem(Map, &key, into))
+                return BpfAttachmentState.Detached;
+        }
+        return BinaryPrimitives.ReadInt32LittleEndian(value.AsSpan(4)) == 1 ? BpfAttachmentState.Attached : BpfAttachmentState.Detached;
     }
 
     /// <summary>Not supported: what is registered is a structure of functions, not one program.</summary>

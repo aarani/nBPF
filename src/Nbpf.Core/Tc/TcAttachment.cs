@@ -150,8 +150,37 @@ public sealed class TcAttachment : BpfAttachment
                 $"The kernel added the tc filter on {target} but didn't echo it back, so its handle " +
                 "is unknown and it can't be deleted later. Remove it with `tc filter del`.", errno: 0);
 
+        if (mechanism == TcAttachMechanism.Auto)
+            program.Report(BpfFallbackKind.NetlinkAttach,
+                $"{program.Described} is attached to {target} as a netlink cls_bpf filter, not with a TCX bpf_link, which this kernel does not have " +
+                "(Linux 6.6): the filter stays on the interface if this process ends without deleting it.");
+
         return new TcAttachment(interfaceIndex, name, attachType, TcAttachMechanism.Netlink, null,
             TcNetlink.ParseFilter(echo));
+    }
+
+    /// <summary>A link is asked what it holds; a netlink filter is looked for on the interface.</summary>
+    public override BpfAttachmentState QueryState()
+    {
+        if (_detached)
+            return BpfAttachmentState.Detached;
+        if (_link is not null)
+            return LinkState(_link);
+
+        InterfaceAttachments there;
+        try
+        {
+            there = InterfaceAttachments.Query(InterfaceIndex);
+        }
+        catch (ArgumentException)
+        {
+            return BpfAttachmentState.Detached; // the interface is gone
+        }
+
+        var hook = AttachType == TcAttachType.Ingress ? there.Ingress : there.Egress;
+        return hook.Filters.Any(f => f.ProgramId == ProgramId && f.Priority == _filter.Priority && f.Handle == _filter.Handle)
+            ? BpfAttachmentState.Attached
+            : BpfAttachmentState.Detached;
     }
 
     /// <summary>The direction a tc section names, as libbpf reads them: <c>tc/ingress</c>,
@@ -188,6 +217,7 @@ public sealed class TcAttachment : BpfAttachment
             throw new BpfException($"Replacing the tc program on {InterfaceName} failed: nBPF's filter is gone.", ack.Errno);
         if (ack.Errno != 0)
             throw AttachError("RTM_NEWTFILTER (cls_bpf)", ack.Errno, ack.Message, $"{InterfaceName} {AttachType.ToString().ToLowerInvariant()}");
+        ProgramId = AttachmentOrigin.IdOf(program);
     }
 
     /// <summary>Detaches the program: closes the TCX link, or deletes nBPF's filter.

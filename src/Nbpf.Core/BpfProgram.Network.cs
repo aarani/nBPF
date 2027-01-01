@@ -19,7 +19,7 @@ public sealed partial class BpfProgram
     /// or the group had, and disposing removes whatever is there by then: see <see cref="SocketAttachment"/>.
     /// </summary>
     public SocketAttachment AttachSocket(Socket socket) =>
-        SocketAttachment.Attach(Expect(nameof(AttachSocket), BpfProgType.SocketFilter, BpfProgType.SkReuseport), socket, reuseport: Type == BpfProgType.SkReuseport);
+        SocketAttachment.Attach(Expect(nameof(AttachSocket), BpfProgType.SocketFilter, BpfProgType.SkReuseport), socket, reuseport: Type == BpfProgType.SkReuseport).Of(this);
 
     /// <summary>
     /// Attaches a program that chooses among the sockets of the <c>SO_REUSEPORT</c> group <paramref name="socket"/> is in: a reuseport program, or a socket
@@ -27,7 +27,7 @@ public sealed partial class BpfProgram
     /// kernel). Like <see cref="AttachSocket"/> it replaces the group's program, and disposing the result removes whatever is there by then (5.3).
     /// </summary>
     public SocketAttachment AttachReuseport(Socket socket) =>
-        SocketAttachment.Attach(Expect(nameof(AttachReuseport), BpfProgType.SocketFilter, BpfProgType.SkReuseport), socket, reuseport: true);
+        SocketAttachment.Attach(Expect(nameof(AttachReuseport), BpfProgType.SocketFilter, BpfProgType.SkReuseport), socket, reuseport: true).Of(this);
 
     /// <summary>
     /// Attaches a sk_msg or sk_skb program to a sockmap or sockhash (<paramref name="map"/>): it then handles what the map's sockets send or receive. The
@@ -67,7 +67,7 @@ public sealed partial class BpfProgram
     {
         bool added = false;
         map.DangerousAddRef(ref added);
-        return TargetAttachment.Attach(this, map.Fd, new HeldHandle(map), "the sockmap", attachType, mechanism, "6.10", progAttach: true);
+        return TargetAttachment.Attach(this, map.Fd, new HeldHandle(map), "the sockmap", attachType, mechanism, "6.10", progAttach: true).Of(this);
     }
 
     /// <summary>
@@ -95,7 +95,7 @@ public sealed partial class BpfProgram
         var handle = File.OpenHandle(target);
         // BPF_PROG_ATTACH takes no namespace: it is the caller's, and the target descriptor is 0.
         return TargetAttachment.Attach(
-            this, (int)handle.DangerousGetHandle(), handle, $"the network namespace {target}", attachType, mechanism, linkSince, progAttach, progAttachTargetFd: 0);
+            this, (int)handle.DangerousGetHandle(), handle, $"the network namespace {target}", attachType, mechanism, linkSince, progAttach, progAttachTargetFd: 0).Of(this);
     }
 
     /// <summary>Attaches a decoder of infrared samples to a lirc device (<c>/dev/lirc0</c>, Linux 4.18). It stays on the device until it is disposed.</summary>
@@ -105,7 +105,7 @@ public sealed partial class BpfProgram
         ArgumentException.ThrowIfNullOrEmpty(devicePath);
         SafeFileHandle handle = File.OpenHandle(devicePath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
         return TargetAttachment.Attach(
-            this, (int)handle.DangerousGetHandle(), handle, devicePath, BpfAttachType.LircMode2, TargetAttachMechanism.ProgAttach, linkSince: null, progAttach: true);
+            this, (int)handle.DangerousGetHandle(), handle, devicePath, BpfAttachType.LircMode2, TargetAttachMechanism.ProgAttach, linkSince: null, progAttach: true).Of(this);
     }
 
     /// <summary>
@@ -113,7 +113,7 @@ public sealed partial class BpfProgram
     /// fragments before the program sees them (6.6).
     /// </summary>
     public NetfilterAttachment AttachNetfilter(NetfilterFamily family, NetfilterHook hook, int priority = 0, bool defragment = false) =>
-        NetfilterAttachment.Attach(Expect(nameof(AttachNetfilter), BpfProgType.Netfilter), family, hook, priority, defragment);
+        NetfilterAttachment.Attach(Expect(nameof(AttachNetfilter), BpfProgType.Netfilter), family, hook, priority, defragment).Of(this);
 
     /// <summary>
     /// Adds a route to <paramref name="destination"/> through <paramref name="interfaceName"/> that runs this lightweight tunnel program: <c>lwt_in</c>,
@@ -131,7 +131,7 @@ public sealed partial class BpfProgram
             program.Expect(nameof(AttachLwtRoute), BpfProgType.LwtIn, BpfProgType.LwtOut, BpfProgType.LwtXmit, BpfProgType.LwtSeg6Local);
         }
 
-        return LwtAttachment.Attach(programs, destination, interfaceName, gateway, table, headroom);
+        return LwtAttachment.Attach(programs, destination, interfaceName, gateway, table, headroom).Of(this);
     }
 
     /// <summary>A reference on a handle, given back when disposed.</summary>

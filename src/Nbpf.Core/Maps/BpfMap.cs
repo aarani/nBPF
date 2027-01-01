@@ -25,6 +25,9 @@ public sealed unsafe class BpfMap<TKey, TValue> : IDisposable
     /// <summary>What says whether the kernel has the batch commands; tests give one that says it has not.</summary>
     internal IKernelFeatures Features { get; set; } = KernelFeatures.Running;
 
+    /// <summary>Called when a batch operation is done one key at a time for want of the batch command.</summary>
+    internal Action? OnOneByOne { get; init; }
+
     internal BpfMap(BpfMapHandle handle, BpfMapType type, uint maxEntries, bool ownsHandle)
     {
         OwnsHandle = ownsHandle;
@@ -147,7 +150,7 @@ public sealed unsafe class BpfMap<TKey, TValue> : IDisposable
             throw new ArgumentException($"There are {keys.Length} keys and {values.Length} values.", nameof(values));
         fixed (TKey* k = keys)
         fixed (TValue* v = values)
-            MapBatch.Update(Handle, Features, k, v, keys.Length, sizeof(TKey), sizeof(TValue), flags);
+            MapBatch.Update(Handle, Features, k, v, keys.Length, sizeof(TKey), sizeof(TValue), flags, OnOneByOne);
     }
 
     /// <summary>Removes <paramref name="keys"/>; one that is not in the map is skipped, as <see cref="Delete"/> says false of it.</summary>
@@ -156,7 +159,7 @@ public sealed unsafe class BpfMap<TKey, TValue> : IDisposable
     public int DeleteBatch(ReadOnlySpan<TKey> keys)
     {
         fixed (TKey* k = keys)
-            return MapBatch.Delete(Handle, Features, k, keys.Length, sizeof(TKey));
+            return MapBatch.Delete(Handle, Features, k, keys.Length, sizeof(TKey), OnOneByOne);
     }
 
     /// <summary>Every element of the map, read <paramref name="batchSize"/> at a time (more where a hash bucket holds more).</summary>
@@ -206,7 +209,7 @@ public sealed unsafe class BpfMap<TKey, TValue> : IDisposable
             throw new ArgumentException($"There is room for {keys.Length} keys and only {values.Length} values.", nameof(values));
         fixed (TKey* k = keys)
         fixed (TValue* v = values)
-            return MapBatch.Read(Handle, Features, cursor, delete, k, v, keys.Length, sizeof(TKey), sizeof(TValue), out tooSmall);
+            return MapBatch.Read(Handle, Features, cursor, delete, k, v, keys.Length, sizeof(TKey), sizeof(TValue), out tooSmall, OnOneByOne);
     }
 
     private void RequireRemovable()

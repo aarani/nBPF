@@ -147,7 +147,7 @@ public sealed partial class BpfObjectMap
     {
         Require("a map of maps", BpfMapType.ArrayOfMaps, BpfMapType.HashOfMaps);
         RequireKey<TKey>();
-        return new BpfMapOfMaps<TKey>(this);
+        return new BpfMapOfMaps<TKey>(this) { OnOneByOne = ReportOneByOne };
     }
 
     /// <summary>This bloom filter, to add values to and to ask about.</summary>

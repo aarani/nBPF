@@ -200,7 +200,12 @@ public sealed class FreplaceAttachment : BpfAttachment
 
         int result = BpfSyscall.TryRawTracepointOpen(program.Handle);
         if (result >= 0)
+        {
+            if (program.ProgramTarget is { } fallen && !fallen.Program.Handle.IsClosed)
+                program.Report(BpfFallbackKind.FreplaceWithoutLink,
+                    $"{program.Described} replaces '{function}' with BPF_RAW_TRACEPOINT_OPEN, as this kernel takes no freplace link that names its target (Linux 5.10).");
             return Attached(program, function, result);
+        }
         if (program.TracingAttachedBefore && !TakesATarget(program))
             throw new BpfFeatureUnsupportedException("attaching an freplace program a second time", "5.10", -result);
         throw Refused(-result, "BPF_RAW_TRACEPOINT_OPEN", function);

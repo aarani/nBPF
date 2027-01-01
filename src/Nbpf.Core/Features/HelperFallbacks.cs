@@ -33,7 +33,7 @@ internal static class HelperFallbacks
     /// whose fallback they can. Throws when neither is available, since such a program
     /// can't load on this kernel at all. Probes only for helpers the program calls.
     /// </summary>
-    internal static void Apply(BpfProgType type, Span<BpfInsn> insns, IKernelFeatures features)
+    internal static void Apply(BpfProgType type, Span<BpfInsn> insns, IKernelFeatures features, Action<int, int>? replaced = null)
     {
         // Program types that can't be probed without an attach target (fentry/fexit
         // and friends) all arrived in 5.5 or later, together with or after the probe_read
@@ -56,6 +56,8 @@ internal static class HelperFallbacks
             {
                 replacement = Decide(type, insn.Imm, fallback, features);
                 decided[insn.Imm] = replacement;
+                if (replacement != insn.Imm)
+                    replaced?.Invoke(insn.Imm, replacement);
             }
             if (replacement != insn.Imm)
                 insns[i] = insn.WithImm(replacement);

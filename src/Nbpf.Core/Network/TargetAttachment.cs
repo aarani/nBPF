@@ -130,6 +130,10 @@ public sealed class TargetAttachment : BpfAttachment
             bool added = false;
             program.Handle.DangerousAddRef(ref added);
             keep = true;
+            if (mechanism == TargetAttachMechanism.Auto && linkSince is not null)
+                program.Report(BpfFallbackKind.ProgAttach,
+                    $"{program.Described} is attached to {target} with BPF_PROG_ATTACH, not with a bpf_link, which this kernel does not have for it " +
+                    $"(Linux {linkSince}): the attachment stays on the target if this process ends without detaching it.");
             return new TargetAttachment(target, TargetAttachMechanism.ProgAttach, null, held, fd, program.Handle, attachType);
         }
         finally
@@ -138,6 +142,21 @@ public sealed class TargetAttachment : BpfAttachment
             if (!keep)
                 held?.Dispose();
         }
+    }
+
+    /// <summary>
+    /// A link is asked what it holds. A <c>BPF_PROG_ATTACH</c> attachment is looked for among the programs of the target, which a sockmap can be asked
+    /// for only from Linux 5.18.
+    /// </summary>
+    public override BpfAttachmentState QueryState()
+    {
+        if (_detached)
+            return BpfAttachmentState.Detached;
+        if (_link is not null)
+            return LinkState(_link);
+        return BpfQuery.TryProgramIds((uint)_targetFd, _attachType) is not { } there ? BpfAttachmentState.Unknown
+            : there.Contains(ProgramId) ? BpfAttachmentState.Attached
+            : BpfAttachmentState.Detached;
     }
 
     /// <summary>What an errno of attaching means for this kind of target (sock_map.c, net_namespace.c, bpf-lirc.c).</summary>

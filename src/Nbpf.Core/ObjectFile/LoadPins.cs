@@ -16,6 +16,9 @@ internal sealed class LoadPins
 
     internal LoadPins(BpfLoadOptions? options) => _options = options;
 
+    /// <summary>The paths this load pinned something at.</summary>
+    internal IReadOnlyList<string> Made => _made;
+
     /// <summary>Refuses maps the object does not have, and two things pinned at one path, before anything is made.</summary>
     internal void CheckMaps(IReadOnlyList<BpfMapSpec> maps, bool hasConfig)
     {

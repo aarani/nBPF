@@ -43,6 +43,10 @@ public sealed class UprobeAttachment : BpfAttachment
 
     internal override BpfLinkHandle? LinkHandle => _link;
 
+    /// <summary>A link is asked what it holds; a program put on the perf event with an ioctl is there while the event is, which only this object holds.</summary>
+    public override BpfAttachmentState QueryState() =>
+        _link is not null ? LinkState(_link) : _perfEvent.IsClosed ? BpfAttachmentState.Detached : BpfAttachmentState.Attached;
+
     private protected override string WhyNotPinnable => PerfEventAttach.NotPinnable;
 
     private UprobeAttachment(
@@ -66,7 +70,7 @@ public sealed class UprobeAttachment : BpfAttachment
     /// </summary>
     internal static UprobeAttachment Attach(
         BpfProgram program, string binaryPath, string? function, ulong offset, bool isReturnProbe,
-        int? processId, PerfEventAttachMechanism mechanism, ulong? cookie = null, ulong refCounterOffset = 0)
+        int? processId, PerfEventAttachMechanism mechanism, ulong? cookie = null, ulong refCounterOffset = 0, bool report = true)
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentException.ThrowIfNullOrEmpty(binaryPath);
@@ -108,7 +112,7 @@ public sealed class UprobeAttachment : BpfAttachment
 
         try
         {
-            var (used, link) = PerfEventAttach.Attach(program, perfEvent, mechanism, target, cookie);
+            var (used, link) = PerfEventAttach.Attach(program, perfEvent, mechanism, target, cookie, report);
             return new UprobeAttachment(path, function, fileOffset, isReturnProbe, processId, used, perfEvent, link);
         }
         catch

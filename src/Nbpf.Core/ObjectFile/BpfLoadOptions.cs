@@ -59,6 +59,12 @@ public sealed class BpfLoadOptions
     /// </summary>
     public IReadOnlyDictionary<string, BpfProgramTarget>? AttachTargets { get; init; }
 
+    /// <summary>
+    /// Called for every fallback the loader takes: for this load, and later for what is attached or done with its programs, maps and struct_ops, on
+    /// whatever thread does it. It should not throw, as what it throws comes out of the call that took the fallback.
+    /// </summary>
+    public Action<BpfFallback>? OnFallback { get; init; }
+
     /// <summary>A copy of these options with <paramref name="constants"/> as its <see cref="Constants"/>.</summary>
     public BpfLoadOptions WithConstants(IReadOnlyDictionary<string, long> constants) => new()
     {
@@ -69,6 +75,7 @@ public sealed class BpfLoadOptions
         MapPinPaths = MapPinPaths,
         ProgramPinPaths = ProgramPinPaths,
         AttachTargets = AttachTargets,
+        OnFallback = OnFallback,
         DisableGlobalDataMmap = DisableGlobalDataMmap,
         BeforeMapPin = BeforeMapPin,
     };
