@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace Nbpf.SourceGen;
 
 /// <summary>A struct of the host that has the name and fields of one of the object's and not its layout: what to say, and where the host declares it (no path in a reference).</summary>
-internal sealed record Refusal(StructShape Struct, string Host, string Difference, string? Path, TextSpan Span, LinePositionSpan Lines);
+internal sealed record Refusal(StructShape Struct, string Host, string Difference, string? Path, TextSpan Span);
 
 /// <summary>
 /// All that the skeletons take from the host's compilation: for each struct of the objects that the host has a type for, that type's name, and for each one it has only
@@ -82,7 +82,7 @@ internal sealed record HostStructs(EquatableArray<(StructShape Struct, string Ty
                 continue;
             // Only a place in this compilation can be pointed at.
             var location = type.Locations.FirstOrDefault(l => l.SourceTree is { } tree && compilation.ContainsSyntaxTree(tree));
-            refused = new Refusal(shape, type.ToDisplayString(), difference, location?.SourceTree?.FilePath, location?.SourceSpan ?? default, location?.GetLineSpan().Span ?? default);
+            refused = new Refusal(shape, type.ToDisplayString(), difference, location?.SourceTree?.FilePath, location?.SourceSpan ?? default);
         }
 
         if (FindKernelLayout(compilation, shape, layouts) is { } kernel)

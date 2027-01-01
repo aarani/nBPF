@@ -347,6 +347,7 @@ public class SkeletonWriterTests
     [InlineData("class.event", "@class.@event")]
     [InlineData("a..b", "a.b")]
     [InlineData(".", "Nbpf.Skeletons")]
+    [InlineData("Cafe\u0301.App", "Cafe\u0301.App")] // an accent written as a mark of its own is part of an identifier
     public void A_name_that_is_not_a_namespace_is_made_one(string name, string expected)
     {
         var text = SkeletonWriter.Write(Describe("XdpDrop"), name, "Programs");

@@ -78,7 +78,7 @@ internal static class Names
             var text = new string(part.Select(c => SyntaxFacts.IsIdentifierPartCharacter(c) ? c : '_').ToArray());
             if (!SyntaxFacts.IsIdentifierStartCharacter(text[0]))
                 text = "_" + text;
-            return Member(text);
+            return SyntaxFacts.GetKeywordKind(text) != SyntaxKind.None ? "@" + text : text;
         });
         var result = string.Join(".", parts);
         return result.Length > 0 ? result : "Nbpf.Skeletons";
