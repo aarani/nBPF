@@ -1,7 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Nbpf.Core;
+using Nbpf.Core.Maps;
+using Nbpf.Core.Native;
+using Nbpf.Core.ObjectFile;
 using Nbpf.Core.Tests;
+using Nbpf.Shared;
 using Nbpf.Testing;
 using Xunit;
 
@@ -310,6 +314,23 @@ public class HostingKernelTests
 
         Assert.Equal("Hosting:Programs:drop_tcp", error.ConfigurationKey);
         Assert.Contains("drop_udp", error.Message);
+    }
+
+    [HostingKernelFact]
+    public async Task A_pin_the_loader_will_not_take_names_its_key()
+    {
+        using var pins = new PinDirectory();
+        using var other = BpfMap<uint, uint>.Create(BpfMapType.Array, maxEntries: 3);
+        other.Pin(pins["calls"]);
+        var (host, _) = TestHost.Build(services => services.AddBpf<HostingSkeleton>(
+            TestHost.Configuration("Hosting", ("Maps:calls:PinPath", pins["calls"]))));
+        using var __ = host;
+
+        var error = await Assert.ThrowsAsync<BpfStartException>(() => host.StartAsync());
+
+        Assert.Equal("Hosting:Maps:calls:PinPath", error.ConfigurationKey);
+        Assert.Equal(new BpfPinFailure(pins["calls"], "calls", null), BpfPinFailure.Of(error.InnerException!));
+        Assert.True(File.Exists(pins["calls"])); // which this run did not make
     }
 
     // XDP bpf_links are from 5.9.

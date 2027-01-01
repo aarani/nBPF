@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Nbpf.Core;
+using Nbpf.Core.ObjectFile;
 
 namespace Nbpf.Extensions.Hosting;
 
@@ -142,4 +143,13 @@ internal static class BpfConfiguration
         // A ulong above long.MaxValue goes to the loader as the long of the same bits.
         return number > long.MaxValue ? unchecked((long)(ulong)number) : (long)number;
     }
+
+    /// <summary>
+    /// The configuration key of the pin a load failed over, or null when no key asked for it: the key that names the map, else the one with that path,
+    /// else the pin root's when the path is in it. By what the loader says the pin is, not by what its message says.
+    /// </summary>
+    public static string? PinKey(BpfPinFailure failed, IReadOnlyList<(string? Map, string Path, string Key)> pins, string? root, string rootKey) =>
+        pins.FirstOrDefault(p => failed.Map is not null && p.Map == failed.Map).Key
+        ?? pins.FirstOrDefault(p => p.Path == failed.Path).Key
+        ?? (root is not null && failed.Path?.StartsWith(root.TrimEnd('/') + "/", StringComparison.Ordinal) == true ? rootKey : null);
 }

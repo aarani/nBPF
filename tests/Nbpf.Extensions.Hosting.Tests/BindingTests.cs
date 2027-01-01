@@ -96,6 +96,20 @@ public class BindingTests
         Assert.Null(options);
     }
 
+    [Theory]
+    [InlineData("counts", "/sys/fs/bpf/m", "s:Maps:counts:PinPath")]
+    [InlineData("counts", "/sys/fs/bpf/elsewhere", "s:Maps:counts:PinPath")]
+    [InlineData(null, "/sys/fs/bpf/m", "s:Maps:counts:PinPath")]
+    [InlineData("byname", "/sys/fs/bpf/root/byname", "s:PinRootPath")]
+    [InlineData("byname", "/sys/fs/bpf/rooted", null)]
+    [InlineData("byname", null, null)]
+    public void A_refused_pin_is_traced_to_its_key_by_what_the_loader_says_it_is(string? map, string? path, string? key)
+    {
+        List<(string? Map, string Path, string Key)> pins = [("counts", "/sys/fs/bpf/m", "s:Maps:counts:PinPath")];
+
+        Assert.Equal(key, BpfConfiguration.PinKey(new BpfPinFailure(path, map, null), pins, "/sys/fs/bpf/root/", "s:PinRootPath"));
+    }
+
     [Fact]
     public void Every_option_binds_by_its_property_name()
     {

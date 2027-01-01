@@ -34,6 +34,7 @@ public class LoadPinsTests
         var pins = new LoadPins(new BpfLoadOptions { PinRootPath = Root });
 
         var refused = Assert.Throws<InvalidDataException>(() => pins.PathOf(PinnedByName(name)));
+        Assert.Equal(new BpfPinFailure(null, name, null), BpfPinFailure.Of(refused));
         Assert.Contains($"'{name}'", refused.Message);
         Assert.Contains("MapPinPaths", refused.Message);
         // Before anything is made.
@@ -50,6 +51,27 @@ public class LoadPinsTests
         });
 
         Assert.Equal($"{Root}/named", pins.PathOf(PinnedByName("../escaped")));
+    }
+
+    [LinuxFact]
+    public void A_refused_pin_says_which_it_is()
+    {
+        var map = new LoadPins(new BpfLoadOptions { MapPinPaths = new Dictionary<string, string> { ["absent"] = $"{Root}/absent" } });
+        Assert.Equal(
+            new BpfPinFailure($"{Root}/absent", "absent", null),
+            BpfPinFailure.Of(Assert.Throws<ArgumentException>(() => map.CheckMaps([], hasConfig: false))));
+
+        var program = new LoadPins(new BpfLoadOptions { ProgramPinPaths = new Dictionary<string, string> { ["absent"] = $"{Root}/absent" } });
+        Assert.Equal(
+            new BpfPinFailure($"{Root}/absent", null, "absent"),
+            BpfPinFailure.Of(Assert.Throws<ArgumentException>(() => program.CheckPrograms([]))));
+
+        var twice = new LoadPins(new BpfLoadOptions { PinRootPath = Root, MapPinPaths = new Dictionary<string, string> { ["b"] = $"{Root}/a" } });
+        Assert.Equal(
+            new BpfPinFailure($"{Root}/a", null, null),
+            BpfPinFailure.Of(Assert.Throws<ArgumentException>(() => twice.CheckMaps([PinnedByName("a"), PinnedByName("b")], hasConfig: false))));
+
+        Assert.Null(BpfPinFailure.Of(new InvalidOperationException()));
     }
 
     [Theory]

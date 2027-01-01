@@ -203,8 +203,8 @@ internal sealed class BpfInstance<TSkeleton>(
             constants[constant.Name] = BpfConfiguration.Constant(key, text, constant.Type);
         }
 
-        // Every pin the options ask for, with the key that asks for it.
-        var pins = new List<(string Name, string Path, string Key)>();
+        // Every pin the loader is asked to make, with the key that asks for it: a map's, and the root of those the object pins by name.
+        var pins = new List<(string? Map, string Path, string Key)>();
         var mapPins = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (name, path) in given?.MapPinPaths ?? new Dictionary<string, string>())
             mapPins[name] = path;
@@ -218,6 +218,7 @@ internal sealed class BpfInstance<TSkeleton>(
             mapPins[name] = path;
             pins.Add((name, RequireBpfFs($"{Key}:Maps:{name}:PinPath", path), $"{Key}:Maps:{name}:PinPath"));
         }
+        string? pinRoot = null;
         foreach (var (name, program) in options.Programs)
         {
             if (program.PinPath is not { } path)
@@ -226,7 +227,7 @@ internal sealed class BpfInstance<TSkeleton>(
             _programPins.Add((name, RequireBpfFs($"{Key}:Programs:{name}:PinPath", path), $"{Key}:Programs:{name}:PinPath"));
         }
         if (options.PinRootPath is { } root)
-            pins.Add(("", RequireBpfFs($"{Key}:PinRootPath", root), $"{Key}:PinRootPath"));
+            pinRoot = RequireBpfFs($"{Key}:PinRootPath", root);
 
         var load = new BpfLoadOptions
         {
@@ -263,11 +264,9 @@ internal sealed class BpfInstance<TSkeleton>(
                 throw;
             }
 
-            // A pin the loader would not make or take: its message has the path or the name, and the caller is told which key held it.
-            var pin = pins.FirstOrDefault(p => e.Message.Contains($"'{p.Path}", StringComparison.Ordinal)
-                || (p.Name.Length > 0 && e.Message.Contains($"named '{p.Name}' (BpfLoadOptions.", StringComparison.Ordinal)));
-            if (pin.Key is not null)
-                throw new BpfStartException(pin.Key, e.Message, e);
+            // A pin the loader would not make or take: the exception says which, and the caller is told which key held it.
+            if (BpfPinFailure.Of(e) is { } failed && BpfConfiguration.PinKey(failed, pins, pinRoot, $"{Key}:PinRootPath") is { } held)
+                throw new BpfStartException(held, e.Message, e);
             Log.LoadFailed(_logger, ObjectName, e.Message);
             throw;
         }
