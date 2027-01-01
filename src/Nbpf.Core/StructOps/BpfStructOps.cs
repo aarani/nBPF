@@ -214,7 +214,10 @@ public sealed class StructOpsAttachment : BpfAttachment
         else
         {
             int key = 0;
-            BpfSyscall.DeleteElem(Map, &key);
+            var result = BpfSyscall.TryDeleteElem(Map, &key);
+            // ENOENT and EINPROGRESS: someone else has unregistered it, or is doing so.
+            if (result < 0 && -result is not (2 or 115))
+                throw BpfSyscall.TranslateMapError(Map, -result, "BPF_MAP_DELETE_ELEM");
         }
         Map.Dispose();
     }

@@ -154,7 +154,11 @@ public sealed class TargetAttachment : BpfAttachment
             return BpfAttachmentState.Detached;
         if (_link is not null)
             return LinkState(_link);
-        return BpfQuery.TryProgramIds((uint)_targetFd, _attachType) is not { } there ? BpfAttachmentState.Unknown
+        // A flow dissector attached with BPF_PROG_ATTACH names no target (descriptor 0): it is on this process's network namespace.
+        var there = _attachType == BpfAttachType.FlowDissector
+            ? BpfQuery.FlowDissector().Programs.Select(p => p.ProgramId).ToArray()
+            : BpfQuery.TryProgramIds((uint)_targetFd, _attachType);
+        return there is null ? BpfAttachmentState.Unknown
             : there.Contains(ProgramId) ? BpfAttachmentState.Attached
             : BpfAttachmentState.Detached;
     }
