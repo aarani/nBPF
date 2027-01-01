@@ -6,7 +6,7 @@ namespace Nbpf.Core.Native;
 
 /// <summary>
 /// Just enough rtnetlink to attach and detach XDP programs the pre-bpf_link way: an
-/// RTM_SETLINK request carrying a nested IFLA_XDP attribute (DESIGN §4.6). This is
+/// RTM_SETLINK request carrying a nested IFLA_XDP attribute (docs/attach/how-attaching-works.md). This is
 /// the only XDP attach a 5.4 kernel has, and unlike a link it outlives the process.
 /// </summary>
 /// <remarks>

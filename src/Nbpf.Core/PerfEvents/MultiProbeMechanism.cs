@@ -1,6 +1,6 @@
 namespace Nbpf.Core;
 
-/// <summary>How a program is attached to many functions at once (DESIGN §4.6).</summary>
+/// <summary>How a program is attached to many functions at once (docs/attach/kprobe-multi-and-uprobe-multi.md).</summary>
 public enum MultiProbeMechanism
 {
     /// <summary>One multi-probe link where the program was loaded for it and the kernel has it, a probe for each function otherwise.</summary>

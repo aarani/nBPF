@@ -7,7 +7,7 @@ using Xunit;
 namespace Nbpf.Core.Tests;
 
 /// <summary>
-/// The feature probes (DESIGN §4.5) against the running kernel, and the errors and
+/// The feature probes (docs/loader/kernel-feature-probes.md) against the running kernel, and the errors and
 /// fallbacks built on them. Expectations hold on every kernel from the 5.4 floor up:
 /// a "missing" case uses something no kernel has (an id past the end of the list, or
 /// a helper no kernel offers to that program type), never something merely new.

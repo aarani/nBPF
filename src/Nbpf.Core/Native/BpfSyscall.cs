@@ -530,7 +530,7 @@ internal static unsafe partial class BpfSyscall
     /// <summary>
     /// BPF_LINK_CREATE without any error interpretation: the new link fd, or the
     /// negated errno. Attachment decides what an error means, because the same
-    /// EINVAL is how a kernel without the attach type answers (DESIGN §4.6).
+    /// EINVAL is how a kernel without the attach type answers (docs/attach/how-attaching-works.md).
     /// </summary>
     internal static int TryCreateLink(
         BpfProgHandle prog, uint targetIfindex, BpfAttachType attachType, uint flags)

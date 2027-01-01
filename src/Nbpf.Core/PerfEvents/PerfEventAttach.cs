@@ -4,7 +4,7 @@ namespace Nbpf.Core;
 
 /// <summary>
 /// How a program is put on a perf event: what tracepoint and kprobe attachments share
-/// (DESIGN §4.6). Either way the event is opened first; what differs is what holds the
+/// (docs/attach/tracepoints-kprobes-uprobes.md). Either way the event is opened first; what differs is what holds the
 /// program on it.
 /// </summary>
 public enum PerfEventAttachMechanism

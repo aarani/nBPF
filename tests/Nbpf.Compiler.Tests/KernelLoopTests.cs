@@ -10,7 +10,7 @@ using Xunit;
 namespace Nbpf.Compiler.Tests;
 
 /// <summary>
-/// Loops in the kernel (COMPILER.md, M9). Every shape the compiler proves bounded is loaded, so the verifier has
+/// Loops in the kernel (docs/compiler/loop-bounds.md). Every shape the compiler proves bounded is loaded, so the verifier has
 /// to walk it, and run against a C# model of the same loop. The shapes the compiler refuses are compiled anyway,
 /// with the check off, to show the verifier refuses them too: the compile errors are not spurious.
 /// </summary>

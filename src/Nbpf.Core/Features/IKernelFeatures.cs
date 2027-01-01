@@ -3,7 +3,7 @@ using Nbpf.Core.Native;
 namespace Nbpf.Core;
 
 /// <summary>
-/// What a kernel can do, as far as the loader's fallbacks need to know (DESIGN §4.5).
+/// What a kernel can do, as far as the loader's fallbacks need to know (docs/loader/kernel-feature-probes.md).
 /// <see cref="KernelFeatures.Running"/> answers for the running kernel by probing it;
 /// pass another implementation via <c>BpfLoadOptions.Features</c> to make the loader
 /// behave as it would on a different kernel, which is how the fallbacks are tested.

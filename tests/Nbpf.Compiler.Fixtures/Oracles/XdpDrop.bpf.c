@@ -1,5 +1,5 @@
 // Oracle for tests/Nbpf.Compiler.Fixtures/XdpDrop.cs: the same program, built by clang.
-// The C# compiler's output is compared against this one (COMPILER.md §10), so keep the
+// The C# compiler's output is compared against this one (docs/testing/compiler-tests.md), so keep the
 // two equivalent. Names match the C# on purpose: map `drops`, .rodata variable
 // `BlockedPort`, program `Filter` in section `xdp`.
 //

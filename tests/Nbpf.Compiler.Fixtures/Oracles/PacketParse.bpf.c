@@ -1,5 +1,5 @@
 // Oracle for tests/Nbpf.Compiler.Fixtures/PacketParse.cs: the same parse, built by clang, as an XDP and a traffic control
-// program. The C# compiler's output, from the generated headers, is compared against this on the same frames (COMPILER.md §10),
+// program. The C# compiler's output, from the generated headers, is compared against this on the same frames (docs/testing/compiler-tests.md),
 // so keep the two equivalent. Names match the C# on purpose: map `parsed`, programs `Parse` and `ParseTc`.
 //
 // Self-contained like the other fixtures: no vmlinux.h, no kernel headers, so the headers here are written out, and the

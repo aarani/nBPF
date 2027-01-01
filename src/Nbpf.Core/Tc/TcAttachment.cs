@@ -12,7 +12,7 @@ public enum TcAttachType
     Egress,
 }
 
-/// <summary>How a tc program is attached (DESIGN §4.6).</summary>
+/// <summary>How a tc program is attached (docs/attach/tc-and-netkit.md).</summary>
 public enum TcAttachMechanism
 {
     /// <summary>A TCX link where the kernel has one (6.6+), a netlink cls_bpf filter otherwise.</summary>

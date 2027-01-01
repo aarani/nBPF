@@ -6,7 +6,7 @@ namespace Nbpf.Core;
 /// <summary>
 /// The running kernel's own BTF, exposed since 5.4 at <c>/sys/kernel/btf/vmlinux</c> in
 /// the plain <c>.BTF</c> wire format. This is the default CO-RE relocation target
-/// (DESIGN §4.4 step 4); a load also searches the modules' BTF for what this has not.
+/// (docs/loader/relocations-and-co-re.md step 4); a load also searches the modules' BTF for what this has not.
 /// BTFHub fallbacks for BTF-less kernels are a phase 8 concern and not handled here.
 /// </summary>
 public static class KernelBtf

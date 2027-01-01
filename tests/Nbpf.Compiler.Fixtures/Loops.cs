@@ -2,7 +2,7 @@ using Nbpf.Kernel;
 
 namespace Nbpf.Compiler.Fixtures;
 
-// Loops the compiler proves bounded and a kernel accepts (COMPILER.md, M9), one object each. The shapes the
+// Loops the compiler proves bounded and a kernel accepts (docs/compiler/loop-bounds.md), one object each. The shapes the
 // verifier refuses are in the negative fixtures, where each is an error at its loop. Every program stores its result in the map,
 // so none of the work is dead.
 

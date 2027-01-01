@@ -207,7 +207,7 @@ public sealed class BpfObject : IDisposable
                     continue;
 
                 // Last step before the kernel sees it: swap helpers this kernel lacks
-                // for older equivalents (DESIGN §4.5).
+                // for older equivalents (docs/loader/kernel-feature-probes.md).
                 HelperFallbacks.Apply(linked.Type, linked.Insns, features);
                 // BTF-typed programs name what they attach to at load time, by its id in the
                 // running kernel's BTF.
@@ -465,7 +465,7 @@ public sealed class BpfObject : IDisposable
         return globals;
     }
 
-    /// <summary>CO-RE, applied before any linking (DESIGN §4.4 step 4). Kernel BTF is
+    /// <summary>CO-RE, applied before any linking (docs/loader/relocations-and-co-re.md step 4). Kernel BTF is
     /// only loaded when the object actually carries relocations, so non-CO-RE objects
     /// keep loading on kernels without <c>/sys/kernel/btf/vmlinux</c>. A type the kernel's
     /// BTF has not is looked for in the modules', unless the caller gave a target BTF (as libbpf).</summary>
@@ -599,7 +599,7 @@ public sealed class BpfObject : IDisposable
         {
             // Populate before freezing, freeze before any program loads: the verifier
             // reads frozen read-only data at load time and treats it as constant, which is
-            // what lets it prune branches on config values (DESIGN §4.4).
+            // what lets it prune branches on config values (docs/loader/relocations-and-co-re.md).
             if (spec.InitialValue is { } initial)
             {
                 ReadOnlySpan<byte> key = stackalloc byte[4]; // index 0 of the array map

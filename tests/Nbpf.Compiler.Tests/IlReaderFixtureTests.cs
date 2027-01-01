@@ -72,7 +72,7 @@ public class IlReaderFixtureTests
     [Fact]
     public void The_static_constructor_stores_the_rodata_constant()
     {
-        // The one static-constructor shape the compiler recognizes (COMPILER.md §4).
+        // The one static-constructor shape the compiler recognizes (docs/compiler/authoring-surface.md).
         var cctor = IlCorpus.Method(IlCorpus.Fixtures, "Nbpf.Compiler.Fixtures.XdpDrop", ".cctor");
         var body = cctor.Body!.Instructions;
 

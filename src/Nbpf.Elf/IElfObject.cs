@@ -61,7 +61,7 @@ public interface IElfSection
 }
 
 /// <summary>
-/// A parsed ELF64 relocatable object, scoped to what a BPF loader needs — see DESIGN.md §4.2.
+/// A parsed ELF64 relocatable object, scoped to what a BPF loader needs — see docs/loader/elf-reader.md.
 /// Not a general-purpose ELF library.
 /// </summary>
 public interface IElfObject

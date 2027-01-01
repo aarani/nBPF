@@ -8,7 +8,7 @@ using Xunit;
 namespace Nbpf.Compiler.Tests;
 
 /// <summary>
-/// The kernel's refusals turned into advice at a C# line (COMPILER.md, M12). The canned logs were captured from real
+/// The kernel's refusals turned into advice at a C# line (docs/compiler/verifier-messages.md). The canned logs were captured from real
 /// refusals on 6.8.12 and 6.18.64 (their wording differs, and the tests keep both); the live tests make the kernel
 /// they run on refuse hand-assembled and compiled programs and check the translation of what it really says.
 /// </summary>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The libbpf differential oracle (DESIGN.md 8.2): every clang-built object of the tests, relocated by libbpf and by nBPF against the same
+# The libbpf differential oracle (docs/testing/testing-strategy.md): every clang-built object of the tests, relocated by libbpf and by nBPF against the same
 # BTF, and the two compared instruction for instruction.
 #
 #   eng/interop-libbpf-oracle.sh   (Linux, root or sudo, clang, gcc, make, git, libelf and zlib headers, what eng/fetch-btf-matrix.sh needs,

@@ -4,7 +4,7 @@ using Nbpf.Compiler.Ir;
 namespace Nbpf.Compiler.Analysis;
 
 /// <summary>
-/// Decides how each read of a kernel field is made (COMPILER.md, "Kernel pointers"), once the kinds of the pointers are known. Where the address is one the verifier knows
+/// Decides how each read of a kernel field is made (docs/compiler/kernel-pointers.md), once the kinds of the pointers are known. Where the address is one the verifier knows
 /// the type of (<see cref="PtrKind.KernelBtf"/>) it is a plain load, which the verifier checks against that type and which gives 0 for a bad address. Any other address is
 /// read with <c>bpf_probe_read_kernel</c> into a stack slot, which fails to zero too.
 /// </summary>

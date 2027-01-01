@@ -8,7 +8,7 @@ using Xunit;
 namespace Nbpf.Btf.Tests;
 
 /// <summary>
-/// The CO-RE portability matrix (DESIGN.md 8.3): every relocation of every clang-built fixture, resolved and patched as the loader does it against the BTF of
+/// The CO-RE portability matrix (docs/testing/testing-strategy.md): every relocation of every clang-built fixture, resolved and patched as the loader does it against the BTF of
 /// the distribution kernels in <c>eng/btf-matrix.tsv</c>, without loading anything. One that cannot be satisfied on a kernel, so that its instruction is
 /// poisoned or its value is that of a type the kernel does not have, has to be listed in <c>eng/btf-matrix-expected-failures.txt</c> with the reason, and one
 /// listed there has to fail. <c>eng/fetch-btf-matrix.sh</c> downloads the BTF; without it the matrix is skipped, unless <c>NBPF_BTF_MATRIX_REQUIRED</c> is set.

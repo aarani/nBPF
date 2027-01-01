@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Nbpf.Compiler.Fixtures</RootNamespace>
     <IsPackable>false</IsPackable>
-    <!-- The compiler's pattern recognition is written against Release IL (COMPILER.md §12),
+    <!-- The compiler's pattern recognition is written against Release IL (docs/risks.md),
          so the fixtures are optimized in every configuration. -->
     <Optimize>true</Optimize>
     <!-- PacketParse reads the packet with raw pointers. -->

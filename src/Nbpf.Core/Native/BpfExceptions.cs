@@ -83,7 +83,7 @@ public sealed class BpfProgramTooLargeException : BpfException
 /// <summary>
 /// The kernel doesn't support a requested feature: ENOTSUPP/EOPNOTSUPP, or an EINVAL
 /// that a feature probe traced to a missing map type, program type or helper
-/// (DESIGN §4.5), in which case <see cref="MinimumKernel"/> says where it arrived.
+/// (docs/loader/kernel-feature-probes.md), in which case <see cref="MinimumKernel"/> says where it arrived.
 /// </summary>
 public sealed class BpfFeatureUnsupportedException : BpfException
 {

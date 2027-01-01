@@ -2,7 +2,7 @@
   <!--
     The skeleton generator: a Roslyn incremental source generator that gives a host application a typed class for each BPF object it embeds (Nbpf.Core.targets), so
     the object's programs, maps and read-only globals are C# members, not strings. A build-time tool: the package has the generator and the two parsers it reads an
-    object with, in analyzers/dotnet/cs, and nothing to reference. netstandard2.0, because a generator runs inside the C# compiler (DESIGN.md §6.6).
+    object with, in analyzers/dotnet/cs, and nothing to reference. netstandard2.0, because a generator runs inside the C# compiler (docs/design-time/verifier-analyzer-and-pinned-btf.md).
   -->
   <PropertyGroup>
     <Description>Generates a typed skeleton class for each BPF object a project embeds: its programs, maps and read-only globals as C# members. A build-time tool, run by the C# compiler.</Description>

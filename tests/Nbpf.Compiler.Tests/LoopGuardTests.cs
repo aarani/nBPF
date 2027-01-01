@@ -8,7 +8,7 @@ using Xunit;
 namespace Nbpf.Compiler.Tests;
 
 /// <summary>
-/// The constant exit a loop gets when its own exit test is against a range in a register (COMPILER.md, M9, and the first
+/// The constant exit a loop gets when its own exit test is against a range in a register (docs/compiler/loop-bounds.md, and the first
 /// 5.15 run): where it is added, that it leaves the program well formed, and that it never changes what the program does.
 /// </summary>
 public class LoopGuardTests

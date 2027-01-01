@@ -1,6 +1,6 @@
 // Oracle for tests/Nbpf.Compiler.Fixtures/PinnedMaps.cs: the same maps and program,
 // built by clang, with libbpf's __uint(pinning, LIBBPF_PIN_BY_NAME). The C# compiler's
-// map definitions are compared against these (COMPILER.md §10), so keep the two
+// map definitions are compared against these (docs/testing/compiler-tests.md), so keep the two
 // equivalent: names match the C# on purpose.
 //
 // Self-contained like the other oracles: no vmlinux.h, no kernel headers.

@@ -1,4 +1,4 @@
-// Kernel selftests rewritten in C#, for the verifier shapes the compiler must produce (COMPILER.md, "What M14 settled" says which and why). Each class
+// Kernel selftests rewritten in C#, for the verifier shapes the compiler must produce (docs/testing/compiler-tests.md says which and why). Each class
 // names the program of tools/testing/selftests/bpf/progs it follows, at Linux v6.12, which is GPL-2.0 as this repository is.
 
 using Nbpf.Kernel;

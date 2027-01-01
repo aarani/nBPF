@@ -6,7 +6,7 @@
       <Import Project="path/to/Nbpf.Compiler.targets" />
 
     The compiler runs as its own process (`dotnet Nbpf.Compiler.dll obj ...`), not as an in-process task: MSBuild's reused
-    nodes keep a task assembly loaded and locked, which is painful while the compiler is being changed (COMPILER.md,
+    nodes keep a task assembly loaded and locked, which is painful while the compiler is being changed (docs/compiler/goal-scope-and-decisions.md,
     decision 6). Its errors are in MSBuild's own format (file(line,col): error NBPF1001: ...), so they land on the C# line
     in `dotnet build` output and in an IDE's error list.
 

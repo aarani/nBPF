@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the clang oracles for the C# to BPF compiler (COMPILER.md §10): the C twin of
+# Builds the clang oracles for the C# to BPF compiler (docs/testing/compiler-tests.md): the C twin of
 # each fixture in tests/Nbpf.Compiler.Fixtures. clang appears nowhere else in that track.
 #
 #   eng/gen-oracles.sh           rewrites the checked-in Oracles/*.bpf.o

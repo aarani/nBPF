@@ -1,4 +1,4 @@
-// Generates src/Nbpf.Kernel.Types/Vmlinux.g.cs: C# accessors for the fields of kernel structures (COMPILER.md, M10 / P3).
+// Generates src/Nbpf.Kernel.Types/Vmlinux.g.cs: C# accessors for the fields of kernel structures (docs/compiler/kernel-pointers.md / P3).
 // Run with the .NET 10 SDK:
 //
 //   dotnet run eng/gen-vmlinux.cs                       rewrites the checked-in file for the structures in eng/vmlinux/roots.txt
@@ -23,7 +23,7 @@
 // an unnamed struct type. Anonymous structures and unions are flattened into their parent, at the right offset.
 //
 // And for every structure (not only the roots) a value type in Nbpf.Kernel.Structs: the layout a packet header is read with, or bytes the host holds
-// (the ValueEmitter below; COMPILER.md, "Packet headers, raw pointers and packet bounds").
+// (the ValueEmitter below; docs/compiler/packet-access.md).
 #:project ../src/Nbpf.Btf/Nbpf.Btf.csproj
 #:project ../src/Nbpf.Kernel/Nbpf.Kernel.csproj
 #:property PublishAot=false
@@ -313,7 +313,7 @@ foreach (var name in rootNames)
 
     // Each structure's accessors are a static class of their own, not members of Vmlinux: the implementation of an extension member is a static method of
     // the class that holds the block, so in one class there would be thousands of overloads of get_Pid, get_Next and the like, and the compiler's
-    // duplicate-member checks grow with the square of them. Measured: 21,594 accessors took 44 s in one class (see DESIGN.md 6.3).
+    // duplicate-member checks grow with the square of them. Measured: 21,594 accessors took 44 s in one class (see docs/design-time/kernel-type-generation.md).
     classes.AppendLine($"public static class {type}Accessors");
     classes.AppendLine("{");
     classes.AppendLine($"    extension(KPtr<global::Nbpf.Kernel.Vmlinux.{type}> value)");

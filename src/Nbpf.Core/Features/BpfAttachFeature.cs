@@ -1,6 +1,6 @@
 namespace Nbpf.Core;
 
-/// <summary>A way of loading or attaching a program that not every kernel has (DESIGN §4.5).</summary>
+/// <summary>A way of loading or attaching a program that not every kernel has (docs/loader/kernel-feature-probes.md).</summary>
 public enum BpfAttachFeature
 {
     /// <summary>A kprobe_multi link: one program on many kernel functions (Linux 5.18, CONFIG_FPROBE).</summary>

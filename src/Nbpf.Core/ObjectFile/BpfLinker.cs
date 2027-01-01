@@ -44,7 +44,7 @@ public readonly record struct BpfInsnSegment(int FirstInsn, string Section, int 
 internal readonly record struct ArenaPlace(int MapFd, long Offset);
 
 /// <summary>
-/// The relocation engine (DESIGN §4.4, steps 1–3): patches map fds and global-data
+/// The relocation engine (docs/loader/relocations-and-co-re.md, steps 1–3): patches map fds and global-data
 /// references into ld_imm64 instructions and statically links subprogram calls.
 /// Pure — takes fds as data, performs no syscalls, so it is testable anywhere.
 /// </summary>
@@ -366,7 +366,7 @@ internal static class BpfLinker
     }
 
     /// <summary>Subprogram calls: append the callee (once) and point the call's imm
-    /// at it, pc-relative. This is static linking, DESIGN §4.4 step 3.</summary>
+    /// at it, pc-relative. This is static linking, docs/loader/relocations-and-co-re.md step 3.</summary>
     private static void PatchCall(
         IElfObject elf, string programName, List<BpfInsn> insns, int index,
         in ElfSymbol symbol, IElfSection text,

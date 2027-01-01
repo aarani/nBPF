@@ -2,8 +2,8 @@
 # Downloads include/uapi/linux/bpf.h, pkt_cls.h, if_link.h, if_ether.h, in.h, in6.h, netfilter.h, lirc.h, seg6_local.h and tcp.h, and
 # include/uapi/asm-generic/socket.h, at every kernel release from 3.19 to the newest one the repository pins, into
 # artifacts/kernel-uapi/ (git-ignored).
-# eng/gen-helpers.cs reads them to find the first release that had each BPF helper (COMPILER.md,
-# M7) and each constant (the TC_ACT_* values are macros of pkt_cls.h; EtherType and IpProto come from the
+# eng/gen-helpers.cs reads them to find the first release that had each BPF helper (docs/compiler/helpers.md)
+# and each constant (the TC_ACT_* values are macros of pkt_cls.h; EtherType and IpProto come from the
 # three after it, netfilter verdicts and infrared sample kinds and protocols from the two after those, the SRv6
 # actions from seg6_local.h, and the socket options and their levels from tcp.h, socket.h, in.h and in6.h).
 # Releases are immutable, so a header that is already there is not fetched again.
