@@ -13,6 +13,9 @@ internal sealed record Acceleration(Accelerator Accelerator, string? WhyEmulated
 /// host says it has (a virtual machine without nested virtualization, <c>/dev/kvm</c> closed to the user, a Windows feature that is off). A QEMU whose
 /// accelerator does not work exits at once and says why; one that is still running has its machine. QEMU for Windows does not read the quit from a pipe: it
 /// is stopped once its monitor has greeted, which is after the accelerator was set up.
+///
+/// One accelerator works and is still not chosen: HVF on an Intel Mac that is itself a virtual machine. There a guest boots and runs, and after a couple of dozen
+/// of them, each gone before the next, the machine that holds them stops answering altogether (seen on GitHub's macOS runners).
 /// </summary>
 internal static class AcceleratorProbe
 {
@@ -26,12 +29,14 @@ internal static class AcceleratorProbe
 
     /// <param name="requested">The accelerator named with <c>--accel</c>, or null to choose.</param>
     /// <param name="tryOne">Starts QEMU with it and returns what it said when it failed, or null when it worked.</param>
+    /// <param name="inVirtualMachine">Whether macOS says it runs in a virtual machine; asked on an Intel Mac alone.</param>
     public static Acceleration Choose(
         HostSystem system,
         GuestArchitecture host,
         GuestArchitecture guest,
         Accelerator? requested,
-        Func<Accelerator, string?> tryOne)
+        Func<Accelerator, string?> tryOne,
+        Func<bool> inVirtualMachine)
     {
         if (requested is { } chosen)
         {
@@ -46,6 +51,12 @@ internal static class AcceleratorProbe
         if (Native(system) is not { } native)
             return new Acceleration(Accelerator.Tcg, "this system has no accelerator QEMU knows");
 
+        if (native == Accelerator.Hvf && host == GuestArchitecture.X64 && inVirtualMachine())
+        {
+            return new Acceleration(Accelerator.Tcg,
+                "this Intel Mac is itself a virtual machine, where Apple's hypervisor stops the whole machine after a number of guests; --accel hvf uses it anyway");
+        }
+
         return tryOne(native) is { } why
             ? new Acceleration(Accelerator.Tcg, $"{native.Name()} does not work here ({why}). {Advice(native)}")
             : new Acceleration(native);
@@ -57,6 +68,23 @@ internal static class AcceleratorProbe
         Accelerator.Whpx => "Turn on 'Windows Hypervisor Platform' in 'Turn Windows features on or off' and restart, where the machine has virtualization.",
         _ => "A virtual machine has it only where its host offers nested virtualization.",
     };
+
+    /// <summary>Whether macOS says it runs in a virtual machine (<c>kern.hv_vmm_present</c>).</summary>
+    public static bool MacOSInVirtualMachine()
+    {
+        var start = new ProcessStartInfo("/usr/sbin/sysctl", ["-n", "kern.hv_vmm_present"]) { RedirectStandardOutput = true, RedirectStandardError = true };
+        try
+        {
+            using var process = Process.Start(start)!;
+            var said = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            return said.Trim() == "1";
+        }
+        catch (Win32Exception)
+        {
+            return false;
+        }
+    }
 
     /// <summary>How long an accelerator is given to fail. A failure is immediate; this allows for a busy machine.</summary>
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);

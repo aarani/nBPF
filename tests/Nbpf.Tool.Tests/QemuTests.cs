@@ -47,7 +47,7 @@ public class QemuTests
     }
 
     private static Acceleration Choose(HostSystem system, GuestArchitecture guest, string? failure, Accelerator? requested = null) =>
-        AcceleratorProbe.Choose(system, GuestArchitecture.X64, guest, requested, _ => failure);
+        AcceleratorProbe.Choose(system, GuestArchitecture.X64, guest, requested, _ => failure, () => false);
 
     [Theory]
     [InlineData(nameof(HostSystem.Linux), nameof(Accelerator.Kvm))]
@@ -79,6 +79,20 @@ public class QemuTests
     {
         Assert.Throws<ToolException>(() => Choose(HostSystem.Linux, GuestArchitecture.X64, "no", Accelerator.Kvm));
         Assert.Equal(Accelerator.Tcg, Choose(HostSystem.Linux, GuestArchitecture.X64, "no", Accelerator.Tcg).Accelerator);
+    }
+
+    [Fact]
+    public void Hvf_on_an_intel_mac_that_is_a_virtual_machine_is_used_only_when_asked_for()
+    {
+        Acceleration In(GuestArchitecture host, Accelerator? requested = null) =>
+            AcceleratorProbe.Choose(HostSystem.MacOS, host, host, requested, _ => null, () => true);
+
+        var chosen = In(GuestArchitecture.X64);
+        Assert.Equal(Accelerator.Tcg, chosen.Accelerator);
+        Assert.Contains("virtual machine", chosen.WhyEmulated);
+        Assert.Contains("--accel hvf", chosen.WhyEmulated);
+        Assert.Equal(Accelerator.Hvf, In(GuestArchitecture.X64, Accelerator.Hvf).Accelerator);
+        Assert.Equal(Accelerator.Hvf, In(GuestArchitecture.Arm64).Accelerator);
     }
 
     [Theory]

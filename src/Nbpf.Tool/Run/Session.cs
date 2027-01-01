@@ -38,7 +38,8 @@ internal sealed class Session(RunOptions options, TextWriter output)
         var qemu = locator.Find(architecture, options.Qemu);
         var acceleration = AcceleratorProbe.Choose(
             locator.System, locator.Host, architecture, options.Accelerator,
-            accelerator => AcceleratorProbe.Try(qemu, architecture, accelerator));
+            accelerator => AcceleratorProbe.Try(qemu, architecture, accelerator),
+            AcceleratorProbe.MacOSInVirtualMachine);
         if (acceleration.WhyEmulated is { } why)
             output.WriteLine($"note: no hardware acceleration, emulating with TCG, which is many times slower: {why}");
         var timeout = options.Timeout ?? (acceleration.Accelerator == Accelerator.Tcg ? EmulatedTimeout : AcceleratedTimeout);
