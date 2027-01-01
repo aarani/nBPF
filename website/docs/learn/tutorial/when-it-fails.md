@@ -89,9 +89,7 @@ To see one, change `License = "GPL"` to `License = "Proprietary"` in `Kernel/Deb
 
 ```text
 The verifier refused OnExec:
-/home/you/nbpf-tutorial/Kernel/Debugging.cs(12,9): 'bpf_trace_printk' may only be called from a GPL-licensed program, and this
-object's license is 'Proprietary'. Declare [BpfObject(License = "GPL")] on the class, or avoid the helper (the kernel said: cannot
-call GPL-restricted function from non-GPL compatible program).
+/home/you/nbpf-tutorial/Kernel/Debugging.cs(12,9): 'bpf_trace_printk' may only be called from a GPL-licensed program, and this object's license is 'Proprietary'. Declare [BpfObject(License = "GPL")] on the class, or avoid the helper (the kernel said: cannot call GPL-restricted function from non-GPL compatible program).
 The BPF verifier rejected the program.
 --- verifier log ---
 ...

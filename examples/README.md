@@ -34,8 +34,8 @@ dotnet build
 sudo dotnet bin/Debug/net10.0/Host.dll
 ```
 
-`eng/tutorial-smoke.sh` builds all of it from `artifacts/packages`; with `--run` it runs each application for a few seconds as root and checks its output, and
-runs the tests, which is what CI does.
+`eng/tutorial-smoke.sh` builds all of it from `artifacts/packages`; with `--run` it runs each application for a few seconds as root and checks its output,
+checks that chapter 8 shows what a refused load prints, and runs the tests, which is what CI does.
 
 ## Mistakes
 
