@@ -35,8 +35,10 @@
     <None Include="build/Nbpf.Compiler.targets" Pack="true" PackagePath="build;buildTransitive" />
   </ItemGroup>
   <!-- The analyzer an editor runs (Nbpf.Analyzers) and what it loads, where the C# compiler looks for analyzers in a package. That project references this one,
-       so it is built from here and not referenced. -->
+       so it is built from here and not referenced, and restored from here too, since restoring this one does not reach it. The restore has a property of its own
+       so that the build after it reads the project again. -->
   <Target Name="IncludeAnalyzerFiles" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="../Nbpf.Analyzers/Nbpf.Analyzers.csproj" Targets="Restore" Properties="Configuration=$(Configuration);Version=$(Version);_NbpfRestoring=true" />
     <MSBuild Projects="../Nbpf.Analyzers/Nbpf.Analyzers.csproj" Targets="Build" Properties="Configuration=$(Configuration);Version=$(Version)">
       <Output TaskParameter="TargetOutputs" ItemName="_NbpfAnalyzerAssembly" />
     </MSBuild>
