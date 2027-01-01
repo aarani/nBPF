@@ -19,8 +19,11 @@ public class KernelOracleTimingTests(ITestOutputHelper output)
     private const uint Repeat = 500_000;
     private const int Rounds = 5;
 
-    /// <summary>The mean time of a run in nanoseconds: what the kernel reports (whole nanoseconds) and the time the call took, divided by the runs.</summary>
-    private readonly record struct Timing(uint Kernel, double Wall, uint Action);
+    /// <summary>
+    /// The mean time of a run in nanoseconds: what the kernel reports (whole nanoseconds) and the time the call took, divided by the runs. And whether the
+    /// kernel compiled the program to machine code, which is what the time is of then.
+    /// </summary>
+    private readonly record struct Timing(uint Kernel, double Wall, uint Action, bool Jited);
 
     private static Timing Time(BpfProgram program, byte[] frame)
     {
@@ -38,7 +41,7 @@ public class KernelOracleTimingTests(ITestOutputHelper output)
             action = result.ReturnValue;
         }
 
-        return new Timing(kernel, wall, action);
+        return new Timing(kernel, wall, action, program.GetInfo().JitedLength > 0);
     }
 
     private static string Measure(OraclePair pair, byte[] bytes, out Timing timing)
@@ -67,9 +70,8 @@ public class KernelOracleTimingTests(ITestOutputHelper output)
     public void The_oracle_pairs_are_timed_against_clang()
     {
         var invariant = CultureInfo.InvariantCulture;
-        var jit = File.Exists("/proc/sys/net/core/bpf_jit_enable") ? File.ReadAllText("/proc/sys/net/core/bpf_jit_enable").Trim() : "?";
         var table = new StringBuilder();
-        table.AppendLine(invariant, $"### clang against nBPF, BPF_PROG_TEST_RUN on Linux {Environment.OSVersion.Version} (bpf_jit_enable {jit})");
+        table.AppendLine(invariant, $"### clang against nBPF, BPF_PROG_TEST_RUN on Linux {Environment.OSVersion.Version}");
         table.AppendLine();
         table.AppendLine(invariant, $"Mean nanoseconds of one run, the least of {Rounds} rounds of {Repeat} runs: as the kernel reports it, and (in brackets) the call's time over the runs.");
         table.AppendLine();
@@ -77,7 +79,7 @@ public class KernelOracleTimingTests(ITestOutputHelper output)
         table.AppendLine("|---|---|---:|---:|---:|");
 
         var disagreements = new List<string>();
-        var timed = 0;
+        var (timed, jited) = (0, 0);
         foreach (var pair in OraclePair.All)
         {
             var clangProblem = Measure(pair, pair.ClangObject(), out var clang);
@@ -89,15 +91,23 @@ public class KernelOracleTimingTests(ITestOutputHelper output)
             }
 
             timed++;
+            jited += clang.Jited && ours.Jited ? 1 : 0;
             if (clang.Action != ours.Action)
                 disagreements.Add($"{pair.Object}.{pair.Program} on {pair.FrameName}: clang's program returns {clang.Action}, the compiled one {ours.Action}");
             var ratio = clang.Wall > 0 ? (ours.Wall / clang.Wall).ToString("0.00", invariant) : "";
             table.AppendLine(invariant, $"| {pair.Object}.{pair.Program} | {pair.FrameName} | {clang.Kernel} ({clang.Wall:0.0}) | {ours.Kernel} ({ours.Wall:0.0}) | {ratio} |");
         }
 
+        table.AppendLine();
+        table.AppendLine(invariant, $"{jited} of the {timed} pairs ran as machine code (the kernel's JIT); the others were interpreted.");
         output.WriteLine(table.ToString());
         if (Environment.GetEnvironmentVariable("NBPF_TIMINGS_OUT") is { Length: > 0 } path)
+        {
+            // The tests run from their output directory, so a path that is to be found afterwards is an absolute one.
+            path = Path.GetFullPath(path);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, table.ToString());
+        }
 
         Assert.True(timed > 0, "no pair could be run:\n" + table);
         Assert.True(disagreements.Count == 0, string.Join('\n', disagreements));
