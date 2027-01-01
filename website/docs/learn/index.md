@@ -48,6 +48,7 @@ it is built and run on every change to nBPF.
 - [Choose your packages](how-to/packages.md)
 - [Load an object file you already have](how-to/load-an-object.md), with no libbpf
 - [See what the compiler made](how-to/inspect.md)
+- [Test on every kernel](how-to/test-on-every-kernel.md), from Linux, macOS or Windows
 - The [API reference](/api) and [which kernel has what](/availability)
 - The [project documents](/guide/docs), one topic to a page
 

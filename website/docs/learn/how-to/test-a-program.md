@@ -171,3 +171,8 @@ Assert.True(run.Packet.ChecksumsValid);
 
 The kernel has no test run for tracepoint, kprobe, uprobe, perf_event, LSM, sockmap, sock_ops and the other cgroup programs. Test those by attaching them and
 causing the event.
+
+## On other kernels, and from Windows or macOS
+
+These tests load into the kernel of the machine they run on. [Test on every kernel](test-on-every-kernel.md) runs the same project in virtual machines, on
+every supported kernel, from Linux, macOS or Windows.
