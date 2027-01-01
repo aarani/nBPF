@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using Nbpf.Core.Insns;
 using Nbpf.Core.Native;
 using Nbpf.Core.ObjectFile;
+using Nbpf.Testing;
 using Xunit;
 
 namespace Nbpf.Core.Tests;
@@ -312,6 +313,60 @@ public class AttachmentStateTests
         AttachedUntilDisposed(obj.Programs.Values.First(p => p.TracingTarget?.AttachType == TracingAttachType.Fentry).AttachTracing());
     }
 
+    // An iterator link and a system-wide LSM link have no detach of their own: only closing them takes them off.
+    [KernelFeatureFact(ProgType = BpfProgType.Tracing, MinKernel = "5.8")]
+    public void An_iterator_link_is_asked_what_it_holds()
+    {
+        using var program = BpfProgram.LoadTracing(TracingAttachType.Iterator, "task", [Asm.MovImm(Reg.R0, 0), Asm.Exit()]);
+
+        AttachedUntilDisposed(program.AttachIterator());
+    }
+
+    [BpfLsmFact]
+    public void An_LSM_link_is_asked_what_it_holds()
+    {
+        using var program = BpfProgram.LoadTracing(TracingAttachType.Lsm, "file_open", [Asm.MovImm(Reg.R0, 0), Asm.Exit()]);
+
+        AttachedUntilDisposed(program.AttachTracing());
+    }
+
+    [BpfLsmFact(MinKernel = "6.0", Cgroup2 = true)]
+    public void A_cgroups_LSM_attachment()
+    {
+        using var cgroup = TestCgroup.Create();
+        using var program = BpfProgram.LoadTracing(TracingAttachType.LsmCgroup, "socket_bind", [Asm.MovImm(Reg.R0, 1), Asm.Exit()]);
+
+        using (var link = program.AttachCgroup(cgroup.Path, CgroupAttachType.LsmCgroup))
+        {
+            Is(BpfAttachmentState.Attached, link);
+            DetachFromOutside(program);
+            Becomes(BpfAttachmentState.Detached, link);
+        }
+
+        using var attachment = program.AttachCgroup(cgroup.Path, CgroupAttachType.LsmCgroup, CgroupAttachMechanism.ProgAttach);
+        Is(BpfAttachmentState.Attached, attachment);
+        using (var directory = CgroupAttachment.OpenCgroup(cgroup.Path))
+            Assert.Equal(0, BpfSyscall.TryProgDetach(directory.Fd, program.Handle, (BpfAttachType)(uint)CgroupAttachType.LsmCgroup));
+        Is(BpfAttachmentState.Detached, attachment);
+    }
+
+    // ---- infrared -----------------------------------------------------------------------
+
+    [LircFact]
+    public void A_lirc_program_is_looked_for_on_its_device()
+    {
+        using var program = Program(BpfProgType.LircMode2);
+        using var attachment = program.AttachLirc(LircFactAttribute.Device);
+        Is(BpfAttachmentState.Attached, attachment);
+
+        using (var device = File.OpenHandle(LircFactAttribute.Device, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+            Assert.Equal(0, BpfSyscall.TryProgDetach((int)device.DangerousGetHandle(), program.Handle, BpfAttachType.LircMode2));
+
+        Is(BpfAttachmentState.Detached, attachment);
+        attachment.Dispose();
+        Is(BpfAttachmentState.Detached, attachment);
+    }
+
     // ---- struct_ops ---------------------------------------------------------------------
 
     [StructOpsCallsFact]
@@ -337,5 +392,36 @@ public class AttachmentStateTests
         using var obj = Load("struct-ops");
 
         AttachedUntilDisposed(obj.StructOps["by_link"].Attach());
+    }
+}
+
+/// <summary>A test that attaches an LSM program, which takes a kernel with the bpf LSM among its active ones.</summary>
+internal sealed class BpfLsmFactAttribute : FactAttribute
+{
+    public string? MinKernel { get; set; }
+    public bool Cgroup2 { get; set; }
+
+    public override string? Skip
+    {
+        get => base.Skip
+            ?? KernelFeatureRequirement.SkipReason(BpfMapType.Unspec, BpfProgType.Lsm, cgroup2: Cgroup2)
+            ?? (MinKernel is { } oldest ? Requirements.KernelVersion(oldest) : null)
+            ?? (File.Exists(KernelBtf.VmlinuxPath) ? null : "The kernel has no BTF.")
+            ?? (TracingAttachment.IsBpfLsmActive() == true ? null : "The bpf LSM is not among the active ones.");
+        set => base.Skip = value;
+    }
+}
+
+/// <summary>A test on a lirc device: the loopback one of a kernel built with it, as CI's test kernels are.</summary>
+internal sealed class LircFactAttribute : FactAttribute
+{
+    public const string Device = "/dev/lirc0";
+
+    public override string? Skip
+    {
+        get => base.Skip
+            ?? KernelFeatureRequirement.SkipReason(BpfMapType.Unspec, BpfProgType.LircMode2)
+            ?? (File.Exists(Device) ? null : $"There is no {Device}.");
+        set => base.Skip = value;
     }
 }
