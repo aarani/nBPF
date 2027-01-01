@@ -13,6 +13,8 @@ on:
     # After the second Tuesday of the month, which is when .NET's servicing releases come out.
     - cron: '23 5 16 * *'
   workflow_dispatch:
+  push:
+    branches: [try/guest-pins]
   pull_request:
     paths:
       - eng/bump-guest-pins.cs
@@ -32,6 +34,8 @@ jobs:
     name: try the newest pins
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      NBPF_KERNEL_REGISTRY: ghcr.io/aarani/nbpf-kernels-ci
     permissions:
       contents: read
       pull-requests: read
@@ -118,14 +122,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.VSCODE_BUMP_TOKEN || github.token }}
+          token: ${{ github.token }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
       - name: Open the pull request, or move the open one
         env:
-          GH_TOKEN: ${{ secrets.VSCODE_BUMP_TOKEN || github.token }}
-          OWN_TOKEN: ${{ secrets.VSCODE_BUMP_TOKEN != '' }}
+          GH_TOKEN: ${{ github.token }}
+          OWN_TOKEN: false
           DIGEST: ${{ needs.try.outputs.digest }}
           VERSION: ${{ needs.try.outputs.version }}
           SHA512: ${{ needs.try.outputs.sha512 }}
