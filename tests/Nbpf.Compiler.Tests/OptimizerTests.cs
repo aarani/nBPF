@@ -219,13 +219,104 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Equal(4, lines.Count(l => l == "w0 = 0x2"));
     }
 
+    /// <summary>The compiler's own comparison of a variable packet offset with the largest one there is, less the size read.</summary>
+    private static int OffsetComparisons(List<string> lines) => lines.Count(l => Regex.IsMatch(l, @"^if w\d > 0xff[0-9a-f]{2} goto"));
+
     [Fact]
     public void A_variable_offset_the_verifier_cannot_bound_is_still_compared_first()
     {
-        // The offset in the parse is carried round the VLAN loop, so nothing is known of it: the comparison with the largest packet offset stays.
-        var lines = Lines("PacketParse", "Read");
+        // Four bytes of the packet, which nothing in the program compares: the comparison with the largest packet offset stays.
+        Assert.Equal(1, OffsetComparisons(Lines("CheckedOffsets", "Unbounded")));
+    }
 
-        Assert.Contains(lines, l => Regex.IsMatch(l, @"^if w\d > 0xfffb goto"));
+    [Fact]
+    public void An_offset_the_program_compared_with_a_constant_is_not_compared_again()
+    {
+        Assert.Equal(0, OffsetComparisons(Lines("CheckedOffsets", "AfterAComparison")));
+        // A signed comparison, of a value that cannot be negative.
+        Assert.Equal(0, OffsetComparisons(Lines("CheckedOffsets", "SignedComparison")));
+        // The plain translation compares every variable offset.
+        Assert.Equal(1, OffsetComparisons(Lines("CheckedOffsets", "AfterAComparison", optimize: false)));
+        Assert.Equal(1, OffsetComparisons(Lines("CheckedOffsets", "SignedComparison", optimize: false)));
+    }
+
+    [Fact]
+    public void A_comparison_says_nothing_of_a_sum_made_before_it_or_of_a_value_compared_with_another()
+    {
+        // The verifier narrows the register that was compared: not the sum already made from it, and (before 6.8) nothing when the other side is no constant.
+        Assert.Equal(1, OffsetComparisons(Lines("CheckedOffsets", "SumMadeFirst")));
+        Assert.Equal(1, OffsetComparisons(Lines("CheckedOffsets", "AgainstAValue")));
+    }
+
+    [Fact]
+    public void A_mask_a_comparison_left_nothing_for_is_not_made()
+    {
+        var lines = Lines("CheckedOffsets", "MaskedAfterAComparison");
+        Assert.DoesNotContain(lines, l => l.Contains("&= 0x3f"));
+        Assert.Equal(0, OffsetComparisons(lines));
+        Assert.Contains(Lines("CheckedOffsets", "MaskedAfterAComparison", optimize: false), l => l.Contains("&= 0x3f"));
+    }
+
+    [Fact]
+    public void A_compared_value_that_waits_on_the_stack_keeps_the_compiler_s_comparison()
+    {
+        // Five compared values and the cursor across a call, for four registers: the verifier narrowed the register each was compared in, and a slot of
+        // the stack stays as wide as it was, so the values that were spilled are compared again and those that kept a register are not.
+        var lines = Lines("CheckedOffsets", "KeptAcrossACall");
+        var spilled = lines.Where(l => Regex.IsMatch(l, @"^\*\(u64 \*\)\(r10 - 0x[0-9a-f]+\) = r\d$")).Distinct().Count();
+
+        Assert.InRange(spilled, 1, 4);
+        Assert.Equal(spilled, OffsetComparisons(lines));
+    }
+
+    [Fact]
+    public void An_offset_carried_round_a_counted_loop_is_not_compared()
+    {
+        // The VLAN loop of the parse goes round twice at most, adding four to the offset, and the loop over the packet counts to twenty: the verifier walks
+        // both with the exact counter, and every offset after them is a sum of bounded amounts.
+        Assert.Equal(0, OffsetComparisons(Lines("PacketParse", "Read")));
+        Assert.Equal(0, OffsetComparisons(Lines("LoopOverPacket", "Run")));
+        Assert.Equal(7, OffsetComparisons(Lines("PacketParse", "Read", optimize: false)));
+    }
+
+    [Fact]
+    public void A_shift_by_a_loop_s_counter_needs_no_mask_unless_the_loop_calls_a_kernel_function()
+    {
+        // `1 << i` is `1 << (i & 31)` in C#; with i counting to twenty the mask clears nothing.
+        Assert.DoesNotContain(Lines("SelftestLoop4", "Combinations"), l => l.Contains("&= 0x1f"));
+        // Round a kernel function a verifier may forget the counter (an iterator's next is one), so nothing is taken from the count of such a loop.
+        Assert.Contains(Lines("KfuncCountedLoop", "OnTest"), l => l.Contains("&= 0x1f"));
+    }
+
+    [Fact]
+    public void The_checked_offsets_are_read_as_the_model_reads_them_optimized_and_not()
+    {
+        foreach (var optimize in new[] { false, true })
+        {
+            var module = Module("CheckedOffsets", optimize);
+            foreach (var program in CheckedOffsetModel.Programs)
+            {
+                var diagnostics = new DiagnosticBag();
+                var root = module.Functions.Single(f => f.Name == $"CheckedOffsets.{program}");
+                var functions = Programs.Closure(root, diagnostics);
+                Assert.Empty(diagnostics);
+                var answers = new HashSet<uint>();
+                foreach (var whole in CheckedOffsetModel.Frames())
+                {
+                    for (var length = 0; length <= whole.Length; length++)
+                    {
+                        var environment = new XdpEnvironment();
+                        environment.AddMap("calls", keySize: 4, valueSize: 4, maxEntries: 1);
+                        var expected = CheckedOffsetModel.Expected(program, whole.AsSpan(0, length));
+                        var actual = (uint)environment.Run(functions[root.Name], whole[..length], functions);
+                        Assert.True(expected == actual, $"{program} (optimize: {optimize}), {length} bytes of {Convert.ToHexString(whole[14..34])}: expected {expected}, got {actual}");
+                        answers.Add(expected);
+                    }
+                }
+
+                Assert.Equal(3, answers.Count);
+            }
+        }
     }
 
     /// <summary>

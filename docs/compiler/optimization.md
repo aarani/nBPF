@@ -55,8 +55,8 @@ pointer made for it, and the check of a constant offset computes only the limit 
 
 - A mask or a narrowing that cannot change its operand is the operand: `(byte)(x & 15)`, or the `& 0xf` of a byte
   shifted right by four, which is how a generated bit-field getter reads. `ValueRanges` says what a value can be, from
-  how it is computed: a byte loaded is at most 255, masked with 15 at most 15, times four at most 60. Nothing is
-  concluded from a comparison the program made, and a value a loop feeds back into itself is unknown.
+  how it is computed: a byte loaded is at most 255, masked with 15 at most 15, times four at most 60. This pass
+  concludes nothing from a comparison the program made; the selector does, below.
 - A store of one or two bytes stores the value before it was masked or narrowed down to what the store writes anyway
   (`r.Tags++` on a byte).
 - A byte swap compared for equality with a constant is the value compared with the swapped constant: `eth.HProto ==
@@ -82,8 +82,46 @@ This uses the stricter reading of `ValueRanges`, which holds only what every sup
 shifts by constants, sums, and a product of two values of 16 bits or less. It knows nothing of a remainder or a
 quotient, and before Linux 6.8 nothing of a byte swap's result, so an offset made with those is still compared.
 
-Nor is it skipped in a function the kernel calls back (`bpf_loop`, `bpf_for_each_map_elem`): there a verifier from Linux
-6.8 forgets between rounds what it knew of a scalar it did not need exactly. No program can get a cursor into a callback
+The selector asks with the function in view, which adds two things (`FlowFacts`), each only as far as every supported
+verifier follows it in the same instructions:
+
+- **A comparison the program made.** After `if (n > 64) return`, `n` is at most 64 wherever that branch was decided on
+  every way there. The comparison has to be one the verifier learns from: of a 32-bit value with a constant, unsigned (or
+  signed, of a value that cannot be negative), and the branch's own instruction, so that it is one conditional jump on
+  the register `n` lives in.
+
+  The verifier narrows that register and nothing else. So a sum made from `n` before the comparison learns nothing
+  (`var offset = 18 + n; if (n > 64) return;` keeps the compiler's comparison of `offset`), nor does a value compared
+  with another value (verifiers before 6.8 learn nothing there), nor a second load of the same field, which is another
+  value until [repeated reads](#not-optimized) are one.
+- **A counted loop.** Where a loop's exit test, run on every round, compares with a constant a counter that starts at a
+  constant and moves by a constant, the verifier walks the loop with the counter's exact value, and leaves when the
+  program would. The counter is then at most what it reaches, and a value that grows by a bounded amount a round (the
+  parse's offset, four more for each VLAN tag) at most its start and that many amounts. The rounds are counted by walking
+  the counter in 32 bits, as the machine does.
+
+  Not in a loop that calls a kernel function: round an iterator's `next` a verifier forgets what it knew of the values
+  that changed, and nothing in BTF says which kernel function is one.
+
+**A value kept on the stack.** The verifier narrows a register, not the slot a spilled value waits in: a spilled value
+is compared in a scratch register, and reloaded as wide as it was stored. Whether a value is spilled is known only after
+allocation. So the allocator is told which values something was left out for and counts the reads that were left out as
+reads, which keeps them in registers where it can; and if one is spilled all the same, the function is selected again
+without that comparison's word, until none is. `CheckedOffsets.KeptAcrossACall` has five such values across a call: the
+ones that kept a register are not compared again, the ones on the stack are.
+
+**A mask a comparison left nothing for** is not made either (`if (n > 63) return; ... n & 63`), nor a narrowing to a
+byte or a short of a value a comparison put in range, nor the `& 31` C# gives a shift by a loop's counter that stays
+under 32. Only on the verifier's reading, since a mask is often written for the verifier: it goes where the verifier has
+the bound without it.
+
+The `CheckedOffsets` fixture has a program for each of these; it loads on every kernel of the matrix and answers, in a
+kernel and in the tests' interpreter, what a model in C# says, optimized and not (`KernelCheckedOffsetTests`,
+`OptimizerTests`).
+
+Nor is the comparison skipped, on any of this, in a function the kernel calls back (`bpf_loop`,
+`bpf_for_each_map_elem`): there a verifier from Linux 6.8 forgets between rounds what it knew of a scalar it did not
+need exactly. No program can get a cursor into a callback
 today (its context is an unmanaged struct, and a cursor and every program context are ref structs, which C# does not let
 one hold), so this is a rule for the day one can; a test holds both.
 
@@ -168,8 +206,6 @@ What the listings still show, each with an issue:
   common subexpression elimination.
 - **Part of a local** ([#271](https://github.com/aarani/nBPF/issues/271)). A local that is read after the packet may
   have changed keeps its whole copy, though only the fields read afterwards need one.
-- **Ranges from comparisons** ([#272](https://github.com/aarani/nBPF/issues/272)). `ValueRanges` learns nothing from
-  `if (n > 64) return`, so the comparison before a variable packet offset stays where the program's own check already
-  bounded it, and an offset carried round a loop is always compared.
+
 - **Spills** ([#273](https://github.com/aarani/nBPF/issues/273)). A spilled value is on the stack for its whole life;
   its range is not split where registers are free.
