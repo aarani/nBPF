@@ -10,8 +10,8 @@ more about each kind of test.
 
 ```bash
 dotnet build
-for t in Btf Elf Testing Compiler; do dotnet test "tests/Nbpf.$t.Tests"; done   # these need no kernel
-eng/test-linux.sh                                  # the loader tests, in a privileged Linux container
+for t in Btf Elf Testing Compiler Extensions.Hosting; do dotnet test "tests/Nbpf.$t.Tests"; done   # no kernel needed: what needs one is skipped
+eng/test-linux.sh                                  # the loader and hosting tests, in a privileged Linux container
 ```
 
 CI runs everything on your pull request, on the [supported kernels](KERNELS.md) booted in QEMU, so a

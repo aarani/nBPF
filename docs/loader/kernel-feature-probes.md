@@ -61,6 +61,14 @@ Helpers of tracing, LSM and struct_ops programs cannot be probed without a real 
   to them into `bpf_probe_read` and `bpf_probe_read_str`, as libbpf does; where neither exists it throws before loading. This is what lets
   clang output written against current headers load on 5.4.
 
+## Telling the application
+
+Every fallback the loader takes is reported to `BpfLoadOptions.OnFallback` as a `BpfFallback` (a kind, the program or map,
+and a sentence): at load (a helper rewritten, BTF rewritten or refused, globals not mapped, a multi-probe program loaded
+as a kprobe), at attach (netlink, `BPF_PROG_ATTACH`, a perf ioctl, a probe per function), at replace and detach, and when
+a map's batch operations go one key at a time. It is a delegate, so that the loader depends on no logging library; the
+[hosting package](../hosting.md) logs what it is told.
+
 ## Testing the fallbacks
 
 `BpfLoadOptions.Features` swaps in another set of answers: the CO-RE sample loads through the real verifier while the

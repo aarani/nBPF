@@ -1,7 +1,7 @@
 # Scripts
 
 ```
-eng/test-linux.sh      Runs the Linux-only tests in a privileged container
+eng/test-linux.sh      Runs the Linux-only tests (the loader's and the hosting package's) in a privileged container
 eng/container-runtime.sh  Picks Apple `container` (macOS) or docker for the above
 eng/gen-fixtures.sh    Regenerates the checked-in test fixtures via clang
 eng/gen-oracles.sh     Regenerates the compiler's clang oracles (ISA v3)
@@ -21,8 +21,10 @@ eng/gen-site-docs.sh   Writes the website's generated pages: the API reference (
                       and the project pages (the repository's Markdown files); eng/gen-site-docs.cs finishes them, writes the data of the availability
                       matrix, and checks that every code sample of the learning pages is the file of examples/Tutorial it names
 eng/pack.sh            Makes every NuGet package into artifacts/packages (a local feed; the release job in ci.yml publishes them)
-eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone, and runs the tool package on it
-eng/tutorial-smoke.sh  Builds examples/Tutorial from those packages; with --run, runs each chapter's application and the tests as root and checks them
+eng/pack-smoke.sh      Builds a program, an application and a hosted one from those packages, restored from that feed, publishes the application with NativeAOT
+                      (with --run, it loads the program by type and through the generated class, as built and as published), and runs the tool package on it
+eng/tutorial-smoke.sh  Builds examples/Tutorial from those packages and publishes Host.Service with NativeAOT; with --run, runs each application and the tests
+                      as root and checks them; an application that does not stop by itself when asked fails it
 eng/interop-bpftool.sh, eng/interop-libbpf-objects.sh  Interop with libbpf in both directions (CI's `interop` job): bpftool loads every object our compiler writes; our loader runs the libbpf-style programs of tests/Interop
 eng/interop-expected-failures.txt  The objects the first of them expects libbpf or the verifier to refuse
 eng/interop-libbpf-oracle.sh  The differential oracle (docs/testing/testing-strategy.md, same job): libbpf and our loader relocate every clang-built object of the tests, and the instructions are compared

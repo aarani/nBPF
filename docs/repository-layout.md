@@ -23,6 +23,8 @@ src/Nbpf.Testing/     For a program's tests: packet builders, a packet reader, t
                       (net10.0; no test framework). The repository's own test attributes are built on the checks
 src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinned BTF by eng/gen-vmlinux.cs): every structure's marker type and the
                       curated accessors, its own assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
+src/Nbpf.Extensions.Hosting/ Programs as hosted services of a .NET host (AddBpf): dependency injection, events, logging, metrics and health
+                      (net10.0; docs/hosting.md; in neither meta package)
 src/Nbpf.SourceGen/   A Roslyn incremental generator (netstandard2.0) that writes a typed skeleton class for each BPF object a host embeds (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All)
 src/Nbpf.Compiler.Tool/ The compiler's command line as a .NET tool, nbpf-compiler (Nbpf.Compiler.Tool; a few lines over Nbpf.Compiler's Cli)
 src/Nbpf.Kernel.All/    Meta package, the kernel side: Nbpf.Kernel, Nbpf.Compiler and every kernel types package (dependencies only)
@@ -39,8 +41,8 @@ examples/              Programs that use the published nuget.org packages, as an
                       of four C# BPF objects (Loops, Wire, Sched, Hypervisor: XDP, tracepoints, a kprobe and a kretprobe); Host/ is the application that
                       references it, loads each through its generated skeleton class and checks them; run-linux.sh runs it in a container (not built by CI).
                       examples/Tutorial: the code of the website's tutorial, a Kernel/ library with one small object for each chapter and one
-                      application for each (Host.Hello, Host.Counter, ...), and Tests/, the xunit tests of the website's page on testing a program; CI builds and
-                      runs it from the packed packages (eng/tutorial-smoke.sh).
+                      application for each (Host.Hello, Host.Counter, ...), Host.Service (the page on running as a service), and Tests/, the xunit tests of the
+                      website's page on testing a program; CI builds and runs it from the packed packages (eng/tutorial-smoke.sh).
                       examples/Mistakes: one C# file for each mistake the compiler catches (an unbounded loop, a lookup used before its null check, ...),
                       with the errors marked on their lines; they have no project and are not meant to build: the browser playground opens them, and
                       its tests check that each raises exactly the errors it is marked with
@@ -55,6 +57,7 @@ website/               The documentation site (https://nbpf.io): a Docusaurus (R
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
+tests/Nbpf.Extensions.Hosting.Tests/ xUnit tests of the hosting package: binding and event handling on any host, hosts that load programs on Linux
 tests/Nbpf.Testing.Tests/ xUnit tests for the packet builders and reader, against bytes tcpdump reads (run on any host; the test runs are tested in
                       Nbpf.Core.Tests)
 tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler, each with a

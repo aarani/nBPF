@@ -94,7 +94,7 @@ A struct that is a key, a value or an event is your own type when a project both
 (one laid out differently is a build error), and is otherwise written into the class.
 
 Without the generated classes, `BpfObject.Load(typeof(XdpDrop))` loads the same embedded object, and you find programs and maps by
-name. That call throws under NativeAOT ([#61](https://github.com/aarani/nBPF/issues/61)); the generated classes do not make it.
+name.
 
 Every kind of program, with its section names, attach calls and the kernel release it needs, is under
 [attaching programs](/guide/docs/attach/how-attaching-works) in the project documents.

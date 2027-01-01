@@ -126,7 +126,8 @@ public sealed class KprobeMultiAttachment : BpfAttachment
         try
         {
             for (var i = 0; i < names.Length; i++)
-                probes.Add(KprobeAttachment.Attach(program, names[i], offset: 0, returnProbe, PerfEventAttachMechanism.Auto, cookies?[i]));
+                probes.Add(KprobeAttachment.Attach(program, names[i], offset: 0, returnProbe, PerfEventAttachMechanism.Auto, cookies?[i], report: false)
+                    .Of(program));
         }
         catch
         {
@@ -134,6 +135,10 @@ public sealed class KprobeMultiAttachment : BpfAttachment
                 probe.Dispose();
             throw;
         }
+
+        if (mechanism == MultiProbeMechanism.Auto)
+            program.Report(BpfFallbackKind.ProbePerFunction,
+                $"{program.Described} is attached with a kprobe for each of {names.Length} functions, not with one kprobe_multi link (Linux 5.18, CONFIG_FPROBE).");
 
         return new KprobeMultiAttachment(names, returnProbe, MultiProbeMechanism.PerProbe, link: null, probes);
     }
@@ -157,6 +162,9 @@ public sealed class KprobeMultiAttachment : BpfAttachment
             _ => BpfSyscall.TranslateError(errno, $"BPF_LINK_CREATE ({link} on {count} functions)"),
         };
     }
+
+    /// <summary>What the kernel says of the one link, or of every probe.</summary>
+    public override BpfAttachmentState QueryState() => _link is not null ? LinkState(_link) : StateOfAll(_probes);
 
     /// <summary>Detaches the program from every function.</summary>
     public override void Dispose()

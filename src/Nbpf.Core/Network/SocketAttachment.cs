@@ -53,6 +53,9 @@ public sealed class SocketAttachment : BpfAttachment
         return new SocketAttachment(socket, detach);
     }
 
+    /// <summary>The kernel cannot be asked which program a socket has: <see cref="BpfAttachmentState.Unknown"/> until this is disposed.</summary>
+    public override BpfAttachmentState QueryState() => _detached ? BpfAttachmentState.Detached : BpfAttachmentState.Unknown;
+
     /// <summary>Removes the socket's filter or its group's program, whichever one it is by now (see the class's remarks).</summary>
     public override void Dispose()
     {

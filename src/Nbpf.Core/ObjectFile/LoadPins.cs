@@ -16,31 +16,35 @@ internal sealed class LoadPins
 
     internal LoadPins(BpfLoadOptions? options) => _options = options;
 
+    /// <summary>The paths this load pinned something at.</summary>
+    internal IReadOnlyList<string> Made => _made;
+
     /// <summary>Refuses maps the object does not have, and two things pinned at one path, before anything is made.</summary>
     internal void CheckMaps(IReadOnlyList<BpfMapSpec> maps, bool hasConfig)
     {
         var mapNames = maps.Select(m => m.Name).ToHashSet();
-        foreach (var name in _options?.MapPinPaths?.Keys ?? [])
+        foreach (var (name, path) in _options?.MapPinPaths ?? new Dictionary<string, string>())
         {
             if (GlobalDataSections.Classify(name) == GlobalDataKind.ReadOnly || (name == ".kconfig" && hasConfig))
-                throw new ArgumentException(
-                    $"'{name}' holds one load's values, so it is not pinned by the load; pin it afterwards with Maps[\"{name}\"].Pin if another process needs it.");
+                throw new BpfPinFailure(Path.GetFullPath(path), name, null).On(new ArgumentException(
+                    $"'{name}' holds one load's values, so it is not pinned by the load; pin it afterwards with Maps[\"{name}\"].Pin if another process needs it."));
             if (!mapNames.Contains(name))
-                throw new ArgumentException($"The object has no map named '{name}' (BpfLoadOptions.MapPinPaths).");
+                throw new BpfPinFailure(Path.GetFullPath(path), name, null).On(new ArgumentException($"The object has no map named '{name}' (BpfLoadOptions.MapPinPaths)."));
         }
 
         var paths = maps.Select(PathOf).Concat((_options?.ProgramPinPaths?.Values ?? []).Select(Path.GetFullPath)).OfType<string>();
         if (paths.GroupBy(p => p).FirstOrDefault(g => g.Count() > 1) is { } twice)
-            throw new ArgumentException($"Two things would be pinned at '{twice.Key}'.");
+            throw new BpfPinFailure(twice.Key, null, null).On(new ArgumentException($"Two things would be pinned at '{twice.Key}'."));
     }
 
     /// <summary>Refuses programs the object does not have, before any is loaded.</summary>
     internal void CheckPrograms(IReadOnlyList<LinkedProgram> programs)
     {
         var names = programs.Select(p => p.Name).ToHashSet();
-        foreach (var name in _options?.ProgramPinPaths?.Keys ?? [])
+        foreach (var (name, path) in _options?.ProgramPinPaths ?? new Dictionary<string, string>())
             if (!names.Contains(name))
-                throw new ArgumentException($"The object has no program named '{name}' (BpfLoadOptions.ProgramPinPaths).");
+                throw new BpfPinFailure(Path.GetFullPath(path), null, name).On(
+                    new ArgumentException($"The object has no program named '{name}' (BpfLoadOptions.ProgramPinPaths)."));
     }
 
     /// <summary>Where <paramref name="map"/> is to be pinned, or null.</summary>
@@ -53,9 +57,9 @@ internal sealed class LoadPins
 
         // The name is the object's own (its BTF), and is to be a file in the root: not a path that leaves it.
         if (map.Name is "" or "." or ".." || map.Name.Contains('/'))
-            throw new InvalidDataException(
+            throw new BpfPinFailure(null, map.Name, null).On(new InvalidDataException(
                 $"The object's map '{map.Name}' is pinned by name, and that name is no file name: it would be pinned outside the pin root. " +
-                "Name where it goes with BpfLoadOptions.MapPinPaths.");
+                "Name where it goes with BpfLoadOptions.MapPinPaths."));
         return Path.GetFullPath(Path.Combine(_options?.PinRootPath ?? BpfFs.DefaultPath, map.Name));
     }
 
@@ -66,7 +70,17 @@ internal sealed class LoadPins
         if (!File.Exists(path))
             return null;
 
-        var handle = BpfFs.Get(path, BpfObjectKind.Map, new BpfMapHandle());
+        BpfMapHandle handle;
+        try
+        {
+            handle = BpfFs.Get(path, BpfObjectKind.Map, new BpfMapHandle());
+        }
+        catch (Exception e)
+        {
+            new BpfPinFailure(path, spec.Name, null).On(e);
+            throw;
+        }
+
         try
         {
             var pinned = BpfMapInfo.Read(handle);
@@ -81,8 +95,9 @@ internal sealed class LoadPins
             map.SetPinned(path);
             return map;
         }
-        catch
+        catch (Exception e)
         {
+            new BpfPinFailure(path, spec.Name, null).On(e);
             handle.Dispose();
             throw;
         }
@@ -103,6 +118,11 @@ internal sealed class LoadPins
         {
             return false;
         }
+        catch (Exception e)
+        {
+            new BpfPinFailure(path, map.Name, null).On(e);
+            throw;
+        }
 
         _made.Add(path);
         return true;
@@ -111,18 +131,27 @@ internal sealed class LoadPins
     /// <summary>The map another loader pinned at <paramref name="path"/> while this one made its own: the reuse, tried once more, as libbpf does.</summary>
     /// <exception cref="BpfException">What is pinned there is not such a map, or is gone again.</exception>
     internal BpfObjectMap ReuseOfAnother(in BpfMapSpec spec, string path) =>
-        TryReuse(spec, path) ?? throw new BpfException(
+        TryReuse(spec, path) ?? throw new BpfPinFailure(path, spec.Name, null).On(new BpfException(
             $"Something was pinned at '{path}' while the object's map '{spec.Name}' was being made, and removed before it could be used. Load the object again.",
-            ENOENT);
+            ENOENT));
 
     /// <summary>Pins the programs <see cref="BpfLoadOptions.ProgramPinPaths"/> names.</summary>
     internal void PinPrograms(IReadOnlyDictionary<string, BpfProgram> programs)
     {
         foreach (var (name, path) in _options?.ProgramPinPaths ?? new Dictionary<string, string>())
         {
+            var failure = new BpfPinFailure(Path.GetFullPath(path), null, name);
             if (!programs.TryGetValue(name, out var program))
-                throw new ArgumentException($"The program '{name}' is a struct_ops program no variable names, so it was not loaded (BpfLoadOptions.ProgramPinPaths).");
-            program.Pin(path);
+                throw failure.On(new ArgumentException($"The program '{name}' is a struct_ops program no variable names, so it was not loaded (BpfLoadOptions.ProgramPinPaths)."));
+            try
+            {
+                program.Pin(path);
+            }
+            catch (Exception e)
+            {
+                failure.On(e);
+                throw;
+            }
             _made.Add(Path.GetFullPath(path));
         }
     }

@@ -2,7 +2,10 @@
 # Builds a program, and an application that loads it, from the packages eng/pack.sh made, the way a user would: new projects that reference only the two meta packages,
 # restored from the local feed alone (no nuget.org) into a package cache of its own, so nothing built earlier in this checkout can stand in for a package.
 #
-#   eng/pack.sh && eng/pack-smoke.sh
+#   eng/pack.sh && eng/pack-smoke.sh [--run]
+#
+# Nothing is loaded into the kernel without --run. With it the application, as built and as published, loads a program, as root: for CI and for a machine you may
+# break.
 #
 # The program has a BPF program that reads fields from three packages (the core types, Nbpf.Kernel.Types.Fs and Nbpf.Kernel.Types.Mm), an XDP program that reads
 # generated packet headers, and an fentry,
@@ -12,10 +15,14 @@
 # A second project, an application that references the first and only Nbpf.Userspace.All (which has to bring the loader), then has to carry every object inside its
 # own assembly: that is Nbpf.Core's targets arriving through the meta package (buildTransitive) and finding the first project's objects, which BpfObject.Load(typeof(Counter))
 # looks for, and the class the generator (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All) writes for each, which the application's code uses. The first project sets nothing for
-# being built as Debug by the application, and the application is not made optimized.
+# being built as Debug by the application, and the application is not made optimized. The application is then published with NativeAOT, with every warning an error (the AOT
+# compiler comes from nuget.org), and with --run it loads the program both ways there too: by its type, which cannot ask the runtime who called, and through the generated class.
 #
 # Nbpf.Testing is what a program's tests reference: a third project, with that package alone (which has to bring the loader), builds a packet with it, reads it
 # back, asks a requirement and compiles against a test run.
+#
+# Nbpf.Extensions.Hosting is what a service adds to Nbpf.Userspace.All: a fourth project puts the first one's program in a host, with a handler of events, a
+# counter and a health check, and builds the host without starting it. Its Microsoft.Extensions.* packages come from nuget.org, the Nbpf ones from the feed.
 #
 # Last, Nbpf.Compiler.Tool is installed as a .NET tool from the same feed, and its nbpf-compiler compiles the first project's assembly too.
 set -euo pipefail
@@ -48,7 +55,7 @@ cat > "$dir/Smoke.csproj" <<XML
     <NoWarn>CS0649;CS8618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="host/**;testing/**" />
+    <Compile Remove="host/**;testing/**;service/**" />
     <PackageReference Include="Nbpf.Kernel.All" Version="$version" />
   </ItemGroup>
 </Project>
@@ -151,6 +158,8 @@ cat > "$dir/host/Host.csproj" <<XML
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <!-- For the publish below only: the build before it restores from the local feed alone, and NativeAOT's compiler is not in it. -->
+    <PublishAot Condition="'\$(SmokeAot)' == 'true'">true</PublishAot>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Smoke.csproj" />
@@ -167,10 +176,10 @@ using Nbpf.Core.ObjectFile;
 if (args.Contains("--load"))
 {
     using var loaded = BpfObject.Load(typeof(Counter));
-    Console.WriteLine($"ok: loaded, programs: {string.Join(", ", loaded.Programs.Keys)}");
+    Console.WriteLine($"ok: loaded by type, programs: {string.Join(", ", loaded.Programs.Keys)}");
 
     using var skeleton = Host.CounterSkeleton.Load(new Host.CounterSkeleton.Options());
-    Console.WriteLine($"ok: skeleton loaded, program {skeleton.Filter.Program.Type}, map of {skeleton.Drops.MaxEntries} entries");
+    Console.WriteLine($"ok: loaded through the generated class, program {skeleton.Filter.Program.Type}, map of {skeleton.Drops.MaxEntries} entries");
 }
 else
 {
@@ -199,6 +208,36 @@ return 0;
 CS
 
 ( cd "$dir/host" && dotnet build --configfile ../nuget.config -nologo -v:m && dotnet bin/Debug/net10.0/Host.dll )
+
+# For what also needs nuget.org (NativeAOT's compiler, the generic host): the Nbpf packages still come from the local feed alone.
+cat > "$dir/nuget.mixed.config" <<XML
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="local" value="$root/artifacts/packages" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="local"><package pattern="Nbpf.*" /></packageSource>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+  </packageSourceMapping>
+</configuration>
+XML
+
+# The same application published with NativeAOT: a trim or AOT warning of the loader or the generated class fails it.
+( cd "$dir/host" && dotnet publish -c Release -o ../host.native -p:SmokeAot=true -p:RestoreConfigFile="$root/$dir/nuget.mixed.config" \
+    -p:TreatWarningsAsErrors=true -p:TrimmerSingleWarn=false -nologo -v:q )
+[ -x "$dir/host.native/Host" ] && ! [ -e "$dir/host.native/Host.dll" ] || { echo "error: the application was not published as a native executable" >&2; exit 1; }
+"$dir/host.native/Host"
+echo "ok: published the application with NativeAOT"
+
+if [ "${1:-}" = "--run" ]; then
+    for application in "dotnet $dir/host/bin/Debug/net10.0/Host.dll" "$dir/host.native/Host"; do
+        # shellcheck disable=SC2086 # the command and its argument
+        sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" $application --load
+        echo "ok: loaded with $application"
+    done
+fi
 
 # A program's tests: Nbpf.Testing alone, which needs no test framework.
 mkdir -p "$dir/testing"
@@ -233,6 +272,44 @@ return 0;
 CS
 
 ( cd "$dir/testing" && dotnet build --configfile ../nuget.config -nologo -v:m && dotnet bin/Debug/net10.0/Testing.dll )
+
+# A service: Nbpf.Extensions.Hosting beside the meta package.
+mkdir -p "$dir/service"
+cat > "$dir/service/Service.csproj" <<XML
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Smoke.csproj" />
+    <PackageReference Include="Nbpf.Userspace.All" Version="$version" />
+    <PackageReference Include="Nbpf.Extensions.Hosting" Version="$version" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+  </ItemGroup>
+</Project>
+XML
+
+cat > "$dir/service/Program.cs" <<'CS'
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Nbpf.Extensions.Hosting;
+
+// Starting it loads the program, which needs privileges: building it resolves every service the package added, and loads nothing.
+var builder = Host.CreateApplicationBuilder(args);
+builder.Services.AddBpf<Service.CounterSkeleton>(builder.Configuration.GetSection("Counter"))
+    .AddCounter("counter.drops", s => s.Drops, unit: "{packet}")
+    .AddHealthCheck();
+using var host = builder.Build();
+var services = host.Services.GetServices<IHostedService>().Count(s => s.GetType().Namespace!.StartsWith("Nbpf.", StringComparison.Ordinal));
+if (services != 1) { Console.Error.WriteLine($"error: {services} hosted services of the package"); return 1; }
+Console.WriteLine($"ok: a host with the program, and {BpfMetrics.MeterName}");
+return 0;
+CS
+
+( cd "$dir/service" && dotnet build --configfile ../nuget.mixed.config -nologo -v:m && dotnet bin/Debug/net10.0/Service.dll )
 
 # The command line as a .NET tool (Nbpf.Compiler.Tool), installed from the same feed and run on the program as built beside the application, where the assemblies of
 # the packages it references are. Only commands that compile: verify would load the programs.

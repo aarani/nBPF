@@ -309,6 +309,7 @@ public class PinningTests
         Assert.Contains("private_counts", mismatch.Message);
         Assert.Contains("value size 4 pinned, 8 in the object", mismatch.Message);
         Assert.Contains("max entries 2 pinned, 1 in the object", mismatch.Message);
+        Assert.Equal(new BpfPinFailure(pins["private"], "private_counts", null), BpfPinFailure.Of(mismatch));
 
         // pinned_counts was made and pinned before the mismatch was found, and unpinned again; what was there stays.
         Assert.False(File.Exists(pins["pinned_counts"]));
@@ -334,6 +335,7 @@ public class PinningTests
         // A second load finds something there, fails, and leaves what it reused.
         var taken = Assert.Throws<BpfException>(() => BpfObject.Load(PinningObject, options));
         Assert.Equal(EEXIST, taken.Errno);
+        Assert.Equal(new BpfPinFailure(pins["program"], null, "count_packets"), BpfPinFailure.Of(taken));
         Assert.True(File.Exists(pins["pinned_counts"]));
         Assert.True(File.Exists(pins["program"]));
     }

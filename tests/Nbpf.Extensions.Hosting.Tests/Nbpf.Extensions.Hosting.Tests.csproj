@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Nbpf.Extensions.Hosting/Nbpf.Extensions.Hosting.csproj" />
+    <ProjectReference Include="../../src/Nbpf.Core/Nbpf.Core.csproj" />
+    <!-- The skip checks. -->
+    <ProjectReference Include="../../src/Nbpf.Testing/Nbpf.Testing.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The loader tests' throwaway veth pair, cgroup and pin directory. -->
+    <Compile Include="../Nbpf.Core.Tests/TestVethPair.cs" Link="Linux/TestVethPair.cs" />
+    <Compile Include="../Nbpf.Core.Tests/TestCgroup.cs" Link="Linux/TestCgroup.cs" />
+    <Compile Include="../Nbpf.Core.Tests/PinDirectory.cs" Link="Linux/PinDirectory.cs" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/hosting*.bpf.o" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

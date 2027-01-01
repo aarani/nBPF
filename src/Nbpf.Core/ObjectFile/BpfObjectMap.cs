@@ -25,6 +25,19 @@ public sealed partial class BpfObjectMap
     /// <summary>The memory of a global-data section (<c>.rodata*</c>, <c>.data*</c>, <c>.bss*</c>); null for any other map.</summary>
     internal GlobalSection? Section { get; set; }
 
+    /// <summary>Where the fallbacks of this map's views are reported.</summary>
+    internal Action<BpfFallback>? OnFallback { get; set; }
+
+    private int _reportedOneByOne;
+
+    /// <summary>Says, once for the map, that its batch operations are done one key at a time.</summary>
+    internal void ReportOneByOne()
+    {
+        if (OnFallback is { } report && Interlocked.Exchange(ref _reportedOneByOne, 1) == 0)
+            report(new BpfFallback(BpfFallbackKind.MapOperationsOneByOne, Name,
+                $"Map '{Name}' is read and written one key at a time, as this kernel has no batch command for it (BPF_MAP_LOOKUP_BATCH and the others, Linux 5.6)."));
+    }
+
     internal BpfObjectMap(in BpfMapSpec spec, BpfMapHandle handle)
     {
         Flags = (uint)spec.Flags;
@@ -64,7 +77,7 @@ public sealed partial class BpfObjectMap
             throw new ArgumentException(
                 $"Map '{Name}' has {ValueSize}-byte values, but {typeof(TValue).Name} is {sizeof(TValue)} bytes.");
 
-        return new BpfMap<TKey, TValue>(Handle, Type, MaxEntries, ownsHandle: false);
+        return new BpfMap<TKey, TValue>(Handle, Type, MaxEntries, ownsHandle: false) { OnOneByOne = ReportOneByOne };
     }
 
     /// <summary>
@@ -97,7 +110,7 @@ public sealed partial class BpfObjectMap
             throw new ArgumentException(
                 $"Map '{Name}' has {ValueSize}-byte values, but {typeof(TValue).Name} is {sizeof(TValue)} bytes.");
 
-        return new Maps.BpfPerCpuMap<TKey, TValue>(Handle, Type, MaxEntries);
+        return new Maps.BpfPerCpuMap<TKey, TValue>(Handle, Type, MaxEntries) { OnOneByOne = ReportOneByOne };
     }
 
     /// <summary>

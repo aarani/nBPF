@@ -94,6 +94,7 @@ internal static class SkeletonWriter
         var options = new StringBuilder();
         var constants = new StringBuilder();
         var defaults = new StringBuilder();
+        var settable = new List<string>(); // the same, for IBpfSkeleton
         foreach (var (global, type, property) in globals)
         {
             if (type is null)
@@ -120,6 +121,7 @@ internal static class SkeletonWriter
 
             var name = Names.Pascal(global.Name);
             var literal = Literal(type, global.Default);
+            settable.Add($"new global::Nbpf.Core.ObjectFile.BpfConstant(\"{global.Name}\", \"{name}\", global::System.TypeCode.{TypeCodeOf(type)})");
             options.AppendLine($"            /// <summary>Sets <c>{global.Name}</c> before the program is verified, which then sees it as a constant. Unset, it stays what the program was compiled with, {literal}.</summary>");
             options.AppendLine($"            public {type}? {name} {{ get; init; }}");
             options.AppendLine();
@@ -142,7 +144,8 @@ internal static class SkeletonWriter
         text.AppendLine($"namespace {Names.Namespace(namespaceName)}");
         text.AppendLine("{");
         text.AppendLine($"    /// <summary>The BPF object <c>{description.Name}</c>, loaded: its programs, its maps and its read-only globals as members. <see cref=\"Load\"/> loads it into the kernel, <see cref=\"Dispose\"/> unloads it.</summary>");
-        text.AppendLine($"    public sealed class {className} : global::System.IDisposable");
+        var contract = $"global::Nbpf.Core.ObjectFile.IBpfSkeleton<{className}>";
+        text.AppendLine($"    public sealed class {className} : global::System.IDisposable, {contract}");
         text.AppendLine("    {");
         text.AppendLine("        /// <summary>What can be set before the object is loaded.</summary>");
         text.AppendLine("        public sealed class Options");
@@ -185,6 +188,14 @@ internal static class SkeletonWriter
         text.AppendLine("            var advanced = (options.Advanced ?? new global::Nbpf.Core.ObjectFile.BpfLoadOptions()).WithConstants(constants);");
         text.AppendLine($"            return new {className}(global::Nbpf.Core.ObjectFile.BpfObject.Load(ReadObject(), advanced));");
         text.AppendLine("        }");
+        text.AppendLine();
+        // What code that works with any generated class uses (Nbpf.Extensions.Hosting): implemented explicitly, so that it takes no name from the object's members.
+        text.AppendLine($"        static string {contract}.ObjectName => \"{description.Name}\";");
+        text.AppendLine();
+        text.AppendLine($"        static global::System.Collections.Generic.IReadOnlyList<global::Nbpf.Core.ObjectFile.BpfConstant> {contract}.Constants {{ get; }} =");
+        text.AppendLine($"            new global::Nbpf.Core.ObjectFile.BpfConstant[] {{ {string.Join(", ", settable)} }};");
+        text.AppendLine();
+        text.AppendLine($"        static {className} {contract}.Load(global::Nbpf.Core.ObjectFile.BpfLoadOptions options) => Load(new Options {{ Advanced = options }});");
         text.AppendLine();
         text.AppendLine("        /// <summary>Closes the programs and maps, which the kernel then frees once nothing else holds them (an attachment keeps its program).</summary>");
         if (disposables.Count == 0)
@@ -335,6 +346,19 @@ internal static class SkeletonWriter
             _ => Signed((long)raw) + "L",
         };
     }
+
+    private static string TypeCodeOf(string type) => type switch
+    {
+        "bool" => "Boolean",
+        "byte" => "Byte",
+        "sbyte" => "SByte",
+        "short" => "Int16",
+        "ushort" => "UInt16",
+        "int" => "Int32",
+        "uint" => "UInt32",
+        "long" => "Int64",
+        _ => "UInt64",
+    };
 
     private static string Local(string name) => char.ToLowerInvariant(name[0]) + name.Substring(1) + "Value";
 }

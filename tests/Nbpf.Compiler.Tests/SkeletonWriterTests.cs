@@ -286,17 +286,42 @@ public class SkeletonWriterTests
     [InlineData("FlowCounts")]
     public void What_is_written_for_an_object_compiles(string fixture) => AssertCompiles(Write(fixture));
 
-    private static void AssertCompiles(string text)
+    [Fact]
+    public void The_class_says_to_code_that_knows_only_the_interface_its_name_and_what_can_be_set()
+    {
+        // Code that is generic over the generated class, as Nbpf.Extensions.Hosting is: the static members of IBpfSkeleton, reached through the interface.
+        const string Caller = """
+            public static class Caller
+            {
+                public static string Describe() => Of<Host.XdpDropSkeleton>();
+
+                private static string Of<T>() where T : class, Nbpf.Core.ObjectFile.IBpfSkeleton<T> =>
+                    T.ObjectName + ": " + string.Join(", ", T.Constants);
+            }
+            """;
+        var compilation = Compile(Write("XdpDrop"), Caller);
+        using var assembly = new MemoryStream();
+        Assert.True(compilation.Emit(assembly).Success);
+
+        var describe = System.Reflection.Assembly.Load(assembly.ToArray()).GetType("Caller")!.GetMethod("Describe")!;
+
+        Assert.Equal("XdpDrop: BpfConstant { Name = BlockedPort, Member = BlockedPort, Type = UInt16 }", describe.Invoke(null, null));
+    }
+
+    private static CSharpCompilation Compile(params string[] sources)
     {
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
             .Append(typeof(Nbpf.Core.BpfProgram).Assembly.Location)
             .Distinct()
             .Select(path => MetadataReference.CreateFromFile(path));
         var compilation = CSharpCompilation.Create(
-            "Skeleton", [CSharpSyntaxTree.ParseText(text)], references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            "Skeleton", sources.Select(s => CSharpSyntaxTree.ParseText(s)), references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error));
+        return compilation;
     }
+
+    private static void AssertCompiles(string text) => Compile(text);
 
     [Fact]
     public void An_arena_and_its_globals_are_members_and_a_user_ring_buffer_is_disposed_with_the_class()

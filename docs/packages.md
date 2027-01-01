@@ -40,6 +40,12 @@
 
 **TFM:** net10.0+
 
+## `Nbpf.Extensions.Hosting`
+
+**Contents:** programs as [hosted services of a .NET host](hosting.md): dependency injection, events, logging, metrics and health. Depends on `Nbpf.Core` and `Microsoft.Extensions.*`; in neither meta package. **Built.**
+
+**TFM:** net10.0+
+
 ## `Nbpf.Tool`
 
 **Contents:** `dotnet nbpf` global tool. Not built (#51).

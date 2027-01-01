@@ -12,6 +12,7 @@ dotnet build
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
+tests/Nbpf.Extensions.Hosting.Tests/ xUnit tests of the hosting package: binding and event handling on any host, hosts that load programs on Linux
 tests/Nbpf.Testing.Tests/ xUnit tests for the packet builders and reader, against bytes tcpdump reads (run on any host; the test runs are tested in
                       Nbpf.Core.Tests)
 tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler, each with a
@@ -27,6 +28,13 @@ The BTF and ELF tests are pure parsing with no syscalls, and the packet builder 
 
 ```bash
 for t in Btf Elf Testing; do dotnet test "tests/Nbpf.$t.Tests"; done
+```
+
+The hosting package's tests of configuration binding and event handling need no kernel either; those that load programs
+are skipped without one:
+
+```bash
+dotnet test tests/Nbpf.Extensions.Hosting.Tests
 ```
 
 The CO-RE portability matrix is among them and is skipped until the kernels' BTF is there:

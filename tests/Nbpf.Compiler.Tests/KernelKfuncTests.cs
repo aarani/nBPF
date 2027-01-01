@@ -66,8 +66,13 @@ public class KernelKfuncTests
     public void Casts_and_a_work_queue_do_what_they_say()
     {
         Assert.Equal(0, PrctlSetName(15, "nbpf-casts", 0, 0, 0)); // PR_SET_NAME
-        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("KfuncCasts"));
+        var reports = new List<BpfFallback>();
+        using var obj = BpfObject.Load(ObjectWriterTests.WriteObject("KfuncCasts"), new BpfLoadOptions { OnFallback = reports.Add });
         var works = obj.Maps["works"].AsTyped<uint, WorkState>();
+        // Before 7.0 the kernel calls bpf_wq_set_callback by a name ending in _impl, and the load says it took that one.
+        Assert.Equal(
+            Environment.OSVersion.Version < new Version(7, 0),
+            reports.Any(r => r.Kind == BpfFallbackKind.KfuncImplName && r.Message.Contains("bpf_wq_set_callback_impl", StringComparison.Ordinal)));
 
         obj.Programs["Cast"].TestRun(new byte[64]);
         for (var i = 0; i < 100 && works[0u].Ran == 0; i++)

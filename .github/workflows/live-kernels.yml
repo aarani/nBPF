@@ -44,12 +44,14 @@ jobs:
         run: |
           dotnet build tests/Nbpf.Core.Tests -c Release
           dotnet build tests/Nbpf.Compiler.Tests -c Release
+          dotnet build tests/Nbpf.Extensions.Hosting.Tests -c Release
 
       # In a tar, since upload-artifact drops file modes.
       - name: Pack tests
         id: pack
         run: |
-          tar -czf "$RUNNER_TEMP/kernel-tests.tar.gz" tests/Nbpf.Core.Tests/bin/Release tests/Nbpf.Compiler.Tests/bin/Release
+          tar -czf "$RUNNER_TEMP/kernel-tests.tar.gz" tests/Nbpf.Core.Tests/bin/Release tests/Nbpf.Compiler.Tests/bin/Release \
+            tests/Nbpf.Extensions.Hosting.Tests/bin/Release
           echo "workspace=$PWD" >> "$GITHUB_OUTPUT"
 
       - name: Upload tests
@@ -192,6 +194,13 @@ jobs:
       - name: Run tests on ${{ matrix.kernel }}
         run: >-
           TEST_PROJECT=tests/Nbpf.Core.Tests/bin/Release/net10.0/Nbpf.Core.Tests.dll
+          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf --nologo
+
+      # The hosting package: hosts that start and stop, and what the kernel has attached afterwards.
+      - name: Run hosting tests on ${{ matrix.kernel }}
+        if: always()
+        run: >-
+          TEST_PROJECT=tests/Nbpf.Extensions.Hosting.Tests/bin/Release/net10.0/Nbpf.Extensions.Hosting.Tests.dll
           ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf --nologo
 
       # The compiled programs: each fixture is compiled by the C# compiler, loaded (so the

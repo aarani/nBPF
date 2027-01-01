@@ -43,9 +43,12 @@ public class ProgramOnProgramTests
 
         Assert.Equal((uint)XdpPass, filter.TestRun(Packet));
         Assert.Equal((uint)TcOk, classify.TestRun(Packet));
+        FreplaceAttachment released;
         using (var attachment = packet.Attach())
         using (var skb = new FreplaceProgram(obj.Programs["replace_skb"]).Attach())
         {
+            released = attachment;
+            Assert.Equal((BpfAttachmentState.Attached, BpfAttachmentState.Attached), (attachment.QueryState(), skb.QueryState()));
             Assert.Equal(("packet_verdict", "skb_verdict"), (attachment.Function, skb.Function));
             Assert.Equal((uint)XdpDrop, filter.TestRun(Packet));
             Assert.Equal((uint)TcShot, classify.TestRun(Packet));
@@ -53,6 +56,7 @@ public class ProgramOnProgramTests
             Assert.Throws<InvalidOperationException>(() => attachment.Update(obj.Programs["replace_packet"]));
         }
 
+        Assert.Equal(BpfAttachmentState.Detached, released.QueryState());
         DetachSettle.Until(() => filter.TestRun(Packet) == XdpPass, "the XDP function was still replaced");
         DetachSettle.Until(() => classify.TestRun(Packet) == TcOk, "the tc function was still replaced");
 
@@ -68,10 +72,14 @@ public class ProgramOnProgramTests
         using var again = packet.Attach();
         using (var elsewhere = packet.Attach(otherFilter, "packet_verdict"))
         {
+            // Two links run this one program: each is asked about itself.
+            Assert.Equal((BpfAttachmentState.Attached, BpfAttachmentState.Attached), (again.QueryState(), elsewhere.QueryState()));
+            released = elsewhere;
             Assert.Equal((uint)XdpDrop, filter.TestRun(Packet));
             Assert.Equal((uint)XdpDrop, otherFilter.TestRun(Packet));
         }
 
+        Assert.Equal((BpfAttachmentState.Attached, BpfAttachmentState.Detached), (again.QueryState(), released.QueryState()));
         DetachSettle.Until(() => otherFilter.TestRun(Packet) == XdpPass, "the other program's function was still replaced");
         Assert.Equal((uint)XdpDrop, filter.TestRun(Packet));
     }

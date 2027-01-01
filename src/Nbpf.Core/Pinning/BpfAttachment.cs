@@ -6,10 +6,21 @@ namespace Nbpf.Core;
 /// An attached program. One that is held by a bpf_link can be pinned (<see cref="Pin"/>), so that it stays attached after this process has gone;
 /// the other mechanisms have no object to pin, and <see cref="Pin"/> says what holds them instead.
 /// </summary>
-public abstract class BpfAttachment : IDisposable
+public abstract partial class BpfAttachment : IDisposable
 {
     // Only the attachments of this library derive from it.
     internal BpfAttachment() { }
+
+    /// <summary>
+    /// The kernel's id of the program this attachment put where it is; 0 for a struct_ops registration, which is of several, and where the kernel would not
+    /// say (a process without <c>CAP_BPF</c> before Linux 5.19, with unprivileged BPF disabled).
+    /// </summary>
+    public uint ProgramId { get; internal set; }
+
+    /// <summary>Where a fallback taken after attaching (a replace or a detach without the kernel's check) is reported.</summary>
+    internal Action<BpfFallback>? OnFallback { get; set; }
+
+    internal void Report(BpfFallbackKind kind, string? subject, string message) => OnFallback?.Invoke(new BpfFallback(kind, subject, message));
 
     /// <summary>The link that holds the program, or null when the mechanism is not a bpf_link.</summary>
     internal abstract BpfLinkHandle? LinkHandle { get; }
@@ -61,6 +72,7 @@ public abstract class BpfAttachment : IDisposable
         var link = LinkHandle ?? throw new InvalidOperationException(
             "This attachment keeps its program: attach the new program, then dispose this attachment.");
         LinkUpdate.Apply(link, program, expected: null);
+        ProgramId = AttachmentOrigin.IdOf(program);
     }
 
     /// <summary>Gives up this process's hold of the attachment, which detaches it unless it is pinned.</summary>

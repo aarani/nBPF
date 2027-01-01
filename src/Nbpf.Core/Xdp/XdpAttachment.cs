@@ -151,6 +151,11 @@ public sealed class XdpAttachment : BpfAttachment
             throw;
         }
 
+        if (mechanism == XdpAttachMechanism.Auto)
+            program.Report(BpfFallbackKind.NetlinkAttach,
+                $"{program.Described} is attached to {name} over netlink, not with a bpf_link, which this kernel does not have for XDP (Linux 5.9): the " +
+                "attachment stays on the interface if this process ends without detaching it.");
+
         return new XdpAttachment(
             interfaceIndex, name, mode, XdpAttachMechanism.Netlink, link: null, program.Handle);
     }
@@ -173,13 +178,29 @@ public sealed class XdpAttachment : BpfAttachment
 
         var ack = RtNetlink.SetXdp(InterfaceIndex, program.Handle.Fd, (uint)Mode | XDP_FLAGS_REPLACE, expectedFd: _program!.Fd);
         if (ack.Errno == EINVAL) // 5.4–5.6 know no XDP_FLAGS_REPLACE; without it the request replaces.
+        {
+            Report(BpfFallbackKind.UncheckedReplace, program.Name,
+                $"{program.Described} replaces the XDP program on {InterfaceName} without XDP_FLAGS_REPLACE (Linux 5.7): the kernel does not check that " +
+                "what is there is still what this attachment put there.");
             ack = RtNetlink.SetXdp(InterfaceIndex, program.Handle.Fd, (uint)Mode);
+        }
         if (ack.Errno == EEXIST)
             throw new BpfException(
                 $"Replacing the XDP program on {InterfaceName} failed: it no longer has the program this attachment put there.", ack.Errno);
         if (ack.Errno != 0)
             throw AttachError("RTM_SETLINK (IFLA_XDP)", ack.Errno, ack.Message, InterfaceName, Mode);
         Hold(program.Handle);
+        ProgramId = AttachmentOrigin.IdOf(program);
+    }
+
+    /// <summary>A link is asked what it holds; a netlink attachment is looked for on the interface.</summary>
+    public override BpfAttachmentState QueryState()
+    {
+        if (_detached)
+            return BpfAttachmentState.Detached;
+        if (_link is not null)
+            return LinkState(_link);
+        return IsStillAttached() ? BpfAttachmentState.Attached : BpfAttachmentState.Detached;
     }
 
     private void Hold(BpfProgHandle program)
@@ -222,6 +243,8 @@ public sealed class XdpAttachment : BpfAttachment
             // 5.4–5.6 reject the unknown flag. Compare program ids, then detach.
             if (!IsStillAttached())
                 return;
+            Report(BpfFallbackKind.UncheckedReplace, null,
+                $"The XDP program on {InterfaceName} is detached after its id was compared, as this kernel has no XDP_FLAGS_REPLACE (Linux 5.7).");
             ack = RtNetlink.SetXdp(InterfaceIndex, RtNetlink.DetachFd, (uint)Mode);
         }
         // EEXIST: another program, or none, is there. EBUSY: a link has taken the place.

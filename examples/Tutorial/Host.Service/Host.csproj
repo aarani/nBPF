@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- "dotnet publish" makes one native executable, with no .NET to install beside it. -->
+    <PublishAot>true</PublishAot>
+    <!-- The namespace of the application and of the generated classes: "Host" is the name of the class that builds a host. -->
+    <RootNamespace>Service</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Kernel/Kernel.csproj" />
+    <PackageReference Include="Nbpf.Userspace.All" Version="0.1.0-preview.6" />
+    <PackageReference Include="Nbpf.Extensions.Hosting" Version="0.1.0-preview.6" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+  </ItemGroup>
+</Project>

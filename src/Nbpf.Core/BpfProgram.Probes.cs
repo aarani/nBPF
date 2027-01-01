@@ -67,7 +67,7 @@ public sealed partial class BpfProgram
     public KprobeMultiAttachment AttachKprobeMulti(MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
     {
         var (pattern, returnProbe) = KprobeMultiAttachment.ParseSection(SectionOr("the functions", "AttachKprobeMulti or AttachKretprobeMulti"));
-        return KprobeMultiAttachment.Attach(this, pattern, returnProbe, mechanism);
+        return KprobeMultiAttachment.Attach(this, pattern, returnProbe, mechanism).Of(this);
     }
 
     /// <summary>
@@ -76,7 +76,7 @@ public sealed partial class BpfProgram
     /// kprobe_multi link where the program was loaded for one (Linux 5.18), and a kprobe for each function otherwise.
     /// </summary>
     public KprobeMultiAttachment AttachKprobeMulti(string pattern, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
-        => KprobeMultiAttachment.Attach(this, pattern, returnProbe: false, mechanism);
+        => KprobeMultiAttachment.Attach(this, pattern, returnProbe: false, mechanism).Of(this);
 
     /// <summary>
     /// Attaches this kprobe program to the entry of <paramref name="functions"/>; see <see cref="AttachKprobeMulti(string, MultiProbeMechanism)"/>.
@@ -84,18 +84,18 @@ public sealed partial class BpfProgram
     /// </summary>
     public KprobeMultiAttachment AttachKprobeMulti(
         IReadOnlyList<string> functions, IReadOnlyList<ulong>? cookies = null, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
-        => KprobeMultiAttachment.Attach(this, functions, cookies, returnProbe: false, mechanism);
+        => KprobeMultiAttachment.Attach(this, functions, cookies, returnProbe: false, mechanism).Of(this);
 
     /// <summary>Attaches this kprobe program to the returns of the kernel functions that match <paramref name="pattern"/>; see
     /// <see cref="AttachKprobeMulti(string, MultiProbeMechanism)"/>.</summary>
     public KprobeMultiAttachment AttachKretprobeMulti(string pattern, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
-        => KprobeMultiAttachment.Attach(this, pattern, returnProbe: true, mechanism);
+        => KprobeMultiAttachment.Attach(this, pattern, returnProbe: true, mechanism).Of(this);
 
     /// <summary>Attaches this kprobe program to the returns of <paramref name="functions"/>; see
     /// <see cref="AttachKprobeMulti(IReadOnlyList{string}, IReadOnlyList{ulong}?, MultiProbeMechanism)"/>.</summary>
     public KprobeMultiAttachment AttachKretprobeMulti(
         IReadOnlyList<string> functions, IReadOnlyList<ulong>? cookies = null, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
-        => KprobeMultiAttachment.Attach(this, functions, cookies, returnProbe: true, mechanism);
+        => KprobeMultiAttachment.Attach(this, functions, cookies, returnProbe: true, mechanism).Of(this);
 
     /// <summary>
     /// Attaches this kprobe-type program as the uprobes its section names, as libbpf's auto-attach does:
@@ -106,7 +106,7 @@ public sealed partial class BpfProgram
     public UprobeMultiAttachment AttachUprobeMulti(MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
     {
         var (path, pattern, returnProbe) = UprobeMultiAttachment.ParseSection(SectionOr("the binary and functions", "AttachUprobeMulti or AttachUretprobeMulti"));
-        return UprobeMultiAttachment.Attach(this, path, pattern, returnProbe, processId: null, mechanism);
+        return UprobeMultiAttachment.Attach(this, path, pattern, returnProbe, processId: null, mechanism).Of(this);
     }
 
     /// <summary>
@@ -117,7 +117,7 @@ public sealed partial class BpfProgram
     /// </summary>
     public UprobeMultiAttachment AttachUprobeMulti(
         string binaryPath, string pattern, int? processId = null, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
-        => UprobeMultiAttachment.Attach(this, binaryPath, pattern, returnProbe: false, processId, mechanism);
+        => UprobeMultiAttachment.Attach(this, binaryPath, pattern, returnProbe: false, processId, mechanism).Of(this);
 
     /// <summary>
     /// Attaches this kprobe-type program as a uprobe on <paramref name="functions"/> of <paramref name="binaryPath"/>; see
@@ -127,20 +127,20 @@ public sealed partial class BpfProgram
     public UprobeMultiAttachment AttachUprobeMulti(
         string binaryPath, IReadOnlyList<string> functions, IReadOnlyList<ulong>? cookies = null, int? processId = null,
         MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
-        => UprobeMultiAttachment.Attach(this, binaryPath, functions, cookies, returnProbe: false, processId, mechanism);
+        => UprobeMultiAttachment.Attach(this, binaryPath, functions, cookies, returnProbe: false, processId, mechanism).Of(this);
 
     /// <summary>Attaches this kprobe-type program as a uretprobe on the functions that match <paramref name="pattern"/>; see
     /// <see cref="AttachUprobeMulti(string, string, int?, MultiProbeMechanism)"/>.</summary>
     public UprobeMultiAttachment AttachUretprobeMulti(
         string binaryPath, string pattern, int? processId = null, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
-        => UprobeMultiAttachment.Attach(this, binaryPath, pattern, returnProbe: true, processId, mechanism);
+        => UprobeMultiAttachment.Attach(this, binaryPath, pattern, returnProbe: true, processId, mechanism).Of(this);
 
     /// <summary>Attaches this kprobe-type program as a uretprobe on <paramref name="functions"/>; see
     /// <see cref="AttachUprobeMulti(string, IReadOnlyList{string}, IReadOnlyList{ulong}?, int?, MultiProbeMechanism)"/>.</summary>
     public UprobeMultiAttachment AttachUretprobeMulti(
         string binaryPath, IReadOnlyList<string> functions, IReadOnlyList<ulong>? cookies = null, int? processId = null,
         MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
-        => UprobeMultiAttachment.Attach(this, binaryPath, functions, cookies, returnProbe: true, processId, mechanism);
+        => UprobeMultiAttachment.Attach(this, binaryPath, functions, cookies, returnProbe: true, processId, mechanism).Of(this);
 
     /// <summary>
     /// Attaches this kprobe-type program to the USDT probe its section names, as libbpf's auto-attach does:
@@ -152,7 +152,7 @@ public sealed partial class BpfProgram
     public UsdtAttachment AttachUsdt(int? processId = null, ulong cookie = 0, MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
     {
         var (path, provider, name) = UsdtAttachment.ParseSection(SectionOr("the probe", "AttachUsdt"));
-        return UsdtAttachment.Attach(this, path, provider, name, processId, cookie, mechanism);
+        return UsdtAttachment.Attach(this, path, provider, name, processId, cookie, mechanism).Of(this);
     }
 
     /// <summary>
@@ -163,7 +163,7 @@ public sealed partial class BpfProgram
     public UsdtAttachment AttachUsdt(
         string binaryPath, string provider, string name, int? processId = null, ulong cookie = 0,
         MultiProbeMechanism mechanism = MultiProbeMechanism.Auto)
-        => UsdtAttachment.Attach(this, binaryPath, provider, name, processId, cookie, mechanism);
+        => UsdtAttachment.Attach(this, binaryPath, provider, name, processId, cookie, mechanism).Of(this);
 
     private string SectionOr(string what, string instead) => SectionName
         ?? throw new InvalidOperationException($"This program has no section name to take {what} from; pass them to {instead}.");

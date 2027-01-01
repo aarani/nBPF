@@ -27,6 +27,10 @@ public sealed class TracepointAttachment : BpfAttachment
 
     internal override BpfLinkHandle? LinkHandle => _link;
 
+    /// <summary>A link is asked what it holds; a program put on the perf event with an ioctl is there while the event is, which only this object holds.</summary>
+    public override BpfAttachmentState QueryState() =>
+        _link is not null ? LinkState(_link) : _perfEvent.IsClosed ? BpfAttachmentState.Detached : BpfAttachmentState.Attached;
+
     private protected override string WhyNotPinnable => PerfEventAttach.NotPinnable;
 
     private TracepointAttachment(

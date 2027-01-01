@@ -39,6 +39,10 @@ public sealed class KprobeAttachment : BpfAttachment
 
     internal override BpfLinkHandle? LinkHandle => _link;
 
+    /// <summary>A link is asked what it holds; a program put on the perf event with an ioctl is there while the event is, which only this object holds.</summary>
+    public override BpfAttachmentState QueryState() =>
+        _link is not null ? LinkState(_link) : _perfEvent.IsClosed ? BpfAttachmentState.Detached : BpfAttachmentState.Attached;
+
     private protected override string WhyNotPinnable => PerfEventAttach.NotPinnable;
 
     private KprobeAttachment(
@@ -54,7 +58,8 @@ public sealed class KprobeAttachment : BpfAttachment
     }
 
     internal static KprobeAttachment Attach(
-        BpfProgram program, string function, ulong offset, bool isReturnProbe, PerfEventAttachMechanism mechanism, ulong? cookie = null)
+        BpfProgram program, string function, ulong offset, bool isReturnProbe, PerfEventAttachMechanism mechanism, ulong? cookie = null,
+        bool report = true)
     {
         ArgumentNullException.ThrowIfNull(program);
         if (program.Type != BpfProgType.Kprobe)
@@ -85,7 +90,7 @@ public sealed class KprobeAttachment : BpfAttachment
 
         try
         {
-            var (used, link) = PerfEventAttach.Attach(program, perfEvent, mechanism, target, cookie);
+            var (used, link) = PerfEventAttach.Attach(program, perfEvent, mechanism, target, cookie, report);
             return new KprobeAttachment(function, offset, isReturnProbe, used, perfEvent, link);
         }
         catch

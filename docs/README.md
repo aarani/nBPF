@@ -24,6 +24,7 @@ Design and reference documents of nBPF, one topic to a file. The user guides and
 - [loader/maps.md](loader/maps.md): BpfMap, per-CPU maps, the views of the other map types and batch operations.
 - [loader/ring-and-perf-buffers.md](loader/ring-and-perf-buffers.md): how events are consumed: mapping, epoll, threads, and the two APIs.
 - [loader/structs-from-btf.md](loader/structs-from-btf.md): the rules that turn a BTF struct into a C# one.
+- [hosting.md](hosting.md): Nbpf.Extensions.Hosting: objects as part of a .NET host: lifetime, options, pins, events, logging, metrics and health.
 
 ## Attaching programs
 

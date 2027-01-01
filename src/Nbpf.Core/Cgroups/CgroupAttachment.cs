@@ -229,6 +229,10 @@ public sealed class CgroupAttachment : BpfAttachment
 
             bool added = false;
             program.Handle.DangerousAddRef(ref added);
+            if (mechanism == CgroupAttachMechanism.Auto)
+                program.Report(BpfFallbackKind.ProgAttach,
+                    $"{program.Described} is attached to {target} with BPF_PROG_ATTACH, not with a bpf_link, which this kernel does not have for cgroups " +
+                    "(Linux 5.7): the attachment stays on the cgroup if this process ends without detaching it.");
             return new CgroupAttachment(
                 cgroupPath, attachType, CgroupAttachMechanism.ProgAttach, null, cgroup, program.Handle) { _securityHook = program.TracingTarget?.Function };
         }
@@ -393,6 +397,9 @@ public sealed class CgroupAttachment : BpfAttachment
         int result = BpfSyscall.TryProgReplace(_cgroup!.Fd, program.Handle, _program!, kernelType, BPF_F_ALLOW_MULTI);
         if (result == -EINVAL) // no BPF_F_REPLACE
         {
+            Report(BpfFallbackKind.UncheckedReplace, program.Name,
+                $"{program.Described} replaces the program on {target} without BPF_F_REPLACE (Linux 5.6): it is attached and then the old one detached, so " +
+                "both run for a moment.");
             result = BpfSyscall.TryProgAttach(_cgroup.Fd, program.Handle, kernelType, BPF_F_ALLOW_MULTI);
             if (result >= 0)
             {
@@ -420,6 +427,22 @@ public sealed class CgroupAttachment : BpfAttachment
         program.Handle.DangerousAddRef(ref added);
         _program!.DangerousRelease();
         _program = program.Handle;
+        ProgramId = AttachmentOrigin.IdOf(program);
+    }
+
+    /// <summary>
+    /// A link is asked what it holds; a <c>BPF_PROG_ATTACH</c> attachment is looked for among the programs of the cgroup's hook. Either is detached when
+    /// the cgroup's directory is gone.
+    /// </summary>
+    public override BpfAttachmentState QueryState()
+    {
+        if (_detached || !Directory.Exists(CgroupPath))
+            return BpfAttachmentState.Detached;
+        if (_link is not null)
+            return LinkState(_link);
+        return BpfQuery.Cgroup(CgroupPath, AttachType).Programs.Any(p => p.ProgramId == ProgramId)
+            ? BpfAttachmentState.Attached
+            : BpfAttachmentState.Detached;
     }
 
     /// <summary>Detaches the program: closes the link, or issues BPF_PROG_DETACH. A

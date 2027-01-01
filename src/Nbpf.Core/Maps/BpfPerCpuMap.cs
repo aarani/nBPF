@@ -32,6 +32,9 @@ public sealed unsafe class BpfPerCpuMap<TKey, TValue> : IDisposable
     /// <summary>What says whether the kernel has the batch commands; tests give one that says it has not.</summary>
     internal IKernelFeatures Features { get; set; } = KernelFeatures.Running;
 
+    /// <summary>Called when a batch operation is done one key at a time for want of the batch command.</summary>
+    internal Action? OnOneByOne { get; init; }
+
     internal BpfPerCpuMap(BpfMapHandle handle, BpfMapType type, uint maxEntries)
     {
         Handle = handle;
@@ -180,7 +183,7 @@ public sealed unsafe class BpfPerCpuMap<TKey, TValue> : IDisposable
         fixed (TKey* k = keys)
         fixed (TValue* v = values)
         fixed (byte* padded = buffer)
-            MapBatch.Update(Handle, Features, k, buffer is null ? v : padded, keys.Length, sizeof(TKey), Stride * CpuCount, flags);
+            MapBatch.Update(Handle, Features, k, buffer is null ? v : padded, keys.Length, sizeof(TKey), Stride * CpuCount, flags, OnOneByOne);
     }
 
     /// <summary>Removes <paramref name="keys"/>; one that is not in the map is skipped, as <see cref="Delete"/> says false of it.</summary>
@@ -189,7 +192,7 @@ public sealed unsafe class BpfPerCpuMap<TKey, TValue> : IDisposable
     public int DeleteBatch(ReadOnlySpan<TKey> keys)
     {
         fixed (TKey* k = keys)
-            return MapBatch.Delete(Handle, Features, k, keys.Length, sizeof(TKey));
+            return MapBatch.Delete(Handle, Features, k, keys.Length, sizeof(TKey), OnOneByOne);
     }
 
     /// <summary>Every element of the map with its copies, read <paramref name="batchSize"/> at a time (more where a hash bucket holds more).</summary>
@@ -264,7 +267,7 @@ public sealed unsafe class BpfPerCpuMap<TKey, TValue> : IDisposable
         fixed (TKey* k = keys)
         fixed (TValue* v = values)
         fixed (byte* padded = buffer)
-            count = MapBatch.Read(Handle, Features, cursor, delete, k, buffer is null ? v : padded, keys.Length, sizeof(TKey), Stride * CpuCount, out tooSmall);
+            count = MapBatch.Read(Handle, Features, cursor, delete, k, buffer is null ? v : padded, keys.Length, sizeof(TKey), Stride * CpuCount, out tooSmall, OnOneByOne);
 
         if (buffer is not null)
         {

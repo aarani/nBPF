@@ -138,7 +138,6 @@ It is early software: the packages are previews and no API is stable. The **load
 - CI tests x86_64 only; arm64 and other architectures are best effort ([KERNELS.md](KERNELS.md)).
 - No eBPF for Windows ([goals](docs/goals-and-scope.md#goals-and-non-goals)), and building on Windows is untested ([#163]).
 - No tool runs your programs on other kernels, or tests them from macOS or Windows ([#247]).
-- NativeAOT is untested; `BpfObject.Load(typeof(T))` throws under it, which the generated classes avoid ([#61]).
 
 ### Programs written in C#
 
@@ -178,6 +177,7 @@ It is early software: the packages are previews and no API is stable. The **load
 |---|---|
 | Programs that run in the kernel, written in C# | `Nbpf.Kernel.All` |
 | An application that loads programs | `Nbpf.Userspace.All` |
+| A .NET host that runs programs as services ([how to](https://nbpf.io/learn/how-to/run-as-a-service)), from the release after `0.1.0-preview.6` | `Nbpf.Extensions.Hosting`, beside `Nbpf.Userspace.All` |
 | Tests of your programs | `Nbpf.Testing` |
 | Seeing what the compiler made (`nbpf-compiler`) | `Nbpf.Compiler.Tool`, a .NET tool |
 
@@ -188,8 +188,8 @@ All are on [nuget.org](https://www.nuget.org/packages?q=Nbpf) as previews, so ad
 
 ```bash
 dotnet build
-for t in Btf Elf Testing Compiler; do dotnet test "tests/Nbpf.$t.Tests"; done   # these need no kernel
-eng/test-linux.sh                                  # the loader tests, in a privileged Linux container
+for t in Btf Elf Testing Compiler Extensions.Hosting; do dotnet test "tests/Nbpf.$t.Tests"; done   # no kernel needed: what needs one is skipped
+eng/test-linux.sh                                  # the loader and hosting tests, in a privileged Linux container
 eng/test-linux.sh --filter FullyQualifiedName~RingBufTests      # extra arguments go to dotnet test
 ```
 
@@ -199,22 +199,23 @@ QEMU and compares with libbpf; [running the tests](docs/testing/running-tests.md
 ## Where things are
 
 ```
-src/Nbpf.Core/            the loader: syscalls, programs, maps, ring and perf buffers, attach
-src/Nbpf.Btf/             BTF parser and CO-RE relocation engine
-src/Nbpf.Elf/             ELF reader for BPF objects
-src/Nbpf.Kernel/          what C# BPF programs are written against
-src/Nbpf.Kernel.Types*/   the generated kernel structures, derived from the Linux kernel (NOTICE.md there)
-src/Nbpf.Compiler/        the C# to BPF compiler and its MSBuild targets
-src/Nbpf.Compiler.Tool/   the compiler's command line, nbpf-compiler
-src/Nbpf.SourceGen/       generates a typed class for each program an application embeds
-src/Nbpf.Testing/         packet builders, test runs and skip checks, for a program's tests
-src/Nbpf.*.All/           the two meta packages
-tests/                    the tests, the compiler's fixtures and the libbpf interop programs
-examples/                 the tutorial's code, a playground program and deliberate mistakes (examples/README.md)
-eng/                      scripts: test runners, kernel builds, generators, packaging
-playground/               the browser playground (playground/README.md)
-docs/                     design and reference documents, indexed in docs/README.md
-website/                  the documentation site, https://nbpf.io
+src/Nbpf.Core/               the loader: syscalls, programs, maps, ring and perf buffers, attach
+src/Nbpf.Extensions.Hosting/ programs as hosted services of a .NET host
+src/Nbpf.Btf/                BTF parser and CO-RE relocation engine
+src/Nbpf.Elf/                ELF reader for BPF objects
+src/Nbpf.Kernel/             what C# BPF programs are written against
+src/Nbpf.Kernel.Types*/      the generated kernel structures, derived from the Linux kernel (NOTICE.md there)
+src/Nbpf.Compiler/           the C# to BPF compiler and its MSBuild targets
+src/Nbpf.Compiler.Tool/      the compiler's command line, nbpf-compiler
+src/Nbpf.SourceGen/          generates a typed class for each program an application embeds
+src/Nbpf.Testing/            packet builders, test runs and skip checks, for a program's tests
+src/Nbpf.*.All/              the two meta packages
+tests/                       the tests, the compiler's fixtures and the libbpf interop programs
+examples/                    the tutorial's code, a playground program and deliberate mistakes (examples/README.md)
+eng/                         scripts: test runners, kernel builds, generators, packaging
+playground/                  the browser playground (playground/README.md)
+docs/                        design and reference documents, indexed in docs/README.md
+website/                     the documentation site, https://nbpf.io
 ```
 
 ## Reading further

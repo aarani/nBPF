@@ -61,6 +61,20 @@ public sealed class PerfEventProgramAttachment : BpfAttachment
     /// <summary>How many events carry the program: the CPUs sampled, or 1.</summary>
     public int EventCount => _events.Count;
 
+    /// <summary>Detached when any of the events' links has lost the program; an event an ioctl put it on has it while it is open.</summary>
+    public override BpfAttachmentState QueryState()
+    {
+        if (_events.Count == 0)
+            return BpfAttachmentState.Detached;
+        foreach (var (perfEvent, link) in _events)
+        {
+            var state = link is not null ? LinkState(link) : perfEvent.IsClosed ? BpfAttachmentState.Detached : BpfAttachmentState.Attached;
+            if (state != BpfAttachmentState.Attached)
+                return state;
+        }
+        return BpfAttachmentState.Attached;
+    }
+
     // One link is one thing to pin; with a link per CPU there is none that holds the attachment.
     internal override BpfLinkHandle? LinkHandle => _events is [(_, var link)] ? link : null;
 

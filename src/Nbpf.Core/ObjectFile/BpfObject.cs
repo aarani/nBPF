@@ -1,5 +1,3 @@
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Text;
 using Nbpf.Btf;
 using Nbpf.Core.Insns;
@@ -49,6 +47,11 @@ public sealed class BpfObject : IDisposable
     /// </summary>
     public string? BtfError { get; }
 
+    /// <summary>
+    /// The paths this load pinned a map or a program at, which were free before it. A map it took from a pin that was there already is not among them.
+    /// </summary>
+    public IReadOnlyList<string> CreatedPins { get; private init; } = [];
+
     private readonly Dictionary<string, GlobalVariable> _globals;
 
     // The variables of .percpu sections, each with its section.
@@ -95,14 +98,25 @@ public sealed class BpfObject : IDisposable
 
     /// <summary>
     /// Loads the object a C# program was compiled to, found by the program's type: <c>BpfObject.Load(typeof(XdpDrop))</c>, where <c>XdpDrop</c> is a
-    /// <c>[BpfObject]</c> class. The object is embedded in the calling project's assembly when it references the program's project and has Nbpf.Core's build
+    /// <c>[BpfObject]</c> class. The object is embedded in a project's assembly when it references the program's project and has Nbpf.Core's build
     /// targets (they come with the Nbpf.Core and Nbpf.Userspace.All packages), so no file is looked for. A type is taken, not a type argument, because a
-    /// <c>[BpfObject]</c> class is static.
+    /// <c>[BpfObject]</c> class is static. It works in an application published with NativeAOT or as a single file.
     /// </summary>
+    /// <remarks>
+    /// <para>The loaded assemblies are searched for the object, in this order:</para>
+    /// <list type="number">
+    /// <item>those of the load context the program's assembly is in: the entry assembly (the application) if it has the object, else the others that do;</item>
+    /// <item>when none of those has it, those of the other load contexts, in the same way.</item>
+    /// </list>
+    /// <para>
+    /// So the application's own copy is the one loaded, whoever calls: a library does not get its own where the application's differs. Where the
+    /// application has none and several other assemblies do, their copies have to be the same. A generated skeleton class searches nothing: it reads the
+    /// object from the assembly it was generated in.
+    /// </para>
+    /// </remarks>
     /// <exception cref="FileNotFoundException">No loaded assembly has the object; the message says what the build needs.</exception>
-    [MethodImpl(MethodImplOptions.NoInlining)] // the caller is found from the stack
-    public static BpfObject Load(Type program, BpfLoadOptions? options = null) =>
-        Load(EmbeddedObjects.Read(program, Assembly.GetCallingAssembly()), options);
+    /// <exception cref="InvalidOperationException">Several assemblies, none of them the entry assembly, have copies of the object that differ.</exception>
+    public static BpfObject Load(Type program, BpfLoadOptions? options = null) => Load(EmbeddedObjects.Read(program), options);
 
     public static BpfObject Load(byte[] objectFile, BpfLoadOptions? options = null)
     {
@@ -111,6 +125,8 @@ public sealed class BpfObject : IDisposable
         using var kernel = KernelTypes.Running(features);
         var moduleBtfs = new List<BpfBtfHandle>(); // what a struct_ops map is made with after the load, which the object keeps
         var (elf, rawBtf, btf, extInfo, externs) = Open(objectFile, options, kernel);
+        var report = options?.OnFallback;
+        void Fallback(BpfFallbackKind kind, string? subject, string message) => report?.Invoke(new BpfFallback(kind, subject, message));
 
         var maps = new Dictionary<string, BpfObjectMap>();
         var programs = new Dictionary<string, BpfProgram>();
@@ -118,9 +134,21 @@ public sealed class BpfObject : IDisposable
         BpfBtfHandle? btfHandle = null;
         try
         {
+            foreach (var taken in externs.Fallbacks)
+                report?.Invoke(taken);
+
             string? btfError = null;
             if (rawBtf is not null)
-                (btfHandle, btfError) = LoadBtf(BtfExternFixup.Apply(rawBtf, externs.ConfigLayout), features);
+            {
+                var lacked = new List<BpfBtfFeature>();
+                (btfHandle, btfError) = LoadBtf(BtfExternFixup.Apply(rawBtf, externs.ConfigLayout), features, lacked);
+                if (btfError is not null)
+                    Fallback(BpfFallbackKind.BtfNotLoaded, null,
+                        $"The object is loaded without its BTF, which the kernel refused: no source lines in the verifier's log, and no types on maps. {btfError}");
+                else if (lacked.Count > 0)
+                    Fallback(BpfFallbackKind.BtfRewritten, null,
+                        $"The object's BTF is rewritten for this kernel, which does not know: {string.Join(", ", lacked)}.");
+            }
             var btfStrings = btfHandle is not null && extInfo is not null ? BtfRecords.StringOffsets(rawBtf!) : null;
 
             var unplaced = new HashSet<string>(options?.Constants?.Keys ?? []);
@@ -134,6 +162,9 @@ public sealed class BpfObject : IDisposable
             {
                 notCreated.UnionWith(specs.Where(IsPerCpuData).Select(s => s.Name));
                 specs = specs.Where(s => !IsPerCpuData(s)).ToList();
+                foreach (var name in notCreated)
+                    Fallback(BpfFallbackKind.PerCpuDataNotCreated, name,
+                        $"The per-CPU section '{name}' is not made, as this kernel has no per-CPU global data (Linux 7.3): a program that reads or writes it is refused.");
             }
 
             // What each read-only section was made with: the copies with pointers to a program's functions start from it.
@@ -154,6 +185,10 @@ public sealed class BpfObject : IDisposable
                 if (GlobalDataSections.Classify(spec.Name) == GlobalDataKind.ReadOnly)
                     made = readOnly[spec.Name] = WithConstants(spec, btf, options?.Constants, unplaced);
                 maps.Add(spec.Name, CreateMap(made, mmap: options?.DisableGlobalDataMmap != true, btfHandle, btfError));
+                if (options?.DisableGlobalDataMmap != true && GlobalDataSections.Classify(spec.Name) is GlobalDataKind.Data or GlobalDataKind.Bss
+                    && maps[spec.Name].Section is { IsMapped: false })
+                    Fallback(BpfFallbackKind.GlobalsNotMapped, spec.Name,
+                        $"The globals of '{spec.Name}' are read and written through map syscalls, as this kernel maps no map into a process (Linux 5.5).");
                 if (pin is null || pins.TryPin(maps[spec.Name], pin))
                     continue;
 
@@ -167,6 +202,9 @@ public sealed class BpfObject : IDisposable
             }
 
             var arena = PlaceArena(specs, maps);
+            if (arena is { Offset: 0 } && specs.FirstOrDefault(s => s.ArenaData is not null) is { } arenaSpec && !FullRangeValueOffsets.Value)
+                Fallback(BpfFallbackKind.ArenaDataAtStart, arenaSpec.Name,
+                    $"The global variables of the arena '{arenaSpec.Name}' are at its start, not at its end, as this kernel takes no offset that far (Linux 7.0).");
             // Maps that are in maps from the start; programs follow once they are loaded.
             FillSlots(specs, maps, programs, ofPrograms: false);
 
@@ -208,7 +246,9 @@ public sealed class BpfObject : IDisposable
 
                 // Last step before the kernel sees it: swap helpers this kernel lacks
                 // for older equivalents (docs/loader/kernel-feature-probes.md).
-                HelperFallbacks.Apply(linked.Type, linked.Insns, features);
+                HelperFallbacks.Apply(linked.Type, linked.Insns, features, (from, to) => Fallback(BpfFallbackKind.HelperReplaced, linked.Name,
+                    $"Program '{linked.Name}' calls {KernelFeatureCatalog.DescribeHelper(to)} where it was compiled to call {KernelFeatureCatalog.DescribeHelper(from)}, " +
+                    "which this kernel does not offer it."));
                 // BTF-typed programs name what they attach to at load time, by its id in the
                 // running kernel's BTF.
                 var tracing = linked.Type is BpfProgType.Tracing or BpfProgType.Lsm
@@ -248,6 +288,10 @@ public sealed class BpfObject : IDisposable
 
                 if (multi is { } multiType)
                     expectedAttachType = (uint)multiType;
+                else if (linked.Type == BpfProgType.Kprobe && (ProgSections.IsKprobeMulti(linked.SectionName) || ProgSections.IsUprobeMulti(linked.SectionName)))
+                    Fallback(BpfFallbackKind.PlainKprobeLoad, linked.Name,
+                        $"Program '{linked.Name}' ({linked.SectionName}) is loaded as a plain kprobe program, as this kernel has no multi-probe link for it: it is " +
+                        "attached with a probe for each function.");
                 var flags = (tracing is { Sleepable: true } || linked.SectionName.StartsWith("struct_ops.s", StringComparison.Ordinal) ? BpfSyscall.SleepableFlag : 0)
                     | (ProgSections.IsXdpFrags(linked.SectionName) ? KernelFeatures.XdpHasFragsFlag : 0);
 
@@ -300,6 +344,8 @@ public sealed class BpfObject : IDisposable
                 programs.Add(linked.Name, new BpfProgram(handle, linked.Type, linked.SectionName, tracing, cgroupHook)
                 {
                     LoadedForMulti = multi is not null,
+                    Name = linked.Name,
+                    OnFallback = report,
                     ProgramTarget = onProgram,
                     Usdt = linked.Type == BpfProgType.Kprobe ? usdt : null,
                 });
@@ -307,9 +353,15 @@ public sealed class BpfObject : IDisposable
 
             FillSlots(specs, maps, programs, ofPrograms: true);
             pins.PinPrograms(programs);
+            foreach (var map in maps.Values)
+                map.OnFallback = report;
 
-            var implementations = structOps.ToDictionary(o => o.Definition.Name, o => new BpfStructOps(o.Definition, o.Layout, programs, btfHandle!));
-            return new BpfObject(maps, programs, implementations, GlobalsOf(btf, maps), btfHandle, btfError, moduleBtfs) { _perCpuGlobals = PerCpuGlobalsOf(elf, btf) };
+            var implementations = structOps.ToDictionary(o => o.Definition.Name, o => new BpfStructOps(o.Definition, o.Layout, programs, btfHandle!, report));
+            return new BpfObject(maps, programs, implementations, GlobalsOf(btf, maps), btfHandle, btfError, moduleBtfs)
+            {
+                _perCpuGlobals = PerCpuGlobalsOf(elf, btf),
+                CreatedPins = [.. pins.Made],
+            };
         }
         catch
         {
@@ -422,12 +474,22 @@ public sealed class BpfObject : IDisposable
         return (definitions, slots);
     }
 
-    /// <summary>The object's BTF in the kernel, rewritten for what this kernel lacks; or why it would not have it, in which case the object is loaded without.</summary>
-    private static (BpfBtfHandle? Handle, string? Error) LoadBtf(byte[] btf, IKernelFeatures features)
+    /// <summary>
+    /// The object's BTF in the kernel, rewritten for what this kernel lacks (which goes into <paramref name="lacked"/>); or why it would not have it, in
+    /// which case the object is loaded without.
+    /// </summary>
+    private static (BpfBtfHandle? Handle, string? Error) LoadBtf(byte[] btf, IKernelFeatures features, List<BpfBtfFeature> lacked)
     {
         try
         {
-            return (BpfSyscall.LoadBtf(BtfSanitizer.Apply(btf, features.HasBtfFeature)), null);
+            bool Has(BpfBtfFeature feature)
+            {
+                var has = features.HasBtfFeature(feature);
+                if (!has)
+                    lacked.Add(feature);
+                return has;
+            }
+            return (BpfSyscall.LoadBtf(BtfSanitizer.Apply(btf, Has)), null);
         }
         catch (BpfException refused)
         {

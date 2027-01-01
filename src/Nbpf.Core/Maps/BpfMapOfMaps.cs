@@ -18,6 +18,9 @@ public sealed unsafe class BpfMapOfMaps<TKey> where TKey : unmanaged
     /// <summary>What says whether the kernel has the batch commands; tests give one that says it has not.</summary>
     internal IKernelFeatures Features { get; set; } = KernelFeatures.Running;
 
+    /// <summary>Called when a batch operation is done one key at a time for want of the batch command.</summary>
+    internal Action? OnOneByOne { get; init; }
+
     internal BpfMapOfMaps(BpfObjectMap map) => _map = map;
 
     public BpfMapHandle Handle => _map.Handle;
@@ -106,7 +109,7 @@ public sealed unsafe class BpfMapOfMaps<TKey> where TKey : unmanaged
 
             fixed (TKey* k = keys)
             fixed (int* v = fds)
-                MapBatch.Update(Handle, Features, k, v, keys.Length, sizeof(TKey), sizeof(int), flags);
+                MapBatch.Update(Handle, Features, k, v, keys.Length, sizeof(TKey), sizeof(int), flags, OnOneByOne);
         }
         finally
         {
@@ -121,7 +124,7 @@ public sealed unsafe class BpfMapOfMaps<TKey> where TKey : unmanaged
     public int RemoveBatch(ReadOnlySpan<TKey> keys)
     {
         fixed (TKey* k = keys)
-            return MapBatch.Delete(Handle, Features, k, keys.Length, sizeof(TKey));
+            return MapBatch.Delete(Handle, Features, k, keys.Length, sizeof(TKey), OnOneByOne);
     }
 
     /// <summary>Every key that holds a map, with the map's id, read <paramref name="batchSize"/> at a time (more where a hash bucket holds more).</summary>
@@ -164,6 +167,6 @@ public sealed unsafe class BpfMapOfMaps<TKey> where TKey : unmanaged
             throw new ArgumentException($"There is room for {keys.Length} keys and only {mapIds.Length} ids.", nameof(mapIds));
         fixed (TKey* k = keys)
         fixed (uint* v = mapIds)
-            return MapBatch.Read(Handle, Features, cursor, delete, k, v, keys.Length, sizeof(TKey), sizeof(uint), out tooSmall);
+            return MapBatch.Read(Handle, Features, cursor, delete, k, v, keys.Length, sizeof(TKey), sizeof(uint), out tooSmall, OnOneByOne);
     }
 }
