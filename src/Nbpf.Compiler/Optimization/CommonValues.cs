@@ -28,7 +28,7 @@ namespace Nbpf.Compiler.Optimization;
 /// </summary>
 internal sealed class CommonValues
 {
-    /// <summary>How far an expression is followed to see whether it is computed from a value: past that it is taken to be.</summary>
+    /// <summary>How many instructions of an expression are looked at to see whether it is computed from a value: past that it is taken to be.</summary>
     private const int Depth = 48;
 
     private readonly IrFunction _function;
@@ -441,28 +441,32 @@ internal sealed class CommonValues
     private bool CallBetween(IrInst earlier, IrInst later) => _callsBefore[earlier] != _callsBefore[later];
 
     /// <summary>
-    /// Whether <paramref name="value"/> is computed from <paramref name="from"/>, through computations only. Null when it was not followed to the end.
+    /// Whether <paramref name="value"/> is computed from <paramref name="from"/>, through computations only. Null when the expression is larger than is
+    /// looked through. Each instruction of it is looked at once: a chain where every step uses the one before twice (<c>h ^= h >> 7</c>, over and over) has
+    /// as many ways down it as two to the power of its length.
     /// </summary>
-    private static bool? ComputedFrom(IrInst value, IrInst from, int depth)
+    private static bool? ComputedFrom(IrInst value, IrInst from, int most)
     {
         if (!Computes(value))
             return false;
-        if (depth == 0)
-            return null;
-        bool? any = false;
-        foreach (var operand in value.Operands)
+        var seen = new HashSet<IrInst> { value };
+        var work = new Stack<IrInst>([value]);
+        while (work.Count > 0)
         {
-            if (operand == from)
-                return true;
-            var below = ComputedFrom(operand, from, depth - 1);
-            if (below == true)
-                return true;
-            any = below is null ? null : any;
+            foreach (var operand in work.Pop().Operands)
+            {
+                if (operand == from)
+                    return true;
+                if (!Computes(operand) || !seen.Add(operand))
+                    continue;
+                if (seen.Count > most)
+                    return null;
+                work.Push(operand);
+            }
         }
 
-        return any;
+        return false;
     }
-
     /// <summary>The value a load finds in what is known of its place, and the conversion to read it through when it was stored wider than it is read back.</summary>
     private static (IrInst Value, ConvKind? Convert)? Found(IrInst load, Held held)
     {

@@ -50,6 +50,41 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
 
     private static IrInst Binary(BinOp op, IrInst left, IrInst right) => Value(Op.Binary, (int)op, 0, left, right);
 
+    /// <summary>
+    /// A chain where every step uses the one before twice (<c>h ^= h >> 7</c>, over and over) has as many ways down it as two to the power of its length:
+    /// whatever walks an expression has to look at each instruction once. Sixty steps would not finish otherwise.
+    /// </summary>
+    [Fact]
+    public void A_long_chain_that_uses_each_step_twice_is_walked_once()
+    {
+        var step = Load(MemType.U8);
+        for (var i = 0; i < 60; i++)
+            step = Binary(BinOp.Xor, step, Binary(BinOp.UShr, step, Const(1)));
+        var ranged = System.Threading.Tasks.Task.Run(() => (new ValueRanges().Max(step), new ValueRanges(asTheVerifier: true).Max(step)));
+        Assert.True(ranged.Wait(TimeSpan.FromSeconds(20)), "the range of the chain was not found in time");
+        Assert.Equal((255u, 255u), ranged.Result);
+
+        // And round a loop, where each step is found while the loop's own value is still being worked out.
+        var round = Value(Op.Phi);
+        var inLoop = round;
+        for (var i = 0; i < 60; i++)
+            inLoop = Binary(BinOp.And, Binary(BinOp.Xor, inLoop, Binary(BinOp.UShr, inLoop, Const(1))), Const(255));
+        round.Operands.AddRange([Const(3), inLoop]);
+        var looped = System.Threading.Tasks.Task.Run(() => new ValueRanges().Max(inLoop));
+        Assert.True(looped.Wait(TimeSpan.FromSeconds(20)), "the range of the chain round a loop was not found in time");
+        Assert.Equal(255u, looped.Result);
+
+        // The same shape in a program: the packet-bounds fixture's hash, compiled whole.
+        using var set = new Nbpf.Compiler.IL.AssemblySet();
+        var assembly = set.Open(typeof(Nbpf.Compiler.NegativeFixtures.PacketBounds).Assembly.Location);
+        var diagnostics = new DiagnosticBag();
+        var model = Assert.Single(ObjectModelReader.Read(assembly, diagnostics, t => t.FullName.EndsWith(".PacketBounds", StringComparison.Ordinal)));
+        model.Programs.RemoveAll(p => p.Method.Name != "OffsetFromALongHash");
+        var compiled = System.Threading.Tasks.Task.Run(() => BackendCompiler.Compile(new IlToIr(model, diagnostics).BuildModule(), diagnostics));
+        Assert.True(compiled.Wait(TimeSpan.FromSeconds(20)), "the compiler did not finish");
+        Assert.Empty(diagnostics);
+    }
+
     [Fact]
     public void A_value_s_range_follows_loads_masks_shifts_sums_and_products()
     {

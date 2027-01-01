@@ -39,21 +39,40 @@ internal sealed class ValueRanges(bool asTheVerifier = false, IrFunction? functi
     private readonly Dictionary<IrInst, uint> _max = [];
     private readonly HashSet<IrInst> _computing = [];
 
+    /// <summary>The values met while they were being worked out, and what was found by assuming the worst of them, which holds until one of them is done.</summary>
+    private readonly HashSet<IrInst> _met = [];
+    private readonly Dictionary<IrInst, uint> _assumed = [];
+    private bool _metOne;
+
     /// <summary>The largest value <paramref name="value"/> can have in its low 32 bits.</summary>
     internal uint Max(IrInst value)
     {
         if (value.Shape != IrShape.I32)
             return Unknown;
-        if (_max.TryGetValue(value, out var known))
+        if (_max.TryGetValue(value, out var known) || _assumed.TryGetValue(value, out known))
             return known;
         if (!_computing.Add(value))
+        {
+            _met.Add(value);
+            _metOne = true;
             return Unknown; // a loop: the value depends on itself
+        }
 
+        // What was computed by assuming the worst of a value that is still being worked out is sound, but may be less than is known once that value is.
+        // So it is kept for good only when nothing of the kind was met on the way, and otherwise for as long as what was met is still being worked out.
+        // Either way each value is worked out once: a chain in which every step uses the one before twice has as many ways down it as two to the power
+        // of its length.
+        var outer = _metOne;
+        _metOne = false;
         var max = Compute(value);
         _computing.Remove(value);
-        // What was computed while something was still open may have assumed the worst of it, which is sound, so it is kept only when nothing was.
-        if (_computing.Count == 0 || max == Unknown)
+        if (_met.Remove(value))
+            _assumed.Clear();
+        if (!_metOne || max == Unknown)
             _max[value] = max;
+        else if (_met.Count > 0)
+            _assumed[value] = max;
+        _metOne |= outer;
         return max;
     }
 
