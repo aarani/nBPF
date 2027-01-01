@@ -13,7 +13,7 @@ namespace Nbpf.SourceGen;
 /// the object's bytes in base64 (<c>XdpDrop.bpf.o.base64</c>), which the build writes beside its other intermediate files, and the class reads the object back from the
 /// resource the same build embedded.
 /// <para>
-/// It is an incremental pipeline whose stages pass on values (DESIGN.md §6.6), so that only what changed runs again: each additional file is parsed to an
+/// It is an incremental pipeline whose stages pass on values (docs/design-time/verifier-analyzer-and-pinned-btf.md), so that only what changed runs again: each additional file is parsed to an
 /// <see cref="ObjectDescription"/>; the compilation is reduced to which of the host's structs answer for the objects' (<see cref="HostStructs"/>); and a class is
 /// written for an object only when its description, those answers or the namespace differ from last time.
 /// </para>
