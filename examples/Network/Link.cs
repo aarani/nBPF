@@ -9,12 +9,16 @@ public sealed class Link : IDisposable
     public const string HereAddress = "10.203.0.1";
     public const string ThereAddress = "10.203.0.2";
 
-    private readonly string _namespace = $"nbpf-{Environment.ProcessId}";
+    private static int s_links;
+
+    private readonly string _namespace;
 
     public Link()
     {
-        // An interface's name has at most 15 characters.
-        Here = $"nbpf{Environment.ProcessId % 1000000}";
+        // Names no other test of this or another run has. An interface's name has at most 15 characters.
+        var id = $"{Environment.ProcessId % 100000}-{Interlocked.Increment(ref s_links)}";
+        _namespace = $"nbpf-{id}";
+        Here = $"nbpf{id}";
         Run("ip", "netns", "add", _namespace);
         try
         {
@@ -50,8 +54,13 @@ public sealed class Link : IDisposable
         }
     }
 
-    // Deleting the namespace takes the pair with it.
-    public void Dispose() => Run("ip", "netns", "del", _namespace);
+    // Deleting the namespace takes the pair with it, but only some time later: the end here is deleted first, which is at once.
+    public void Dispose()
+    {
+        if (Directory.Exists($"/sys/class/net/{Here}"))
+            Run("ip", "link", "del", Here);
+        Run("ip", "netns", "del", _namespace);
+    }
 
     // Runs a command and returns what it wrote; a command that fails is an error that says what it said.
     public static string Run(params string[] command)
