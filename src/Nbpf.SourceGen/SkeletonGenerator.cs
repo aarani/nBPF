@@ -40,7 +40,7 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
     private sealed record Input(string Path, string FileName, string Assembly, ObjectDescription? Description, string? Error);
 
     /// <summary>All that a class is written from, the namespace apart.</summary>
-    private sealed record Skeleton(ObjectDescription Object, string Assembly, string Class, EquatableArray<(StructShape Struct, string Type)> Hosts);
+    private sealed record Skeleton(ObjectDescription Object, string Assembly, SkeletonName Name, EquatableArray<(StructShape Struct, string Type)> Hosts);
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -80,15 +80,15 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
                 var description = input.Description!;
                 // No name for this file: another one is the same object of the same project, and has its class. (The compiler itself drops a path given twice.)
                 return names.Where(name => name.Path == input.Path).Take(1)
-                    .Select(name => new Skeleton(description, input.Assembly, name.Class, found.FoundFor(description)));
+                    .Select(name => new Skeleton(description, input.Assembly, name, found.FoundFor(description)));
             })
             .WithTrackingName(SkeletonsStep);
 
         context.RegisterSourceOutput(skeletons.Combine(namespaces), (output, pair) =>
         {
             var (skeleton, rootNamespace) = pair;
-            var text = SkeletonWriter.Write(skeleton.Object, rootNamespace, skeleton.Assembly, Answers(skeleton.Hosts), skeleton.Class);
-            output.AddSource($"{skeleton.Assembly}.{skeleton.Object.Name}.Skeleton.g.cs", SourceText.From(text, Encoding.UTF8));
+            var text = SkeletonWriter.Write(skeleton.Object, rootNamespace, skeleton.Assembly, Answers(skeleton.Hosts), skeleton.Name.Class);
+            output.AddSource(skeleton.Name.Hint, SourceText.From(text, Encoding.UTF8));
         });
 
         // A refused struct is an error in the host's source, which takes the compilation to point at; only a project that has one pays for that.

@@ -83,6 +83,33 @@ public class SkeletonGeneratorTests
         SkeletonCompile.AssertCompiles(run.Compilation);
     }
 
+    // A project's name need not be anything Roslyn allows in the name of a source it is given.
+    [Theory]
+    [InlineData("A&B")]
+    [InlineData("A'B")]
+    [InlineData("A=B")]
+    [InlineData("a\"b")]
+    [InlineData("100% <new>!")]
+    public void A_project_with_any_name_has_its_class(string assembly)
+    {
+        var run = Generate(XdpDrop(assembly));
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Contains($"GetManifestResourceStream({SymbolDisplay.FormatLiteral($"Nbpf/{assembly}/XdpDrop.bpf.o", quote: true)})", run.Text);
+        SkeletonCompile.AssertCompiles(run.Compilation);
+    }
+
+    [Fact]
+    public void Projects_whose_names_come_to_one_source_name_each_have_their_class()
+    {
+        // The two characters Roslyn refuses become one, and it compares the names without case.
+        var run = Generate(XdpDrop("a&b"), XdpDrop("a=b"), XdpDrop("a_b"), XdpDrop("Lib"), XdpDrop("lib"));
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal(5, Classes(run).Values.Distinct().Count());
+        SkeletonCompile.AssertCompiles(run.Compilation);
+    }
+
     // ------------------------------------------------------------ what runs again
 
     private static readonly string[] Objects = ["XdpDrop", "FlowCounts"];

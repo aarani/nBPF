@@ -10,6 +10,9 @@ internal static class Names
     private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
         { "Options", "Defaults", "Load", "Loaded", "ReadObject", "Dispose", "Equals", "GetHashCode", "GetType", "ToString", "Finalize", "MemberwiseClone" };
 
+    /// <summary>Text as a C# string, quotes and all.</summary>
+    internal static string Literal(string text) => SymbolDisplay.FormatLiteral(text, quote: true);
+
     /// <summary>Whether the class, or every object, has a member of this name, whatever the object is.</summary>
     internal static bool IsReserved(string name) => Reserved.Contains(name);
 

@@ -203,8 +203,8 @@ internal static class SkeletonWriter
         text.AppendLine();
         text.AppendLine("        private static byte[] ReadObject()");
         text.AppendLine("        {");
-        text.AppendLine($"            using global::System.IO.Stream stream = typeof({className}).Assembly.GetManifestResourceStream(\"{resource}\")");
-        text.AppendLine($"                ?? throw new global::System.InvalidOperationException(\"The object {description.Name}.bpf.o is not embedded in this assembly (resource '{resource}'): the project must reference the project that declares the program, and have Nbpf.Core's build targets.\");");
+        text.AppendLine($"            using global::System.IO.Stream stream = typeof({className}).Assembly.GetManifestResourceStream({Names.Literal(resource)})");
+        text.AppendLine($"                ?? throw new global::System.InvalidOperationException({Names.Literal($"The object {description.Name}.bpf.o is not embedded in this assembly (resource '{resource}'): the project must reference the project that declares the program, and have Nbpf.Core's build targets.")});");
         text.AppendLine("            byte[] bytes = new byte[stream.Length];");
         text.AppendLine("            int read = 0;");
         text.AppendLine("            while (read < bytes.Length)");
