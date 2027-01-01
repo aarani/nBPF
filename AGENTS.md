@@ -34,7 +34,7 @@ Specifically:
   works: a change that fills a gap deletes that gap's line under "What does not
   work yet", and one that leaves a user-visible gap adds a line with its issue.
 - **KERNELS.md** is the kernel support policy: which series are supported, and how one stops being. If you add or
-  remove a kernel in `.github/workflows/live-kernels.yml`, or move a floor, update KERNELS.md in the same change.
+  remove a kernel in `.github/workflows/live-kernels.yml` or `eng/supported-kernels.tsv`, or move a floor, update KERNELS.md in the same change.
 
 Before finishing any change, re-read the files it touches and ask: does anything here
 now describe something that is no longer true? If yes, fix it before
