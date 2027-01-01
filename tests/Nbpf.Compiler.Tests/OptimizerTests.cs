@@ -228,6 +228,39 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Contains(lines, l => Regex.IsMatch(l, @"^if w\d > 0xfffb goto"));
     }
 
+    /// <summary>
+    /// The comparison before a variable packet offset is left out on what the verifier works out for itself, and inside a function the kernel calls back a
+    /// newer verifier forgets such things between rounds. That cannot meet: a callback is handed an unmanaged struct, which C# does not let hold a packet
+    /// cursor or a program's context (they are ref structs), so no callback has a cursor to read through. And should that change, the compiler keeps the
+    /// comparison in every callback.
+    /// </summary>
+    [Fact]
+    public void A_callback_cannot_hold_a_packet_cursor_and_keeps_the_offset_comparison_if_it_ever_does()
+    {
+        var kernel = typeof(Nbpf.Kernel.Packet).Assembly;
+        Assert.True(typeof(Nbpf.Kernel.Packet).IsByRefLike);
+        var contexts = kernel.GetTypes().Where(t => t.GetCustomAttributes(false).Any(a => a.GetType().Name == "ProgramContextAttribute")).ToList();
+        Assert.True(contexts.Count >= 10, $"{contexts.Count} program contexts found");
+        Assert.All(contexts, context => Assert.True(context.IsByRefLike, $"{context.Name} could be stored in a callback's context"));
+
+        // Every callback's context parameter is a type parameter constrained to unmanaged, which rules a ref struct out.
+        var callbacks = kernel.GetTypes().Where(t => t.IsSubclassOf(typeof(MulticastDelegate)) && t.GetCustomAttributes(false).Any(a => a.GetType().Name == "BpfCallbackAttribute")).ToList();
+        Assert.NotEmpty(callbacks);
+        Assert.All(callbacks, callback => Assert.All(callback.GetGenericArguments(), argument =>
+        {
+            var attributes = argument.GenericParameterAttributes;
+            Assert.True(attributes.HasFlag(System.Reflection.GenericParameterAttributes.NotNullableValueTypeConstraint), $"{callback.Name}<{argument.Name}> is not constrained to unmanaged");
+            Assert.False(attributes.HasFlag((System.Reflection.GenericParameterAttributes)0x20), $"{callback.Name}<{argument.Name}> allows a ref struct"); // AllowByRefLike
+        }));
+
+        // No callback of any fixture checks or reads through a cursor, and the compiler marks each as what it is.
+        var functions = ProgramSizes.CompileFixtures().SelectMany(m => m.Value.Functions.Select(f => f.Source)).ToList();
+        var called = functions.Where(f => f.IsCallback).ToList();
+        Assert.NotEmpty(called);
+        Assert.All(called, callback => Assert.DoesNotContain(callback.Instructions, i => i.Op is Op.PacketHas or Op.PacketTryRead or Op.PacketRefAt or Op.PacketOf));
+        Assert.All(functions.Where(f => f.Program is not null), program => Assert.False(program.IsCallback));
+    }
+
     [Fact]
     public void A_truncation_stays_where_all_64_bits_are_read_afterwards()
     {

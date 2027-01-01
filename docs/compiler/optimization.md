@@ -82,6 +82,11 @@ This uses the stricter reading of `ValueRanges`, which holds only what every sup
 shifts by constants, sums, and a product of two values of 16 bits or less. It knows nothing of a remainder or a
 quotient, and before Linux 6.8 nothing of a byte swap's result, so an offset made with those is still compared.
 
+Nor is it skipped in a function the kernel calls back (`bpf_loop`, `bpf_for_each_map_elem`): there a verifier from Linux
+6.8 forgets between rounds what it knew of a scalar it did not need exactly. No program can get a cursor into a callback
+today (its context is an unmanaged struct, and a cursor and every program context are ref structs, which C# does not let
+one hold), so this is a rule for the day one can; a test holds both.
+
 ## A write nothing reads is not made
 
 `DeadStores`. A local is read by the loads of it and by whatever its address is handed to; once the address has been
@@ -166,8 +171,5 @@ What the listings still show, each with an issue:
 - **Ranges from comparisons** ([#272](https://github.com/aarani/nBPF/issues/272)). `ValueRanges` learns nothing from
   `if (n > 64) return`, so the comparison before a variable packet offset stays where the program's own check already
   bounded it, and an offset carried round a loop is always compared.
-- **A shape not yet run in a kernel** ([#274](https://github.com/aarani/nBPF/issues/274)). The comparison before a
-  variable packet offset is skipped on what the verifier works out itself; no fixture has such a read inside a
-  `Bpf.Loop` callback, where newer verifiers widen what they know between iterations.
 - **Spills** ([#273](https://github.com/aarani/nBPF/issues/273)). A spilled value is on the stack for its whole life;
   its range is not split where registers are free.

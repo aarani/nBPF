@@ -150,7 +150,13 @@ public sealed class IlToIr
     internal IrFunction? Callee(ClrMethod method) => Build(method, null, isCallee: true);
 
     /// <summary>A function the kernel calls back, whose first parameter arrives in <paramref name="firstRegister"/> (counting from 0).</summary>
-    internal IrFunction? Callback(ClrMethod method, int firstRegister, int nodeOffset) => Build(method, null, isCallee: true, firstRegister, nodeOffset);
+    internal IrFunction? Callback(ClrMethod method, int firstRegister, int nodeOffset)
+    {
+        var function = Build(method, null, isCallee: true, firstRegister, nodeOffset);
+        if (function is not null)
+            function.IsCallback = true;
+        return function;
+    }
 
     private IrFunction? Build(ClrMethod method, ProgramInfo? program, bool isCallee = false, int firstRegister = 0, int nodeOffset = 0)
     {
