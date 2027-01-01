@@ -1353,7 +1353,7 @@ the source set to GitHub Actions and the custom domain, and the DNS needs to poi
 The BTF and ELF tests are pure parsing with no syscalls, and the packet builder tests are pure bytes, so they run anywhere:
 
 ```bash
-dotnet test tests/Nbpf.Btf.Tests tests/Nbpf.Elf.Tests tests/Nbpf.Testing.Tests
+for t in Btf Elf Testing; do dotnet test "tests/Nbpf.$t.Tests"; done
 ```
 
 The CO-RE portability matrix is among them and is skipped until the kernels' BTF is there:
