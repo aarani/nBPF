@@ -81,3 +81,22 @@ internal static class Fixtures
 {
     internal static byte[] Read(string name) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
 }
+
+/// <summary>hosting-ringbuf.bpf.c as a class for an object whose ring buffer does not say what it carries: the map itself is the member.</summary>
+public sealed class HostingRawRingSkeleton : IBpfSkeleton<HostingRawRingSkeleton>
+{
+    private HostingRawRingSkeleton(BpfObject loaded) => Loaded = loaded;
+
+    static string IBpfSkeleton<HostingRawRingSkeleton>.ObjectName => "HostingRawRing";
+
+    static IReadOnlyList<BpfConstant> IBpfSkeleton<HostingRawRingSkeleton>.Constants { get; } = [];
+
+    static HostingRawRingSkeleton IBpfSkeleton<HostingRawRingSkeleton>.Load(BpfLoadOptions options) =>
+        new(BpfObject.Load(Fixtures.Read("hosting-ringbuf.bpf.o"), options));
+
+    public BpfObject Loaded { get; }
+
+    public BpfObjectMap Ring => Loaded.Maps["ring"];
+
+    public void Dispose() => Loaded.Dispose();
+}
