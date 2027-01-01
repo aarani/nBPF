@@ -48,4 +48,6 @@ the editor as in a build.
 ## If nothing shows
 
 - Make sure the packages are restored (`dotnet restore`), and restart the C# language server after adding or updating them.
+- The errors come from an analyzer, for the files you have open. VS Code's `dotnet.backgroundAnalysis.analyzerDiagnosticsScope` must not be `none`; set it to
+  `fullSolution` to see them for files you have not opened.
 - Start the editor with the environment variable `NBPF_LIVE_LOG` set to a file: nBPF writes there what it compiles and how long it took.
