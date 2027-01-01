@@ -468,7 +468,9 @@ jobs:
       - name: Unit tests of the tool
         run: dotnet test tests/Nbpf.Tool.Tests -c Release
 
+      # It takes 10 to 30 minutes. A limit of its own, so that one that hangs fails with a log rather than with the job.
       - name: dotnet nbpf
+        timeout-minutes: 60
         shell: bash
         run: eng/tool-demo.sh "$RUNNER_TEMP/tool-packages"
 
@@ -513,7 +515,12 @@ jobs:
       - name: Install .NET and QEMU
         timeout-minutes: 15
         run: |
-          dnf install -y -q dotnet-sdk-10.0 qemu-kvm git tar gzip findutils
+          # A mirror list that comes back empty now and then fails the whole job before it has tried anything.
+          for attempt in 1 2 3 4 5; do
+            dnf install -y -q dotnet-sdk-10.0 qemu-kvm git tar gzip findutils && break
+            [ "$attempt" != 5 ] || exit 1
+            sleep $((attempt * 15))
+          done
           test -x /usr/libexec/qemu-kvm
 
       - uses: actions/checkout@v4
