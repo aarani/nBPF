@@ -10,7 +10,7 @@ using Xunit.Abstractions;
 namespace Nbpf.Core.Tests;
 
 /// <summary>
-/// Programs the running kernel refuses (COMPILER.md, M12): the loader's exception says first the source line and why, which has to be what
+/// Programs the running kernel refuses (docs/compiler/verifier-messages.md): the loader's exception says first the source line and why, which has to be what
 /// <c>nbpf-compiler verify</c> says of the same object. The C# programs are Nbpf.Core.Tests.Programs, which the build compiles, embeds here and writes
 /// skeletons for; the C one is a clang fixture. The compiler takes programs from 5.15 on, so below that only the C one runs.
 /// </summary>

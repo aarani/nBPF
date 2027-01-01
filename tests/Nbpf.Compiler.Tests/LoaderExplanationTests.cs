@@ -9,7 +9,7 @@ using Xunit;
 namespace Nbpf.Compiler.Tests;
 
 /// <summary>
-/// What the loader puts on the exception of a refused load (COMPILER.md, M12), on compiled C# objects and logs as the kernels write them, so that it is
+/// What the loader puts on the exception of a refused load (docs/compiler/verifier-messages.md), on compiled C# objects and logs as the kernels write them, so that it is
 /// checked on any machine. Nbpf.Core.Tests has the same with a kernel that refuses.
 /// </summary>
 public class LoaderExplanationTests

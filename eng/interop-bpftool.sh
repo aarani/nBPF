@@ -74,7 +74,7 @@ link() {
         sed 's/^/           /' "$out/$name.link.err" | head -20
         return 1
     fi
-    # The linker leaves out the section by which the loader knows the compiler's objects: what it links is not taken for one (COMPILER.md, M12).
+    # The linker leaves out the section by which the loader knows the compiler's objects: what it links is not taken for one (docs/compiler/verifier-messages.md).
     if readelf -S "$out/linked/$name.o" 2> /dev/null | grep -q '\.nbpf\.ident'; then
         unlinked=$((unlinked + 1))
         echo "UNLINKED $name: the linked object keeps .nbpf.ident"
