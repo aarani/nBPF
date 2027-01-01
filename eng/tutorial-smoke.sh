@@ -3,6 +3,8 @@
 # would: restored from the local feed alone into a package cache of its own. With --run it then runs every chapter's application for a few seconds, as root, and
 # checks that it printed what the chapter says it prints. That loads programs into the running kernel, so it is for CI and for a machine you may break.
 # The tests of the how-to page on testing a program (examples/Tutorial/Tests) are built too, and with --run run as root: every one of them has to pass.
+# So is the application of the how-to page on hosting (examples/Tutorial/Host.Service), which is also published with NativeAOT, with every warning an error,
+# and with --run run both ways: it has to say what it attached, dropped, measured and found healthy, and to leave nothing attached when it is stopped.
 #
 #   eng/pack.sh && eng/tutorial-smoke.sh [--run]
 set -euo pipefail
@@ -22,6 +24,7 @@ for project in examples/Tutorial/*/; do
     name="$(basename "$project")"
     mkdir -p "$dir/$name"
     cp "$project"*.cs "$project"*.csproj "$dir/$name/"
+    if compgen -G "$project*.json" > /dev/null; then cp "$project"*.json "$dir/$name/"; fi
     sed -i.bak -E "s/(Include=\"Nbpf\.[A-Za-z.]+\" Version=\")[^\"]+/\1$version/" "$dir/$name/"*.csproj
     rm "$dir/$name/"*.bak
 done
@@ -36,12 +39,14 @@ cat > "$dir/nuget.config" <<XML
 XML
 
 for host in "$dir"/Host.*/; do
+    [ "$(basename "$host")" = Host.Service ] && continue # below: it needs packages of nuget.org too
     ( cd "$host" && dotnet build --configfile ../nuget.config -nologo -v:q )
     echo "ok: built $(basename "$host")"
 done
 
-# The tests also need a test framework, which only nuget.org has: the Nbpf packages still come from the local feed alone.
-cat > "$dir/nuget.tests.config" <<XML
+# The tests also need a test framework, and the hosted application the generic host, which only nuget.org has: the Nbpf packages still come from the local
+# feed alone.
+cat > "$dir/nuget.mixed.config" <<XML
 <configuration>
   <packageSources>
     <clear />
@@ -54,8 +59,16 @@ cat > "$dir/nuget.tests.config" <<XML
   </packageSourceMapping>
 </configuration>
 XML
-( cd "$dir/Tests" && dotnet build --configfile ../nuget.tests.config -nologo -v:q )
+( cd "$dir/Tests" && dotnet build --configfile ../nuget.mixed.config -nologo -v:q )
 echo "ok: built Tests"
+
+( cd "$dir/Host.Service" && dotnet build --configfile ../nuget.mixed.config -nologo -v:q )
+echo "ok: built Host.Service"
+# NativeAOT, as a user of the package would publish it: a trim or AOT warning, of the loader, the package or the example, fails it.
+( cd "$dir/Host.Service" && dotnet publish -c Release -o ../Service.native -p:RestoreConfigFile="$root/$dir/nuget.mixed.config" \
+    -p:TreatWarningsAsErrors=true -p:TrimmerSingleWarn=false -nologo -v:q )
+[ -x "$dir/Service.native/Host" ] && ! [ -e "$dir/Service.native/Host.dll" ] || { echo "error: Host.Service was not published as a native executable" >&2; exit 1; }
+echo "ok: published Host.Service with NativeAOT"
 
 [ "${1:-}" = "--run" ] || exit 0
 
@@ -106,3 +119,34 @@ check Packets '^icmp [1-9][0-9]* '
 check Firewall '^a datagram for port 9999: Drop$' '^a datagram for port 53: Pass$' '^[1-9][0-9]* dropped$'
 check Timing '^[1-9][0-9]* processes, '
 check Debugging '^Attached\. '
+
+# The hosted firewall reads appsettings.json from the directory it runs in, so it runs in its output directory: what the package logs, what the application's
+# handler logs of an event, the metrics and the health as the application writes them, and on Ctrl-C the detaching.
+service() {
+    local name="$1" from="$2" out="$dir/$1.log"
+    shift 2
+    ( cd "$from" && sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" timeout --signal=INT --kill-after=10 12 "$@" ) > "$out" 2>&1 || true
+    local pattern
+    for pattern in \
+        'Attached Filter of ReportingFirewall to interface lo \(XDP\)' \
+        'Dropped a datagram from 127\.0\.0\.1:[0-9]+ to port 9999' \
+        'firewall\.packets\.dropped = [1-9]' \
+        'nbpf\.events\.lost = 0' \
+        'Health of firewall: Healthy' \
+        'Detached Filter of ReportingFirewall from interface lo \(XDP\)' \
+        'Unloaded ReportingFirewall'; do
+        if ! grep -Eq "$pattern" "$out"; then
+            echo "error: $name did not print a line matching '$pattern':" >&2
+            cat "$out" >&2
+            exit 1
+        fi
+    done
+    if ip -details link show lo | grep -q 'prog/xdp'; then
+        echo "error: $name left an XDP program on lo" >&2
+        exit 1
+    fi
+    echo "ok: ran $name"
+}
+
+service Service "$dir/Host.Service" dotnet bin/Debug/net10.0/Host.dll
+service Service.native "$dir/Service.native" ./Host
