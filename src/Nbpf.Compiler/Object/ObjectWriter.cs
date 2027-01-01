@@ -206,7 +206,7 @@ public static partial class ObjectWriter
         // ---- license
         var license = Encoding.ASCII.GetBytes(obj.License + "\0");
         var licenseIndex = elf.Add(new ElfSection("license", ElfBuilder.ShtProgBits, ElfBuilder.ShfAlloc | ElfBuilder.ShfWrite, 1, license));
-        elf.AddSymbol(new ElfSym(Unused("_license"), ElfSymbolKind.Object, true, licenseIndex, 0, (ulong)license.Length));
+        var licenseSymbol = elf.AddSymbol(new ElfSym(Unused("_license"), ElfSymbolKind.Object, true, licenseIndex, 0, (ulong)license.Length));
 
         // The address of a function (a callback) is relocated against .text itself, with the function's offset in the instruction: libbpf takes a
         // function's own symbol for an address only where it is global.
@@ -262,6 +262,7 @@ public static partial class ObjectWriter
         {
             DescribeMaps(btf, types, obj);
             DescribeGlobals(btf, types, placedGlobals);
+            DescribeLicense(btf, types, licenseSymbol.Name, license.Length);
             DescribeStructOps(btf, structOps);
             var kernelStructs = DescribeKernelStructs(btf, codeSections);
             DescribeFunctions(btf, ext, types, codeSections, names, sources, kernelStructs, module.Source.TargetKernel);
@@ -332,6 +333,16 @@ public static partial class ObjectWriter
 
     /// <summary>The text of the decl tag on the event struct of a <c>RingBuffer&lt;TEvent&gt;</c>, before the map's name.</summary>
     internal const string RingBufferEventTag = "nbpf:ringbuf:";
+
+    /// <summary>
+    /// The license as clang describes it: a global variable of a data section of its name. The kernel does not need it, but libbpf's static linker
+    /// (<c>bpftool gen object</c>) refuses an object with a global symbol that the BTF has no variable or function for.
+    /// </summary>
+    private static void DescribeLicense(BtfBuilder btf, BtfTypes types, string symbol, int length)
+    {
+        var text = btf.Array(btf.Int("char", 1, signed: true), types.ArrayIndex, length);
+        btf.Datasec("license", length, [new BtfSectionVar(btf.Var(symbol, text, global: true), 0, length)]);
+    }
 
     private static void DescribeGlobals(BtfBuilder btf, BtfTypes types, List<(GlobalInfo Global, string Section, int Offset, int Size)> placed)
     {
