@@ -50,5 +50,5 @@ What is not there yet or not proved, as an inventory. What a gap is and why is i
 ## Host side
 
 - Typed, generated access to maps and programs from host code has a first slice, the [skeleton
-  classes](skeleton-classes.md). The rest of the [design-time surfaces](../design-time/type-provider-surfaces.md) and the
-  [verifier analyzer](../design-time/verifier-analyzer-and-pinned-btf.md) are not built.
+  classes](skeleton-classes.md). The rest of the [design-time surfaces](../design-time/type-provider-surfaces.md) is not
+  built.

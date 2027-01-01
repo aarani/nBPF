@@ -3,8 +3,10 @@
 ## The helper table
 
 - **The data, and where each part comes from.** `eng/gen-helpers.cs` (a .NET 10 file-based app, `dotnet run
-  eng/gen-helpers.cs`) generates `src/Nbpf.Compiler/Helpers/HelperTable.g.cs`: all 211 helpers through Linux 6.18, each
-  with its id, name, C prototype and the **first release whose `bpf.h` lists it**.
+  eng/gen-helpers.cs`) generates the table of all 211 helpers through Linux 6.18: each one's id, name and the **first
+  release whose `bpf.h` lists it** in `src/Nbpf.Core/Verifier/KernelHelpers.g.cs` (the loader needs them to
+  [explain a refusal](verifier-messages.md)), and its C prototype in `src/Nbpf.Compiler/Helpers/HelperTable.g.cs`,
+  which builds on the former.
 
   `eng/fetch-uapi.sh` downloads that header at every release from 3.19 to 6.18 (61 files, 9 MB, from git.kernel.org into
   the git-ignored `artifacts/kernel-uapi`; the tags are not verified against any hash).
@@ -21,7 +23,7 @@
   `KernelFeatures.HasHelper`, and records the ids that load into `eng/helper-probes/<release>.txt`.
 
   A load the verifier gave no verdict on (interrupted by signals, out of memory) stops the measurement with an error
-  instead of being recorded as either answer. The generator folds those into `HelperPrograms.g.cs`.
+  instead of being recorded as either answer. The generator folds those into `MeasuredKernels.g.cs`, in `Nbpf.Core` too.
 
   Where the hooks of a type may call different helpers (`cgroup_sockopt`: only setsockopt may set options;
   `cgroup_sock_addr`: only connect may bind), the type's line is one hook (getsockopt, connect4) and every other hook

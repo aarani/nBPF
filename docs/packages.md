@@ -2,7 +2,8 @@
 
 ## `Nbpf.Core`
 
-**Contents:** syscalls, maps, links, ring and perf buffers, relocation engine. Zero native deps. **Built.**
+**Contents:** syscalls, maps, links, ring and perf buffers, relocation engine, and what a
+[refused load is explained with](compiler/verifier-messages.md). Zero native deps. **Built.**
 
 **TFM:** net10.0+
 
@@ -30,9 +31,8 @@
 
 ## `Nbpf.Analyzers`
 
-**Contents:** design-time verifier — P4. Not built (#59).
-
-**TFM:** netstandard2.0
+**Contents:** design-time verifier — P4. Not planned any more:
+[what took its place](design-time/verifier-analyzer-and-pinned-btf.md) (#59).
 
 ## `Nbpf.Testing`
 

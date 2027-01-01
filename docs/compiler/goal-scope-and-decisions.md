@@ -33,7 +33,7 @@ passes the verifier on the supported kernels, with verifier errors reported agai
 The design must not preclude either. In practice: keep the IR clean and the
 pass pipeline shaped so passes can be added later.
 
-**Non-goals:** Windows eBPF backend, an IDE analyzer (that stays phase 6, P4),
+**Non-goals:** Windows eBPF backend, an IDE analyzer ([no longer planned](../design-time/verifier-analyzer-and-pinned-btf.md)),
 a generic .NET-to-BPF translator (this is a restricted subset, by design).
 
 ## Decisions

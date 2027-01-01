@@ -64,9 +64,12 @@ the embedded object itself: the names, kinds, types and defaults of the globals 
 
 ## Phase 6
 
-**Scope:** **P4** design-time verifier analyzer
+**Scope:** **P4** the verifier's refusal at the source line, on every kernel
+([no design-time analyzer](design-time/verifier-analyzer-and-pinned-btf.md))
 
-**Exit criterion:** Verifier error appears as a squiggle on the right line of `.bpf.c`
+**Exit criterion:** A refusal names the line of the source, and a project's programs can be verified on every supported kernel from any machine
+
+**Status:** Started: a refusal at run time names the line (#246); verification in QEMU is #247
 
 ## Phase 7
 

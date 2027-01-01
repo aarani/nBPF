@@ -31,8 +31,8 @@ src/Nbpf.Kernel.Types.Groups/  The same generator's other accessors, one package
                       generated at build time by eng/build-kernel-types.sh; the map from structure names to groups is eng/vmlinux/groups.txt
                       One more package, Nbpf.Kernel.Types.Tracepoints, has a context type for each tracepoint (eng/gen-tracepoints.cs, from eng/tracefs/)
 src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR front end (Frontend/, Ir/, Analysis/),
-                      backend to BPF instructions (Backend/), object writer (Object/), verifier log translation
-                      (Verify/), helper table (Helpers/), and the MSBuild targets (build/) (net10.0)
+                      backend to BPF instructions (Backend/), object writer (Object/), verifier refusals as diagnostics
+                      (Verify/; the rules are Nbpf.Core's, Verifier/), helper table (Helpers/), and the MSBuild targets (build/) (net10.0)
 src/Shared/           Small source files linked into the netstandard2.0 projects (the raw BTF passes also into Nbpf.Core)
 examples/              Programs that use the published nuget.org packages, as an outside user would (not in nBPF.sln); its own
                       Directory.Build.props and nuget.config keep the repository's settings and local feeds out. examples/Playground: Kernel/ is a library
@@ -53,6 +53,7 @@ website/               The documentation site (https://nbpf.io): a Docusaurus (R
                       by hand: eBPF's concepts, a tutorial and how-to pages), the project pages (these Markdown files), a blog, an availability matrix of
                       helpers, program types and map types by kernel, and the API reference. The project and API pages are generated, not checked in
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
+tests/Nbpf.Core.Tests.Programs/ C# programs a kernel refuses, which Nbpf.Core.Tests embeds and loads
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
 tests/Nbpf.Testing.Tests/ xUnit tests for the packet builders and reader, against bytes tcpdump reads (run on any host; the test runs are tested in

@@ -5,22 +5,18 @@
 The real payoff of thinking in type-provider terms. F# providers connect to a live
 *database* at design time; the eBPF analogue is connecting to a live **kernel**.
 
-Ship a Roslyn **analyzer** (not a generator) that:
+The plan here was a Roslyn analyzer that loads each program into a kernel while the user edits and shows the verifier's
+refusal as a diagnostic. **It is no longer planned** (#59): what it was for is covered by two pieces that need no editor
+integration, beside the build, which already reports what the compiler can predict and, with `NbpfVerify`, what a kernel
+refuses, at the C# line ([verifier refusals](../compiler/verifier-messages.md)).
 
-1. loads each program with a scratch fd
-2. reads the verifier log
-3. uses BTF `line_info` to map rejections back to source lines
-4. surfaces them as squiggles — **in the `.bpf.c` file, in the IDE, before
-   `dotnet build` is ever run**
-
-Nothing in any eBPF ecosystem does this today. Verifier rejection is the single worst
-part of writing eBPF, and it currently happens at the latest possible moment.
-
-**Friction to be honest about:** it needs `CAP_BPF` and a Linux kernel. Design it as an
-out-of-process helper spoken to over a Unix socket, so a developer on Windows or macOS
-points it at a VM or container and gets the same experience.
-
-Off by default. Opt in via `<NbpfDesignTimeVerify>true</NbpfDesignTimeVerify>`.
+- **A refusal at run time names the line and says what to change** (#246, built). It is the case no build step sees: a
+  program that verifies where it was built and is refused where it is deployed. `BpfObject.Load` explains the refusal
+  from the verifier's log and the object's `.BTF.ext` line info, for objects the compiler or clang built, with the rules
+  `nbpf-compiler verify` uses (`src/Nbpf.Core/Verifier`); the exception's message begins with `file(line,col)` and the
+  advice, and the log stays on it.
+- **A project's programs verified and tested in QEMU on every supported kernel**, or the target's alone, from Linux,
+  macOS and Windows (#247).
 
 ## The pinned BTF
 
@@ -42,7 +38,7 @@ wrote btf/6.8-generic.btf (4.2 MB)   # commit this
 
 Live-kernel generation exists behind an explicit flag and prints a warning.
 
-**P4 is the exception** — it is an analyzer producing diagnostics, not types, so a live
+**P4 is the exception** — what it takes from a live kernel is diagnostics, not types, so a live
 connection there is safe and in fact the whole point.
 
 ## Generator constraints

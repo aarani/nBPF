@@ -13,6 +13,11 @@ program is a global function, and a subprogram belongs in `.text`).
 An object with no `license` section is loaded with an empty license, as libbpf does, so the kernel refuses it GPL-only
 helpers. Compiled C# objects always carry one (`[BpfObject(License = …)]`, `"GPL"` unless set).
 
+## A refused program
+
+The exception of a program the kernel refuses begins with the line of its source, C# or C, and why, with the verifier's
+log after: [verifier refusals](../compiler/verifier-messages.md).
+
 ## The object's BTF in the kernel
 
 The loader loads it (`BPF_BTF_LOAD`) once per object, and the object keeps the fd (`BpfObject.BtfHandle`).
