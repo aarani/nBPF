@@ -36,7 +36,9 @@ cat > "$dir/nuget.config" <<XML
 XML
 
 for host in "$dir"/Host.*/; do
-    ( cd "$host" && dotnet build --configfile ../nuget.config -nologo -v:q )
+    # The packages bring analyzers and a generator (which compiles programs in an editor): none may fail to load or to run in a build.
+    ( cd "$host" && dotnet build --configfile ../nuget.config -nologo -v:q ) | tee "$dir/build.log"
+    if grep -E "warning (CS8032|CS8784|CS8785)|AD0001" "$dir/build.log"; then echo "error: an analyzer or the generator of the packages failed in a build" >&2; exit 1; fi
     echo "ok: built $(basename "$host")"
 done
 
