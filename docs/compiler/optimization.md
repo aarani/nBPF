@@ -37,14 +37,26 @@ The local takes no stack, so a parser's frame is what its map calls need.
   result and a pointer read back from memory may be), and a function's parameter may be into the packet if some call
   passes one that may. That is why `Read(Packet p, ref ParsedPacket r)` writing through `r` keeps no copy when every
   caller hands it a map value.
-- **Otherwise the copy stays**, for the whole local: one load that does not qualify, and the `TryRead` copies as before
-  and every load reads the stack. So after a write to the packet, or a helper or a function that changes or moves it, a
-  program reads from its local what the header was when it was read. The `HeaderReads` fixture has a program for each of
-  these, run in a kernel with the optimizer and without it (`KernelHeaderReadTests`) and held to the same answers.
+- **A field read after the packet may have changed is saved when the header is read.** A load that does not qualify has
+  to read what the header was then, whatever was written to the packet since. Only the fields such loads read are saved:
+  each is loaded from the packet where the read succeeded and is zero where it failed, into a local of its own size. The
+  loads that do qualify still read the packet, and the header is not copied.
+
+  What is saved is then a value like any other: with nothing in the way it [stays in a
+  register](#a-value-in-hand-is-not-computed-or-loaded-again) and takes no stack, and across a call it waits in its four
+  or eight bytes. `HeaderReads.AfterAWrite` copied the twenty bytes of an IPv4 header for one four-byte field.
+- **The whole copy stays** where the local's address is needed (it is handed to a map or a helper), where the read's
+  result is kept for later and not branched on where the read is made (there has to be a place reached only when it
+  succeeded, and one only when it failed), or where two fields that are read late share some bytes and not all.
+
 - **Why the moved read is the same read.** It uses the cursor and the offset the `TryRead` used. The `TryRead` is on
   every path to the load, so none of what those were computed from can have been computed again in between; and the
   verifier has the range on the pointer's register from the `TryRead`'s own comparison, which a covered `RefAt` already
   relied on.
+
+The `HeaderReads` fixture has a program for each of these, run in a kernel with the optimizer and without it
+(`KernelHeaderReadTests`) and held to the same answers: a program reads from its local what the header was when it was
+read.
 
 ## A place in the packet is the checked pointer and an offset
 
@@ -335,9 +347,6 @@ plain translation's time beside the optimized one and clang's.
 ## Not optimized
 
 What the listings still show, each with an issue:
-
-- **Part of a local** ([#271](https://github.com/aarani/nBPF/issues/271)). A local that is read after the packet may
-  have changed keeps its whole copy, though only the fields read afterwards need one.
 
 - **Spills** ([#273](https://github.com/aarani/nBPF/issues/273)). A spilled value is on the stack for its whole life;
   its range is not split where registers are free.
