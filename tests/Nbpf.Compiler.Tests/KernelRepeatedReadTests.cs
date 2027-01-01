@@ -22,10 +22,10 @@ public class KernelRepeatedReadTests
         "FieldReadAgain", "PacketWrittenBetween", "CallBetween", "StoredThenRead", "StoredOnTwoWays", "StoredInALoop", "ComputedTwice", "ComputedAfterAComparison",
     ];
 
-    private static byte[] Object(bool optimize)
+    private static byte[] Object(string fixture, bool optimize)
     {
         var diagnostics = new DiagnosticBag();
-        var model = Assert.Single(ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics, t => t.FullName.EndsWith(".RepeatedReads", StringComparison.Ordinal)));
+        var model = Assert.Single(ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics, t => t.FullName.EndsWith("." + fixture, StringComparison.Ordinal)));
         var module = new IlToIr(model, diagnostics, new CompilerOptions { Optimize = optimize }).BuildModule();
         var bytes = ObjectWriter.Write(BackendCompiler.Compile(module, diagnostics), model, diagnostics);
         Assert.Empty(diagnostics);
@@ -36,10 +36,16 @@ public class KernelRepeatedReadTests
 
     [KernelTheory]
     [MemberData(nameof(Programs))]
-    public void A_program_answers_as_its_plain_translation_does(string program)
+    public void A_program_answers_as_its_plain_translation_does(string program) => SameAsPlain("RepeatedReads", program);
+
+    /// <summary>
+    /// Loads a fixture as the compiler writes it and as the plain translation, runs one of its programs on every truncation of the test frames, and holds
+    /// the two to the same action and the same four numbers in slot 0 of <c>seen</c>.
+    /// </summary>
+    internal static void SameAsPlain(string fixture, string program)
     {
-        using var optimized = BpfObject.Load(Object(optimize: true));
-        using var plain = BpfObject.Load(Object(optimize: false));
+        using var optimized = BpfObject.Load(Object(fixture, optimize: true));
+        using var plain = BpfObject.Load(Object(fixture, optimize: false));
 
         (uint Action, ReadsSeen Seen)? Run(BpfObject obj, byte[] frame)
         {

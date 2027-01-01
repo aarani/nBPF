@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nbpf.Kernel;
 
 namespace Nbpf.Compiler.Fixtures;
@@ -12,6 +13,7 @@ public static partial class Subprograms
 {
     [MaxEntries(1)] static ArrayMap<uint, ulong> result;
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static uint Mix(uint a, uint b) => (a * 31) ^ (b + 7);
 
     [Xdp]
@@ -30,6 +32,7 @@ public static partial class Subprograms
         return XdpAction.Drop;
 
         // A local function: C'#s name for it (<KeepsValuesAcrossCalls>g__Again|1_0) is no name a kernel takes in BTF.
+        [MethodImpl(MethodImplOptions.NoInlining)]
         static uint Again(uint a, uint b) => Mix(a, b);
     }
 }

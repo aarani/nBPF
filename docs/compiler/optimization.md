@@ -2,7 +2,9 @@
 
 The compiler makes a program smaller and cheaper where that changes nothing it does. The passes are in
 `src/Nbpf.Compiler/Optimization` and run on the IR after every check (packet bounds, null checks, restrictions) has
-judged the program as it was written, and before the stack is counted.
+judged the program as it was written. The header reads and the dead stores run before the stack is counted, since a
+header that is read where it lies takes none; the rest run after the loop check and the stack's count, so that those say
+the same of a program with the optimizer and without.
 
 `--no-optimize` (`-p:NbpfOptimizePrograms=false`, `CompilerOptions.Optimize`) leaves them out and writes the plain
 translation, to tell the optimizer's work from the program's when a verifier refusal or a wrong answer has to be
@@ -126,6 +128,40 @@ need exactly. No program can get a cursor into a callback
 today (its context is an unmanaged struct, and a cursor and every program context are ref structs, which C# does not let
 one hold), so this is a rule for the day one can; a test holds both.
 
+## A function goes where it is called
+
+`Inliner`. A `static` method a program calls is a BPF-to-BPF call in the plain translation. The optimizer puts the body
+where the call was, so that the call, the moves of its arguments and the registers kept across it are not paid for, and
+so that the passes after it see across what was a call: a header read in the caller and used in the callee, a local of
+the caller that the callee fills through a reference. clang does the same; its build of the packet parser is one
+function.
+
+- **Which.** A function that no program calls from more than one place, whatever its size, and a short one wherever it
+  is called. The places are counted for each program by itself, along every chain of calls from it, because a program is
+  loaded with its own copy of each function it calls: `Read`, called once from each of two programs, is in both of them
+  either way, and inlined it is in neither a second time.
+- **Only where it is measured not to cost.** The caller is compiled as it is and with the call inlined, and the call is
+  inlined if the caller is then no more instructions than it was (with the callee's added, where the callee is no longer
+  in the program) and no chain of calls from it needs more stack. Nothing smaller than the backend itself says this:
+  what an inlined body costs is mostly how the registers then fall, since more values are alive at once in one function
+  than in either of two.
+- **The stack.** A callee's locals become locals of the caller, for as long as the caller runs. Two functions called
+  one after the other took turns on the stack, and inlined they would lie side by side, so two functions with large
+  frames stay calls. That is part of what is measured, and it is why the pass runs after the header reads have taken
+  away the locals they make unnecessary.
+- **Which not.** A function the kernel calls back (its address is taken), and one marked
+  `[MethodImpl(MethodImplOptions.NoInlining)]`, which says in C# what it says here. The fixtures that are there for
+  BPF-to-BPF calls are marked so, as their C originals are `__noinline`.
+- **When.** After every check, the loop check and the stack's count included, so that a program is accepted or refused
+  the same with the optimizer and without: a loop bounded by a parameter is refused although the argument, once inlined,
+  would be a constant. The callee's instructions keep their C# lines, which is what the verifier's log is read by.
+- **A callee's local that it reads before writing all of it** is zero when the callee starts, as C# says a local is.
+  That was the fresh frame of a call, and is a zeroing where the body starts, since the body may be in a loop.
+
+A function nothing calls any more is not in the object. The `InlinedCalls` fixture has a program for each of these; each
+answers as its plain translation does, in a kernel (`KernelInlinedCallTests`) and in the tests' interpreter, and the
+fuzzer's programs, which call one another, go through the pass.
+
 ## A value in hand is not computed or loaded again
 
 `CommonValues`, after the loop check (so that it says the same of a program either way) and between two runs of
@@ -241,8 +277,7 @@ What the listings still show, each with an issue:
 
 - **Loops** ([#269](https://github.com/aarani/nBPF/issues/269)). Nothing is unrolled, rotated or hoisted. clang unrolls
   a short loop over a packet into straight checks and loads.
-- **Calls** ([#268](https://github.com/aarani/nBPF/issues/268)). A function of the program is called, never inlined, so
-  a helper method costs a call and its argument moves.
+
 
 - **Part of a local** ([#271](https://github.com/aarani/nBPF/issues/271)). A local that is read after the packet may
   have changed keeps its whole copy, though only the fields read afterwards need one.

@@ -22,7 +22,7 @@ ConnectTracing.Enter:  ; 17 slots, stack 0 bytes (0 spilled)
         ; insn 7: Call ConnectTracing.Count
         ; insn 14: Call ConnectTracing.Count
 
-ConnectTracing.Exit:  ; 39 slots, stack 0 bytes (0 spilled)
+ConnectTracing.Exit:  ; 40 slots, stack 0 bytes (0 spilled)
     0: r6 = r1
     1: r7 = *(u64 *)(r6 + 0x0)
     2: r8 = *(u64 *)(r6 + 0x10)
@@ -50,18 +50,19 @@ ConnectTracing.Exit:  ; 39 slots, stack 0 bytes (0 spilled)
    24: r1 += 0x18
    25: r6 = *(u64 *)(r1 + 0x0)
    26: r1 = r6
-   27: call ConnectTracing.Port
-   28: r2 = r0
-   29: r1 = 0x5
-   30: call ConnectTracing.Store
-   31: if w8 != 0x10 goto +0x1
-   32: r7 = r6
-   33: r7 += 0x0
-   34: r7 += 0xc
-   35: w2 = *(u16 *)(r7 + 0x0)
-   36: r1 = 0x6
-   37: call ConnectTracing.Store
-   38: goto -0x21
+   27: r1 += 0x0
+   28: r1 += 0xc
+   29: w2 = *(u16 *)(r1 + 0x0)
+   30: r1 = 0x5
+   31: call ConnectTracing.Store
+   32: if w8 != 0x10 goto +0x1
+   33: r7 = r6
+   34: r7 += 0x0
+   35: r7 += 0xc
+   36: w2 = *(u16 *)(r7 + 0x0)
+   37: r1 = 0x6
+   38: call ConnectTracing.Store
+   39: goto -0x22
         ; insn 4: Call ConnectTracing.IsTheTest
         ; insn 9: Call ConnectTracing.Count
         ; insn 14: Call ConnectTracing.Count
@@ -70,11 +71,12 @@ ConnectTracing.Exit:  ; 39 slots, stack 0 bytes (0 spilled)
         ; insn 20: Call ConnectTracing.Store
         ; insn 22: CoreFieldOffset sock.sk_socket
         ; insn 24: CoreFieldOffset socket.sk
-        ; insn 27: Call ConnectTracing.Port
-        ; insn 30: Call ConnectTracing.Store
-        ; insn 33: CoreFieldOffset sock.__sk_common
-        ; insn 34: CoreFieldOffset sock_common.skc_dport
-        ; insn 37: Call ConnectTracing.Store
+        ; insn 27: CoreFieldOffset sock.__sk_common
+        ; insn 28: CoreFieldOffset sock_common.skc_dport
+        ; insn 31: Call ConnectTracing.Store
+        ; insn 34: CoreFieldOffset sock.__sk_common
+        ; insn 35: CoreFieldOffset sock_common.skc_dport
+        ; insn 38: Call ConnectTracing.Store
 
 ConnectTracing.IsTheTest:  ; 21 slots, stack 16 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x10) = 0x0
@@ -124,11 +126,3 @@ ConnectTracing.Store:  ; 11 slots, stack 8 bytes (0 spilled)
     9: r0 = 0x0
    10: exit
         ; insn 2: MapFd seen
-
-ConnectTracing.Port:  ; 4 slots, stack 0 bytes (0 spilled)
-    0: r1 += 0x0
-    1: r1 += 0xc
-    2: w0 = *(u16 *)(r1 + 0x0)
-    3: exit
-        ; insn 0: CoreFieldOffset sock.__sk_common
-        ; insn 1: CoreFieldOffset sock_common.skc_dport

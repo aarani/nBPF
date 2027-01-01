@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.TunnelHelpers
 
-TunnelHelpers.Encapsulate:  ; 35 slots, stack 32 bytes (0 spilled)
+TunnelHelpers.Encapsulate:  ; 40 slots, stack 40 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x20) = 0x0
     1: *(u64 *)(r10 - 0x18) = 0x0
     2: *(u64 *)(r10 - 0x10) = 0x0
@@ -28,25 +28,16 @@ TunnelHelpers.Encapsulate:  ; 35 slots, stack 32 bytes (0 spilled)
    24: r4 = 0x1c
    25: call 0x49
    26: r6 = r0
-   27: r2 = r6
-   28: r1 = 0x0
-   29: call TunnelHelpers.Set
-   30: if r6 != 0x0 goto +0x2
-   31: w0 = 0x80
-   32: exit
-   33: w0 = 0x2
-   34: exit
-        ; insn 29: Call TunnelHelpers.Set
-
-TunnelHelpers.Set:  ; 11 slots, stack 8 bytes (0 spilled)
-    0: r6 = r2
-    1: *(u32 *)(r10 - 0x8) = w1
-    2: r1 = map[seen] ll
-    4: r2 = r10
-    5: r2 += -0x8
-    6: call 0x1
-    7: if r0 == 0x0 goto +0x1
-    8: *(u64 *)(r0 + 0x0) = r6
-    9: r0 = 0x0
-   10: exit
-        ; insn 2: MapFd seen
+   27: *(u32 *)(r10 - 0x28) = 0x0
+   28: r1 = map[seen] ll
+   30: r2 = r10
+   31: r2 += -0x28
+   32: call 0x1
+   33: if r0 == 0x0 goto +0x1
+   34: *(u64 *)(r0 + 0x0) = r6
+   35: if r6 != 0x0 goto +0x2
+   36: w0 = 0x80
+   37: exit
+   38: w0 = 0x2
+   39: exit
+        ; insn 28: MapFd seen

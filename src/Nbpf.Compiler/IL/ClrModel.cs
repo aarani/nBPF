@@ -171,6 +171,7 @@ public sealed class ClrMethod
         var def = reader.GetMethodDefinition(handle);
         Name = reader.GetString(def.Name);
         Attributes = def.Attributes;
+        ImplAttributes = def.ImplAttributes;
         Signature = assembly.Signatures.Convert(def.DecodeSignature(assembly.Signatures, null));
 
         // Parameter rows are optional and may skip positions; sequence number 0 is the return value.
@@ -191,6 +192,9 @@ public sealed class ClrMethod
     public MethodDefinitionHandle Handle { get; }
     public string Name { get; }
     public MethodAttributes Attributes { get; }
+
+    /// <summary>How the method is implemented, which is where <c>[MethodImpl]</c> is kept: <c>NoInlining</c> among them.</summary>
+    public MethodImplAttributes ImplAttributes { get; }
     public MethodSig Signature { get; }
 
     /// <summary>Parameter names in order, excluding <c>this</c>; unnamed ones are <c>A_n</c>.</summary>

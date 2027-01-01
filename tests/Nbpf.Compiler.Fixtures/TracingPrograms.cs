@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nbpf.Kernel;
 
 namespace Nbpf.Compiler.Fixtures;
@@ -192,8 +193,10 @@ public static partial class NewTask
             entry.Value = value;
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int Pid(KPtr<Vmlinux.TaskStruct> task) => task.Pid;
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int Tgid(KPtr<Vmlinux.TaskStruct> task) => task.Tgid;
 
     [Fentry("wake_up_new_task")]

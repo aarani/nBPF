@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Nbpf.Kernel;
 using Nbpf.Kernel.Structs;
@@ -121,6 +122,7 @@ public static partial class HeaderReads
         return TcAction.Shot;
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Scribble(Packet p)
     {
         if (p.Has<Iphdr>(14))
@@ -144,6 +146,7 @@ public static partial class HeaderReads
         return XdpAction.Drop;
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static long Shift(XdpContext ctx) => Bpf.XdpAdjustHead(ctx, 4);
 
     /// <summary>A function the program calls moves the packet.</summary>
@@ -163,6 +166,7 @@ public static partial class HeaderReads
         return XdpAction.Drop;
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Note(ref HeaderSeen r, uint value) => r.Before = value;
 
     /// <summary>A function the program calls writes only to the map value it is handed: the packet is as it was, so no copy.</summary>

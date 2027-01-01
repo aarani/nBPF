@@ -3,98 +3,96 @@ object Nbpf.Compiler.Fixtures.StackArithmetic
 StackArithmetic.ByAConstant:  ; 8 slots, stack 8 bytes (0 spilled)
     0: r1 = 0x102030405060708 ll
     2: *(u64 *)(r10 - 0x8) = r1
-    3: w1 = *(u8 *)(r10 - 0x6)
-    4: w2 = *(u8 *)(r10 - 0x7)
-    5: w1 += w2
-    6: call StackArithmetic.Answer
+    3: w0 = *(u8 *)(r10 - 0x6)
+    4: w1 = *(u8 *)(r10 - 0x7)
+    5: w0 += w1
+    6: w0 %= 0x4
     7: exit
-        ; insn 6: Call StackArithmetic.Answer
 
-StackArithmetic.ByAVariable:  ; 22 slots, stack 8 bytes (0 spilled)
+StackArithmetic.ByAVariable:  ; 30 slots, stack 8 bytes (0 spilled)
     0: r2 = 0x102030405060708 ll
     2: *(u64 *)(r10 - 0x8) = r2
-    3: r6 = r10
-    4: r6 += -0x8
-    5: call StackArithmetic.Back
-    6: r1 = r6
-    7: r1 += 0x7
-    8: r0 <<= 0x20
-    9: r0 s>>= 0x20
-   10: r2 = 0x0
-   11: r2 -= r0
-   12: r1 += r2
-   13: *(u8 *)(r1 + 0x0) = 0x64
-   14: r6 += 0x4
-   15: r1 = 0x0
-   16: r1 -= r0
-   17: r6 += r1
-   18: w1 = *(u8 *)(r6 + 0x0)
-   19: w1 += 0x64
-   20: call StackArithmetic.Answer
-   21: exit
-        ; insn 5: Call StackArithmetic.Back
-        ; insn 20: Call StackArithmetic.Answer
+    3: r2 = r10
+    4: r2 += -0x8
+    5: w3 = *(u32 *)(r1 + 0x0)
+    6: w1 = *(u32 *)(r1 + 0x4)
+    7: r4 = r3
+    8: r4 += 0x1
+    9: if r4 <= r1 goto +0x2
+   10: w1 = 0x0
+   11: goto +0x2
+   12: w1 = *(u8 *)(r3 + 0x0)
+   13: w1 &= 0x3
+   14: r3 = r2
+   15: r3 += 0x7
+   16: r1 <<= 0x20
+   17: r1 s>>= 0x20
+   18: r4 = 0x0
+   19: r4 -= r1
+   20: r3 += r4
+   21: *(u8 *)(r3 + 0x0) = 0x64
+   22: r2 += 0x4
+   23: r3 = 0x0
+   24: r3 -= r1
+   25: r2 += r3
+   26: w0 = *(u8 *)(r2 + 0x0)
+   27: w0 += 0x64
+   28: w0 %= 0x4
+   29: exit
 
-StackArithmetic.InElements:  ; 19 slots, stack 8 bytes (0 spilled)
+StackArithmetic.InElements:  ; 26 slots, stack 8 bytes (0 spilled)
     0: r2 = 0x102030405060708 ll
     2: *(u64 *)(r10 - 0x8) = r2
-    3: r6 = r10
-    4: r6 += -0x8
-    5: r6 += 0x6
-    6: w7 = *(u16 *)(r10 - 0x4)
-    7: call StackArithmetic.Back
-    8: r0 <<= 0x20
-    9: r0 s>>= 0x20
-   10: r0 *= 0x2
-   11: r1 = 0x0
-   12: r1 -= r0
-   13: r6 += r1
-   14: w1 = *(u16 *)(r6 + 0x0)
-   15: w7 += w1
-   16: r1 = r7
-   17: call StackArithmetic.Answer
-   18: exit
-        ; insn 7: Call StackArithmetic.Back
-        ; insn 17: Call StackArithmetic.Answer
+    3: r2 = r10
+    4: r2 += -0x8
+    5: r2 += 0x6
+    6: w0 = *(u16 *)(r10 - 0x4)
+    7: w3 = *(u32 *)(r1 + 0x0)
+    8: w1 = *(u32 *)(r1 + 0x4)
+    9: r4 = r3
+   10: r4 += 0x1
+   11: if r4 <= r1 goto +0x2
+   12: w1 = 0x0
+   13: goto +0x2
+   14: w1 = *(u8 *)(r3 + 0x0)
+   15: w1 &= 0x3
+   16: r1 <<= 0x20
+   17: r1 s>>= 0x20
+   18: r1 *= 0x2
+   19: r3 = 0x0
+   20: r3 -= r1
+   21: r2 += r3
+   22: w1 = *(u16 *)(r2 + 0x0)
+   23: w0 += w1
+   24: w0 %= 0x4
+   25: exit
 
-StackArithmetic.InACallee:  ; 17 slots, stack 8 bytes (0 spilled)
+StackArithmetic.InACallee:  ; 24 slots, stack 8 bytes (0 spilled)
     0: r2 = 0x102030405060708 ll
     2: *(u64 *)(r10 - 0x8) = r2
-    3: call StackArithmetic.Back
-    4: r2 = r0
-    5: r1 = r10
-    6: r1 += -0x1
-    7: call StackArithmetic.Before
-    8: r6 = r0
-    9: r1 = r10
-   10: r1 += -0x1
-   11: r2 = 0x2
-   12: call StackArithmetic.Before
-   13: w6 += w0
-   14: r1 = r6
-   15: call StackArithmetic.Answer
-   16: exit
-        ; insn 3: Call StackArithmetic.Back
-        ; insn 7: Call StackArithmetic.Before
-        ; insn 12: Call StackArithmetic.Before
-        ; insn 15: Call StackArithmetic.Answer
-
-StackArithmetic.Answer:  ; 3 slots, stack 0 bytes (0 spilled)
-    0: w1 %= 0x4
-    1: w0 = w1
-    2: exit
-
-StackArithmetic.Back:  ; 10 slots, stack 0 bytes (0 spilled)
-    0: w2 = *(u32 *)(r1 + 0x0)
-    1: w1 = *(u32 *)(r1 + 0x4)
-    2: r3 = r2
-    3: r3 += 0x1
-    4: if r3 <= r1 goto +0x2
-    5: w0 = 0x0
-    6: exit
-    7: w0 = *(u8 *)(r2 + 0x0)
-    8: w0 &= 0x3
-    9: exit
+    3: w3 = *(u32 *)(r1 + 0x0)
+    4: w1 = *(u32 *)(r1 + 0x4)
+    5: r2 = r3
+    6: r2 += 0x1
+    7: if r2 <= r1 goto +0x2
+    8: w2 = 0x0
+    9: goto +0x2
+   10: w2 = *(u8 *)(r3 + 0x0)
+   11: w2 &= 0x3
+   12: r1 = r10
+   13: r1 += -0x1
+   14: call StackArithmetic.Before
+   15: r6 = r0
+   16: r1 = r10
+   17: r1 += -0x1
+   18: r2 = 0x2
+   19: call StackArithmetic.Before
+   20: w6 += w0
+   21: w6 %= 0x4
+   22: r0 = r6
+   23: exit
+        ; insn 14: Call StackArithmetic.Before
+        ; insn 19: Call StackArithmetic.Before
 
 StackArithmetic.Before:  ; 7 slots, stack 0 bytes (0 spilled)
     0: r2 <<= 0x20

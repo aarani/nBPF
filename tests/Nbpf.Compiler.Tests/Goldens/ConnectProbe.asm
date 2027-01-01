@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.ConnectProbe
 
-ConnectProbe.Enter:  ; 87 slots, stack 64 bytes (0 spilled)
+ConnectProbe.Enter:  ; 94 slots, stack 64 bytes (0 spilled)
     0: r6 = r1
     1: *(u64 *)(r10 - 0x8) = 0x0
     2: *(u64 *)(r10 - 0x10) = 0x0
@@ -63,30 +63,36 @@ ConnectProbe.Enter:  ; 87 slots, stack 64 bytes (0 spilled)
    59: call 0x71
    60: r9 = *(u64 *)(r10 - 0x30)
    61: call ConnectProbe.IsTheTest
-   62: if w0 == 0x0 goto +0x16
-   63: if w9 != 0x10 goto +0x15
-   64: if r7 == 0x0 goto +0x14
-   65: if r8 == 0x0 goto +0x13
-   66: r1 = 0x0
-   67: call ConnectProbe.Count
-   68: *(u32 *)(r10 - 0x40) = 0x2
-   69: r1 = map[seen] ll
-   71: r2 = r10
-   72: r2 += -0x40
-   73: call 0x1
-   74: r6 = r0
-   75: if r6 == 0x0 goto +0x9
-   76: r7 += 0x0
-   77: r7 += 0x10
-   78: r3 = r7
-   79: r1 = r10
-   80: r1 += -0x38
-   81: r2 = 0x2
-   82: call 0x71
-   83: w1 = *(u16 *)(r10 - 0x38)
-   84: *(u64 *)(r6 + 0x0) = r1
-   85: w0 = 0x0
-   86: exit
+   62: if w0 == 0x0 goto +0x1d
+   63: if w9 != 0x10 goto +0x1c
+   64: if r7 == 0x0 goto +0x1b
+   65: if r8 == 0x0 goto +0x1a
+   66: *(u32 *)(r10 - 0x40) = 0x0
+   67: r1 = map[seen] ll
+   69: r2 = r10
+   70: r2 += -0x40
+   71: call 0x1
+   72: if r0 == 0x0 goto +0x2
+   73: r1 = 0x1
+   74: lock *(u64 *)(r0 + 0x0) += r1
+   75: *(u32 *)(r10 - 0x40) = 0x2
+   76: r1 = map[seen] ll
+   78: r2 = r10
+   79: r2 += -0x40
+   80: call 0x1
+   81: r6 = r0
+   82: if r6 == 0x0 goto +0x9
+   83: r7 += 0x0
+   84: r7 += 0x10
+   85: r3 = r7
+   86: r1 = r10
+   87: r1 += -0x38
+   88: r2 = 0x2
+   89: call 0x71
+   90: w1 = *(u16 *)(r10 - 0x38)
+   91: *(u64 *)(r6 + 0x0) = r1
+   92: w0 = 0x0
+   93: exit
         ; insn 8: CoreFieldExists pt_regs.di
         ; insn 11: CoreFieldOffset pt_regs___arm64.regs
         ; insn 19: CoreFieldOffset pt_regs.di
@@ -97,10 +103,10 @@ ConnectProbe.Enter:  ; 87 slots, stack 64 bytes (0 spilled)
         ; insn 45: CoreFieldOffset pt_regs___arm64.regs
         ; insn 54: CoreFieldOffset pt_regs.dx
         ; insn 61: Call ConnectProbe.IsTheTest
-        ; insn 67: Call ConnectProbe.Count
-        ; insn 69: MapFd seen
-        ; insn 76: CoreFieldOffset sock.__sk_common
-        ; insn 77: CoreFieldOffset sock_common.skc_family
+        ; insn 67: MapFd seen
+        ; insn 76: MapFd seen
+        ; insn 83: CoreFieldOffset sock.__sk_common
+        ; insn 84: CoreFieldOffset sock_common.skc_family
 
 ConnectProbe.Return:  ; 27 slots, stack 16 bytes (0 spilled)
     0: r6 = r1

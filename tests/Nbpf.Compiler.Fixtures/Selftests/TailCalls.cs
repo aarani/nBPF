@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nbpf.Kernel;
 
 namespace Nbpf.Compiler.Fixtures;
@@ -54,6 +55,7 @@ public static partial class SelftestTailCallInSubprogram
 
     static ulong count;
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int SubprogTail(XdpContext ctx)
     {
         if (ctx.Packet.TryRead(0, out byte first) && first != 0)

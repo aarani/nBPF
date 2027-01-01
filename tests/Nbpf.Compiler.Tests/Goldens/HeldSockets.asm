@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.HeldSockets
 
-HeldSockets.Find:  ; 58 slots, stack 56 bytes (0 spilled)
+HeldSockets.Find:  ; 59 slots, stack 56 bytes (0 spilled)
     0: r6 = r1
     1: *(u64 *)(r10 - 0x10) = 0x0
     2: *(u64 *)(r10 - 0x8) = 0x0
@@ -32,37 +32,38 @@ HeldSockets.Find:  ; 58 slots, stack 56 bytes (0 spilled)
    29: call 0x54
    30: *(u64 *)(r10 - 0x10) = r0
    31: r1 = *(u64 *)(r10 - 0x10)
-   32: if r1 == 0x0 goto +0x17
+   32: if r1 == 0x0 goto +0x18
    33: r1 = *(u64 *)(r10 - 0x10)
    34: w2 = *(u32 *)(r1 + 0x2c)
    35: r1 = 0x1
    36: call HeldSockets.Store
-   37: r1 = r10
-   38: r1 += -0x10
-   39: call HeldSockets.StoreState
-   40: r1 = *(u64 *)(r10 - 0x10)
-   41: call 0x60
-   42: *(u64 *)(r10 - 0x8) = r0
-   43: r1 = *(u64 *)(r10 - 0x8)
-   44: if r1 == 0x0 goto +0x9
-   45: r1 = *(u64 *)(r10 - 0x8)
-   46: w1 = *(u32 *)(r1 + 0x0)
-   47: w2 = 0x1
-   48: if w1 > 0x0 goto +0x1
-   49: w2 = 0x0
-   50: r2 <<= 0x20
-   51: r2 s>>= 0x20
-   52: r1 = 0x3
-   53: call HeldSockets.Store
-   54: r1 = *(u64 *)(r10 - 0x10)
-   55: call 0x56
-   56: w0 = 0x0
-   57: exit
+   37: r1 = *(u64 *)(r10 - 0x10)
+   38: w2 = *(u32 *)(r1 + 0x48)
+   39: r1 = 0x2
+   40: call HeldSockets.Store
+   41: r1 = *(u64 *)(r10 - 0x10)
+   42: call 0x60
+   43: *(u64 *)(r10 - 0x8) = r0
+   44: r1 = *(u64 *)(r10 - 0x8)
+   45: if r1 == 0x0 goto +0x9
+   46: r1 = *(u64 *)(r10 - 0x8)
+   47: w1 = *(u32 *)(r1 + 0x0)
+   48: w2 = 0x1
+   49: if w1 > 0x0 goto +0x1
+   50: w2 = 0x0
+   51: r2 <<= 0x20
+   52: r2 s>>= 0x20
+   53: r1 = 0x3
+   54: call HeldSockets.Store
+   55: r1 = *(u64 *)(r10 - 0x10)
+   56: call 0x56
+   57: w0 = 0x0
+   58: exit
         ; insn 11: Call HeldSockets.Store
         ; insn 18: GlobalData ListenPort
         ; insn 36: Call HeldSockets.Store
-        ; insn 39: Call HeldSockets.StoreState
-        ; insn 53: Call HeldSockets.Store
+        ; insn 40: Call HeldSockets.Store
+        ; insn 54: Call HeldSockets.Store
 
 HeldSockets.Nothing:  ; 10 slots, stack 16 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x10) = 0x0
@@ -112,12 +113,3 @@ HeldSockets.Store:  ; 11 slots, stack 8 bytes (0 spilled)
     9: r0 = 0x0
    10: exit
         ; insn 2: MapFd seen
-
-HeldSockets.StoreState:  ; 6 slots, stack 0 bytes (0 spilled)
-    0: r1 = *(u64 *)(r1 + 0x0)
-    1: w2 = *(u32 *)(r1 + 0x48)
-    2: r1 = 0x2
-    3: call HeldSockets.Store
-    4: r0 = 0x0
-    5: exit
-        ; insn 3: Call HeldSockets.Store
