@@ -1,5 +1,7 @@
 using System.Collections;
 
+using Nbpf.Core.Verifier;
+
 namespace Nbpf.Compiler;
 
 /// <summary>A position in C# source, from the PDB's sequence points (statement granularity).</summary>
@@ -168,34 +170,34 @@ public static class DiagnosticCodes
     // refusals through the translation instead.
 
     /// <summary>A refusal with no advice of its own: the verifier's reason, at the C# line.</summary>
-    public const string VerifierRefused = "NBPF7001";
+    public const string VerifierRefused = VerifierCodes.Refused;
 
     /// <summary>A helper this kernel, or this program type on it, does not have.</summary>
-    public const string VerifierHelper = "NBPF7002";
+    public const string VerifierHelper = VerifierCodes.Helper;
 
     /// <summary>A loop the verifier could not finish: infinite, or more work than its budget.</summary>
-    public const string VerifierLoop = "NBPF7003";
+    public const string VerifierLoop = VerifierCodes.Loop;
 
     /// <summary>A helper only a GPL-licensed program may call.</summary>
-    public const string VerifierLicense = "NBPF7004";
+    public const string VerifierLicense = VerifierCodes.License;
 
     /// <summary>The stack: too deep, or accessed out of range.</summary>
-    public const string VerifierStack = "NBPF7005";
+    public const string VerifierStack = VerifierCodes.Stack;
 
     /// <summary>A pointer that may be null is dereferenced.</summary>
-    public const string VerifierNull = "NBPF7006";
+    public const string VerifierNull = VerifierCodes.Null;
 
     /// <summary>A kernel reference (a ring buffer record, a looked-up socket) not released before the program ends.</summary>
-    public const string VerifierReference = "NBPF7007";
+    public const string VerifierReference = VerifierCodes.Reference;
 
     /// <summary>A read of the program's context the kernel does not allow.</summary>
-    public const string VerifierContext = "NBPF7008";
+    public const string VerifierContext = VerifierCodes.Context;
 
     /// <summary>A value used before anything set it.</summary>
-    public const string VerifierUninitialized = "NBPF7009";
+    public const string VerifierUninitialized = VerifierCodes.Uninitialized;
 
     /// <summary>A packet access the verifier could not prove inside the packet.</summary>
-    public const string VerifierPacket = "NBPF7010";
+    public const string VerifierPacket = VerifierCodes.Packet;
 }
 
 /// <summary>Collects diagnostics for one compilation.</summary>

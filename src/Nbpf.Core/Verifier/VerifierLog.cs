@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Nbpf.Compiler.Verify;
+namespace Nbpf.Core.Verifier;
 
 /// <summary>What the verifier said when it refused a program, cut down to the parts that matter.</summary>
 /// <param name="Insn">The instruction the verifier was at, in the linked program (the last instruction line of the log), or null.</param>
