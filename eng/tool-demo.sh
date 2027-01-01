@@ -2,7 +2,8 @@
 # `dotnet nbpf` the way a user runs it, on the machine this is: Linux, macOS or Windows (Git's bash). It installs the tool from the packages eng/pack.sh made and
 #   1. runs examples/Tutorial (on Windows, its code with this checkout's packages), its programs verified and its tests run, on every supported kernel;
 #   2. runs it again on the target alone with --offline, so that everything has to come from the cache;
-#      and examples/TestingPlatform, test projects of Microsoft.Testing.Platform, on the target;
+#      and examples/TestingPlatform, test projects of Microsoft.Testing.Platform, on the target,
+#      and examples/Network, tests on a veth pair set up with the guest's ip, tc, nft and iptables, on every supported kernel;
 #   3. builds a project with NbpfVerify=true: the tutorial's programs pass, and a program the verifier refuses fails the build at its C# line.
 # The Live kernels workflow runs it on each system's runner. QEMU has to be installed.
 #
@@ -41,11 +42,13 @@ packages_of_this_checkout="$(native "$PWD/$dir/.packages")"
 # (a directory's trailing backslash escaped the quote that closed it on the command line), so there it is built from this checkout's packages.
 tutorial=examples/Tutorial
 platform=examples/TestingPlatform
+network=examples/Network
 # Git's bash on Windows has cygpath; what uname says there differs between the x86_64 and the arm64 build of it.
 if command -v cygpath > /dev/null; then
     # Beside each other as in examples/, since the test projects reference the tutorial's programs by a relative path.
     tutorial="$dir/Tutorial"
     platform="$dir/TestingPlatform"
+    network="$dir/Network"
     export NUGET_PACKAGES="$packages_of_this_checkout"
     # The tests also need a test framework, which only nuget.org has.
     cat > "$dir/nuget.tests.config" <<XML
@@ -61,14 +64,16 @@ if command -v cygpath > /dev/null; then
   </packageSourceMapping>
 </configuration>
 XML
-    for project in examples/Tutorial/*/ examples/TestingPlatform/*/; do
+    for project in examples/Tutorial/*/ examples/TestingPlatform/*/ examples/Network/; do
         copy="$dir/${project#examples/}"
+        copy="${copy%/}/"
         mkdir -p "$copy"
         cp "$project"*.cs "$copy"
         with_these_packages "$project"*.csproj "$copy$(basename "$project"*.csproj)"
     done
     cp "$dir/nuget.tests.config" "$tutorial/nuget.config"
     cp "$dir/nuget.tests.config" "$platform/nuget.config"
+    cp "$dir/nuget.tests.config" "$network/nuget.config"
 fi
 
 echo "=== every supported kernel"
@@ -83,6 +88,16 @@ dotnet nbpf test "$platform" --kernels target --results "$dir/results-platform" 
 for pattern in '^  tests MSTestTests: 2 passed, 0 failed, 0 skipped' '^  tests XunitTests: 2 passed, 0 failed, 0 skipped' '^5\.15\.[0-9]+ .*4 passed, 0 failed, 0 skipped'; do
     grep -Eq "$pattern" "$dir/platform.log" || { echo "error: no line of the report matches '$pattern'" >&2; exit 1; }
 done
+
+echo "=== tests on a real link, with ip, tc, nft and iptables, on every supported kernel"
+dotnet nbpf test "$network" --results "$dir/results-network" | tee "$dir/network.log"
+# On the kernels older than programs compiled from C#, the one test that attaches a program skips; everything else passes everywhere.
+while read -r series what; do
+    case "$series" in '' | '#'*) continue ;; esac
+    expected="6 passed, 0 failed, 0 skipped"
+    if [ "$what" = loader ]; then expected="5 passed, 0 failed, 1 skipped"; fi
+    grep -Eq "^${series//./\\.}(\\.[0-9]+)? .*$expected" "$dir/network.log" || { echo "error: Linux $series did not report $expected" >&2; exit 1; }
+done < <(tr -d '\r' < eng/supported-kernels.tsv)
 
 # Projects of their own for the build's verify step, from the packages of this checkout.
 export NUGET_PACKAGES="$packages_of_this_checkout"

@@ -3,7 +3,7 @@
 Programs that use nBPF the way anyone outside this repository would: from the packages on nuget.org, with no project
 reference into `src/`. `examples/Directory.Build.props` is empty on purpose, so the repository's own build settings do not
 reach them, and `examples/nuget.config` restores from nuget.org alone. They are not part of `nBPF.sln`. CI does not build the
-Playground; it builds and runs the Tutorial, from the packages it has just packed, and `dotnet nbpf` runs the Tutorial and TestingPlatform.
+Playground; it builds and runs the Tutorial, from the packages it has just packed, and `dotnet nbpf` runs the Tutorial, TestingPlatform and Network.
 
 All ask for `0.1.0-preview.6`.
 
@@ -45,6 +45,18 @@ on Linux, macOS and Windows:
 ```bash
 dotnet nbpf test examples/TestingPlatform --kernels target
 ```
+
+## Network
+
+Tests on a real link: a network namespace on the other end of a veth pair, set up with `ip`, `tc`, `nft` and `iptables`, with the tutorial's firewall
+attached to it and a datagram sent at it. They need root, and `eng/tool-demo.sh` runs them in QEMU on every supported kernel:
+
+```bash
+dotnet nbpf test examples/Network
+```
+
+Run directly on Linux (`sudo -E dotnet test examples/Network`) they make their namespace on your machine, and delete it; the firewall rules they write are
+inside it.
 
 ## Mistakes
 
