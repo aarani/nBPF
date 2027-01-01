@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.HeaderReads
 
-HeaderReads.OnlyFields:  ; 28 slots, stack 8 bytes (0 spilled)
+HeaderReads.OnlyFields:  ; 26 slots, stack 8 bytes (0 spilled)
     0: w6 = *(u32 *)(r1 + 0x0)
     1: w1 = *(u32 *)(r1 + 0x4)
     2: r2 = r6
@@ -13,24 +13,22 @@ HeaderReads.OnlyFields:  ; 28 slots, stack 8 bytes (0 spilled)
    10: r2 = r10
    11: r2 += -0x8
    12: call 0x1
-   13: if r0 == 0x0 goto +0xc
+   13: if r0 == 0x0 goto +0xa
    14: w1 = *(u32 *)(r6 + 0x1a)
    15: r1 = be32 r1
    16: *(u32 *)(r0 + 0x0) = w1
-   17: w1 = *(u32 *)(r6 + 0x1a)
-   18: r1 = be32 r1
-   19: *(u32 *)(r0 + 0x4) = w1
-   20: w1 = *(u32 *)(r6 + 0x1e)
-   21: r1 = be32 r1
-   22: *(u32 *)(r0 + 0x8) = w1
-   23: *(u32 *)(r0 + 0xc) = 0x1
-   24: w0 = 0x1
+   17: *(u32 *)(r0 + 0x4) = w1
+   18: w1 = *(u32 *)(r6 + 0x1e)
+   19: r1 = be32 r1
+   20: *(u32 *)(r0 + 0x8) = w1
+   21: *(u32 *)(r0 + 0xc) = 0x1
+   22: w0 = 0x1
+   23: exit
+   24: w0 = 0x0
    25: exit
-   26: w0 = 0x0
-   27: exit
         ; insn 8: MapFd seen
 
-HeaderReads.AfterAWrite:  ; 36 slots, stack 32 bytes (0 spilled)
+HeaderReads.AfterAWrite:  ; 32 slots, stack 32 bytes (0 spilled)
     0: w6 = *(u32 *)(r1 + 0x0)
     1: w1 = *(u32 *)(r1 + 0x4)
     2: r2 = r6
@@ -50,25 +48,21 @@ HeaderReads.AfterAWrite:  ; 36 slots, stack 32 bytes (0 spilled)
    17: r2 = r10
    18: r2 += -0x20
    19: call 0x1
-   20: if r0 == 0x0 goto +0xd
+   20: if r0 == 0x0 goto +0x9
    21: w1 = *(u32 *)(r10 - 0xc)
    22: r1 = be32 r1
    23: *(u32 *)(r0 + 0x0) = w1
    24: *(u32 *)(r6 + 0x1a) = 0x4030201
-   25: w1 = *(u32 *)(r10 - 0xc)
-   26: r1 = be32 r1
-   27: *(u32 *)(r0 + 0x4) = w1
-   28: w1 = *(u32 *)(r6 + 0x1a)
-   29: r1 = be32 r1
-   30: *(u32 *)(r0 + 0x8) = w1
-   31: *(u32 *)(r0 + 0xc) = 0x1
-   32: w0 = 0x1
-   33: exit
-   34: w0 = 0x0
-   35: exit
+   25: *(u32 *)(r0 + 0x4) = w1
+   26: *(u32 *)(r0 + 0x8) = 0x1020304
+   27: *(u32 *)(r0 + 0xc) = 0x1
+   28: w0 = 0x1
+   29: exit
+   30: w0 = 0x0
+   31: exit
         ; insn 15: MapFd seen
 
-HeaderReads.AfterARawWrite:  ; 40 slots, stack 32 bytes (0 spilled)
+HeaderReads.AfterARawWrite:  ; 38 slots, stack 32 bytes (0 spilled)
     0: r6 = r1
     1: w7 = *(u32 *)(r6 + 0x0)
     2: w1 = *(u32 *)(r6 + 0x4)
@@ -86,28 +80,26 @@ HeaderReads.AfterARawWrite:  ; 40 slots, stack 32 bytes (0 spilled)
    15: r2 = r10
    16: r2 += -0x20
    17: call 0x1
-   18: if r0 == 0x0 goto +0x13
+   18: if r0 == 0x0 goto +0x11
    19: w1 = *(u32 *)(r10 - 0xc)
    20: r1 = be32 r1
    21: *(u32 *)(r0 + 0x0) = w1
-   22: r1 = r7
-   23: r1 += 0x22
-   24: w2 = *(u32 *)(r6 + 0x4)
-   25: if r1 <= r2 goto +0x2
+   22: r2 = r7
+   23: r2 += 0x22
+   24: w3 = *(u32 *)(r6 + 0x4)
+   25: if r2 <= r3 goto +0x2
    26: w0 = 0x2
    27: exit
    28: *(u32 *)(r7 + 0x1a) = 0x4030201
-   29: w1 = *(u32 *)(r10 - 0xc)
-   30: r1 = be32 r1
-   31: *(u32 *)(r0 + 0x4) = w1
-   32: w1 = *(u32 *)(r7 + 0x1a)
-   33: r1 = be32 r1
-   34: *(u32 *)(r0 + 0x8) = w1
-   35: *(u32 *)(r0 + 0xc) = 0x1
-   36: w0 = 0x1
+   29: *(u32 *)(r0 + 0x4) = w1
+   30: w1 = *(u32 *)(r7 + 0x1a)
+   31: r1 = be32 r1
+   32: *(u32 *)(r0 + 0x8) = w1
+   33: *(u32 *)(r0 + 0xc) = 0x1
+   34: w0 = 0x1
+   35: exit
+   36: w0 = 0x0
    37: exit
-   38: w0 = 0x0
-   39: exit
         ; insn 13: MapFd seen
 
 HeaderReads.AfterTheHeadMoved:  ; 45 slots, stack 32 bytes (0 spilled)
@@ -331,14 +323,14 @@ HeaderReads.AcrossACallThatLeavesThePacketAlone:  ; 30 slots, stack 8 bytes (0 s
         ; insn 8: MapFd seen
         ; insn 18: Call HeaderReads.Note
 
-HeaderReads.WhenTheReadFails:  ; 32 slots, stack 8 bytes (0 spilled)
+HeaderReads.WhenTheReadFails:  ; 30 slots, stack 8 bytes (0 spilled)
     0: r6 = r1
     1: *(u32 *)(r10 - 0x8) = 0x0
     2: r1 = map[seen] ll
     4: r2 = r10
     5: r2 += -0x8
     6: call 0x1
-    7: if r0 == 0x0 goto +0x16
+    7: if r0 == 0x0 goto +0x14
     8: w1 = *(u32 *)(r6 + 0x0)
     9: w2 = *(u32 *)(r6 + 0x4)
    10: r3 = r1
@@ -352,17 +344,15 @@ HeaderReads.WhenTheReadFails:  ; 32 slots, stack 8 bytes (0 spilled)
    18: w2 = *(u32 *)(r1 + 0x1a)
    19: r2 = be32 r2
    20: *(u32 *)(r0 + 0x0) = w2
-   21: w2 = *(u32 *)(r1 + 0x1a)
-   22: r2 = be32 r2
-   23: *(u32 *)(r0 + 0x4) = w2
-   24: w1 = *(u32 *)(r1 + 0x1e)
-   25: r1 = be32 r1
-   26: *(u32 *)(r0 + 0x8) = w1
-   27: *(u32 *)(r0 + 0xc) = 0x1
-   28: w0 = 0x1
+   21: *(u32 *)(r0 + 0x4) = w2
+   22: w1 = *(u32 *)(r1 + 0x1e)
+   23: r1 = be32 r1
+   24: *(u32 *)(r0 + 0x8) = w1
+   25: *(u32 *)(r0 + 0xc) = 0x1
+   26: w0 = 0x1
+   27: exit
+   28: w0 = 0x0
    29: exit
-   30: w0 = 0x0
-   31: exit
         ; insn 2: MapFd seen
 
 HeaderReads.WhenTheHeaderIsHandedOn:  ; 45 slots, stack 32 bytes (0 spilled)
@@ -412,7 +402,7 @@ HeaderReads.WhenTheHeaderIsHandedOn:  ; 45 slots, stack 32 bytes (0 spilled)
         ; insn 15: MapFd seen
         ; insn 26: MapFd headers
 
-HeaderReads.WhenTheResultsAreCombined:  ; 58 slots, stack 48 bytes (0 spilled)
+HeaderReads.WhenTheResultsAreCombined:  ; 56 slots, stack 48 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x0)
     1: w1 = *(u32 *)(r1 + 0x4)
     2: r3 = r2
@@ -450,26 +440,24 @@ HeaderReads.WhenTheResultsAreCombined:  ; 58 slots, stack 48 bytes (0 spilled)
    35: r2 = r10
    36: r2 += -0x30
    37: call 0x1
-   38: if r0 == 0x0 goto +0x11
+   38: if r0 == 0x0 goto +0xf
    39: w1 = *(u32 *)(r10 - 0x1c)
    40: r1 = be32 r1
    41: *(u32 *)(r0 + 0x0) = w1
-   42: w1 = *(u32 *)(r10 - 0x1c)
-   43: r1 = be32 r1
-   44: *(u32 *)(r0 + 0x4) = w1
-   45: w1 = *(u16 *)(r10 - 0x4)
-   46: r1 = be16 r1
-   47: *(u32 *)(r0 + 0x8) = w1
-   48: w6 &= w7
-   49: if w6 != 0x0 goto +0x2
-   50: w1 = 0x2
-   51: goto +0x1
-   52: w1 = 0x1
-   53: *(u32 *)(r0 + 0xc) = w1
-   54: w0 = 0x1
+   42: *(u32 *)(r0 + 0x4) = w1
+   43: w1 = *(u16 *)(r10 - 0x4)
+   44: r1 = be16 r1
+   45: *(u32 *)(r0 + 0x8) = w1
+   46: w6 &= w7
+   47: if w6 != 0x0 goto +0x2
+   48: w1 = 0x2
+   49: goto +0x1
+   50: w1 = 0x1
+   51: *(u32 *)(r0 + 0xc) = w1
+   52: w0 = 0x1
+   53: exit
+   54: w0 = 0x0
    55: exit
-   56: w0 = 0x0
-   57: exit
         ; insn 33: MapFd seen
 
 HeaderReads.Scribble:  ; 6 slots, stack 0 bytes (0 spilled)

@@ -92,8 +92,9 @@ verifier follows it in the same instructions:
 
   The verifier narrows that register and nothing else. So a sum made from `n` before the comparison learns nothing
   (`var offset = 18 + n; if (n > 64) return;` keeps the compiler's comparison of `offset`), nor does a value compared
-  with another value (verifiers before 6.8 learn nothing there), nor a second load of the same field, which is another
-  value until [repeated reads](#not-optimized) are one.
+  with another value (verifiers before 6.8 learn nothing there). Two reads of one field count as one value where
+  [they are one load](#a-value-in-hand-is-not-computed-or-loaded-again), and otherwise the second is a value the
+  comparison said nothing about.
 - **A counted loop.** Where a loop's exit test, run on every round, compares with a constant a counter that starts at a
   constant and moves by a constant, the verifier walks the loop with the counter's exact value, and leaves when the
   program would. The counter is then at most what it reaches, and a value that grows by a bounded amount a round (the
@@ -124,6 +125,47 @@ Nor is the comparison skipped, on any of this, in a function the kernel calls ba
 need exactly. No program can get a cursor into a callback
 today (its context is an unmanaged struct, and a cursor and every program context are ref structs, which C# does not let
 one hold), so this is a rule for the day one can; a test holds both.
+
+## A value in hand is not computed or loaded again
+
+`CommonValues`, after the loop check (so that it says the same of a program either way) and between two runs of
+`Simplify`. One question for both: is what this instruction would give already in hand, on every way here, with nothing
+since that could have made it something else? It is answered for all blocks at once, forward, a block starting with what
+the blocks that lead to it agree on.
+
+- **A field read twice is loaded once.** `ip.Ihl` three times in the parse is one load, and the six TCP flags one byte.
+  A load finds what an earlier load of the same bytes found unless something in between may have written them: a store, a
+  zeroing, an atomic operation or a `TryRead` into bytes that may be the same ones.
+- **A field read back is the value that was stored.** `r.L4 = ip.Protocol; if (r.L4 == 6)` compares the value, narrowed
+  as the load would narrow it when it is stored in fewer bits than it has.
+- **Where ways meet.** A place that holds one value on one way and another on the other (`r.L4` set in the IPv4 branch
+  and in the IPv6 one) holds, after they meet, a phi of the two, which is made only if a load then reads it. Round a loop
+  too: a field added to in every round is the phi of what it was and what the last round stored, and only the stores are
+  left.
+- **A value computed twice is computed once**: a sum, a mask, a shift, a conversion, a byte swap of the same operands.
+  Not a comparison, which the selector wants next to its branch, and not a computation on constants alone, which
+  `Simplify` folds (two constants are cheaper than one kept in a register).
+
+What is the same place: a local at an offset, or the same pointer (by what it is computed from) at an offset. Two
+different pointers may be one place, unless one is into the packet and the other cannot be, which is
+[`PacketWrites`](#a-header-is-read-where-it-lies)' answer: a store to a map value between two reads of a header field
+does not part them. A local whose address was handed on may be anywhere a pointer points.
+
+Three things end what is in hand:
+
+- **A call** (of a helper, a kernel function or a function of the program), for everything but what is known of a local
+  whose address was never handed on. A call may write anywhere else; and a value kept for after a call needs one of the
+  four registers a call keeps, or the stack, which costs more than computing or loading it again.
+- **A call written in between**, even where no way from the first to the second goes through it. The allocator gives a
+  value one stretch of the order the blocks are written in, so a value taken from before such a call would be kept
+  across it all the same.
+- **A branch that compares a value**, for everything computed from that value. The verifier narrows a register at such
+  a branch, so a sum made after it has a bound that the same sum made before it has not, and a program that computes it
+  again after its check may be relying on that.
+
+Only values of 32 and 64 bits: a pointer read back from memory is another pointer to the verifier, with its own checks to
+pass. The `RepeatedReads` fixture has a program for each of these; each answers as its plain translation does, in a
+kernel (`KernelRepeatedReadTests`) and in the tests' interpreter.
 
 ## A write nothing reads is not made
 
@@ -201,9 +243,7 @@ What the listings still show, each with an issue:
   a short loop over a packet into straight checks and loads.
 - **Calls** ([#268](https://github.com/aarani/nBPF/issues/268)). A function of the program is called, never inlined, so
   a helper method costs a call and its argument moves.
-- **Repeated reads** ([#270](https://github.com/aarani/nBPF/issues/270)). A field read twice is loaded twice (`ip.Ihl`
-  three times in the parse), and a field of a map value read back after it was stored is loaded again. There is no
-  common subexpression elimination.
+
 - **Part of a local** ([#271](https://github.com/aarani/nBPF/issues/271)). A local that is read after the packet may
   have changed keeps its whole copy, though only the fields read afterwards need one.
 

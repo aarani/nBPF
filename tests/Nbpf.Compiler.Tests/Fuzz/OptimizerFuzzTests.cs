@@ -64,10 +64,16 @@ public class OptimizerFuzzTests(ITestOutputHelper log)
             Visit(function);
         order.Reverse();
 
+        // In the compiler's order (IlToIr.BuildModule).
         HeaderReads.Run(order);
         foreach (var function in order)
-        {
             DeadStores.Run(function);
+        var packets = new PacketWrites(order);
+        foreach (var function in order)
+        {
+            Simplify.Run(function);
+            if (CommonValues.Run(function, packets))
+                DeadStores.Run(function);
             Simplify.Run(function);
             Assert.Empty(IrVerifier.Verify(function));
         }

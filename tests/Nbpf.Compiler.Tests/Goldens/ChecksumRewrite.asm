@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.ChecksumRewrite
 
-ChecksumRewrite.Nat:  ; 420 slots, stack 184 bytes (32 spilled)
+ChecksumRewrite.Nat:  ; 416 slots, stack 184 bytes (32 spilled)
     0: r6 = r1
     1: *(u32 *)(r10 - 0x98) = 0x0
     2: r1 = map[rule] ll
@@ -14,15 +14,15 @@ ChecksumRewrite.Nat:  ; 420 slots, stack 184 bytes (32 spilled)
    12: r2 += -0x98
    13: call 0x1
    14: r8 = r0
-   15: if r7 == 0x0 goto +0x192
-   16: if r8 == 0x0 goto +0x191
+   15: if r7 == 0x0 goto +0x18e
+   16: if r8 == 0x0 goto +0x18d
    17: *(u64 *)(r10 - 0x10) = 0x0
    18: *(u32 *)(r10 - 0x8) = 0x0
    19: r1 = r6
    20: r2 = r10
    21: r2 += -0x10
    22: call ChecksumRewrite.Parse
-   23: if w0 == 0x0 goto +0x18a
+   23: if w0 == 0x0 goto +0x186
    24: w9 = *(u32 *)(r7 + 0x18)
    25: w1 = *(u8 *)(r10 - 0x8)
    26: if w1 == 0x11 goto +0x3
@@ -35,415 +35,411 @@ ChecksumRewrite.Nat:  ; 420 slots, stack 184 bytes (32 spilled)
    33: r0 = r5
    34: r0 |= 0x10
    35: *(u64 *)(r10 - 0xa8) = r0
-   36: w1 = *(u8 *)(r10 - 0x7)
-   37: if w1 != 0x0 goto +0xa
-   38: w1 = *(u8 *)(r10 - 0x8)
-   39: w2 = 0x1
-   40: if w1 == 0x1 goto +0x1
-   41: w2 = 0x0
-   42: w0 = 0x1
-   43: *(u64 *)(r10 - 0xb0) = r0
-   44: if w2 == 0x0 goto +0x2
-   45: w0 = 0x0
-   46: *(u64 *)(r10 - 0xb0) = r0
-   47: goto +0x2
-   48: w0 = 0x1
-   49: *(u64 *)(r10 - 0xb0) = r0
-   50: w1 = *(u8 *)(r10 - 0x7)
-   51: if w1 != 0x0 goto +0x92
-   52: r1 = r9
-   53: w1 &= 0x1
-   54: if w1 == 0x0 goto +0x33
-   55: *(u32 *)(r10 - 0x38) = 0x0
-   56: w1 = *(u32 *)(r7 + 0x1c)
-   57: *(u32 *)(r10 - 0x40) = w1
-   58: r1 = r6
-   59: r2 = 0x1a
-   60: r3 = r10
-   61: r3 += -0x38
-   62: r4 = 0x4
-   63: call 0x1a
-   64: if r0 != 0x0 goto +0x161
-   65: r0 = *(u64 *)(r10 - 0xb0)
-   66: if w0 == 0x0 goto +0x10
-   67: r0 = r8
-   68: r0 += 0x8
-   69: *(u64 *)(r10 - 0xb8) = r0
-   70: w2 = *(u32 *)(r10 - 0xc)
-   71: w3 = *(u32 *)(r10 - 0x38)
-   72: w4 = *(u32 *)(r10 - 0x40)
-   73: r0 = *(u64 *)(r10 - 0xa8)
-   74: r1 = r0
-   75: r1 |= 0x4
-   76: r5 = r1
-   77: r1 = r6
-   78: call 0xb
-   79: r1 = r0
-   80: r2 = r1
-   81: r1 = *(u64 *)(r10 - 0xb8)
-   82: call ChecksumRewrite.Keep
-   83: w3 = *(u32 *)(r10 - 0x38)
-   84: w4 = *(u32 *)(r10 - 0x40)
-   85: r1 = r6
-   86: r2 = 0x18
-   87: r5 = 0x4
-   88: call 0xa
-   89: r1 = r8
-   90: r2 = r0
-   91: call ChecksumRewrite.Keep
-   92: r0 = r8
-   93: r0 += 0x18
-   94: *(u64 *)(r10 - 0xb8) = r0
-   95: r1 = r6
-   96: r2 = 0x1a
-   97: r3 = r10
-   98: r3 += -0x40
-   99: r4 = 0x4
-  100: r5 = 0x0
-  101: call 0x9
-  102: r1 = r0
-  103: r2 = r1
-  104: r1 = *(u64 *)(r10 - 0xb8)
-  105: call ChecksumRewrite.Keep
-  106: r1 = r9
-  107: w1 &= 0x2
-  108: if w1 == 0x0 goto +0x33
-  109: *(u32 *)(r10 - 0x48) = 0x0
-  110: w1 = *(u32 *)(r7 + 0x20)
-  111: *(u32 *)(r10 - 0x50) = w1
-  112: r1 = r6
-  113: r2 = 0x1e
-  114: r3 = r10
-  115: r3 += -0x48
-  116: r4 = 0x4
-  117: call 0x1a
-  118: if r0 != 0x0 goto +0x12b
-  119: r0 = *(u64 *)(r10 - 0xb0)
-  120: if w0 == 0x0 goto +0x10
-  121: r0 = r8
-  122: r0 += 0x8
-  123: *(u64 *)(r10 - 0xb0) = r0
-  124: w2 = *(u32 *)(r10 - 0xc)
-  125: w3 = *(u32 *)(r10 - 0x48)
-  126: w4 = *(u32 *)(r10 - 0x50)
-  127: r0 = *(u64 *)(r10 - 0xa8)
-  128: r0 |= 0x4
-  129: *(u64 *)(r10 - 0xa8) = r0
-  130: r1 = r6
-  131: r5 = *(u64 *)(r10 - 0xa8)
-  132: call 0xb
-  133: r1 = r0
-  134: r2 = r1
-  135: r1 = *(u64 *)(r10 - 0xb0)
-  136: call ChecksumRewrite.Keep
-  137: w3 = *(u32 *)(r10 - 0x48)
-  138: w4 = *(u32 *)(r10 - 0x50)
-  139: r1 = r6
-  140: r2 = 0x18
-  141: r5 = 0x4
-  142: call 0xa
-  143: r1 = r8
-  144: r2 = r0
-  145: call ChecksumRewrite.Keep
-  146: r0 = r8
-  147: r0 += 0x18
-  148: *(u64 *)(r10 - 0xb0) = r0
-  149: r1 = r6
-  150: r2 = 0x1e
-  151: r3 = r10
-  152: r3 += -0x50
-  153: r4 = 0x4
-  154: r5 = 0x0
-  155: call 0x9
-  156: r1 = r0
-  157: r2 = r1
-  158: r1 = *(u64 *)(r10 - 0xb0)
-  159: call ChecksumRewrite.Keep
-  160: r1 = r9
-  161: w1 &= 0x20
-  162: if w1 == 0x0 goto +0x79
-  163: *(u16 *)(r10 - 0x58) = 0x0
-  164: r1 = r6
-  165: r2 = 0x16
-  166: r3 = r10
-  167: r3 += -0x58
-  168: r4 = 0x2
-  169: call 0x1a
-  170: if r0 != 0x0 goto +0xf7
-  171: w1 = *(u16 *)(r10 - 0x58)
-  172: w1 -= 0x1
-  173: *(u16 *)(r10 - 0x60) = w1
-  174: w3 = *(u16 *)(r10 - 0x58)
-  175: w4 = *(u16 *)(r10 - 0x60)
-  176: r1 = r6
-  177: r2 = 0x18
-  178: r5 = 0x2
-  179: call 0xa
-  180: r1 = r8
-  181: r2 = r0
-  182: call ChecksumRewrite.Keep
-  183: r0 = r8
-  184: r0 += 0x18
-  185: *(u64 *)(r10 - 0xb0) = r0
-  186: r1 = r6
-  187: r2 = 0x16
-  188: r3 = r10
-  189: r3 += -0x60
-  190: r4 = 0x2
-  191: r5 = 0x0
-  192: call 0x9
-  193: r1 = r0
-  194: r2 = r1
-  195: r1 = *(u64 *)(r10 - 0xb0)
-  196: call ChecksumRewrite.Keep
-  197: goto +0x56
-  198: r1 = r9
-  199: w1 &= 0x1
-  200: if w1 == 0x0 goto +0x28
-  201: *(u64 *)(r10 - 0x20) = 0x0
-  202: *(u64 *)(r10 - 0x18) = 0x0
-  203: r0 = r7
-  204: r0 += 0x24
-  205: *(u64 *)(r10 - 0xb0) = r0
-  206: r1 = r6
-  207: r2 = 0x16
-  208: r3 = r10
-  209: r3 += -0x20
-  210: r4 = 0x10
-  211: call 0x1a
-  212: if r0 != 0x0 goto +0xcd
-  213: r0 = r8
-  214: r0 += 0x8
-  215: *(u64 *)(r10 - 0xb8) = r0
-  216: w2 = *(u32 *)(r10 - 0xc)
-  217: r1 = r6
-  218: r3 = r10
-  219: r3 += -0x20
-  220: r4 = *(u64 *)(r10 - 0xb0)
-  221: r5 = *(u64 *)(r10 - 0xa8)
-  222: call ChecksumRewrite.Words
-  223: r1 = r0
-  224: r2 = r1
-  225: r1 = *(u64 *)(r10 - 0xb8)
-  226: call ChecksumRewrite.Keep
-  227: r0 = r8
-  228: r0 += 0x18
-  229: *(u64 *)(r10 - 0xb8) = r0
-  230: r1 = *(u64 *)(r7 + 0x10)
-  231: r5 = r1
-  232: r1 = r6
-  233: r2 = 0x16
-  234: r3 = *(u64 *)(r10 - 0xb0)
-  235: r4 = 0x10
-  236: call 0x9
-  237: r1 = r0
-  238: r2 = r1
-  239: r1 = *(u64 *)(r10 - 0xb8)
-  240: call ChecksumRewrite.Keep
-  241: r1 = r9
-  242: w1 &= 0x2
-  243: if w1 == 0x0 goto +0x28
-  244: *(u64 *)(r10 - 0x30) = 0x0
-  245: *(u64 *)(r10 - 0x28) = 0x0
-  246: r0 = r7
-  247: r0 += 0x34
-  248: *(u64 *)(r10 - 0xb0) = r0
-  249: r1 = r6
-  250: r2 = 0x26
-  251: r3 = r10
-  252: r3 += -0x30
-  253: r4 = 0x10
-  254: call 0x1a
-  255: if r0 != 0x0 goto +0xa2
-  256: r0 = r8
-  257: r0 += 0x8
-  258: *(u64 *)(r10 - 0xb8) = r0
-  259: w2 = *(u32 *)(r10 - 0xc)
-  260: r1 = r6
-  261: r3 = r10
-  262: r3 += -0x30
-  263: r4 = *(u64 *)(r10 - 0xb0)
-  264: r5 = *(u64 *)(r10 - 0xa8)
-  265: call ChecksumRewrite.Words
-  266: r1 = r0
-  267: r2 = r1
-  268: r1 = *(u64 *)(r10 - 0xb8)
-  269: call ChecksumRewrite.Keep
-  270: r0 = r8
-  271: r0 += 0x18
-  272: *(u64 *)(r10 - 0xa8) = r0
-  273: r1 = *(u64 *)(r7 + 0x10)
-  274: r5 = r1
-  275: r1 = r6
-  276: r2 = 0x26
-  277: r3 = *(u64 *)(r10 - 0xb0)
-  278: r4 = 0x10
-  279: call 0x9
-  280: r1 = r0
-  281: r2 = r1
-  282: r1 = *(u64 *)(r10 - 0xa8)
-  283: call ChecksumRewrite.Keep
-  284: w1 = *(u8 *)(r10 - 0x8)
-  285: if w1 == 0x6 goto +0x2
-  286: w1 = *(u8 *)(r10 - 0x8)
-  287: if w1 != 0x11 goto +0x2b
-  288: r1 = r9
-  289: w1 &= 0x4
-  290: if w1 == 0x0 goto +0x28
-  291: *(u16 *)(r10 - 0x68) = 0x0
-  292: w1 = *(u16 *)(r7 + 0x44)
-  293: *(u16 *)(r10 - 0x70) = w1
-  294: w2 = *(u32 *)(r10 - 0x10)
-  295: r1 = r6
-  296: r3 = r10
-  297: r3 += -0x68
-  298: r4 = 0x2
-  299: call 0x1a
-  300: if r0 != 0x0 goto +0x75
-  301: r0 = r8
-  302: r0 += 0x10
-  303: *(u64 *)(r10 - 0xa8) = r0
-  304: w2 = *(u32 *)(r10 - 0xc)
-  305: w3 = *(u16 *)(r10 - 0x68)
-  306: w4 = *(u16 *)(r10 - 0x70)
-  307: r0 = *(u64 *)(r10 - 0xa0)
-  308: r1 = r0
-  309: r1 |= 0x2
-  310: r5 = r1
-  311: r1 = r6
-  312: call 0xb
-  313: r1 = r0
-  314: r2 = r1
-  315: r1 = *(u64 *)(r10 - 0xa8)
-  316: call ChecksumRewrite.Keep
-  317: r0 = r8
-  318: r0 += 0x18
-  319: *(u64 *)(r10 - 0xa8) = r0
-  320: w2 = *(u32 *)(r10 - 0x10)
-  321: r1 = r6
-  322: r3 = r10
-  323: r3 += -0x70
-  324: r4 = 0x2
-  325: r5 = 0x0
-  326: call 0x9
-  327: r1 = r0
-  328: r2 = r1
-  329: r1 = *(u64 *)(r10 - 0xa8)
-  330: call ChecksumRewrite.Keep
-  331: w1 = *(u8 *)(r10 - 0x8)
-  332: if w1 == 0x6 goto +0x2
-  333: w1 = *(u8 *)(r10 - 0x8)
-  334: if w1 != 0x11 goto +0x2d
-  335: r1 = r9
-  336: w1 &= 0x8
-  337: if w1 == 0x0 goto +0x2a
-  338: *(u16 *)(r10 - 0x78) = 0x0
-  339: w1 = *(u16 *)(r7 + 0x46)
-  340: *(u16 *)(r10 - 0x80) = w1
-  341: w2 = *(u32 *)(r10 - 0x10)
-  342: w2 += 0x2
-  343: r1 = r6
-  344: r3 = r10
-  345: r3 += -0x78
-  346: r4 = 0x2
-  347: call 0x1a
-  348: if r0 != 0x0 goto +0x45
-  349: r0 = r8
-  350: r0 += 0x10
-  351: *(u64 *)(r10 - 0xa8) = r0
-  352: w2 = *(u32 *)(r10 - 0xc)
-  353: w3 = *(u16 *)(r10 - 0x78)
-  354: w4 = *(u16 *)(r10 - 0x80)
-  355: r0 = *(u64 *)(r10 - 0xa0)
-  356: r0 |= 0x2
-  357: *(u64 *)(r10 - 0xa0) = r0
-  358: r1 = r6
-  359: r5 = *(u64 *)(r10 - 0xa0)
-  360: call 0xb
-  361: r1 = r0
-  362: r2 = r1
-  363: r1 = *(u64 *)(r10 - 0xa8)
-  364: call ChecksumRewrite.Keep
-  365: r0 = r8
-  366: r0 += 0x18
-  367: *(u64 *)(r10 - 0xa0) = r0
-  368: w2 = *(u32 *)(r10 - 0x10)
-  369: w2 += 0x2
-  370: r1 = r6
-  371: r3 = r10
-  372: r3 += -0x80
-  373: r4 = 0x2
-  374: r5 = 0x0
-  375: call 0x9
-  376: r1 = r0
-  377: r2 = r1
-  378: r1 = *(u64 *)(r10 - 0xa0)
-  379: call ChecksumRewrite.Keep
-  380: w1 = *(u8 *)(r10 - 0x6)
-  381: if w1 == 0x0 goto +0x24
-  382: w9 &= 0x10
-  383: if w9 == 0x0 goto +0x22
-  384: *(u16 *)(r10 - 0x88) = 0x0
-  385: w1 = *(u16 *)(r7 + 0x48)
-  386: *(u16 *)(r10 - 0x90) = w1
-  387: w2 = *(u32 *)(r10 - 0x10)
-  388: w2 += 0x4
-  389: r1 = r6
-  390: r3 = r10
-  391: r3 += -0x88
-  392: r4 = 0x2
-  393: call 0x1a
-  394: if r0 != 0x0 goto +0x17
-  395: r7 = r8
-  396: r7 += 0x10
-  397: w2 = *(u32 *)(r10 - 0xc)
-  398: w3 = *(u16 *)(r10 - 0x88)
-  399: w4 = *(u16 *)(r10 - 0x90)
-  400: r1 = r6
-  401: r5 = 0x2
-  402: call 0xb
-  403: r1 = r7
-  404: r2 = r0
-  405: call ChecksumRewrite.Keep
-  406: r8 += 0x18
-  407: w2 = *(u32 *)(r10 - 0x10)
-  408: w2 += 0x4
-  409: r1 = r6
-  410: r3 = r10
-  411: r3 += -0x90
-  412: r4 = 0x2
-  413: r5 = 0x0
-  414: call 0x9
-  415: r1 = r8
-  416: r2 = r0
-  417: call ChecksumRewrite.Keep
-  418: w0 = 0x0
-  419: exit
+   36: w2 = *(u8 *)(r10 - 0x7)
+   37: if w2 != 0x0 goto +0x9
+   38: w3 = 0x1
+   39: if w1 == 0x1 goto +0x1
+   40: w3 = 0x0
+   41: w0 = 0x1
+   42: *(u64 *)(r10 - 0xb0) = r0
+   43: if w3 == 0x0 goto +0x2
+   44: w0 = 0x0
+   45: *(u64 *)(r10 - 0xb0) = r0
+   46: goto +0x2
+   47: w0 = 0x1
+   48: *(u64 *)(r10 - 0xb0) = r0
+   49: if w2 != 0x0 goto +0x92
+   50: r1 = r9
+   51: w1 &= 0x1
+   52: if w1 == 0x0 goto +0x33
+   53: *(u32 *)(r10 - 0x38) = 0x0
+   54: w1 = *(u32 *)(r7 + 0x1c)
+   55: *(u32 *)(r10 - 0x40) = w1
+   56: r1 = r6
+   57: r2 = 0x1a
+   58: r3 = r10
+   59: r3 += -0x38
+   60: r4 = 0x4
+   61: call 0x1a
+   62: if r0 != 0x0 goto +0x15f
+   63: r0 = *(u64 *)(r10 - 0xb0)
+   64: if w0 == 0x0 goto +0x10
+   65: r0 = r8
+   66: r0 += 0x8
+   67: *(u64 *)(r10 - 0xb8) = r0
+   68: w2 = *(u32 *)(r10 - 0xc)
+   69: w3 = *(u32 *)(r10 - 0x38)
+   70: w4 = *(u32 *)(r10 - 0x40)
+   71: r0 = *(u64 *)(r10 - 0xa8)
+   72: r1 = r0
+   73: r1 |= 0x4
+   74: r5 = r1
+   75: r1 = r6
+   76: call 0xb
+   77: r1 = r0
+   78: r2 = r1
+   79: r1 = *(u64 *)(r10 - 0xb8)
+   80: call ChecksumRewrite.Keep
+   81: w3 = *(u32 *)(r10 - 0x38)
+   82: w4 = *(u32 *)(r10 - 0x40)
+   83: r1 = r6
+   84: r2 = 0x18
+   85: r5 = 0x4
+   86: call 0xa
+   87: r1 = r8
+   88: r2 = r0
+   89: call ChecksumRewrite.Keep
+   90: r0 = r8
+   91: r0 += 0x18
+   92: *(u64 *)(r10 - 0xb8) = r0
+   93: r1 = r6
+   94: r2 = 0x1a
+   95: r3 = r10
+   96: r3 += -0x40
+   97: r4 = 0x4
+   98: r5 = 0x0
+   99: call 0x9
+  100: r1 = r0
+  101: r2 = r1
+  102: r1 = *(u64 *)(r10 - 0xb8)
+  103: call ChecksumRewrite.Keep
+  104: r1 = r9
+  105: w1 &= 0x2
+  106: if w1 == 0x0 goto +0x33
+  107: *(u32 *)(r10 - 0x48) = 0x0
+  108: w1 = *(u32 *)(r7 + 0x20)
+  109: *(u32 *)(r10 - 0x50) = w1
+  110: r1 = r6
+  111: r2 = 0x1e
+  112: r3 = r10
+  113: r3 += -0x48
+  114: r4 = 0x4
+  115: call 0x1a
+  116: if r0 != 0x0 goto +0x129
+  117: r0 = *(u64 *)(r10 - 0xb0)
+  118: if w0 == 0x0 goto +0x10
+  119: r0 = r8
+  120: r0 += 0x8
+  121: *(u64 *)(r10 - 0xb0) = r0
+  122: w2 = *(u32 *)(r10 - 0xc)
+  123: w3 = *(u32 *)(r10 - 0x48)
+  124: w4 = *(u32 *)(r10 - 0x50)
+  125: r0 = *(u64 *)(r10 - 0xa8)
+  126: r0 |= 0x4
+  127: *(u64 *)(r10 - 0xa8) = r0
+  128: r1 = r6
+  129: r5 = *(u64 *)(r10 - 0xa8)
+  130: call 0xb
+  131: r1 = r0
+  132: r2 = r1
+  133: r1 = *(u64 *)(r10 - 0xb0)
+  134: call ChecksumRewrite.Keep
+  135: w3 = *(u32 *)(r10 - 0x48)
+  136: w4 = *(u32 *)(r10 - 0x50)
+  137: r1 = r6
+  138: r2 = 0x18
+  139: r5 = 0x4
+  140: call 0xa
+  141: r1 = r8
+  142: r2 = r0
+  143: call ChecksumRewrite.Keep
+  144: r0 = r8
+  145: r0 += 0x18
+  146: *(u64 *)(r10 - 0xb0) = r0
+  147: r1 = r6
+  148: r2 = 0x1e
+  149: r3 = r10
+  150: r3 += -0x50
+  151: r4 = 0x4
+  152: r5 = 0x0
+  153: call 0x9
+  154: r1 = r0
+  155: r2 = r1
+  156: r1 = *(u64 *)(r10 - 0xb0)
+  157: call ChecksumRewrite.Keep
+  158: r1 = r9
+  159: w1 &= 0x20
+  160: if w1 == 0x0 goto +0x79
+  161: *(u16 *)(r10 - 0x58) = 0x0
+  162: r1 = r6
+  163: r2 = 0x16
+  164: r3 = r10
+  165: r3 += -0x58
+  166: r4 = 0x2
+  167: call 0x1a
+  168: if r0 != 0x0 goto +0xf5
+  169: w3 = *(u16 *)(r10 - 0x58)
+  170: r4 = r3
+  171: w4 -= 0x1
+  172: *(u16 *)(r10 - 0x60) = w4
+  173: w4 &= 0xffff
+  174: r1 = r6
+  175: r2 = 0x18
+  176: r5 = 0x2
+  177: call 0xa
+  178: r1 = r8
+  179: r2 = r0
+  180: call ChecksumRewrite.Keep
+  181: r0 = r8
+  182: r0 += 0x18
+  183: *(u64 *)(r10 - 0xb0) = r0
+  184: r1 = r6
+  185: r2 = 0x16
+  186: r3 = r10
+  187: r3 += -0x60
+  188: r4 = 0x2
+  189: r5 = 0x0
+  190: call 0x9
+  191: r1 = r0
+  192: r2 = r1
+  193: r1 = *(u64 *)(r10 - 0xb0)
+  194: call ChecksumRewrite.Keep
+  195: goto +0x56
+  196: r1 = r9
+  197: w1 &= 0x1
+  198: if w1 == 0x0 goto +0x28
+  199: *(u64 *)(r10 - 0x20) = 0x0
+  200: *(u64 *)(r10 - 0x18) = 0x0
+  201: r0 = r7
+  202: r0 += 0x24
+  203: *(u64 *)(r10 - 0xb0) = r0
+  204: r1 = r6
+  205: r2 = 0x16
+  206: r3 = r10
+  207: r3 += -0x20
+  208: r4 = 0x10
+  209: call 0x1a
+  210: if r0 != 0x0 goto +0xcb
+  211: r0 = r8
+  212: r0 += 0x8
+  213: *(u64 *)(r10 - 0xb8) = r0
+  214: w2 = *(u32 *)(r10 - 0xc)
+  215: r1 = r6
+  216: r3 = r10
+  217: r3 += -0x20
+  218: r4 = *(u64 *)(r10 - 0xb0)
+  219: r5 = *(u64 *)(r10 - 0xa8)
+  220: call ChecksumRewrite.Words
+  221: r1 = r0
+  222: r2 = r1
+  223: r1 = *(u64 *)(r10 - 0xb8)
+  224: call ChecksumRewrite.Keep
+  225: r0 = r8
+  226: r0 += 0x18
+  227: *(u64 *)(r10 - 0xb8) = r0
+  228: r1 = *(u64 *)(r7 + 0x10)
+  229: r5 = r1
+  230: r1 = r6
+  231: r2 = 0x16
+  232: r3 = *(u64 *)(r10 - 0xb0)
+  233: r4 = 0x10
+  234: call 0x9
+  235: r1 = r0
+  236: r2 = r1
+  237: r1 = *(u64 *)(r10 - 0xb8)
+  238: call ChecksumRewrite.Keep
+  239: r1 = r9
+  240: w1 &= 0x2
+  241: if w1 == 0x0 goto +0x28
+  242: *(u64 *)(r10 - 0x30) = 0x0
+  243: *(u64 *)(r10 - 0x28) = 0x0
+  244: r0 = r7
+  245: r0 += 0x34
+  246: *(u64 *)(r10 - 0xb0) = r0
+  247: r1 = r6
+  248: r2 = 0x26
+  249: r3 = r10
+  250: r3 += -0x30
+  251: r4 = 0x10
+  252: call 0x1a
+  253: if r0 != 0x0 goto +0xa0
+  254: r0 = r8
+  255: r0 += 0x8
+  256: *(u64 *)(r10 - 0xb8) = r0
+  257: w2 = *(u32 *)(r10 - 0xc)
+  258: r1 = r6
+  259: r3 = r10
+  260: r3 += -0x30
+  261: r4 = *(u64 *)(r10 - 0xb0)
+  262: r5 = *(u64 *)(r10 - 0xa8)
+  263: call ChecksumRewrite.Words
+  264: r1 = r0
+  265: r2 = r1
+  266: r1 = *(u64 *)(r10 - 0xb8)
+  267: call ChecksumRewrite.Keep
+  268: r0 = r8
+  269: r0 += 0x18
+  270: *(u64 *)(r10 - 0xa8) = r0
+  271: r1 = *(u64 *)(r7 + 0x10)
+  272: r5 = r1
+  273: r1 = r6
+  274: r2 = 0x26
+  275: r3 = *(u64 *)(r10 - 0xb0)
+  276: r4 = 0x10
+  277: call 0x9
+  278: r1 = r0
+  279: r2 = r1
+  280: r1 = *(u64 *)(r10 - 0xa8)
+  281: call ChecksumRewrite.Keep
+  282: w1 = *(u8 *)(r10 - 0x8)
+  283: if w1 == 0x6 goto +0x1
+  284: if w1 != 0x11 goto +0x2b
+  285: r1 = r9
+  286: w1 &= 0x4
+  287: if w1 == 0x0 goto +0x28
+  288: *(u16 *)(r10 - 0x68) = 0x0
+  289: w1 = *(u16 *)(r7 + 0x44)
+  290: *(u16 *)(r10 - 0x70) = w1
+  291: w2 = *(u32 *)(r10 - 0x10)
+  292: r1 = r6
+  293: r3 = r10
+  294: r3 += -0x68
+  295: r4 = 0x2
+  296: call 0x1a
+  297: if r0 != 0x0 goto +0x74
+  298: r0 = r8
+  299: r0 += 0x10
+  300: *(u64 *)(r10 - 0xa8) = r0
+  301: w2 = *(u32 *)(r10 - 0xc)
+  302: w3 = *(u16 *)(r10 - 0x68)
+  303: w4 = *(u16 *)(r10 - 0x70)
+  304: r0 = *(u64 *)(r10 - 0xa0)
+  305: r1 = r0
+  306: r1 |= 0x2
+  307: r5 = r1
+  308: r1 = r6
+  309: call 0xb
+  310: r1 = r0
+  311: r2 = r1
+  312: r1 = *(u64 *)(r10 - 0xa8)
+  313: call ChecksumRewrite.Keep
+  314: r0 = r8
+  315: r0 += 0x18
+  316: *(u64 *)(r10 - 0xa8) = r0
+  317: w2 = *(u32 *)(r10 - 0x10)
+  318: r1 = r6
+  319: r3 = r10
+  320: r3 += -0x70
+  321: r4 = 0x2
+  322: r5 = 0x0
+  323: call 0x9
+  324: r1 = r0
+  325: r2 = r1
+  326: r1 = *(u64 *)(r10 - 0xa8)
+  327: call ChecksumRewrite.Keep
+  328: w1 = *(u8 *)(r10 - 0x8)
+  329: if w1 == 0x6 goto +0x1
+  330: if w1 != 0x11 goto +0x2d
+  331: r1 = r9
+  332: w1 &= 0x8
+  333: if w1 == 0x0 goto +0x2a
+  334: *(u16 *)(r10 - 0x78) = 0x0
+  335: w1 = *(u16 *)(r7 + 0x46)
+  336: *(u16 *)(r10 - 0x80) = w1
+  337: w2 = *(u32 *)(r10 - 0x10)
+  338: w2 += 0x2
+  339: r1 = r6
+  340: r3 = r10
+  341: r3 += -0x78
+  342: r4 = 0x2
+  343: call 0x1a
+  344: if r0 != 0x0 goto +0x45
+  345: r0 = r8
+  346: r0 += 0x10
+  347: *(u64 *)(r10 - 0xa8) = r0
+  348: w2 = *(u32 *)(r10 - 0xc)
+  349: w3 = *(u16 *)(r10 - 0x78)
+  350: w4 = *(u16 *)(r10 - 0x80)
+  351: r0 = *(u64 *)(r10 - 0xa0)
+  352: r0 |= 0x2
+  353: *(u64 *)(r10 - 0xa0) = r0
+  354: r1 = r6
+  355: r5 = *(u64 *)(r10 - 0xa0)
+  356: call 0xb
+  357: r1 = r0
+  358: r2 = r1
+  359: r1 = *(u64 *)(r10 - 0xa8)
+  360: call ChecksumRewrite.Keep
+  361: r0 = r8
+  362: r0 += 0x18
+  363: *(u64 *)(r10 - 0xa0) = r0
+  364: w2 = *(u32 *)(r10 - 0x10)
+  365: w2 += 0x2
+  366: r1 = r6
+  367: r3 = r10
+  368: r3 += -0x80
+  369: r4 = 0x2
+  370: r5 = 0x0
+  371: call 0x9
+  372: r1 = r0
+  373: r2 = r1
+  374: r1 = *(u64 *)(r10 - 0xa0)
+  375: call ChecksumRewrite.Keep
+  376: w1 = *(u8 *)(r10 - 0x6)
+  377: if w1 == 0x0 goto +0x24
+  378: w9 &= 0x10
+  379: if w9 == 0x0 goto +0x22
+  380: *(u16 *)(r10 - 0x88) = 0x0
+  381: w1 = *(u16 *)(r7 + 0x48)
+  382: *(u16 *)(r10 - 0x90) = w1
+  383: w2 = *(u32 *)(r10 - 0x10)
+  384: w2 += 0x4
+  385: r1 = r6
+  386: r3 = r10
+  387: r3 += -0x88
+  388: r4 = 0x2
+  389: call 0x1a
+  390: if r0 != 0x0 goto +0x17
+  391: r7 = r8
+  392: r7 += 0x10
+  393: w2 = *(u32 *)(r10 - 0xc)
+  394: w3 = *(u16 *)(r10 - 0x88)
+  395: w4 = *(u16 *)(r10 - 0x90)
+  396: r1 = r6
+  397: r5 = 0x2
+  398: call 0xb
+  399: r1 = r7
+  400: r2 = r0
+  401: call ChecksumRewrite.Keep
+  402: r8 += 0x18
+  403: w2 = *(u32 *)(r10 - 0x10)
+  404: w2 += 0x4
+  405: r1 = r6
+  406: r3 = r10
+  407: r3 += -0x90
+  408: r4 = 0x2
+  409: r5 = 0x0
+  410: call 0x9
+  411: r1 = r8
+  412: r2 = r0
+  413: call ChecksumRewrite.Keep
+  414: w0 = 0x0
+  415: exit
         ; insn 2: MapFd rule
         ; insn 9: MapFd results
         ; insn 22: Call ChecksumRewrite.Parse
-        ; insn 82: Call ChecksumRewrite.Keep
-        ; insn 91: Call ChecksumRewrite.Keep
-        ; insn 105: Call ChecksumRewrite.Keep
-        ; insn 136: Call ChecksumRewrite.Keep
-        ; insn 145: Call ChecksumRewrite.Keep
-        ; insn 159: Call ChecksumRewrite.Keep
-        ; insn 182: Call ChecksumRewrite.Keep
-        ; insn 196: Call ChecksumRewrite.Keep
-        ; insn 222: Call ChecksumRewrite.Words
-        ; insn 226: Call ChecksumRewrite.Keep
-        ; insn 240: Call ChecksumRewrite.Keep
-        ; insn 265: Call ChecksumRewrite.Words
-        ; insn 269: Call ChecksumRewrite.Keep
-        ; insn 283: Call ChecksumRewrite.Keep
-        ; insn 316: Call ChecksumRewrite.Keep
-        ; insn 330: Call ChecksumRewrite.Keep
-        ; insn 364: Call ChecksumRewrite.Keep
-        ; insn 379: Call ChecksumRewrite.Keep
-        ; insn 405: Call ChecksumRewrite.Keep
-        ; insn 417: Call ChecksumRewrite.Keep
+        ; insn 80: Call ChecksumRewrite.Keep
+        ; insn 89: Call ChecksumRewrite.Keep
+        ; insn 103: Call ChecksumRewrite.Keep
+        ; insn 134: Call ChecksumRewrite.Keep
+        ; insn 143: Call ChecksumRewrite.Keep
+        ; insn 157: Call ChecksumRewrite.Keep
+        ; insn 180: Call ChecksumRewrite.Keep
+        ; insn 194: Call ChecksumRewrite.Keep
+        ; insn 220: Call ChecksumRewrite.Words
+        ; insn 224: Call ChecksumRewrite.Keep
+        ; insn 238: Call ChecksumRewrite.Keep
+        ; insn 263: Call ChecksumRewrite.Words
+        ; insn 267: Call ChecksumRewrite.Keep
+        ; insn 281: Call ChecksumRewrite.Keep
+        ; insn 313: Call ChecksumRewrite.Keep
+        ; insn 327: Call ChecksumRewrite.Keep
+        ; insn 360: Call ChecksumRewrite.Keep
+        ; insn 375: Call ChecksumRewrite.Keep
+        ; insn 401: Call ChecksumRewrite.Keep
+        ; insn 413: Call ChecksumRewrite.Keep
 
-ChecksumRewrite.NatByDiff:  ; 417 slots, stack 168 bytes (48 spilled)
+ChecksumRewrite.NatByDiff:  ; 412 slots, stack 168 bytes (48 spilled)
     0: r6 = r1
     1: *(u32 *)(r10 - 0x78) = 0x0
     2: r1 = map[rule] ll
@@ -457,15 +453,15 @@ ChecksumRewrite.NatByDiff:  ; 417 slots, stack 168 bytes (48 spilled)
    12: r2 += -0x78
    13: call 0x1
    14: r8 = r0
-   15: if r7 == 0x0 goto +0x18f
-   16: if r8 == 0x0 goto +0x18e
+   15: if r7 == 0x0 goto +0x18a
+   16: if r8 == 0x0 goto +0x189
    17: *(u64 *)(r10 - 0x10) = 0x0
    18: *(u32 *)(r10 - 0x8) = 0x0
    19: r1 = r6
    20: r2 = r10
    21: r2 += -0x10
    22: call ChecksumRewrite.Parse
-   23: if w0 == 0x0 goto +0x187
+   23: if w0 == 0x0 goto +0x182
    24: w0 = *(u32 *)(r7 + 0x18)
    25: *(u64 *)(r10 - 0x80) = r0
    26: w1 = *(u8 *)(r10 - 0x8)
@@ -481,398 +477,393 @@ ChecksumRewrite.NatByDiff:  ; 417 slots, stack 168 bytes (48 spilled)
    36: *(u64 *)(r10 - 0x90) = r0
    37: w1 = *(u8 *)(r10 - 0x7)
    38: if w1 != 0x0 goto +0x2
-   39: r1 = 0x0
+   39: r2 = 0x0
    40: goto +0x1
-   41: r1 = *(u64 *)(r7 + 0x8)
+   41: r2 = *(u64 *)(r7 + 0x8)
    42: r0 = *(u64 *)(r10 - 0x90)
-   43: r0 |= r1
+   43: r0 |= r2
    44: *(u64 *)(r10 - 0x90) = r0
    45: r9 = 0x0
    46: w0 = 0x0
    47: *(u64 *)(r10 - 0x98) = r0
-   48: w1 = *(u8 *)(r10 - 0x7)
-   49: if w1 != 0x0 goto +0x9e
-   50: r0 = *(u64 *)(r10 - 0x80)
-   51: r1 = r0
-   52: w1 &= 0x1
-   53: if w1 == 0x0 goto +0x25
-   54: *(u32 *)(r10 - 0x38) = 0x0
-   55: w1 = *(u32 *)(r7 + 0x1c)
-   56: *(u32 *)(r10 - 0x40) = w1
-   57: r1 = r6
-   58: r2 = 0x1a
-   59: r3 = r10
-   60: r3 += -0x38
-   61: r4 = 0x4
-   62: call 0x1a
-   63: if r0 != 0x0 goto +0x15f
-   64: r1 = r10
-   65: r1 += -0x38
-   66: r2 = 0x4
-   67: r3 = r10
-   68: r3 += -0x40
-   69: r4 = 0x4
-   70: r5 = 0x0
-   71: call 0x1c
-   72: r9 = r0
-   73: if r9 s>= 0x0 goto +0x1
-   74: *(u64 *)(r8 + 0x20) = r9
-   75: w0 = 0x1
-   76: *(u64 *)(r10 - 0x98) = r0
-   77: r0 = r8
-   78: r0 += 0x18
-   79: *(u64 *)(r10 - 0xa0) = r0
-   80: r1 = r6
-   81: r2 = 0x1a
-   82: r3 = r10
-   83: r3 += -0x40
-   84: r4 = 0x4
-   85: r5 = 0x0
-   86: call 0x9
-   87: r1 = r0
-   88: r2 = r1
-   89: r1 = *(u64 *)(r10 - 0xa0)
-   90: call ChecksumRewrite.Keep
-   91: r0 = *(u64 *)(r10 - 0x80)
-   92: r1 = r0
-   93: w1 &= 0x2
-   94: if w1 == 0x0 goto +0x26
-   95: *(u32 *)(r10 - 0x48) = 0x0
-   96: w1 = *(u32 *)(r7 + 0x20)
-   97: *(u32 *)(r10 - 0x50) = w1
-   98: r1 = r6
-   99: r2 = 0x1e
-  100: r3 = r10
-  101: r3 += -0x48
-  102: r4 = 0x4
-  103: call 0x1a
-  104: if r0 != 0x0 goto +0x136
-  105: w1 = w9
-  106: r5 = r1
-  107: r1 = r10
-  108: r1 += -0x48
-  109: r2 = 0x4
-  110: r3 = r10
-  111: r3 += -0x50
-  112: r4 = 0x4
-  113: call 0x1c
-  114: r9 = r0
-  115: if r9 s>= 0x0 goto +0x1
-  116: *(u64 *)(r8 + 0x20) = r9
-  117: w0 = 0x1
-  118: *(u64 *)(r10 - 0x98) = r0
-  119: r0 = r8
-  120: r0 += 0x18
-  121: *(u64 *)(r10 - 0xa0) = r0
-  122: r1 = r6
-  123: r2 = 0x1e
-  124: r3 = r10
-  125: r3 += -0x50
-  126: r4 = 0x4
-  127: r5 = 0x0
-  128: call 0x9
-  129: r1 = r0
-  130: r2 = r1
-  131: r1 = *(u64 *)(r10 - 0xa0)
-  132: call ChecksumRewrite.Keep
-  133: r0 = *(u64 *)(r10 - 0x98)
-  134: if w0 == 0x0 goto +0x18
-  135: w1 = *(u8 *)(r10 - 0x8)
-  136: if w1 == 0x1 goto +0xd
-  137: r0 = r8
-  138: r0 += 0x8
-  139: *(u64 *)(r10 - 0xa0) = r0
-  140: w2 = *(u32 *)(r10 - 0xc)
-  141: r1 = r6
-  142: r4 = r9
-  143: r3 = 0x0
-  144: r5 = *(u64 *)(r10 - 0x90)
-  145: call 0xb
-  146: r1 = r0
-  147: r2 = r1
-  148: r1 = *(u64 *)(r10 - 0xa0)
-  149: call ChecksumRewrite.Keep
-  150: r1 = r6
-  151: r4 = r9
-  152: r2 = 0x18
-  153: r3 = 0x0
-  154: r5 = 0x0
-  155: call 0xa
-  156: r1 = r8
-  157: r2 = r0
-  158: call ChecksumRewrite.Keep
-  159: r0 = *(u64 *)(r10 - 0x80)
-  160: r1 = r0
-  161: w1 &= 0x20
-  162: if w1 == 0x0 goto +0x91
-  163: *(u32 *)(r10 - 0x58) = 0x0
-  164: r1 = r6
-  165: r2 = 0x14
-  166: r3 = r10
-  167: r3 += -0x58
-  168: r4 = 0x4
-  169: call 0x1a
-  170: if r0 != 0x0 goto +0xf4
-  171: w1 = *(u32 *)(r10 - 0x58)
-  172: w1 -= 0x10000
-  173: *(u32 *)(r10 - 0x60) = w1
-  174: r1 = r10
-  175: r1 += -0x58
-  176: r2 = 0x4
-  177: r3 = r10
-  178: r3 += -0x60
-  179: r4 = 0x4
-  180: r5 = 0x0
-  181: call 0x1c
-  182: if r0 s>= 0x0 goto +0x1
-  183: *(u64 *)(r8 + 0x20) = r0
-  184: r1 = r6
-  185: r4 = r0
-  186: r2 = 0x18
-  187: r3 = 0x0
-  188: r5 = 0x0
-  189: call 0xa
-  190: r1 = r8
-  191: r2 = r0
-  192: call ChecksumRewrite.Keep
-  193: r0 = r8
-  194: r0 += 0x18
-  195: *(u64 *)(r10 - 0xa0) = r0
-  196: r1 = r6
-  197: r2 = 0x14
-  198: r3 = r10
-  199: r3 += -0x60
-  200: r4 = 0x4
-  201: r5 = 0x0
-  202: call 0x9
-  203: r1 = r0
-  204: r2 = r1
-  205: r1 = *(u64 *)(r10 - 0xa0)
-  206: call ChecksumRewrite.Keep
-  207: goto +0x64
-  208: r0 = *(u64 *)(r10 - 0x80)
-  209: r1 = r0
-  210: w1 &= 0x1
-  211: if w1 == 0x0 goto +0x26
-  212: *(u64 *)(r10 - 0x20) = 0x0
-  213: *(u64 *)(r10 - 0x18) = 0x0
-  214: r0 = r7
-  215: r0 += 0x24
-  216: *(u64 *)(r10 - 0xa0) = r0
-  217: r1 = r6
-  218: r2 = 0x16
-  219: r3 = r10
-  220: r3 += -0x20
-  221: r4 = 0x10
-  222: call 0x1a
-  223: if r0 != 0x0 goto +0xbf
-  224: r1 = r10
-  225: r1 += -0x20
-  226: r2 = 0x10
-  227: r3 = *(u64 *)(r10 - 0xa0)
-  228: r4 = 0x10
-  229: r5 = 0x0
-  230: call 0x1c
-  231: r9 = r0
-  232: if r9 s>= 0x0 goto +0x1
-  233: *(u64 *)(r8 + 0x20) = r9
-  234: w0 = 0x1
-  235: *(u64 *)(r10 - 0x98) = r0
-  236: r0 = r8
-  237: r0 += 0x18
-  238: *(u64 *)(r10 - 0xa8) = r0
-  239: r1 = *(u64 *)(r7 + 0x10)
-  240: r5 = r1
-  241: r1 = r6
-  242: r2 = 0x16
-  243: r3 = *(u64 *)(r10 - 0xa0)
-  244: r4 = 0x10
-  245: call 0x9
-  246: r1 = r0
-  247: r2 = r1
-  248: r1 = *(u64 *)(r10 - 0xa8)
-  249: call ChecksumRewrite.Keep
-  250: r0 = *(u64 *)(r10 - 0x80)
-  251: r1 = r0
-  252: w1 &= 0x2
-  253: if w1 == 0x0 goto +0x27
-  254: *(u64 *)(r10 - 0x30) = 0x0
-  255: *(u64 *)(r10 - 0x28) = 0x0
-  256: r0 = r7
-  257: r0 += 0x34
-  258: *(u64 *)(r10 - 0xa0) = r0
-  259: r1 = r6
-  260: r2 = 0x26
-  261: r3 = r10
-  262: r3 += -0x30
-  263: r4 = 0x10
-  264: call 0x1a
-  265: if r0 != 0x0 goto +0x95
-  266: w1 = w9
-  267: r5 = r1
-  268: r1 = r10
-  269: r1 += -0x30
-  270: r2 = 0x10
-  271: r3 = *(u64 *)(r10 - 0xa0)
-  272: r4 = 0x10
-  273: call 0x1c
-  274: r9 = r0
-  275: if r9 s>= 0x0 goto +0x1
-  276: *(u64 *)(r8 + 0x20) = r9
-  277: w0 = 0x1
-  278: *(u64 *)(r10 - 0x98) = r0
-  279: r0 = r8
-  280: r0 += 0x18
-  281: *(u64 *)(r10 - 0xa8) = r0
-  282: r1 = *(u64 *)(r7 + 0x10)
-  283: r5 = r1
-  284: r1 = r6
-  285: r2 = 0x26
-  286: r3 = *(u64 *)(r10 - 0xa0)
-  287: r4 = 0x10
-  288: call 0x9
-  289: r1 = r0
-  290: r2 = r1
-  291: r1 = *(u64 *)(r10 - 0xa8)
-  292: call ChecksumRewrite.Keep
-  293: r0 = *(u64 *)(r10 - 0x98)
-  294: if w0 == 0x0 goto +0xd
-  295: r0 = r8
-  296: r0 += 0x8
-  297: *(u64 *)(r10 - 0x98) = r0
-  298: w2 = *(u32 *)(r10 - 0xc)
-  299: r1 = r6
-  300: r4 = r9
-  301: r3 = 0x0
-  302: r5 = *(u64 *)(r10 - 0x90)
-  303: call 0xb
-  304: r1 = r0
-  305: r2 = r1
-  306: r1 = *(u64 *)(r10 - 0x98)
-  307: call ChecksumRewrite.Keep
-  308: w1 = *(u8 *)(r10 - 0x8)
-  309: if w1 == 0x6 goto +0x5
-  310: w1 = *(u8 *)(r10 - 0x8)
-  311: if w1 == 0x11 goto +0x3
-  312: w0 = 0x0
-  313: *(u64 *)(r10 - 0x90) = r0
-  314: goto +0x8
-  315: r0 = *(u64 *)(r10 - 0x80)
-  316: r1 = r0
-  317: w1 &= 0xc
-  318: w0 = 0x1
-  319: *(u64 *)(r10 - 0x90) = r0
-  320: if w1 > 0x0 goto +0x2
-  321: w0 = 0x0
-  322: *(u64 *)(r10 - 0x90) = r0
-  323: w1 = *(u8 *)(r10 - 0x6)
-  324: if w1 != 0x0 goto +0x2
-  325: w9 = 0x0
-  326: goto +0x6
-  327: r0 = *(u64 *)(r10 - 0x80)
-  328: r1 = r0
-  329: w1 &= 0x10
-  330: w9 = 0x1
-  331: if w1 > 0x0 goto +0x1
-  332: w9 = 0x0
-  333: r0 = *(u64 *)(r10 - 0x90)
-  334: r1 = r0
-  335: w1 |= w9
-  336: if w1 == 0x0 goto +0x4e
-  337: if w9 != 0x0 goto +0x3
-  338: w0 = *(u32 *)(r10 - 0x10)
-  339: *(u64 *)(r10 - 0x98) = r0
-  340: goto +0x3
-  341: w0 = *(u32 *)(r10 - 0x10)
-  342: w0 += 0x4
-  343: *(u64 *)(r10 - 0x98) = r0
-  344: *(u32 *)(r10 - 0x68) = 0x0
-  345: r1 = r6
-  346: r2 = *(u64 *)(r10 - 0x98)
-  347: r3 = r10
-  348: r3 += -0x68
-  349: r4 = 0x4
-  350: call 0x1a
-  351: if r0 != 0x0 goto +0x3f
-  352: w1 = *(u32 *)(r10 - 0x68)
-  353: *(u32 *)(r10 - 0x70) = w1
-  354: if w9 == 0x0 goto +0x5
-  355: w1 = *(u32 *)(r10 - 0x70)
-  356: w1 &= -0x10000
-  357: w2 = *(u16 *)(r7 + 0x48)
-  358: w1 |= w2
-  359: *(u32 *)(r10 - 0x70) = w1
-  360: r0 = *(u64 *)(r10 - 0x90)
-  361: if w0 == 0x0 goto +0x9
-  362: r0 = *(u64 *)(r10 - 0x80)
-  363: r1 = r0
-  364: w1 &= 0x4
-  365: if w1 == 0x0 goto +0x5
-  366: w1 = *(u32 *)(r10 - 0x70)
-  367: w1 &= -0x10000
-  368: w2 = *(u16 *)(r7 + 0x44)
-  369: w1 |= w2
-  370: *(u32 *)(r10 - 0x70) = w1
-  371: r0 = *(u64 *)(r10 - 0x90)
-  372: if w0 == 0x0 goto +0x9
-  373: r0 = *(u64 *)(r10 - 0x80)
-  374: w0 &= 0x8
-  375: if w0 == 0x0 goto +0x6
-  376: w1 = *(u32 *)(r10 - 0x70)
-  377: w1 &= 0xffff
-  378: w2 = *(u16 *)(r7 + 0x46)
-  379: w2 <<= 0x10
-  380: w1 |= w2
-  381: *(u32 *)(r10 - 0x70) = w1
-  382: r1 = r10
-  383: r1 += -0x68
-  384: r2 = 0x4
-  385: r3 = r10
-  386: r3 += -0x70
-  387: r4 = 0x4
-  388: r5 = 0x0
-  389: call 0x1c
-  390: r3 = r0
-  391: if r3 s>= 0x0 goto +0x1
-  392: *(u64 *)(r8 + 0x20) = r3
-  393: r7 = r8
-  394: r7 += 0x10
-  395: w2 = *(u32 *)(r10 - 0xc)
-  396: r1 = r6
-  397: r4 = r3
-  398: r3 = 0x0
-  399: r5 = *(u64 *)(r10 - 0x88)
-  400: call 0xb
-  401: r1 = r7
-  402: r2 = r0
-  403: call ChecksumRewrite.Keep
-  404: r8 += 0x18
-  405: r1 = r6
-  406: r2 = *(u64 *)(r10 - 0x98)
-  407: r3 = r10
-  408: r3 += -0x70
-  409: r4 = 0x4
-  410: r5 = 0x0
-  411: call 0x9
-  412: r1 = r8
-  413: r2 = r0
-  414: call ChecksumRewrite.Keep
-  415: w0 = 0x0
-  416: exit
+   48: if w1 != 0x0 goto +0x9e
+   49: r0 = *(u64 *)(r10 - 0x80)
+   50: r1 = r0
+   51: w1 &= 0x1
+   52: if w1 == 0x0 goto +0x25
+   53: *(u32 *)(r10 - 0x38) = 0x0
+   54: w1 = *(u32 *)(r7 + 0x1c)
+   55: *(u32 *)(r10 - 0x40) = w1
+   56: r1 = r6
+   57: r2 = 0x1a
+   58: r3 = r10
+   59: r3 += -0x38
+   60: r4 = 0x4
+   61: call 0x1a
+   62: if r0 != 0x0 goto +0x15b
+   63: r1 = r10
+   64: r1 += -0x38
+   65: r2 = 0x4
+   66: r3 = r10
+   67: r3 += -0x40
+   68: r4 = 0x4
+   69: r5 = 0x0
+   70: call 0x1c
+   71: r9 = r0
+   72: if r9 s>= 0x0 goto +0x1
+   73: *(u64 *)(r8 + 0x20) = r9
+   74: w0 = 0x1
+   75: *(u64 *)(r10 - 0x98) = r0
+   76: r0 = r8
+   77: r0 += 0x18
+   78: *(u64 *)(r10 - 0xa0) = r0
+   79: r1 = r6
+   80: r2 = 0x1a
+   81: r3 = r10
+   82: r3 += -0x40
+   83: r4 = 0x4
+   84: r5 = 0x0
+   85: call 0x9
+   86: r1 = r0
+   87: r2 = r1
+   88: r1 = *(u64 *)(r10 - 0xa0)
+   89: call ChecksumRewrite.Keep
+   90: r0 = *(u64 *)(r10 - 0x80)
+   91: r1 = r0
+   92: w1 &= 0x2
+   93: if w1 == 0x0 goto +0x26
+   94: *(u32 *)(r10 - 0x48) = 0x0
+   95: w1 = *(u32 *)(r7 + 0x20)
+   96: *(u32 *)(r10 - 0x50) = w1
+   97: r1 = r6
+   98: r2 = 0x1e
+   99: r3 = r10
+  100: r3 += -0x48
+  101: r4 = 0x4
+  102: call 0x1a
+  103: if r0 != 0x0 goto +0x132
+  104: w1 = w9
+  105: r5 = r1
+  106: r1 = r10
+  107: r1 += -0x48
+  108: r2 = 0x4
+  109: r3 = r10
+  110: r3 += -0x50
+  111: r4 = 0x4
+  112: call 0x1c
+  113: r9 = r0
+  114: if r9 s>= 0x0 goto +0x1
+  115: *(u64 *)(r8 + 0x20) = r9
+  116: w0 = 0x1
+  117: *(u64 *)(r10 - 0x98) = r0
+  118: r0 = r8
+  119: r0 += 0x18
+  120: *(u64 *)(r10 - 0xa0) = r0
+  121: r1 = r6
+  122: r2 = 0x1e
+  123: r3 = r10
+  124: r3 += -0x50
+  125: r4 = 0x4
+  126: r5 = 0x0
+  127: call 0x9
+  128: r1 = r0
+  129: r2 = r1
+  130: r1 = *(u64 *)(r10 - 0xa0)
+  131: call ChecksumRewrite.Keep
+  132: r0 = *(u64 *)(r10 - 0x98)
+  133: if w0 == 0x0 goto +0x18
+  134: w1 = *(u8 *)(r10 - 0x8)
+  135: if w1 == 0x1 goto +0xd
+  136: r0 = r8
+  137: r0 += 0x8
+  138: *(u64 *)(r10 - 0xa0) = r0
+  139: w2 = *(u32 *)(r10 - 0xc)
+  140: r1 = r6
+  141: r4 = r9
+  142: r3 = 0x0
+  143: r5 = *(u64 *)(r10 - 0x90)
+  144: call 0xb
+  145: r1 = r0
+  146: r2 = r1
+  147: r1 = *(u64 *)(r10 - 0xa0)
+  148: call ChecksumRewrite.Keep
+  149: r1 = r6
+  150: r4 = r9
+  151: r2 = 0x18
+  152: r3 = 0x0
+  153: r5 = 0x0
+  154: call 0xa
+  155: r1 = r8
+  156: r2 = r0
+  157: call ChecksumRewrite.Keep
+  158: r0 = *(u64 *)(r10 - 0x80)
+  159: r1 = r0
+  160: w1 &= 0x20
+  161: if w1 == 0x0 goto +0x91
+  162: *(u32 *)(r10 - 0x58) = 0x0
+  163: r1 = r6
+  164: r2 = 0x14
+  165: r3 = r10
+  166: r3 += -0x58
+  167: r4 = 0x4
+  168: call 0x1a
+  169: if r0 != 0x0 goto +0xf0
+  170: w1 = *(u32 *)(r10 - 0x58)
+  171: w1 -= 0x10000
+  172: *(u32 *)(r10 - 0x60) = w1
+  173: r1 = r10
+  174: r1 += -0x58
+  175: r2 = 0x4
+  176: r3 = r10
+  177: r3 += -0x60
+  178: r4 = 0x4
+  179: r5 = 0x0
+  180: call 0x1c
+  181: if r0 s>= 0x0 goto +0x1
+  182: *(u64 *)(r8 + 0x20) = r0
+  183: r1 = r6
+  184: r4 = r0
+  185: r2 = 0x18
+  186: r3 = 0x0
+  187: r5 = 0x0
+  188: call 0xa
+  189: r1 = r8
+  190: r2 = r0
+  191: call ChecksumRewrite.Keep
+  192: r0 = r8
+  193: r0 += 0x18
+  194: *(u64 *)(r10 - 0xa0) = r0
+  195: r1 = r6
+  196: r2 = 0x14
+  197: r3 = r10
+  198: r3 += -0x60
+  199: r4 = 0x4
+  200: r5 = 0x0
+  201: call 0x9
+  202: r1 = r0
+  203: r2 = r1
+  204: r1 = *(u64 *)(r10 - 0xa0)
+  205: call ChecksumRewrite.Keep
+  206: goto +0x64
+  207: r0 = *(u64 *)(r10 - 0x80)
+  208: r1 = r0
+  209: w1 &= 0x1
+  210: if w1 == 0x0 goto +0x26
+  211: *(u64 *)(r10 - 0x20) = 0x0
+  212: *(u64 *)(r10 - 0x18) = 0x0
+  213: r0 = r7
+  214: r0 += 0x24
+  215: *(u64 *)(r10 - 0xa0) = r0
+  216: r1 = r6
+  217: r2 = 0x16
+  218: r3 = r10
+  219: r3 += -0x20
+  220: r4 = 0x10
+  221: call 0x1a
+  222: if r0 != 0x0 goto +0xbb
+  223: r1 = r10
+  224: r1 += -0x20
+  225: r2 = 0x10
+  226: r3 = *(u64 *)(r10 - 0xa0)
+  227: r4 = 0x10
+  228: r5 = 0x0
+  229: call 0x1c
+  230: r9 = r0
+  231: if r9 s>= 0x0 goto +0x1
+  232: *(u64 *)(r8 + 0x20) = r9
+  233: w0 = 0x1
+  234: *(u64 *)(r10 - 0x98) = r0
+  235: r0 = r8
+  236: r0 += 0x18
+  237: *(u64 *)(r10 - 0xa8) = r0
+  238: r1 = *(u64 *)(r7 + 0x10)
+  239: r5 = r1
+  240: r1 = r6
+  241: r2 = 0x16
+  242: r3 = *(u64 *)(r10 - 0xa0)
+  243: r4 = 0x10
+  244: call 0x9
+  245: r1 = r0
+  246: r2 = r1
+  247: r1 = *(u64 *)(r10 - 0xa8)
+  248: call ChecksumRewrite.Keep
+  249: r0 = *(u64 *)(r10 - 0x80)
+  250: r1 = r0
+  251: w1 &= 0x2
+  252: if w1 == 0x0 goto +0x27
+  253: *(u64 *)(r10 - 0x30) = 0x0
+  254: *(u64 *)(r10 - 0x28) = 0x0
+  255: r0 = r7
+  256: r0 += 0x34
+  257: *(u64 *)(r10 - 0xa0) = r0
+  258: r1 = r6
+  259: r2 = 0x26
+  260: r3 = r10
+  261: r3 += -0x30
+  262: r4 = 0x10
+  263: call 0x1a
+  264: if r0 != 0x0 goto +0x91
+  265: w1 = w9
+  266: r5 = r1
+  267: r1 = r10
+  268: r1 += -0x30
+  269: r2 = 0x10
+  270: r3 = *(u64 *)(r10 - 0xa0)
+  271: r4 = 0x10
+  272: call 0x1c
+  273: r9 = r0
+  274: if r9 s>= 0x0 goto +0x1
+  275: *(u64 *)(r8 + 0x20) = r9
+  276: w0 = 0x1
+  277: *(u64 *)(r10 - 0x98) = r0
+  278: r0 = r8
+  279: r0 += 0x18
+  280: *(u64 *)(r10 - 0xa8) = r0
+  281: r1 = *(u64 *)(r7 + 0x10)
+  282: r5 = r1
+  283: r1 = r6
+  284: r2 = 0x26
+  285: r3 = *(u64 *)(r10 - 0xa0)
+  286: r4 = 0x10
+  287: call 0x9
+  288: r1 = r0
+  289: r2 = r1
+  290: r1 = *(u64 *)(r10 - 0xa8)
+  291: call ChecksumRewrite.Keep
+  292: r0 = *(u64 *)(r10 - 0x98)
+  293: if w0 == 0x0 goto +0xd
+  294: r0 = r8
+  295: r0 += 0x8
+  296: *(u64 *)(r10 - 0x98) = r0
+  297: w2 = *(u32 *)(r10 - 0xc)
+  298: r1 = r6
+  299: r4 = r9
+  300: r3 = 0x0
+  301: r5 = *(u64 *)(r10 - 0x90)
+  302: call 0xb
+  303: r1 = r0
+  304: r2 = r1
+  305: r1 = *(u64 *)(r10 - 0x98)
+  306: call ChecksumRewrite.Keep
+  307: w1 = *(u8 *)(r10 - 0x8)
+  308: if w1 == 0x6 goto +0x4
+  309: if w1 == 0x11 goto +0x3
+  310: w0 = 0x0
+  311: *(u64 *)(r10 - 0x90) = r0
+  312: goto +0x8
+  313: r0 = *(u64 *)(r10 - 0x80)
+  314: r1 = r0
+  315: w1 &= 0xc
+  316: w0 = 0x1
+  317: *(u64 *)(r10 - 0x90) = r0
+  318: if w1 > 0x0 goto +0x2
+  319: w0 = 0x0
+  320: *(u64 *)(r10 - 0x90) = r0
+  321: w1 = *(u8 *)(r10 - 0x6)
+  322: if w1 != 0x0 goto +0x2
+  323: w9 = 0x0
+  324: goto +0x6
+  325: r0 = *(u64 *)(r10 - 0x80)
+  326: r1 = r0
+  327: w1 &= 0x10
+  328: w9 = 0x1
+  329: if w1 > 0x0 goto +0x1
+  330: w9 = 0x0
+  331: r0 = *(u64 *)(r10 - 0x90)
+  332: r1 = r0
+  333: w1 |= w9
+  334: if w1 == 0x0 goto +0x4b
+  335: if w9 != 0x0 goto +0x3
+  336: w0 = *(u32 *)(r10 - 0x10)
+  337: *(u64 *)(r10 - 0x98) = r0
+  338: goto +0x3
+  339: w0 = *(u32 *)(r10 - 0x10)
+  340: w0 += 0x4
+  341: *(u64 *)(r10 - 0x98) = r0
+  342: *(u32 *)(r10 - 0x68) = 0x0
+  343: r1 = r6
+  344: r2 = *(u64 *)(r10 - 0x98)
+  345: r3 = r10
+  346: r3 += -0x68
+  347: r4 = 0x4
+  348: call 0x1a
+  349: if r0 != 0x0 goto +0x3c
+  350: w1 = *(u32 *)(r10 - 0x68)
+  351: *(u32 *)(r10 - 0x70) = w1
+  352: if w9 == 0x0 goto +0x4
+  353: w1 &= -0x10000
+  354: w2 = *(u16 *)(r7 + 0x48)
+  355: w1 |= w2
+  356: *(u32 *)(r10 - 0x70) = w1
+  357: r0 = *(u64 *)(r10 - 0x90)
+  358: if w0 == 0x0 goto +0x8
+  359: r0 = *(u64 *)(r10 - 0x80)
+  360: r2 = r0
+  361: w2 &= 0x4
+  362: if w2 == 0x0 goto +0x4
+  363: w1 &= -0x10000
+  364: w2 = *(u16 *)(r7 + 0x44)
+  365: w1 |= w2
+  366: *(u32 *)(r10 - 0x70) = w1
+  367: r0 = *(u64 *)(r10 - 0x90)
+  368: if w0 == 0x0 goto +0x8
+  369: r0 = *(u64 *)(r10 - 0x80)
+  370: w0 &= 0x8
+  371: if w0 == 0x0 goto +0x5
+  372: w1 &= 0xffff
+  373: w2 = *(u16 *)(r7 + 0x46)
+  374: w2 <<= 0x10
+  375: w1 |= w2
+  376: *(u32 *)(r10 - 0x70) = w1
+  377: r1 = r10
+  378: r1 += -0x68
+  379: r2 = 0x4
+  380: r3 = r10
+  381: r3 += -0x70
+  382: r4 = 0x4
+  383: r5 = 0x0
+  384: call 0x1c
+  385: r3 = r0
+  386: if r3 s>= 0x0 goto +0x1
+  387: *(u64 *)(r8 + 0x20) = r3
+  388: r7 = r8
+  389: r7 += 0x10
+  390: w2 = *(u32 *)(r10 - 0xc)
+  391: r1 = r6
+  392: r4 = r3
+  393: r3 = 0x0
+  394: r5 = *(u64 *)(r10 - 0x88)
+  395: call 0xb
+  396: r1 = r7
+  397: r2 = r0
+  398: call ChecksumRewrite.Keep
+  399: r8 += 0x18
+  400: r1 = r6
+  401: r2 = *(u64 *)(r10 - 0x98)
+  402: r3 = r10
+  403: r3 += -0x70
+  404: r4 = 0x4
+  405: r5 = 0x0
+  406: call 0x9
+  407: r1 = r8
+  408: r2 = r0
+  409: call ChecksumRewrite.Keep
+  410: w0 = 0x0
+  411: exit
         ; insn 2: MapFd rule
         ; insn 9: MapFd results
         ; insn 22: Call ChecksumRewrite.Parse
-        ; insn 90: Call ChecksumRewrite.Keep
-        ; insn 132: Call ChecksumRewrite.Keep
-        ; insn 149: Call ChecksumRewrite.Keep
-        ; insn 158: Call ChecksumRewrite.Keep
-        ; insn 192: Call ChecksumRewrite.Keep
-        ; insn 206: Call ChecksumRewrite.Keep
-        ; insn 249: Call ChecksumRewrite.Keep
-        ; insn 292: Call ChecksumRewrite.Keep
-        ; insn 307: Call ChecksumRewrite.Keep
-        ; insn 403: Call ChecksumRewrite.Keep
-        ; insn 414: Call ChecksumRewrite.Keep
+        ; insn 89: Call ChecksumRewrite.Keep
+        ; insn 131: Call ChecksumRewrite.Keep
+        ; insn 148: Call ChecksumRewrite.Keep
+        ; insn 157: Call ChecksumRewrite.Keep
+        ; insn 191: Call ChecksumRewrite.Keep
+        ; insn 205: Call ChecksumRewrite.Keep
+        ; insn 248: Call ChecksumRewrite.Keep
+        ; insn 291: Call ChecksumRewrite.Keep
+        ; insn 306: Call ChecksumRewrite.Keep
+        ; insn 398: Call ChecksumRewrite.Keep
+        ; insn 409: Call ChecksumRewrite.Keep
 
 ChecksumRewrite.Errors:  ; 111 slots, stack 0 bytes (0 spilled)
     0: r6 = r1
@@ -999,7 +990,7 @@ ChecksumRewrite.Errors:  ; 111 slots, stack 0 bytes (0 spilled)
         ; insn 99: Call ChecksumRewrite.Note
         ; insn 108: Call ChecksumRewrite.Note
 
-ChecksumRewrite.Parse:  ; 103 slots, stack 40 bytes (0 spilled)
+ChecksumRewrite.Parse:  ; 97 slots, stack 40 bytes (0 spilled)
     0: r6 = r1
     1: r7 = r2
     2: *(u16 *)(r10 - 0x8) = 0x0
@@ -1009,7 +1000,7 @@ ChecksumRewrite.Parse:  ; 103 slots, stack 40 bytes (0 spilled)
     6: r3 += -0x8
     7: r4 = 0x2
     8: call 0x1a
-    9: if r0 != 0x0 goto +0x5b
+    9: if r0 != 0x0 goto +0x55
    10: w1 = *(u16 *)(r10 - 0x8)
    11: if w1 != 0x8 goto +0x18
    12: *(u8 *)(r10 - 0x18) = 0x0
@@ -1020,24 +1011,24 @@ ChecksumRewrite.Parse:  ; 103 slots, stack 40 bytes (0 spilled)
    17: r3 += -0x18
    18: r4 = 0x1
    19: call 0x1a
-   20: if r0 != 0x0 goto +0x50
+   20: if r0 != 0x0 goto +0x4a
    21: r1 = r6
    22: r2 = 0x17
    23: r3 = r10
    24: r3 += -0x20
    25: r4 = 0x1
    26: call 0x1a
-   27: if r0 != 0x0 goto +0x49
-   28: w1 = *(u8 *)(r10 - 0x18)
-   29: w1 &= 0xf
-   30: w1 *= 0x4
-   31: w1 += 0xe
-   32: *(u32 *)(r7 + 0x0) = w1
-   33: w1 = *(u8 *)(r10 - 0x20)
-   34: *(u8 *)(r7 + 0x8) = w1
-   35: goto +0xe
+   27: if r0 != 0x0 goto +0x43
+   28: w8 = *(u8 *)(r10 - 0x18)
+   29: w8 &= 0xf
+   30: w8 *= 0x4
+   31: w8 += 0xe
+   32: *(u32 *)(r7 + 0x0) = w8
+   33: w9 = *(u8 *)(r10 - 0x20)
+   34: *(u8 *)(r7 + 0x8) = w9
+   35: goto +0xf
    36: w1 = *(u16 *)(r10 - 0x8)
-   37: if w1 != 0xdd86 goto +0x3f
+   37: if w1 != 0xdd86 goto +0x39
    38: *(u8 *)(r10 - 0x28) = 0x0
    39: r1 = r6
    40: r2 = 0x14
@@ -1045,64 +1036,58 @@ ChecksumRewrite.Parse:  ; 103 slots, stack 40 bytes (0 spilled)
    42: r3 += -0x28
    43: r4 = 0x1
    44: call 0x1a
-   45: if r0 != 0x0 goto +0x37
-   46: *(u32 *)(r7 + 0x0) = 0x36
-   47: w1 = *(u8 *)(r10 - 0x28)
-   48: *(u8 *)(r7 + 0x8) = w1
-   49: *(u8 *)(r7 + 0x9) = 0x1
-   50: w1 = *(u8 *)(r7 + 0x8)
-   51: if w1 != 0x6 goto +0x5
-   52: w1 = *(u32 *)(r7 + 0x0)
-   53: w1 += 0x10
-   54: *(u32 *)(r7 + 0x4) = w1
-   55: w0 = 0x1
-   56: exit
-   57: w1 = *(u8 *)(r7 + 0x8)
-   58: if w1 != 0x11 goto +0x5
-   59: w1 = *(u32 *)(r7 + 0x0)
-   60: w1 += 0x6
-   61: *(u32 *)(r7 + 0x4) = w1
-   62: w0 = 0x1
-   63: exit
-   64: *(u8 *)(r10 - 0x10) = 0x0
-   65: w2 = *(u32 *)(r7 + 0x0)
-   66: r1 = r6
-   67: r3 = r10
-   68: r3 += -0x10
-   69: r4 = 0x1
-   70: call 0x1a
-   71: if r0 != 0x0 goto +0x1d
-   72: w1 = *(u32 *)(r7 + 0x0)
-   73: w1 += 0x2
-   74: *(u32 *)(r7 + 0x4) = w1
-   75: w1 = *(u8 *)(r7 + 0x9)
-   76: if w1 != 0x0 goto +0x9
-   77: w1 = *(u8 *)(r7 + 0x8)
-   78: if w1 != 0x1 goto +0x12
-   79: w1 = *(u8 *)(r10 - 0x10)
-   80: if w1 == 0x8 goto +0xe
-   81: w1 = *(u8 *)(r10 - 0x10)
-   82: w2 = 0x1
-   83: if w1 == 0x0 goto +0x1
-   84: w2 = 0x0
-   85: goto +0xc
-   86: w1 = *(u8 *)(r7 + 0x8)
-   87: if w1 != 0x3a goto +0x9
-   88: w1 = *(u8 *)(r10 - 0x10)
-   89: if w1 == 0x80 goto +0x5
-   90: w1 = *(u8 *)(r10 - 0x10)
-   91: w2 = 0x1
-   92: if w1 == 0x81 goto +0x1
-   93: w2 = 0x0
-   94: goto +0x3
-   95: w2 = 0x1
-   96: goto +0x1
-   97: w2 = 0x0
-   98: *(u8 *)(r7 + 0xa) = w2
-   99: w0 = *(u8 *)(r7 + 0xa)
-  100: exit
-  101: w0 = 0x0
-  102: exit
+   45: if r0 != 0x0 goto +0x31
+   46: w8 = 0x36
+   47: *(u32 *)(r7 + 0x0) = 0x36
+   48: w9 = *(u8 *)(r10 - 0x28)
+   49: *(u8 *)(r7 + 0x8) = w9
+   50: *(u8 *)(r7 + 0x9) = 0x1
+   51: if w9 != 0x6 goto +0x4
+   52: w8 += 0x10
+   53: *(u32 *)(r7 + 0x4) = w8
+   54: w0 = 0x1
+   55: exit
+   56: if w9 != 0x11 goto +0x4
+   57: w8 += 0x6
+   58: *(u32 *)(r7 + 0x4) = w8
+   59: w0 = 0x1
+   60: exit
+   61: *(u8 *)(r10 - 0x10) = 0x0
+   62: w2 = *(u32 *)(r7 + 0x0)
+   63: r1 = r6
+   64: r3 = r10
+   65: r3 += -0x10
+   66: r4 = 0x1
+   67: call 0x1a
+   68: if r0 != 0x0 goto +0x1a
+   69: w1 = *(u32 *)(r7 + 0x0)
+   70: w1 += 0x2
+   71: *(u32 *)(r7 + 0x4) = w1
+   72: w1 = *(u8 *)(r7 + 0x9)
+   73: if w1 != 0x0 goto +0x8
+   74: w1 = *(u8 *)(r7 + 0x8)
+   75: if w1 != 0x1 goto +0x10
+   76: w1 = *(u8 *)(r10 - 0x10)
+   77: if w1 == 0x8 goto +0xc
+   78: w0 = 0x1
+   79: if w1 == 0x0 goto +0x1
+   80: w0 = 0x0
+   81: goto +0xb
+   82: w1 = *(u8 *)(r7 + 0x8)
+   83: if w1 != 0x3a goto +0x8
+   84: w1 = *(u8 *)(r10 - 0x10)
+   85: if w1 == 0x80 goto +0x4
+   86: w0 = 0x1
+   87: if w1 == 0x81 goto +0x1
+   88: w0 = 0x0
+   89: goto +0x3
+   90: w0 = 0x1
+   91: goto +0x1
+   92: w0 = 0x0
+   93: *(u8 *)(r7 + 0xa) = w0
+   94: exit
+   95: w0 = 0x0
+   96: exit
 
 ChecksumRewrite.Words:  ; 42 slots, stack 16 bytes (16 spilled)
     0: *(u64 *)(r10 - 0x8) = r1

@@ -1,8 +1,8 @@
 object Nbpf.Compiler.Fixtures.TracingMaps
 
-TracingMaps.OnSyscall:  ; 20 slots, stack 8 bytes (0 spilled)
+TracingMaps.OnSyscall:  ; 19 slots, stack 8 bytes (0 spilled)
     0: call TracingMaps.IsTheTest
-    1: if w0 == 0x0 goto +0x10
+    1: if w0 == 0x0 goto +0xf
     2: call 0x9e
     3: *(u64 *)(r10 - 0x8) = 0x64
     4: r2 = r0
@@ -11,18 +11,17 @@ TracingMaps.OnSyscall:  ; 20 slots, stack 8 bytes (0 spilled)
     8: r3 += -0x8
     9: r4 = 0x1
    10: call 0x9c
-   11: if r0 == 0x0 goto +0x6
-   12: r1 = *(u64 *)(r0 + 0x0)
-   13: r1 += 0x1
-   14: *(u64 *)(r0 + 0x0) = r1
-   15: r2 = *(u64 *)(r0 + 0x0)
-   16: r1 = 0x5
-   17: call TracingMaps.Store
-   18: w0 = 0x0
-   19: exit
+   11: if r0 == 0x0 goto +0x5
+   12: r2 = *(u64 *)(r0 + 0x0)
+   13: r2 += 0x1
+   14: *(u64 *)(r0 + 0x0) = r2
+   15: r1 = 0x5
+   16: call TracingMaps.Store
+   17: w0 = 0x0
+   18: exit
         ; insn 0: Call TracingMaps.IsTheTest
         ; insn 5: MapFd perTask
-        ; insn 17: Call TracingMaps.Store
+        ; insn 16: Call TracingMaps.Store
 
 TracingMaps.OnSleep:  ; 71 slots, stack 24 bytes (0 spilled)
     0: r6 = r1
@@ -102,27 +101,26 @@ TracingMaps.OnSleep:  ; 71 slots, stack 24 bytes (0 spilled)
         ; insn 59: MapFd perTask
         ; insn 69: Call TracingMaps.Store
 
-TracingMaps.OnConnect:  ; 18 slots, stack 0 bytes (0 spilled)
+TracingMaps.OnConnect:  ; 17 slots, stack 0 bytes (0 spilled)
     0: r6 = *(u64 *)(r1 + 0x0)
     1: call TracingMaps.IsTheTest
-    2: if w0 == 0x0 goto +0xd
+    2: if w0 == 0x0 goto +0xc
     3: r2 = r6
     4: r1 = map[perSocket] ll
     6: r3 = 0x0
     7: r4 = 0x1
     8: call 0x6b
-    9: if r0 == 0x0 goto +0x6
-   10: r1 = *(u64 *)(r0 + 0x0)
-   11: r1 += 0x1
-   12: *(u64 *)(r0 + 0x0) = r1
-   13: r2 = *(u64 *)(r0 + 0x0)
-   14: r1 = 0x6
-   15: call TracingMaps.Store
-   16: w0 = 0x0
-   17: exit
+    9: if r0 == 0x0 goto +0x5
+   10: r2 = *(u64 *)(r0 + 0x0)
+   11: r2 += 0x1
+   12: *(u64 *)(r0 + 0x0) = r2
+   13: r1 = 0x6
+   14: call TracingMaps.Store
+   15: w0 = 0x0
+   16: exit
         ; insn 1: Call TracingMaps.IsTheTest
         ; insn 4: MapFd perSocket
-        ; insn 15: Call TracingMaps.Store
+        ; insn 14: Call TracingMaps.Store
 
 TracingMaps.OnReceive:  ; 21 slots, stack 8 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x8) = 0x0

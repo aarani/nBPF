@@ -8,8 +8,9 @@ namespace Nbpf.Compiler.Fixtures;
 /// the program's own comparison already told the verifier (and the compiler) as much. Each program is one case of that; <c>OptimizerTests</c> says which
 /// keep the compiler's comparison, and the kernel tests that every one loads and answers as its plain translation does. The answer is the parity of what was
 /// read: <see cref="XdpAction.Drop"/> for odd, <see cref="XdpAction.Tx"/> for even, <see cref="XdpAction.Pass"/> when the program gave up.
-/// <para>Each program copies what it read to a local of its own (<c>var n = read</c>) before it compares it. A field of what <c>TryRead</c> filled is loaded
-/// from the packet wherever it is used, and a second load is a value the comparison said nothing about, to the verifier as to the compiler.</para>
+/// <para>Most of the programs copy what they read to a local of their own (<c>var n = read</c>) before they compare it, which makes it one value whatever the
+/// compiler does with the reads. <see cref="FieldCompared"/> does not: what <c>TryRead</c> filled is read from the packet wherever it is used, and it is the
+/// compiler's making one load of the two reads that lets the comparison of the first speak for the second.</para>
 /// </summary>
 [BpfObject]
 public static partial class CheckedOffsets
@@ -23,6 +24,17 @@ public static partial class CheckedOffsets
         var p = ctx.Packet;
         if (!p.TryRead(14, out uint read)) return XdpAction.Pass;
         var n = read;
+        if (n > 64) return XdpAction.Pass;
+        if (!p.TryRead(18 + (int)n, out byte b)) return XdpAction.Pass;
+        return (b & 1) != 0 ? XdpAction.Drop : XdpAction.Tx;
+    }
+
+    /// <summary>The same with no local in between: the value compared and the value added to are two reads of the packet, which are one load.</summary>
+    [Xdp]
+    public static XdpAction FieldCompared(XdpContext ctx)
+    {
+        var p = ctx.Packet;
+        if (!p.TryRead(14, out uint n)) return XdpAction.Pass;
         if (n > 64) return XdpAction.Pass;
         if (!p.TryRead(18 + (int)n, out byte b)) return XdpAction.Pass;
         return (b & 1) != 0 ? XdpAction.Drop : XdpAction.Tx;

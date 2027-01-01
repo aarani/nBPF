@@ -67,28 +67,26 @@ MessageHelpers.WaitForEight:  ; 10 slots, stack 0 bytes (0 spilled)
     9: exit
         ; insn 2: Call MessageHelpers.Note
 
-MessageHelpers.Note:  ; 24 slots, stack 8 bytes (0 spilled)
+MessageHelpers.Note:  ; 22 slots, stack 8 bytes (0 spilled)
     0: r6 = r1
     1: *(u32 *)(r10 - 0x8) = 0x0
     2: r1 = map[seen] ll
     4: r2 = r10
     5: r2 += -0x8
     6: call 0x1
-    7: if r0 == 0x0 goto +0xe
+    7: if r0 == 0x0 goto +0xc
     8: r1 = *(u64 *)(r0 + 0x0)
-    9: r2 = r1
-   10: w2 += 0x1
-   11: *(u64 *)(r0 + 0x0) = r2
-   12: w1 += 0x1
-   13: *(u32 *)(r10 - 0x8) = w1
-   14: r1 = map[seen] ll
-   16: r2 = r10
-   17: r2 += -0x8
-   18: call 0x1
-   19: if r0 == 0x0 goto +0x2
-   20: w1 = w6
-   21: *(u64 *)(r0 + 0x0) = r1
-   22: r0 = 0x0
-   23: exit
+    9: w1 += 0x1
+   10: *(u64 *)(r0 + 0x0) = r1
+   11: *(u32 *)(r10 - 0x8) = w1
+   12: r1 = map[seen] ll
+   14: r2 = r10
+   15: r2 += -0x8
+   16: call 0x1
+   17: if r0 == 0x0 goto +0x2
+   18: w1 = w6
+   19: *(u64 *)(r0 + 0x0) = r1
+   20: r0 = 0x0
+   21: exit
         ; insn 2: MapFd seen
-        ; insn 14: MapFd seen
+        ; insn 12: MapFd seen

@@ -70,9 +70,20 @@ public sealed class IlToIr
         LoopChecker.Run(module, Options, Diagnostics);
         if (Options.Optimize && !Diagnostics.HasErrors)
         {
-            // Last, when nothing is left to read the program as it was written: the loop check reads a bound off the very mask this may remove.
+            // Last, when nothing is left to read the program as it was written: the loop check reads a bound off the very mask this may remove, and is
+            // to say the same of a program whether or not its repeated reads were made one.
+            var packets = new PacketWrites(callersFirst);
             foreach (var function in module.Functions)
             {
+                // Constants folded first, so that two of them are not taken for one value to keep in a register.
+                Simplify.Run(function);
+                if (CommonValues.Run(function, packets))
+                {
+                    // A local that was only read back after it was stored is not read any more.
+                    DeadStores.Run(function);
+                    StackAccounting.Frame(function);
+                }
+
                 Simplify.Run(function);
                 Verified(function);
             }

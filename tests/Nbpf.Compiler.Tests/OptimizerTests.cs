@@ -50,6 +50,41 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
 
     private static IrInst Binary(BinOp op, IrInst left, IrInst right) => Value(Op.Binary, (int)op, 0, left, right);
 
+    /// <summary>
+    /// A chain where every step uses the one before twice (<c>h ^= h >> 7</c>, over and over) has as many ways down it as two to the power of its length:
+    /// whatever walks an expression has to look at each instruction once. Sixty steps would not finish otherwise.
+    /// </summary>
+    [Fact]
+    public void A_long_chain_that_uses_each_step_twice_is_walked_once()
+    {
+        var step = Load(MemType.U8);
+        for (var i = 0; i < 60; i++)
+            step = Binary(BinOp.Xor, step, Binary(BinOp.UShr, step, Const(1)));
+        var ranged = System.Threading.Tasks.Task.Run(() => (new ValueRanges().Max(step), new ValueRanges(asTheVerifier: true).Max(step)));
+        Assert.True(ranged.Wait(TimeSpan.FromSeconds(20)), "the range of the chain was not found in time");
+        Assert.Equal((255u, 255u), ranged.Result);
+
+        // And round a loop, where each step is found while the loop's own value is still being worked out.
+        var round = Value(Op.Phi);
+        var inLoop = round;
+        for (var i = 0; i < 60; i++)
+            inLoop = Binary(BinOp.And, Binary(BinOp.Xor, inLoop, Binary(BinOp.UShr, inLoop, Const(1))), Const(255));
+        round.Operands.AddRange([Const(3), inLoop]);
+        var looped = System.Threading.Tasks.Task.Run(() => new ValueRanges().Max(inLoop));
+        Assert.True(looped.Wait(TimeSpan.FromSeconds(20)), "the range of the chain round a loop was not found in time");
+        Assert.Equal(255u, looped.Result);
+
+        // The same shape in a program: the packet-bounds fixture's hash, compiled whole.
+        using var set = new Nbpf.Compiler.IL.AssemblySet();
+        var assembly = set.Open(typeof(Nbpf.Compiler.NegativeFixtures.PacketBounds).Assembly.Location);
+        var diagnostics = new DiagnosticBag();
+        var model = Assert.Single(ObjectModelReader.Read(assembly, diagnostics, t => t.FullName.EndsWith(".PacketBounds", StringComparison.Ordinal)));
+        model.Programs.RemoveAll(p => p.Method.Name != "OffsetFromALongHash");
+        var compiled = System.Threading.Tasks.Task.Run(() => BackendCompiler.Compile(new IlToIr(model, diagnostics).BuildModule(), diagnostics));
+        Assert.True(compiled.Wait(TimeSpan.FromSeconds(20)), "the compiler did not finish");
+        Assert.Empty(diagnostics);
+    }
+
     [Fact]
     public void A_value_s_range_follows_loads_masks_shifts_sums_and_products()
     {
@@ -233,6 +268,8 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
     public void An_offset_the_program_compared_with_a_constant_is_not_compared_again()
     {
         Assert.Equal(0, OffsetComparisons(Lines("CheckedOffsets", "AfterAComparison")));
+        // Compared in one read of the field and added to in another: one load, so one value.
+        Assert.Equal(0, OffsetComparisons(Lines("CheckedOffsets", "FieldCompared")));
         // A signed comparison, of a value that cannot be negative.
         Assert.Equal(0, OffsetComparisons(Lines("CheckedOffsets", "SignedComparison")));
         // The plain translation compares every variable offset.
@@ -286,6 +323,53 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.DoesNotContain(Lines("SelftestLoop4", "Combinations"), l => l.Contains("&= 0x1f"));
         // Round a kernel function a verifier may forget the counter (an iterator's next is one), so nothing is taken from the count of such a loop.
         Assert.Contains(Lines("KfuncCountedLoop", "OnTest"), l => l.Contains("&= 0x1f"));
+    }
+
+    // ------------------------------------------------------------ repeated reads
+
+    private static int Loads(List<string> lines, string what) => lines.Count(l => Regex.IsMatch(l, @"^w\d = \*\(" + Regex.Escape(what)));
+
+    [Fact]
+    public void A_field_read_again_is_loaded_once()
+    {
+        // The TTL, at 22 bytes into the frame, read three times with stores to a map value in between.
+        Assert.Equal(1, Loads(Lines("RepeatedReads", "FieldReadAgain"), "u8 *)(r6 + 0x16)"));
+        // The plain translation reads the header's copy on the stack at every use: the TTL three times and the protocol once.
+        Assert.Equal(4, Loads(Lines("RepeatedReads", "FieldReadAgain", optimize: false), "u8 *)"));
+
+        // The parse: the header length once for its three reads, the flags byte once for its six, and of the record it fills only the count of VLAN
+        // tags is loaded (it is added to in a loop that may not run), where the protocol was loaded back for each of four comparisons.
+        var parse = Lines("PacketParse", "Read");
+        Assert.Equal(1, Loads(parse, "u8 *)(r0 + 0x0)"));
+        Assert.Equal(1, Loads(parse, "u8 *)(r1 + 0xd)"));
+        Assert.Equal(1, parse.Count(l => Regex.IsMatch(l, @"^w\d = \*\(u\d+ \*\)\(r3 \+")));
+    }
+
+    [Fact]
+    public void A_field_is_loaded_again_after_a_write_that_may_be_to_it_and_after_a_call()
+    {
+        // A store through another pointer into the packet, and a map lookup, between two reads of the TTL.
+        Assert.Equal(2, Loads(Lines("RepeatedReads", "PacketWrittenBetween"), "u8 *)(r6 + 0x16)"));
+        Assert.Equal(2, Loads(Lines("RepeatedReads", "CallBetween"), "u8 *)(r6 + 0x16)"));
+    }
+
+    [Theory]
+    [InlineData("StoredThenRead")]
+    [InlineData("StoredOnTwoWays")]
+    [InlineData("StoredInALoop")]
+    public void A_field_read_back_after_it_was_stored_is_not_loaded(string program)
+    {
+        // The only 32-bit loads left are the two of the context, for the packet's ends: nothing is read back from the map value.
+        Assert.Equal(2, Loads(Lines("RepeatedReads", program), "u32 *)"));
+        Assert.True(Loads(Lines("RepeatedReads", program, optimize: false), "u32 *)") > 2);
+    }
+
+    [Fact]
+    public void A_value_computed_twice_is_computed_once_but_again_after_its_operand_was_compared()
+    {
+        Assert.Equal(1, Lines("RepeatedReads", "ComputedTwice").Count(l => l.EndsWith("*= 0x3", StringComparison.Ordinal)));
+        // The verifier knows more of the compared register after the branch, so the product made from it there is not the one made before.
+        Assert.Equal(2, Lines("RepeatedReads", "ComputedAfterAComparison").Count(l => l.EndsWith("*= 0x3", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -813,6 +897,14 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
     [InlineData("PacketRewrite", "Rewrite", "after", 16, false)]
     [InlineData("LoopOverPacket", "Run", "total", 8, false)]
     [InlineData("TcClassifier", "Classify", "seen", 8, true)]
+    [InlineData("RepeatedReads", "FieldReadAgain", "seen", 16, false)]
+    [InlineData("RepeatedReads", "PacketWrittenBetween", "seen", 16, false)]
+    [InlineData("RepeatedReads", "CallBetween", "seen", 16, false)]
+    [InlineData("RepeatedReads", "StoredThenRead", "seen", 16, false)]
+    [InlineData("RepeatedReads", "StoredOnTwoWays", "seen", 16, false)]
+    [InlineData("RepeatedReads", "StoredInALoop", "seen", 16, false)]
+    [InlineData("RepeatedReads", "ComputedTwice", "seen", 16, false)]
+    [InlineData("RepeatedReads", "ComputedAfterAComparison", "seen", 16, false)]
     public void An_optimized_program_gives_the_answers_of_the_plain_translation(string fixture, string program, string map, int valueSize, bool tc)
     {
         var plain = Module(fixture, optimize: false);

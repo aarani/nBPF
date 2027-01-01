@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.SelftestPktAccess
 
-SelftestPktAccess.TestPktAccess:  ; 83 slots, stack 16 bytes (16 spilled)
+SelftestPktAccess.TestPktAccess:  ; 82 slots, stack 16 bytes (16 spilled)
     0: r6 = r1
     1: w7 = *(u32 *)(r6 + 0x50)
     2: w8 = *(u32 *)(r6 + 0x4c)
@@ -10,84 +10,83 @@ SelftestPktAccess.TestPktAccess:  ; 83 slots, stack 16 bytes (16 spilled)
     6: *(u64 *)(r10 - 0x10) = r0
     7: r1 = r8
     8: r1 += 0xe
-    9: if r1 > r7 goto +0x47
+    9: if r1 > r7 goto +0x46
    10: w1 = *(u16 *)(r8 + 0xc)
    11: if w1 != 0x8 goto +0xe
    12: r9 = r8
    13: r9 += 0xe
-   14: r1 = r9
-   15: r1 += 0x14
-   16: if r1 > r7 goto +0x40
-   17: w1 = *(u8 *)(r8 + 0xe)
-   18: w1 &= 0xf
-   19: r1 *= 0x4
+   14: r2 = r9
+   15: r2 += 0x14
+   16: if r2 > r7 goto +0x3f
+   17: w2 = *(u8 *)(r8 + 0xe)
+   18: w2 &= 0xf
+   19: r2 *= 0x4
    20: w0 = *(u8 *)(r8 + 0x17)
    21: *(u64 *)(r10 - 0x10) = r0
-   22: r9 += r1
+   22: r9 += r2
    23: w0 = 0x1
    24: *(u64 *)(r10 - 0x8) = r0
-   25: goto +0xe
-   26: w1 = *(u16 *)(r8 + 0xc)
-   27: if w1 == 0xdd86 goto +0x2
-   28: r9 = r8
-   29: goto +0xa
-   30: r9 = r8
-   31: r9 += 0xe
-   32: r1 = r9
-   33: r1 += 0x28
-   34: if r1 > r7 goto +0x2e
-   35: w0 = *(u8 *)(r8 + 0x14)
-   36: *(u64 *)(r10 - 0x10) = r0
-   37: r9 += 0x28
-   38: w0 = 0x1
-   39: *(u64 *)(r10 - 0x8) = r0
-   40: r1 = r6
-   41: call SelftestPktAccess.Subprog1
-   42: w2 = *(u32 *)(r6 + 0x0)
-   43: w2 *= 0x2
-   44: if w0 != w2 goto +0x24
-   45: r2 = r6
-   46: r1 = 0x2
-   47: call SelftestPktAccess.Subprog2
-   48: w2 = *(u32 *)(r6 + 0x0)
-   49: w2 *= 0x2
-   50: if w0 != w2 goto +0x1e
-   51: r2 = r6
-   52: r1 = 0x3
-   53: call SelftestPktAccess.Subprog3
-   54: w2 = *(u32 *)(r6 + 0x0)
-   55: w2 *= 0x3
-   56: w3 = *(u32 *)(r6 + 0x28)
-   57: w2 *= w3
-   58: if w0 != w2 goto +0x16
-   59: r0 = *(u64 *)(r10 - 0x8)
-   60: if w0 == 0x0 goto +0x12
-   61: r1 = r9
-   62: r1 -= r8
-   63: w2 = w1
-   64: r1 = r6
-   65: call SelftestPktAccess.WriteSubprog
-   66: if w0 != 0x0 goto +0xe
-   67: r1 = r9
-   68: r1 += 0x14
-   69: if r1 > r7 goto +0xb
-   70: r0 = *(u64 *)(r10 - 0x10)
-   71: if w0 != 0x6 goto +0x9
-   72: r1 = r9
-   73: r1 += 0x12
-   74: if r1 > r7 goto +0x6
-   75: w1 = *(u16 *)(r9 + 0x12)
-   76: if w1 != 0x7b00 goto +0x2
-   77: w0 = 0x0
-   78: exit
-   79: w0 = -0x1
-   80: exit
-   81: w0 = 0x2
-   82: exit
-        ; insn 41: Call SelftestPktAccess.Subprog1
-        ; insn 47: Call SelftestPktAccess.Subprog2
-        ; insn 53: Call SelftestPktAccess.Subprog3
-        ; insn 65: Call SelftestPktAccess.WriteSubprog
+   25: goto +0xd
+   26: if w1 == 0xdd86 goto +0x2
+   27: r9 = r8
+   28: goto +0xa
+   29: r9 = r8
+   30: r9 += 0xe
+   31: r1 = r9
+   32: r1 += 0x28
+   33: if r1 > r7 goto +0x2e
+   34: w0 = *(u8 *)(r8 + 0x14)
+   35: *(u64 *)(r10 - 0x10) = r0
+   36: r9 += 0x28
+   37: w0 = 0x1
+   38: *(u64 *)(r10 - 0x8) = r0
+   39: r1 = r6
+   40: call SelftestPktAccess.Subprog1
+   41: w2 = *(u32 *)(r6 + 0x0)
+   42: w2 *= 0x2
+   43: if w0 != w2 goto +0x24
+   44: r2 = r6
+   45: r1 = 0x2
+   46: call SelftestPktAccess.Subprog2
+   47: w2 = *(u32 *)(r6 + 0x0)
+   48: w2 *= 0x2
+   49: if w0 != w2 goto +0x1e
+   50: r2 = r6
+   51: r1 = 0x3
+   52: call SelftestPktAccess.Subprog3
+   53: w2 = *(u32 *)(r6 + 0x0)
+   54: w2 *= 0x3
+   55: w3 = *(u32 *)(r6 + 0x28)
+   56: w2 *= w3
+   57: if w0 != w2 goto +0x16
+   58: r0 = *(u64 *)(r10 - 0x8)
+   59: if w0 == 0x0 goto +0x12
+   60: r1 = r9
+   61: r1 -= r8
+   62: w2 = w1
+   63: r1 = r6
+   64: call SelftestPktAccess.WriteSubprog
+   65: if w0 != 0x0 goto +0xe
+   66: r1 = r9
+   67: r1 += 0x14
+   68: if r1 > r7 goto +0xb
+   69: r0 = *(u64 *)(r10 - 0x10)
+   70: if w0 != 0x6 goto +0x9
+   71: r1 = r9
+   72: r1 += 0x12
+   73: if r1 > r7 goto +0x6
+   74: w1 = *(u16 *)(r9 + 0x12)
+   75: if w1 != 0x7b00 goto +0x2
+   76: w0 = 0x0
+   77: exit
+   78: w0 = -0x1
+   79: exit
+   80: w0 = 0x2
+   81: exit
+        ; insn 40: Call SelftestPktAccess.Subprog1
+        ; insn 46: Call SelftestPktAccess.Subprog2
+        ; insn 52: Call SelftestPktAccess.Subprog3
+        ; insn 64: Call SelftestPktAccess.WriteSubprog
 
 SelftestPktAccess.Subprog1:  ; 3 slots, stack 0 bytes (0 spilled)
     0: w0 = *(u32 *)(r1 + 0x0)
