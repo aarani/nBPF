@@ -3,7 +3,8 @@ name: Guest pins
 # Monthly: moves the pins of the guest `dotnet nbpf` boots, the .NET runtime image, vstest and the network tools (eng/bump-guest-pins.cs), runs the tool with what it found,
 # and opens a pull request from the branch bump/guest-pins (or moves the one that is open). It tries them before it opens one because GitHub runs no workflows
 # on a pull request its own token opened. docs/guest-image-and-test-runner-pins.md says who merges it and what has to follow. On a pull request that changes
-# this file or the script, the looking and the trying run, and nothing is proposed.
+# this file or the script, it looks, writes what it found a second time as the job that proposes does, and proposes nothing: the tool boots that pull request's
+# pins in Live kernels, which is also what builds the kernels they are to run on.
 #
 # The repository setting "Allow GitHub Actions to create and approve pull requests" (Actions) lets it open one. With a secret VSCODE_BUMP_TOKEN, the token of
 # the VS Code bump, the pull request gets its checks like any other; without it, it says how to start them.
@@ -44,9 +45,6 @@ jobs:
       bpftool_amd64: ${{ steps.pins.outputs.bpftool_amd64 }}
       bpftool_arm64: ${{ steps.pins.outputs.bpftool_arm64 }}
       open: ${{ steps.pins.outputs.changed == 'true' && steps.proposed.outputs.found != 'true' }}
-    env:
-      # The kernels main published; a pull request tries with those its own repository's runs publish.
-      NBPF_KERNEL_REGISTRY: ghcr.io/${{ github.repository_owner }}/nbpf-kernels${{ github.event_name == 'pull_request' && '-ci' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,6 +59,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: dotnet run eng/bump-guest-pins.cs
 
+      # The two jobs write the pins apart: the second from what the first says it found, and it has to write the same.
+      - name: Write what it found again, from its outputs
+        env:
+          DIGEST: ${{ steps.pins.outputs.digest }}
+          VERSION: ${{ steps.pins.outputs.version }}
+          SHA512: ${{ steps.pins.outputs.sha512 }}
+          SNAPSHOT: ${{ steps.pins.outputs.snapshot }}
+          BPFTOOL: ${{ steps.pins.outputs.bpftool }}
+          BPFTOOL_AMD64: ${{ steps.pins.outputs.bpftool_amd64 }}
+          BPFTOOL_ARM64: ${{ steps.pins.outputs.bpftool_arm64 }}
+        run: |
+          cp -r src/Nbpf.Tool/Registry "$RUNNER_TEMP/looked"
+          git checkout --quiet src/Nbpf.Tool/Registry
+          dotnet run eng/bump-guest-pins.cs -- apply "$DIGEST" "$VERSION" "$SHA512" "$SNAPSHOT" "$BPFTOOL" "$BPFTOOL_AMD64" "$BPFTOOL_ARM64"
+          diff -r "$RUNNER_TEMP/looked" src/Nbpf.Tool/Registry
+
       - name: Look for a pull request that proposes them
         id: proposed
         if: steps.pins.outputs.changed == 'true' && github.event_name != 'pull_request'
@@ -74,7 +88,7 @@ jobs:
           fi
 
       - name: Install QEMU and enable KVM
-        if: github.event_name == 'pull_request' || (steps.pins.outputs.changed == 'true' && steps.proposed.outputs.found != 'true')
+        if: github.event_name != 'pull_request' && steps.pins.outputs.changed == 'true' && steps.proposed.outputs.found != 'true'
         timeout-minutes: 15
         run: |
           sudo apt-get update -qq
@@ -86,13 +100,13 @@ jobs:
 
       # The tutorial's test project is vstest's and TestingPlatform's are not: both ways the guest runs tests, on one kernel. Network runs the guest's tools.
       - name: Run the tool with them
-        if: github.event_name == 'pull_request' || (steps.pins.outputs.changed == 'true' && steps.proposed.outputs.found != 'true')
+        if: github.event_name != 'pull_request' && steps.pins.outputs.changed == 'true' && steps.proposed.outputs.found != 'true'
         run: |
           dotnet run --project src/Nbpf.Tool -c Release -- test examples/Tutorial --kernels target
           dotnet run --project src/Nbpf.Tool -c Release -- test examples/TestingPlatform --kernels target
           dotnet run --project src/Nbpf.Tool -c Release -- test examples/Network --kernels target
 
-  # The only job that can write: it writes the pins it was told of into the two files and opens the pull request.
+  # The only job that can write: it writes the pins it was told of into the three files and opens the pull request.
   open:
     name: open the pull request
     needs: try
