@@ -323,4 +323,7 @@ public sealed class IrModule(Frontend.BpfObjectModel obj)
 
     /// <summary>The oldest kernel the object has to load on (<c>--target-kernel</c>), where what the object declares depends on it.</summary>
     public Helpers.KernelVersion TargetKernel { get; init; }
+
+    /// <summary>Whether the object is compiled to cost less where that changes nothing it does (<c>CompilerOptions.Optimize</c>).</summary>
+    public bool Optimize { get; init; } = true;
 }

@@ -62,6 +62,7 @@ Design and reference documents of nBPF, one topic to a file. The user guides and
 - [compiler/packet-access.md](compiler/packet-access.md): header types, the packet cursor and what is refused at compile time.
 - [compiler/program-types-and-contexts.md](compiler/program-types-and-contexts.md): the generated context types and the attribute of each program type.
 - [compiler/tracing-programs.md](compiler/tracing-programs.md): typed arguments of fentry, kprobes, uprobes, USDT, LSM and struct_ops programs, and tracepoint fields.
+- [compiler/optimization.md](compiler/optimization.md): what the compiler does to make a program smaller and cheaper, when each pass applies, and what is not optimized.
 - [compiler/design-rules.md](compiler/design-rules.md): the rules to hold to while changing the compiler.
 - [compiler/milestones.md](compiler/milestones.md): M0 to M14, what each had to do and whether it is done.
 - [compiler/open-items.md](compiler/open-items.md): what is still open and everything that remains.

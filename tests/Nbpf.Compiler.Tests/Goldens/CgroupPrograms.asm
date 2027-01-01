@@ -90,34 +90,29 @@ CgroupPrograms.Sysctl:  ; 8 slots, stack 0 bytes (0 spilled)
     7: exit
         ; insn 3: Call CgroupPrograms.Count
 
-CgroupPrograms.SetOption:  ; 27 slots, stack 8 bytes (0 spilled)
+CgroupPrograms.SetOption:  ; 22 slots, stack 0 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x18)
-    1: if w2 != 0x1 goto +0x15
+    1: if w2 != 0x1 goto +0x12
     2: w2 = *(u32 *)(r1 + 0x1c)
-    3: if w2 != 0x24 goto +0x13
+    3: if w2 != 0x24 goto +0x10
     4: r2 = *(u64 *)(r1 + 0x8)
     5: r1 = *(u64 *)(r1 + 0x10)
     6: r3 = r2
     7: r3 += 0x4
-    8: if r3 > r1 goto +0x10
-    9: w1 = *(u32 *)(r2 + 0x0)
-   10: *(u32 *)(r10 - 0x8) = w1
-   11: goto +0x2
-   12: w0 = 0x1
-   13: exit
-   14: w1 = *(u32 *)(r10 - 0x8)
-   15: w2 = 0x1
-   16: if w1 == 0xbad goto +0x1
-   17: w2 = 0x0
-   18: w1 = 0x1
-   19: if w2 == 0x0 goto +0x1
-   20: w1 = 0x0
-   21: w0 = w1
-   22: exit
-   23: w0 = 0x1
-   24: exit
-   25: *(u32 *)(r10 - 0x8) = 0x0
-   26: goto -0xf
+    8: if r3 <= r1 goto +0x2
+    9: w0 = 0x1
+   10: exit
+   11: w1 = *(u32 *)(r2 + 0x0)
+   12: w2 = 0x1
+   13: if w1 == 0xbad goto +0x1
+   14: w2 = 0x0
+   15: w1 = 0x1
+   16: if w2 == 0x0 goto +0x1
+   17: w1 = 0x0
+   18: w0 = w1
+   19: exit
+   20: w0 = 0x1
+   21: exit
 
 CgroupPrograms.Count:  ; 14 slots, stack 8 bytes (0 spilled)
     0: *(u32 *)(r10 - 0x8) = w1

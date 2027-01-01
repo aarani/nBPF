@@ -11,4 +11,5 @@ dotnet run --project src/Nbpf.Compiler -c Release -- verify <assembly.dll> [--ty
 ```
 
 `dump` prints the IL as the compiler reads it, `ir` its SSA form, `asm` the BPF instructions, `obj` writes the object
-files, and `verify` loads them into the running kernel (Linux, with BPF privileges).
+files, and `verify` loads them into the running kernel (Linux, with BPF privileges). `ir`, `asm`, `obj` and `verify` take
+`--no-optimize`, which writes the plain translation without the [optimizer](optimization.md)'s passes.

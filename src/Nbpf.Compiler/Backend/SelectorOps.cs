@@ -119,9 +119,10 @@ internal sealed partial class Selector
                 if (inst.Aux is Analysis.PacketCover cover && !TryImm(inst.Operands[1], out _))
                 {
                     // The pointer the check compared, plus how far past it this is: the verifier knows the range of that pointer, not of one built again.
-                    Mov(at, _checked[cover.Check], false);
-                    if (cover.Delta != 0)
-                        AluImm(Isa.ADD, at, checked((int)cover.Delta), false);
+                    var (compared, past) = _checked[cover.Check];
+                    Mov(at, compared, false);
+                    if (past + cover.Delta != 0)
+                        AluImm(Isa.ADD, at, checked((int)(past + cover.Delta)), false);
                 }
                 else if (TryImm(inst.Operands[1], out var constant))
                 {
@@ -462,6 +463,12 @@ internal sealed partial class Selector
                 return (Reg10, _m.SlotOffsets[(IrSlot)pointer.Aux!] + pointer.Imm + extra);
             case Op.Refine or Op.MapValueRef or Op.InnerMap:
                 return Fold(pointer.Operands[0], extra);
+            // A place in the packet is the pointer its check compared and an offset: the cursor's own register at a constant offset, so a field is read
+            // as `*(data + offset + field)` with no pointer made for it.
+            case Op.PacketRefAt when TryImm(pointer.Operands[1], out var constant) && constant >= 0:
+                return (RegsOf(pointer.Operands[0])[0], constant + extra);
+            case Op.PacketRefAt when pointer.Aux is Analysis.PacketCover cover && _checked.TryGetValue(cover.Check, out var compared):
+                return (compared.Reg, compared.Off + cover.Delta + extra);
             case Op.Binary when pointer.Shape == IrShape.Ptr && pointer.BinOp is BinOp.Add or BinOp.Sub
                                 && pointer.Operands[1].Op == Op.Const:
                 var step = pointer.BinOp == BinOp.Add ? pointer.Operands[1].Imm : -pointer.Operands[1].Imm;
@@ -668,11 +675,12 @@ internal sealed partial class Selector
                 JumpToLabel(opcode, fail, dst, src, imm);
         }
 
+        // What was compared, as a register and an offset from it: what a covered RefAt and the copy read through.
+        var (from, fromOff) = (pointer, 0);
         if (TryImm(offset, out var constant) && constant >= 0 && constant <= MaxPacketOffset - size)
         {
-            Mov(pointer, cursor[0], false);
-            if (constant != 0)
-                AluImm(Isa.ADD, pointer, constant, false);
+            // The verifier gives the range to the cursor's register too, so no pointer is made for the offset: only the limit is.
+            (from, fromOff) = (cursor[0], constant);
         }
         else
         {
@@ -686,16 +694,16 @@ internal sealed partial class Selector
             AluReg(Isa.ADD, pointer, wide, false);
         }
 
-        _checked[inst] = pointer;
+        _checked[inst] = (from, fromOff);
 
         // The check the verifier understands: the packet pointer plus the size, against data_end.
         var limit = _m.NewVirtual();
-        Mov(limit, pointer, false);
-        AluImm(Isa.ADD, limit, size, false);
+        Mov(limit, from, false);
+        AluImm(Isa.ADD, limit, fromOff + size, false);
         FailJump(Isa.Jmp(Isa.JGT, Isa.X, false), limit, cursor[1]);
 
         if (inst.Op == Op.PacketTryRead)
-            CopyFromPacket(pointer, inst.Operands[2], size);
+            CopyFromPacket(from, fromOff, inst.Operands[2], size);
 
         if (successBlock is not null)
         {
@@ -726,11 +734,10 @@ internal sealed partial class Selector
         return block;
     }
 
-    private void CopyFromPacket(int source, IrInst destination, int size)
+    private void CopyFromPacket(int source, int sourceOff, IrInst destination, int size)
     {
         var (baseReg, off) = Address(destination, 0);
         var strict = StrictAlignment(destination, baseReg);
-        var sourceOff = 0;
         for (var at = 0; at < size;)
         {
             var chunk = Chunk(size - at, off + at, strict);

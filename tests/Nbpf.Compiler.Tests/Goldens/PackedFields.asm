@@ -1,86 +1,39 @@
 object Nbpf.Compiler.Fixtures.PackedFields
 
-PackedFields.FoldsOddFields:  ; 80 slots, stack 24 bytes (0 spilled)
-    0: w2 = *(u32 *)(r1 + 0x0)
+PackedFields.FoldsOddFields:  ; 33 slots, stack 8 bytes (0 spilled)
+    0: w6 = *(u32 *)(r1 + 0x0)
     1: w1 = *(u32 *)(r1 + 0x4)
-    2: r3 = r2
-    3: r3 += 0xf
-    4: if r3 > r1 goto +0x46
-    5: r1 = *(u64 *)(r2 + 0x0)
-    6: *(u64 *)(r10 - 0x10) = r1
-    7: w1 = *(u32 *)(r2 + 0x8)
-    8: *(u32 *)(r10 - 0x8) = w1
-    9: w1 = *(u16 *)(r2 + 0xc)
-   10: *(u16 *)(r10 - 0x4) = w1
-   11: w1 = *(u8 *)(r2 + 0xe)
-   12: *(u8 *)(r10 - 0x2) = w1
-   13: goto +0x2
-   14: w0 = 0x2
-   15: exit
-   16: *(u32 *)(r10 - 0x18) = 0x0
-   17: r1 = map[folded] ll
-   19: r2 = r10
-   20: r2 += -0x18
-   21: call 0x1
-   22: r1 = r0
-   23: if r1 == 0x0 goto +0x31
-   24: w2 = *(u8 *)(r10 - 0x10)
-   25: w2 = w2
-   26: w3 = *(u8 *)(r10 - 0xf)
-   27: w4 = *(u8 *)(r10 - 0xe)
-   28: w4 <<= 0x8
-   29: w3 |= w4
-   30: w3 = w3
-   31: r3 <<= 0x8
-   32: r2 += r3
-   33: w3 = *(u8 *)(r10 - 0xd)
-   34: w4 = *(u8 *)(r10 - 0xc)
-   35: w4 <<= 0x8
-   36: w3 |= w4
-   37: w4 = *(u8 *)(r10 - 0xb)
-   38: w6 = *(u8 *)(r10 - 0xa)
-   39: w6 <<= 0x8
-   40: w4 |= w6
-   41: w4 <<= 0x10
-   42: w3 |= w4
-   43: w3 = w3
-   44: r4 = 0x1f
-   45: r3 *= r4
-   46: w4 = *(u8 *)(r10 - 0x9)
-   47: w6 = *(u8 *)(r10 - 0x8)
-   48: w6 <<= 0x8
-   49: w4 |= w6
-   50: w6 = *(u8 *)(r10 - 0x7)
-   51: w7 = *(u8 *)(r10 - 0x6)
-   52: w7 <<= 0x8
-   53: w6 |= w7
-   54: w6 <<= 0x10
-   55: w4 |= w6
-   56: w6 = *(u8 *)(r10 - 0x5)
-   57: w7 = *(u8 *)(r10 - 0x4)
-   58: w7 <<= 0x8
-   59: w6 |= w7
-   60: w7 = *(u8 *)(r10 - 0x3)
-   61: w8 = *(u8 *)(r10 - 0x2)
-   62: w8 <<= 0x8
-   63: w7 |= w8
-   64: w7 <<= 0x10
-   65: w6 |= w7
-   66: r6 <<= 0x20
-   67: r4 |= r6
-   68: r3 += r4
-   69: r2 ^= r3
-   70: *(u64 *)(r1 + 0x0) = r2
-   71: w0 = 0x1
-   72: exit
-   73: w0 = 0x0
-   74: exit
-   75: *(u64 *)(r10 - 0x10) = 0x0
-   76: *(u32 *)(r10 - 0x8) = 0x0
-   77: *(u16 *)(r10 - 0x4) = 0x0
-   78: *(u8 *)(r10 - 0x2) = 0x0
-   79: goto -0x42
-        ; insn 17: MapFd folded
+    2: r2 = r6
+    3: r2 += 0xf
+    4: if r2 <= r1 goto +0x2
+    5: w0 = 0x2
+    6: exit
+    7: *(u32 *)(r10 - 0x8) = 0x0
+    8: r1 = map[folded] ll
+   10: r2 = r10
+   11: r2 += -0x8
+   12: call 0x1
+   13: r1 = r0
+   14: if r1 == 0x0 goto +0x10
+   15: w2 = *(u8 *)(r6 + 0x0)
+   16: w2 = w2
+   17: w3 = *(u16 *)(r6 + 0x1)
+   18: w3 = w3
+   19: r3 <<= 0x8
+   20: r2 += r3
+   21: w3 = *(u32 *)(r6 + 0x3)
+   22: w3 = w3
+   23: r4 = 0x1f
+   24: r3 *= r4
+   25: r4 = *(u64 *)(r6 + 0x7)
+   26: r3 += r4
+   27: r2 ^= r3
+   28: *(u64 *)(r1 + 0x0) = r2
+   29: w0 = 0x1
+   30: exit
+   31: w0 = 0x0
+   32: exit
+        ; insn 8: MapFd folded
 
 PackedFields.FetchesTheOldValue:  ; 19 slots, stack 8 bytes (0 spilled)
     0: *(u32 *)(r10 - 0x8) = 0x0

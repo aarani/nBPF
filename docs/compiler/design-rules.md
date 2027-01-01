@@ -11,6 +11,7 @@
 3. **Kernel-version-aware.** The target kernel (or a minimum) is an input,
    gating ISA level, helper availability and CO-RE needs. Reuse the feature
    probe module. Features above 5.15 stay version-gated.
-4. **Keep the IR optimization-ready.** No passes now, but nothing may make
-   adding them painful.
+4. **Keep the IR optimization-ready.** A pass reads and rewrites the IR the front end makes, after the checks; nothing
+   may make adding one painful. A pass changes nothing a program does, and is proved against the plain translation
+   (`--no-optimize`) by tests that run both.
 5. **No clang anywhere except tests.**

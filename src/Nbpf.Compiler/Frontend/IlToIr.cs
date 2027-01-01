@@ -2,6 +2,7 @@ using Nbpf.Compiler.Analysis;
 using Nbpf.Compiler.Helpers;
 using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
+using Nbpf.Compiler.Optimization;
 
 namespace Nbpf.Compiler.Frontend;
 
@@ -31,7 +32,7 @@ public sealed class IlToIr
     /// <summary>Compiles every program of the object, and every method they call.</summary>
     public IrModule BuildModule()
     {
-        var module = new IrModule(_object ?? throw new InvalidOperationException("BuildModule needs an object model.")) { TargetKernel = Options.TargetKernel };
+        var module = new IrModule(_object ?? throw new InvalidOperationException("BuildModule needs an object model.")) { TargetKernel = Options.TargetKernel, Optimize = Options.Optimize };
 
         if (Options.CheckMapSizes)
             MapLimits.Check(_object, Options.TargetKernel, Diagnostics);
@@ -43,13 +44,26 @@ public sealed class IlToIr
             Build(program.Method, program);
 
         module.Functions.AddRange(_functions.Values.Where(f => f is not null).Select(f => f!));
-        PacketBounds.Run(AnalyzeKinds(module.Functions), Diagnostics, Options.CheckPacketBounds);
+        var callersFirst = AnalyzeKinds(module.Functions);
+        PacketBounds.Run(callersFirst, Diagnostics, Options.CheckPacketBounds);
         foreach (var function in module.Functions)
         {
             RecordReferences.Run(function, Options.TargetKernel, Diagnostics);
             KernelLoads.Lower(function);
         }
         ProgramReturns.Check(module, Diagnostics);
+        // What the checks above judged is the program as it was written. From here on it may be rewritten to cost less, before the stack is counted: a header
+        // that is read where it lies takes none.
+        if (Options.Optimize && !Diagnostics.HasErrors)
+        {
+            HeaderReads.Run(callersFirst);
+            foreach (var function in module.Functions)
+            {
+                if (IrVerifier.Verify(function) is { Count: > 0 } problems)
+                    throw new InvalidOperationException($"internal compiler error: optimizing '{function.Name}' left malformed IR:\n  " + string.Join("\n  ", problems) + "\n" + IrPrinter.Print(function));
+            }
+        }
+
         StackAccounting.Run(module, Diagnostics);
         if (Options.CheckHelpers)
             HelperChecker.Run(module, Options.TargetKernel, Diagnostics);

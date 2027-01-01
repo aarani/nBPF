@@ -1,117 +1,112 @@
 object Nbpf.Compiler.Fixtures.MapTypes
 
-MapTypes.Count:  ; 114 slots, stack 32 bytes (0 spilled)
+MapTypes.Count:  ; 109 slots, stack 24 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x0)
     1: w1 = *(u32 *)(r1 + 0x4)
     2: r3 = r2
     3: r3 += 0x1
-    4: if r3 > r1 goto +0x6b
-    5: w1 = *(u8 *)(r2 + 0x0)
-    6: *(u8 *)(r10 - 0x8) = w1
-    7: goto +0x2
-    8: w0 = 0x2
-    9: exit
-   10: w1 = *(u8 *)(r10 - 0x8)
-   11: *(u32 *)(r10 - 0x10) = w1
-   12: r1 = 0x1
-   13: *(u64 *)(r10 - 0x18) = r1
-   14: *(u32 *)(r10 - 0x20) = 0x0
-   15: r1 = map[perCpuArray] ll
-   17: r2 = r10
-   18: r2 += -0x20
-   19: call 0x1
-   20: r1 = r0
-   21: if r1 == 0x0 goto +0x4
-   22: r2 = *(u64 *)(r1 + 0x0)
-   23: r3 = 0x1
-   24: r2 += r3
-   25: *(u64 *)(r1 + 0x0) = r2
-   26: r1 = map[plain] ll
-   28: r2 = r10
-   29: r2 += -0x10
-   30: call 0x1
-   31: r1 = r0
-   32: if r1 == 0x0 goto +0x5
-   33: r2 = *(u64 *)(r1 + 0x0)
-   34: r3 = 0x1
-   35: r2 += r3
-   36: *(u64 *)(r1 + 0x0) = r2
-   37: goto +0x9
-   38: r1 = 0x0
-   39: r4 = r1
-   40: r1 = map[plain] ll
-   42: r2 = r10
-   43: r2 += -0x10
-   44: r3 = r10
-   45: r3 += -0x18
-   46: call 0x2
-   47: r1 = map[lru] ll
-   49: r2 = r10
-   50: r2 += -0x10
-   51: call 0x1
-   52: r1 = r0
-   53: if r1 == 0x0 goto +0x5
-   54: r2 = *(u64 *)(r1 + 0x0)
-   55: r3 = 0x1
-   56: r2 += r3
-   57: *(u64 *)(r1 + 0x0) = r2
-   58: goto +0x9
-   59: r1 = 0x0
-   60: r4 = r1
-   61: r1 = map[lru] ll
-   63: r2 = r10
-   64: r2 += -0x10
-   65: r3 = r10
-   66: r3 += -0x18
-   67: call 0x2
-   68: r1 = map[perCpuHash] ll
-   70: r2 = r10
-   71: r2 += -0x10
-   72: call 0x1
-   73: r1 = r0
-   74: if r1 == 0x0 goto +0x5
-   75: r2 = *(u64 *)(r1 + 0x0)
-   76: r3 = 0x1
-   77: r2 += r3
-   78: *(u64 *)(r1 + 0x0) = r2
-   79: goto +0x9
-   80: r1 = 0x0
-   81: r4 = r1
-   82: r1 = map[perCpuHash] ll
-   84: r2 = r10
-   85: r2 += -0x10
-   86: r3 = r10
-   87: r3 += -0x18
-   88: call 0x2
-   89: r1 = map[lruPerCpu] ll
-   91: r2 = r10
-   92: r2 += -0x10
-   93: call 0x1
-   94: r1 = r0
-   95: if r1 == 0x0 goto +0x5
-   96: r2 = *(u64 *)(r1 + 0x0)
-   97: r3 = 0x1
-   98: r2 += r3
-   99: *(u64 *)(r1 + 0x0) = r2
-  100: goto +0x9
-  101: r1 = 0x0
-  102: r4 = r1
-  103: r1 = map[lruPerCpu] ll
-  105: r2 = r10
-  106: r2 += -0x10
-  107: r3 = r10
-  108: r3 += -0x18
-  109: call 0x2
-  110: w0 = 0x1
-  111: exit
-  112: *(u8 *)(r10 - 0x8) = 0x0
-  113: goto -0x6a
-        ; insn 15: MapFd perCpuArray
-        ; insn 26: MapFd plain
-        ; insn 40: MapFd plain
-        ; insn 47: MapFd lru
-        ; insn 61: MapFd lru
-        ; insn 68: MapFd perCpuHash
-        ; insn 82: MapFd perCpuHash
-        ; insn 89: MapFd lruPerCpu
-        ; insn 103: MapFd lruPerCpu
+    4: if r3 <= r1 goto +0x2
+    5: w0 = 0x2
+    6: exit
+    7: w1 = *(u8 *)(r2 + 0x0)
+    8: *(u32 *)(r10 - 0x8) = w1
+    9: r1 = 0x1
+   10: *(u64 *)(r10 - 0x10) = r1
+   11: *(u32 *)(r10 - 0x18) = 0x0
+   12: r1 = map[perCpuArray] ll
+   14: r2 = r10
+   15: r2 += -0x18
+   16: call 0x1
+   17: r1 = r0
+   18: if r1 == 0x0 goto +0x4
+   19: r2 = *(u64 *)(r1 + 0x0)
+   20: r3 = 0x1
+   21: r2 += r3
+   22: *(u64 *)(r1 + 0x0) = r2
+   23: r1 = map[plain] ll
+   25: r2 = r10
+   26: r2 += -0x8
+   27: call 0x1
+   28: r1 = r0
+   29: if r1 == 0x0 goto +0x5
+   30: r2 = *(u64 *)(r1 + 0x0)
+   31: r3 = 0x1
+   32: r2 += r3
+   33: *(u64 *)(r1 + 0x0) = r2
+   34: goto +0x9
+   35: r1 = 0x0
+   36: r4 = r1
+   37: r1 = map[plain] ll
+   39: r2 = r10
+   40: r2 += -0x8
+   41: r3 = r10
+   42: r3 += -0x10
+   43: call 0x2
+   44: r1 = map[lru] ll
+   46: r2 = r10
+   47: r2 += -0x8
+   48: call 0x1
+   49: r1 = r0
+   50: if r1 == 0x0 goto +0x5
+   51: r2 = *(u64 *)(r1 + 0x0)
+   52: r3 = 0x1
+   53: r2 += r3
+   54: *(u64 *)(r1 + 0x0) = r2
+   55: goto +0x9
+   56: r1 = 0x0
+   57: r4 = r1
+   58: r1 = map[lru] ll
+   60: r2 = r10
+   61: r2 += -0x8
+   62: r3 = r10
+   63: r3 += -0x10
+   64: call 0x2
+   65: r1 = map[perCpuHash] ll
+   67: r2 = r10
+   68: r2 += -0x8
+   69: call 0x1
+   70: r1 = r0
+   71: if r1 == 0x0 goto +0x5
+   72: r2 = *(u64 *)(r1 + 0x0)
+   73: r3 = 0x1
+   74: r2 += r3
+   75: *(u64 *)(r1 + 0x0) = r2
+   76: goto +0x9
+   77: r1 = 0x0
+   78: r4 = r1
+   79: r1 = map[perCpuHash] ll
+   81: r2 = r10
+   82: r2 += -0x8
+   83: r3 = r10
+   84: r3 += -0x10
+   85: call 0x2
+   86: r1 = map[lruPerCpu] ll
+   88: r2 = r10
+   89: r2 += -0x8
+   90: call 0x1
+   91: r1 = r0
+   92: if r1 == 0x0 goto +0x5
+   93: r2 = *(u64 *)(r1 + 0x0)
+   94: r3 = 0x1
+   95: r2 += r3
+   96: *(u64 *)(r1 + 0x0) = r2
+   97: goto +0x9
+   98: r1 = 0x0
+   99: r4 = r1
+  100: r1 = map[lruPerCpu] ll
+  102: r2 = r10
+  103: r2 += -0x8
+  104: r3 = r10
+  105: r3 += -0x10
+  106: call 0x2
+  107: w0 = 0x1
+  108: exit
+        ; insn 12: MapFd perCpuArray
+        ; insn 23: MapFd plain
+        ; insn 37: MapFd plain
+        ; insn 44: MapFd lru
+        ; insn 58: MapFd lru
+        ; insn 65: MapFd perCpuHash
+        ; insn 79: MapFd perCpuHash
+        ; insn 86: MapFd lruPerCpu
+        ; insn 100: MapFd lruPerCpu

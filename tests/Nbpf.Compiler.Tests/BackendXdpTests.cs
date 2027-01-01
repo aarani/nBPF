@@ -127,7 +127,7 @@ public class BackendXdpTests
         var (function, _) = Ours.Value;
 
         Assert.Equal(0, function.SpillBytes);
-        Assert.Equal(56, function.FrameBytes);
+        Assert.Equal(8, function.FrameBytes); // the lookup's key: the three headers are read where they lie
         Assert.Equal(function.Source.FrameBytes, function.FrameBytes);
         Assert.Equal(["MapFd", "GlobalData"], function.Relocations.Select(r => r.Kind.ToString()).OrderByDescending(k => k));
     }

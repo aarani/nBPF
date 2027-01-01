@@ -124,11 +124,12 @@ public class BackendUnitTests
 
     // ------------------------------------------------------------ frame, zero-init and spills
 
-    private static IrModule Module(string objectName)
+    /// <param name="optimize">False for the plain translation, where a header that is read is a stack slot: what the tests of slots are about.</param>
+    private static IrModule Module(string objectName, bool optimize = true)
     {
         var diagnostics = new DiagnosticBag();
         var model = Assert.Single(ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics, t => t.FullName.EndsWith("." + objectName, StringComparison.Ordinal)));
-        var module = new IlToIr(model, diagnostics).BuildModule();
+        var module = new IlToIr(model, diagnostics, new Nbpf.Compiler.Helpers.CompilerOptions { Optimize = optimize }).BuildModule();
         Assert.Empty(diagnostics);
         return module;
     }
@@ -136,7 +137,7 @@ public class BackendUnitTests
     [Fact]
     public void A_struct_filled_by_a_packet_read_is_not_zeroed_but_one_filled_field_by_field_is()
     {
-        var xdp = Module("XdpDrop").Functions.Single();
+        var xdp = Module("XdpDrop", optimize: false).Functions.Single();
         var packed = Module("PackedFields").Functions.Single(f => f.Method.Name == "FillsAStructFieldByField");
 
         Assert.Empty(SlotInitialization.SlotsNeedingZero(xdp)); // TryRead writes every byte
@@ -148,7 +149,7 @@ public class BackendUnitTests
     public void The_zeroing_is_emitted_at_entry_for_exactly_those_slots()
     {
         var packed = Module("PackedFields").Functions.Single(f => f.Method.Name == "FillsAStructFieldByField");
-        var xdp = Module("XdpDrop").Functions.Single();
+        var xdp = Module("XdpDrop", optimize: false).Functions.Single();
 
         var text = Disassembler.Format(BackendCompiler.Compile(packed, new DiagnosticBag())!);
         var plain = Disassembler.Format(BackendCompiler.Compile(xdp, new DiagnosticBag())!);
@@ -161,13 +162,24 @@ public class BackendUnitTests
     [Fact]
     public void Stack_slots_are_eight_byte_aligned_and_the_frame_is_slots_scratch_and_spills()
     {
-        var function = BackendCompiler.Compile(Module("XdpDrop").Functions.Single(), new DiagnosticBag())!;
+        var function = BackendCompiler.Compile(Module("XdpDrop", optimize: false).Functions.Single(), new DiagnosticBag())!;
         var text = Disassembler.Format(function);
 
         // Slots of 14, 20 and 8 bytes become 16, 24 and 8; the map key's scratch is 8 below them.
         Assert.Equal(16 + 24 + 8 + 8, function.FrameBytes);
         Assert.Contains("*(u64 *)(r10 - 0x10) = r", text); // the first slot starts 16 bytes down
         Assert.Contains("(r10 - 0x38)", text); // the scratch ends at 56
+    }
+
+    [Fact]
+    public void Headers_that_are_only_read_take_no_stack_so_the_frame_is_the_scratch_alone()
+    {
+        var function = BackendCompiler.Compile(Module("XdpDrop").Functions.Single(), new DiagnosticBag())!;
+        var text = Disassembler.Format(function);
+
+        Assert.Equal(8, function.FrameBytes);
+        Assert.Contains("(r10 - 0x8)", text); // the lookup's key
+        Assert.DoesNotContain("(r10 - 0x10)", text);
     }
 
     [Fact]

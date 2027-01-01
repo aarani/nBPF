@@ -12,13 +12,13 @@ public class RestrictionTests
 {
     private static readonly string NegativePath = typeof(NullChecks).Assembly.Location;
 
-    private static IrModule Compile(string name, out DiagnosticBag diagnostics, LoadedAssembly? assembly = null)
+    private static IrModule Compile(string name, out DiagnosticBag diagnostics, LoadedAssembly? assembly = null, bool optimize = true)
     {
         var set = new AssemblySet();
         assembly ??= set.Open(NegativePath);
         diagnostics = new DiagnosticBag();
         var model = Assert.Single(ObjectModelReader.Read(assembly, diagnostics, t => t.FullName.EndsWith("." + name, StringComparison.Ordinal)));
-        return new IlToIr(model, diagnostics).BuildModule();
+        return new IlToIr(model, diagnostics, new Nbpf.Compiler.Helpers.CompilerOptions { Optimize = optimize }).BuildModule();
     }
 
     [Fact]
@@ -66,7 +66,8 @@ public class RestrictionTests
     public void The_fixture_frame_is_its_three_header_slots_rounded_to_eight_plus_map_scratch()
     {
         var set = new AssemblySet();
-        var module = Compile("XdpDrop", out var diagnostics, set.Open(IlCorpus.FixturesPath));
+        // The plain translation, where each header that is read is a slot.
+        var module = Compile("XdpDrop", out var diagnostics, set.Open(IlCorpus.FixturesPath), optimize: false);
         var filter = module.Functions.Single(f => f.Method.Name == "Filter");
 
         Assert.Empty(diagnostics);
@@ -74,6 +75,19 @@ public class RestrictionTests
         Assert.Equal(8, filter.TemporaryBytes); // the u32 lookup key
         Assert.Equal(56, filter.ChainBytes);
         Assert.Contains("; stack: 56 bytes (48 in slots, 8 map scratch); spills not counted", IrPrinter.Print(filter));
+    }
+
+    [Fact]
+    public void The_fixture_frame_is_the_map_scratch_alone_once_its_headers_are_read_in_place()
+    {
+        var set = new AssemblySet();
+        var module = Compile("XdpDrop", out var diagnostics, set.Open(IlCorpus.FixturesPath));
+        var filter = module.Functions.Single(f => f.Method.Name == "Filter");
+
+        Assert.Empty(diagnostics);
+        Assert.Empty(filter.Slots);
+        Assert.Equal((8, 8, 8), (filter.FrameBytes, filter.TemporaryBytes, filter.ChainBytes));
+        Assert.Contains("; stack: 8 bytes (0 in slots, 8 map scratch); spills not counted", IrPrinter.Print(filter));
     }
 
     [Fact]

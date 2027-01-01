@@ -5,15 +5,21 @@ using Xunit;
 
 namespace Nbpf.Compiler.Tests;
 
-/// <summary>What the front end produces for the XDP fixture, and the invariants it keeps.</summary>
+/// <summary>
+/// What the front end produces for the XDP fixture, and the invariants it keeps: the translation as it is before the optimizer rewrites any of it
+/// (<see cref="HeaderReadTests"/> has what the optimizer then makes of the header reads).
+/// </summary>
 public class IrBuilderTests
 {
     private static readonly Lazy<(IrModule Module, DiagnosticBag Diagnostics)> Compiled = new(() =>
     {
         var diagnostics = new DiagnosticBag();
         var model = Assert.Single(ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics), m => m.Name.EndsWith("XdpDrop", StringComparison.Ordinal));
-        return (new IlToIr(model, diagnostics).BuildModule(), diagnostics);
+        return (new IlToIr(model, diagnostics, Plain).BuildModule(), diagnostics);
     });
+
+    /// <summary>The plain translation: no optimization.</summary>
+    private static readonly Nbpf.Compiler.Helpers.CompilerOptions Plain = new() { Optimize = false };
 
     private static IrModule Module => Compiled.Value.Module;
 

@@ -7,6 +7,7 @@ C# source → Roslyn → IL assembly (+ portable PDB)
   → IL reader (System.Reflection.Metadata)
   → CFG + stack-to-SSA IR with pointer-kind types
   → restriction and verifier-shape checks (diagnostics at C# lines)
+  → optimization of the IR (off with --no-optimize)
   → SSA destruction + register allocation + instruction selection
   → ELF + BTF + BTF.ext writer
   → .o  → Nbpf.Core loader
@@ -14,7 +15,8 @@ C# source → Roslyn → IL assembly (+ portable PDB)
 
 ## IR design
 
-With no optimizer, the IR serves correctness and diagnostics, not speed.
+The IR serves correctness and diagnostics first. The [optimizer](optimization.md) works on the same IR, after every check
+has judged the program as it was written.
 
 - **SSA via Braun et al. on-the-fly construction.** Cheap, and it makes
   pointer-kind tracking, null-check refinement and loop-bound analysis clean.

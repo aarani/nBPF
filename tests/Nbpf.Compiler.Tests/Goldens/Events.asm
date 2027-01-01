@@ -1,137 +1,117 @@
 object Nbpf.Compiler.Fixtures.Events
 
-Events.Copies:  ; 63 slots, stack 24 bytes (0 spilled)
-    0: *(u64 *)(r10 - 0x18) = 0x0
+Events.Copies:  ; 53 slots, stack 8 bytes (0 spilled)
+    0: *(u64 *)(r10 - 0x8) = 0x0
     1: w2 = *(u32 *)(r1 + 0x0)
     2: w3 = *(u32 *)(r1 + 0x4)
     3: r4 = r2
-    4: r6 = r4
-    5: r6 += 0x1
-    6: if r6 > r3 goto +0x34
-    7: w3 = *(u8 *)(r4 + 0x0)
-    8: *(u8 *)(r10 - 0x8) = w3
-    9: w1 = *(u32 *)(r1 + 0x4)
-   10: r2 += 0x1
-   11: r3 = r2
-   12: r3 += 0x1
-   13: if r3 > r1 goto +0x2f
-   14: w1 = *(u8 *)(r2 + 0x0)
-   15: *(u8 *)(r10 - 0x10) = w1
-   16: goto +0x2
-   17: w0 = 0x2
-   18: exit
-   19: r1 = global[seen] ll
-   21: r1 = *(u64 *)(r1 + 0x0)
-   22: r2 = 0x1
-   23: r1 += r2
-   24: r2 = global[seen] ll
-   26: *(u64 *)(r2 + 0x0) = r1
-   27: w1 = *(u8 *)(r10 - 0x8)
+    4: r4 += 0x1
+    5: if r4 > r3 goto +0x5
+    6: r3 = r2
+    7: w1 = *(u32 *)(r1 + 0x4)
+    8: r4 = r3
+    9: r4 += 0x2
+   10: if r4 <= r1 goto +0x2
+   11: w0 = 0x2
+   12: exit
+   13: r1 = global[seen] ll
+   15: r1 = *(u64 *)(r1 + 0x0)
+   16: r4 = 0x1
+   17: r1 += r4
+   18: r4 = global[seen] ll
+   20: *(u64 *)(r4 + 0x0) = r1
+   21: w1 = *(u8 *)(r2 + 0x0)
+   22: r4 = global[MinFirst] ll
+   24: w4 = *(u8 *)(r4 + 0x0)
+   25: if w1 s>= w4 goto +0x2
+   26: w0 = 0x2
+   27: exit
+   28: r1 = global[seen] ll
+   30: r1 = *(u64 *)(r1 + 0x0)
+   31: w1 = w1
+   32: *(u32 *)(r10 - 0x8) = w1
+   33: r1 = global[Tag] ll
+   35: w1 = *(u16 *)(r1 + 0x0)
+   36: *(u16 *)(r10 - 0x4) = w1
+   37: w1 = *(u8 *)(r2 + 0x0)
+   38: *(u8 *)(r10 - 0x2) = w1
+   39: w1 = *(u8 *)(r3 + 0x1)
+   40: *(u8 *)(r10 - 0x1) = w1
+   41: r1 = 0x0
+   42: r4 = r1
+   43: r1 = map[events] ll
+   45: r2 = r10
+   46: r2 += -0x8
+   47: r3 = 0x8
+   48: call 0x82
+   49: r1 = r0
+   50: if r1 == 0x0 goto +0x0
+   51: w0 = 0x1
+   52: exit
+        ; insn 13: GlobalData seen
+        ; insn 18: GlobalData seen
+        ; insn 22: GlobalData MinFirst
+        ; insn 28: GlobalData seen
+        ; insn 33: GlobalData Tag
+        ; insn 43: MapFd events
+
+Events.Reserves:  ; 59 slots, stack 0 bytes (0 spilled)
+    0: w6 = *(u32 *)(r1 + 0x0)
+    1: w2 = *(u32 *)(r1 + 0x4)
+    2: r3 = r6
+    3: r3 += 0x1
+    4: if r3 > r2 goto +0x5
+    5: r7 = r6
+    6: w1 = *(u32 *)(r1 + 0x4)
+    7: r2 = r7
+    8: r2 += 0x2
+    9: if r2 <= r1 goto +0x2
+   10: w0 = 0x2
+   11: exit
+   12: r1 = global[seen] ll
+   14: r1 = *(u64 *)(r1 + 0x0)
+   15: r2 = 0x1
+   16: r1 += r2
+   17: r2 = global[seen] ll
+   19: *(u64 *)(r2 + 0x0) = r1
+   20: r1 = map[events] ll
+   22: r2 = 0x8
+   23: r3 = 0x0
+   24: call 0x83
+   25: r8 = r0
+   26: if r8 == 0x0 goto +0x1e
+   27: w1 = *(u8 *)(r6 + 0x0)
    28: r2 = global[MinFirst] ll
    30: w2 = *(u8 *)(r2 + 0x0)
-   31: if w1 s>= w2 goto +0x2
-   32: w0 = 0x2
-   33: exit
-   34: r1 = global[seen] ll
-   36: r1 = *(u64 *)(r1 + 0x0)
-   37: w1 = w1
-   38: *(u32 *)(r10 - 0x18) = w1
-   39: r1 = global[Tag] ll
-   41: w1 = *(u16 *)(r1 + 0x0)
-   42: *(u16 *)(r10 - 0x14) = w1
-   43: w1 = *(u8 *)(r10 - 0x8)
-   44: *(u8 *)(r10 - 0x12) = w1
-   45: w1 = *(u8 *)(r10 - 0x10)
-   46: *(u8 *)(r10 - 0x11) = w1
-   47: r1 = 0x0
-   48: r4 = r1
-   49: r1 = map[events] ll
-   51: r2 = r10
-   52: r2 += -0x18
-   53: r3 = 0x8
-   54: call 0x82
-   55: r1 = r0
-   56: if r1 == 0x0 goto +0x0
-   57: w0 = 0x1
+   31: if w1 s>= w2 goto +0x6
+   32: r1 = 0x0
+   33: r2 = r1
+   34: r1 = r8
+   35: call 0x85
+   36: w0 = 0x2
+   37: exit
+   38: r1 = global[seen] ll
+   40: r1 = *(u64 *)(r1 + 0x0)
+   41: w1 = w1
+   42: *(u32 *)(r8 + 0x0) = w1
+   43: r1 = global[Tag] ll
+   45: w1 = *(u16 *)(r1 + 0x0)
+   46: *(u16 *)(r8 + 0x4) = w1
+   47: w1 = *(u8 *)(r6 + 0x0)
+   48: *(u8 *)(r8 + 0x6) = w1
+   49: w1 = *(u8 *)(r7 + 0x1)
+   50: *(u8 *)(r8 + 0x7) = w1
+   51: r1 = 0x0
+   52: r2 = r1
+   53: r1 = r8
+   54: call 0x84
+   55: w0 = 0x1
+   56: exit
+   57: w0 = 0x0
    58: exit
-   59: *(u8 *)(r10 - 0x8) = 0x0
-   60: goto -0x2c
-   61: *(u8 *)(r10 - 0x10) = 0x0
-   62: goto -0x2e
-        ; insn 19: GlobalData seen
-        ; insn 24: GlobalData seen
+        ; insn 12: GlobalData seen
+        ; insn 17: GlobalData seen
+        ; insn 20: MapFd events
         ; insn 28: GlobalData MinFirst
-        ; insn 34: GlobalData seen
-        ; insn 39: GlobalData Tag
-        ; insn 49: MapFd events
-
-Events.Reserves:  ; 69 slots, stack 16 bytes (0 spilled)
-    0: w2 = *(u32 *)(r1 + 0x0)
-    1: w3 = *(u32 *)(r1 + 0x4)
-    2: r4 = r2
-    3: r6 = r4
-    4: r6 += 0x1
-    5: if r6 > r3 goto +0x3b
-    6: w3 = *(u8 *)(r4 + 0x0)
-    7: *(u8 *)(r10 - 0x8) = w3
-    8: w1 = *(u32 *)(r1 + 0x4)
-    9: r2 += 0x1
-   10: r3 = r2
-   11: r3 += 0x1
-   12: if r3 > r1 goto +0x36
-   13: w1 = *(u8 *)(r2 + 0x0)
-   14: *(u8 *)(r10 - 0x10) = w1
-   15: goto +0x2
-   16: w0 = 0x2
-   17: exit
-   18: r1 = global[seen] ll
-   20: r1 = *(u64 *)(r1 + 0x0)
-   21: r2 = 0x1
-   22: r1 += r2
-   23: r2 = global[seen] ll
-   25: *(u64 *)(r2 + 0x0) = r1
-   26: r1 = map[events] ll
-   28: r2 = 0x8
-   29: r3 = 0x0
-   30: call 0x83
-   31: r6 = r0
-   32: if r6 == 0x0 goto +0x1e
-   33: w1 = *(u8 *)(r10 - 0x8)
-   34: r2 = global[MinFirst] ll
-   36: w2 = *(u8 *)(r2 + 0x0)
-   37: if w1 s>= w2 goto +0x6
-   38: r1 = 0x0
-   39: r2 = r1
-   40: r1 = r6
-   41: call 0x85
-   42: w0 = 0x2
-   43: exit
-   44: r1 = global[seen] ll
-   46: r1 = *(u64 *)(r1 + 0x0)
-   47: w1 = w1
-   48: *(u32 *)(r6 + 0x0) = w1
-   49: r1 = global[Tag] ll
-   51: w1 = *(u16 *)(r1 + 0x0)
-   52: *(u16 *)(r6 + 0x4) = w1
-   53: w1 = *(u8 *)(r10 - 0x8)
-   54: *(u8 *)(r6 + 0x6) = w1
-   55: w1 = *(u8 *)(r10 - 0x10)
-   56: *(u8 *)(r6 + 0x7) = w1
-   57: r1 = 0x0
-   58: r2 = r1
-   59: r1 = r6
-   60: call 0x84
-   61: w0 = 0x1
-   62: exit
-   63: w0 = 0x0
-   64: exit
-   65: *(u8 *)(r10 - 0x8) = 0x0
-   66: goto -0x33
-   67: *(u8 *)(r10 - 0x10) = 0x0
-   68: goto -0x35
-        ; insn 18: GlobalData seen
-        ; insn 23: GlobalData seen
-        ; insn 26: MapFd events
-        ; insn 34: GlobalData MinFirst
-        ; insn 44: GlobalData seen
-        ; insn 49: GlobalData Tag
+        ; insn 38: GlobalData seen
+        ; insn 43: GlobalData Tag

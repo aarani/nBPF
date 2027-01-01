@@ -65,8 +65,9 @@
   loose bounds check, call-crossing values in volatile registers, no parallel-copy sequencing, no alignment handling, a
   64-bit 32-bit atomic, no zeroing.
 - **Not claimed.** The interpreter is not the verifier: the 6.8.12 and 5.15.227 kernels accept this code (M6). The code is
-  not as tight as clang's (it copies a header into the stack and reads fields from there, where clang
-  reads the packet in place; `w1 = w1`-style moves are rare but not gone).
+  not as tight as clang's. (When this was written it copied every header into the stack and read fields from there, where
+  clang reads the packet in place. That is done since: see [what is optimized](optimization.md), which also says what is
+  left.)
 
 ## Object writer
 
