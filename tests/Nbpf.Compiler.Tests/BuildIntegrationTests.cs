@@ -401,6 +401,22 @@ public sealed class BuildIntegrationTests : IDisposable
         File.WriteAllText(Path.Combine(HostDirectory, "Host.cs"), "public static class Host;");
     }
 
+    /// <summary>The keys of the <c>AssemblyMetadata</c> attributes of a built assembly.</summary>
+    private static string[] MetadataKeys(string path)
+    {
+        var context = new AssemblyLoadContext("metadata", isCollectible: true);
+        try
+        {
+            return context.LoadFromStream(new MemoryStream(File.ReadAllBytes(path))).GetCustomAttributesData()
+                .Where(a => a.AttributeType.FullName == typeof(System.Reflection.AssemblyMetadataAttribute).FullName)
+                .Select(a => (string)a.ConstructorArguments[0].Value!).ToArray();
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
     /// <summary>The resources the built host assembly carries, by name, read in an assembly context of their own.</summary>
     private Dictionary<string, byte[]> HostResources()
     {
@@ -437,6 +453,10 @@ public sealed class BuildIntegrationTests : IDisposable
         var resources = HostResources();
         Assert.Equal(["Nbpf/Sample/Counter.bpf.o"], resources.Keys);
         Assert.Equal(File.ReadAllBytes(KernelObject), resources["Nbpf/Sample/Counter.bpf.o"]);
+        // The program's assembly says that a build of it writes objects, which is what an editor's generator goes by; the host's, which writes none, does not,
+        // though the compiler's targets reach it too.
+        Assert.Contains("NbpfObjects", MetadataKeys(Path.Combine(KernelDirectory, "bin", "Debug", "net10.0", "Sample.dll")));
+        Assert.DoesNotContain("NbpfObjects", MetadataKeys(Path.Combine(HostDirectory, "bin", "Debug", "net10.0", "Host.dll")));
         Assert.False(File.Exists(Path.Combine(HostDirectory, "bin", "Debug", "net10.0", "Counter.bpf.o")), "the object is in the assembly, not next to it");
         // And as the text a generator is handed, which is the object too.
         var text = Path.Combine(HostDirectory, "obj", "Debug", "net10.0", "nbpf", "Sample", "Counter.bpf.o.base64");

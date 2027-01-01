@@ -45,8 +45,10 @@
   </PropertyGroup>
 
   <!-- Said on the assembly for an editor, whose host projects see this project's source and not its objects: a build of it writes objects for them, so the
-       skeleton generator there makes their classes from the source. -->
-  <ItemGroup Condition="'$(_NbpfRequested)' != 'false'">
+       skeleton generator there makes their classes from the source. Not of an application, which these targets reach too (buildTransitive) and which writes none:
+       a project that has the loader's targets (Nbpf.Core.targets sets _NbpfHostProject, a property, so it is set by the time items are read, whatever was
+       imported first). -->
+  <ItemGroup Condition="'$(_NbpfRequested)' != 'false' And '$(_NbpfHostProject)' != 'true'">
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>NbpfObjects</_Parameter1>
       <_Parameter2>true</_Parameter2>
