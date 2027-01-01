@@ -41,6 +41,7 @@ You can reference the individual packages instead.
 | `Nbpf.Core` | Always. It brings `Nbpf.Btf` and `Nbpf.Elf` |
 | `Nbpf.SourceGen` | You want the generated skeleton classes (`HelloSkeleton`). Without it, load with `BpfObject.Load(typeof(Hello))` and find maps and programs by name |
 | `Nbpf.Testing` | In a test project: [packet builders, test runs and skip checks](test-a-program.md) |
+| `Nbpf.Extensions.Hosting` | The application is a service of the .NET generic host: [run it as a service](run-as-a-service.md). It is in neither meta package |
 
 ## The command-line tool
 
