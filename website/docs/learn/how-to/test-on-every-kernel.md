@@ -58,6 +58,9 @@ You choose the kernels:
 
 You can also give it one project, `dotnet nbpf test Tests/Tests.csproj`, and pass `--filter` as you would to `dotnet test`.
 
+A kernel older than your target runs nothing of the project, even when you name it: the report says `not run`. Tests that load none of your compiled programs
+run there from the built assembly, `dotnet nbpf test Tests/bin/Release/net10.0/Tests.dll --kernels 5.4`.
+
 Test projects of both kinds that `dotnet test` knows work: those with `Microsoft.NET.Test.Sdk` (VSTest), and those of Microsoft.Testing.Platform, such as
 [MSTest's and xunit v3's](https://github.com/aarani/nBPF/tree/main/examples/TestingPlatform), which are programs of their own.
 

@@ -26,6 +26,10 @@ supported for what is run, from 5.4 for the loader and from 5.15 for programs co
 project's `NbpfTargetKernel`. `target` (the default of `verify`): the oldest of those, the target's series. Or series
 and releases by name.
 
+On a kernel older than a project's target, none of that project runs, named or not: the report says `not run`, and a run
+in which no kernel ran anything fails. A built test assembly given in place of a project has no target, so it runs on any
+kernel named.
+
 That file is the one list of supported series: the tool carries it, and `tests/Nbpf.Tool.Tests` fails when
 [KERNELS.md](../../KERNELS.md)'s table or the **Live kernels** matrix says something else.
 
