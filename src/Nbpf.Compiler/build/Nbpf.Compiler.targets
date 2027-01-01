@@ -84,7 +84,8 @@
          does not copy the assemblies of packages next to its own, so the compiler is told where they are. -->
     <ItemGroup>
       <_NbpfReference Include="@(ReferencePath)" Condition="'%(ReferencePath.FrameworkReferenceName)' == '' And '%(ReferencePath.NuGetPackageId)' != 'NETStandard.Library'" />
-      <_NbpfReferenceDirectory Include="@(_NbpfReference->'%(RootDir)%(Directory)')" />
+      <!-- A directory ends in a separator, which on Windows escapes the quote that closes it on a command line: "x\" is not closed. So: x\. -->
+      <_NbpfReferenceDirectory Include="@(_NbpfReference->'%(RootDir)%(Directory).')" />
     </ItemGroup>
     <PropertyGroup>
       <_NbpfRefs>@(_NbpfReferenceDirectory->Distinct()->'--ref &quot;%(Identity)&quot;', ' ')</_NbpfRefs>
@@ -119,7 +120,7 @@
           Inputs="@(_NbpfInput);$(NbpfCompilerPath);$(_NbpfOptionsFile)"
           Outputs="$(_NbpfStamp)">
     <!-- A failure is the compiler's own diagnostics, already in MSBuild's format on its output; Exec reports them as errors, and adds its own line that the command failed. -->
-    <Exec Command="&quot;$(_NbpfDotnet)&quot; &quot;$(NbpfCompilerPath)&quot; obj &quot;$(TargetPath)&quot; --out &quot;$(NbpfObjectDirectory)&quot; --list &quot;$(_NbpfManifest)&quot; $(_NbpfRefs) $(_NbpfOptions)" />
+    <Exec Command="&quot;$(_NbpfDotnet)&quot; &quot;$(NbpfCompilerPath)&quot; obj &quot;$(TargetPath)&quot; --out &quot;$(NbpfObjectDirectory.TrimEnd('\'))&quot; --list &quot;$(_NbpfManifest)&quot; $(_NbpfRefs) $(_NbpfOptions)" />
     <Touch Files="$(_NbpfStamp)" AlwaysCreate="true" />
   </Target>
 
