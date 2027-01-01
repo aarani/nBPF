@@ -113,7 +113,9 @@ internal sealed record HostStructs(EquatableArray<(StructShape Struct, string Ty
     private static IEnumerable<INamedTypeSymbol> Search(INamespaceOrTypeSymbol container, HashSet<string> names, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        foreach (var member in container.GetMembers())
+        // Of a type only the types in it are wanted: asking for all its members would declare each one anew, for the project's own, on every edit.
+        IEnumerable<ISymbol> members = container is INamespaceSymbol space ? space.GetMembers() : container.GetTypeMembers();
+        foreach (var member in members)
         {
             switch (member)
             {

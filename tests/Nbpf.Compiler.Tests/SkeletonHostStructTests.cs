@@ -105,6 +105,20 @@ public sealed class SkeletonHostStructTests
         }
     }
 
+    [Theory]
+    [InlineData("public static class Outer { public static class Middle { public struct FlowKey { public uint Source; public uint Destination; } } }", "Outer.Middle.FlowKey")]
+    [InlineData("public struct Outer { public uint Other; public interface Middle { public struct FlowKey { public uint Source; public uint Destination; } } }", "Outer.Middle.FlowKey")]
+    public void A_struct_nested_two_types_deep_is_used(string declaration, string name)
+    {
+        foreach (var referenced in new[] { false, true })
+        {
+            var run = WithHost(declaration, referenced);
+
+            Assert.Contains("global::Shared." + name, run.Text);
+            SkeletonCompile.AssertCompiles(run.Compilation);
+        }
+    }
+
     [Fact]
     public void A_struct_whose_name_two_references_declare_or_only_an_alias_reaches_is_not_picked()
     {
