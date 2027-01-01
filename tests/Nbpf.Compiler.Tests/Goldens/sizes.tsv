@@ -12,456 +12,456 @@
 
 [programs]
 # program	slots	stack	clang slots	clang stack
-Acker.CongAvoid	50	8	-	-
-Acker.Ssthresh	11	0	-	-
-Acker.UndoCwnd	5	0	-	-
-ArenaMaps.Bump	40	0	-	-
-ArenaPages.Allocate	54	16	-	-
-ArenaPages.Free	39	16	-	-
-ArenaReserve.Reserve	74	16	-	-
-BadMapFlags.Pass	12	8	-	-
-BloomMaps.Ask	38	16	-	-
-BranchRecords.Sample	68	56	-	-
-CgroupHelpers.Connect	62	40	-	-
-CgroupHelpers.Sysctl	69	112	-	-
-CgroupPrograms.Connect	35	8	-	-
-CgroupPrograms.Create	23	8	-	-
+Acker.CongAvoid	41	8	-	-
+Acker.Ssthresh	10	0	-	-
+Acker.UndoCwnd	4	0	-	-
+ArenaMaps.Bump	33	0	-	-
+ArenaPages.Allocate	44	16	-	-
+ArenaPages.Free	36	16	-	-
+ArenaReserve.Reserve	62	16	-	-
+BadMapFlags.Pass	11	8	-	-
+BloomMaps.Ask	34	16	-	-
+BranchRecords.Sample	60	56	-	-
+CgroupHelpers.Connect	53	40	-	-
+CgroupHelpers.Sysctl	62	112	-	-
+CgroupPrograms.Connect	27	8	-	-
+CgroupPrograms.Create	21	8	-	-
 CgroupPrograms.Device	11	0	-	-
-CgroupPrograms.Egress	41	24	-	-
-CgroupPrograms.SetOption	22	0	-	-
-CgroupPrograms.Sysctl	22	8	-	-
-CgroupStorageCounts.Count	42	8	-	-
-ChecksumRewrite.Errors	171	8	-	-
-ChecksumRewrite.Nat	738	232	-	-
-ChecksumRewrite.NatByDiff	669	272	-	-
-ClockSamples.Sample	84	56	-	-
-Nbpf.CongAvoid	16	8	-	-
-Nbpf.Init	16	8	-	-
-Nbpf.Ssthresh	24	8	-	-
-Nbpf.Undo	20	8	-	-
-Reno.CongAvoid	12	0	-	-
-Reno.Init	12	8	-	-
-Reno.Ssthresh	5	0	-	-
-Reno.UndoCwnd	5	0	-	-
-ConnectProbe.Enter	139	80	-	-
-ConnectProbe.Return	67	32	-	-
-ConnectTracing.Enter	56	16	-	-
-ConnectTracing.Exit	103	16	-	-
-Conntrack.Tc	114	48	-	-
-Conntrack.Xdp	114	48	-	-
-ConntrackProbes.OnLookup	33	16	-	-
-ConntrackProbes.OnReturn	31	16	-	-
+CgroupPrograms.Egress	37	24	-	-
+CgroupPrograms.SetOption	19	0	-	-
+CgroupPrograms.Sysctl	20	8	-	-
+CgroupStorageCounts.Count	37	8	-	-
+ChecksumRewrite.Errors	122	8	-	-
+ChecksumRewrite.Nat	571	224	-	-
+ChecksumRewrite.NatByDiff	526	208	-	-
+ClockSamples.Sample	72	56	-	-
+Nbpf.CongAvoid	15	8	-	-
+Nbpf.Init	15	8	-	-
+Nbpf.Ssthresh	21	8	-	-
+Nbpf.Undo	17	8	-	-
+Reno.CongAvoid	9	0	-	-
+Reno.Init	11	8	-	-
+Reno.Ssthresh	4	0	-	-
+Reno.UndoCwnd	4	0	-	-
+ConnectProbe.Enter	119	80	-	-
+ConnectProbe.Return	59	32	-	-
+ConnectTracing.Enter	49	16	-	-
+ConnectTracing.Exit	86	16	-	-
+Conntrack.Tc	84	48	-	-
+Conntrack.Xdp	84	48	-	-
+ConntrackProbes.OnLookup	30	16	-	-
+ConntrackProbes.OnReturn	29	16	-	-
 Constants.Check	15	0	-	-
-ContextAccessorPrograms.Addresses	27	8	-	-
-ContextAccessorPrograms.Connect6	42	8	-	-
-ContextAccessorPrograms.Established	57	8	-	-
-ContextAccessorPrograms.Message	21	8	-	-
-ContextAccessorPrograms.Option	39	8	-	-
-ContextAccessorPrograms.Selected	26	8	-	-
-CurrentComm.Run	66	24	-	-
+ContextAccessorPrograms.Addresses	22	8	-	-
+ContextAccessorPrograms.Connect6	32	8	-	-
+ContextAccessorPrograms.Established	44	8	-	-
+ContextAccessorPrograms.Message	18	8	-	-
+ContextAccessorPrograms.Option	31	8	-	-
+ContextAccessorPrograms.Selected	22	8	-	-
+CurrentComm.Run	57	24	-	-
 Dropping.Dequeue	2	0	-	-
 Dropping.Destroy	2	0	-	-
-Dropping.Enqueue	8	0	-	-
+Dropping.Enqueue	6	0	-	-
 Dropping.Init	2	0	-	-
 Dropping.Reset	2	0	-	-
-Events.Copies	53	8	-	-
-Events.Reserves	59	0	-	-
+Events.Copies	45	8	-	-
+Events.Reserves	53	0	-	-
 FailTestRuns.Fail	22	16	-	-
 FailTestRuns.Pass	2	0	-	-
 FailedReads.IntoAField	27	16	-	-
-FailedReads.IntoAMapValue	37	8	-	-
+FailedReads.IntoAMapValue	33	8	-	-
 FailedReads.IntoANewLocal	18	8	-	-
-FailedReads.IntoAStruct	110	16	-	-
-FailedReads.OverAnAssignedLocal	16	8	-	-
-FailedTakes.AcrossAPop	23	16	-	-
-FailedTakes.Drain	31	8	-	-
-FailedTakes.IntoAField	23	16	-	-
-FailedTakes.IntoAMapValue	24	8	-	-
-FailedTakes.IntoAStruct	134	16	-	-
-FailedTakes.OverAnAssignedLocal	15	8	-	-
-FentryTest.Argument	41	24	-	-
-FentryTest.Null	44	24	-	-
-FentryTest.Result	45	24	-	-
+FailedReads.IntoAStruct	66	16	-	-
+FailedReads.OverAnAssignedLocal	15	8	-	-
+FailedTakes.AcrossAPop	22	16	-	-
+FailedTakes.Drain	24	8	-	-
+FailedTakes.IntoAField	22	16	-	-
+FailedTakes.IntoAMapValue	23	8	-	-
+FailedTakes.IntoAStruct	130	16	-	-
+FailedTakes.OverAnAssignedLocal	14	8	-	-
+FentryTest.Argument	35	24	-	-
+FentryTest.Null	39	24	-	-
+FentryTest.Result	38	24	-	-
 FilterReplacement.Drop	6	0	-	-
 FilterReplacement.Entered	6	0	-	-
-FilterReplacement.Left	14	0	-	-
-FlowCounts.Count	40	16	30	16
-FlowCounts.Forget	24	8	16	8
-Globals.Count	59	0	-	-
-HeaderMaps.Keep	66	8	-	-
-HeaderReads.AcrossACallThatLeavesThePacketAlone	37	8	-	-
-HeaderReads.AfterACallThatMoves	62	32	-	-
-HeaderReads.AfterACallThatWrites	58	32	-	-
-HeaderReads.AfterARawWrite	61	32	-	-
-HeaderReads.AfterAWrite	47	32	-	-
-HeaderReads.AfterTcBytesWereStored	67	40	-	-
-HeaderReads.AfterTheHeadMoved	58	32	-	-
-HeaderReads.OnlyFields	32	8	-	-
-HeaderReads.WhenTheHeaderIsHandedOn	53	32	-	-
-HeaderReads.WhenTheReadFails	42	8	-	-
-HeaderReads.WhenTheResultsAreCombined	64	48	-	-
-HeldSockets.Find	95	64	-	-
-HeldSockets.Lookup	25	56	-	-
-HeldSockets.Nothing	11	16	-	-
-HelperCalls.Reads	81	56	-	-
-HelperStructures.GetTunnel	54	56	-	-
-HelperStructures.Ipsec	37	40	-	-
-HelperStructures.Namespaced	33	16	-	-
-HelperStructures.Neighbour	14	24	-	-
-HelperStructures.Route	93	96	-	-
-HelperStructures.RouteFrame	39	72	-	-
-HelperStructures.SetTunnel	59	56	-	-
-HelperStructures.Sockets	107	88	-	-
-Events.HidDeviceEvent	11	0	-	-
-InodeChecks.OnOpen	48	24	-	-
-KernelPointerFields.Look	47	8	-	-
-KfuncCasts.Cast	105	40	-	-
-KfuncMemory.OnTest	71	32	-	-
-KfuncObjects.Lists	99	16	-	-
-KfuncObjects.References	36	8	-	-
-KfuncObjects.Tree	111	16	-	-
-KfuncPacket.Slice	34	32	-	-
-KfuncTasks.OnTest	58	32	-	-
-KprobeOpen.Enter	82	40	-	-
-KprobeOpen.Return	83	56	-	-
-KprobeSessions.Kernel	59	24	-	-
-LargeValues.Copy	15026	8	-	-
-LargeValues.Reset	5026	8	-	-
-LatestKfuncs.Look	208	64	-	-
+FilterReplacement.Left	12	0	-	-
+FlowCounts.Count	34	16	30	16
+FlowCounts.Forget	22	8	16	8
+Globals.Count	53	0	-	-
+HeaderMaps.Keep	58	8	-	-
+HeaderReads.AcrossACallThatLeavesThePacketAlone	33	8	-	-
+HeaderReads.AfterACallThatMoves	47	32	-	-
+HeaderReads.AfterACallThatWrites	45	32	-	-
+HeaderReads.AfterARawWrite	40	32	-	-
+HeaderReads.AfterAWrite	36	32	-	-
+HeaderReads.AfterTcBytesWereStored	50	40	-	-
+HeaderReads.AfterTheHeadMoved	45	32	-	-
+HeaderReads.OnlyFields	28	8	-	-
+HeaderReads.WhenTheHeaderIsHandedOn	45	32	-	-
+HeaderReads.WhenTheReadFails	32	8	-	-
+HeaderReads.WhenTheResultsAreCombined	58	48	-	-
+HeldSockets.Find	75	64	-	-
+HeldSockets.Lookup	22	56	-	-
+HeldSockets.Nothing	10	16	-	-
+HelperCalls.Reads	79	56	-	-
+HelperStructures.GetTunnel	43	56	-	-
+HelperStructures.Ipsec	30	40	-	-
+HelperStructures.Namespaced	27	16	-	-
+HelperStructures.Neighbour	11	24	-	-
+HelperStructures.Route	63	96	-	-
+HelperStructures.RouteFrame	35	72	-	-
+HelperStructures.SetTunnel	52	56	-	-
+HelperStructures.Sockets	73	88	-	-
+Events.HidDeviceEvent	10	0	-	-
+InodeChecks.OnOpen	40	24	-	-
+KernelPointerFields.Look	37	8	-	-
+KfuncCasts.Cast	89	40	-	-
+KfuncMemory.OnTest	58	32	-	-
+KfuncObjects.Lists	85	16	-	-
+KfuncObjects.References	32	8	-	-
+KfuncObjects.Tree	91	16	-	-
+KfuncPacket.Slice	28	32	-	-
+KfuncTasks.OnTest	51	32	-	-
+KprobeOpen.Enter	69	40	-	-
+KprobeOpen.Return	67	56	-	-
+KprobeSessions.Kernel	48	24	-	-
+LargeValues.Copy	15024	8	-	-
+LargeValues.Reset	5023	8	-	-
+LatestKfuncs.Look	158	40	-	-
 Linked.CongAvoid	2	0	-	-
 Linked.Init	2	0	-	-
 Linked.Ssthresh	2	0	-	-
 Linked.UndoCwnd	2	0	-	-
-LinkedNodes.Visit	21	8	-	-
-LircHelpers.Keys	50	8	-	-
-LircPrograms.Decode	18	8	-	-
-LookupOrInit.Count	37	16	-	-
-LookupOrInit.CountBoth	41	24	-	-
-LoopChecked.Run	40	8	-	-
-LoopClamped.Run	39	8	-	-
-LoopCounted.Run	26	8	-	-
-LoopDoWhile.Run	96	40	-	-
-LoopDownCount.Run	35	8	-	-
-LoopNested.Run	44	8	-	-
-LoopOverPacket.Run	36	8	115	4
-LoopPressure.Run	156	104	-	-
-LoopRelookup.Run	35	8	-	-
-LoopSignedLimit.Run	87	32	-	-
-LoopSignedLower.Run	88	8	-	-
-LoopStrided.Run	35	8	-	-
-LoopWhileCapped.Run	48	8	-	-
-LoopWide.Run	39	8	-	-
-LoopWithCall.Run	44	8	-	-
-LpmRoutes.Add	49	16	-	-
-LpmRoutes.Remove	38	8	-	-
-LpmRoutes.Route	50	16	-	-
-MapCreation.Count	52	16	-	-
-MapFlags.Emit	36	8	-	-
-MapFlags.Store	37	16	-	-
-MapIterators.Entries	32	16	-	-
-MapIterators.Maps	41	24	-	-
-MapResults.Forget	18	16	-	-
-MapResults.Insert	45	24	-	-
-MapResults.Remove	34	16	-	-
-MapTypes.Count	109	24	-	-
-MeasuredExecutions.Execute	49	24	-	-
-MessageHelpers.FourAtATime	39	8	-	-
-MessageHelpers.Reshape	59	0	-	-
-MessageHelpers.WaitForEight	41	8	-	-
-MigratePrograms.Move	28	8	-	-
-MultiProbes.Enter	77	32	-	-
-MultiProbes.KernelEntry	53	16	-	-
-MultiProbes.KernelReturn	44	16	-	-
-MultiProbes.Leave	77	32	-	-
-MultiProbes.Open	70	32	-	-
-MultiProbes.UserEntry	77	32	-	-
-MultiProbes.UserReturn	77	32	-	-
+LinkedNodes.Visit	19	8	-	-
+LircHelpers.Keys	41	8	-	-
+LircPrograms.Decode	16	8	-	-
+LookupOrInit.Count	31	16	-	-
+LookupOrInit.CountBoth	35	24	-	-
+LoopChecked.Run	32	8	-	-
+LoopClamped.Run	33	8	-	-
+LoopCounted.Run	20	8	-	-
+LoopDoWhile.Run	45	8	-	-
+LoopDownCount.Run	29	8	-	-
+LoopNested.Run	34	8	-	-
+LoopOverPacket.Run	29	8	115	4
+LoopPressure.Run	63	24	-	-
+LoopRelookup.Run	28	8	-	-
+LoopSignedLimit.Run	53	8	-	-
+LoopSignedLower.Run	56	8	-	-
+LoopStrided.Run	29	8	-	-
+LoopWhileCapped.Run	42	8	-	-
+LoopWide.Run	30	8	-	-
+LoopWithCall.Run	36	8	-	-
+LpmRoutes.Add	41	16	-	-
+LpmRoutes.Remove	32	8	-	-
+LpmRoutes.Route	44	16	-	-
+MapCreation.Count	42	16	-	-
+MapFlags.Emit	30	8	-	-
+MapFlags.Store	32	16	-	-
+MapIterators.Entries	28	16	-	-
+MapIterators.Maps	37	24	-	-
+MapResults.Forget	17	16	-	-
+MapResults.Insert	41	24	-	-
+MapResults.Remove	33	16	-	-
+MapTypes.Count	94	24	-	-
+MeasuredExecutions.Execute	42	24	-	-
+MessageHelpers.FourAtATime	32	8	-	-
+MessageHelpers.Reshape	41	0	-	-
+MessageHelpers.WaitForEight	34	8	-	-
+MigratePrograms.Move	24	8	-	-
+MultiProbes.Enter	65	32	-	-
+MultiProbes.KernelEntry	46	16	-	-
+MultiProbes.KernelReturn	39	16	-	-
+MultiProbes.Leave	65	32	-	-
+MultiProbes.Open	60	32	-	-
+MultiProbes.UserEntry	65	32	-	-
+MultiProbes.UserReturn	65	32	-	-
 NamedProbes.Entries	2	0	-	-
 NamedProbes.Entry	2	0	-	-
 NamedProbes.Kernel	2	0	-	-
 NamedProbes.Probe	2	0	-	-
 NamedProbes.Return	2	0	-	-
 NamedProbes.Returns	2	0	-	-
-NestedStructs.ReadsIntoANestedStruct	53	24	-	-
-NetfilterPrograms.Filter	41	8	-	-
-NetkitPrograms.FromPeer	32	8	-	-
-NetkitPrograms.FromPrimary	32	8	-	-
-NewTask.Woken	104	16	-	-
-NewTaskTracepoints.Raw	72	24	-	-
-NewTaskTracepoints.Typed	60	16	-	-
-PackedFields.AddsToAThirtyTwoBitValue	20	8	-	-
-PackedFields.FetchesTheOldValue	19	8	-	-
-PackedFields.FillsAStructFieldByField	21	8	-	-
-PackedFields.FoldsOddFields	33	8	-	-
-PacketParse.Parse	341	16	161	4
-PacketParse.ParseRaw	286	8	-	-
-PacketParse.ParseRawTc	286	8	-	-
-PacketParse.ParseTc	341	16	171	4
-PacketProgramTypes.Dissect	15	0	-	-
-PacketProgramTypes.Filter	15	8	-	-
-PacketProgramTypes.Transmit	19	8	-	-
-PacketRewrite.Rewrite	111	8	59	4
-Scheduler.Init	12	8	-	-
-Scheduler.Running	12	8	-	-
-PinnedArena.Bump	14	0	-	-
-PinnedMapKinds.Connect	15	0	-	-
-PinnedMapKinds.Redirect	47	16	-	-
-PinnedMapKinds.Stack	9	0	-	-
-PinnedMaps.Count	55	32	45	24
-RedirectMaps.Emit	46	16	-	-
-RedirectMaps.Inner	69	32	-	-
-RedirectMaps.OnTheCpu	16	8	-	-
-RedirectMaps.OnTheWayOut	16	8	-	-
-RedirectMaps.Socket	105	24	-	-
-RedirectMaps.ToCpu	9	0	-	-
-RedirectMaps.ToPort	9	0	-	-
-RedirectMaps.ToRoute	36	16	-	-
-RedirectMaps.ToSocket	37	16	-	-
-RefuseBind.Bind	14	8	-	-
-RefuseOpenByHook.Count	37	24	-	-
+NestedStructs.ReadsIntoANestedStruct	45	24	-	-
+NetfilterPrograms.Filter	35	8	-	-
+NetkitPrograms.FromPeer	29	8	-	-
+NetkitPrograms.FromPrimary	29	8	-	-
+NewTask.Woken	85	16	-	-
+NewTaskTracepoints.Raw	63	24	-	-
+NewTaskTracepoints.Typed	52	16	-	-
+PackedFields.AddsToAThirtyTwoBitValue	18	8	-	-
+PackedFields.FetchesTheOldValue	16	8	-	-
+PackedFields.FillsAStructFieldByField	19	8	-	-
+PackedFields.FoldsOddFields	28	8	-	-
+PacketParse.Parse	211	8	161	4
+PacketParse.ParseRaw	194	8	-	-
+PacketParse.ParseRawTc	194	8	-	-
+PacketParse.ParseTc	211	8	171	4
+PacketProgramTypes.Dissect	13	0	-	-
+PacketProgramTypes.Filter	14	8	-	-
+PacketProgramTypes.Transmit	17	8	-	-
+PacketRewrite.Rewrite	65	8	59	4
+Scheduler.Init	11	8	-	-
+Scheduler.Running	11	8	-	-
+PinnedArena.Bump	13	0	-	-
+PinnedMapKinds.Connect	12	0	-	-
+PinnedMapKinds.Redirect	41	16	-	-
+PinnedMapKinds.Stack	6	0	-	-
+PinnedMaps.Count	46	32	45	24
+RedirectMaps.Emit	42	16	-	-
+RedirectMaps.Inner	63	32	-	-
+RedirectMaps.OnTheCpu	15	8	-	-
+RedirectMaps.OnTheWayOut	15	8	-	-
+RedirectMaps.Socket	91	24	-	-
+RedirectMaps.ToCpu	7	0	-	-
+RedirectMaps.ToPort	7	0	-	-
+RedirectMaps.ToRoute	30	16	-	-
+RedirectMaps.ToSocket	31	16	-	-
+RefuseBind.Bind	13	8	-	-
+RefuseOpenByHook.Count	34	24	-	-
 RefuseOpenByHook.Freed	2	0	-	-
-RefuseOpenByHook.Open	37	16	-	-
-RefuseOpenByReturn.Open	50	24	-	-
+RefuseOpenByHook.Open	35	16	-	-
+RefuseOpenByReturn.Open	46	24	-	-
 ReplaceableFilter.Filter	2	0	-	-
-ResSpinLockCounts.Count	52	16	-	-
+ResSpinLockCounts.Count	42	16	-	-
 ReusePortMaps.Pass	2	0	-	-
-ReuseportHelpers.Pick	14	8	-	-
-RouteAndRedirect.Forward	298	96	-	-
-RouteAndRedirect.Leaving	186	72	-	-
-RouteAndRedirect.Lookup	285	72	-	-
-RouteAndRedirect.LookupXdp	285	72	-	-
-RouteAndRedirect.Neighbour	221	72	-	-
-RouteAndRedirect.Out	189	72	-	-
-RouteAndRedirect.Peer	203	72	-	-
+ReuseportHelpers.Pick	12	8	-	-
+RouteAndRedirect.Forward	235	96	-	-
+RouteAndRedirect.Leaving	130	72	-	-
+RouteAndRedirect.Lookup	227	72	-	-
+RouteAndRedirect.LookupXdp	227	72	-	-
+RouteAndRedirect.Neighbour	161	72	-	-
+RouteAndRedirect.Out	134	72	-	-
+RouteAndRedirect.Peer	147	72	-	-
 RouteEncapsulation.Through	2	0	-	-
 Queueing.Dispatch	4	0	-	-
-Queueing.Enqueue	21	8	-	-
-Queueing.Init	40	32	-	-
-Queueing.SelectCpu	15	8	-	-
-Suffixed.Dispatch	8	0	-	-
-Suffixed.Enqueue	24	8	-	-
-Suffixed.Init	6	0	-	-
-Suffixed.SelectCpu	15	8	-	-
-ScopedKeys.Count	48	8	-	-
-SecureExec.Mark	37	24	-	-
-SegmentRoutingHelpers.CrossConnect	35	24	-	-
-SegmentRoutingHelpers.Pad	39	16	-	-
-SegmentRoutingHelpers.Tag	25	16	-	-
-SelftestGetStack.Collect	59	8	-	-
-SelftestLoop1.NestedLoops	31	0	-	-
-SelftestLoop4.Combinations	21	0	-	-
-SelftestPktAccess.TestPktAccess	300	400	-	-
-SelftestRingbuf.TestRingbuf	132	16	-	-
-SelftestSkLookup.Simple	15	16	-	-
-SelftestSkLookup.Success	148	8	-	-
-SelftestSpillFill.BoundedScalarKeptAcrossCalls	50	24	-	-
+Queueing.Enqueue	18	8	-	-
+Queueing.Init	39	32	-	-
+Queueing.SelectCpu	11	8	-	-
+Suffixed.Dispatch	7	0	-	-
+Suffixed.Enqueue	18	8	-	-
+Suffixed.Init	5	0	-	-
+Suffixed.SelectCpu	11	8	-	-
+ScopedKeys.Count	40	8	-	-
+SecureExec.Mark	32	24	-	-
+SegmentRoutingHelpers.CrossConnect	32	24	-	-
+SegmentRoutingHelpers.Pad	36	16	-	-
+SegmentRoutingHelpers.Tag	22	16	-	-
+SelftestGetStack.Collect	42	8	-	-
+SelftestLoop1.NestedLoops	20	0	-	-
+SelftestLoop4.Combinations	13	0	-	-
+SelftestPktAccess.TestPktAccess	227	400	-	-
+SelftestRingbuf.TestRingbuf	111	16	-	-
+SelftestSkLookup.Simple	13	16	-	-
+SelftestSkLookup.Success	102	8	-	-
+SelftestSpillFill.BoundedScalarKeptAcrossCalls	39	24	-	-
 SelftestTailCall3.Classifier0	2	0	-	-
 SelftestTailCall3.Classifier1	2	0	-	-
 SelftestTailCall3.Classifier2	2	0	-	-
 SelftestTailCall3.Entry	63	0	-	-
-SelftestTailCallInSubprogram.Classifier0	33	0	-	-
+SelftestTailCallInSubprogram.Classifier0	30	0	-	-
 SelftestTailCallInSubprogram.Entry	6	0	-	-
-Sequences.Look	56	24	-	-
-Sequences.Push	69	16	-	-
-Sequences.Take	56	24	-	-
-SkAssignSteering.AssignOnEgress	281	64	-	-
-SkAssignSteering.Steer	380	80	-	-
-SkAssignSteering.SteerToOtherNamespace	380	80	-	-
-SkAssignSteering.SteerWithFlags	390	80	-	-
-SkLookupSteering.Steer	66	8	-	-
-SkbBits.Run	30	16	-	-
-SleepableArm64.OnGetpgid	42	32	-	-
-SleepableX64.OnGetpgid	42	32	-	-
-SockOpsHelpers.Options	54	24	-	-
-SocketCookies.Close	18	8	-	-
-SocketCookies.Connect	17	8	-	-
-SocketCookies.Operation	17	8	-	-
-SocketMapHelpers.Enroll	46	24	-	-
-SocketMapHelpers.Forward	9	0	-	-
-SocketMapHelpers.ForwardByName	12	8	-	-
-SocketMapHelpers.Relay	9	0	-	-
-SocketMapHelpers.RelayByName	12	8	-	-
-SocketOptionHelpers.OnKeepalive	55	24	-	-
-SocketOptionHelpers.Prioritize	50	24	-	-
-SocketPrograms.Choose	19	8	-	-
-SocketPrograms.Events	21	8	-	-
+Sequences.Look	52	24	-	-
+Sequences.Push	64	16	-	-
+Sequences.Take	52	24	-	-
+SkAssignSteering.AssignOnEgress	166	64	-	-
+SkAssignSteering.Steer	253	80	-	-
+SkAssignSteering.SteerToOtherNamespace	253	80	-	-
+SkAssignSteering.SteerWithFlags	259	80	-	-
+SkLookupSteering.Steer	50	8	-	-
+SkbBits.Run	27	16	-	-
+SleepableArm64.OnGetpgid	37	32	-	-
+SleepableX64.OnGetpgid	37	32	-	-
+SockOpsHelpers.Options	48	24	-	-
+SocketCookies.Close	17	8	-	-
+SocketCookies.Connect	16	8	-	-
+SocketCookies.Operation	16	8	-	-
+SocketMapHelpers.Enroll	39	24	-	-
+SocketMapHelpers.Forward	7	0	-	-
+SocketMapHelpers.ForwardByName	9	8	-	-
+SocketMapHelpers.Relay	7	0	-	-
+SocketMapHelpers.RelayByName	9	8	-	-
+SocketOptionHelpers.OnKeepalive	46	24	-	-
+SocketOptionHelpers.Prioritize	44	24	-	-
+SocketPrograms.Choose	16	8	-	-
+SocketPrograms.Events	18	8	-	-
 SocketPrograms.Lookup	6	0	-	-
-SocketPrograms.Message	19	8	-	-
-SocketPrograms.Parse	3	0	-	-
-SocketPrograms.Verdict	24	8	-	-
-SocketVerdicts.Verdict	25	8	-	-
-StackArithmetic.ByAConstant	24	8	-	-
-StackArithmetic.ByAVariable	58	8	-	-
-StackArithmetic.InACallee	51	8	-	-
-StackArithmetic.InElements	46	8	-	-
-StackBufferHelpers.Checksums	56	32	-	-
-StackValues.Store	56	328	-	-
-StreamWithoutArguments.Line	15	8	-	-
-Subprograms.KeepsValuesAcrossCalls	60	24	62	24
-Syscalls.Add	25	16	-	-
+SocketPrograms.Message	16	8	-	-
+SocketPrograms.Parse	2	0	-	-
+SocketPrograms.Verdict	21	8	-	-
+SocketVerdicts.Verdict	20	8	-	-
+StackArithmetic.ByAConstant	11	8	-	-
+StackArithmetic.ByAVariable	47	8	-	-
+StackArithmetic.InACallee	37	8	-	-
+StackArithmetic.InElements	32	8	-	-
+StackBufferHelpers.Checksums	53	32	-	-
+StackValues.Store	53	328	-	-
+StreamWithoutArguments.Line	13	8	-	-
+Subprograms.KeepsValuesAcrossCalls	51	24	62	24
+Syscalls.Add	23	16	-	-
 Syscalls.Nothing	2	0	-	-
 Syscalls.Refuses	2	0	-	-
-TailCalls.Entry	24	8	-	-
-TailCalls.Second	24	8	-	-
-TailCalls.Third	16	8	-	-
-TaskIterator.Tasks	73	32	-	-
-TaskPid.Run	392	200	-	-
-TcClassifier.Classify	28	8	23	4
-TcContext.ControlBlock	65	24	-	-
-TcContext.OfTheSocket	95	8	-	-
-TcFields.Reads	38	8	-	-
-TcFlags.Reads	38	8	-	-
-TcHelpers.Reads	61	24	-	-
-TracepointReads.OnExec	82	96	-	-
-TracepointReads.OnLock	62	24	-	-
-TracepointReads.OnNewTask	49	16	-	-
-TracepointReads.OnOpen	61	24	-	-
-TracepointReads.OnState	87	32	-	-
-TracepointReads.OnSwitch	89	40	-	-
-TracingMaps.OnConnect	58	16	-	-
-TracingMaps.OnReceive	59	24	-	-
-TracingMaps.OnSleep	122	40	-	-
-TracingMaps.OnSyscall	62	24	-	-
-TunnelHelpers.Encapsulate	63	40	-	-
-TunnelKeys.Decapsulate	77	112	-	-
-TunnelKeys.DecapsulateWhole	69	104	-	-
-TunnelKeys.Encapsulate	69	64	-	-
-TunnelKeys.EncapsulateWhole	77	64	-	-
-TunnelKeys.GetSizes	174	56	-	-
-TunnelKeys.SetSizes	136	56	-	-
-TypeFinder.Find	24	32	-	-
-TypedCallbacks.Run	70	32	-	-
-TypedEvents.Copies	53	8	-	-
-TypedEvents.Reserves	59	0	-	-
-TypedHelpers.OnOpen	104	152	-	-
-TypedHelpers.OnTest	209	232	-	-
-TypedHelpers.Rewrite	53	32	-	-
-TypedSockets.Find	67	48	-	-
-TypedTimers.Start	48	8	-	-
-UprobeMemory.Arguments	201	112	-	-
-UprobeSessions.User	59	24	-	-
-UsdtProbes.ReadArgs	1106	152	-	-
-UsdtProbes.SumTwice	275	64	-	-
-UsdtProbes.Typed	1088	256	-	-
-WideGlobals.Sum	101	0	-	-
-WideKeys.Add	61	32	-	-
-WideKeys.Count	71	24	-	-
-WideKeys.Forget	55	16	-	-
-WideKeys.Remove	50	24	-	-
-WideKeys.Route	62	32	-	-
-XdpDrop.Filter	53	8	38	4
-XdpFragsHeaderRead.AfterBytesWereStored	58	40	-	-
-XdpFragsLength.Measure	32	8	-	-
-XdpMetadata.ReadTag	45	8	-	-
-XdpMetadata.Tag	67	8	-	-
-XdpOutputTracing.OnRedirect	15	8	-	-
+TailCalls.Entry	23	8	-	-
+TailCalls.Second	23	8	-	-
+TailCalls.Third	15	8	-	-
+TaskIterator.Tasks	65	32	-	-
+TaskPid.Run	341	200	-	-
+TcClassifier.Classify	22	8	23	4
+TcContext.ControlBlock	46	24	-	-
+TcContext.OfTheSocket	64	8	-	-
+TcFields.Reads	32	8	-	-
+TcFlags.Reads	32	8	-	-
+TcHelpers.Reads	55	24	-	-
+TracepointReads.OnExec	70	96	-	-
+TracepointReads.OnLock	54	24	-	-
+TracepointReads.OnNewTask	44	16	-	-
+TracepointReads.OnOpen	53	24	-	-
+TracepointReads.OnState	72	32	-	-
+TracepointReads.OnSwitch	78	40	-	-
+TracingMaps.OnConnect	50	16	-	-
+TracingMaps.OnReceive	53	24	-	-
+TracingMaps.OnSleep	103	40	-	-
+TracingMaps.OnSyscall	52	24	-	-
+TunnelHelpers.Encapsulate	46	40	-	-
+TunnelKeys.Decapsulate	68	112	-	-
+TunnelKeys.DecapsulateWhole	64	104	-	-
+TunnelKeys.Encapsulate	62	64	-	-
+TunnelKeys.EncapsulateWhole	70	64	-	-
+TunnelKeys.GetSizes	142	56	-	-
+TunnelKeys.SetSizes	115	56	-	-
+TypeFinder.Find	22	32	-	-
+TypedCallbacks.Run	56	32	-	-
+TypedEvents.Copies	45	8	-	-
+TypedEvents.Reserves	53	0	-	-
+TypedHelpers.OnOpen	89	152	-	-
+TypedHelpers.OnTest	167	232	-	-
+TypedHelpers.Rewrite	46	32	-	-
+TypedSockets.Find	51	48	-	-
+TypedTimers.Start	39	8	-	-
+UprobeMemory.Arguments	167	112	-	-
+UprobeSessions.User	48	24	-	-
+UsdtProbes.ReadArgs	773	152	-	-
+UsdtProbes.SumTwice	193	64	-	-
+UsdtProbes.Typed	752	256	-	-
+WideGlobals.Sum	98	0	-	-
+WideKeys.Add	55	32	-	-
+WideKeys.Count	64	24	-	-
+WideKeys.Forget	52	16	-	-
+WideKeys.Remove	46	24	-	-
+WideKeys.Route	58	32	-	-
+XdpDrop.Filter	39	8	38	4
+XdpFragsHeaderRead.AfterBytesWereStored	45	40	-	-
+XdpFragsLength.Measure	28	8	-	-
+XdpMetadata.ReadTag	34	8	-	-
+XdpMetadata.Tag	43	8	-	-
+XdpOutputTracing.OnRedirect	14	8	-	-
 
 [functions]
 # function	slots	stack
-ArenaPages.IsTheTest	22	16
-ArenaReserve.IsTheTest	22	16
-BranchRecords.Store	12	8
-CgroupHelpers.Set	12	8
-CgroupPrograms.Count	14	8
-ChecksumRewrite.Keep	7	0
-ChecksumRewrite.Note	12	8
-ChecksumRewrite.Parse	134	40
-ChecksumRewrite.Words	61	16
-ClockSamples.Store	12	8
-CongestionControl.Count	12	8
-ConnectProbe.Count	12	8
-ConnectProbe.IsTheTest	22	16
-ConnectTracing.Count	12	8
-ConnectTracing.IsTheTest	22	16
-ConnectTracing.Port	5	0
-ConnectTracing.Store	12	8
-Conntrack.Store	12	8
-ConntrackProbes.Mine	22	16
-ContextAccessorPrograms.Set	12	8
-FentryTest.Store	31	24
+ArenaPages.IsTheTest	21	16
+ArenaReserve.IsTheTest	21	16
+BranchRecords.Store	11	8
+CgroupHelpers.Set	11	8
+CgroupPrograms.Count	12	8
+ChecksumRewrite.Keep	6	0
+ChecksumRewrite.Note	11	8
+ChecksumRewrite.Parse	103	40
+ChecksumRewrite.Words	42	16
+ClockSamples.Store	11	8
+CongestionControl.Count	11	8
+ConnectProbe.Count	11	8
+ConnectProbe.IsTheTest	21	16
+ConnectTracing.Count	11	8
+ConnectTracing.IsTheTest	21	16
+ConnectTracing.Port	4	0
+ConnectTracing.Store	11	8
+Conntrack.Store	11	8
+ConntrackProbes.Mine	21	16
+ContextAccessorPrograms.Set	11	8
+FentryTest.Store	28	24
 HeaderReads.Note	3	0
-HeaderReads.Scribble	12	0
-HeaderReads.Shift	5	0
-HeldSockets.Store	12	8
-HeldSockets.StoreState	8	0
-HelperStructures.Store	12	8
-KernelPointerFields.IsEmpty	6	0
-KfuncCasts.Ran#1	9	0
-KfuncCasts.Store	12	8
-KfuncMemory.Store	12	8
-KfuncObjects.Add	28	0
-KfuncObjects.Less@8	7	0
-KfuncObjects.Store	12	8
-KprobeOpen.IsTheTestThread	22	16
-KprobeSessions.Add	13	8
-LatestKfuncs.Add	43	0
-LatestKfuncs.Less@8	7	0
-LatestKfuncs.Store	12	8
-LircHelpers.Set	12	8
+HeaderReads.Scribble	6	0
+HeaderReads.Shift	3	0
+HeldSockets.Store	11	8
+HeldSockets.StoreState	6	0
+HelperStructures.Store	11	8
+KernelPointerFields.IsEmpty	5	0
+KfuncCasts.Ran#1	5	0
+KfuncCasts.Store	11	8
+KfuncMemory.Store	11	8
+KfuncObjects.Add	23	0
+KfuncObjects.Less@8	6	0
+KfuncObjects.Store	11	8
+KprobeOpen.IsTheTestThread	21	16
+KprobeSessions.Add	11	8
+LatestKfuncs.Add	40	0
+LatestKfuncs.Less@8	6	0
+LatestKfuncs.Store	11	8
+LircHelpers.Set	11	8
 LoopWithCall.Mix	5	0
-LpmRoutes.KeyOf	15	0
-MessageHelpers.Note	31	8
-MultiProbes.Add	13	8
-MultiProbes.IsTheTestThread	22	16
-NewTask.IsTheTest	22	16
-NewTask.Pid	4	0
-NewTask.Store	12	8
-NewTask.Tgid	10	8
-NewTaskTracepoints.IsTheTest	22	16
-NewTaskTracepoints.Store	12	8
-PackedFields.Weigh	8	0
-PacketParse.Read	312	8
-PacketParse.ReadRaw	257	0
-RedirectMaps.Add	12	8
-RedirectMaps.Store	12	8
-RefuseOpenByHook.IsTheTest	22	16
-RefuseOpenByReturn.IsTheTest	22	16
-RouteAndRedirect.Read	152	0
-RouteAndRedirect.Record	58	0
-SegmentRoutingHelpers.Note	15	8
-SelftestPktAccess.GetConstant	5	0
-SelftestPktAccess.GetSkbIfindex	58	384
-SelftestPktAccess.GetSkbLen	53	384
-SelftestPktAccess.Subprog1	4	0
-SelftestPktAccess.Subprog2	7	0
-SelftestPktAccess.Subprog3	17	0
-SelftestPktAccess.WriteSubprog	22	0
-SelftestRingbuf.IsTheThread	22	16
+LpmRoutes.KeyOf	12	0
+MessageHelpers.Note	24	8
+MultiProbes.Add	11	8
+MultiProbes.IsTheTestThread	21	16
+NewTask.IsTheTest	21	16
+NewTask.Pid	3	0
+NewTask.Store	11	8
+NewTask.Tgid	9	8
+NewTaskTracepoints.IsTheTest	21	16
+NewTaskTracepoints.Store	11	8
+PackedFields.Weigh	7	0
+PacketParse.Read	187	0
+PacketParse.ReadRaw	170	0
+RedirectMaps.Add	11	8
+RedirectMaps.Store	11	8
+RefuseOpenByHook.IsTheTest	21	16
+RefuseOpenByReturn.IsTheTest	21	16
+RouteAndRedirect.Read	103	0
+RouteAndRedirect.Record	56	0
+SegmentRoutingHelpers.Note	12	8
+SelftestPktAccess.GetConstant	3	0
+SelftestPktAccess.GetSkbIfindex	54	384
+SelftestPktAccess.GetSkbLen	52	384
+SelftestPktAccess.Subprog1	3	0
+SelftestPktAccess.Subprog2	3	0
+SelftestPktAccess.Subprog3	14	0
+SelftestPktAccess.WriteSubprog	15	0
+SelftestRingbuf.IsTheThread	21	16
 SelftestTailCallInSubprogram.SubprogTail	21	0
-SkAssignSteering.Count	33	8
-SkAssignSteering.Handle	165	72
-SkAssignSteering.Read	147	0
+SkAssignSteering.Count	25	8
+SkAssignSteering.Handle	138	72
+SkAssignSteering.Read	67	0
 SkAssignSteering.Size	5	0
-SkAssignSteering.ToLoopback	25	0
-SkbBits.PacketType	15	8
-SocketCookies.Keep	12	8
-SocketOptionHelpers.Set	12	8
-SocketPrograms.Set	12	8
+SkAssignSteering.ToLoopback	13	0
+SkbBits.PacketType	14	8
+SocketCookies.Keep	11	8
+SocketOptionHelpers.Set	11	8
+SocketPrograms.Set	11	8
 StackArithmetic.Answer	3	0
-StackArithmetic.Back	11	0
-StackArithmetic.Before	12	0
-Subprograms.<KeepsValuesAcrossCalls>g__Again|2_0	4	0
+StackArithmetic.Back	10	0
+StackArithmetic.Before	7	0
+Subprograms.<KeepsValuesAcrossCalls>g__Again|2_0	2	0
 Subprograms.Mix	5	0
-TailCalls.Count	12	8
-TcContext.Set	12	8
-TracepointReads.IsTheThread	22	16
-TracepointReads.Store	12	8
-TracingMaps.IsTheTest	22	16
-TracingMaps.Store	12	8
-TunnelHelpers.Set	12	8
-TunnelKeys.Store	12	8
-TypedCallbacks.Store	12	8
-TypedCallbacks.Visit#1	14	0
-TypedHelpers.IsTheThread	22	16
-TypedHelpers.Store	12	8
-TypedSockets.Store	12	8
-TypedTimers.Fire#1	9	0
-UprobeSessions.Add	13	8
-UsdtProbes.First	131	32
-UsdtProbes.Record	31	8
-WideKeys.PrefixOf	25	0
-WideKeys.TupleOf	39	0
-XdpMetadata.Set	12	8
+TailCalls.Count	11	8
+TcContext.Set	11	8
+TracepointReads.IsTheThread	21	16
+TracepointReads.Store	11	8
+TracingMaps.IsTheTest	21	16
+TracingMaps.Store	11	8
+TunnelHelpers.Set	11	8
+TunnelKeys.Store	11	8
+TypedCallbacks.Store	11	8
+TypedCallbacks.Visit#1	8	0
+TypedHelpers.IsTheThread	21	16
+TypedHelpers.Store	11	8
+TypedSockets.Store	11	8
+TypedTimers.Fire#1	5	0
+UprobeSessions.Add	11	8
+UsdtProbes.First	90	32
+UsdtProbes.Record	27	8
+WideKeys.PrefixOf	24	0
+WideKeys.TupleOf	38	0
+XdpMetadata.Set	11	8
 
 [oracles]
 # oracle	programs

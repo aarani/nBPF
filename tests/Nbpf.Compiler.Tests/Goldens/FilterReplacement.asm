@@ -16,18 +16,16 @@ FilterReplacement.Entered:  ; 6 slots, stack 0 bytes (0 spilled)
     5: exit
         ; insn 0: GlobalData entries
 
-FilterReplacement.Left:  ; 14 slots, stack 0 bytes (0 spilled)
+FilterReplacement.Left:  ; 12 slots, stack 0 bytes (0 spilled)
     0: r1 = *(u64 *)(r1 + 0x8)
-    1: w1 = w1
-    2: r2 = global[exits] ll
-    4: r3 = 0x1
-    5: lock *(u64 *)(r2 + 0x0) += r3
-    6: w1 = w1
-    7: r1 <<= 0x20
-    8: r1 s>>= 0x20
-    9: r2 = global[lastReturn] ll
-   11: *(u64 *)(r2 + 0x0) = r1
-   12: w0 = 0x0
-   13: exit
-        ; insn 2: GlobalData exits
-        ; insn 9: GlobalData lastReturn
+    1: r2 = global[exits] ll
+    3: r3 = 0x1
+    4: lock *(u64 *)(r2 + 0x0) += r3
+    5: r1 <<= 0x20
+    6: r1 s>>= 0x20
+    7: r2 = global[lastReturn] ll
+    9: *(u64 *)(r2 + 0x0) = r1
+   10: w0 = 0x0
+   11: exit
+        ; insn 1: GlobalData exits
+        ; insn 7: GlobalData lastReturn

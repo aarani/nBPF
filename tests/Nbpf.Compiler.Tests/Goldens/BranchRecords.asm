@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.BranchRecords
 
-BranchRecords.Sample:  ; 56 slots, stack 48 bytes (0 spilled)
+BranchRecords.Sample:  ; 49 slots, stack 48 bytes (0 spilled)
     0: r6 = r1
     1: *(u64 *)(r10 - 0x10) = 0x0
     2: *(u64 *)(r10 - 0x8) = 0x0
@@ -11,65 +11,57 @@ BranchRecords.Sample:  ; 56 slots, stack 48 bytes (0 spilled)
     7: r1 = *(u64 *)(r10 - 0x10)
     8: r2 = global[ExpectedLow] ll
    10: r2 = *(u64 *)(r2 + 0x0)
-   11: if r1 != r2 goto +0x2a
+   11: if r1 != r2 goto +0x23
    12: r1 = *(u64 *)(r10 - 0x8)
    13: r2 = global[ExpectedHigh] ll
    15: r2 = *(u64 *)(r2 + 0x0)
-   16: if r1 != r2 goto +0x25
+   16: if r1 != r2 goto +0x1e
    17: *(u64 *)(r10 - 0x28) = 0x0
    18: *(u64 *)(r10 - 0x20) = 0x0
    19: *(u64 *)(r10 - 0x18) = 0x0
-   20: r1 = 0x0
-   21: r4 = r1
-   22: r1 = r6
-   23: r2 = r10
-   24: r2 += -0x28
-   25: r3 = 0x18
-   26: call 0x77
-   27: r1 = r0
-   28: r2 = r1
-   29: r1 = 0x0
-   30: call BranchRecords.Store
-   31: r1 = 0x1
-   32: r4 = r1
-   33: r1 = r6
-   34: r2 = r10
-   35: r2 += -0x28
-   36: r3 = 0x18
-   37: call 0x77
-   38: r1 = r0
-   39: r2 = r1
-   40: r1 = 0x1
-   41: call BranchRecords.Store
-   42: *(u32 *)(r10 - 0x30) = 0x2
-   43: r1 = map[answers] ll
-   45: r2 = r10
-   46: r2 += -0x30
-   47: call 0x1
-   48: r1 = r0
-   49: if r1 == 0x0 goto +0x2
-   50: r2 = 0x1
-   51: lock *(u64 *)(r1 + 0x0) += r2
-   52: w0 = 0x0
-   53: exit
-   54: w0 = 0x0
-   55: exit
+   20: r1 = r6
+   21: r2 = r10
+   22: r2 += -0x28
+   23: r3 = 0x18
+   24: r4 = 0x0
+   25: call 0x77
+   26: r2 = r0
+   27: r1 = 0x0
+   28: call BranchRecords.Store
+   29: r1 = r6
+   30: r2 = r10
+   31: r2 += -0x28
+   32: r3 = 0x18
+   33: r4 = 0x1
+   34: call 0x77
+   35: r2 = r0
+   36: r1 = 0x1
+   37: call BranchRecords.Store
+   38: *(u32 *)(r10 - 0x30) = 0x2
+   39: r1 = map[answers] ll
+   41: r2 = r10
+   42: r2 += -0x30
+   43: call 0x1
+   44: if r0 == 0x0 goto +0x2
+   45: r1 = 0x1
+   46: lock *(u64 *)(r0 + 0x0) += r1
+   47: w0 = 0x0
+   48: exit
         ; insn 8: GlobalData ExpectedLow
         ; insn 13: GlobalData ExpectedHigh
-        ; insn 30: Call BranchRecords.Store
-        ; insn 41: Call BranchRecords.Store
-        ; insn 43: MapFd answers
+        ; insn 28: Call BranchRecords.Store
+        ; insn 37: Call BranchRecords.Store
+        ; insn 39: MapFd answers
 
-BranchRecords.Store:  ; 12 slots, stack 8 bytes (0 spilled)
+BranchRecords.Store:  ; 11 slots, stack 8 bytes (0 spilled)
     0: r6 = r2
     1: *(u32 *)(r10 - 0x8) = w1
     2: r1 = map[answers] ll
     4: r2 = r10
     5: r2 += -0x8
     6: call 0x1
-    7: r1 = r0
-    8: if r1 == 0x0 goto +0x1
-    9: *(u64 *)(r1 + 0x0) = r6
-   10: r0 = 0x0
-   11: exit
+    7: if r0 == 0x0 goto +0x1
+    8: *(u64 *)(r0 + 0x0) = r6
+    9: r0 = 0x0
+   10: exit
         ; insn 2: MapFd answers

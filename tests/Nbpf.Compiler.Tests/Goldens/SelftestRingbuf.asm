@@ -1,119 +1,99 @@
 object Nbpf.Compiler.Fixtures.SelftestRingbuf
 
-SelftestRingbuf.TestRingbuf:  ; 110 slots, stack 0 bytes (0 spilled)
+SelftestRingbuf.TestRingbuf:  ; 90 slots, stack 0 bytes (0 spilled)
     0: call SelftestRingbuf.IsTheThread
-    1: r1 = r0
-    2: if w1 != 0x0 goto +0x2
-    3: w0 = 0x0
-    4: exit
-    5: r1 = map[ringbuf] ll
-    7: r2 = 0x20
-    8: r3 = 0x0
-    9: call 0x83
-   10: r6 = r0
-   11: if r6 == 0x0 goto +0x5c
-   12: call 0xe
-   13: r1 = r0
-   14: r1 >>= 0x20
-   15: w1 = w1
-   16: *(u32 *)(r6 + 0x0) = w1
-   17: r1 = r6
-   18: r1 += 0x10
-   19: r2 = 0x10
-   20: call 0x10
-   21: r1 = global[value] ll
-   23: r1 = *(u64 *)(r1 + 0x0)
-   24: *(u64 *)(r6 + 0x8) = r1
-   25: r1 = global[seq] ll
-   27: r1 = *(u64 *)(r1 + 0x0)
-   28: w1 = w1
-   29: r2 = global[seq] ll
-   31: r2 = *(u64 *)(r2 + 0x0)
-   32: r3 = 0x1
-   33: r2 += r3
-   34: r3 = global[seq] ll
-   36: *(u64 *)(r3 + 0x0) = r2
-   37: *(u32 *)(r6 + 0x4) = w1
-   38: r2 = global[total] ll
-   40: r3 = 0x1
-   41: lock *(u64 *)(r2 + 0x0) += r3
-   42: w1 &= 0x1
-   43: if w1 != 0x0 goto +0x5
-   44: r1 = 0x0
-   45: r2 = r1
-   46: r1 = r6
-   47: call 0x84
-   48: goto +0x11
-   49: r1 = 0x0
-   50: r2 = r6
-   51: r4 = r1
-   52: r1 = map[ringbuf] ll
-   54: r3 = 0x20
-   55: call 0x82
-   56: r1 = r0
-   57: if r1 == 0x0 goto +0x0
-   58: r1 = 0x0
-   59: r2 = r1
-   60: r1 = r6
-   61: call 0x85
-   62: r1 = global[discarded] ll
-   64: r2 = 0x1
-   65: lock *(u64 *)(r1 + 0x0) += r2
-   66: r1 = 0x0
-   67: r2 = r1
-   68: r1 = map[ringbuf] ll
-   70: call 0x86
-   71: r1 = r0
-   72: r2 = global[availData] ll
-   74: *(u64 *)(r2 + 0x0) = r1
-   75: r1 = 0x1
-   76: r2 = r1
+    1: if w0 != 0x0 goto +0x2
+    2: w0 = 0x0
+    3: exit
+    4: r1 = map[ringbuf] ll
+    6: r2 = 0x20
+    7: r3 = 0x0
+    8: call 0x83
+    9: r6 = r0
+   10: if r6 == 0x0 goto +0x4a
+   11: call 0xe
+   12: r0 >>= 0x20
+   13: *(u32 *)(r6 + 0x0) = w0
+   14: r1 = r6
+   15: r1 += 0x10
+   16: r2 = 0x10
+   17: call 0x10
+   18: r1 = global[value] ll
+   20: r1 = *(u64 *)(r1 + 0x0)
+   21: *(u64 *)(r6 + 0x8) = r1
+   22: r1 = global[seq] ll
+   24: r1 = *(u64 *)(r1 + 0x0)
+   25: r2 = global[seq] ll
+   27: r2 = *(u64 *)(r2 + 0x0)
+   28: r2 += 0x1
+   29: r3 = global[seq] ll
+   31: *(u64 *)(r3 + 0x0) = r2
+   32: *(u32 *)(r6 + 0x4) = w1
+   33: r2 = global[total] ll
+   35: r3 = 0x1
+   36: lock *(u64 *)(r2 + 0x0) += r3
+   37: w1 &= 0x1
+   38: if w1 != 0x0 goto +0x4
+   39: r1 = r6
+   40: r2 = 0x0
+   41: call 0x84
+   42: goto +0xd
+   43: r2 = r6
+   44: r1 = map[ringbuf] ll
+   46: r3 = 0x20
+   47: r4 = 0x0
+   48: call 0x82
+   49: r1 = r6
+   50: r2 = 0x0
+   51: call 0x85
+   52: r1 = global[discarded] ll
+   54: r2 = 0x1
+   55: lock *(u64 *)(r1 + 0x0) += r2
+   56: r1 = map[ringbuf] ll
+   58: r2 = 0x0
+   59: call 0x86
+   60: r1 = global[availData] ll
+   62: *(u64 *)(r1 + 0x0) = r0
+   63: r1 = map[ringbuf] ll
+   65: r2 = 0x1
+   66: call 0x86
+   67: r1 = global[ringSize] ll
+   69: *(u64 *)(r1 + 0x0) = r0
+   70: r1 = map[ringbuf] ll
+   72: r2 = 0x2
+   73: call 0x86
+   74: r1 = global[consPos] ll
+   76: *(u64 *)(r1 + 0x0) = r0
    77: r1 = map[ringbuf] ll
-   79: call 0x86
-   80: r1 = r0
-   81: r2 = global[ringSize] ll
-   83: *(u64 *)(r2 + 0x0) = r1
-   84: r1 = 0x2
-   85: r2 = r1
-   86: r1 = map[ringbuf] ll
-   88: call 0x86
-   89: r1 = r0
-   90: r2 = global[consPos] ll
-   92: *(u64 *)(r2 + 0x0) = r1
-   93: r1 = 0x3
-   94: r2 = r1
-   95: r1 = map[ringbuf] ll
-   97: call 0x86
-   98: r1 = r0
-   99: r2 = global[prodPos] ll
-  101: *(u64 *)(r2 + 0x0) = r1
-  102: w0 = 0x0
-  103: exit
-  104: r1 = global[dropped] ll
-  106: r2 = 0x1
-  107: lock *(u64 *)(r1 + 0x0) += r2
-  108: w0 = 0x0
-  109: exit
+   79: r2 = 0x3
+   80: call 0x86
+   81: r1 = global[prodPos] ll
+   83: *(u64 *)(r1 + 0x0) = r0
+   84: goto -0x53
+   85: r1 = global[dropped] ll
+   87: r2 = 0x1
+   88: lock *(u64 *)(r1 + 0x0) += r2
+   89: goto -0x58
         ; insn 0: Call SelftestRingbuf.IsTheThread
-        ; insn 5: MapFd ringbuf
-        ; insn 21: GlobalData value
+        ; insn 4: MapFd ringbuf
+        ; insn 18: GlobalData value
+        ; insn 22: GlobalData seq
         ; insn 25: GlobalData seq
         ; insn 29: GlobalData seq
-        ; insn 34: GlobalData seq
-        ; insn 38: GlobalData total
-        ; insn 52: MapFd ringbuf
-        ; insn 62: GlobalData discarded
-        ; insn 68: MapFd ringbuf
-        ; insn 72: GlobalData availData
+        ; insn 33: GlobalData total
+        ; insn 44: MapFd ringbuf
+        ; insn 52: GlobalData discarded
+        ; insn 56: MapFd ringbuf
+        ; insn 60: GlobalData availData
+        ; insn 63: MapFd ringbuf
+        ; insn 67: GlobalData ringSize
+        ; insn 70: MapFd ringbuf
+        ; insn 74: GlobalData consPos
         ; insn 77: MapFd ringbuf
-        ; insn 81: GlobalData ringSize
-        ; insn 86: MapFd ringbuf
-        ; insn 90: GlobalData consPos
-        ; insn 95: MapFd ringbuf
-        ; insn 99: GlobalData prodPos
-        ; insn 104: GlobalData dropped
+        ; insn 81: GlobalData prodPos
+        ; insn 85: GlobalData dropped
 
-SelftestRingbuf.IsTheThread:  ; 22 slots, stack 16 bytes (0 spilled)
+SelftestRingbuf.IsTheThread:  ; 21 slots, stack 16 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x10) = 0x0
     1: *(u64 *)(r10 - 0x8) = 0x0
     2: r1 = r10
@@ -123,16 +103,15 @@ SelftestRingbuf.IsTheThread:  ; 22 slots, stack 16 bytes (0 spilled)
     6: r1 = *(u64 *)(r10 - 0x10)
     7: r2 = global[ExpectedLow] ll
     9: r2 = *(u64 *)(r2 + 0x0)
-   10: if r1 != r2 goto +0x9
+   10: if r1 != r2 goto +0x8
    11: r1 = *(u64 *)(r10 - 0x8)
    12: r2 = global[ExpectedHigh] ll
    14: r2 = *(u64 *)(r2 + 0x0)
-   15: w3 = 0x1
+   15: w0 = 0x1
    16: if r1 == r2 goto +0x1
-   17: w3 = 0x0
-   18: w0 = w3
-   19: exit
-   20: w0 = 0x0
-   21: exit
+   17: w0 = 0x0
+   18: exit
+   19: w0 = 0x0
+   20: exit
         ; insn 7: GlobalData ExpectedLow
         ; insn 12: GlobalData ExpectedHigh

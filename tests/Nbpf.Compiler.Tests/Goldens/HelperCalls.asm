@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.HelperCalls
 
-HelperCalls.Reads:  ; 81 slots, stack 56 bytes (48 spilled)
+HelperCalls.Reads:  ; 79 slots, stack 56 bytes (48 spilled)
     0: r6 = r1
     1: *(u32 *)(r10 - 0x8) = 0x0
     2: r1 = map[seen] ll
@@ -32,14 +32,14 @@ HelperCalls.Reads:  ; 81 slots, stack 56 bytes (48 spilled)
    33: r2 += -0x8
    34: call 0x1
    35: *(u64 *)(r10 - 0x20) = r0
-   36: if r7 == 0x0 goto +0x2a
-   37: if r8 == 0x0 goto +0x29
+   36: if r7 == 0x0 goto +0x28
+   37: if r8 == 0x0 goto +0x27
    38: r0 = *(u64 *)(r10 - 0x10)
-   39: if r0 == 0x0 goto +0x27
+   39: if r0 == 0x0 goto +0x25
    40: r0 = *(u64 *)(r10 - 0x18)
-   41: if r0 == 0x0 goto +0x25
+   41: if r0 == 0x0 goto +0x23
    42: r0 = *(u64 *)(r10 - 0x20)
-   43: if r0 == 0x0 goto +0x23
+   43: if r0 == 0x0 goto +0x21
    44: w9 = *(u32 *)(r6 + 0x0)
    45: w1 = *(u32 *)(r6 + 0x4)
    46: r2 = r9
@@ -55,28 +55,26 @@ HelperCalls.Reads:  ; 81 slots, stack 56 bytes (48 spilled)
    56: *(u64 *)(r10 - 0x30) = r0
    57: call 0x76
    58: *(u64 *)(r10 - 0x38) = r0
-   59: w1 = *(u8 *)(r9 + 0x0)
-   60: w1 = w1
-   61: r2 = r1
-   62: r1 = 0x1
-   63: call 0x17
-   64: r1 = r0
-   65: w2 = w6
-   66: *(u64 *)(r7 + 0x0) = r2
-   67: r0 = *(u64 *)(r10 - 0x28)
-   68: *(u64 *)(r8 + 0x0) = r0
-   69: r0 = *(u64 *)(r10 - 0x10)
-   70: r5 = *(u64 *)(r10 - 0x30)
-   71: *(u64 *)(r0 + 0x0) = r5
-   72: r0 = *(u64 *)(r10 - 0x18)
-   73: r5 = *(u64 *)(r10 - 0x38)
-   74: *(u64 *)(r0 + 0x0) = r5
-   75: r0 = *(u64 *)(r10 - 0x20)
-   76: *(u64 *)(r0 + 0x0) = r1
-   77: w0 = 0x1
+   59: w2 = *(u8 *)(r9 + 0x0)
+   60: r1 = 0x1
+   61: call 0x17
+   62: r1 = r0
+   63: w2 = w6
+   64: *(u64 *)(r7 + 0x0) = r2
+   65: r0 = *(u64 *)(r10 - 0x28)
+   66: *(u64 *)(r8 + 0x0) = r0
+   67: r0 = *(u64 *)(r10 - 0x10)
+   68: r5 = *(u64 *)(r10 - 0x30)
+   69: *(u64 *)(r0 + 0x0) = r5
+   70: r0 = *(u64 *)(r10 - 0x18)
+   71: r5 = *(u64 *)(r10 - 0x38)
+   72: *(u64 *)(r0 + 0x0) = r5
+   73: r0 = *(u64 *)(r10 - 0x20)
+   74: *(u64 *)(r0 + 0x0) = r1
+   75: w0 = 0x1
+   76: exit
+   77: w0 = 0x0
    78: exit
-   79: w0 = 0x0
-   80: exit
         ; insn 2: MapFd seen
         ; insn 9: MapFd seen
         ; insn 16: MapFd seen

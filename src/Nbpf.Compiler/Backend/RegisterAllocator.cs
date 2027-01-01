@@ -3,11 +3,15 @@ namespace Nbpf.Compiler.Backend;
 /// <summary>
 /// Linear-scan register allocation over live intervals, then rewriting every instruction onto physical
 /// registers. Values that live across a call can only sit in R6 to R9, which the callee preserves; the
-/// others also use R1 to R4. R0 and R5 are never allocated: they are the scratch that spilled values are
-/// reloaded into, and where a parallel move parks a value to break a cycle. A value that does not get a
-/// register is spilled for its whole life: written to the stack where it is defined, read back where it
-/// is used. Calls, entry and return sequences are expanded here, because they need to know where things
-/// ended up.
+/// others also use R1 to R4. A value that does not get a register is spilled for its whole life: written
+/// to the stack where it is defined, read back where it is used, through R0 and R5, which are the scratch
+/// that spilled values are reloaded into. Calls, entry and return sequences are expanded here, because
+/// they need to know where things ended up.
+/// <para>When optimizing, the scan is first tried with R0 and R5 as registers like the others, for the values no call is in the way of: if
+/// everything then has a register, nothing is spilled and no scratch is needed. Otherwise it is done again without the two. A value is also given the
+/// register it will be needed in where that is free: the one a parameter arrives in, the one an argument is passed in, R0 for what a call returned
+/// and for what the function returns, and the register of the value it is a copy of. And when something has to be spilled, it is what is read and
+/// written in the fewest places, not what lives longest.</para>
 /// </summary>
 internal sealed class RegisterAllocator
 {
@@ -17,6 +21,9 @@ internal sealed class RegisterAllocator
 
     private readonly MFunction _m;
     private readonly Dictionary<int, Place> _place = [];
+
+    /// <summary>The instructions in the order the intervals' positions count them in.</summary>
+    private readonly List<MInst> _order = [];
 
     private readonly record struct Place(int Reg, int Offset)
     {
@@ -30,6 +37,18 @@ internal sealed class RegisterAllocator
         internal int End { get; set; } = end;
         internal bool CrossesCall { get; set; }
         internal int Reg { get; set; } = -1;
+
+        /// <summary>The instructions that read or write it: what spilling it would cost.</summary>
+        internal int Uses { get; set; }
+
+        /// <summary>A parameter: live where the arguments are moved out of the registers they arrive in.</summary>
+        internal bool IsParameter { get; set; }
+
+        /// <summary>The register it is needed in, or -1.</summary>
+        internal int Wanted { get; set; } = -1;
+
+        /// <summary>The value it is a copy of, whose register it can take over where that value ends at the copy.</summary>
+        internal int CopyOf { get; set; } = -1;
     }
 
     internal RegisterAllocator(MFunction m) => _m = m;
@@ -38,20 +57,47 @@ internal sealed class RegisterAllocator
     internal int Allocate()
     {
         var intervals = BuildIntervals();
-        Scan(intervals);
+        if (!_m.Source.Optimize)
+        {
+            ScanPlain(intervals);
+        }
+        else
+        {
+            // With every register first. If that leaves something without one, R0 and R5 are needed as the scratch of the spills, and it is done again without them.
+            Scan(intervals, everyRegister: true);
+            if (intervals.Any(i => i.Reg < 0))
+            {
+                foreach (var interval in intervals)
+                    interval.Reg = -1;
+                Scan(intervals, everyRegister: false);
+                KeepResultsInR0(intervals);
+            }
+        }
 
+        // A spilled value has a slot of the frame for its whole life. When optimizing, two that are never alive together have the same one: the slot of a
+        // value that has ended is the next one's (the intervals are in the order they start in).
         var next = 0;
+        var endOfSlot = new List<int>();
         foreach (var interval in intervals)
         {
             if (interval.Reg >= 0)
             {
                 _place[interval.Vreg] = new Place(interval.Reg, 0);
+                continue;
+            }
+
+            var slot = _m.Source.Optimize ? endOfSlot.FindIndex(end => end < interval.Start) : -1;
+            if (slot < 0)
+            {
+                slot = next++;
+                endOfSlot.Add(interval.End);
             }
             else
             {
-                next++;
-                _place[interval.Vreg] = new Place(-1, -(_m.FixedFrameBytes + 8 * next));
+                endOfSlot[slot] = interval.End;
             }
+
+            _place[interval.Vreg] = new Place(-1, -(_m.FixedFrameBytes + 8 * (slot + 1)));
         }
 
         Rewrite();
@@ -62,7 +108,7 @@ internal sealed class RegisterAllocator
 
     private List<Interval> BuildIntervals()
     {
-        var order = new List<MInst>();
+        var order = _order;
         var span = new Dictionary<MBlock, (int Start, int End)>();
         foreach (var block in _m.Blocks)
         {
@@ -71,49 +117,9 @@ internal sealed class RegisterAllocator
             span[block] = (start, order.Count - 1);
         }
 
-        // Per block: registers read before they are written, and registers written.
-        var used = new Dictionary<MBlock, HashSet<int>>();
-        var defined = new Dictionary<MBlock, HashSet<int>>();
+        var liveness = new Liveness(_m);
         var reads = new List<int>();
         var writes = new List<int>();
-        foreach (var block in _m.Blocks)
-        {
-            var use = new HashSet<int>();
-            var def = new HashSet<int>();
-            foreach (var inst in block.Insts)
-            {
-                reads.Clear();
-                writes.Clear();
-                inst.RegisterUse(reads, writes);
-                foreach (var r in reads.Where(MFunction.IsVirtual).Where(r => !def.Contains(r)))
-                    use.Add(r);
-                foreach (var w in writes.Where(MFunction.IsVirtual))
-                    def.Add(w);
-            }
-
-            used[block] = use;
-            defined[block] = def;
-        }
-
-        var liveIn = _m.Blocks.ToDictionary(b => b, _ => new HashSet<int>());
-        var liveOut = _m.Blocks.ToDictionary(b => b, _ => new HashSet<int>());
-        bool changed;
-        do
-        {
-            changed = false;
-            foreach (var block in Enumerable.Reverse(_m.Blocks))
-            {
-                foreach (var successor in block.Successors)
-                    changed |= AddAll(liveOut[block], liveIn[successor]);
-
-                var incoming = new HashSet<int>(liveOut[block]);
-                incoming.ExceptWith(defined[block]);
-                incoming.UnionWith(used[block]);
-                changed |= AddAll(liveIn[block], incoming);
-            }
-        }
-        while (changed);
-
         var ranges = new Dictionary<int, Interval>();
         void Extend(int vreg, int position)
         {
@@ -135,20 +141,61 @@ internal sealed class RegisterAllocator
                 Extend(r, 2 * p);
             foreach (var w in writes.Where(MFunction.IsVirtual))
                 Extend(w, 2 * p + 1);
+            foreach (var v in reads.Concat(writes).Where(MFunction.IsVirtual).Distinct())
+                ranges[v].Uses++;
         }
 
         foreach (var block in _m.Blocks)
         {
             var (start, end) = span[block];
-            foreach (var v in liveIn[block])
+            foreach (var v in liveness.In(block))
                 Extend(v, 2 * start);
-            foreach (var v in liveOut[block])
+            foreach (var v in liveness.Out(block))
                 Extend(v, 2 * end + 1);
         }
 
         var calls = Enumerable.Range(0, order.Count).Where(p => order[p].Kind == MKind.Call).ToList();
         foreach (var interval in ranges.Values)
             interval.CrossesCall = calls.Any(c => interval.Start < 2 * c && interval.End > 2 * c);
+
+        // Where each value is needed, for the scan to give it that register if it is free.
+        void Want(int vreg, int register)
+        {
+            if (MFunction.IsVirtual(vreg) && ranges.TryGetValue(vreg, out var interval) && interval.Wanted < 0)
+                interval.Wanted = register;
+        }
+
+        foreach (var inst in order)
+        {
+            switch (inst.Kind)
+            {
+                case MKind.EntryMoves:
+                    foreach (var (vreg, index) in inst.Params)
+                    {
+                        if (ranges.TryGetValue(vreg, out var parameter))
+                            (parameter.IsParameter, parameter.Wanted) = (true, index);
+                    }
+
+                    break;
+                case MKind.Call:
+                    for (var i = 0; i < inst.Args.Count; i++)
+                    {
+                        if (inst.Args[i].Kind == ArgKind.Reg)
+                            Want(inst.Args[i].Reg, 1 + i);
+                    }
+
+                    break;
+                case MKind.Return when inst.Src != MFunction.NoReg:
+                    Want(inst.Src, 0);
+                    break;
+                case MKind.Insn when inst.Opcode == Isa.Alu64(Isa.MOV, Isa.X) && inst.Off == 0 && MFunction.IsVirtual(inst.Dst):
+                    if (inst.Src == 0)
+                        Want(inst.Dst, 0); // what a call returned
+                    else if (MFunction.IsVirtual(inst.Src) && ranges.TryGetValue(inst.Dst, out var copy) && copy.CopyOf < 0)
+                        copy.CopyOf = inst.Src;
+                    break;
+            }
+        }
 
         return ranges.Values.OrderBy(i => i.Start).ThenBy(i => i.End).ToList();
     }
@@ -163,8 +210,11 @@ internal sealed class RegisterAllocator
 
     // ------------------------------------------------------------------ the scan
 
-    /// <summary>Gives each interval a register, or leaves its <see cref="Interval.Reg"/> at -1: spilled.</summary>
-    private static void Scan(List<Interval> intervals)
+    /// <summary>
+    /// The scan of the plain translation: R1 to R4 and R6 to R9 in that order, and what lives longest is spilled. Gives each interval a register, or leaves
+    /// its <see cref="Interval.Reg"/> at -1: spilled.
+    /// </summary>
+    private static void ScanPlain(List<Interval> intervals)
     {
         var active = new List<Interval>();
         foreach (var current in intervals)
@@ -190,6 +240,103 @@ internal sealed class RegisterAllocator
                 active.Remove(victim);
                 active.Add(current);
             }
+        }
+    }
+
+    /// <summary>The registers a value that no call is in the way of can have when R0 and R5 are registers too: those a call does not keep first.</summary>
+    private static readonly int[] Every = [1, 2, 3, 4, 5, 0, 6, 7, 8, 9];
+
+    /// <summary>
+    /// Gives each interval a register, or leaves its <see cref="Interval.Reg"/> at -1: spilled. With <paramref name="everyRegister"/>, R0 and R5 are
+    /// registers like the others for the values no call is in the way of; the caller does the scan again without them if anything was spilled, since a
+    /// spilled value is reloaded through those two.
+    /// </summary>
+    private static void Scan(List<Interval> intervals, bool everyRegister)
+    {
+        var byVreg = intervals.ToDictionary(i => i.Vreg);
+        var active = new List<Interval>();
+        for (var index = 0; index < intervals.Count; index++)
+        {
+            var current = intervals[index];
+            active.RemoveAll(a => a.End < current.Start);
+
+            // R0 is where the moves of the arguments at entry park a value, so a parameter does not live there.
+            var allowed = current.CrossesCall ? Preserved
+                : !everyRegister ? Volatile.Concat(Preserved).ToArray()
+                : current.IsParameter ? Every.Where(r => r != 0).ToArray()
+                : Every;
+            var taken = active.Select(a => a.Reg).ToHashSet();
+            bool Free(int register) => register >= 0 && allowed.Contains(register) && !taken.Contains(register);
+
+            var copied = current.CopyOf >= 0 && byVreg.TryGetValue(current.CopyOf, out var source) ? source.Reg : -1;
+            var free = Free(current.Wanted) ? current.Wanted : Free(copied) ? copied : -1;
+            if (free < 0)
+            {
+                // Any free one, but not, if it can be helped, one that a value starting while this one lives is needed in: three arguments each computed
+                // into the next one's register are three moves and a fourth to start them.
+                var needed = new HashSet<int>();
+                for (var later = index + 1; later < intervals.Count && intervals[later].Start <= current.End; later++)
+                {
+                    if (intervals[later].Wanted >= 0)
+                        needed.Add(intervals[later].Wanted);
+                }
+
+                free = allowed.FirstOrDefault(r => !taken.Contains(r) && !needed.Contains(r), -1);
+                if (free < 0)
+                    free = allowed.FirstOrDefault(r => !taken.Contains(r), -1);
+            }
+
+            if (free >= 0)
+            {
+                current.Reg = free;
+                active.Add(current);
+                continue;
+            }
+
+            // Out of registers: spill whichever of the candidates and this one is read and written in the fewest places (of those, the one that lives
+            // longest), and give this one its register. Nothing that starts later has a register yet, so the register is free for as long as this one lives.
+            var victim = active.Where(a => allowed.Contains(a.Reg)).OrderBy(a => a.Uses).ThenByDescending(a => a.End).FirstOrDefault();
+            if (victim is not null && (victim.Uses < current.Uses || (victim.Uses == current.Uses && victim.End > current.End)))
+            {
+                current.Reg = victim.Reg;
+                victim.Reg = -1;
+                active.Remove(victim);
+                active.Add(current);
+            }
+        }
+    }
+
+    /// <summary>
+    /// With spills, R0 is the scratch they are reloaded through, but only at the instructions that touch a spilled value. What a call returned, and what
+    /// the function returns, can still stay in R0 for as long as no such instruction is in the way: <c>r1 = r0; if r1 == 0</c> after a lookup is then the
+    /// comparison alone.
+    /// </summary>
+    private void KeepResultsInR0(List<Interval> intervals)
+    {
+        var spilled = intervals.Where(i => i.Reg < 0).Select(i => i.Vreg).ToHashSet();
+        var reads = new List<int>();
+        var writes = new List<int>();
+        var touchesSpill = new bool[_order.Count];
+        for (var p = 0; p < _order.Count; p++)
+        {
+            reads.Clear();
+            writes.Clear();
+            _order[p].RegisterUse(reads, writes);
+            touchesSpill[p] = _order[p].Kind == MKind.EntryMoves || reads.Concat(writes).Any(spilled.Contains);
+        }
+
+        var busyUntil = -1;
+        foreach (var interval in intervals)
+        {
+            if (interval.Reg < 0 || interval.Wanted != 0 || interval.CrossesCall || interval.IsParameter || interval.Start <= busyUntil)
+                continue;
+            var clear = true;
+            for (var p = interval.Start / 2; p <= interval.End / 2 && clear; p++)
+                clear = !touchesSpill[p];
+            if (!clear)
+                continue;
+            interval.Reg = 0;
+            busyUntil = interval.End;
         }
     }
 
@@ -372,6 +519,10 @@ internal sealed class RegisterAllocator
             var place = _place[inst.Src];
             if (place.InRegister)
                 output.Add(New(inst.Is32Return ? Isa.Alu32(Isa.MOV, Isa.X) : Isa.Alu64(Isa.MOV, Isa.X), 0, place.Reg, loc: inst.Loc));
+            else if (inst.Is32Return)
+                // The lower half alone, which clears the upper one as the 32-bit move does: what a function returns as 32 bits has its upper half clear, and
+                // its callers rely on that.
+                output.Add(New(Isa.Load(4), 0, MFunction.Reg10, place.Offset, loc: inst.Loc));
             else
                 output.Add(Reload(0, place.Offset, inst.Loc));
         }

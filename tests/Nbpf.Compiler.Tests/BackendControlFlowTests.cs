@@ -151,9 +151,9 @@ public class BackendControlFlowTests
     {
         var (ternary, _, _) = Build("Ternary");
 
-        // `a > b ? a - b : b - a`: one signed 32-bit compare and jump, then each arm is a move, a subtract, and the return.
+        // `a > b ? a - b : b - a`: one signed 32-bit compare and jump, then each arm is a subtract where the value is and the return.
         Assert.Equal(
-            ["if w1 s> w2 goto +0x4", "r3 = r2", "w3 -= w1", "w0 = w3", "exit", "w1 -= w2", "w0 = w1", "exit"],
+            ["if w1 s> w2 goto +0x3", "w2 -= w1", "w0 = w2", "exit", "w1 -= w2", "w0 = w1", "exit"],
             Lines(ternary));
     }
 

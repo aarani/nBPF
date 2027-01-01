@@ -105,25 +105,11 @@ internal static class HeaderReads
 
         // ------------------------------------------------------------------ which locals
 
-        /// <summary>The slot and offset an address is, through constant additions.</summary>
-        private static (IrSlot Slot, long Offset)? Slot(IrInst pointer) => pointer.Op switch
-        {
-            Op.StackAddr => ((IrSlot)pointer.Aux!, pointer.Imm),
-            Op.Binary when IsStep(pointer) => Slot(pointer.Operands[0]) is { } inner ? (inner.Slot, inner.Offset + pointer.Operands[1].Imm) : null,
-            _ => null,
-        };
+        private static (IrSlot Slot, long Offset)? Slot(IrInst pointer) => SlotAddress.Of(pointer);
 
-        /// <summary>A pointer moved forward by a constant.</summary>
-        private static bool IsStep(IrInst inst) =>
-            inst is { Op: Op.Binary, Shape: IrShape.Ptr, BinOp: BinOp.Add } && inst.Operands[0].Shape == IrShape.Ptr && inst.Operands[1].Op == Op.Const;
+        private static bool IsStep(IrInst inst) => SlotAddress.IsStep(inst);
 
-        private static int SizeOf(MemType type) => type switch
-        {
-            MemType.U8 or MemType.S8 => 1,
-            MemType.U16 or MemType.S16 => 2,
-            MemType.U32 or MemType.S32 => 4,
-            _ => 8,
-        };
+        private static int SizeOf(MemType type) => SlotAddress.SizeOf(type);
 
         /// <summary>The locals whose address is only ever the destination of a whole <c>TryRead</c> or what a load reads from.</summary>
         private void FindCandidates()

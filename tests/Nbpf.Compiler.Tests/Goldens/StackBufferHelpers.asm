@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.StackBufferHelpers
 
-StackBufferHelpers.Checksums:  ; 56 slots, stack 32 bytes (0 spilled)
+StackBufferHelpers.Checksums:  ; 53 slots, stack 32 bytes (0 spilled)
     0: r6 = r1
     1: *(u32 *)(r10 - 0x20) = 0x0
     2: r1 = map[seen] ll
@@ -14,13 +14,13 @@ StackBufferHelpers.Checksums:  ; 56 slots, stack 32 bytes (0 spilled)
    12: r2 += -0x20
    13: call 0x1
    14: r8 = r0
-   15: if r7 == 0x0 goto +0x24
-   16: if r8 == 0x0 goto +0x23
+   15: if r7 == 0x0 goto +0x23
+   16: if r8 == 0x0 goto +0x22
    17: w1 = *(u32 *)(r6 + 0x0)
    18: w2 = *(u32 *)(r6 + 0x4)
    19: r3 = r1
    20: r3 += 0x8
-   21: if r3 > r2 goto +0x20
+   21: if r3 > r2 goto +0x3
    22: r1 = *(u64 *)(r1 + 0x0)
    23: *(u64 *)(r10 - 0x8) = r1
    24: goto +0x2
@@ -46,14 +46,11 @@ StackBufferHelpers.Checksums:  ; 56 slots, stack 32 bytes (0 spilled)
    44: r4 = 0x4
    45: r5 = 0x0
    46: call 0x1c
-   47: r1 = r0
-   48: *(u64 *)(r7 + 0x0) = r6
-   49: *(u64 *)(r8 + 0x0) = r1
-   50: w0 = 0x1
-   51: exit
-   52: w0 = 0x0
-   53: exit
-   54: *(u64 *)(r10 - 0x8) = 0x0
-   55: goto -0x1f
+   47: *(u64 *)(r7 + 0x0) = r6
+   48: *(u64 *)(r8 + 0x0) = r0
+   49: w0 = 0x1
+   50: exit
+   51: w0 = 0x0
+   52: exit
         ; insn 2: MapFd seen
         ; insn 9: MapFd seen

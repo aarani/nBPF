@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.TcFields
 
-TcFields.Reads:  ; 38 slots, stack 8 bytes (0 spilled)
+TcFields.Reads:  ; 32 slots, stack 8 bytes (0 spilled)
     0: r6 = r1
     1: *(u32 *)(r10 - 0x8) = 0x0
     2: r1 = map[seen] ll
@@ -19,23 +19,17 @@ TcFields.Reads:  ; 38 slots, stack 8 bytes (0 spilled)
    18: r2 = r10
    19: r2 += -0x8
    20: call 0x1
-   21: r1 = r0
-   22: if r7 == 0x0 goto +0xd
-   23: if r8 == 0x0 goto +0xc
-   24: if r1 == 0x0 goto +0xb
-   25: w2 = *(u32 *)(r6 + 0x0)
-   26: w2 = w2
-   27: *(u64 *)(r7 + 0x0) = r2
-   28: w2 = *(u32 *)(r6 + 0x10)
-   29: w2 = w2
-   30: *(u64 *)(r8 + 0x0) = r2
-   31: w2 = *(u32 *)(r6 + 0x28)
-   32: w2 = w2
-   33: *(u64 *)(r1 + 0x0) = r2
-   34: w0 = 0x0
-   35: exit
-   36: w0 = 0x0
-   37: exit
+   21: if r7 == 0x0 goto +0x8
+   22: if r8 == 0x0 goto +0x7
+   23: if r0 == 0x0 goto +0x6
+   24: w1 = *(u32 *)(r6 + 0x0)
+   25: *(u64 *)(r7 + 0x0) = r1
+   26: w1 = *(u32 *)(r6 + 0x10)
+   27: *(u64 *)(r8 + 0x0) = r1
+   28: w1 = *(u32 *)(r6 + 0x28)
+   29: *(u64 *)(r0 + 0x0) = r1
+   30: w0 = 0x0
+   31: exit
         ; insn 2: MapFd seen
         ; insn 9: MapFd seen
         ; insn 16: MapFd seen

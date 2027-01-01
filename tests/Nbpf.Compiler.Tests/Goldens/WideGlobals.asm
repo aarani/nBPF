@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.WideGlobals
 
-WideGlobals.Sum:  ; 101 slots, stack 0 bytes (0 spilled)
+WideGlobals.Sum:  ; 98 slots, stack 0 bytes (0 spilled)
     0: r1 = global[aboveInt] ll
     2: r1 = *(u64 *)(r1 + 0x0)
     3: r2 = global[AboveInt] ll
@@ -59,22 +59,19 @@ WideGlobals.Sum:  ; 101 slots, stack 0 bytes (0 spilled)
    79: w3 <<= 0x18
    80: w3 s>>= 0x18
    81: w2 += w3
-   82: w2 = w2
-   83: w2 &= 0xffff
-   84: w1 += w2
-   85: w1 = w1
-   86: w1 &= 0xffff
-   87: r2 = global[narrow] ll
-   89: *(u16 *)(r2 + 0x0) = w1
-   90: r1 = global[truth] ll
-   92: w1 = *(u8 *)(r1 + 0x0)
-   93: w2 = 0x1
-   94: if w1 == 0x0 goto +0x1
-   95: w2 = 0x0
-   96: r1 = global[truth] ll
-   98: *(u8 *)(r1 + 0x0) = w2
-   99: w0 = 0x2
-  100: exit
+   82: w2 &= 0xffff
+   83: w1 += w2
+   84: r2 = global[narrow] ll
+   86: *(u16 *)(r2 + 0x0) = w1
+   87: r1 = global[truth] ll
+   89: w1 = *(u8 *)(r1 + 0x0)
+   90: w2 = 0x1
+   91: if w1 == 0x0 goto +0x1
+   92: w2 = 0x0
+   93: r1 = global[truth] ll
+   95: *(u8 *)(r1 + 0x0) = w2
+   96: w0 = 0x2
+   97: exit
         ; insn 0: GlobalData aboveInt
         ; insn 3: GlobalData AboveInt
         ; insn 7: GlobalData aboveInt
@@ -99,6 +96,6 @@ WideGlobals.Sum:  ; 101 slots, stack 0 bytes (0 spilled)
         ; insn 70: GlobalData narrow
         ; insn 73: GlobalData Narrow
         ; insn 76: GlobalData Tiny
-        ; insn 87: GlobalData narrow
-        ; insn 90: GlobalData truth
-        ; insn 96: GlobalData truth
+        ; insn 84: GlobalData narrow
+        ; insn 87: GlobalData truth
+        ; insn 93: GlobalData truth

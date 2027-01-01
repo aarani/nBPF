@@ -67,6 +67,7 @@ sudo dotnet build Kernel -p:NbpfVerify=true
 |---|---|
 | `-p:NbpfTargetKernel=6.1` | The oldest kernel the programs must load on. Helpers newer than it are compile errors. The default, and the minimum, is 5.15 |
 | `-p:NbpfVerify=true` | Load every program into the running kernel during the build |
+| `-p:NbpfOptimizePrograms=false` | Write the plain translation of the programs, without the compiler's optimizations: to tell what the optimizer did from what the program does |
 | `-p:NbpfEmbedObjects=false` | In an application: do not carry the referenced projects' object files inside the assembly |
 | `NbpfSkeletonNamespace` | In an application: the namespace of the generated skeleton classes. The default is the project's root namespace |
 
@@ -74,4 +75,6 @@ sudo dotnet build Kernel -p:NbpfVerify=true
 
 - **Programs are always compiled optimized**, in Debug too. The compiler reads the optimized form of your C#, and the project
   with the programs sets this by itself.
+- **The BPF code is optimized too**, unless you turn it off. A header you only read fields of is read from the packet instead of being copied to
+  the stack, and needless moves, masks and duplicate returns are removed. Loops are not unrolled and your methods are not inlined.
 - **The object file is a normal one.** Other loaders, such as libbpf and `bpftool`, load what the compiler writes. CI checks this.

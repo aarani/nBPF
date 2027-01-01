@@ -49,9 +49,125 @@ The local takes no stack, so a parser's frame is what its map calls need.
 The selector. A field of `RefAt<T>(n)` at a constant `n` is `*(data + n + field)` on the cursor's register, with no
 pointer made for it, and the check of a constant offset computes only the limit it compares.
 
+## A value is the simpler value it equals
+
+`Simplify`, the last pass on the IR, after the loop check, which reads a loop's bound off the very mask this may remove.
+
+- A mask or a narrowing that cannot change its operand is the operand: `(byte)(x & 15)`, or the `& 0xf` of a byte
+  shifted right by four, which is how a generated bit-field getter reads. `ValueRanges` says what a value can be, from
+  how it is computed: a byte loaded is at most 255, masked with 15 at most 15, times four at most 60. Nothing is
+  concluded from a comparison the program made, and a value a loop feeds back into itself is unknown.
+- A store of one or two bytes stores the value before it was masked or narrowed down to what the store writes anyway
+  (`r.Tags++` on a byte).
+- A byte swap compared for equality with a constant is the value compared with the swapped constant: `eth.HProto ==
+  EtherType.Ip` loads two bytes and compares them with `0x0008`, as clang's code does. A 16-bit swap only where the
+  operand is 16 bits already; a swap compared with anything that is not a constant stays.
+- A conversion or a byte swap of a constant, and arithmetic on two, is a constant, so that it is an instruction's
+  immediate (`data + sizeof(Ethhdr)` adds 14; it loaded 14 into a register first; `NetworkOrder.ToNetwork(0x7f000002)`
+  is stored swapped). Adding or shifting by zero and multiplying by one are the value.
+- A byte swap of a byte swap of the same width is the value (`NetworkOrder.ToNetwork(ip.Saddr)`, where the getter had
+  swapped it to read it).
+- A narrowing of a narrowing that kept the same bits is one narrowing, and a load that extends a sign which its one use
+  narrows or stores away again is the plain load: `(ushort)(short)field` was two shifts and a mask after the load.
+- A divisor that folds to zero stays in a register: the verifier refuses a division by the immediate 0, and by a
+  register that holds 0 it is defined.
+
+## A packet offset the verifier can bound is not compared first
+
+The selector. A variable offset is compared with the largest packet offset before it moves a packet pointer, because the
+verifier refuses an unbounded one. Where the verifier works the bound out for itself the comparison is not made: `14 +
+ip.Ihl * 4` is a nibble times four plus fourteen.
+
+This uses the stricter reading of `ValueRanges`, which holds only what every supported verifier follows: loads, masks,
+shifts by constants, sums, and a product of two values of 16 bits or less. It knows nothing of a remainder or a
+quotient, and before Linux 6.8 nothing of a byte swap's result, so an offset made with those is still compared.
+
+## A write nothing reads is not made
+
+`DeadStores`. A local is read by the loads of it and by whatever its address is handed to; once the address has been
+handed on, on some path to a point, the local counts as read from there on. A store or a zeroing with no such read after
+it on any path is removed, and a local left with no use takes no stack.
+
+The zeroes a failed `TryRead` leaves in its local are not written when nothing reads the local on that path, which is
+nearly always: the program returns there.
+
+## A copy is not made between registers that are never needed together
+
+`Coalescer`, on the machine code before allocation. The selector gives every value a register and copies into it: the
+left operand of a two-address operation, the value a phi takes on each edge, a 32-bit value widened. Two registers that
+never hold a needed value at the same time become one, and the copy nothing: `r9 = r6; w9 += 4; ... r6 = r9` round a
+loop is `w6 += 4`.
+
+Before that, a 32-bit move, which exists to clear the upper half of a register, is made a plain copy where the upper
+half is clear already (every write of the source is a 32-bit operation, a load of four bytes or less, a byte swap to 16
+or 32 bits, or the 32-bit result of a function of the program, which every return of such a function leaves clear) or
+where the upper half is not needed afterwards.
+
+The second is liveness of upper halves: going backward, a register's upper half is needed where all 64 bits of it are
+read (64-bit arithmetic whose own upper half is needed, a 64-bit comparison, an address, an 8-byte store, an argument)
+and no longer where the register is written or its upper half shifted out. That is what `w1 = w1` was.
+
+A `wN = wN` that is still in a listing is a real truncation: a 64-bit value (a helper's result, a field of a tracing
+context) made 32 bits and then read whole, by a return or as an argument. A test proves each of them needed, and each
+`&= 0xff` and `&= 0xffff`, over all the paths of its function (some write that reaches it can set the bits it clears,
+and for a move something afterwards reads all 64), and fails on one it cannot prove.
+
+## Registers
+
+`RegisterAllocator`. The [plain translation's allocation](backend-and-object-writer.md) is as M4 built it; the
+optimizer's differs in this:
+
+- R0 and R5 are registers like the others, for values no call is in the way of, when that leaves nothing to spill.
+  Otherwise the scan is done again without them, since a spilled value is reloaded through those two; what a call
+  returned, and what the function returns, then still stays in R0 where no instruction in its way touches a spilled
+  value.
+- A value is given the register it will be needed in where that is free: the one a parameter arrives in, the one an
+  argument is passed in, R0 for a call's result and for the return value, and the register of the value it is a copy of.
+  A free register that a value starting soon is needed in is left for it. So `r1 = r0; if r1 == 0` after a lookup is
+  `if r0 == 0`, and arguments are computed where they are passed.
+- What is spilled is what is read and written in the fewest places, not what lives longest (the parse's record pointer
+  was spilled and reloaded for every field it wrote). Spilled values that are never alive together share a slot. A
+  reload into a register that still holds the value is not made, nor a store to a slot that nothing reads before it is
+  stored to again, and slots left unused at the far end of the frame are given back (`SpillReloads`).
+
+## Blocks that are the same instructions are one block
+
+`BlockMerger`, after allocation. Four `return XdpAction.Pass` are one `w0 = 2; exit`, at the place of the last of them
+so that the jumps to it go forward; a block that ends as a whole exit block reads jumps there for its end; a block that
+is only a jump is skipped. Not in a function of more than 32,767 instructions, where a jump to a shared block might not
+reach.
+
+## Selection
+
+A byte swap and the conversions copy their operand without clearing an upper half the next instruction discards; an
+atomic add that does not fetch adds the value's own register.
+
+## How it is tested
+
+`OptimizerTests` holds each rewrite, and runs every fixture's programs in the tests' interpreter as the plain translation
+and optimized, to the same answers; it fails when optimizing makes a function larger or its frame deeper. The fuzzer runs
+every random program through the passes and against the program left alone (`OptimizerFuzzTests`). In a kernel, the
+oracle pairs and the `HeaderReads` programs run both ways, and the [timing table](../testing/compiler-tests.md) has the
+plain translation's time beside the optimized one and clang's.
+
 ## Not optimized
 
-A local that is both read after the packet changed and read before keeps its copy whole (the fields read after are not
-copied alone); nothing is done to loops (no unrolling, where clang unrolls a short loop over a packet); functions are
-called, not inlined; and the register allocator and the instruction selector are as M4 left them, so moves of a register
-onto itself (`w1 = w1`), masks a value cannot need, and shuffling around calls are still there.
+What the listings still show, each with an issue:
+
+- **Loops** ([#269](https://github.com/aarani/nBPF/issues/269)). Nothing is unrolled, rotated or hoisted. clang unrolls
+  a short loop over a packet into straight checks and loads.
+- **Calls** ([#268](https://github.com/aarani/nBPF/issues/268)). A function of the program is called, never inlined, so
+  a helper method costs a call and its argument moves.
+- **Repeated reads** ([#270](https://github.com/aarani/nBPF/issues/270)). A field read twice is loaded twice (`ip.Ihl`
+  three times in the parse), and a field of a map value read back after it was stored is loaded again. There is no
+  common subexpression elimination.
+- **Part of a local** ([#271](https://github.com/aarani/nBPF/issues/271)). A local that is read after the packet may
+  have changed keeps its whole copy, though only the fields read afterwards need one.
+- **Ranges from comparisons** ([#272](https://github.com/aarani/nBPF/issues/272)). `ValueRanges` learns nothing from
+  `if (n > 64) return`, so the comparison before a variable packet offset stays where the program's own check already
+  bounded it, and an offset carried round a loop is always compared.
+- **A shape not yet run in a kernel** ([#274](https://github.com/aarani/nBPF/issues/274)). The comparison before a
+  variable packet offset is skipped on what the verifier works out itself; no fixture has such a read inside a
+  `Bpf.Loop` callback, where newer verifiers widen what they know between iterations.
+- **Spills** ([#273](https://github.com/aarani/nBPF/issues/273)). A spilled value is on the stack for its whole life;
+  its range is not split where registers are free.

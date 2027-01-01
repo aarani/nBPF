@@ -1,17 +1,15 @@
 object Nbpf.Compiler.Fixtures.ReuseportHelpers
 
-ReuseportHelpers.Pick:  ; 14 slots, stack 8 bytes (0 spilled)
+ReuseportHelpers.Pick:  ; 12 slots, stack 8 bytes (0 spilled)
     0: *(u32 *)(r10 - 0x8) = 0x1
-    1: r2 = 0x0
-    2: r4 = r2
-    3: r2 = map[workers] ll
-    5: r3 = r10
-    6: r3 += -0x8
-    7: call 0x52
-    8: r1 = r0
-    9: if r1 != 0x0 goto +0x2
-   10: w0 = 0x1
+    1: r2 = map[workers] ll
+    3: r3 = r10
+    4: r3 += -0x8
+    5: r4 = 0x0
+    6: call 0x52
+    7: if r0 != 0x0 goto +0x2
+    8: w0 = 0x1
+    9: exit
+   10: w0 = 0x0
    11: exit
-   12: w0 = 0x0
-   13: exit
-        ; insn 3: MapFd workers
+        ; insn 1: MapFd workers

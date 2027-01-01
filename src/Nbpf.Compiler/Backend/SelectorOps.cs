@@ -48,7 +48,8 @@ internal sealed partial class Selector
                 break;
             case Op.Bswap:
                 var swapped = Reg(inst);
-                Mov(swapped, Reg(inst.Operands[0]), inst.Imm != 64);
+                // A swap to 16 or 32 bits reads the low bits alone and clears the rest itself, so the copy need not.
+                Mov(swapped, Reg(inst.Operands[0]), inst.Imm != 64 && !_fn.Optimize);
                 Emit((byte)(Isa.ALU | Isa.END | Isa.X), swapped, imm: (int)inst.Imm);
                 break;
             case Op.StackAddr:
@@ -257,7 +258,9 @@ internal sealed partial class Selector
         {
             MoveBack(dst, b);
         }
-        else if (TryImm(b, out var imm))
+        // A division by the immediate 0 is refused by the verifier; by a register that holds 0 it is defined (the quotient is 0, the remainder the dividend).
+        // No C# program divides by a literal zero, but a divisor the optimizer folded to one has to keep meaning what it meant.
+        else if (TryImm(b, out var imm) && !(op is Isa.DIV or Isa.MOD && imm == 0))
         {
             if (op is Isa.LSH or Isa.RSH or Isa.ARSH)
                 imm &= is32 ? 31 : 63;
@@ -335,19 +338,20 @@ internal sealed partial class Selector
             case ConvKind.ToI32 or ConvKind.ZExt64:
                 LoadOperand(dst, source, true);
                 break;
+            // The shifts and the mask below discard or clear the upper half themselves: the copy before them need not.
             case ConvKind.SExt64:
-                LoadOperand(dst, source, true);
+                LoadOperand(dst, source, true, zeroExtend: !_fn.Optimize);
                 AluImm(Isa.LSH, dst, 32, false);
                 AluImm(Isa.ARSH, dst, 32, false);
                 break;
             case ConvKind.SExt8 or ConvKind.SExt16:
                 var bits = inst.ConvKind == ConvKind.SExt8 ? 24 : 16;
-                LoadOperand(dst, source, true);
+                LoadOperand(dst, source, true, zeroExtend: !_fn.Optimize);
                 AluImm(Isa.LSH, dst, bits, true);
                 AluImm(Isa.ARSH, dst, bits, true);
                 break;
             default:
-                LoadOperand(dst, source, true);
+                LoadOperand(dst, source, true, zeroExtend: !_fn.Optimize);
                 AluImm(Isa.AND, dst, inst.ConvKind == ConvKind.ZExt8 ? 0xFF : 0xFFFF, true);
                 break;
         }
@@ -636,9 +640,16 @@ internal sealed partial class Selector
         var pointer = inst.Operands[0];
         var size = SizeOf(inst.MemType);
         var (baseReg, off) = Address(pointer, 0);
+        var fetch = inst.Imm == 1;
+        if (_fn.Optimize && !fetch && inst.Operands[1].Op != Op.Const)
+        {
+            // A plain add leaves its source as it was, and reads as many bits of it as it adds: the value's own register serves.
+            Emit(Isa.Atomic(size), baseReg, Reg(inst.Operands[1]), off, Isa.AtomicAdd);
+            return;
+        }
+
         var value = _m.NewVirtual();
         LoadOperand(value, inst.Operands[1], size == 4);
-        var fetch = inst.Imm == 1;
         Emit(Isa.Atomic(size), baseReg, value, off, fetch ? Isa.AtomicAdd | Isa.AtomicFetch : Isa.AtomicAdd);
         if (fetch)
             Mov(Reg(inst), value, size == 4);
@@ -663,7 +674,7 @@ internal sealed partial class Selector
             failBlock = EdgeTarget(block, branch.Targets[1], OccurrenceOf(branch, 1));
             _branchesDone.Add(branch);
             // A failed TryRead leaves default(T) in its out value: the false target is reached through a block that zeroes it.
-            if (inst.Op == Op.PacketTryRead)
+            if (inst.Op == Op.PacketTryRead && !inst.DeadOnFailure)
                 failBlock = ZeroingBlock(inst.Operands[2], size, failBlock);
         }
 
@@ -686,9 +697,11 @@ internal sealed partial class Selector
         {
             // The verifier rejects packet arithmetic with an unbounded register, so bound it first, as an unsigned compare (a negative offset
             // becomes huge and fails too). The bound leaves room for the size: past MAX_PACKET_OFF a check teaches the verifier nothing.
+            // Where the verifier works the bound out for itself (a byte, a masked value, such a value times four plus a constant), the comparison is not made.
             var variable = Reg(offset);
             Mov(pointer, cursor[0], false);
-            FailJump(Isa.Jmp(Isa.JGT, Isa.K, true), variable, imm: MaxPacketOffset - size);
+            if (!_fn.Optimize || _verifierRanges.Max(offset) > MaxPacketOffset - size)
+                FailJump(Isa.Jmp(Isa.JGT, Isa.K, true), variable, imm: MaxPacketOffset - size);
             var wide = _m.NewVirtual();
             Mov(wide, variable, true);
             AluReg(Isa.ADD, pointer, wide, false);
@@ -715,7 +728,7 @@ internal sealed partial class Selector
         MovImm(result, 1, true);
         JumpToLabel(Isa.Jmp(Isa.JA, Isa.K, false), done);
         Label(fail);
-        if (inst.Op == Op.PacketTryRead)
+        if (inst.Op == Op.PacketTryRead && !inst.DeadOnFailure)
             Zero(inst.Operands[2], size);
         MovImm(result, 0, true);
         Label(done);

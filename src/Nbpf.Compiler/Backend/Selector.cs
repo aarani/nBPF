@@ -29,6 +29,9 @@ internal sealed partial class Selector
     /// </summary>
     private readonly Dictionary<IrInst, (int Reg, int Off)> _checked = [];
     private readonly HashSet<IrSlot> _zeroed;
+
+    /// <summary>What the verifier will know of a value's range without being shown a comparison.</summary>
+    private readonly Optimization.ValueRanges _verifierRanges = new(asTheVerifier: true);
     private MBlock _cur = null!;
     private SourceLocation? _loc;
     private bool _failed;

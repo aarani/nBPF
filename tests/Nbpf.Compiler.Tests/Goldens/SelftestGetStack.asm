@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.SelftestGetStack
 
-SelftestGetStack.Collect:  ; 59 slots, stack 8 bytes (0 spilled)
+SelftestGetStack.Collect:  ; 42 slots, stack 8 bytes (0 spilled)
     0: r6 = r1
     1: *(u32 *)(r10 - 0x8) = 0x0
     2: r1 = map[stackdata] ll
@@ -8,54 +8,37 @@ SelftestGetStack.Collect:  ; 59 slots, stack 8 bytes (0 spilled)
     5: r2 += -0x8
     6: call 0x1
     7: r7 = r0
-    8: if r7 == 0x0 goto +0x30
+    8: if r7 == 0x0 goto +0x1f
     9: call 0xe
-   10: r1 = r0
-   11: w1 = w1
-   12: *(u32 *)(r7 + 0x0) = w1
-   13: r1 = r7
-   14: r1 += 0x10
-   15: r2 = 0x0
-   16: r4 = r2
-   17: r2 = r1
-   18: r1 = r6
-   19: r3 = 0x320
-   20: call 0x43
-   21: r1 = r0
-   22: w1 = w1
-   23: *(u32 *)(r7 + 0x4) = w1
-   24: r1 = r7
-   25: r1 += 0x330
-   26: r2 = 0x100
-   27: r4 = r2
-   28: r2 = r1
-   29: r1 = r6
-   30: r3 = 0x320
-   31: call 0x43
-   32: r1 = r0
-   33: w1 = w1
-   34: *(u32 *)(r7 + 0x8) = w1
-   35: r1 = r7
-   36: r1 += 0x650
-   37: r2 = 0x900
-   38: r4 = r2
-   39: r2 = r1
-   40: r1 = r6
-   41: r3 = 0xc80
-   42: call 0x43
-   43: r1 = r0
-   44: w1 = w1
-   45: *(u32 *)(r7 + 0xc) = w1
-   46: r1 = 0xffffffff ll
-   48: r3 = r1
-   49: r1 = r6
-   50: r4 = r7
-   51: r2 = map[perfmap] ll
-   53: r5 = 0x12d0
-   54: call 0x19
-   55: w0 = 0x0
-   56: exit
-   57: w0 = 0x0
-   58: exit
+   10: *(u32 *)(r7 + 0x0) = w0
+   11: r2 = r7
+   12: r2 += 0x10
+   13: r1 = r6
+   14: r3 = 0x320
+   15: r4 = 0x0
+   16: call 0x43
+   17: *(u32 *)(r7 + 0x4) = w0
+   18: r2 = r7
+   19: r2 += 0x330
+   20: r1 = r6
+   21: r3 = 0x320
+   22: r4 = 0x100
+   23: call 0x43
+   24: *(u32 *)(r7 + 0x8) = w0
+   25: r2 = r7
+   26: r2 += 0x650
+   27: r1 = r6
+   28: r3 = 0xc80
+   29: r4 = 0x900
+   30: call 0x43
+   31: *(u32 *)(r7 + 0xc) = w0
+   32: r3 = 0xffffffff ll
+   34: r1 = r6
+   35: r4 = r7
+   36: r2 = map[perfmap] ll
+   38: r5 = 0x12d0
+   39: call 0x19
+   40: w0 = 0x0
+   41: exit
         ; insn 2: MapFd stackdata
-        ; insn 51: MapFd perfmap
+        ; insn 36: MapFd perfmap

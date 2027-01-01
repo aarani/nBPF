@@ -52,7 +52,9 @@ kernels they run on are in [testing strategy](testing-strategy.md).
   `KernelOraclePairTests`), and some also in the tests' interpreter (`OraclePairTests`).
 - **Times.** A size is gated and a time is not. `KernelOracleTimingTests` runs the programs of each pair with
   `BPF_PROG_TEST_RUN` on one frame, many runs a round, the builds taking turns round after round with the least of each
-  kept, and prints the table; it fails only if the builds return different actions.
+  kept, and prints the table; it fails only if the builds return different actions. The plain translation
+  (`--no-optimize`) is timed in the same turns, so one table has clang's time, the time before the
+  [optimizer](../compiler/optimization.md) and the time after.
 
   The time is the kernel's own mean per run, which is whole nanoseconds, with the call's duration over the runs beside
   it for the fraction. A runner's speed is its own, so what is compared from one run to another is the compiled

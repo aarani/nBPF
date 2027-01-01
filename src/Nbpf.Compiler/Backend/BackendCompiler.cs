@@ -37,7 +37,20 @@ public static class BackendCompiler
         if (machine is null)
             return null;
 
+        if (function.Optimize)
+        {
+            Coalescer.WidenCleanMoves(machine);
+            Coalescer.WidenMovesReadAsHalves(machine);
+            Coalescer.Run(machine);
+        }
+
         var spills = new RegisterAllocator(machine).Allocate();
+        if (function.Optimize)
+        {
+            spills = SpillReloads.Run(machine, machine.FixedFrameBytes);
+            BlockMerger.Run(machine);
+        }
+
         return Emitter.Emit(machine, spills, diagnostics);
     }
 

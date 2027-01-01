@@ -1,99 +1,82 @@
 object Nbpf.Compiler.Fixtures.SocketMapHelpers
 
-SocketMapHelpers.Enroll:  ; 46 slots, stack 24 bytes (0 spilled)
+SocketMapHelpers.Enroll:  ; 39 slots, stack 24 bytes (0 spilled)
     0: r6 = r1
     1: w1 = *(u32 *)(r6 + 0x0)
-    2: if w1 == 0x5 goto +0x2
-    3: w0 = 0x1
-    4: exit
-    5: *(u32 *)(r10 - 0x8) = 0x0
-    6: r1 = 0x0
-    7: r4 = r1
-    8: r1 = r6
-    9: r2 = map[socks] ll
-   11: r3 = r10
-   12: r3 += -0x8
-   13: call 0x35
-   14: r7 = r0
-   15: r1 = 0x2a
-   16: *(u64 *)(r10 - 0x10) = r1
-   17: r1 = 0x1
-   18: r4 = r1
-   19: r1 = r6
-   20: r2 = map[named] ll
-   22: r3 = r10
-   23: r3 += -0x10
-   24: call 0x46
-   25: r6 = r0
-   26: *(u32 *)(r10 - 0x18) = 0x0
-   27: r1 = map[seen] ll
-   29: r2 = r10
-   30: r2 += -0x18
-   31: call 0x1
-   32: r1 = r0
-   33: if r1 == 0x0 goto +0x1
-   34: *(u64 *)(r1 + 0x0) = r7
-   35: *(u32 *)(r10 - 0x18) = 0x1
-   36: r1 = map[seen] ll
-   38: r2 = r10
-   39: r2 += -0x18
-   40: call 0x1
-   41: r1 = r0
-   42: if r1 == 0x0 goto +0x1
-   43: *(u64 *)(r1 + 0x0) = r6
-   44: w0 = 0x1
-   45: exit
-        ; insn 9: MapFd socks
-        ; insn 20: MapFd named
-        ; insn 27: MapFd seen
-        ; insn 36: MapFd seen
+    2: if w1 != 0x5 goto +0x22
+    3: *(u32 *)(r10 - 0x8) = 0x0
+    4: r1 = r6
+    5: r2 = map[socks] ll
+    7: r3 = r10
+    8: r3 += -0x8
+    9: r4 = 0x0
+   10: call 0x35
+   11: r7 = r0
+   12: *(u64 *)(r10 - 0x10) = 0x2a
+   13: r1 = r6
+   14: r2 = map[named] ll
+   16: r3 = r10
+   17: r3 += -0x10
+   18: r4 = 0x1
+   19: call 0x46
+   20: r6 = r0
+   21: *(u32 *)(r10 - 0x18) = 0x0
+   22: r1 = map[seen] ll
+   24: r2 = r10
+   25: r2 += -0x18
+   26: call 0x1
+   27: if r0 == 0x0 goto +0x1
+   28: *(u64 *)(r0 + 0x0) = r7
+   29: *(u32 *)(r10 - 0x18) = 0x1
+   30: r1 = map[seen] ll
+   32: r2 = r10
+   33: r2 += -0x18
+   34: call 0x1
+   35: if r0 == 0x0 goto +0x1
+   36: *(u64 *)(r0 + 0x0) = r6
+   37: w0 = 0x1
+   38: exit
+        ; insn 5: MapFd socks
+        ; insn 14: MapFd named
+        ; insn 22: MapFd seen
+        ; insn 30: MapFd seen
 
-SocketMapHelpers.Forward:  ; 9 slots, stack 0 bytes (0 spilled)
-    0: r2 = 0x1
-    1: r4 = r2
-    2: r2 = map[socks] ll
-    4: r3 = 0x1
-    5: call 0x3c
-    6: r1 = r0
-    7: w0 = w1
+SocketMapHelpers.Forward:  ; 7 slots, stack 0 bytes (0 spilled)
+    0: r2 = map[socks] ll
+    2: r3 = 0x1
+    3: r4 = 0x1
+    4: call 0x3c
+    5: w0 = w0
+    6: exit
+        ; insn 0: MapFd socks
+
+SocketMapHelpers.ForwardByName:  ; 9 slots, stack 8 bytes (0 spilled)
+    0: *(u64 *)(r10 - 0x8) = 0x7
+    1: r2 = map[named] ll
+    3: r3 = r10
+    4: r3 += -0x8
+    5: r4 = 0x1
+    6: call 0x47
+    7: w0 = w0
     8: exit
-        ; insn 2: MapFd socks
+        ; insn 1: MapFd named
 
-SocketMapHelpers.ForwardByName:  ; 12 slots, stack 8 bytes (0 spilled)
-    0: r2 = 0x7
-    1: *(u64 *)(r10 - 0x8) = r2
-    2: r2 = 0x1
-    3: r4 = r2
-    4: r2 = map[named] ll
-    6: r3 = r10
-    7: r3 += -0x8
-    8: call 0x47
-    9: r1 = r0
-   10: w0 = w1
-   11: exit
-        ; insn 4: MapFd named
+SocketMapHelpers.Relay:  ; 7 slots, stack 0 bytes (0 spilled)
+    0: r2 = map[socks] ll
+    2: r3 = 0x1
+    3: r4 = 0x1
+    4: call 0x34
+    5: w0 = w0
+    6: exit
+        ; insn 0: MapFd socks
 
-SocketMapHelpers.Relay:  ; 9 slots, stack 0 bytes (0 spilled)
-    0: r2 = 0x1
-    1: r4 = r2
-    2: r2 = map[socks] ll
-    4: r3 = 0x1
-    5: call 0x34
-    6: r1 = r0
-    7: w0 = w1
+SocketMapHelpers.RelayByName:  ; 9 slots, stack 8 bytes (0 spilled)
+    0: *(u64 *)(r10 - 0x8) = 0x7
+    1: r2 = map[named] ll
+    3: r3 = r10
+    4: r3 += -0x8
+    5: r4 = 0x1
+    6: call 0x48
+    7: w0 = w0
     8: exit
-        ; insn 2: MapFd socks
-
-SocketMapHelpers.RelayByName:  ; 12 slots, stack 8 bytes (0 spilled)
-    0: r2 = 0x7
-    1: *(u64 *)(r10 - 0x8) = r2
-    2: r2 = 0x1
-    3: r4 = r2
-    4: r2 = map[named] ll
-    6: r3 = r10
-    7: r3 += -0x8
-    8: call 0x48
-    9: r1 = r0
-   10: w0 = w1
-   11: exit
-        ; insn 4: MapFd named
+        ; insn 1: MapFd named

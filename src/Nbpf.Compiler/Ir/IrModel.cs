@@ -212,6 +212,12 @@ public sealed class IrInst
     /// </summary>
     internal IrInst? Reuses { get; set; }
 
+    /// <summary>
+    /// For a <see cref="Op.PacketTryRead"/>: nothing reads its destination on the path where the read failed, so the zeroes a failed read leaves there
+    /// need not be written. Set by the optimizer's <c>DeadStores</c>.
+    /// </summary>
+    internal bool DeadOnFailure { get; set; }
+
     /// <summary>For a helper call: the operands that are memory the helper reads or writes, and how many bytes of each.</summary>
     internal IReadOnlyList<(int Operand, int Size)>? Buffers { get; set; }
 
@@ -283,6 +289,9 @@ public sealed class IrFunction(string name, ClrMethod method)
 
     /// <summary>True where <c>ctx.ReturnValue</c> is read, whose place in the context depends on how many parameters the traced function has.</summary>
     internal bool ReadsReturnSlot { get; set; }
+
+    /// <summary>Whether the function is compiled to cost less where that changes nothing it does (<c>CompilerOptions.Optimize</c>); false for the plain translation.</summary>
+    public bool Optimize { get; internal init; } = true;
 
     /// <summary>The register (from 0) the first parameter arrives in: not 0 for a callback whose kernel signature passes something first.</summary>
     public int FirstParameterRegister { get; internal init; }

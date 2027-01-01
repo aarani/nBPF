@@ -1,134 +1,119 @@
 object Nbpf.Compiler.Fixtures.CgroupHelpers
 
-CgroupHelpers.Connect:  ; 50 slots, stack 32 bytes (0 spilled)
+CgroupHelpers.Connect:  ; 42 slots, stack 32 bytes (0 spilled)
     0: r6 = r1
     1: *(u64 *)(r10 - 0x10) = 0x0
     2: *(u64 *)(r10 - 0x8) = 0x0
     3: *(u16 *)(r10 - 0x10) = 0x2
-    4: w1 = 0x7f000002
-    5: w1 = w1
-    6: r1 = be32 r1
-    7: *(u32 *)(r10 - 0xc) = w1
-    8: r1 = r6
-    9: r2 = r10
-   10: r2 += -0x10
-   11: r3 = 0x10
-   12: call 0x40
-   13: r1 = r0
-   14: r2 = r1
-   15: r1 = 0x0
-   16: call CgroupHelpers.Set
-   17: *(u32 *)(r10 - 0x18) = 0x5
-   18: r1 = r6
-   19: r2 = 0x1
-   20: r3 = 0xc
-   21: r4 = r10
-   22: r4 += -0x18
-   23: r5 = 0x4
-   24: call 0x31
-   25: r1 = r0
-   26: r2 = r1
-   27: r1 = 0x1
-   28: call CgroupHelpers.Set
-   29: *(u32 *)(r10 - 0x20) = 0x0
-   30: r1 = r6
-   31: r2 = 0x1
-   32: r3 = 0xc
-   33: r4 = r10
-   34: r4 += -0x20
-   35: r5 = 0x4
-   36: call 0x39
-   37: r1 = r0
-   38: r2 = r1
-   39: r1 = 0x2
-   40: call CgroupHelpers.Set
-   41: w1 = *(u32 *)(r10 - 0x20)
-   42: w1 = w1
-   43: r1 <<= 0x20
-   44: r1 s>>= 0x20
-   45: r2 = r1
-   46: r1 = 0x3
-   47: call CgroupHelpers.Set
-   48: w0 = 0x1
-   49: exit
-        ; insn 16: Call CgroupHelpers.Set
-        ; insn 28: Call CgroupHelpers.Set
-        ; insn 40: Call CgroupHelpers.Set
-        ; insn 47: Call CgroupHelpers.Set
+    4: *(u32 *)(r10 - 0xc) = 0x200007f
+    5: r1 = r6
+    6: r2 = r10
+    7: r2 += -0x10
+    8: r3 = 0x10
+    9: call 0x40
+   10: r2 = r0
+   11: r1 = 0x0
+   12: call CgroupHelpers.Set
+   13: *(u32 *)(r10 - 0x18) = 0x5
+   14: r1 = r6
+   15: r2 = 0x1
+   16: r3 = 0xc
+   17: r4 = r10
+   18: r4 += -0x18
+   19: r5 = 0x4
+   20: call 0x31
+   21: r2 = r0
+   22: r1 = 0x1
+   23: call CgroupHelpers.Set
+   24: *(u32 *)(r10 - 0x20) = 0x0
+   25: r1 = r6
+   26: r2 = 0x1
+   27: r3 = 0xc
+   28: r4 = r10
+   29: r4 += -0x20
+   30: r5 = 0x4
+   31: call 0x39
+   32: r2 = r0
+   33: r1 = 0x2
+   34: call CgroupHelpers.Set
+   35: w2 = *(u32 *)(r10 - 0x20)
+   36: r2 <<= 0x20
+   37: r2 s>>= 0x20
+   38: r1 = 0x3
+   39: call CgroupHelpers.Set
+   40: w0 = 0x1
+   41: exit
+        ; insn 12: Call CgroupHelpers.Set
+        ; insn 23: Call CgroupHelpers.Set
+        ; insn 34: Call CgroupHelpers.Set
+        ; insn 39: Call CgroupHelpers.Set
 
-CgroupHelpers.Sysctl:  ; 57 slots, stack 104 bytes (0 spilled)
+CgroupHelpers.Sysctl:  ; 51 slots, stack 104 bytes (0 spilled)
     0: r6 = r1
     1: *(u64 *)(r10 - 0x20) = 0x0
     2: *(u64 *)(r10 - 0x18) = 0x0
     3: *(u64 *)(r10 - 0x10) = 0x0
     4: *(u64 *)(r10 - 0x8) = 0x0
-    5: r1 = 0x1
-    6: r4 = r1
-    7: r1 = r6
-    8: r2 = r10
-    9: r2 += -0x20
-   10: r3 = 0x20
-   11: call 0x65
-   12: r1 = r0
-   13: r2 = r1
-   14: r1 = 0x4
-   15: call CgroupHelpers.Set
-   16: *(u64 *)(r10 - 0x40) = 0x0
-   17: *(u64 *)(r10 - 0x38) = 0x0
-   18: *(u64 *)(r10 - 0x30) = 0x0
-   19: *(u64 *)(r10 - 0x28) = 0x0
-   20: r1 = r6
-   21: r2 = r10
-   22: r2 += -0x40
-   23: r3 = 0x20
-   24: call 0x66
-   25: r1 = r0
-   26: r2 = r1
-   27: r1 = 0x5
-   28: call CgroupHelpers.Set
-   29: w1 = *(u32 *)(r6 + 0x0)
-   30: if w1 == 0x0 goto +0x18
-   31: *(u64 *)(r10 - 0x60) = 0x0
-   32: *(u64 *)(r10 - 0x58) = 0x0
-   33: *(u64 *)(r10 - 0x50) = 0x0
-   34: *(u64 *)(r10 - 0x48) = 0x0
-   35: r1 = r6
-   36: r2 = r10
-   37: r2 += -0x60
-   38: r3 = 0x20
-   39: call 0x67
-   40: r1 = r0
-   41: r2 = r1
-   42: r1 = 0x6
-   43: call CgroupHelpers.Set
-   44: *(u8 *)(r10 - 0x68) = 0x0
-   45: *(u8 *)(r10 - 0x68) = 0x37
-   46: r1 = r6
-   47: r2 = r10
-   48: r2 += -0x68
-   49: r3 = 0x1
-   50: call 0x68
-   51: r1 = r0
-   52: r2 = r1
-   53: r1 = 0x7
-   54: call CgroupHelpers.Set
-   55: w0 = 0x1
-   56: exit
-        ; insn 15: Call CgroupHelpers.Set
-        ; insn 28: Call CgroupHelpers.Set
-        ; insn 43: Call CgroupHelpers.Set
-        ; insn 54: Call CgroupHelpers.Set
+    5: r1 = r6
+    6: r2 = r10
+    7: r2 += -0x20
+    8: r3 = 0x20
+    9: r4 = 0x1
+   10: call 0x65
+   11: r2 = r0
+   12: r1 = 0x4
+   13: call CgroupHelpers.Set
+   14: *(u64 *)(r10 - 0x40) = 0x0
+   15: *(u64 *)(r10 - 0x38) = 0x0
+   16: *(u64 *)(r10 - 0x30) = 0x0
+   17: *(u64 *)(r10 - 0x28) = 0x0
+   18: r1 = r6
+   19: r2 = r10
+   20: r2 += -0x40
+   21: r3 = 0x20
+   22: call 0x66
+   23: r2 = r0
+   24: r1 = 0x5
+   25: call CgroupHelpers.Set
+   26: w1 = *(u32 *)(r6 + 0x0)
+   27: if w1 == 0x0 goto +0x15
+   28: *(u64 *)(r10 - 0x60) = 0x0
+   29: *(u64 *)(r10 - 0x58) = 0x0
+   30: *(u64 *)(r10 - 0x50) = 0x0
+   31: *(u64 *)(r10 - 0x48) = 0x0
+   32: r1 = r6
+   33: r2 = r10
+   34: r2 += -0x60
+   35: r3 = 0x20
+   36: call 0x67
+   37: r2 = r0
+   38: r1 = 0x6
+   39: call CgroupHelpers.Set
+   40: *(u8 *)(r10 - 0x68) = 0x37
+   41: r1 = r6
+   42: r2 = r10
+   43: r2 += -0x68
+   44: r3 = 0x1
+   45: call 0x68
+   46: r2 = r0
+   47: r1 = 0x7
+   48: call CgroupHelpers.Set
+   49: w0 = 0x1
+   50: exit
+        ; insn 13: Call CgroupHelpers.Set
+        ; insn 25: Call CgroupHelpers.Set
+        ; insn 39: Call CgroupHelpers.Set
+        ; insn 48: Call CgroupHelpers.Set
 
-CgroupHelpers.Set:  ; 12 slots, stack 8 bytes (0 spilled)
+CgroupHelpers.Set:  ; 11 slots, stack 8 bytes (0 spilled)
     0: r6 = r2
     1: *(u32 *)(r10 - 0x8) = w1
     2: r1 = map[seen] ll
     4: r2 = r10
     5: r2 += -0x8
     6: call 0x1
-    7: r1 = r0
-    8: if r1 == 0x0 goto +0x1
-    9: *(u64 *)(r1 + 0x0) = r6
-   10: r0 = 0x0
-   11: exit
+    7: if r0 == 0x0 goto +0x1
+    8: *(u64 *)(r0 + 0x0) = r6
+    9: r0 = 0x0
+   10: exit
         ; insn 2: MapFd seen
