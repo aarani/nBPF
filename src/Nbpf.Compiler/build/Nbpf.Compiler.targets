@@ -32,12 +32,32 @@
   -->
 
   <PropertyGroup>
+    <!-- Whether the project wants the compiler at all, which the editor's analyzer asks (below) and the next line would hide from it. -->
+    <_NbpfRequested>$(NbpfEnabled)</_NbpfRequested>
     <!-- An editor's background build is not a build of the program: nothing here runs for it. -->
     <NbpfEnabled Condition="'$(DesignTimeBuild)' == 'true'">false</NbpfEnabled>
     <NbpfEnabled Condition="'$(NbpfEnabled)' == ''">true</NbpfEnabled>
     <NbpfCheckLoopBounds Condition="'$(NbpfCheckLoopBounds)' == ''">true</NbpfCheckLoopBounds>
     <NbpfVerify Condition="'$(NbpfVerify)' == ''">false</NbpfVerify>
   </PropertyGroup>
+
+  <!-- In an editor, what the compiler says follows the source, with no build: the analyzer of this package (Nbpf.Analyzers) compiles the project as it is being
+       written, in the editor's C# host, with these properties. A build does not run it, the targets below report instead: an editor's background build is what
+       hands the analyzer over to the editor, and a real one takes it off the compiler's command line. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="_NbpfRequested" />
+    <CompilerVisibleProperty Include="NbpfTargetKernel" />
+    <CompilerVisibleProperty Include="NbpfCheckLoopBounds" />
+    <CompilerVisibleProperty Include="NbpfCheckHelpers" />
+    <CompilerVisibleProperty Include="NbpfCheckPacketBounds" />
+  </ItemGroup>
+
+  <Target Name="_NbpfEditorAnalyzersOnly" BeforeTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_NbpfEditorAnalyzer Include="@(Analyzer)" Condition="'%(Filename)' == 'Nbpf.Analyzers'" />
+      <Analyzer Remove="@(_NbpfEditorAnalyzer)" />
+    </ItemGroup>
+  </Target>
 
   <!-- Only optimized IL is compiled to BPF: a Debug build keeps temporaries and branches that hide the patterns the compiler relies on, and gives errors that are not real. So a project that
        has programs is built optimized in every configuration, with nothing to set in it and nothing in an application that references it (which builds the projects it references as
