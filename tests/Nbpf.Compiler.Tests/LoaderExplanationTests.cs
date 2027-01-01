@@ -171,4 +171,22 @@ public class LoaderExplanationTests
         Assert.Null(exception.Explanation);
         Assert.Equal($"The BPF verifier rejected the program.\n--- verifier log ---\n{log}", exception.Message);
     }
+
+    [Fact]
+    public void A_relocation_the_kernel_could_not_make_is_not_reported_as_a_helper()
+    {
+        var exception = Loaded(LogAt(Refused.Value.Call, $"invalid func unknown#{CoreRelocator.PoisonCallImm}"));
+
+        Assert.StartsWith($"this uses a kernel type, field or enum value that {Release} does not have", exception.Explanation);
+        Assert.Equal(MarkedLine(), exception.SourceLine);
+        Assert.Equal(exception.Explanation, VerifierDiagnostics.Translate(exception, Refused.Value.Object, Release)!.Message);
+    }
+
+    [Fact]
+    public void Per_CPU_global_data_a_kernel_cannot_hold_is_not_reported_as_a_helper()
+    {
+        var exception = Loaded(LogAt(Refused.Value.Call, $"invalid func unknown#{BpfLinker.NotCreatedMapLoad}"));
+
+        Assert.StartsWith($"this uses per-CPU global data (a .percpu variable), which needs Linux 7.3, and {Release} cannot hold it", exception.Explanation);
+    }
 }

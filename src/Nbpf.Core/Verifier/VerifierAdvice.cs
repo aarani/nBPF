@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Nbpf.Core.ObjectFile;
 
 namespace Nbpf.Core.Verifier;
 
@@ -50,7 +51,21 @@ internal static partial class VerifierAdvice
         var kernel = reason.Length > 0 ? $" (the kernel said: {reason})" : "";
 
         if (MissingHelper().Match(reason) is { Success: true } missing)
-            return ExplainHelper(int.Parse(missing.Groups["id"].Value), context, kernel);
+        {
+            var id = int.Parse(missing.Groups["id"].Value);
+            // Two calls to helpers that do not exist are the loader's own, put where an instruction could not be made for this kernel. The verifier refuses them
+            // only where it can reach them.
+            return id switch
+            {
+                CoreRelocator.PoisonCallImm => new Advice(VerifierCodes.Refused,
+                    $"this uses a kernel type, field or enum value that {context.Release ?? "this kernel"} does not have, so the loader could not relocate the instruction " +
+                    $"(CO-RE). Run on a kernel that has it, or keep the program from reaching it on this one{kernel}."),
+                BpfLinker.NotCreatedMapLoad => new Advice(VerifierCodes.Refused,
+                    $"this uses per-CPU global data (a .percpu variable), which needs Linux 7.3, and {context.Release ?? "this kernel"} cannot hold it. " +
+                    $"Run on Linux 7.3 or later, or use a per-CPU map{kernel}."),
+                _ => ExplainHelper(id, context, kernel),
+            };
+        }
 
         if (reason.Contains("GPL-restricted", StringComparison.Ordinal))
         {
