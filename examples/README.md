@@ -49,7 +49,8 @@ dotnet nbpf test examples/TestingPlatform --kernels target
 ## Network
 
 Tests on a real link: a network namespace on the other end of a veth pair, set up with `ip`, `tc`, `nft` and `iptables`, with the tutorial's firewall
-attached to it and a datagram sent at it. They need root, and `eng/tool-demo.sh` runs them in QEMU on every supported kernel:
+attached to it and a datagram sent at it. They need root, and `eng/tool-demo.sh` runs them in QEMU on every supported kernel (the one that attaches the
+program skips below 5.15):
 
 ```bash
 dotnet nbpf test examples/Network

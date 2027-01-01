@@ -3,7 +3,7 @@
 #   1. runs examples/Tutorial (on Windows, its code with this checkout's packages), its programs verified and its tests run, on every supported kernel;
 #   2. runs it again on the target alone with --offline, so that everything has to come from the cache;
 #      and examples/TestingPlatform, test projects of Microsoft.Testing.Platform, on the target,
-#      and examples/Network, tests on a veth pair set up with the guest's ip, tc, nft and iptables, on every supported kernel;
+#      and examples/Network, tests on a veth pair set up with the guest's ip, tc, nft and iptables, on every supported kernel (5.4 and 5.10 named);
 #   3. builds a project with NbpfVerify=true: the tutorial's programs pass, and a program the verifier refuses fails the build at its C# line.
 # The Live kernels workflow runs it on each system's runner. QEMU has to be installed.
 #
@@ -91,7 +91,10 @@ done
 
 echo "=== tests on a real link, with ip, tc, nft and iptables, on every supported kernel"
 dotnet nbpf test "$network" --results "$dir/results-network" | tee "$dir/network.log"
-# On the kernels older than programs compiled from C#, the one test that attaches a program skips; everything else passes everywhere.
+# The project has programs compiled from C#, so the kernels older than those are not among its "all". Named, and without the verify step, they run its tests
+# as they would a project of the loader alone: the one test that attaches a compiled program skips, and everything else passes as everywhere.
+loader="$(tr -d '\r' < eng/supported-kernels.tsv | awk '$1 !~ /^#/ && $2 == "loader" { printf "%s%s", separator, $1; separator = "," }')"
+dotnet nbpf test "$network" --kernels "$loader" --no-verify --results "$dir/results-network-loader" | tee -a "$dir/network.log"
 while read -r series what; do
     case "$series" in '' | '#'*) continue ;; esac
     expected="6 passed, 0 failed, 0 skipped"

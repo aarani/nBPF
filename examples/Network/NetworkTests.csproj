@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Tests on a real link: a network namespace on the other end of a veth pair, set up with ip, tc, nft and iptables, and the tutorial's firewall attached to it.
-    `dotnet nbpf test examples/Network` runs them on every supported kernel, from Linux, macOS or Windows; run directly, they need Linux and root.
+    `dotnet nbpf test examples/Network` runs them on every supported kernel its programs load on, from Linux, macOS or Windows; run directly, they need Linux
+    and root.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
