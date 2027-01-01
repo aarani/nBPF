@@ -17,7 +17,8 @@
 
   `TcAttachment.DetachesOnProcessExit` says which one you got.
 - **Order:** a TCX attach takes a `BpfAttachOrder` (first, before or after another
-  program or link, an expected revision), as netkit does.- **Detaching a netlink filter:** the kernel chooses the filter's handle and
+  program or link, an expected revision), as netkit does.
+- **Detaching a netlink filter:** the kernel chooses the filter's handle and
   priority, and echoes them back (`NLM_F_ECHO`), so disposing deletes exactly
   that filter. The `clsact` qdisc stays, since other filters may hang off it. A
   kernel without `clsact` or `cls_bpf` gets an error naming the missing config

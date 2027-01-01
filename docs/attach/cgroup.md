@@ -9,13 +9,15 @@
 - **Hooks** (`CgroupAttachType`): every one, with libbpf's section names. A hook
   newer than 5.4 says the release it needs where the kernel lacks it.
 
-  | Program type | Sections | |---|---| | cgroup_skb | `cgroup_skb/ingress`, `cgroup_skb/egress`; `cgroup/skb`, whose
-  direction is given to `AttachCgroup` | | cgroup_sock | `cgroup/sock_create` (or `cgroup/sock`), `cgroup/post_bind4`,
-  `cgroup/post_bind6`, `cgroup/sock_release` (5.9) | | cgroup_sock_addr | `cgroup/bind4`, `bind6`, `connect4`,
-  `connect6`, `sendmsg4`, `sendmsg6`, `recvmsg4`, `recvmsg6`; `getpeername4`, `getpeername6`, `getsockname4`,
-  `getsockname6` (5.8); `connect_unix`, `sendmsg_unix`, `recvmsg_unix`, `getpeername_unix`, `getsockname_unix` (6.7) | |
-  cgroup_device | `cgroup/dev` | | cgroup_sysctl | `cgroup/sysctl` | | cgroup_sockopt | `cgroup/getsockopt`,
-  `cgroup/setsockopt` | | sock_ops | `sockops` (4.13) |
+  | Program type | Sections |
+  |---|---|
+  | cgroup_skb | `cgroup_skb/ingress`, `cgroup_skb/egress`; `cgroup/skb`, whose direction is given to `AttachCgroup` |
+  | cgroup_sock | `cgroup/sock_create` (or `cgroup/sock`), `cgroup/post_bind4`, `cgroup/post_bind6`, `cgroup/sock_release` (5.9) |
+  | cgroup_sock_addr | `cgroup/bind4`, `bind6`, `connect4`, `connect6`, `sendmsg4`, `sendmsg6`, `recvmsg4`, `recvmsg6`; `getpeername4`, `getpeername6`, `getsockname4`, `getsockname6` (5.8); `connect_unix`, `sendmsg_unix`, `recvmsg_unix`, `getpeername_unix`, `getsockname_unix` (6.7) |
+  | cgroup_device | `cgroup/dev` |
+  | cgroup_sysctl | `cgroup/sysctl` |
+  | cgroup_sockopt | `cgroup/getsockopt`, `cgroup/setsockopt` |
+  | sock_ops | `sockops` (4.13) |
 
   A program is loaded with its hook as `expected_attach_type`, which
   cgroup_sock_addr programs can't load without. `BpfProgram.LoadCgroup(hook,

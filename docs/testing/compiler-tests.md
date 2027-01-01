@@ -127,13 +127,15 @@ the loader suite 339 of 339, the compiled-program step 202 of 203 (one is the pr
   `KernelSelftestTests` loads them, so every kernel of the matrix from 5.15 verifies them, and runs those it can with
   `BPF_PROG_TEST_RUN` or by attaching.
 
-  | Shape | Selftest | Fixture | |---|---|---| | bounded loops | `loop1.c`, `loop4.c` | `SelftestLoop1`, `SelftestLoop4`
-  | | packet access after bounds checks, subprogram calls, stack depth across them | `test_pkt_access.c` |
-  `SelftestPktAccess` | | map value bounds (helper writes into parts of a value) | `test_get_stack_rawtp.c` |
-  `SelftestGetStack` | | stack spills and fills | `verifier_spill_fill.c` | `SelftestSpillFill` | | ring buffer reserve,
-  submit and discard | `test_ringbuf.c` | `SelftestRingbuf` | | socket lookup and release (reference tracking) |
-  `test_sk_lookup_kern.c` | `SelftestSkLookup` | | tail calls, and tail calls in a subprogram | `tailcall3.c`,
-  `tailcall_bpf2bpf2.c` | `SelftestTailCall3`, `SelftestTailCallInSubprogram` |
+  | Shape | Selftest | Fixture |
+  |---|---|---|
+  | bounded loops | `loop1.c`, `loop4.c` | `SelftestLoop1`, `SelftestLoop4` |
+  | packet access after bounds checks, subprogram calls, stack depth across them | `test_pkt_access.c` | `SelftestPktAccess` |
+  | map value bounds (helper writes into parts of a value) | `test_get_stack_rawtp.c` | `SelftestGetStack` |
+  | stack spills and fills | `verifier_spill_fill.c` | `SelftestSpillFill` |
+  | ring buffer reserve, submit and discard | `test_ringbuf.c` | `SelftestRingbuf` |
+  | socket lookup and release (reference tracking) | `test_sk_lookup_kern.c` | `SelftestSkLookup` |
+  | tail calls, and tail calls in a subprogram | `tailcall3.c`, `tailcall_bpf2bpf2.c` | `SelftestTailCall3`, `SelftestTailCallInSubprogram` |
 
 - **Negative suite.** `DiagnosticCoverageTests` compiles every class of the negative fixtures and fails when a
   `DiagnosticCodes` constant is raised by none, so a new diagnostic comes with its fixture. The exceptions are listed
