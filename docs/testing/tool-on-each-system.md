@@ -12,7 +12,7 @@ and QEMU builds that have never run, with what stands in the way of each, are in
 | `ubuntu-24.04` (x86_64) | KVM | 3 to 5 s |
 | `ubuntu-24.04-arm` (arm64) | TCG: there is no `/dev/kvm` | 36 to 41 s |
 | `macos-15` (Apple silicon) | TCG: HVF answers `HV_UNSUPPORTED`, with no nested virtualisation | 25 to 47 s |
-| `macos-15-intel` (x86_64) | HVF, the runner being a virtual machine itself | 25 to 65 s |
+| `macos-15-intel` (x86_64) | TCG: the runner is a virtual machine itself; one boot asks for HVF | about 55 s |
 | `windows-2025` (x86_64) | WHPX | 9 to 15 s (54 to 60 s emulated) |
 | `windows-11-arm` (arm64) | TCG: WHPX finds no hypervisor | 43 to 57 s |
 | Rocky Linux 9 and 10 containers with `/dev/kvm` | RHEL's `qemu-kvm`, which is KVM only | 4 to 5 s |
@@ -21,6 +21,8 @@ A time is from boot to report, with the tutorial's eight objects and three tests
 
 What the hosts taught:
 
+- HVF in the Intel Mac runner takes the whole runner down after some seventeen to thirty-five VMs, which leaves no log.
+  Thirty emulated boots in a row run there, no slower than nested HVF, so the tool emulates on such a machine.
 - QEMU for Intel Macs is MacPorts': Homebrew builds no bottles for them any more, and `brew install qemu` compiles for
   longer than a job should take.
 - Without `no_timer_check` on the kernel's command line, some x86_64 kernels under HVF panic at boot counting timer

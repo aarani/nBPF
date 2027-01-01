@@ -39,6 +39,11 @@ It is found by trying it: KVM on Linux, HVF on macOS, WHPX on Windows, each by s
 Where it fails, or the kernel is of another architecture than the host, QEMU emulates (TCG): the tool says so and why,
 and allows 45 minutes a kernel instead of 10.
 
+One accelerator works and is still not chosen: HVF on an Intel Mac that is itself a virtual machine
+(`kern.hv_vmm_present`). Guests boot there, and after a couple of dozen, each gone before the next starts, the machine
+that holds them stops answering altogether. It does so whatever the kernel and however many processors the guest has,
+and emulation costs about the same there. `--accel hvf` uses it anyway.
+
 ## Where the kernels come from
 
 Kernels are published as OCI artifacts on ghcr.io, which anyone can download without an account: a package the workflow

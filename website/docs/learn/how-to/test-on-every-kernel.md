@@ -155,7 +155,9 @@ The virtual machine runs at close to your machine's speed when the system lets Q
 | macOS | Hypervisor framework (HVF) | nothing to turn on |
 | Windows | Windows Hypervisor Platform (WHPX) | turn it on in "Turn Windows features on or off", and restart |
 
-Where none works, QEMU emulates the processor. The tool says so and why, and everything still runs, only slower.
+Where none works, QEMU emulates the processor. The tool says so and why, and everything still runs, only slower. It also emulates on an Intel Mac that is
+itself a virtual machine, such as GitHub's `macos-15-intel` runner: Apple's hypervisor stops such a machine altogether after a couple of dozen guests.
+`--accel hvf` uses it anyway.
 
 What one kernel costs, from boot to report, for the tutorial's eight programs and three tests on GitHub's runners:
 
@@ -163,7 +165,6 @@ What one kernel costs, from boot to report, for the tutorial's eight programs an
 |---|---|
 | with KVM (Linux) | 4 s |
 | with WHPX (Windows) | 9 to 15 s |
-| with HVF (an Intel Mac that is itself a virtual machine) | 25 to 50 s |
 | emulated, of the machine's own architecture | 31 to 60 s |
 | emulated, arm64 on an x86_64 machine | 27 to 29 s |
 | emulated, x86_64 on an arm64 machine | 63 to 70 s |
