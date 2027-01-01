@@ -8,14 +8,14 @@ NewTask.Woken:  ; 41 slots, stack 0 bytes (0 spilled)
     4: exit
     5: w7 = 0x0
     6: r8 = r6
-    7: if w7 >= 0x10 goto +0x7
+    7: goto +0x6
     8: r1 = r8
     9: call NewTask.Pid
    10: if w0 s<= 0x1 goto +0x4
    11: r8 += 0xb00
    12: r8 = *(u64 *)(r8 + 0x0)
    13: w7 += 0x1
-   14: goto -0x8
+   14: if w7 < 0x10 goto -0x7
    15: r2 = r7
    16: r1 = 0x0
    17: call NewTask.Store

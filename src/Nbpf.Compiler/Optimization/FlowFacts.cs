@@ -33,6 +33,10 @@ internal sealed class FlowFacts
         internal HashSet<IrBlock> Blocks { get; } = [header];
         internal List<IrBlock> Latches { get; } = [];
         internal int? Rounds { get; set; }
+
+        /// <summary>The branch that ends the loop after <see cref="Rounds"/> rounds, and whether it stays in the loop when its condition holds.</summary>
+        internal IrInst? Test { get; set; }
+        internal bool StaysOnTrue { get; set; }
     }
 
     internal FlowFacts(IrFunction function)
@@ -122,6 +126,8 @@ internal sealed class FlowFacts
 
     /// <summary>The loop <paramref name="block"/> is the header of.</summary>
     internal Loop? LoopAt(IrBlock block) => _loops.GetValueOrDefault(block);
+
+    internal IEnumerable<Loop> Loops => _loops.Values;
 
     /// <summary>
     /// The comparison a block's branch jumps on, as <c>value op constant</c> for its first target, when it is one the verifier learns from: the branch's own
@@ -297,7 +303,10 @@ internal sealed class FlowFacts
                 }
 
                 if (rounds is { } found && (best is null || found < best))
+                {
                     best = found;
+                    (loop.Test, loop.StaysOnTrue) = (branch, staysOnTrue);
+                }
             }
         }
 

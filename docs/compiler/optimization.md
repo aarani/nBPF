@@ -162,6 +162,56 @@ A function nothing calls any more is not in the object. The `InlinedCalls` fixtu
 answers as its plain translation does, in a kernel (`KernelInlinedCallTests`) and in the tests' interpreter, and the
 fuzzer's programs, which call one another, go through the pass.
 
+## Loops
+
+Four things, each about time and not size.
+
+- **A short loop over a packet is written as its rounds** (`LoopUnroller`). A loop that reads the packet at an offset
+  its counter gives checks a variable offset in every round: the pointer has to be made, and compared, before anything
+  is read. Round by round the counter is a constant, so each offset is one, each check is the cheap one of a constant
+  offset, and the counter, its step and the loop's test are gone. clang does the same.
+
+  Which loops: one with no loop inside it, that the verifier walks with an exact counter for a known number of rounds
+  (the [counted loops](#a-packet-offset-the-verifier-can-bound-is-not-compared-first) of `FlowFacts`), at most 32 of
+  them, in which a packet check or a place in the packet takes its offset from such a counter. Other loops stay loops:
+  unrolled they would only be longer.
+
+  This trades instructions for time, so it is bounded. The function is compiled with the loop and with its rounds, and
+  the rounds are kept if they are at most 96 instructions more and the stack no deeper. It is the one thing the optimizer
+  does that can make a program longer than its plain translation: `LoopOverPacket.Run`, twenty rounds of one byte each,
+  is as long as clang's build of it.
+
+  How: the loop's blocks are copied once for each round. In a copy the counters are their constants, the loop's test is a
+  jump (on, or out in the copy after the last round), and what a round left for the next is what the copy before it
+  computed. A value of the loop that is used after it is, there, the value of whichever copy was left: a phi where more
+  than one can have been.
+- **A branch on what is known is a jump** (`Branches`). In a round the counter is a constant, so `if (i == 0)` is
+  decided, and the side that is not taken goes with everything only it led to. The same for a branch on a value that a
+  stored constant was read back as.
+- **What a loop computes the same in every round is computed before it** (`LoopInvariants`): a computation on values
+  from outside the loop, the packet's ends where nothing in the loop can move the packet, a field read through the
+  context pointer, a checked map value or a local where nothing in the loop can write it.
+
+  It goes to the end of the one block that leads into the loop, and then runs even when the loop would not have computed
+  it, so only what cannot fail is moved: arithmetic, which in BPF cannot, and those loads. A load from the packet needs
+  its check first, and the check is in the loop. A computation on a value that a branch in the loop compares stays where
+  it is, since the verifier knows more of that value after the comparison.
+
+  It costs no instruction, but a value kept for the whole loop takes a register for the whole loop: the function is
+  compiled both ways, and the values are moved if it is then no more instructions and no more stack.
+- **A loop's test is written at the bottom** (`LoopLayout`, after allocation). A `for` or a `while` has its test at the
+  top in the plain translation: the test jumps out when it fails and the end of the body jumps back to it, two jumps for
+  every round. With the test written after the body, the body's end falls into it and it jumps back while it holds: one
+  jump a round, and one more, taken once, from before the loop to the test.
+
+  The blocks of the loop are written together, the test last, and the blocks written among them that are not of the
+  loop (where a `break` goes) after it. Only the order the blocks are written in changes, and an order is taken only if
+  it is no more instructions than the one it replaces, counted as the emitter will write them.
+
+All four are held to the plain translation by the tests' interpreter and in a kernel (the oracle pairs, which include
+the loop over a packet and the parse), and the fuzzer writes every loop it can as its rounds, not only the ones over a
+packet.
+
 ## A value in hand is not computed or loaded again
 
 `CommonValues`, after the loop check (so that it says the same of a program either way) and between two runs of
@@ -178,6 +228,9 @@ the blocks that lead to it agree on.
   and in the IPv6 one) holds, after they meet, a phi of the two, which is made only if a load then reads it. Round a loop
   too: a field added to in every round is the phi of what it was and what the last round stored, and only the stores are
   left.
+- **The packet's ends are loaded once.** `ctx.Packet`, `ctx.Data` and `ctx.DataEnd` are loads of the context, and two
+  of them with no call between are the same pointers. One pair then serves every check made through them, which is what
+  the verifier gives the checked range to: all the pointers made from one load.
 - **A value computed twice is computed once**: a sum, a mask, a shift, a conversion, a byte swap of the same operands.
   Not a comparison, which the selector wants next to its branch, and not a computation on constants alone, which
   `Simplify` folds (two constants are cheaper than one kept in a register).
@@ -274,10 +327,6 @@ plain translation's time beside the optimized one and clang's.
 ## Not optimized
 
 What the listings still show, each with an issue:
-
-- **Loops** ([#269](https://github.com/aarani/nBPF/issues/269)). Nothing is unrolled, rotated or hoisted. clang unrolls
-  a short loop over a packet into straight checks and loads.
-
 
 - **Part of a local** ([#271](https://github.com/aarani/nBPF/issues/271)). A local that is read after the packet may
   have changed keeps its whole copy, though only the fields read afterwards need one.

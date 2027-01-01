@@ -23,34 +23,34 @@ LoopSignedLower.Run:  ; 56 slots, stack 8 bytes (0 spilled)
    20: r3 = 0x0
    21: if w2 s<= w1 goto +0x9
    22: w4 = 0xa
-   23: if w4 s<= w2 goto +0x7
+   23: goto +0x6
    24: if w4 s<= 0x0 goto +0x6
    25: r5 = r4
    26: r5 <<= 0x20
    27: r5 s>>= 0x20
    28: r3 += r5
    29: w4 -= 0x1
-   30: goto -0x8
+   30: if w4 s> w2 goto -0x7
    31: if w1 s>= w2 goto +0x9
    32: w4 = 0xa
-   33: if w4 s<= w2 goto +0x7
+   33: goto +0x6
    34: if w4 s<= 0x0 goto +0x6
    35: r5 = r4
    36: r5 <<= 0x20
    37: r5 s>>= 0x20
    38: r3 += r5
    39: w4 -= 0x1
-   40: goto -0x8
+   40: if w4 s> w2 goto -0x7
    41: if w2 s< w1 goto +0x9
    42: w1 = 0xa
-   43: if w1 s< w2 goto +0x7
+   43: goto +0x6
    44: if w1 s< 0x0 goto +0x6
    45: r4 = r1
    46: r4 <<= 0x20
    47: r4 s>>= 0x20
    48: r3 += r4
    49: w1 -= 0x1
-   50: goto -0x8
+   50: if w1 s>= w2 goto -0x7
    51: *(u64 *)(r0 + 0x0) = r3
    52: w0 = 0x1
    53: exit

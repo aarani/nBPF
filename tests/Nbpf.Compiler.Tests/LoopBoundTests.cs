@@ -16,7 +16,8 @@ public class LoopBoundTests
     {
         var diagnostics = new DiagnosticBag();
         var model = Assert.Single(ObjectModelReader.Read(assembly, diagnostics, t => t.FullName.EndsWith("." + type, StringComparison.Ordinal)));
-        var module = new IlToIr(model, diagnostics, new CompilerOptions { CheckLoopBounds = false }).BuildModule();
+        // The loops as the program wrote them, which is what the check reads: the optimizer writes a short loop over a packet as its rounds afterwards.
+        var module = new IlToIr(model, diagnostics, new CompilerOptions { CheckLoopBounds = false, Optimize = false }).BuildModule();
         var analysis = new FunctionLoops(module.Functions.Single(f => f.Name == $"{type}.{function}"), new DiagnosticBag());
         return analysis.Loops;
     }

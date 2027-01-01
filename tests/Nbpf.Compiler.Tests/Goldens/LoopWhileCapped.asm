@@ -18,7 +18,7 @@ LoopWhileCapped.Run:  ; 42 slots, stack 8 bytes (0 spilled)
    15: w1 = *(u8 *)(r1 + 0x0)
    16: w1 += 0x3
    17: w2 = 0x0
-   18: if w1 == 0x1 goto +0x10
+   18: goto +0xf
    19: if w2 s>= 0x64 goto +0xf
    20: r3 = r1
    21: w3 &= 0x1
@@ -34,7 +34,7 @@ LoopWhileCapped.Run:  ; 42 slots, stack 8 bytes (0 spilled)
    31: w5 += w4
    32: w2 += 0x1
    33: r1 = r5
-   34: goto -0x11
+   34: if w1 != 0x1 goto -0x10
    35: r2 <<= 0x20
    36: r2 s>>= 0x20
    37: *(u64 *)(r0 + 0x0) = r2

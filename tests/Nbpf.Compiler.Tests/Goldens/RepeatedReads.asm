@@ -168,16 +168,16 @@ RepeatedReads.StoredInALoop:  ; 29 slots, stack 8 bytes (0 spilled)
    14: w1 = *(u8 *)(r6 + 0x16)
    15: *(u32 *)(r0 + 0x0) = w1
    16: w2 = 0x0
-   17: if w2 < 0x4 goto +0x5
-   18: *(u32 *)(r0 + 0x4) = w1
-   19: *(u32 *)(r0 + 0x8) = 0x0
-   20: *(u32 *)(r0 + 0xc) = 0x0
-   21: w0 = 0x1
-   22: exit
-   23: w2 += 0x1
-   24: w1 += w2
-   25: *(u32 *)(r0 + 0x0) = w1
-   26: goto -0xa
+   17: goto +0x3
+   18: w2 += 0x1
+   19: w1 += w2
+   20: *(u32 *)(r0 + 0x0) = w1
+   21: if w2 < 0x4 goto -0x4
+   22: *(u32 *)(r0 + 0x4) = w1
+   23: *(u32 *)(r0 + 0x8) = 0x0
+   24: *(u32 *)(r0 + 0xc) = 0x0
+   25: w0 = 0x1
+   26: exit
    27: w0 = 0x0
    28: exit
         ; insn 8: MapFd seen

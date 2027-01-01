@@ -66,6 +66,7 @@ public static class BackendCompiler
         {
             spills = SpillReloads.Run(machine, machine.FixedFrameBytes);
             BlockMerger.Run(machine);
+            LoopLayout.Run(machine);
         }
 
         return Emitter.Emit(machine, spills, diagnostics);

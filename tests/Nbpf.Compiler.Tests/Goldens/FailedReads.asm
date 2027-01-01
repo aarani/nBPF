@@ -105,34 +105,30 @@ FailedReads.IntoAStruct:  ; 66 slots, stack 16 bytes (0 spilled)
    64: *(u8 *)(r10 - 0x2) = 0x0
    65: goto -0x34
 
-FailedReads.IntoAField:  ; 27 slots, stack 16 bytes (0 spilled)
+FailedReads.IntoAField:  ; 23 slots, stack 16 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x10) = 0x0
     1: *(u64 *)(r10 - 0x8) = 0x0
-    2: w2 = 0x1
-    3: *(u32 *)(r10 - 0x10) = 0x1
-    4: *(u32 *)(r10 - 0xc) = 0x2
-    5: w3 = 0x3
-    6: *(u32 *)(r10 - 0x8) = 0x3
-    7: w4 = *(u32 *)(r1 + 0x0)
-    8: w1 = *(u32 *)(r1 + 0x4)
-    9: r5 = r4
-   10: r5 += 0x3ec
-   11: if r5 > r1 goto +0xd
-   12: w1 = *(u32 *)(r4 + 0x3e8)
-   13: *(u32 *)(r10 - 0xc) = w1
-   14: goto +0x8
-   15: if w2 != 0x1 goto +0x5
-   16: w1 = *(u32 *)(r10 - 0xc)
-   17: if w1 != 0x0 goto +0x3
-   18: if w3 != 0x3 goto +0x2
-   19: w0 = 0x1
+    2: *(u32 *)(r10 - 0x10) = 0x1
+    3: *(u32 *)(r10 - 0xc) = 0x2
+    4: *(u32 *)(r10 - 0x8) = 0x3
+    5: w2 = *(u32 *)(r1 + 0x0)
+    6: w1 = *(u32 *)(r1 + 0x4)
+    7: r3 = r2
+    8: r3 += 0x3ec
+    9: if r3 > r1 goto +0xb
+   10: w1 = *(u32 *)(r2 + 0x3e8)
+   11: *(u32 *)(r10 - 0xc) = w1
+   12: goto +0x6
+   13: w1 = *(u32 *)(r10 - 0xc)
+   14: if w1 != 0x0 goto +0x2
+   15: w0 = 0x1
+   16: exit
+   17: w0 = 0x2
+   18: exit
+   19: w0 = 0x0
    20: exit
-   21: w0 = 0x2
-   22: exit
-   23: w0 = 0x0
-   24: exit
-   25: *(u32 *)(r10 - 0xc) = 0x0
-   26: goto -0xc
+   21: *(u32 *)(r10 - 0xc) = 0x0
+   22: goto -0xa
 
 FailedReads.IntoAMapValue:  ; 33 slots, stack 8 bytes (0 spilled)
     0: r6 = r1

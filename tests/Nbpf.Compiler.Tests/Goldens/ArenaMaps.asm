@@ -13,7 +13,7 @@ ArenaMaps.Bump:  ; 32 slots, stack 0 bytes (0 spilled)
    13: r1 = *(u64 *)(r1 + 0x0)
    14: r2 = 0x0
    15: w3 = 0x0
-   16: if w3 s>= 0x10 goto +0x9
+   16: goto +0x8
    17: if r1 == 0x0 goto +0x8
    18: r4 = addr_space_cast(r1, 0, 1)
    19: r5 = *(u64 *)(r4 + 0x0)
@@ -22,7 +22,7 @@ ArenaMaps.Bump:  ; 32 slots, stack 0 bytes (0 spilled)
    22: *(u64 *)(r4 + 0x0) = r5
    23: r1 = *(u64 *)(r4 + 0x8)
    24: w3 += 0x1
-   25: goto -0xa
+   25: if w3 s< 0x10 goto -0x9
    26: r1 = global[seen] ll
    28: r1 = addr_space_cast(r1, 0, 1)
    29: *(u64 *)(r1 + 0x0) = r2

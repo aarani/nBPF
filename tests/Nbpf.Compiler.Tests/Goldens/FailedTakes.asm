@@ -225,7 +225,7 @@ FailedTakes.Drain:  ; 24 slots, stack 8 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x8) = 0x0
     1: w6 = 0x0
     2: w7 = 0x0
-    3: if w7 s>= 0x10 goto +0xb
+    3: goto +0xe
     4: r1 = map[queue] ll
     6: r2 = r10
     7: r2 += -0x8
@@ -235,14 +235,14 @@ FailedTakes.Drain:  ; 24 slots, stack 8 bytes (0 spilled)
    11: w1 = 0x0
    12: if w1 != 0x0 goto +0x1
    13: *(u32 *)(r10 - 0x8) = 0x0
-   14: if w1 != 0x0 goto +0x5
-   15: if w6 != 0x0 goto +0x2
-   16: w0 = 0x1
-   17: exit
-   18: w0 = 0x2
-   19: exit
-   20: w1 = *(u32 *)(r10 - 0x8)
-   21: w6 += w1
-   22: w7 += 0x1
-   23: goto -0x15
+   14: if w1 == 0x0 goto +0x4
+   15: w1 = *(u32 *)(r10 - 0x8)
+   16: w6 += w1
+   17: w7 += 0x1
+   18: if w7 s< 0x10 goto -0xf
+   19: if w6 != 0x0 goto +0x2
+   20: w0 = 0x1
+   21: exit
+   22: w0 = 0x2
+   23: exit
         ; insn 4: MapFd queue

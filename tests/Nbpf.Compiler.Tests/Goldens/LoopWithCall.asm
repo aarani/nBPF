@@ -19,20 +19,20 @@ LoopWithCall.Run:  ; 31 slots, stack 8 bytes (0 spilled)
    16: w6 = *(u8 *)(r1 + 0x0)
    17: r8 = 0x0
    18: w9 = 0x0
-   19: if w9 < 0x8 goto +0x3
-   20: *(u64 *)(r7 + 0x0) = r8
-   21: w0 = 0x1
-   22: exit
-   23: r1 = r9
-   24: r2 = r6
-   25: call LoopWithCall.Mix
-   26: r8 += r0
-   27: w9 += 0x1
-   28: goto -0xa
+   19: goto +0x5
+   20: r1 = r9
+   21: r2 = r6
+   22: call LoopWithCall.Mix
+   23: r8 += r0
+   24: w9 += 0x1
+   25: if w9 < 0x8 goto -0x6
+   26: *(u64 *)(r7 + 0x0) = r8
+   27: w0 = 0x1
+   28: exit
    29: w0 = 0x0
    30: exit
         ; insn 2: MapFd total
-        ; insn 25: Call LoopWithCall.Mix
+        ; insn 22: Call LoopWithCall.Mix
 
 LoopWithCall.Mix:  ; 5 slots, stack 0 bytes (0 spilled)
     0: w1 *= 0x1f

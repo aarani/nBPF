@@ -378,6 +378,62 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Equal(2, Lines("RepeatedReads", "ComputedAfterAComparison").Count(l => l.EndsWith("*= 0x3", StringComparison.Ordinal)));
     }
 
+    // ------------------------------------------------------------ loops
+
+    private static List<string> BackwardJumps(List<string> lines) => [.. lines.Where(l => l.Contains("goto -", StringComparison.Ordinal))];
+
+    [Fact]
+    public void A_loop_s_test_is_written_at_the_bottom()
+    {
+        // Sixteen rounds of a sum: one jump a round, the test's own, where the plain translation jumps out of the test and back to it.
+        var jump = Assert.Single(BackwardJumps(Lines("LoopCounted", "Run")));
+        Assert.StartsWith("if ", jump);
+        var plain = Assert.Single(BackwardJumps(Lines("LoopCounted", "Run", optimize: false)));
+        Assert.StartsWith("goto -", plain);
+        // No instruction more for it.
+        Assert.True(Lines("LoopCounted", "Run").Count <= Lines("LoopCounted", "Run", optimize: false).Count);
+    }
+
+    [Fact]
+    public void A_short_loop_over_a_packet_is_written_as_its_rounds()
+    {
+        // Twenty rounds of one byte each: no jump back, twenty loads at twenty constant offsets, and the packet's ends loaded once for all the checks.
+        var lines = Lines("LoopOverPacket", "Run");
+        Assert.Empty(BackwardJumps(lines));
+        var bytes = lines.Select(l => Regex.Match(l, @"^w\d = \*\(u8 \*\)\(r\d \+ (0x[0-9a-f]+)\)$")).Where(m => m.Success).Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(20, bytes.Distinct().Count());
+        Assert.Equal(20, bytes.Count);
+        Assert.Equal(2, lines.Count(l => Regex.IsMatch(l, @"^w\d = \*\(u32 \*\)\(r6 \+ 0x[04]\)$")));
+        Assert.Equal(0, OffsetComparisons(lines));
+
+        // The parse's loop over VLAN tags, two rounds, with `if (i == 0)` decided in each.
+        Assert.Empty(BackwardJumps(Lines("PacketParse", "Parse")));
+        Assert.NotEmpty(BackwardJumps(Lines("PacketParse", "Read", optimize: false)));
+
+        // A loop that does not walk the packet stays a loop, however short.
+        Assert.Single(BackwardJumps(Lines("LoopCounted", "Run")));
+        Assert.Single(BackwardJumps(Lines("SelftestLoop4", "Combinations")));
+    }
+
+    [Fact]
+    public void What_a_loop_reads_the_same_in_every_round_is_read_before_it()
+    {
+        // skb.Len, which the loop compares with zero in every round: loaded once, before the jump into the loop.
+        var lines = Lines("SelftestLoop4", "Combinations");
+        var load = lines.FindIndex(l => l.EndsWith("= *(u32 *)(r1 + 0x0)", StringComparison.Ordinal));
+        Assert.True(load >= 0 && load < lines.FindIndex(l => l.Contains("goto", StringComparison.Ordinal)), string.Join("; ", lines));
+        Assert.Equal(1, lines.Count(l => l.Contains("*(u32 *)(r1 + 0x0)", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void A_branch_on_a_constant_is_a_jump()
+    {
+        // The fields around the one a failed read zeroed, stored as 1 and 3 and compared with 1 and 3: nothing is left to compare.
+        var lines = Lines("FailedReads", "IntoAField");
+        Assert.DoesNotContain(lines, l => Regex.IsMatch(l, @"^if w\d != 0x[13] goto"));
+        Assert.Contains(Lines("FailedReads", "IntoAField", optimize: false), l => Regex.IsMatch(l, @"^if w\d != 0x1 goto"));
+    }
+
     // ------------------------------------------------------------ calls
 
     private static List<string> Calls(string program) =>
@@ -548,10 +604,13 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
                 after += now.Slots;
                 if (now.Slots > old.Slots || now.Stack > old.Stack)
                     worse.Add($"{program.Name}: {old} plain, {now} optimized");
+                Assert.True(now.Slots <= old.Slots + LoopUnroller.MostLonger && now.Stack <= old.Stack, $"{program.Name}: {old} plain, {now} optimized");
             }
         }
 
-        Assert.True(worse.Count == 0, string.Join('\n', worse));
+        // But for a loop over a packet written as its rounds, which is instructions for time and is bounded: the twenty rounds of this one, where
+        // clang's build of the same program is 115 instructions.
+        Assert.Equal(["LoopOverPacket.Run: 41 slots, 16 bytes of stack plain, 116 slots, 8 bytes of stack optimized"], worse);
         Assert.True(after * 10 < before * 9, $"{before} slots plain, {after} optimized"); // and a tenth smaller over all of them, at the least
     }
 

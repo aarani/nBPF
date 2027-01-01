@@ -23,15 +23,15 @@ LoopNested.Run:  ; 34 slots, stack 8 bytes (0 spilled)
    20: w0 = 0x1
    21: exit
    22: w4 = 0x0
-   23: if w4 < 0x8 goto +0x2
-   24: w3 += 0x1
-   25: goto -0x8
-   26: r5 = r3
-   27: w5 *= w4
-   28: w5 += w1
-   29: r2 += r5
-   30: w4 += 0x1
-   31: goto -0x9
+   23: goto +0x5
+   24: r5 = r3
+   25: w5 *= w4
+   26: w5 += w1
+   27: r2 += r5
+   28: w4 += 0x1
+   29: if w4 < 0x8 goto -0x6
+   30: w3 += 0x1
+   31: goto -0xe
    32: w0 = 0x0
    33: exit
         ; insn 2: MapFd total
