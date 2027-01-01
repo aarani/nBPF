@@ -20,7 +20,7 @@ The class has:
 - `Load(options)`, which reads the object back from the resource the build embedded
 
 `XdpDropSkeleton.Load(new() { BlockedPort = 9999 })`, `skeleton.Filter`, `skeleton.Drops[0u]`. It is a package of its
-own, `Nbpf.SourceGen`, an analyzer that carries the two parsers beside it, and a dependency of `Nbpf.Userspace.All`, so
+own, `Nbpf.SourceGen`, an analyzer that carries beside it what it loads, and a dependency of `Nbpf.Userspace.All`, so
 it reaches an application the way the loader does (`eng/pack-smoke.sh` builds a Debug application from the packages and
 compiles code against a generated class).
 
@@ -47,16 +47,15 @@ assembly drops the program's private fields. It reads no file either: `Nbpf.Core
 and that is the additional file ([why](../design-time/verifier-analyzer-and-pinned-btf.md#generator-constraints)). It is
 incremental: an edit elsewhere in the application writes no class again.
 
-The compiler loads an analyzer's dependencies only from the analyzers it is
-given, so the package ships the two parsers beside the generator in `analyzers/dotnet/cs`, and a project that uses the
-generator by project reference has to pass `Nbpf.Btf` and `Nbpf.Elf` as analyzers too (`OutputItemType="Analyzer"`).
+The compiler loads an analyzer's dependencies only from the analyzers it is given, so the package ships what the
+generator loads beside it in `analyzers/dotnet/cs`: the parsers, and `Nbpf.Live` with the compiler. A project that uses
+the generator by project reference has to pass each of those assemblies as analyzers too.
 
-An editor's background build is a design-time build, which turns `NbpfEnabled` off: nothing is compiled for it.
-`NbpfGetObjects` still answers it with the objects the last real build listed in `nbpf-objects.txt`, the ones still on
-disk, so the editor sees the skeleton classes. Before the first real build there are none, and the editor shows errors at
-their uses until `dotnet build` has run once. A build test holds this
-(`An_editors_background_build_of_a_host_hands_the_generator_the_objects_the_last_build_wrote`); it was found in VS Code,
-and not run there since.
+In an editor the classes follow the programs' source, with no build
+([in an editor](editor-diagnostics-and-live-skeletons.md)). An editor's background build is a design-time build, which
+turns `NbpfEnabled` off: nothing is compiled for it. `NbpfGetObjects` still answers it with the objects the last real
+build listed in `nbpf-objects.txt`, the ones still on disk. The editor uses those for a package, and for a program it
+cannot compile from source.
 
 Another trap, found by a build test: files written by `EmitCompilerGeneratedFiles` inside the project are compiled again
 by the project's `**/*.cs` glob on the next build.

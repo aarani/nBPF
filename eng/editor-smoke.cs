@@ -58,7 +58,7 @@ File.WriteAllText(Path.Combine(copy, "Directory.Build.targets"), "<Project />\n"
 File.WriteAllText(Path.Combine(copy, "Tutorial.slnx"), """
     <Solution>
       <Project Path="Kernel/Kernel.csproj" />
-      <Project Path="Host.Counter/Host.Counter.csproj" />
+      <Project Path="Host.Counter/Host.csproj" />
     </Solution>
     """);
 

@@ -45,4 +45,11 @@ once, from the compiler, as before, and writes the same objects.
 
 ## Cost
 
-An object is compiled again only when a declaration it uses, directly or through others, changed.
+An object is compiled again only when a declaration it uses, directly or through others, changed, and the project is
+emitted only when an object is to be compiled. With `NBPF_LIVE_LOG` set to a file, what is compiled is appended to it.
+
+## One implementation
+
+`Nbpf.Live` is that compile, used by the analyzer, the generator and the playground. It runs `BpfCompiler.CompileAll`,
+which the [command line](command-line.md) runs too. Each object's diagnostics are kept apart and merged as one shared
+bag would report them, which [tests](../testing/compiler-tests.md#in-an-editor) hold to the build's.

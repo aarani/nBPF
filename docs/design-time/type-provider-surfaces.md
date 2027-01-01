@@ -19,7 +19,7 @@ The differences that matter here:
 | Static parameters | `JsonProvider<"sample.json">` | No equivalent — config via MSBuild items or marker attributes |
 | Design-time execution | Arbitrary code, can hit a live DB | Same in principle, but IO outside `AdditionalFiles` breaks incrementality |
 | Can modify existing code | N/A | No, additive only |
-| Assembly TFM | Normal | **Must** target netstandard2.0 |
+| Assembly TFM | Normal | netstandard2.0, to run in every Roslyn host (ours is net10.0, [why](verifier-analyzer-and-pinned-btf.md#generator-constraints)) |
 
 **The gap that matters is erasure.** An F# SQL provider can expose a 10,000-table
 database because untouched tables cost nothing. A C# generator exposing the same

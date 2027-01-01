@@ -11,9 +11,9 @@ FLOAT, DECL_TAG, TYPE_TAG
 ```
 
 It is used three times over (map definitions, CO-RE and C# codegen), so it is a reusable library with a clean type-graph
-API, not a parse-and-forget. It targets netstandard2.0 from the outset, because a
-[generator needs it](../design-time/verifier-analyzer-and-pinned-btf.md#generator-constraints) and retrofitting that is
-painful.
+API, not a parse-and-forget. It targets netstandard2.0, from the outset: a
+[generator needs it](../design-time/verifier-analyzer-and-pinned-btf.md#generator-constraints), and one that runs in
+every Roslyn host can reference nothing newer.
 
 Parsing is two-pass (decode records, then resolve ids), because BTF ids may point forward. Void is modelled as a null
 reference rather than a type entry, which is why `IBtfPtr.Pointee` and the qualifier targets are nullable:

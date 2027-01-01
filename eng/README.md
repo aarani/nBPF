@@ -21,8 +21,11 @@ eng/gen-site-docs.sh   Writes the website's generated pages: the API reference (
                       and the project pages (the repository's Markdown files); eng/gen-site-docs.cs finishes them, writes the data of the availability
                       matrix, and checks that every code sample of the learning pages is the file of examples/Tutorial it names
 eng/pack.sh            Makes every NuGet package into artifacts/packages (a local feed; the release job in ci.yml publishes them)
-eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone, and runs the tool package on it
+eng/pack-smoke.sh      Builds a program from those packages, restored from that feed alone, runs the tool package on it, and checks that the packages' analyzers
+                      load and that a build leaves out the editor's
 eng/tutorial-smoke.sh  Builds examples/Tutorial from those packages; with --run, runs each chapter's application and the tests as root and checks them
+eng/editor-smoke.cs    Opens the tutorial, restored from those packages and not built, in the C# extension's language server and types at it (dotnet run; CI's
+                      packages job)
 eng/interop-bpftool.sh, eng/interop-libbpf-objects.sh  Interop with libbpf in both directions (CI's `interop` job): bpftool loads every object our compiler writes; our loader runs the libbpf-style programs of tests/Interop
 eng/interop-expected-failures.txt  The objects the first of them expects libbpf or the verifier to refuse
 eng/interop-libbpf-oracle.sh  The differential oracle (docs/testing/testing-strategy.md, same job): libbpf and our loader relocate every clang-built object of the tests, and the instructions are compared

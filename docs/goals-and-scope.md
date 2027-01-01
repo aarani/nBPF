@@ -6,7 +6,7 @@
 This is the plan. What is built is in [roadmap and phases](roadmap-and-phases.md), and what does not work yet in the
 [README](../README.md#what-does-not-work-yet).
 
-**Target:** .NET 10+ (library), netstandard2.0 (generators), Linux 5.4+ (runtime loader), Linux 5.15+ (programs compiled
+**Target:** .NET 10+ (library, generator and analyzers), Linux 5.4+ (runtime loader), Linux 5.15+ (programs compiled
 from C#).
 
 ## Goals and non-goals

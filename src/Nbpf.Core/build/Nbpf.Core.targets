@@ -17,7 +17,8 @@
     With Nbpf.SourceGen (it comes with Nbpf.Userspace.All) each object also gets a typed class, <Type>Skeleton, in this project's root namespace: its programs, maps and
     read-only globals as members, and Load() to load it. The objects are handed to the generator as additional files, which is what the AdditionalFiles items are for.
     A generator is given an additional file as text and reads no file itself, and an object is binary: so the build writes each object's bytes in base64, to
-    $(IntermediateOutputPath)nbpf/<AssemblyName>/<Type>.bpf.o.base64, and that is the additional file.
+    $(IntermediateOutputPath)nbpf/<AssemblyName>/<Type>.bpf.o.base64, and that is the additional file. In an editor, where a referenced project is its source and
+    not an assembly, the generator makes that project's classes from the source, with no build (DESIGN.md §6.7).
 
     Properties (optional):
       NbpfEmbedObjects        true   set to false to embed nothing (and to generate nothing)

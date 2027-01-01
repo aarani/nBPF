@@ -160,6 +160,7 @@ It is early software: the packages are previews and no API is stable. The **load
 ### Loading and tools
 
 - A refusal at run time gives the kernel's log, not your C# line ([#246]).
+- Compiler errors and generated classes follow your typing in VS Code and Rider, not in Visual Studio ([#258]).
 - clang objects with jump tables (indirect jumps) do not load ([#209]).
 - XDP hardware offload cannot succeed ([#159]).
 - A malformed object file can crash the process, so load only files you trust ([#158]).
@@ -205,6 +206,8 @@ src/Nbpf.Kernel/          what C# BPF programs are written against
 src/Nbpf.Kernel.Types*/   the generated kernel structures, derived from the Linux kernel (NOTICE.md there)
 src/Nbpf.Compiler/        the C# to BPF compiler and its MSBuild targets
 src/Nbpf.Compiler.Tool/   the compiler's command line, nbpf-compiler
+src/Nbpf.Live/            the compiler over a project that is not built, for editors and the playground
+src/Nbpf.Analyzers/       the compiler's errors in an editor, as you type
 src/Nbpf.SourceGen/       generates a typed class for each program an application embeds
 src/Nbpf.Testing/         packet builders, test runs and skip checks, for a program's tests
 src/Nbpf.*.All/           the two meta packages
@@ -254,3 +257,4 @@ memory is one) are allowed.
 [#233]: https://github.com/aarani/nBPF/issues/233
 [#246]: https://github.com/aarani/nBPF/issues/246
 [#247]: https://github.com/aarani/nBPF/issues/247
+[#258]: https://github.com/aarani/nBPF/issues/258
