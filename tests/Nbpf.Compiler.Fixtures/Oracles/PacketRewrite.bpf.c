@@ -1,5 +1,5 @@
 // Oracle for tests/Nbpf.Compiler.Fixtures/PacketRewrite.cs: the same writes into a packet and the same reads back, built by clang. The C# compiler's
-// output is compared against this one (COMPILER.md §10), in a kernel and by size and time, so keep the two equivalent. Names match the C# on purpose:
+// output is compared against this one (docs/testing/compiler-tests.md), in a kernel and by size and time, so keep the two equivalent. Names match the C# on purpose:
 // map `after`, program `Rewrite`.
 //
 // Self-contained like the other oracles: no vmlinux.h, no kernel headers, so the bit-fields are taken apart with masks.

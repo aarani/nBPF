@@ -1,5 +1,5 @@
 // Oracle for LoopOverPacket of tests/Nbpf.Compiler.Fixtures/Loops.cs: the same loop over twenty bytes of the packet, built by clang. The C# compiler's
-// output is compared against this one (COMPILER.md §10), in a kernel and by size and time, so keep the two equivalent. Names match the C# on purpose:
+// output is compared against this one (docs/testing/compiler-tests.md), in a kernel and by size and time, so keep the two equivalent. Names match the C# on purpose:
 // map `total`, program `Run`.
 //
 // Self-contained like the other oracles: no vmlinux.h, no kernel headers. Regenerate LoopOverPacket.bpf.o with eng/gen-oracles.sh; do not edit it by hand.
