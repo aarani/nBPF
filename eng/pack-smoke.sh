@@ -17,6 +17,9 @@
 # Nbpf.Testing is what a program's tests reference: a third project, with that package alone (which has to bring the loader), builds a packet with it, reads it
 # back, asks a requirement and compiles against a test run.
 #
+# Nbpf.Extensions.Hosting is what a service adds to Nbpf.Userspace.All: a fourth project puts the first one's program in a host, with a handler of events, a
+# counter and a health check, and builds the host without starting it. Its Microsoft.Extensions.* packages come from nuget.org, the Nbpf ones from the feed.
+#
 # Last, Nbpf.Compiler.Tool is installed as a .NET tool from the same feed, and its nbpf-compiler compiles the first project's assembly too.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -48,7 +51,7 @@ cat > "$dir/Smoke.csproj" <<XML
     <NoWarn>CS0649;CS8618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="host/**;testing/**" />
+    <Compile Remove="host/**;testing/**;service/**" />
     <PackageReference Include="Nbpf.Kernel.All" Version="$version" />
   </ItemGroup>
 </Project>
@@ -233,6 +236,58 @@ return 0;
 CS
 
 ( cd "$dir/testing" && dotnet build --configfile ../nuget.config -nologo -v:m && dotnet bin/Debug/net10.0/Testing.dll )
+
+# A service: Nbpf.Extensions.Hosting beside the meta package.
+mkdir -p "$dir/service"
+cat > "$dir/nuget.service.config" <<XML
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="local" value="$root/artifacts/packages" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="local"><package pattern="Nbpf.*" /></packageSource>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+  </packageSourceMapping>
+</configuration>
+XML
+
+cat > "$dir/service/Service.csproj" <<XML
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Smoke.csproj" />
+    <PackageReference Include="Nbpf.Userspace.All" Version="$version" />
+    <PackageReference Include="Nbpf.Extensions.Hosting" Version="$version" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+  </ItemGroup>
+</Project>
+XML
+
+cat > "$dir/service/Program.cs" <<'CS'
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Nbpf.Extensions.Hosting;
+
+// Starting it loads the program, which needs privileges: building it resolves every service the package added, and loads nothing.
+var builder = Host.CreateApplicationBuilder(args);
+builder.Services.AddBpf<Service.CounterSkeleton>(builder.Configuration.GetSection("Counter"))
+    .AddCounter("counter.drops", s => s.Drops, unit: "{packet}")
+    .AddHealthCheck();
+using var host = builder.Build();
+var services = host.Services.GetServices<IHostedService>().Count(s => s.GetType().Namespace!.StartsWith("Nbpf.", StringComparison.Ordinal));
+if (services != 1) { Console.Error.WriteLine($"error: {services} hosted services of the package"); return 1; }
+Console.WriteLine($"ok: a host with the program, and {BpfMetrics.MeterName}");
+return 0;
+CS
+
+( cd "$dir/service" && dotnet build --configfile ../nuget.service.config -nologo -v:m && dotnet bin/Debug/net10.0/Service.dll )
 
 # The command line as a .NET tool (Nbpf.Compiler.Tool), installed from the same feed and run on the program as built beside the application, where the assemblies of
 # the packages it references are. Only commands that compile: verify would load the programs.
