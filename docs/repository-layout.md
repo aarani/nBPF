@@ -57,7 +57,7 @@ tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
 tests/Nbpf.Testing.Tests/ xUnit tests for the packet builders and reader, against bytes tcpdump reads (run on any host; the test runs are tested in
                       Nbpf.Core.Tests)
-tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler, each with a
+tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler; some have a
                       clang-built C twin (its oracle) in Oracles/
 tests/Nbpf.Compiler.NegativeFixtures/  C# programs that are wrong on purpose (an unchecked map lookup, a
                       float), with the expected error lines marked in comments

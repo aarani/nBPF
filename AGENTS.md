@@ -55,18 +55,20 @@ not shell that grows logic and not another language. Inside a container that nee
 
 `tests/Nbpf.Compiler.Tests/Goldens` holds the instructions every fixture compiles to, one `.asm` file per `[BpfObject]` class of
 `tests/Nbpf.Compiler.Fixtures`, and `GoldenTests` fails when the compiler writes anything else, or when a fixture has no file or a file
-has no fixture. So a change needs the goldens rewritten when it adds, removes or renames a fixture, or changes what a fixture compiles to:
+has no fixture. Beside them, `sizes.tsv` records the instruction slots and stack bytes of every program (and clang's, for the programs that have an
+oracle), and the same test fails when a program's size is not the recorded one. So a change needs the goldens rewritten when it adds, removes or renames a fixture, or changes what a fixture compiles to:
 the compiler, a member of `Nbpf.Kernel` with a body (it is inlined into programs), the generated kernel types, or the pinned C# compiler
 (`src/PinnedCompiler.props`).
 
 1. Rewrite them: `NBPF_UPDATE_GOLDENS=1 dotnet test tests/Nbpf.Compiler.Tests --filter FullyQualifiedName~GoldenTests`. It writes the
-   changed files, adds the new ones and deletes those of fixtures that are gone. It loads nothing into a kernel, so it runs on any machine.
+   changed files, adds the new ones, deletes those of fixtures that are gone, and rewrites `sizes.tsv`. It loads nothing into a kernel, so it runs on any machine.
 2. Read `git diff tests/Nbpf.Compiler.Tests/Goldens` before committing. Every changed instruction has to follow from the change that was
-   made; a file that changed and should not have is a bug to find, not a diff to record.
+   made; a file that changed and should not have is a bug to find, not a diff to record. A program that grew in `sizes.tsv` needs a reason,
+   stated in the pull request.
 3. Commit the goldens with the change that altered them, in the same pull request, and say there why the instructions changed when the
    diff does not make it plain.
 
-Never edit a `.asm` file by hand, and never resolve a conflict in one by hand: after a rebase, take either side and rewrite them, and in
+Never edit a `.asm` file or `sizes.tsv` by hand, and never resolve a conflict in one by hand: after a rebase, take either side and rewrite them, and in
 a stack of branches do so from the bottom branch up, since each branch records what its own commits compile to.
 
 ## Licensing

@@ -14,7 +14,7 @@ tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
 tests/Nbpf.Testing.Tests/ xUnit tests for the packet builders and reader, against bytes tcpdump reads (run on any host; the test runs are tested in
                       Nbpf.Core.Tests)
-tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler, each with a
+tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler; some have a
                       clang-built C twin (its oracle) in Oracles/
 tests/Nbpf.Compiler.NegativeFixtures/  C# programs that are wrong on purpose (an unchecked map lookup, a
                       float), with the expected error lines marked in comments
@@ -41,7 +41,8 @@ dotnet test tests/Nbpf.Compiler.Tests
 ```
 
 The instructions every fixture compiles to are checked in (`tests/Nbpf.Compiler.Tests/Goldens`); after a change that is meant to alter them,
-`NBPF_UPDATE_GOLDENS=1 dotnet test tests/Nbpf.Compiler.Tests --filter FullyQualifiedName~GoldenTests` rewrites them.
+`NBPF_UPDATE_GOLDENS=1 dotnet test tests/Nbpf.Compiler.Tests --filter FullyQualifiedName~GoldenTests` rewrites them, and with them
+`Goldens/sizes.tsv`, the slots and stack bytes of every program (with clang's, for the programs that have an oracle).
 `IrFuzzTests` compiles random IR and compares what it computes; `NBPF_FUZZ_SEEDS=<seed or first-last>` replays a failure or runs more seeds.
 
 Its oracles (`tests/Nbpf.Compiler.Fixtures/Oracles/*.bpf.o`) are checked in too.
@@ -49,6 +50,12 @@ After changing a `.bpf.c` there, run `eng/gen-oracles.sh` (needs clang with a BP
 target) and commit the result. CI's `build` job rebuilds them with its own clang before it runs
 those tests, so the tests that need no kernel see fresh oracles there. The jobs that load
 programs into a kernel (`linux-tests` and Live kernels) use the checked-in oracles as they are.
+A new oracle is a `.bpf.c` named after the fixture's class, with programs named as the C# ones are; add it to `OraclePair.All`
+(`tests/Nbpf.Compiler.Tests/OraclePairs.cs`) so that it is timed, and give it a test that compares the two.
+
+To see the times on a machine with a kernel to run them in: `NBPF_TIMINGS_OUT=/src/artifacts/oracle-timings.md TEST_PROJECT=tests/Nbpf.Compiler.Tests
+eng/test-linux.sh --filter FullyQualifiedName~KernelOracleTimingTests` writes the table to `artifacts/oracle-timings.md` (the container sees the
+checkout as `/src`) and to the test's output. [Testing the compiler](compiler-tests.md) says how they are measured.
 
 Their fixtures are checked in, so clang is not needed to run them. If you
 change any of the `*.bpf.c` sources, regenerate them with `eng/gen-fixtures.sh` (needs

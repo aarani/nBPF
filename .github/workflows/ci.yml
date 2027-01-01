@@ -124,8 +124,21 @@ jobs:
       # The C# to BPF compiler's output, loaded into this runner's kernel (the 7.0 leg of
       # docs/testing/compiler-tests.md; the 5.15 leg is in live-kernels.yml). Uses the checked-in oracles.
       # Category=Kernel is every [KernelFact] and [KernelTheory], whatever class it is in.
+      # NBPF_TIMINGS_OUT is where KernelOracleTimingTests writes its table: how long each program takes beside clang's build of it (a path in the
+      # checkout, which the container sees as /src).
       - name: Test compiled programs in the same container
-        run: TEST_PROJECT=tests/Nbpf.Compiler.Tests ./eng/test-linux.sh --filter "Category=Kernel|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests|FullyQualifiedName~BuildIntegrationTests"
+        run: |
+          mkdir -p artifacts
+          NBPF_TIMINGS_OUT=artifacts/oracle-timings.md TEST_PROJECT=tests/Nbpf.Compiler.Tests ./eng/test-linux.sh --filter "Category=Kernel|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests|FullyQualifiedName~BuildIntegrationTests"
+      # Reported, never judged: a shared runner's clock is no measure to fail a build on. The table is in the log and on the run's summary page.
+      - name: Time of the compiled programs against clang's
+        if: always()
+        run: |
+          if [ -s artifacts/oracle-timings.md ]; then
+            cat artifacts/oracle-timings.md | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "no timings were written"
+          fi
 
   # Interop with libbpf, in both directions (docs/compiler/open-items.md). Direction one: bpftool, which is libbpf, loads every object nBPF's compiler writes (its BTF, its relocations,
   # its maps, and the verifier on the runner's kernel). Direction two: programs built the way libbpf programs are (libbpf's headers, a vmlinux.h made from the runner's BTF)
