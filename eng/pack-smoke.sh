@@ -134,7 +134,21 @@ public static partial class Trace
 }
 CS
 
-( cd "$dir" && dotnet build -c Release --configfile nuget.config -nologo -v:m )
+( cd "$dir" && dotnet build -c Release --configfile nuget.config -nologo -v:m ) | tee "$dir/build.log"
+
+# The packages bring analyzers and a generator, and what they load: none may fail to load or to run in a build. The analyzer that is for editors alone
+# (Nbpf.Analyzers) is handed to the C# compiler by an editor's background build and by no real one.
+analyzers_ran() {
+    if grep -E "warning (CS8032|CS8784|CS8785)|AD0001" "$1"; then echo "error: an analyzer or the generator of the packages failed in a build" >&2; exit 1; fi
+}
+analyzers_ran "$dir/build.log"
+# NonExistentFile makes the compile target run though it is up to date, as an editor's background build does.
+( cd "$dir" && dotnet msbuild Smoke.csproj -t:Compile -p:Configuration=Release -p:SkipCompilerExecution=true -p:ProvideCommandLineArgs=true -p:DesignTimeBuild=true -p:NonExistentFile=__none__ -getItem:CscCommandLineArgs ) \
+    | grep -q "Nbpf.Analyzers.dll" || { echo "error: an editor's background build does not get the analyzer" >&2; exit 1; }
+( cd "$dir" && dotnet msbuild Smoke.csproj -t:Rebuild -p:Configuration=Release -p:ProvideCommandLineArgs=true -getItem:CscCommandLineArgs ) > "$dir/rebuild-args.json"
+grep -q "analyzer:" "$dir/rebuild-args.json" || { echo "error: the build's command line was not listed, so nothing says what it was given" >&2; exit 1; }
+if grep -q "Nbpf.Analyzers.dll" "$dir/rebuild-args.json"; then echo "error: a build hands the C# compiler the analyzer that is for editors" >&2; exit 1; fi
+echo "ok: an editor gets the analyzer of the packages, and a build does not"
 
 for object in Counter Inspect Trace; do
     file="$dir/bin/Release/net10.0/$object.bpf.o"
@@ -198,7 +212,9 @@ foreach (var name in new[] { "Nbpf/Smoke/Counter.bpf.o", "Nbpf/Smoke/Inspect.bpf
 return 0;
 CS
 
-( cd "$dir/host" && dotnet build --configfile ../nuget.config -nologo -v:m && dotnet bin/Debug/net10.0/Host.dll )
+( cd "$dir/host" && dotnet build --configfile ../nuget.config -nologo -v:m ) | tee "$dir/host.log"
+analyzers_ran "$dir/host.log"
+( cd "$dir/host" && dotnet bin/Debug/net10.0/Host.dll )
 
 # A program's tests: Nbpf.Testing alone, which needs no test framework.
 mkdir -p "$dir/testing"
