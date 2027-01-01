@@ -312,13 +312,20 @@ and for a move something afterwards reads all 64), and fails on one it cannot pr
 optimizer's differs in this:
 
 - R0 and R5 are registers like the others, for values no call is in the way of, when that leaves nothing to spill.
-  Otherwise the scan is done again without them, since a spilled value is reloaded through those two; what a call
-  returned, and what the function returns, then still stays in R0 where no instruction in its way touches a spilled
-  value.
+  Where they are kept aside for the reloads of spilled values, what a call returned, and what the function returns,
+  still stays in R0 where no instruction in its way touches a spilled value.
 - A value is given the register it will be needed in where that is free: the one a parameter arrives in, the one an
   argument is passed in, R0 for a call's result and for the return value, and the register of the value it is a copy of.
   A free register that a value starting soon is needed in is left for it. So `r1 = r0; if r1 == 0` after a lookup is
   `if r0 == 0`, and arguments are computed where they are passed.
+- A value that has no register for its whole life is not on the stack for all of it. Where it is used it is reloaded
+  into whatever register holds nothing there (one a call keeps, if there is one, so that it is still there after a
+  call), and it stays in that register for the uses that follow, until the register is written. And R0 and R5 are given
+  to values like any other register where every such reload still has a register to go through.
+
+  Whether that comes out shorter depends on how the registers then fall, so a function that spills is compiled three
+  ways (through R0 and R5 at each use, as the plain translation does; through any free register; and with R0 and R5
+  given out too) and the shortest is kept.
 - What is spilled is what is read and written in the fewest places, not what lives longest (the parse's record pointer
   was spilled and reloaded for every field it wrote). Spilled values that are never alive together share a slot. A
   reload into a register that still holds the value is not made, nor a store to a slot that nothing reads before it is
@@ -339,14 +346,24 @@ atomic add that does not fetch adds the value's own register.
 ## How it is tested
 
 `OptimizerTests` holds each rewrite, and runs every fixture's programs in the tests' interpreter as the plain translation
-and optimized, to the same answers; it fails when optimizing makes a function larger or its frame deeper. The fuzzer runs
-every random program through the passes and against the program left alone (`OptimizerFuzzTests`). In a kernel, the
-oracle pairs and the `HeaderReads` programs run both ways, and the [timing table](../testing/compiler-tests.md) has the
-plain translation's time beside the optimized one and clang's.
+and optimized, to the same answers. It fails when optimizing makes a program, with what it calls, larger or its stack
+deeper than the plain translation; the one exception it names is a loop over a packet written as its rounds, and that by
+no more than the unroller's bound. The fuzzer runs every random program through the passes and against the program left
+alone (`OptimizerFuzzTests`). In a kernel, the oracle pairs and the fixtures of the passes (`HeaderReads`,
+`CheckedOffsets`, `RepeatedReads`, `InlinedCalls`) run both ways, and the [timing table](../testing/compiler-tests.md)
+has the plain translation's time beside the optimized one and clang's.
 
-## Not optimized
+## What is left as it is, and why
 
-What the listings still show, each with an issue:
+Each of these is a line the passes above draw, not something waiting to be done.
 
-- **Spills** ([#273](https://github.com/aarani/nBPF/issues/273)). A spilled value is on the stack for its whole life;
-  its range is not split where registers are free.
+- **A loop that does not walk the packet stays a loop**, and so does one of more than 32 rounds: written out it would
+  only be longer.
+- **Nothing is kept across a call** by the pass that takes a value already in hand: the value would need one of the four
+  registers a call keeps, or the stack.
+- **A function that a program calls from two places stays a call** unless it is as short as the call, and so do
+  functions whose locals would add up in the caller's frame.
+- **A load from the packet is not moved before a loop**: its check is in the loop.
+- **A pointer read back from memory is read again**: to the verifier it is another pointer, with its own checks to pass.
+- **A header's copy stays whole** where its address is needed, or where the read's result is not branched on where the
+  read is made.

@@ -25,6 +25,13 @@ internal sealed class RegisterAllocator
     /// <summary>The instructions in the order the intervals' positions count them in.</summary>
     private readonly List<MInst> _order = [];
 
+    /// <summary>The machine registers that hold a value at each instruction (see <see cref="Busy"/>), and how far the rewriting has come.</summary>
+    private ushort[] _busy = [];
+    private int _position;
+
+    /// <summary>The register each spilled value is in, in the block being rewritten: reloaded there or computed there, and not written since.</summary>
+    private readonly Dictionary<int, int> _held = [];
+
     private readonly record struct Place(int Reg, int Offset)
     {
         internal bool InRegister => Reg >= 0;
@@ -57,11 +64,17 @@ internal sealed class RegisterAllocator
     /// </summary>
     private readonly IReadOnlySet<int> _keep;
 
-    internal RegisterAllocator(MFunction m, IReadOnlySet<int>? keep = null)
+    private readonly Spills _spills;
+
+    internal RegisterAllocator(MFunction m, IReadOnlySet<int>? keep = null, Spills spills = Spills.ThroughScratch)
     {
         _m = m;
         _keep = keep ?? new HashSet<int>();
+        _spills = spills;
     }
+
+    /// <summary>Whether any value was left without a register.</summary>
+    internal bool Spilled => _place.Values.Any(p => !p.InRegister);
 
     /// <summary>Whether a virtual register was given a slot of the stack and no machine register.</summary>
     internal bool OnStack(int vreg) => _place.TryGetValue(vreg, out var place) && place.Reg < 0;
@@ -76,9 +89,11 @@ internal sealed class RegisterAllocator
         }
         else
         {
-            // With every register first. If that leaves something without one, R0 and R5 are needed as the scratch of the spills, and it is done again without them.
+            // With every register first. A value that is left without one is reloaded, where it is used, into a register that is free there; if there is
+            // one wherever that is needed, this is the allocation. If not, R0 and R5 are kept aside as the scratch of the spills, and it is done again
+            // without them.
             Scan(intervals, everyRegister: true);
-            if (intervals.Any(i => i.Reg < 0))
+            if (intervals.Any(i => i.Reg < 0) && !(_spills == Spills.ThroughAnyWithEveryRegister && EveryReloadHasARegister(intervals)))
             {
                 foreach (var interval in intervals)
                     interval.Reg = -1;
@@ -113,8 +128,40 @@ internal sealed class RegisterAllocator
             _place[interval.Vreg] = new Place(-1, -(_m.FixedFrameBytes + 8 * (slot + 1)));
         }
 
+        _busy = Busy(intervals);
         Rewrite();
         return next * 8;
+    }
+
+    /// <summary>The machine registers that hold a value at each instruction, as a set of bits: the ones a reload may not go through there.</summary>
+    private ushort[] Busy(List<Interval> intervals)
+    {
+        var busy = new ushort[_order.Count];
+        foreach (var interval in intervals.Where(i => i.Reg >= 0))
+            for (var p = interval.Start / 2; p <= interval.End / 2 && p < busy.Length; p++)
+                busy[p] |= (ushort)(1 << interval.Reg);
+        return busy;
+    }
+
+    /// <summary>
+    /// Whether, with R0 and R5 given to values like any other register, every instruction that reads or writes a spilled value still has a free register
+    /// for each spilled value it touches. Calls, returns and the moves at entry need none: they read and write the slot directly.
+    /// </summary>
+    private bool EveryReloadHasARegister(List<Interval> intervals)
+    {
+        var busy = Busy(intervals);
+        var spilled = intervals.Where(i => i.Reg < 0).Select(i => i.Vreg).ToHashSet();
+        for (var p = 0; p < _order.Count; p++)
+        {
+            var inst = _order[p];
+            if (inst.Kind != MKind.Insn)
+                continue;
+            var needed = (spilled.Contains(inst.Dst) ? 1 : 0) + (spilled.Contains(inst.Src) && inst.Src != inst.Dst ? 1 : 0);
+            if (needed > 0 && Every.Count(r => (busy[p] & (1 << r)) == 0) < needed)
+                return false;
+        }
+
+        return true;
     }
 
     // ------------------------------------------------------------------ liveness and intervals
@@ -362,9 +409,11 @@ internal sealed class RegisterAllocator
 
     private void Rewrite()
     {
+        _position = 0;
         foreach (var block in _m.Blocks)
         {
             var output = new List<MInst>();
+            _held.Clear();
             foreach (var inst in block.Insts)
             {
                 switch (inst.Kind)
@@ -374,17 +423,25 @@ internal sealed class RegisterAllocator
                         break;
                     case MKind.EntryMoves:
                         ExpandEntry(inst, output);
+                        _held.Clear();
                         break;
                     case MKind.Call:
                         ExpandCall(inst, output);
+                        // A call keeps R6 to R9, and what was reloaded there is still there.
+                        foreach (var lost in _held.Where(h => h.Value <= 5).Select(h => h.Key).ToList())
+                            _held.Remove(lost);
                         break;
                     case MKind.Return:
                         ExpandReturn(inst, output);
                         break;
                     default:
+                        // A label: control may come here from a jump earlier in the block, past what was reloaded since.
+                        _held.Clear();
                         output.Add(inst);
                         break;
                 }
+
+                _position++;
             }
 
             block.Insts.Clear();
@@ -424,6 +481,12 @@ internal sealed class RegisterAllocator
         }
     }
 
+    /// <summary>
+    /// Puts an instruction on machine registers. A spilled value it reads is reloaded first, and one it writes stored after, through a register that holds
+    /// nothing there: the one the value is still in from an earlier reload in the block, or a free one (one a call keeps, if there is one, so that the
+    /// value is still there after a call), or R0 and R5 where those are kept aside. The value then stays in that register for the instructions that follow,
+    /// until the register is written.
+    /// </summary>
     private void RewriteInsn(MInst inst, List<MInst> output)
     {
         var (dstRead, dstWrite, srcRead, srcWrite) = Roles(inst);
@@ -432,6 +495,8 @@ internal sealed class RegisterAllocator
         var scratch = new Dictionary<int, int>();
         var loaded = new HashSet<int>();
         var stored = new HashSet<int>();
+        var busy = _position < _busy.Length ? _busy[_position] : (ushort)0xFFFF;
+        bool Free(int register) => (busy & (1 << register)) == 0 && !scratch.ContainsValue(register);
 
         int Map(int reg, bool read, bool write)
         {
@@ -442,7 +507,28 @@ internal sealed class RegisterAllocator
                 return place.Reg;
 
             if (!scratch.TryGetValue(reg, out var s))
-                scratch[reg] = s = scratch.Count == 0 ? ScratchA : ScratchB;
+            {
+                if (_spills == Spills.ThroughScratch)
+                {
+                    s = scratch.Count == 0 ? ScratchA : ScratchB;
+                }
+                else if (_held.TryGetValue(reg, out var still) && Free(still))
+                {
+                    s = still;
+                    loaded.Add(reg); // it is there already
+                }
+                else
+                {
+                    s = Preserved.Concat(Every).Where(r => Free(r) && !_held.ContainsValue(r)).DefaultIfEmpty(-1).First();
+                    if (s < 0)
+                        s = Preserved.Concat(Every).Where(Free).DefaultIfEmpty(-1).First();
+                    if (s < 0)
+                        s = scratch.ContainsValue(ScratchA) ? ScratchB : ScratchA;
+                }
+
+                scratch[reg] = s;
+            }
+
             if (read && loaded.Add(reg))
                 before.Add(Reload(s, place.Offset, inst.Loc));
             if (write && stored.Add(reg))
@@ -458,8 +544,20 @@ internal sealed class RegisterAllocator
         inst.Src = src;
         output.Add(inst);
         output.AddRange(after);
-    }
 
+        // What the instruction wrote no longer holds what was reloaded there; what it reloaded or computed for a spilled value does.
+        foreach (var written in new[] { dstWrite ? dst : MFunction.NoReg, srcWrite ? src : MFunction.NoReg })
+            foreach (var lost in _held.Where(h => h.Value == written).Select(h => h.Key).ToList())
+                _held.Remove(lost);
+        if (_spills == Spills.ThroughScratch)
+            return;
+        foreach (var (value, register) in scratch)
+        {
+            foreach (var other in _held.Where(h => h.Value == register && h.Key != value).Select(h => h.Key).ToList())
+                _held.Remove(other);
+            _held[value] = register;
+        }
+    }
     private int RegisterOf(int reg) => MFunction.IsVirtual(reg) ? _place[reg].Reg : reg;
 
     private void ExpandEntry(MInst inst, List<MInst> output)
@@ -547,4 +645,17 @@ internal sealed class RegisterAllocator
 
         output.Add(New((byte)(Isa.JMP | Isa.EXIT), loc: inst.Loc));
     }
+}
+
+/// <summary>How a value that has no register is reloaded where it is used.</summary>
+internal enum Spills
+{
+    /// <summary>Through R0 and R5, which are kept aside for it, at each use.</summary>
+    ThroughScratch,
+
+    /// <summary>Through any register that holds nothing there, and it stays in it for the uses that follow. R0 and R5 are still kept aside.</summary>
+    ThroughAny,
+
+    /// <summary>The same, and R0 and R5 are given to values like any other register, where every reload then still has a register to go through.</summary>
+    ThroughAnyWithEveryRegister,
 }

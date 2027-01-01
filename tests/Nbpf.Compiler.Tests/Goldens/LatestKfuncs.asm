@@ -1,13 +1,13 @@
 object Nbpf.Compiler.Fixtures.LatestKfuncs
 
-LatestKfuncs.Look:  ; 101 slots, stack 32 bytes (24 spilled)
+LatestKfuncs.Look:  ; 99 slots, stack 32 bytes (24 spilled)
     0: *(u32 *)(r10 - 0x8) = 0x0
     1: r1 = map[states] ll
     3: r2 = r10
     4: r2 += -0x8
     5: call 0x1
     6: r6 = r0
-    7: if r6 == 0x0 goto +0x5b
+    7: if r6 == 0x0 goto +0x59
     8: r1 = r6
     9: r2 = 0x5
    10: call LatestKfuncs.Add
@@ -19,12 +19,12 @@ LatestKfuncs.Look:  ; 101 slots, stack 32 bytes (24 spilled)
    16: call LatestKfuncs.Add
    17: r7 = 0x0
    18: r8 = 0x0
-   19: r0 = 0x0
-   20: *(u64 *)(r10 - 0x10) = r0
-   21: r0 = 0x0
-   22: *(u64 *)(r10 - 0x18) = r0
-   23: r0 = 0x0
-   24: *(u64 *)(r10 - 0x20) = r0
+   19: r9 = 0x0
+   20: *(u64 *)(r10 - 0x10) = r9
+   21: r1 = 0x0
+   22: *(u64 *)(r10 - 0x18) = r1
+   23: r2 = 0x0
+   24: *(u64 *)(r10 - 0x20) = r2
    25: r1 = r6
    26: call 0x5d
    27: r1 = r6
@@ -53,54 +53,52 @@ LatestKfuncs.Look:  ; 101 slots, stack 32 bytes (24 spilled)
    50: r9 -= 0x8
    51: goto +0x1
    52: r9 = 0x0
-   53: if r9 == 0x0 goto +0x1c
-   54: r0 = *(u64 *)(r9 + 0x0)
-   55: *(u64 *)(r10 - 0x10) = r0
+   53: if r9 == 0x0 goto +0x1a
+   54: r1 = *(u64 *)(r9 + 0x0)
+   55: *(u64 *)(r10 - 0x10) = r1
    56: r1 = r6
    57: r1 += 0x18
    58: r2 = r9
    59: r2 += 0x8
    60: call kfunc bpf_rbtree_left
-   61: r1 = r0
-   62: if r1 == 0x0 goto +0x2
-   63: r1 -= 0x8
-   64: goto +0x1
-   65: r1 = 0x0
-   66: if r1 == 0x0 goto +0x2
-   67: r0 = *(u64 *)(r1 + 0x0)
-   68: *(u64 *)(r10 - 0x18) = r0
-   69: r1 = r6
-   70: r1 += 0x18
-   71: r9 += 0x8
-   72: r2 = r9
-   73: call kfunc bpf_rbtree_right
-   74: r1 = r0
-   75: if r1 == 0x0 goto +0x2
-   76: r1 -= 0x8
-   77: goto +0x1
-   78: r1 = 0x0
-   79: if r1 == 0x0 goto +0x2
-   80: r0 = *(u64 *)(r1 + 0x0)
-   81: *(u64 *)(r10 - 0x20) = r0
-   82: r1 = r6
-   83: call 0x5e
-   84: r2 = r7
-   85: r1 = 0x0
-   86: call LatestKfuncs.Store
-   87: r2 = r8
-   88: r1 = 0x1
-   89: call LatestKfuncs.Store
-   90: r1 = 0x2
-   91: r2 = *(u64 *)(r10 - 0x10)
-   92: call LatestKfuncs.Store
-   93: r1 = 0x3
-   94: r2 = *(u64 *)(r10 - 0x18)
-   95: call LatestKfuncs.Store
-   96: r1 = 0x4
-   97: r2 = *(u64 *)(r10 - 0x20)
-   98: call LatestKfuncs.Store
-   99: w0 = 0x0
-  100: exit
+   61: if r0 == 0x0 goto +0x2
+   62: r0 -= 0x8
+   63: goto +0x1
+   64: r0 = 0x0
+   65: if r0 == 0x0 goto +0x2
+   66: r1 = *(u64 *)(r0 + 0x0)
+   67: *(u64 *)(r10 - 0x18) = r1
+   68: r1 = r6
+   69: r1 += 0x18
+   70: r9 += 0x8
+   71: r2 = r9
+   72: call kfunc bpf_rbtree_right
+   73: if r0 == 0x0 goto +0x2
+   74: r0 -= 0x8
+   75: goto +0x1
+   76: r0 = 0x0
+   77: if r0 == 0x0 goto +0x2
+   78: r9 = *(u64 *)(r0 + 0x0)
+   79: *(u64 *)(r10 - 0x20) = r9
+   80: r1 = r6
+   81: call 0x5e
+   82: r2 = r7
+   83: r1 = 0x0
+   84: call LatestKfuncs.Store
+   85: r2 = r8
+   86: r1 = 0x1
+   87: call LatestKfuncs.Store
+   88: r1 = 0x2
+   89: r2 = *(u64 *)(r10 - 0x10)
+   90: call LatestKfuncs.Store
+   91: r1 = 0x3
+   92: r2 = *(u64 *)(r10 - 0x18)
+   93: call LatestKfuncs.Store
+   94: r1 = 0x4
+   95: r2 = *(u64 *)(r10 - 0x20)
+   96: call LatestKfuncs.Store
+   97: w0 = 0x0
+   98: exit
         ; insn 1: MapFd states
         ; insn 10: Call LatestKfuncs.Add
         ; insn 13: Call LatestKfuncs.Add
@@ -109,12 +107,12 @@ LatestKfuncs.Look:  ; 101 slots, stack 32 bytes (24 spilled)
         ; insn 38: Kfunc bpf_list_back
         ; insn 47: Kfunc bpf_rbtree_root
         ; insn 60: Kfunc bpf_rbtree_left
-        ; insn 73: Kfunc bpf_rbtree_right
-        ; insn 86: Call LatestKfuncs.Store
-        ; insn 89: Call LatestKfuncs.Store
-        ; insn 92: Call LatestKfuncs.Store
-        ; insn 95: Call LatestKfuncs.Store
-        ; insn 98: Call LatestKfuncs.Store
+        ; insn 72: Kfunc bpf_rbtree_right
+        ; insn 84: Call LatestKfuncs.Store
+        ; insn 87: Call LatestKfuncs.Store
+        ; insn 90: Call LatestKfuncs.Store
+        ; insn 93: Call LatestKfuncs.Store
+        ; insn 96: Call LatestKfuncs.Store
 
 LatestKfuncs.Add:  ; 40 slots, stack 0 bytes (0 spilled)
     0: r7 = r1
