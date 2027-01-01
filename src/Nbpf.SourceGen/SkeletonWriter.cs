@@ -94,6 +94,7 @@ internal static class SkeletonWriter
         var options = new StringBuilder();
         var constants = new StringBuilder();
         var defaults = new StringBuilder();
+        var settings = new HashSet<string>(StringComparer.Ordinal); // the names of the read-only globals, in Options and in Defaults alike
         foreach (var (global, type, property) in globals)
         {
             if (type is null)
@@ -118,7 +119,7 @@ internal static class SkeletonWriter
                 continue;
             }
 
-            var name = Names.Pascal(global.Name);
+            var name = Names.Setting(Names.Pascal(global.Name), settings);
             var literal = Literal(type, global.Default);
             options.AppendLine($"            /// <summary>Sets <c>{global.Name}</c> before the program is verified, which then sees it as a constant. Unset, it stays what the program was compiled with, {literal}.</summary>");
             options.AppendLine($"            public {type}? {name} {{ get; init; }}");

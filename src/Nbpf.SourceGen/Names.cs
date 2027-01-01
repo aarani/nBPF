@@ -36,9 +36,17 @@ internal static class Names
     }
 
     /// <summary>A name no other member of the class has: a clash with one the class has gets the kind of thing it is ("Map") appended, and a clash with an earlier one a number.</summary>
-    internal static string Unique(string wanted, string kind, HashSet<string> taken)
+    internal static string Unique(string wanted, string kind, HashSet<string> taken) => Numbered(Reserved.Contains(wanted) ? wanted + kind : wanted, taken);
+
+    /// <summary>
+    /// A read-only global's name in <c>Options</c> and in <c>Defaults</c>. Neither class can have a member of its own name, and <c>Options</c> has the loader's
+    /// <c>Advanced</c>: a global with one of those names gets "Global" appended, and two globals of one name (<c>blocked_port</c> and <c>BlockedPort</c>) a number.
+    /// </summary>
+    internal static string Setting(string wanted, HashSet<string> taken) => Numbered(wanted is "Options" or "Defaults" or "Advanced" ? wanted + "Global" : wanted, taken);
+
+    /// <summary><paramref name="name"/>, or with the first number from 2 that makes it one nothing in <paramref name="taken"/> has; it is then taken.</summary>
+    internal static string Numbered(string name, HashSet<string> taken)
     {
-        var name = Reserved.Contains(wanted) ? wanted + kind : wanted;
         var candidate = name;
         for (var i = 2; !taken.Add(candidate); i++)
             candidate = name + i;
