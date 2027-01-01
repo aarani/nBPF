@@ -398,7 +398,7 @@ public sealed class CgroupAttachment : BpfAttachment
         if (result == -EINVAL) // no BPF_F_REPLACE
         {
             Report(BpfFallbackKind.UncheckedReplace, program.Name,
-                $"The program on {target} is replaced without BPF_F_REPLACE (Linux 5.6): the new program is attached and then the old one detached, so " +
+                $"{program.Described} replaces the program on {target} without BPF_F_REPLACE (Linux 5.6): it is attached and then the old one detached, so " +
                 "both run for a moment.");
             result = BpfSyscall.TryProgAttach(_cgroup.Fd, program.Handle, kernelType, BPF_F_ALLOW_MULTI);
             if (result >= 0)

@@ -180,8 +180,8 @@ public sealed class XdpAttachment : BpfAttachment
         if (ack.Errno == EINVAL) // 5.4–5.6 know no XDP_FLAGS_REPLACE; without it the request replaces.
         {
             Report(BpfFallbackKind.UncheckedReplace, program.Name,
-                $"The XDP program on {InterfaceName} is replaced without XDP_FLAGS_REPLACE (Linux 5.7): the kernel does not check that it is still the one " +
-                "this attachment put there.");
+                $"{program.Described} replaces the XDP program on {InterfaceName} without XDP_FLAGS_REPLACE (Linux 5.7): the kernel does not check that " +
+                "what is there is still what this attachment put there.");
             ack = RtNetlink.SetXdp(InterfaceIndex, program.Handle.Fd, (uint)Mode);
         }
         if (ack.Errno == EEXIST)
