@@ -72,7 +72,28 @@ using var obj = BpfObject.Load(bytes, new BpfLoadOptions { Constants = new Dicti
 
 ## When the program is C# too
 
-If the program is written in C# in a project your application references, you need none of the names above: the build generates a
-typed class for it. That is what the [tutorial](../tutorial/setup.md) uses from its first chapter.
+If the program is written in C# in a project your application references, you need no file and none of the names above. The
+application's build carries the compiled objects inside its own assembly, so this also works published as a single file, and it
+generates a typed class for each program. That is what the [tutorial](../tutorial/setup.md) uses from its first chapter:
+
+```csharp
+using var xdp = XdpDropSkeleton.Load(new() { BlockedPort = 9999 });
+using var attachment = xdp.Filter.Attach("eth0");
+Console.WriteLine(xdp.Drops[0u]);
+```
+
+| In the program | In the generated class |
+|---|---|
+| A `static readonly` integer | An option of `Load`, set before the verifier sees the program |
+| An integer global the program writes | A get and set property over the memory the program uses |
+| A map | A member typed by the object, such as `BpfMap<uint, ulong>` |
+| A `RingBuffer<TEvent>` | A `BpfRingBuf<TEvent>`, ready to consume |
+| A program | Typed by its kind (`XdpProgram`, `TcProgram`, ...), so attaching it another way does not compile |
+
+A struct that is a key, a value or an event is your own type when a project both sides reference declares a public one of that name
+(one laid out differently is a build error), and is otherwise written into the class.
+
+Without the generated classes, `BpfObject.Load(typeof(XdpDrop))` loads the same embedded object, and you find programs and maps by
+name. That call throws under NativeAOT ([#61](https://github.com/aarani/nBPF/issues/61)); the generated classes do not make it.
 
 The full list of what the loader supports, kernel by kernel, is in [What works today](/guide/status).

@@ -57,6 +57,9 @@ Network headers are kernel structures too, so they come from the same generator,
 `Ethhdr`, `Iphdr`, `Ipv6hdr`, `Tcphdr`, `Udphdr`. Fields that are big-endian on the wire, such as ports, are converted for you when
 you read them.
 
+The kernel also has structures named `file` and `path`. In a file that uses `System.IO` too, alias the ones you need, as in
+`using Iphdr = Nbpf.Kernel.Structs.Iphdr;`.
+
 ## What you need on the machine
 
 The kernel must have been built with BTF, so that `/sys/kernel/btf/vmlinux` exists. Current versions of the common distributions
