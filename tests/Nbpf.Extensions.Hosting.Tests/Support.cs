@@ -136,6 +136,12 @@ internal static class Getpgid
     [DllImport("libc")]
     private static extern int getpgid(int pid);
 
+    [DllImport("libc", SetLastError = true)]
+    private static extern int sched_getaffinity(int pid, nuint size, [Out] ulong[] mask);
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int sched_setaffinity(int pid, nuint size, ulong[] mask);
+
     /// <summary>A number no process has, so that each call fails harmlessly, and no other test's.</summary>
     public static int Magic() => Random.Shared.Next(0x40000000, 0x7fff0000);
 
@@ -143,6 +149,28 @@ internal static class Getpgid
     {
         for (var i = 0; i < times; i++)
             getpgid(magic);
+    }
+
+    /// <summary>The calls made from the lowest of the CPUs this thread may run on: the program runs on the caller's, and a perf buffer is per CPU.</summary>
+    public static void CallOnOneCpu(int magic, int times = 1)
+    {
+        var allowed = new ulong[16]; // cpu_set_t: 1024 bits
+        var size = (nuint)(allowed.Length * sizeof(ulong));
+        Assert.Equal(0, sched_getaffinity(0, size, allowed));
+        var one = new ulong[allowed.Length];
+        var first = 0;
+        while (allowed[first] == 0)
+            first++;
+        one[first] = allowed[first] & (~allowed[first] + 1);
+        Assert.Equal(0, sched_setaffinity(0, size, one));
+        try
+        {
+            Call(magic, times);
+        }
+        finally
+        {
+            Assert.Equal(0, sched_setaffinity(0, size, allowed));
+        }
     }
 }
 

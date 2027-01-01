@@ -71,11 +71,17 @@ public class EventKernelTests
         var magic = Getpgid.Magic();
         host.Services.GetRequiredService<HostingSkeleton>().Magic[0] = (ulong)magic;
 
-        // The handler holds the first event, and each CPU's page fills.
-        Getpgid.Call(magic, 20_000);
+        // The handler holds the first event, and one CPU's page fills.
+        Getpgid.CallOnOneCpu(magic, 20_000);
         collector.Release.SetResult();
-        // The kernel says what it dropped with the next record that fits.
-        await CallUntil(magic, () => metrics.Observe(BpfMetrics.EventsLost).Any(m => m.Value > 0), "the kernel to say what was lost");
+        // The kernel says what it dropped from a CPU's buffer with the next record that fits in that one, so the calls go on from the same CPU.
+        await TestHost.Until(
+            () =>
+            {
+                Getpgid.CallOnOneCpu(magic);
+                return metrics.Observe(BpfMetrics.EventsLost).Any(m => m.Value > 0);
+            },
+            "the kernel to say what was lost");
         await host.StopAsync();
 
         Assert.Contains(log.Bpf, e => e.Id == 17 && e.Message.Contains("events of map events of Hosting were lost"));
