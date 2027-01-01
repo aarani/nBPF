@@ -1,5 +1,3 @@
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Text;
 using Nbpf.Btf;
 using Nbpf.Core.Insns;
@@ -100,14 +98,25 @@ public sealed class BpfObject : IDisposable
 
     /// <summary>
     /// Loads the object a C# program was compiled to, found by the program's type: <c>BpfObject.Load(typeof(XdpDrop))</c>, where <c>XdpDrop</c> is a
-    /// <c>[BpfObject]</c> class. The object is embedded in the calling project's assembly when it references the program's project and has Nbpf.Core's build
+    /// <c>[BpfObject]</c> class. The object is embedded in a project's assembly when it references the program's project and has Nbpf.Core's build
     /// targets (they come with the Nbpf.Core and Nbpf.Userspace.All packages), so no file is looked for. A type is taken, not a type argument, because a
-    /// <c>[BpfObject]</c> class is static.
+    /// <c>[BpfObject]</c> class is static. It works in an application published with NativeAOT or as a single file.
     /// </summary>
+    /// <remarks>
+    /// <para>The loaded assemblies are searched for the object, in this order:</para>
+    /// <list type="number">
+    /// <item>those of the load context the program's assembly is in: the entry assembly (the application) if it has the object, else the others that do;</item>
+    /// <item>when none of those has it, those of the other load contexts, in the same way.</item>
+    /// </list>
+    /// <para>
+    /// So the application's own copy is the one loaded, whoever calls: a library does not get its own where the application's differs. Where the
+    /// application has none and several other assemblies do, their copies have to be the same. A generated skeleton class searches nothing: it reads the
+    /// object from the assembly it was generated in.
+    /// </para>
+    /// </remarks>
     /// <exception cref="FileNotFoundException">No loaded assembly has the object; the message says what the build needs.</exception>
-    [MethodImpl(MethodImplOptions.NoInlining)] // the caller is found from the stack
-    public static BpfObject Load(Type program, BpfLoadOptions? options = null) =>
-        Load(EmbeddedObjects.Read(program, Assembly.GetCallingAssembly()), options);
+    /// <exception cref="InvalidOperationException">Several assemblies, none of them the entry assembly, have copies of the object that differ.</exception>
+    public static BpfObject Load(Type program, BpfLoadOptions? options = null) => Load(EmbeddedObjects.Read(program), options);
 
     public static BpfObject Load(byte[] objectFile, BpfLoadOptions? options = null)
     {

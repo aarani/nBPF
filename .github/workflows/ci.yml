@@ -69,7 +69,8 @@ jobs:
           dotnet test tests/Nbpf.Extensions.Hosting.Tests -c Release --no-build
 
   # The NuGet packages, made and used: eng/pack.sh makes every package into a local feed, and eng/pack-smoke.sh builds a program that references only the two
-  # meta packages, restored from that feed alone into an empty package cache, and installs and runs the compiler's tool package. Nothing is published.
+  # meta packages, restored from that feed alone into an empty package cache, publishes an application on them with NativeAOT and has it load a program, and
+  # installs and runs the compiler's tool package. Nothing is published to a feed.
   packages:
     runs-on: ubuntu-latest
     steps:
@@ -87,7 +88,7 @@ jobs:
       - name: Make the packages
         run: eng/pack.sh Release
       - name: Build a program from them
-        run: eng/pack-smoke.sh
+        run: eng/pack-smoke.sh --run
       # The code of the website's tutorial (examples/Tutorial), built from the same packages and run for a few seconds each on the runner's kernel; and the tests
       # of the page on testing a program.
       - name: Build and run the tutorial

@@ -1,3 +1,4 @@
+using System.Runtime.Loader;
 using Nbpf.Core.ObjectFile;
 using Xunit;
 
@@ -33,21 +34,60 @@ public class EmbeddedObjectsTests
     [Fact]
     public void The_object_is_read_from_the_assembly_that_has_it()
     {
-        Assert.Equal(Fixture, EmbeddedObjects.Read(typeof(EmbeddedProgram), typeof(EmbeddedObjectsTests).Assembly));
+        // The entry assembly here is the test runner's, which has none: the test assembly, loaded beside it, does.
+        Assert.Equal(Fixture, EmbeddedObjects.Read(typeof(EmbeddedProgram)));
+    }
+
+    private static readonly System.Reflection.Assembly Application = typeof(BpfObject).Assembly;
+    private static readonly System.Reflection.Assembly Library = typeof(EmbeddedObjectsTests).Assembly;
+    private static readonly System.Reflection.Assembly OtherLibrary = typeof(FactAttribute).Assembly;
+
+    [Fact]
+    public void The_entry_assemblys_copy_is_taken_over_another_that_differs()
+    {
+        byte[] own = [1], other = [2];
+
+        Assert.Same(own, EmbeddedObjects.Choose(typeof(EmbeddedProgram), [(Library, other), (Application, own)], entry: Application));
+        Assert.Null(EmbeddedObjects.Choose(typeof(EmbeddedProgram), [], entry: Application));
     }
 
     [Fact]
-    public void An_assembly_that_is_not_the_callers_is_searched_too()
+    public void Without_the_entry_assemblys_the_copies_have_to_be_the_same()
     {
-        // The caller is a library that has no resource; the test assembly (also loaded) does.
-        Assert.Equal(Fixture, EmbeddedObjects.Read(typeof(EmbeddedProgram), typeof(BpfObject).Assembly));
-        Assert.Equal(Fixture, EmbeddedObjects.Read(typeof(EmbeddedProgram), caller: null));
+        byte[] first = [1], same = [1], other = [2];
+
+        Assert.Same(first, EmbeddedObjects.Choose(typeof(EmbeddedProgram), [(Library, first), (OtherLibrary, same)], entry: Application));
+
+        var refused = Assert.Throws<InvalidOperationException>(
+            () => EmbeddedObjects.Choose(typeof(EmbeddedProgram), [(Library, first), (OtherLibrary, other)], entry: null));
+        Assert.Contains(Library.GetName().Name!, refused.Message);
+        Assert.Contains(OtherLibrary.GetName().Name!, refused.Message);
+        Assert.Contains("generated class", refused.Message);
+    }
+
+    [Fact]
+    public void The_copies_of_the_programs_own_load_context_come_first()
+    {
+        var context = new AssemblyLoadContext("plugin", isCollectible: true);
+        try
+        {
+            var plugin = context.LoadFromAssemblyPath(Library.Location);
+            var program = plugin.GetType(typeof(EmbeddedProgram).FullName!, throwOnError: true)!;
+            byte[] own = [1], applications = [2];
+
+            Assert.Same(own, EmbeddedObjects.Choose(program, [(Application, applications), (plugin, own)], entry: Application));
+            Assert.Same(applications, EmbeddedObjects.Choose(program, [(Application, applications)], entry: Application));
+        }
+        finally
+        {
+            context.Unload();
+        }
     }
 
     [Fact]
     public void A_program_with_no_object_is_an_error_that_says_what_the_build_needs()
     {
-        var error = Assert.Throws<FileNotFoundException>(() => EmbeddedObjects.Read(typeof(NotEmbeddedProgram), typeof(EmbeddedObjectsTests).Assembly));
+        var error = Assert.Throws<FileNotFoundException>(() => EmbeddedObjects.Read(typeof(NotEmbeddedProgram)));
 
         Assert.Contains("NotEmbeddedProgram", error.Message);
         Assert.Contains("Nbpf/Nbpf.Core.Tests/NotEmbeddedProgram.bpf.o", error.Message);
