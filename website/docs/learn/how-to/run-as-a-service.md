@@ -253,15 +253,21 @@ Send a datagram to the blocked port from another terminal (`echo hello > /dev/ud
 
 ```text
 info: Nbpf.Extensions.Hosting[1]
-      Loaded ReportingFirewall: 1 program(s), 2 map(s)
+      Loaded ReportingFirewall: 1 program(s), 3 map(s)
 info: Nbpf.Extensions.Hosting[4]
       Attached Filter of ReportingFirewall to interface lo (XDP)
 info: Service.DropLogger[...]
       Dropped a datagram from 127.0.0.1:52114 to port 9999
 info: Service.MetricLog[...]
+      nbpf.events.lost = 0
+info: Service.MetricLog[...]
       firewall.packets.dropped = 1
 info: Service.HealthLog[...]
       Health of firewall: Healthy. The 1 attachment(s) of ReportingFirewall are in place.
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...
+info: Nbpf.Extensions.Hosting[15]
+      Stopped reading the events of map drops of ReportingFirewall, after 1 of them
 info: Nbpf.Extensions.Hosting[7]
       Detached Filter of ReportingFirewall from interface lo (XDP)
 info: Nbpf.Extensions.Hosting[10]
@@ -274,7 +280,9 @@ info: Nbpf.Extensions.Hosting[10]
   read its maps and globals from start to stop: ask for the generated class in a constructor.
 - The host detaches in the reverse order of attaching, and unloads objects in the reverse order they were added.
 - When the start fails half way, because of a program the verifier refuses, an interface that does not exist or anything else, what was already
-  attached, loaded and pinned is undone before the failure comes out. This holds across several objects.
+  attached, loaded and pinned is undone before the failure comes out. This holds across several objects. What an earlier run left behind
+  (`KeepPins`) is not undone: a pinned link the start had taken over gets its program back.
+- Closing a bpf_link detaches its program, which some kernels (5.10 among them) finish a moment after the host has stopped.
 - A host that is disposed without being stopped detaches too. A process that is killed cannot: a bpf_link is closed by the kernel then, but a netlink or
   `BPF_PROG_ATTACH` attachment (which older kernels use, and which the log warns of) stays.
 
