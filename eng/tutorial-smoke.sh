@@ -146,6 +146,9 @@ service() {
         exit 1
     fi
     echo "ok: ran $name"
+    # The start of what it said, and its stop, in the run's log: what the how-to page's output is an excerpt of.
+    head -n 40 "$out"
+    tail -n 12 "$out"
 }
 
 service Service "$dir/Host.Service" dotnet bin/Debug/net10.0/Host.dll
