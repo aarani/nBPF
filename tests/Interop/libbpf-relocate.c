@@ -1,4 +1,4 @@
-// The libbpf side of the differential oracle (DESIGN.md 8.2): relocates objects with libbpf and writes out what each program's
+// The libbpf side of the differential oracle (docs/testing/testing-strategy.md): relocates objects with libbpf and writes out what each program's
 // instructions are afterwards. Nothing is loaded into the verifier: bpf_object__prepare() applies every relocation (CO-RE against the
 // BTF given, maps, global data, externs, subprogram calls) and creates the maps, which needs CAP_BPF.
 //

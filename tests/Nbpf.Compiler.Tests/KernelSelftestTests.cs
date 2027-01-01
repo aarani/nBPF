@@ -19,7 +19,7 @@ namespace Nbpf.Compiler.Tests;
 
 /// <summary>
 /// The kernel's own selftests rewritten in C# (the fixtures in <c>Selftests/</c>, which name each one), loaded into the running kernel, so that its verifier
-/// reads the shapes the compiler emits for them, and run where the kernel can run them (COMPILER.md, "What M14 settled"). The compiled-program tests run
+/// reads the shapes the compiler emits for them, and run where the kernel can run them (docs/testing/compiler-tests.md). The compiled-program tests run
 /// on 5.15 and newer, the oldest kernel the compiler targets, which has everything these use.
 /// </summary>
 public class KernelSelftestTests

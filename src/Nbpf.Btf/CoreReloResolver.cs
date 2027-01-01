@@ -4,7 +4,7 @@ using Nbpf.Shared;
 namespace Nbpf.Btf;
 
 /// <summary>
-/// The CO-RE relocation algorithm (DESIGN §4.4 step 4), matching libbpf's
+/// The CO-RE relocation algorithm (docs/loader/relocations-and-co-re.md step 4), matching libbpf's
 /// <c>relo_core.c</c> semantics, which the test suite pins down:
 ///
 /// <para><b>Spec.</b> The access string ("0:1:2") is parsed against the local type. The

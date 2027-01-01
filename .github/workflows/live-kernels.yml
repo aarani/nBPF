@@ -73,7 +73,7 @@ jobs:
       fail-fast: false
       matrix:
         # Each needs a line, with its pinned sha256, in eng/kernel/versions.tsv. 5.4 and 5.10 are
-        # older than the C# to BPF compiler's floor (5.15, COMPILER.md decision 4), so they run
+        # older than the C# to BPF compiler's floor (5.15, docs/compiler/goal-scope-and-decisions.md), so they run
         # the loader suite and, of the compiled programs, only the checksum rewrites and the tunnel
         # keys. The rest run all the compiled-program tests and record which helpers each program type
         # may call. 7.3 is the newest LTS; 7.4 is not one, but it is the newest stable release.

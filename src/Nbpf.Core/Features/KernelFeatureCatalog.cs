@@ -6,7 +6,7 @@ namespace Nbpf.Core;
 /// <summary>
 /// Kernel names and first upstream release for the map types, program types and
 /// helpers this library knows, so a probe that comes back negative turns into
-/// "your kernel is too old for X, minimum is Y" (DESIGN §4.5) instead of an errno.
+/// "your kernel is too old for X, minimum is Y" (docs/loader/kernel-feature-probes.md) instead of an errno.
 /// </summary>
 internal static partial class KernelFeatureCatalog
 {

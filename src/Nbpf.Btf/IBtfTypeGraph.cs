@@ -2,7 +2,7 @@ namespace Nbpf.Btf;
 
 /// <summary>
 /// A parsed BTF type section. Shared read-only view used by map definitions, CO-RE
-/// relocation, and C# codegen alike — see DESIGN.md §4.3.
+/// relocation, and C# codegen alike — see docs/loader/btf-parser.md.
 /// </summary>
 public interface IBtfTypeGraph
 {

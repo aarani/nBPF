@@ -6,7 +6,7 @@ namespace Nbpf.Core;
 
 /// <summary>
 /// Rewrites helper calls a kernel lacks into older equivalents, before the program
-/// is loaded (DESIGN §4.5: every probe needs a fallback or a clear error).
+/// is loaded (docs/loader/kernel-feature-probes.md: every probe needs a fallback or a clear error).
 ///
 /// <para>The one family that needs this today is the 5.5 split of bpf_probe_read into
 /// _kernel/_user variants. Programs written for current kernels call the new ones;

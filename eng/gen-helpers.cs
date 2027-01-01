@@ -1,4 +1,4 @@
-// Generates what comes from the kernel's UAPI headers (COMPILER.md, M7). Run with the .NET 10 SDK:
+// Generates what comes from the kernel's UAPI headers (docs/compiler/helpers.md). Run with the .NET 10 SDK:
 //
 //   src/Nbpf.Compiler/Helpers/HelperTable.g.cs     every BPF helper's id, name, prototype and first kernel release
 //   src/Nbpf.Compiler/Helpers/HelperPrograms.g.cs  which program types may call which helper, on the kernels probed
@@ -525,7 +525,7 @@ var contextKinds = new (string Struct, string Type, string About, string[] Write
 var markers = Regex.Matches(File.ReadAllText(Path.Combine(root, "src", "Nbpf.Kernel.Types", "Vmlinux.g.cs")), """\[KernelType\("(?<kernel>\w+)"\)\]\s*public (?:readonly )?struct (?<name>\w+)""")
     .ToDictionary(m => m.Groups["kernel"].Value, m => m.Groups["name"].Value);
 
-// The structures a program builds, or has filled in, in memory of its own: their layouts are generated for it (HelperStructs.g.cs, and DESIGN.md 6.3 for
+// The structures a program builds, or has filled in, in memory of its own: their layouts are generated for it (HelperStructs.g.cs, and docs/design-time/kernel-type-generation.md for
 // the rule). A structure is one when the newest bpf.h defines it, a helper takes it by pointer as memory, and no helper says it is anything else: a context
 // or a socket (the kernel's memory), or an object with a type of its own in Nbpf.Kernel (a spin lock, a timer, a dynptr). Those Nbpf.Kernel already
 // declares for its maps (bpf_perf_event_value and the like, below) have their layout there.
@@ -1215,7 +1215,7 @@ foreach (var (structure, type, about) in mapStructKinds)
     mapStructs.AppendLine("}");
 }
 
-// The layouts of helperStructures (DESIGN.md 6.3): the value types a program builds on its stack, or has a helper fill in. They go in Nbpf.Kernel.Types, under
+// The layouts of helperStructures (docs/design-time/kernel-type-generation.md): the value types a program builds on its stack, or has a helper fill in. They go in Nbpf.Kernel.Types, under
 // the names every structure's layout has (Nbpf.Kernel.Structs.BpfFibLookup), and eng/gen-vmlinux.cs leaves these to this generator. Unlike the BTF, the
 // header has the kernel's comments, and every release of it says when a field appeared and how large the structure was.
 const string Structs = "global::Nbpf.Kernel.Structs.";

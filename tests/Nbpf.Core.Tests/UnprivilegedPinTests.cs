@@ -9,7 +9,7 @@ using Xunit;
 namespace Nbpf.Core.Tests;
 
 /// <summary>
-/// The split-privilege model (DESIGN §9): what a process without any capability can do with what a privileged one pinned, or passed to it as descriptors
+/// The split-privilege model (docs/attach/pinning-and-privileges.md): what a process without any capability can do with what a privileged one pinned, or passed to it as descriptors
 /// over a Unix socket. The child drops to the user "nobody" and opens them. Before Linux 5.19 <c>kernel.unprivileged_bpf_disabled</c> refuses it every bpf(2) command, opening included; from
 /// 5.19 it refuses only creating maps and loading programs, and the pin's file mode decides. No CI kernel before 5.19 boots with the sysctl set, so
 /// in the QEMU guest the test sets it for a second child and clears it again.

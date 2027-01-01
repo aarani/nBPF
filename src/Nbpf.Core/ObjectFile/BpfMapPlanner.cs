@@ -63,7 +63,7 @@ internal static class BpfMapPlanner
                 specs.Add(WithValues(UserMap(def), def, elf, maps));
         }
 
-        // DESIGN §4.4: clang emits DATASEC sizes of zero in an unlinked .o, so the
+        // docs/loader/relocations-and-co-re.md: clang emits DATASEC sizes of zero in an unlinked .o, so the
         // value size must come from the ELF section header, never from BTF.
         foreach (var (section, kind) in GlobalDataSections.Of(elf))
         {

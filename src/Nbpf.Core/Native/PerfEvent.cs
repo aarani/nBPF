@@ -4,7 +4,7 @@ namespace Nbpf.Core.Native;
 
 /// <summary>
 /// perf_event_open(2) and the two ioctls that put a BPF program on a perf event, the
-/// pre-bpf_link way to attach tracepoint, kprobe and uprobe programs (DESIGN §4.6).
+/// pre-bpf_link way to attach tracepoint, kprobe and uprobe programs (docs/attach/tracepoints-kprobes-uprobes.md).
 /// Their perf events are opened here.
 /// </summary>
 internal static unsafe partial class PerfEvent

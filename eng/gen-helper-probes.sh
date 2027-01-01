@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Records which BPF helpers each program type may call on the kernel the Linux container runs, into
-# eng/helper-probes/<kernel release>.txt (COMPILER.md, M7). The kernel headers say when a helper
+# eng/helper-probes/<kernel release>.txt (docs/compiler/helpers.md). The kernel headers say when a helper
 # appeared but not which program types may call it, so each is measured by loading a program that
 # calls it. Rerun eng/gen-helpers.cs afterwards to fold the files into the compiler's table.
 #

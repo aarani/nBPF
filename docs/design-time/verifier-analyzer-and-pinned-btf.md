@@ -1,0 +1,65 @@
+# The verifier analyzer, pinned BTF and generator rules
+
+## The verifier as a design-time oracle (P4)
+
+The real payoff of thinking in type-provider terms. F# providers connect to a live
+*database* at design time; the eBPF analogue is connecting to a live **kernel**.
+
+Ship a Roslyn **analyzer** (not a generator) that:
+
+1. loads each program with a scratch fd
+2. reads the verifier log
+3. uses BTF `line_info` to map rejections back to source lines
+4. surfaces them as squiggles — **in the `.bpf.c` file, in the IDE, before
+   `dotnet build` is ever run**
+
+Nothing in any eBPF ecosystem does this today. Verifier rejection is the single worst
+part of writing eBPF, and it currently happens at the latest possible moment.
+
+**Friction to be honest about:** it needs `CAP_BPF` and a Linux kernel. Design it as an
+out-of-process helper spoken to over a Unix socket, so a developer on Windows or macOS
+points it at a VM or container and gets the same experience.
+
+Off by default. Opt in via `<NbpfDesignTimeVerify>true</NbpfDesignTimeVerify>`.
+
+## The pinned BTF
+
+Type providers taught the ecosystem this lesson the hard way: a provider pointed at a
+live database gives a delightful demo and a broken CI pipeline, because the schema is
+not in source control.
+
+Same trap here, and P2/P3 walk straight into it. So this is promoted from a build
+detail to an architectural invariant:
+
+> ### 🔒 Invariant
+> **The kernel BTF used for generation is a file in the repository.**
+> Never `/sys/kernel/btf/vmlinux` from whatever the build machine happens to be running.
+
+```console
+$ dotnet nbpf pin-kernel --from-running
+wrote btf/6.8-generic.btf (4.2 MB)   # commit this
+```
+
+Live-kernel generation exists behind an explicit flag and prints a warning.
+
+**P4 is the exception** — it is an analyzer producing diagnostics, not types, so a live
+connection there is safe and in fact the whole point.
+
+## Generator constraints
+
+These bite hard and are worth planning for rather than discovering:
+
+- **netstandard2.0.** The BTF parser lives in both the runtime library and the
+  generator. Factor it as a source-only package or a netstandard2.0 slice — the
+  generator cannot reference a net10.0+ `Nbpf.Core`. *Do not discover this in phase 4.*
+- **No arbitrary NuGet references** in analyzers without ILMerge/ILRepack. Transitive
+  dependency conflicts inside the Roslyn load context are a known misery. Keep the
+  generator's dependency graph at **zero**.
+- **All input through `AdditionalFiles`.** A generator that calls `File.ReadAllBytes`
+  gets no change tracking, so the IDE will not re-run it and the incremental cache goes
+  stale.
+- **Cache on parsed BTF, not file bytes.** Structure the pipeline as
+  `AdditionalTexts → ParsedBtf (IEquatable) → generated source`, with a real equality
+  implementation on the intermediate — otherwise every keystroke re-parses a
+  multi-megabyte blob.
+- **Generator perf is IDE perf.** It runs in-process on every edit. Budget accordingly.

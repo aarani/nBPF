@@ -1,4 +1,4 @@
-# CO-RE relocations of the fixtures that a kernel of the matrix (eng/btf-matrix.tsv) cannot satisfy, for CoreReloMatrixTests (DESIGN.md 8.3).
+# CO-RE relocations of the fixtures that a kernel of the matrix (eng/btf-matrix.tsv) cannot satisfy, for CoreReloMatrixTests (docs/testing/testing-strategy.md).
 # Each line:
 #
 #   <object, from the repository's root> <what is relocated> <kernels> <why>

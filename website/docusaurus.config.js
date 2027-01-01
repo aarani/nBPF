@@ -100,7 +100,7 @@ const config = {
           {
             title: 'Reference',
             items: [
-              { label: 'What works today', to: '/guide/status' },
+              { label: 'What does not work yet', to: '/guide/overview#what-does-not-work-yet' },
               { label: 'API reference', to: '/api' },
               { label: 'Availability by kernel', to: '/availability' },
               { label: 'Blog', to: '/blog' },

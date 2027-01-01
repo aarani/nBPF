@@ -136,14 +136,14 @@ It is early software: the packages are previews and no API is stable. The **load
 
 - Nothing below Linux 5.4, and no programs written in C# below 5.15 ([KERNELS.md](KERNELS.md)).
 - CI tests x86_64 only; arm64 and other architectures are best effort ([KERNELS.md](KERNELS.md)).
-- No eBPF for Windows ([DESIGN.md](DESIGN.md#1-goals-and-non-goals)), and building on Windows is untested ([#163]).
+- No eBPF for Windows ([goals](docs/goals-and-scope.md#goals-and-non-goals)), and building on Windows is untested ([#163]).
 - No tool runs your programs on other kernels, or tests them from macOS or Windows ([#247]).
 - NativeAOT is untested; `BpfObject.Load(typeof(T))` throws under it, which the generated classes avoid ([#61]).
 
 ### Programs written in C#
 
 - Only a subset: no `new` objects or arrays, strings, floats, exceptions or recursion
-  ([COMPILER.md](COMPILER.md#everything-that-remains)).
+  ([open items](docs/compiler/open-items.md#language)).
 - Signed `/` and `%` do not compile; use unsigned operands ([#56]).
 - Structs cannot be copied, and maps cannot be passed to methods ([#57]).
 - Tail calls work from XDP programs only ([#50]).
@@ -155,7 +155,7 @@ It is early software: the packages are previews and no API is stable. The **load
 - A few generated kernel functions cannot be used, `BpfIterNumNext` among them ([#160]).
 - `__kconfig` values cannot be declared ([#233]).
 - libbpf loads a probe session program only on 7.0 or newer, unless built for an older target
-  ([COMPILER.md](COMPILER.md#kernel-functions-kfuncs)).
+  ([kfuncs](docs/compiler/kfuncs-and-externs.md)).
 
 ### Loading and tools
 
@@ -194,7 +194,7 @@ eng/test-linux.sh --filter FullyQualifiedName~RingBufTests      # extra argument
 ```
 
 The container is Apple's `container` on a Mac and Docker otherwise. CI also boots the [supported kernels](KERNELS.md) in
-QEMU and compares with libbpf; [STATUS.md](STATUS.md#testing) describes each kind of test.
+QEMU and compares with libbpf; [running the tests](docs/testing/running-tests.md) describes each kind of test.
 
 ## Where things are
 
@@ -213,6 +213,7 @@ tests/                    the tests, the compiler's fixtures and the libbpf inte
 examples/                 the tutorial's code, a playground program and deliberate mistakes (examples/README.md)
 eng/                      scripts: test runners, kernel builds, generators, packaging
 playground/               the browser playground (playground/README.md)
+docs/                     design and reference documents, indexed in docs/README.md
 website/                  the documentation site, https://nbpf.io
 ```
 
@@ -220,8 +221,8 @@ website/                  the documentation site, https://nbpf.io
 
 - [nbpf.io](https://nbpf.io): [eBPF in small steps](https://nbpf.io/learn/concepts/what-is-ebpf), the
   [tutorial](https://nbpf.io/learn/tutorial/setup), the API reference and which kernel has what.
-- [STATUS.md](STATUS.md): everything that works today, in detail.
-- [DESIGN.md](DESIGN.md) and [COMPILER.md](COMPILER.md): the plan and the architecture.
+- [docs/](docs/README.md): the design and reference documents, one topic to a file: the loader, attaching, the compiler,
+  testing and the plan.
 - [CONTRIBUTING.md](CONTRIBUTING.md), [CLA.md](CLA.md) and [AGENTS.md](AGENTS.md): how to contribute.
 - [SECURITY.md](SECURITY.md): how to report a vulnerability, privately.
 

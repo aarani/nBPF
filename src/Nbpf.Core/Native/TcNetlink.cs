@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 namespace Nbpf.Core.Native;
 
 /// <summary>
-/// The rtnetlink messages behind the pre-TCX way to attach a tc program (DESIGN §4.6):
+/// The rtnetlink messages behind the pre-TCX way to attach a tc program (docs/attach/how-attaching-works.md):
 /// make sure the interface has a <c>clsact</c> qdisc, then add a <c>cls_bpf</c> filter
 /// in direct-action mode on its ingress or egress hook, and later delete that filter.
 /// What `tc qdisc add dev X clsact` and `tc filter add dev X ingress bpf da fd N` send.

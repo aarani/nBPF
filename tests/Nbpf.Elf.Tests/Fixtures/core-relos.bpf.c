@@ -1,5 +1,5 @@
 // Fixture for the CO-RE relocation kinds and instruction forms the other CO-RE fixtures do not have, for the differential oracle
-// (DESIGN.md 8.2). It is relocated, never loaded. Self-contained like the others: no vmlinux.h, no kernel headers.
+// (docs/testing/testing-strategy.md). It is relocated, never loaded. Self-contained like the others: no vmlinux.h, no kernel headers.
 // Regenerate with eng/gen-fixtures.sh — do not edit core-relos.bpf.o by hand.
 //
 //   direct loads           __state is narrowed (unsigned long here, unsigned int in the kernel), pid cannot be (a signed long here),

@@ -1,4 +1,4 @@
-# Where libbpf and nBPF are known to relocate a clang-built object differently, for eng/interop-libbpf-oracle.sh (DESIGN.md 8.2). Each line:
+# Where libbpf and nBPF are known to relocate a clang-built object differently, for eng/interop-libbpf-oracle.sh (docs/testing/testing-strategy.md). Each line:
 #
 #   <object, from the repository's root> <program, or * for the whole object> #<issue that tracks it> <what differs>
 #

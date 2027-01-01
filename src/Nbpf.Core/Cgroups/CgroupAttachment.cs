@@ -106,7 +106,7 @@ public enum CgroupAttachType : uint
     LsmCgroup = 43,
 }
 
-/// <summary>How a program is attached to a cgroup (DESIGN §4.6).</summary>
+/// <summary>How a program is attached to a cgroup (docs/attach/cgroup.md).</summary>
 public enum CgroupAttachMechanism
 {
     /// <summary>A bpf_link where the kernel has cgroup links (5.7+), BPF_PROG_ATTACH otherwise.</summary>

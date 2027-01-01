@@ -27,7 +27,7 @@ public static class Elsewhere
 }
 
 /// <summary>
-/// One program per restriction rule (COMPILER.md, milestone M3). A line that ends in a marker
+/// One program per restriction rule (docs/compiler/restriction-checker.md). A line that ends in a marker
 /// comment naming an NBPF code must be reported with exactly that code; every other line must
 /// be clean. For a problem with a signature or a local, the reported line is the first
 /// statement of the method. Programs without markers are the controls: they must compile.

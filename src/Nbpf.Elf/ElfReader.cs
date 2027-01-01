@@ -1,7 +1,7 @@
 namespace Nbpf.Elf;
 
 /// <summary>
-/// Reads an ELF64 BPF relocatable object. Scoped to what the loader needs (DESIGN.md §4.2):
+/// Reads an ELF64 BPF relocatable object. Scoped to what the loader needs (docs/loader/elf-reader.md):
 /// no program headers, no dynamic linking, no 32-bit support.
 /// </summary>
 public sealed class ElfReader : IElfReader

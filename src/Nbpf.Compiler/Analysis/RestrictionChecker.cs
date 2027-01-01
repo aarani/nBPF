@@ -9,7 +9,7 @@ namespace Nbpf.Compiler.Analysis;
 /// Reads the IL of every program and of everything it can call, and reports each construct
 /// BPF cannot express, as a named rule at the C# line, with the fix. It runs before any IR is
 /// built, so a program with three problems gets three diagnostics, not the first of them;
-/// the kernel verifier is the last line of defence, not the first (COMPILER.md §8, rule 2).
+/// the kernel verifier is the last line of defence, not the first (docs/compiler/design-rules.md, rule 2).
 /// The rules are NBPF2001 to NBPF2008, 2010, 2011 and 2012; 2009 (stack) needs the IR and is
 /// <see cref="StackAccounting"/>.
 /// </summary>

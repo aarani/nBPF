@@ -86,7 +86,7 @@ const features = [
     icon: '🧪',
     title: 'Checked against real kernels',
     text: 'The loader is tested on Linux 5.4 to 7.4, and libbpf and bpftool load what the compiler writes: both are checked in CI, not assumed.',
-    to: '/guide/status',
+    to: '/guide/docs/testing/testing-strategy',
   },
 ];
 
@@ -189,11 +189,11 @@ function Cta() {
       <div className="container">
         <h2>It is early software</h2>
         <p>
-          Nothing here has a stable API yet, and the project pages say exactly what works today and what does not.
+          Nothing here has a stable API yet, and the overview lists what does not work yet.
           Parts of the project are written with Claude, under the maintainer's supervision.
         </p>
-        <Link className="button button--primary button--lg" to="/guide/status">
-          What works today
+        <Link className="button button--primary button--lg" to="/guide/overview#what-does-not-work-yet">
+          What does not work yet
         </Link>
         <p className={styles.license}>
           nBPF is <strong>GPL-2.0-only</strong>. The kernel's structures it ships types for (<Link to="/api/Nbpf.Kernel.Types">Nbpf.Kernel.Types</Link>) are

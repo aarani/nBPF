@@ -20,7 +20,7 @@ public enum XdpAttachMode : uint
     Offload = 8,
 }
 
-/// <summary>How an XDP program is attached (DESIGN §4.6).</summary>
+/// <summary>How an XDP program is attached (docs/attach/xdp.md).</summary>
 public enum XdpAttachMechanism
 {
     /// <summary>A bpf_link where the kernel has them (5.9+), netlink otherwise.</summary>

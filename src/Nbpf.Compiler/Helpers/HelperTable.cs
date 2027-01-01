@@ -27,7 +27,7 @@ public sealed record CompilerOptions
 {
     /// <summary>
     /// The oldest kernel the object has to load on. 5.15 is the floor of the compiled-program track
-    /// (COMPILER.md, decision 4): the helper table says nothing about older ones that the compiler can
+    /// (docs/compiler/goal-scope-and-decisions.md): the helper table says nothing about older ones that the compiler can
     /// rely on, since no compiled program has ever been run on them.
     /// </summary>
     public KernelVersion TargetKernel { get; init; } = Floor;

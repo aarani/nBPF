@@ -8,7 +8,7 @@ using Xunit;
 namespace Nbpf.Core.Tests;
 
 /// <summary>
-/// The differential oracle (DESIGN.md 8.2): every clang-built object of the tests, relocated by libbpf and by nBPF against the same BTF, must come out as the
+/// The differential oracle (docs/testing/testing-strategy.md): every clang-built object of the tests, relocated by libbpf and by nBPF against the same BTF, must come out as the
 /// same instructions, and so must those with CO-RE relocations against the BTF of every kernel of the portability matrix. <c>eng/interop-libbpf-oracle.sh</c> has libbpf relocate them (tests/Interop/libbpf-relocate.c) and writes what it did to the directory
 /// <c>NBPF_ORACLE_DIR</c> names; this relocates the same objects with the loader's own steps, stopping short of making a map or loading a program. Without
 /// that variable the test does nothing, unless <c>NBPF_ORACLE_REQUIRED</c> says it has to.

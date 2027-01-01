@@ -1,7 +1,7 @@
 namespace Nbpf.Btf;
 
 /// <summary>
-/// The outcome of resolving one CO-RE relocation against target BTF (DESIGN §4.4 step 4).
+/// The outcome of resolving one CO-RE relocation against target BTF (docs/loader/relocations-and-co-re.md step 4).
 /// Values are unsigned 64-bit because a relocation can patch the two-slot ld_imm64 form;
 /// most kinds only ever produce 32-bit values.
 /// </summary>

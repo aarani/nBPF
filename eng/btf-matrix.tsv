@@ -1,4 +1,4 @@
-# The kernels of the CO-RE portability matrix (DESIGN.md 8.3), whose BTF eng/fetch-btf-matrix.sh downloads: one line each, whitespace-separated.
+# The kernels of the CO-RE portability matrix (docs/testing/testing-strategy.md), whose BTF eng/fetch-btf-matrix.sh downloads: one line each, whitespace-separated.
 #
 #   name      what the tests call the kernel: distribution, its release, the kernel
 #   series    the kernel series, which the expected failures (eng/btf-matrix-expected-failures.txt) compare with

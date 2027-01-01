@@ -6,7 +6,7 @@ namespace Nbpf.Compiler.Verify;
 
 /// <summary>
 /// Turns the loader's exception for a program the kernel refused into a compiler diagnostic: the verifier's reason,
-/// explained, at the C# line it came from (COMPILER.md, M12). The loader says which program was refused and how its
+/// explained, at the C# line it came from (docs/compiler/verifier-messages.md). The loader says which program was refused and how its
 /// instructions were put together; the log says which instruction and why; the object's own line info says which line.
 /// </summary>
 internal static class VerifierDiagnostics

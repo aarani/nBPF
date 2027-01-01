@@ -4,8 +4,8 @@
 //
 // 1. The API pages (website/docs/api/<library>/*.md) get the front matter Docusaurus wants: a title (DefaultDocumentation's first heading is a breadcrumb, which
 //    would otherwise make every page "Nbpf.Kernel"), a sidebar label and the library's sidebar category.
-// 2. The repository's own Markdown files become the guide (website/docs/guide/): README.md is "Overview", STATUS.md, DESIGN.md, COMPILER.md and
-//    examples/README.md follow. A link to one of them stays a link between pages; a link to anything else in the repository (a source file, a script) becomes the
+// 2. The repository's own Markdown files become the guide (website/docs/guide/): README.md is "Overview", then examples/README.md and every file under
+//    docs/. A link to one of them stays a link between pages; a link to anything else in the repository (a source file, a script) becomes the
 //    file on GitHub. They are the "Project" section of the site.
 // 3. The pages written by hand for people learning (website/docs/learn/) are checked, not written: a code block that follows a line `<!-- sample: path -->` has to
 //    be, line for line, the file at that path or a part of it. The tutorial's code is examples/Tutorial, which CI builds and runs (eng/tutorial-smoke.sh), so what a
@@ -61,16 +61,19 @@ for (var i = 0; i < libraries.Length; i++)
 // ---- the guide ------------------------------------------------------------------------------------------------------------------------------------------------
 var guide = Path.Combine(docs, "guide");
 Directory.CreateDirectory(guide);
-// repository file, page name, title, position
-var pages = new (string File, string Page, string Title, int Position)[]
+// repository file, page name (its address under /guide), title (null: the file's own heading), position
+var pages = new List<(string File, string Page, string? Title, int Position)>
 {
     ("README.md", "overview", "Overview", 1),
-    ("STATUS.md", "status", "Status: what works today", 2),
-    ("DESIGN.md", "design", "Design and plan", 3),
-    ("COMPILER.md", "compiler", "The C# to BPF compiler", 4),
-    ("examples/README.md", "examples", "Examples", 5),
+    ("docs/README.md", "docs", null, 2),
+    ("examples/README.md", "examples", "Examples", 3),
 };
-var pageOf = pages.ToDictionary(p => p.File, p => p.Page + ".md");
+foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+{
+    var name = Path.GetRelativePath(root, file).Replace('\\', '/');
+    if (name != "docs/README.md") pages.Add((name, name[..^3], null, 10));
+}
+var pageOf = pages.ToDictionary(p => p.File, p => "/guide/" + p.Page);
 var link = new Regex(@"\]\((?<path>[^)\s#]+)(?<anchor>#[^)\s]*)?(?<title>\s+""[^""]*"")?\)");
 foreach (var (file, page, title, position) in pages)
 {
@@ -81,14 +84,27 @@ foreach (var (file, page, title, position) in pages)
         var path = m.Groups["path"].Value;
         if (Regex.IsMatch(path, @"^([a-z][a-z0-9+.-]*:|/)", RegexOptions.IgnoreCase)) return m.Value; // a URL
         var repoPath = Path.GetRelativePath(root, Path.GetFullPath(Path.Combine(root, dir, path))).Replace('\\', '/');
+        if (repoPath == "docs") repoPath = "docs/README.md";
         var target = pageOf.TryGetValue(repoPath, out var p) ? p : GitHub + repoPath;
         return $"]({target}{m.Groups["anchor"].Value}{m.Groups["title"].Value})";
     });
+    // A page with no title of its own is named by its heading, which Docusaurus then does not write twice.
+    var named = title is null ? "" : $"title: {Quote(title)}\n";
     var ownHeading = file == "README.md" ? "hide_title: true\n" : ""; // it opens with the logo and the name, so the title is not written above them
-    var front = $"---\ntitle: {Quote(title)}\n{ownHeading}sidebar_label: {Quote(title)}\nsidebar_position: {position}\nslug: /guide/{page}\ncustom_edit_url: {GitHub}{file}\n---\n\n";
-    File.WriteAllText(Path.Combine(guide, page + ".md"), front + text);
+    var label = title ?? text.Split('\n')[0].TrimStart('#', ' ');
+    var front = $"---\n{named}{ownHeading}sidebar_label: {Quote(label)}\nsidebar_position: {position}\nslug: /guide/{page}\ncustom_edit_url: {GitHub}{file}\n---\n\n";
+    var output = Path.Combine(guide, page + ".md");
+    Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+    File.WriteAllText(output, front + text);
 }
 File.WriteAllText(Path.Combine(guide, "_category_.json"), """{ "label": "Project", "position": 1 }""" + "\n");
+// the folders of docs/ are the sidebar's groups
+foreach (var (folder, label, position) in new[] { ("docs", "Topics", 4), ("docs/loader", "The loader", 11), ("docs/attach", "Attaching programs", 12),
+    ("docs/compiler", "The C# to BPF compiler", 13), ("docs/design-time", "Design-time surfaces", 14), ("docs/testing", "Testing", 15) })
+{
+    var path = Path.Combine(guide, folder);
+    if (Directory.Exists(path)) File.WriteAllText(Path.Combine(path, "_category_.json"), $"{{ \"label\": \"{label}\", \"position\": {position} }}\n");
+}
 
 // ---- the learning pages: their samples are the files they name -------------------------------------------------------------------------------------------------
 var sampleBlock = new Regex(@"<!-- sample: (?<file>\S+) -->\n```[^\n]*\n(?<code>.*?)\n```", RegexOptions.Singleline);
@@ -174,7 +190,7 @@ if (drifted.Count > 0)
     Console.WriteLine($"availability: {helperRows.Count} helpers, {allowed.Count} kernels measured, {kernels.Count} columns");
 }
 
-Console.WriteLine($"site docs: {libraries.Length} libraries, {pages.Length} project pages, {sampleCount} samples of the learning pages checked");
+Console.WriteLine($"site docs: {libraries.Length} libraries, {pages.Count} project pages, {sampleCount} samples of the learning pages checked");
 return 0;
 
 // ---- the kernel's structures -------------------------------------------------------------------------------------------------------------------------------

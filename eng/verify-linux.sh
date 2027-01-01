@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Loads BPF object files into the Linux container's kernel, so its verifier reads them, and reports a refusal at the C#
-# line (nbpf-compiler verify, COMPILER.md M12/M13). This is the optional verify step of the build on a machine whose
+# line (nbpf-compiler verify, docs/compiler/verifier-messages.md). This is the optional verify step of the build on a machine whose
 # own kernel can't do it, a Mac: set NbpfVerify=true and NbpfVerifyCommand=<this script> in the project.
 #
 #   eng/verify-linux.sh a.bpf.o [b.bpf.o ...]

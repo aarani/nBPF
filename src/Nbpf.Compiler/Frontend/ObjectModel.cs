@@ -570,7 +570,7 @@ public static class ObjectModelReader
     }
 
     /// <summary>
-    /// Reads the one static-constructor shape the compiler accepts (COMPILER.md §4): a constant
+    /// Reads the one static-constructor shape the compiler accepts (docs/compiler/authoring-surface.md): a constant
     /// stored into a static field, <c>ldc; stsfld</c>, repeated. Anything else is reported.
     /// </summary>
     private static Dictionary<FieldDefinitionHandle, long> ReadInitializers(ClrType type, DiagnosticBag diagnostics)

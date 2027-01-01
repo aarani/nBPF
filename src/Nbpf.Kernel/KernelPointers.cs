@@ -3,7 +3,7 @@ namespace Nbpf.Kernel;
 /// <summary>
 /// A pointer to a kernel structure, as a read-only handle. It has no dereference, no arithmetic and no
 /// casts: a field is read through a generated accessor (<c>task.Pid</c>), which the compiler turns into a
-/// CO-RE-relocated load. See COMPILER.md, "Kernel pointers (decision 9)". It exists only in compiled
+/// CO-RE-relocated load. See docs/compiler/kernel-pointers.md. It exists only in compiled
 /// code, where it is one 64-bit address.
 /// </summary>
 public readonly struct KPtr<T> where T : struct

@@ -156,5 +156,5 @@ You have now used every main idea of eBPF: hooks, the verifier, maps, helpers, e
   observer, and tracing of the scheduler and of virtual machines.
 - The [API reference](/api) documents every map type, helper and attribute. Start with
   [`Nbpf.Kernel`](/api/Nbpf.Kernel) for programs and [`Nbpf.Core`](/api/Nbpf.Core) for applications.
-- [What works today](/guide/status) lists exactly what the compiler supports and what it does not yet.
+- [What does not work yet](/guide/overview#what-does-not-work-yet) lists what the compiler cannot do.
 - [docs.ebpf.io](https://docs.ebpf.io) is the reference for eBPF itself: every program type, map type and helper.

@@ -6,7 +6,7 @@ using Nbpf.Elf;
 namespace Nbpf.Core.ObjectFile;
 
 /// <summary>
-/// Applies resolved CO-RE relocations to instructions (DESIGN §4.4 step 4). Pure like
+/// Applies resolved CO-RE relocations to instructions (docs/loader/relocations-and-co-re.md step 4). Pure like
 /// <see cref="BpfLinker"/>: no syscalls, testable anywhere. Runs <em>before</em> the
 /// linker, on the program sections themselves — CO-RE record offsets are
 /// section-relative, and patching first means subprograms are already correct when

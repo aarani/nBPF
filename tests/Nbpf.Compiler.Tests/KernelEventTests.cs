@@ -8,7 +8,7 @@ namespace Nbpf.Compiler.Tests;
 
 /// <summary>
 /// Events from compiled programs to the host through a ring buffer, and the configuration the host sets before
-/// the object loads (COMPILER.md, M11), on a real kernel: the host's own consumer reads what the program wrote.
+/// the object loads (docs/compiler/ring-buffer-events-and-constants.md), on a real kernel: the host's own consumer reads what the program wrote.
 /// </summary>
 public class KernelEventTests
 {

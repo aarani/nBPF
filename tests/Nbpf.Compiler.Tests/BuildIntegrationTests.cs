@@ -7,7 +7,7 @@ using Xunit;
 namespace Nbpf.Compiler.Tests;
 
 /// <summary>
-/// The MSBuild integration (COMPILER.md, M13), tried as a user would: a small project that imports the targets,
+/// The MSBuild integration (docs/compiler/msbuild-integration.md), tried as a user would: a small project that imports the targets,
 /// built with real `dotnet build` runs. Each run costs a second or two, so the facts are grouped into a few long
 /// tests that follow one project through its builds.
 /// </summary>
