@@ -19,17 +19,17 @@ LoopChecked.Run:  ; 32 slots, stack 8 bytes (0 spilled)
    16: w0 = 0x2
    17: exit
    18: w3 = 0x0
-   19: goto +0x6
-   20: if w3 >= 0x20 goto +0x6
-   21: r4 = r3
-   22: w4 *= 0x3
-   23: w4 += w1
-   24: r2 += r4
-   25: w3 += 0x1
-   26: if w3 < w1 goto -0x7
-   27: *(u64 *)(r0 + 0x0) = r2
-   28: w0 = 0x1
-   29: exit
+   19: if w3 >= w1 goto +0x1
+   20: if w3 < 0x20 goto +0x3
+   21: *(u64 *)(r0 + 0x0) = r2
+   22: w0 = 0x1
+   23: exit
+   24: r4 = r3
+   25: w4 *= 0x3
+   26: w4 += w1
+   27: r2 += r4
+   28: w3 += 0x1
+   29: goto -0xb
    30: w0 = 0x0
    31: exit
         ; insn 2: MapFd total

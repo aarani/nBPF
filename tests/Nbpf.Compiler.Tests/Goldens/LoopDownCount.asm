@@ -18,15 +18,15 @@ LoopDownCount.Run:  ; 29 slots, stack 8 bytes (0 spilled)
    15: w1 = *(u8 *)(r1 + 0x0)
    16: r2 = 0x0
    17: w1 &= 0xf
-   18: goto +0x4
-   19: r3 = r1
-   20: w3 *= 0x5
-   21: r2 += r3
-   22: w1 -= 0x1
-   23: if w1 > 0x0 goto -0x5
-   24: *(u64 *)(r0 + 0x0) = r2
-   25: w0 = 0x1
-   26: exit
+   18: if w1 > 0x0 goto +0x3
+   19: *(u64 *)(r0 + 0x0) = r2
+   20: w0 = 0x1
+   21: exit
+   22: r3 = r1
+   23: w3 *= 0x5
+   24: r2 += r3
+   25: w1 -= 0x1
+   26: goto -0x9
    27: w0 = 0x0
    28: exit
         ; insn 2: MapFd total

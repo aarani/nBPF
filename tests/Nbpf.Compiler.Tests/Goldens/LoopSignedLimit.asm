@@ -20,35 +20,35 @@ LoopSignedLimit.Run:  ; 52 slots, stack 8 bytes (0 spilled)
    18: exit
    19: r2 = 0x0
    20: w3 = 0x0
-   21: goto +0x6
-   22: if w3 s>= 0x40 goto +0x6
-   23: r4 = r3
-   24: r4 <<= 0x20
-   25: r4 s>>= 0x20
-   26: r2 += r4
-   27: w3 += 0x1
-   28: if w3 s< w1 goto -0x7
-   29: r4 = r1
-   30: goto +0x7
-   31: if w4 s> 0x40 goto +0x7
-   32: r5 = r4
-   33: r5 <<= 0x20
-   34: r5 s>>= 0x20
-   35: r5 *= 0x2710
-   36: r2 += r5
-   37: w4 -= 0x1
-   38: if w4 s> 0x0 goto -0x8
-   39: r5 = 0x0
-   40: r1 <<= 0x20
-   41: r1 s>>= 0x20
-   42: goto +0x3
-   43: if r5 s>= 0x40 goto +0x3
-   44: r2 += 0x5f5e100
-   45: r5 += 0x1
-   46: if r5 s< r1 goto -0x4
-   47: *(u64 *)(r6 + 0x0) = r2
-   48: w0 = 0x1
-   49: exit
+   21: if w3 s>= w1 goto +0x1
+   22: if w3 s< 0x40 goto +0x15
+   23: r4 = r1
+   24: if w4 s<= 0x0 goto +0x1
+   25: if w4 s<= 0x40 goto +0xb
+   26: r5 = 0x0
+   27: r1 <<= 0x20
+   28: r1 s>>= 0x20
+   29: if r5 s>= r1 goto +0x1
+   30: if r5 s< 0x40 goto +0x3
+   31: *(u64 *)(r6 + 0x0) = r2
+   32: w0 = 0x1
+   33: exit
+   34: r2 += 0x5f5e100
+   35: r5 += 0x1
+   36: goto -0x8
+   37: r5 = r4
+   38: r5 <<= 0x20
+   39: r5 s>>= 0x20
+   40: r5 *= 0x2710
+   41: r2 += r5
+   42: w4 -= 0x1
+   43: goto -0x14
+   44: r4 = r3
+   45: r4 <<= 0x20
+   46: r4 s>>= 0x20
+   47: r2 += r4
+   48: w3 += 0x1
+   49: goto -0x1d
    50: w0 = 0x0
    51: exit
         ; insn 1: MapFd total

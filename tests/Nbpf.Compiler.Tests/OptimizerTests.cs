@@ -386,12 +386,89 @@ public class OptimizerTests(Xunit.Abstractions.ITestOutputHelper output)
     public void A_loop_s_test_is_written_at_the_bottom()
     {
         // Sixteen rounds of a sum: one jump a round, the test's own, where the plain translation jumps out of the test and back to it.
-        var jump = Assert.Single(BackwardJumps(Lines("LoopCounted", "Run")));
+        var lines = Lines("LoopCounted", "Run");
+        var jump = Assert.Single(BackwardJumps(lines));
         Assert.StartsWith("if ", jump);
         var plain = Assert.Single(BackwardJumps(Lines("LoopCounted", "Run", optimize: false)));
         Assert.StartsWith("goto -", plain);
-        // No instruction more for it.
-        Assert.True(Lines("LoopCounted", "Run").Count <= Lines("LoopCounted", "Run", optimize: false).Count);
+        // The counter starts below its limit, so the loop is entered at its body: nothing jumps forward to the test, which is the last thing in it.
+        var test = lines.IndexOf(jump);
+        Assert.DoesNotContain(lines.Take(test), l => l.StartsWith("goto +", StringComparison.Ordinal));
+        Assert.True(lines.Count < Lines("LoopCounted", "Run", optimize: false).Count);
+    }
+
+    /// <summary>
+    /// The check of the control flow that the verifiers of Linux 5.15 and 6.1 make before they walk a program (<c>check_cfg</c>): going depth first, an
+    /// instruction that is still being explored may be come back to only over the edge of a jump. A loop whose body falls into a test that was reached
+    /// first by a jump from before the loop is closed by falling, and those kernels refuse it ("back-edge from insn 49 to 50"). Returns the edge that
+    /// would be refused, or null.
+    /// </summary>
+    private static (int From, int To)? ClosedByFalling(Nbpf.Core.Insns.BpfInsn[] code)
+    {
+        const int Discovered = 1, Explored = 2;
+        var state = new int[code.Length];
+        var edge = new int[code.Length]; // how many of an instruction's edges have been followed
+        var stack = new Stack<int>([0]);
+        state[0] = Discovered;
+        while (stack.Count > 0)
+        {
+            var t = stack.Peek();
+            var insn = code[t];
+            // The edges, in the order the kernel follows them, each with whether a loop may be closed over it.
+            List<(int To, bool LoopOk)> edges;
+            if (Class(insn.OpCode) is not (0x05 or 0x06))
+                edges = [(t + 1, false)];
+            else if (insn.OpCode == Exit)
+                edges = [];
+            else if (insn.OpCode == Call)
+                edges = [(t + 1, false)];
+            else if ((insn.OpCode & 0xF0) == 0x00)
+                edges = [(t + insn.Offset + 1, true)]; // an unconditional jump
+            else
+                edges = [(t + 1, true), (t + insn.Offset + 1, true)];
+
+            if (edge[t] == edges.Count)
+            {
+                state[t] = Explored;
+                stack.Pop();
+                continue;
+            }
+
+            var (to, loopOk) = edges[edge[t]++];
+            if (to < 0 || to >= code.Length)
+                continue;
+            if (state[to] == 0)
+            {
+                state[to] = Discovered;
+                stack.Push(to);
+            }
+            else if (state[to] == Discovered && !loopOk)
+            {
+                return (t, to);
+            }
+        }
+
+        return null;
+    }
+
+    [Fact]
+    public void No_loop_is_closed_by_falling_into_an_instruction_that_was_jumped_to()
+    {
+        // Every function of every fixture, as the compiler writes it and as the plain translation: what Linux 5.15 and 6.1 check before anything else.
+        foreach (var optimize in new[] { true, false })
+        {
+            var refused = new List<string>();
+            foreach (var (name, module) in ProgramSizes.CompileFixtures(optimize))
+                foreach (var function in module.Functions)
+                    if (ClosedByFalling(function.Instructions) is var (from, to))
+                        refused.Add($"{function.Name}: back-edge from insn {from} to {to}");
+            Assert.True(refused.Count == 0, string.Join('\n', refused));
+        }
+
+        // And the check does refuse the shape: a jump to a test at the bottom, and a body that falls into it.
+        static Nbpf.Core.Insns.BpfInsn Insn(byte opcode, short off = 0) => new(opcode, Nbpf.Core.Insns.Reg.R0, Nbpf.Core.Insns.Reg.R0, off, 0);
+        Assert.Equal((2, 3), ClosedByFalling([Insn(0x05, 2), Insn(0x07), Insn(0x07), Insn(0x55, -3), Insn(Exit)]));
+        Assert.Null(ClosedByFalling([Insn(0x07), Insn(0x07), Insn(0x55, -3), Insn(Exit)]));
     }
 
     [Fact]

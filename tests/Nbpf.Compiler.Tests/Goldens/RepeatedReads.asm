@@ -151,7 +151,7 @@ RepeatedReads.StoredOnTwoWays:  ; 34 slots, stack 8 bytes (0 spilled)
    33: exit
         ; insn 8: MapFd seen
 
-RepeatedReads.StoredInALoop:  ; 29 slots, stack 8 bytes (0 spilled)
+RepeatedReads.StoredInALoop:  ; 28 slots, stack 8 bytes (0 spilled)
     0: w6 = *(u32 *)(r1 + 0x0)
     1: w1 = *(u32 *)(r1 + 0x4)
     2: r2 = r6
@@ -164,22 +164,21 @@ RepeatedReads.StoredInALoop:  ; 29 slots, stack 8 bytes (0 spilled)
    10: r2 = r10
    11: r2 += -0x8
    12: call 0x1
-   13: if r0 == 0x0 goto +0xd
+   13: if r0 == 0x0 goto +0xc
    14: w1 = *(u8 *)(r6 + 0x16)
    15: *(u32 *)(r0 + 0x0) = w1
    16: w2 = 0x0
-   17: goto +0x3
-   18: w2 += 0x1
-   19: w1 += w2
-   20: *(u32 *)(r0 + 0x0) = w1
-   21: if w2 < 0x4 goto -0x4
-   22: *(u32 *)(r0 + 0x4) = w1
-   23: *(u32 *)(r0 + 0x8) = 0x0
-   24: *(u32 *)(r0 + 0xc) = 0x0
-   25: w0 = 0x1
-   26: exit
-   27: w0 = 0x0
-   28: exit
+   17: w2 += 0x1
+   18: w1 += w2
+   19: *(u32 *)(r0 + 0x0) = w1
+   20: if w2 < 0x4 goto -0x4
+   21: *(u32 *)(r0 + 0x4) = w1
+   22: *(u32 *)(r0 + 0x8) = 0x0
+   23: *(u32 *)(r0 + 0xc) = 0x0
+   24: w0 = 0x1
+   25: exit
+   26: w0 = 0x0
+   27: exit
         ; insn 8: MapFd seen
 
 RepeatedReads.ComputedTwice:  ; 30 slots, stack 8 bytes (0 spilled)

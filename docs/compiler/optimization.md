@@ -202,12 +202,20 @@ Four things, each about time and not size.
 - **A loop's test is written at the bottom** (`LoopLayout`, after allocation). A `for` or a `while` has its test at the
   top in the plain translation: the test jumps out when it fails and the end of the body jumps back to it, two jumps for
   every round. With the test written after the body, the body's end falls into it and it jumps back while it holds: one
-  jump a round, and one more, taken once, from before the loop to the test.
+  jump a round.
+
+  Which loops: one whose test holds the first time it is made (a counter that starts at a constant below its constant
+  limit) and whose test is all its block does. Such a loop is entered at its body, and the test is made for the first
+  time after the first round, which is one instruction fewer than the loop had. A loop whose first test is not known
+  would need the test written twice, once before the loop, and stays as it is.
+
+  Entering at the body is also what the verifiers of Linux 5.15 and 6.1 need. Their check of the control flow takes a
+  loop only where the edge that closes it is a jump; a body that falls into a test which was jumped to from before the
+  loop closes it by falling, and they refuse it ("back-edge from insn 49 to 50").
 
   The blocks of the loop are written together, the test last, and the blocks written among them that are not of the
-  loop (where a `break` goes) after it. Only the order the blocks are written in changes, and an order is taken only if
-  it is no more instructions than the one it replaces, counted as the emitter will write them.
-
+  loop (where a `break` goes) after it. An order is taken only if it is no more instructions than the one it replaces,
+  counted as the emitter will write them.
 All four are held to the plain translation by the tests' interpreter and in a kernel (the oracle pairs, which include
 the loop over a packet and the parse), and the fuzzer writes every loop it can as its rounds, not only the ones over a
 packet.
