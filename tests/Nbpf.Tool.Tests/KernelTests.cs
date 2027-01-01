@@ -51,6 +51,17 @@ public class KernelTests
     }
 
     [Fact]
+    public void The_arm64_kernels_the_workflow_builds_are_those_of_the_supported_series()
+    {
+        var workflow = Repository.Text(".github/workflows/live-kernels.yml");
+        var line = Assert.Single(Regex.Matches(workflow, @"^ +arm64: \[(?<list>[^\]]+)\]$", RegexOptions.Multiline));
+
+        Assert.Equal(
+            List.Supported.Select(k => k.Release),
+            line.Groups["list"].Value.Split(',', StringSplitOptions.TrimEntries).Select(v => v.Trim('"')));
+    }
+
+    [Fact]
     public void A_series_of_which_nothing_is_pinned_is_an_error()
     {
         Assert.Throws<FormatException>(() => KernelList.Parse("5.4 loader", "6.1.1 abc"));

@@ -3,9 +3,11 @@ name: Live kernels
 # Boots the supported kernel series (eng/supported-kernels.tsv, KERNELS.md) in QEMU with `dotnet nbpf` (src/Nbpf.Tool), which is what a user's project does:
 #
 #   test           the Linux test suite on x86_64, booted with KVM: phase 2's live exit criterion, including kernels Apple's `container` can't run (5.4).
+#   arm64 kernel   the same series built for arm64, for the tool.
 #
 # Each kernel is built by eng/build-kernel.sh's qemu flavor and cached under a key over everything that shapes it, so it is only rebuilt when the build script
-# or a fragment changes.
+# or a fragment changes. Runs of main and of release tags publish the kernels to ghcr.io/<owner>/nbpf-kernels, where the tool fetches them; runs of this
+# repository's own pull requests publish to nbpf-kernels-ci, so that the tool's own download is what is tested. A fork's pull request publishes nothing.
 
 on:
   workflow_dispatch:
@@ -24,6 +26,9 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
+
+env:
+  KERNEL_REGISTRY: ghcr.io/${{ github.repository_owner }}/nbpf-kernels${{ github.event_name == 'pull_request' && '-ci' || '' }}
 
 jobs:
   # The tests and the tool are built once, here, and handed to the matrix as an artifact of this run. Only bin/ goes: a kernel job runs the built test
@@ -71,6 +76,10 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -257,3 +266,90 @@ jobs:
           name: helper-probes-${{ matrix.kernel }}
           path: artifacts/helper-probes/
           retention-days: 90
+
+      # A run of main or of a tag publishes a kernel that passed; a pull request's own registry gets it whatever the tests said, so that the tool's jobs can
+      # run. What is published already is left as it is.
+      - name: Publish kernel
+        if: >-
+          !cancelled() && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+          || (success() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))))
+        env:
+          NBPF_KERNEL_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet run eng/publish-kernels.cs -- "$KERNEL_REGISTRY" artifacts/kernel
+
+  arm64-kernel:
+    name: arm64 kernel (${{ matrix.arm64 }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # The releases of the test matrix, which tests/Nbpf.Tool.Tests checks.
+        arm64: [5.4.302, 5.10.276, 5.15.227, 6.1.196, 6.6.166, 6.12.123, 6.18.64, 7.3.11, "7.4"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore kernel
+        id: kernel-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: artifacts/kernel
+          key: qemu-kernel-arm64-${{ matrix.arm64 }}-${{ hashFiles('eng/build-kernel.sh', 'eng/kernel/**') }}
+
+      - name: Find the kernel another run uploaded
+        id: kernel-artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: qemu-kernel-arm64-${{ matrix.arm64 }}-${{ hashFiles('eng/build-kernel.sh', 'eng/kernel/**') }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=100" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty')
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: Download kernel
+        if: steps.kernel-cache.outputs.cache-hit != 'true' && steps.kernel-artifact.outputs.run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh run download "${{ steps.kernel-artifact.outputs.run }}" -R "$GITHUB_REPOSITORY"
+          -n "${{ steps.kernel-artifact.outputs.name }}" -D artifacts/kernel
+
+      - name: Build kernel
+        if: steps.kernel-cache.outputs.cache-hit != 'true' && steps.kernel-artifact.outputs.run == ''
+        run: ./eng/build-kernel.sh
+        env:
+          KERNEL_FLAVOR: qemu
+          KERNEL_ARCH: arm64
+          KERNEL_VERSION: ${{ matrix.arm64 }}
+
+      - name: Upload kernel
+        if: steps.kernel-artifact.outputs.run == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.kernel-artifact.outputs.name }}
+          path: artifacts/kernel/
+          retention-days: 90
+
+      - name: Save kernel
+        if: steps.kernel-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: artifacts/kernel
+          key: ${{ steps.kernel-cache.outputs.cache-primary-key }}
+
+      - name: Publish kernel
+        if: >-
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+          || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          NBPF_KERNEL_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet run eng/publish-kernels.cs -- "$KERNEL_REGISTRY" artifacts/kernel
