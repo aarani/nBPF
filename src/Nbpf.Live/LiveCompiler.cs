@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -14,6 +15,7 @@ using Nbpf.Compiler.IL;
 namespace Nbpf.Live;
 
 using Diagnostic = Nbpf.Compiler.Diagnostic;
+using DiagnosticSeverity = Nbpf.Compiler.DiagnosticSeverity;
 
 /// <summary>One object of a program project, by its class's name: the file a build would write, and what it disassembles to, each null when not made.</summary>
 internal sealed record LiveObject(string Name, byte[]? ObjectFile, string? Listing);
@@ -201,7 +203,31 @@ internal static class LiveCompiler
     private static IsolatedCompilation CompileAlone(BpfObjectModel model, CompilerOptions options)
     {
         Interlocked.Increment(ref Compiled);
-        return BpfCompiler.CompileAlone(model, options);
+        var time = Stopwatch.StartNew();
+        var compiled = BpfCompiler.CompileAlone(model, options);
+        Log($"compiled {model.Name} in {time.Elapsed.TotalMilliseconds:F0} ms");
+        return compiled;
+    }
+
+    // What was compiled and emitted, and how long each took, appended to the file NBPF_LIVE_LOG names: how eng/editor-smoke.cs sees what an editor's host runs,
+    // and how to see why an editor is slow. Nothing is written without it.
+    private static readonly string? LogPath = Environment.GetEnvironmentVariable("NBPF_LIVE_LOG");
+
+    private static void Log(string line)
+    {
+        if (string.IsNullOrEmpty(LogPath))
+            return;
+        lock (Objects)
+        {
+            try
+            {
+                File.AppendAllText(LogPath, line + "\n");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A log that cannot be written is no reason to show the editor nothing.
+            }
+        }
     }
 
     private static void Keep<T>(ConcurrentDictionary<string, T> kept, string key, T value)
@@ -245,7 +271,9 @@ internal static class LiveCompiler
         var assembly = new MemoryStream();
         var symbols = new MemoryStream();
         Interlocked.Increment(ref Emitted);
+        var time = Stopwatch.StartNew();
         var result = optimized.Emit(assembly, symbols, options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb), cancellationToken: token);
+        Log($"emitted {compilation.AssemblyName} in {time.Elapsed.TotalMilliseconds:F0} ms");
         if (!result.Success)
         {
             failed?.Invoke(result.Diagnostics.Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error).ToImmutableArray());
