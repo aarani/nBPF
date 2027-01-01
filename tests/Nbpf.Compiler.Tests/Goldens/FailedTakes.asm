@@ -221,28 +221,27 @@ FailedTakes.AcrossAPop:  ; 22 slots, stack 16 bytes (0 spilled)
         ; insn 2: MapFd kept
         ; insn 8: MapFd queue
 
-FailedTakes.Drain:  ; 24 slots, stack 8 bytes (0 spilled)
+FailedTakes.Drain:  ; 23 slots, stack 8 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x8) = 0x0
     1: w6 = 0x0
     2: w7 = 0x0
-    3: if w7 s>= 0x10 goto +0xb
-    4: r1 = map[queue] ll
-    6: r2 = r10
-    7: r2 += -0x8
-    8: call 0x58
-    9: w1 = 0x1
-   10: if r0 == 0x0 goto +0x1
-   11: w1 = 0x0
-   12: if w1 != 0x0 goto +0x1
-   13: *(u32 *)(r10 - 0x8) = 0x0
-   14: if w1 != 0x0 goto +0x5
-   15: if w6 != 0x0 goto +0x2
-   16: w0 = 0x1
-   17: exit
-   18: w0 = 0x2
-   19: exit
-   20: w1 = *(u32 *)(r10 - 0x8)
-   21: w6 += w1
-   22: w7 += 0x1
-   23: goto -0x15
-        ; insn 4: MapFd queue
+    3: r1 = map[queue] ll
+    5: r2 = r10
+    6: r2 += -0x8
+    7: call 0x58
+    8: w1 = 0x1
+    9: if r0 == 0x0 goto +0x1
+   10: w1 = 0x0
+   11: if w1 != 0x0 goto +0x1
+   12: *(u32 *)(r10 - 0x8) = 0x0
+   13: if w1 == 0x0 goto +0x4
+   14: w1 = *(u32 *)(r10 - 0x8)
+   15: w6 += w1
+   16: w7 += 0x1
+   17: if w7 s< 0x10 goto -0xf
+   18: if w6 != 0x0 goto +0x2
+   19: w0 = 0x1
+   20: exit
+   21: w0 = 0x2
+   22: exit
+        ; insn 3: MapFd queue

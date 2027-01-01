@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.NewTask
 
-NewTask.Woken:  ; 41 slots, stack 0 bytes (0 spilled)
+NewTask.Woken:  ; 40 slots, stack 0 bytes (0 spilled)
     0: r6 = *(u64 *)(r1 + 0x0)
     1: call NewTask.IsTheTest
     2: if w0 != 0x0 goto +0x2
@@ -8,50 +8,49 @@ NewTask.Woken:  ; 41 slots, stack 0 bytes (0 spilled)
     4: exit
     5: w7 = 0x0
     6: r8 = r6
-    7: if w7 >= 0x10 goto +0x7
-    8: r1 = r8
-    9: call NewTask.Pid
-   10: if w0 s<= 0x1 goto +0x4
-   11: r8 += 0xb00
-   12: r8 = *(u64 *)(r8 + 0x0)
-   13: w7 += 0x1
-   14: goto -0x8
-   15: r2 = r7
-   16: r1 = 0x0
-   17: call NewTask.Store
-   18: r1 = r6
-   19: call NewTask.Tgid
-   20: r0 <<= 0x20
-   21: r0 s>>= 0x20
-   22: r2 = r0
-   23: r1 = 0x1
-   24: call NewTask.Store
-   25: call 0x23
-   26: r1 = r0
-   27: call NewTask.Tgid
-   28: r0 <<= 0x20
-   29: r0 s>>= 0x20
-   30: r2 = r0
-   31: r1 = 0x2
-   32: call NewTask.Store
-   33: r1 = r6
-   34: call NewTask.Pid
-   35: r0 <<= 0x20
-   36: r0 s>>= 0x20
-   37: r2 = r0
-   38: r1 = 0x3
-   39: call NewTask.Store
-   40: goto -0x26
+    7: r1 = r8
+    8: call NewTask.Pid
+    9: if w0 s<= 0x1 goto +0x4
+   10: r8 += 0xb00
+   11: r8 = *(u64 *)(r8 + 0x0)
+   12: w7 += 0x1
+   13: if w7 < 0x10 goto -0x7
+   14: r2 = r7
+   15: r1 = 0x0
+   16: call NewTask.Store
+   17: r1 = r6
+   18: call NewTask.Tgid
+   19: r0 <<= 0x20
+   20: r0 s>>= 0x20
+   21: r2 = r0
+   22: r1 = 0x1
+   23: call NewTask.Store
+   24: call 0x23
+   25: r1 = r0
+   26: call NewTask.Tgid
+   27: r0 <<= 0x20
+   28: r0 s>>= 0x20
+   29: r2 = r0
+   30: r1 = 0x2
+   31: call NewTask.Store
+   32: r1 = r6
+   33: call NewTask.Pid
+   34: r0 <<= 0x20
+   35: r0 s>>= 0x20
+   36: r2 = r0
+   37: r1 = 0x3
+   38: call NewTask.Store
+   39: goto -0x25
         ; insn 1: Call NewTask.IsTheTest
-        ; insn 9: Call NewTask.Pid
-        ; insn 11: CoreFieldOffset task_struct.real_parent
-        ; insn 17: Call NewTask.Store
-        ; insn 19: Call NewTask.Tgid
-        ; insn 24: Call NewTask.Store
-        ; insn 27: Call NewTask.Tgid
-        ; insn 32: Call NewTask.Store
-        ; insn 34: Call NewTask.Pid
-        ; insn 39: Call NewTask.Store
+        ; insn 8: Call NewTask.Pid
+        ; insn 10: CoreFieldOffset task_struct.real_parent
+        ; insn 16: Call NewTask.Store
+        ; insn 18: Call NewTask.Tgid
+        ; insn 23: Call NewTask.Store
+        ; insn 26: Call NewTask.Tgid
+        ; insn 31: Call NewTask.Store
+        ; insn 33: Call NewTask.Pid
+        ; insn 38: Call NewTask.Store
 
 NewTask.IsTheTest:  ; 21 slots, stack 16 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x10) = 0x0

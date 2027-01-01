@@ -156,7 +156,9 @@ public class KernelPacketTests
         var model = Assert.Single(ObjectModelReader.Read(assembly, diagnostics, t => t.FullName.EndsWith(".PacketBounds", StringComparison.Ordinal)));
         model.Programs.RemoveAll(p => !programs.Contains(p.Method.Name));
         Assert.Equal(programs.Length, model.Programs.Count);
-        var module = new IlToIr(model, diagnostics, new CompilerOptions { CheckPacketBounds = check }).BuildModule();
+        // Without the check a program is compiled as it was written, which is what the check judged and what the verifier is asked about here: the optimizer
+        // mends some of them (a function inlined into its caller reads the caller's checked pointers, where its own were unchecked).
+        var module = new IlToIr(model, diagnostics, new CompilerOptions { CheckPacketBounds = check, Optimize = check }).BuildModule();
         var bytes = ObjectWriter.Write(BackendCompiler.Compile(module, diagnostics), model, diagnostics);
         Assert.Empty(diagnostics);
         return bytes!;

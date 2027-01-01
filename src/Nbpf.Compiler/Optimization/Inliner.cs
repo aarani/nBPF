@@ -143,16 +143,24 @@ internal static class Inliner
     }
 
     /// <summary>The instructions and the stack a function compiles to, once the passes that work on one function have been over it. It is changed by this.</summary>
-    private static (int Slots, int Frame)? Measure(IrFunction function)
+    internal static (int Slots, int Frame)? Measure(IrFunction function, PacketWrites? packets = null)
     {
         DeadStores.Run(function);
         Simplify.Run(function);
+        if (packets is not null && CommonValues.Run(function, packets))
+        {
+            DeadStores.Run(function);
+            Simplify.Run(function);
+        }
+
+        if (Branches.Fold(function))
+            Simplify.Run(function);
         StackAccounting.Frame(function);
         return BackendCompiler.Compile(function, new DiagnosticBag()) is { } compiled ? (compiled.Instructions.Length, compiled.FrameBytes) : null;
     }
 
     /// <summary>A copy of a function to try something on, with what each of its instructions is in the copy.</summary>
-    private static (IrFunction Copy, Dictionary<IrInst, IrInst> Values) Clone(IrFunction function)
+    internal static (IrFunction Copy, Dictionary<IrInst, IrInst> Values) Clone(IrFunction function)
     {
         var copy = new IrFunction(function.Name, function.Method)
         {
@@ -310,7 +318,7 @@ internal static class Inliner
     }
 
     /// <summary>Orders the blocks again, drops what cannot be reached (what followed a call that never returns), and names and numbers everything afresh.</summary>
-    private static void Finish(IrFunction function)
+    internal static void Finish(IrFunction function)
     {
         var reachable = new HashSet<IrBlock> { function.Blocks[0] };
         var postorder = new List<IrBlock>();

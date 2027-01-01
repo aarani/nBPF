@@ -79,6 +79,14 @@ public class OptimizerFuzzTests(ITestOutputHelper log)
                 DeadStores.Run(function);
         }
 
+        var measuring = new PacketWrites(left);
+        foreach (var function in left)
+        {
+            // Every loop that can be, not only the ones over a packet that the compiler takes: the random programs have few of those.
+            LoopUnroller.Run(function, measuring, every: true);
+            LoopInvariants.Run(function, measuring);
+        }
+
         var packets = new PacketWrites(left);
         foreach (var function in left)
         {
@@ -86,6 +94,8 @@ public class OptimizerFuzzTests(ITestOutputHelper log)
             if (CommonValues.Run(function, packets))
                 DeadStores.Run(function);
             Simplify.Run(function);
+            while (Branches.Fold(function))
+                Simplify.Run(function);
             Assert.Empty(IrVerifier.Verify(function));
         }
 

@@ -77,5 +77,6 @@ sudo dotnet build Kernel -p:NbpfVerify=true
   with the programs sets this by itself.
 - **The BPF code is optimized too**, unless you turn it off. A header you only read fields of is read from the packet instead of being copied to
   the stack, and needless moves, masks and duplicate returns are removed. A method a program calls from one place, or a very short one, becomes part
-  of the program; mark it `[MethodImpl(MethodImplOptions.NoInlining)]` to keep it a function of its own. Loops are not unrolled.
+  of the program; mark it `[MethodImpl(MethodImplOptions.NoInlining)]` to keep it a function of its own. A short loop that walks the packet by its
+  counter is written out round by round, which is the one case where the optimized program can be the longer one.
 - **The object file is a normal one.** Other loaders, such as libbpf and `bpftool`, load what the compiler writes. CI checks this.

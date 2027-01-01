@@ -221,6 +221,12 @@ internal sealed class MBlock(string name)
     internal string Name { get; } = name;
     internal List<MInst> Insts { get; } = [];
 
+    /// <summary>
+    /// For the block of a loop's test: the test holds the first time it is made (a counter that starts at a constant below its constant limit), so the
+    /// loop may as well be entered at its body.
+    /// </summary>
+    internal bool HoldsAtFirst { get; set; }
+
     /// <summary>Blocks this can jump to. Every block ends in explicit jumps, so the targets of its jump instructions are all of its successors.</summary>
     internal IEnumerable<MBlock> Successors => Insts.Where(i => i.Target is not null).Select(i => i.Target!).Distinct();
 

@@ -166,99 +166,96 @@ WideKeys.Route:  ; 52 slots, stack 32 bytes (0 spilled)
         ; insn 2: MapFd routed
         ; insn 38: MapFd routes
 
-WideKeys.Add:  ; 51 slots, stack 32 bytes (0 spilled)
+WideKeys.Add:  ; 50 slots, stack 32 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x0)
     1: w3 = *(u32 *)(r1 + 0x4)
     2: r4 = r2
     3: r4 += 0x1
-    4: if r4 > r3 goto +0x20
-    5: w3 = *(u32 *)(r1 + 0x4)
-    6: r4 = r2
-    7: r4 += 0x2
-    8: if r4 > r3 goto +0x1c
+    4: if r4 > r3 goto +0x1f
+    5: w4 = *(u32 *)(r1 + 0x4)
+    6: r5 = r2
+    7: r5 += 0x2
+    8: if r5 > r4 goto +0x1b
     9: *(u64 *)(r10 - 0x18) = 0x0
    10: *(u64 *)(r10 - 0x10) = 0x0
    11: *(u32 *)(r10 - 0x8) = 0x0
-   12: w3 = *(u8 *)(r2 + 0x0)
-   13: w4 = *(u32 *)(r1 + 0x0)
-   14: w5 = *(u32 *)(r1 + 0x4)
-   15: r0 = r4
-   16: r0 += 0x2e
-   17: if r0 > r5 goto +0x4
-   18: w1 = *(u32 *)(r1 + 0x4)
-   19: r5 = r4
-   20: r5 += 0x36
-   21: if r5 <= r1 goto +0x2
-   22: w1 = 0x0
-   23: goto +0xc
-   24: *(u32 *)(r10 - 0x18) = w3
-   25: r3 = *(u64 *)(r4 + 0x26)
-   26: r5 = r3
-   27: r5 >>= 0x20
-   28: *(u32 *)(r10 - 0x14) = w3
-   29: *(u32 *)(r10 - 0x10) = w5
-   30: r3 = *(u64 *)(r4 + 0x2e)
-   31: r4 = r3
-   32: r4 >>= 0x20
-   33: *(u32 *)(r10 - 0xc) = w3
-   34: *(u32 *)(r10 - 0x8) = w4
-   35: w1 = 0x1
-   36: if w1 != 0x0 goto +0x2
-   37: w0 = 0x2
-   38: exit
-   39: w1 = *(u8 *)(r2 + 0x1)
-   40: *(u32 *)(r10 - 0x20) = w1
-   41: r1 = map[routes] ll
-   43: r2 = r10
-   44: r2 += -0x18
-   45: r3 = r10
-   46: r3 += -0x20
-   47: r4 = 0x0
-   48: call 0x2
-   49: w0 = 0x1
-   50: exit
-        ; insn 41: MapFd routes
+   12: w4 = *(u8 *)(r2 + 0x0)
+   13: r5 = r2
+   14: r5 += 0x2e
+   15: if r5 > r3 goto +0x5
+   16: r3 = r2
+   17: w1 = *(u32 *)(r1 + 0x4)
+   18: r5 = r3
+   19: r5 += 0x36
+   20: if r5 <= r1 goto +0x2
+   21: w1 = 0x0
+   22: goto +0xc
+   23: *(u32 *)(r10 - 0x18) = w4
+   24: r4 = *(u64 *)(r2 + 0x26)
+   25: r5 = r4
+   26: r5 >>= 0x20
+   27: *(u32 *)(r10 - 0x14) = w4
+   28: *(u32 *)(r10 - 0x10) = w5
+   29: r3 = *(u64 *)(r3 + 0x2e)
+   30: r4 = r3
+   31: r4 >>= 0x20
+   32: *(u32 *)(r10 - 0xc) = w3
+   33: *(u32 *)(r10 - 0x8) = w4
+   34: w1 = 0x1
+   35: if w1 != 0x0 goto +0x2
+   36: w0 = 0x2
+   37: exit
+   38: w1 = *(u8 *)(r2 + 0x1)
+   39: *(u32 *)(r10 - 0x20) = w1
+   40: r1 = map[routes] ll
+   42: r2 = r10
+   43: r2 += -0x18
+   44: r3 = r10
+   45: r3 += -0x20
+   46: r4 = 0x0
+   47: call 0x2
+   48: w0 = 0x1
+   49: exit
+        ; insn 40: MapFd routes
 
-WideKeys.Remove:  ; 42 slots, stack 24 bytes (0 spilled)
+WideKeys.Remove:  ; 40 slots, stack 24 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x0)
     1: w3 = *(u32 *)(r1 + 0x4)
     2: r4 = r2
     3: r4 += 0x1
-    4: if r4 > r3 goto +0x1c
+    4: if r4 > r3 goto +0x1a
     5: *(u64 *)(r10 - 0x18) = 0x0
     6: *(u64 *)(r10 - 0x10) = 0x0
     7: *(u32 *)(r10 - 0x8) = 0x0
-    8: w2 = *(u8 *)(r2 + 0x0)
-    9: w3 = *(u32 *)(r1 + 0x0)
-   10: w4 = *(u32 *)(r1 + 0x4)
-   11: r5 = r3
-   12: r5 += 0x2e
-   13: if r5 > r4 goto +0x4
-   14: w1 = *(u32 *)(r1 + 0x4)
-   15: r4 = r3
-   16: r4 += 0x36
-   17: if r4 <= r1 goto +0x2
-   18: w1 = 0x0
-   19: goto +0xc
-   20: *(u32 *)(r10 - 0x18) = w2
-   21: r2 = *(u64 *)(r3 + 0x26)
-   22: r4 = r2
-   23: r4 >>= 0x20
-   24: *(u32 *)(r10 - 0x14) = w2
-   25: *(u32 *)(r10 - 0x10) = w4
-   26: r2 = *(u64 *)(r3 + 0x2e)
-   27: r3 = r2
-   28: r3 >>= 0x20
-   29: *(u32 *)(r10 - 0xc) = w2
-   30: *(u32 *)(r10 - 0x8) = w3
-   31: w1 = 0x1
-   32: if w1 != 0x0 goto +0x2
-   33: w0 = 0x2
-   34: exit
-   35: r1 = map[routes] ll
-   37: r2 = r10
-   38: r2 += -0x18
-   39: call 0x3
-   40: w0 = 0x1
-   41: exit
-        ; insn 35: MapFd routes
+    8: w4 = *(u8 *)(r2 + 0x0)
+    9: r5 = r2
+   10: r5 += 0x2e
+   11: if r5 > r3 goto +0x4
+   12: w1 = *(u32 *)(r1 + 0x4)
+   13: r3 = r2
+   14: r3 += 0x36
+   15: if r3 <= r1 goto +0x2
+   16: w1 = 0x0
+   17: goto +0xc
+   18: *(u32 *)(r10 - 0x18) = w4
+   19: r3 = *(u64 *)(r2 + 0x26)
+   20: r4 = r3
+   21: r4 >>= 0x20
+   22: *(u32 *)(r10 - 0x14) = w3
+   23: *(u32 *)(r10 - 0x10) = w4
+   24: r2 = *(u64 *)(r2 + 0x2e)
+   25: r3 = r2
+   26: r3 >>= 0x20
+   27: *(u32 *)(r10 - 0xc) = w2
+   28: *(u32 *)(r10 - 0x8) = w3
+   29: w1 = 0x1
+   30: if w1 != 0x0 goto +0x2
+   31: w0 = 0x2
+   32: exit
+   33: r1 = map[routes] ll
+   35: r2 = r10
+   36: r2 += -0x18
+   37: call 0x3
+   38: w0 = 0x1
+   39: exit
+        ; insn 33: MapFd routes

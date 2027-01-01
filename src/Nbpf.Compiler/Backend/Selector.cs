@@ -63,7 +63,7 @@ internal sealed partial class Selector
         LayOutFrame();
         foreach (var block in _fn.Blocks)
         {
-            var mb = new MBlock(block.Name);
+            var mb = new MBlock(block.Name) { HoldsAtFirst = _verifierRanges.HoldsAtFirst(block) };
             _blocks[block] = mb;
             _m.Blocks.Add(mb);
         }

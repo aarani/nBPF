@@ -14,6 +14,9 @@ namespace Nbpf.Compiler.Optimization;
 /// <item><b>Loads.</b> A load finds the value an earlier load of the same bytes found, or the value a store put there, with nothing in between that may
 /// have written those bytes: a store, a zeroing, an atomic operation or a <c>TryRead</c> into bytes that may be the same ones. Whether a store may be into
 /// the packet is <see cref="PacketWrites"/>'s answer, so that a store to a map value between two reads of a header field does not part them.</item>
+/// <item><b>The packet's ends.</b> <c>ctx.Packet</c>, <c>ctx.Data</c> and <c>ctx.DataEnd</c> are loads of the context, and two of them with no call between
+/// are the same pointers. One pair then serves every check made through them, which is what the verifier gives the checked range to: all the pointers
+/// made from one load.</item>
 /// <item><b>Where ways meet.</b> A place that holds one value on one way and another on the other (<c>r.L4 = ip.Protocol</c> in one branch,
 /// <c>r.L4 = ip6.Nexthdr</c> in the other) holds, after they meet, whichever the way taken left: a phi of the two, made only if a load then reads it.
 /// Round a loop too, where a field added to in every round is the phi of what it was before the loop and what the last round stored.</item>
@@ -82,8 +85,15 @@ internal sealed class CommonValues
         foreach (var block in function.Blocks)
             block.Insts.RemoveAll(replace.ContainsKey);
         foreach (var inst in function.Instructions)
+        {
             for (var i = 0; i < inst.Operands.Count; i++)
                 inst.Operands[i] = Final(inst.Operands[i]);
+            if (inst.Reuses is { } reused)
+                inst.Reuses = Final(reused);
+            if (inst.Aux is Analysis.PacketCover cover && replace.ContainsKey(cover.Check))
+                inst.Aux = cover with { Check = Final(cover.Check) };
+        }
+
         return true;
     }
 
@@ -117,6 +127,10 @@ internal sealed class CommonValues
             // The same register as what they are made from.
             case Op.Refine or Op.MapValueRef or Op.InnerMap when Operand(0) >= 0:
                 number = Operand(0);
+                break;
+            // What the context holds of the packet, until a call that may move it.
+            case Op.PacketOf or Op.PacketData or Op.PacketDataEnd when inst.Reuses is null && inst.Aux is null && inst.Operands.Count == 1 && Operand(0) >= 0:
+                number = Shared((inst.Op, inst.Sub, inst.Imm, inst.Shape, Operand(0), -2, null));
                 break;
             case Op.PacketRefAt when Operand(0) >= 0 && Operand(1) >= 0:
                 number = Shared((inst.Op, 0, inst.Imm, inst.Shape, Operand(0), Operand(1), inst.Aux));
@@ -351,6 +365,16 @@ internal sealed class CommonValues
         {
             // Not what is computed from constants alone: that is a constant, which costs nothing to have twice and a register to have once.
             case Op.Binary or Op.Unary or Op.Convert or Op.Bswap when Computes(inst) && IsScalar(inst) && inst.Operands.All(IsScalar) && inst.Operands.Any(o => o.Op != Op.Const):
+            {
+                var number = _number[inst];
+                if (!state.Values.TryGetValue(number, out var same) || CallBetween(same, inst))
+                    state.Values[number] = inst;
+                else if (replace is not null && same != inst)
+                    replace[inst] = same;
+                return;
+            }
+
+            case Op.PacketOf or Op.PacketData or Op.PacketDataEnd when inst.Reuses is null && inst.Aux is null && inst.Operands.Count == 1:
             {
                 var number = _number[inst];
                 if (!state.Values.TryGetValue(number, out var same) || CallBetween(same, inst))

@@ -88,6 +88,18 @@ public sealed class IlToIr
                 }
             }
 
+            // A short loop over a packet is written as its rounds, where that is not much longer, and what a loop that stays one computes the same
+            // in every round is computed before it.
+            var measuring = new PacketWrites(callersFirst);
+            foreach (var function in module.Functions)
+            {
+                if (LoopUnroller.Run(function, measuring) | LoopInvariants.Run(function, measuring))
+                {
+                    StackAccounting.Frame(function);
+                    Verified(function);
+                }
+            }
+
             var packets = new PacketWrites(callersFirst);
             foreach (var function in module.Functions)
             {
@@ -101,6 +113,9 @@ public sealed class IlToIr
                 }
 
                 Simplify.Run(function);
+                // A branch on what is now a constant is a jump, and what is left may simplify again.
+                while (Branches.Fold(function))
+                    Simplify.Run(function);
                 Verified(function);
             }
         }

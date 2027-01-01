@@ -32,6 +32,12 @@ internal sealed class ValueRanges(bool asTheVerifier = false, IrFunction? functi
         return _flow is null || value.Shape != IrShape.I32 ? max : _flow.Narrow(value, at, max, Relied, distrusted);
     }
 
+    /// <summary>
+    /// Whether a block is the head of a loop whose test is in it and holds the first time it is made: the loop is one the verifier walks with an exact
+    /// counter, for one round at the least.
+    /// </summary>
+    internal bool HoldsAtFirst(IrBlock header) => _flow?.LoopAt(header) is { Rounds: >= 1, Test: { } test } && test.Block == header;
+
     /// <summary>An operand's value where the instruction that reads it is.</summary>
     private uint Operand(IrInst user, int index) => Max(user.Operands[index], user.Block);
 
