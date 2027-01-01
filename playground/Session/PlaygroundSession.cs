@@ -3,13 +3,10 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
-using Microsoft.CodeAnalysis.Emit;
 using Microsoft.CodeAnalysis.Host.Mef;
 using Microsoft.CodeAnalysis.Text;
-using Nbpf.Compiler;
-using Nbpf.Compiler.Backend;
-using Nbpf.Compiler.Frontend;
-using Nbpf.Compiler.IL;
+using Nbpf.Compiler.Helpers;
+using Nbpf.Live;
 using RoslynSeverity = Microsoft.CodeAnalysis.DiagnosticSeverity;
 
 namespace Nbpf.Playground;
@@ -49,6 +46,9 @@ public sealed partial class PlaygroundSession
 
         var workspace = new AdhocWorkspace(MefHostServices.Create(MefHostServices.DefaultAssemblies));
         _solution = workspace.CurrentSolution.AddProject(Info(_kernel, KernelAssembly, OutputKind.DynamicallyLinkedLibrary, kernelReferences));
+        // What Nbpf.Compiler.targets says on a program's assembly: its objects are written, so the host's classes follow its source (as in any editor).
+        _solution = _solution.AddDocument(DocumentId.CreateNewId(_kernel), "AssemblyInfo.g.cs", SourceText.From(
+            "[assembly: System.Reflection.AssemblyMetadata(\"NbpfObjects\", \"true\")]", Encoding.UTF8));
         if (files.Keys.Any(p => p.StartsWith("Host/", StringComparison.Ordinal)))
         {
             _host = ProjectId.CreateNewId();
@@ -59,6 +59,9 @@ public sealed partial class PlaygroundSession
             _solution = _solution.AddDocument(DocumentId.CreateNewId(_host), "GlobalUsings.g.cs", SourceText.From(
                 "global using System; global using System.Collections.Generic; global using System.IO; global using System.Linq; global using System.Threading; global using System.Threading.Tasks;", Encoding.UTF8));
         }
+
+        if (_host is not null)
+            ConfigureHost();
 
         foreach (var (path, text) in files)
         {
@@ -164,48 +167,32 @@ public sealed partial class PlaygroundSession
 
     private void CompileKernel(Compilation kernel, List<Problem> problems, Dictionary<string, string> instructions)
     {
-        var assembly = Path.Combine(_work, KernelAssembly + ".dll");
-        using (var pe = File.Create(assembly))
-        using (var pdb = File.Create(Path.ChangeExtension(assembly, ".pdb")))
-        {
-            var emitted = kernel.Emit(pe, pdb, options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb));
-            if (!emitted.Success)
-            {
-                // Some errors are only found when the assembly is written. The warnings among these were reported with the compilation's.
-                Add(problems, emitted.Diagnostics.Where(d => d.Severity == RoslynSeverity.Error), "Kernel/");
-                return;
-            }
-        }
-
         // The object's line information quotes the source from the files the PDB names.
         foreach (var path in _documents.Keys.Where(p => p.StartsWith("Kernel/", StringComparison.Ordinal)))
             File.WriteAllText(FullPath(path), Document(path).GetTextAsync().Result.ToString());
 
-        var diagnostics = new DiagnosticBag();
-        var objects = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        using (var set = new AssemblySet())
+        // What an editor's analyzer reports of the project, with each object disassembled beside it. With no [BpfObject] class there is nothing.
+        var build = LiveCompiler.Build((CSharpCompilation)kernel, CompilerOptions.Default, CancellationToken.None, listing: true);
+        if (build is { Errors.IsEmpty: false })
         {
-            set.AddSearchDirectory(_references);
-            var models = ObjectModelReader.Read(set.Open(assembly), diagnostics);
-            BpfCompiler.CheckObjectNames(models, diagnostics);
-            foreach (var model in models)
-            {
-                var result = BpfCompiler.Compile(model, diagnostics);
-                if (result.Code is { } code)
-                {
-                    var text = new StringWriter();
-                    Disassembler.Write(code, text, withLines: true);
-                    instructions[model.Name] = text.ToString().TrimStart('\r', '\n');
-                }
-
-                if (result.ObjectFile is { } bytes)
-                    objects[BpfCompiler.FileName(model)] = bytes;
-            }
+            // Some errors are only found when the assembly is written. The warnings among these were reported with the compilation's.
+            Add(problems, build.Errors, "Kernel/");
+            return;
         }
 
+        var objects = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        foreach (var built in build?.Objects ?? [])
+        {
+            if (built.Listing is { } listing)
+                instructions[built.Name] = listing;
+            if (built.ObjectFile is { } bytes)
+                objects[built.Name + ".bpf.o"] = bytes;
+        }
+
+        var diagnostics = build?.Diagnostics ?? [];
         foreach (var diagnostic in diagnostics)
             problems.Add(ToProblem(diagnostic, kernel));
-        if (!diagnostics.HasErrors)
+        if (!diagnostics.Any(d => d.Severity == Compiler.DiagnosticSeverity.Error))
             UpdateSkeletons(objects);
     }
 
@@ -213,26 +200,13 @@ public sealed partial class PlaygroundSession
     private Problem ToProblem(Compiler.Diagnostic diagnostic, Compilation kernel)
     {
         var severity = diagnostic.Severity == Compiler.DiagnosticSeverity.Error ? "error" : "warning";
-        if (diagnostic.Location is { } at)
-            return new Problem(RelativePath(at.File), new Range(at.Line - 1, at.Column - 1, Math.Max(at.EndLine, at.Line) - 1, at.EndLine > 0 ? at.EndColumn - 1 : at.Column),
-                severity, diagnostic.Code, diagnostic.Message);
-
-        if (diagnostic.Member is { } member && Find(kernel, member) is { } location)
-            return new Problem(RelativePath(location.GetLineSpan().Path), ToRange(location.GetLineSpan().Span), severity, diagnostic.Code, diagnostic.Message);
-
-        return new Problem(First("Kernel/")!, Top, severity, diagnostic.Code, diagnostic.Message);
+        var location = LiveCompiler.Locate(kernel, diagnostic);
+        if (location == Location.None)
+            return new Problem(First("Kernel/")!, Top, severity, diagnostic.Code, diagnostic.Message);
+        return new Problem(RelativePath(location.GetLineSpan().Path), ToRange(location.GetLineSpan().Span), severity, diagnostic.Code, diagnostic.Message);
     }
 
-    /// <summary>Where a type, or <c>Type.Member</c>, by its metadata name is declared.</summary>
-    private static Location? Find(Compilation compilation, string name)
-    {
-        if (compilation.GetTypeByMetadataName(name) is { } type)
-            return type.Locations.FirstOrDefault(l => l.IsInSource);
-        var dot = name.LastIndexOf('.');
-        return dot < 0 ? null : compilation.GetTypeByMetadataName(name[..dot])?.GetMembers(name[(dot + 1)..]).FirstOrDefault()?.Locations.FirstOrDefault(l => l.IsInSource);
-    }
-
-    /// <summary>Hands the objects to the host project's generator as a build does: additional files, each with the assembly it was compiled from.</summary>
+    /// <summary>Hands the objects of the last build to the host project's generator as a build does: additional files, each with the assembly it was compiled from.</summary>
     private void UpdateSkeletons(Dictionary<string, byte[]> objects)
     {
         if (_host is null)
@@ -260,8 +234,13 @@ public sealed partial class PlaygroundSession
             _objects[name] = (id, content);
         }
 
-        // The build properties and item metadata the generator asks for, which MSBuild writes to a global config too.
-        var config = new StringBuilder("is_global = true\nbuild_property.RootNamespace = Host\n");
+        ConfigureHost();
+    }
+
+    /// <summary>The build properties and item metadata the generator asks for, which MSBuild writes to a global config too.</summary>
+    private void ConfigureHost()
+    {
+        var config = new StringBuilder("is_global = true\nbuild_property.RootNamespace = Host\nbuild_property.NbpfEmbedObjects = true\n");
         foreach (var name in _objects.Keys.Order(StringComparer.Ordinal))
             config.Append($"\n[{FullPath(name + ".base64")}]\nbuild_metadata.AdditionalFiles.NbpfAssembly = {KernelAssembly}\n");
         var text = SourceText.From(config.ToString(), Encoding.UTF8);
@@ -271,7 +250,7 @@ public sealed partial class PlaygroundSession
             return;
         }
 
-        _hostConfig = DocumentId.CreateNewId(_host);
+        _hostConfig = DocumentId.CreateNewId(_host!);
         _solution = _solution.AddAnalyzerConfigDocuments([DocumentInfo.Create(_hostConfig, ".globalconfig", filePath: FullPath("Host/.globalconfig"),
             loader: TextLoader.From(TextAndVersion.Create(text, VersionStamp.Create())))]);
     }

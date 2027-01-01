@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -17,8 +18,11 @@ using Diagnostic = Nbpf.Compiler.Diagnostic;
 /// <summary>One object of a program project, by its class's name: the file a build would write, and what it disassembles to, each null when not made.</summary>
 internal sealed record LiveObject(string Name, byte[]? ObjectFile, string? Listing);
 
-/// <summary>What the compiler makes of a program project as it is: what a build of it would report, and its objects.</summary>
-internal sealed record LiveBuild(IReadOnlyList<Diagnostic> Diagnostics, IReadOnlyList<LiveObject> Objects);
+/// <summary>
+/// What the compiler makes of a program project as it is: what a build of it would report, and its objects. <paramref name="Errors"/> are the C# compiler's, when
+/// the project's assembly could not be written, and there is nothing else then.
+/// </summary>
+internal sealed record LiveBuild(IReadOnlyList<Diagnostic> Diagnostics, IReadOnlyList<LiveObject> Objects, ImmutableArray<Microsoft.CodeAnalysis.Diagnostic> Errors);
 
 /// <summary>
 /// The compiler over a Roslyn compilation, which is what an editor has of a program project: emitted in memory as a build emits it (optimized), and compiled by
@@ -59,26 +63,27 @@ internal static class LiveCompiler
     }
 
     /// <summary>
-    /// What a build of the project would report and write, with these options; null when it has no <c>[BpfObject]</c> class, or its C# does not compile, which the
-    /// editor says itself. With <c>listing</c>, each object is disassembled too, with the C# line of each instruction, which takes compiling every object again:
-    /// nothing kept is used or kept.
+    /// What a build of the project would report and write, with these options; null when it has no <c>[BpfObject]</c> class. With <c>listing</c>, each object is
+    /// disassembled too, with the C# line of each instruction, which takes compiling every object again: nothing kept is used or kept, and a project with no
+    /// program is emitted all the same, for what only that finds wrong with it.
     /// </summary>
     internal static LiveBuild? Build(CSharpCompilation compilation, CompilerOptions options, CancellationToken token, bool listing = false)
     {
         var sources = SourcesOf(compilation, token);
-        if (sources.Count == 0)
+        if (sources.Count == 0 && !listing)
             return null;
 
         var declarations = sources.OrderBy(s => s.Class.ToDisplayString(), StringComparer.Ordinal).SelectMany(s => s.Declarations).ToList();
         var key = Key(options) + string.Concat(sources.Select(s => s.Fingerprint).Order(StringComparer.Ordinal));
         if (!listing && Builds.TryGetValue(key, out var kept))
-            return new LiveBuild(kept.Diagnostics.Select(d => Back(d, declarations)).ToList(), kept.Objects);
+            return new LiveBuild(kept.Diagnostics.Select(d => Back(d, declarations)).ToList(), kept.Objects, []);
 
-        if (Emit(compilation, token) is not { } image)
-            return null;
+        var errors = ImmutableArray<Microsoft.CodeAnalysis.Diagnostic>.Empty;
+        if (Emit(compilation, token, e => errors = e) is not { } image)
+            return new LiveBuild([], [], errors);
         using var set = Open(compilation, image, token, out var assembly);
         if (assembly is null)
-            return null;
+            return new LiveBuild([], [], errors);
 
         var diagnostics = new DiagnosticBag();
         var listings = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -105,7 +110,7 @@ internal static class LiveCompiler
         });
 
         var objects = results.Select(r => new LiveObject(Name(r.Model), r.ObjectFile, listings.TryGetValue(r.Model.Name, out var text) ? text : null)).ToList();
-        var build = new LiveBuild(diagnostics.ToList(), objects);
+        var build = new LiveBuild(diagnostics.ToList(), objects, []);
         if (!listing)
             Keep(Builds, key, new KeptBuild(build.Diagnostics.Select(d => Place(d, declarations)).ToList(), objects));
         return build;
@@ -231,8 +236,8 @@ internal static class LiveCompiler
 
     // ------------------------------------------------------------ the assemblies in memory
 
-    /// <summary>The project's assembly as a build makes a program's (optimized), with its PDB; null when its C# does not compile.</summary>
-    private static Image? Emit(CSharpCompilation compilation, CancellationToken token)
+    /// <summary>The project's assembly as a build makes a program's (optimized), with its PDB; null when its C# does not compile, with what is wrong given to <paramref name="failed"/>.</summary>
+    private static Image? Emit(CSharpCompilation compilation, CancellationToken token, Action<ImmutableArray<Microsoft.CodeAnalysis.Diagnostic>>? failed = null)
     {
         if (Images.TryGetValue(compilation, out var known))
             return known;
@@ -242,13 +247,17 @@ internal static class LiveCompiler
         Interlocked.Increment(ref Emitted);
         var result = optimized.Emit(assembly, symbols, options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb), cancellationToken: token);
         if (!result.Success)
+        {
+            failed?.Invoke(result.Diagnostics.Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error).ToImmutableArray());
             return null;
+        }
         return Images.GetValue(compilation, _ => new Image(assembly.ToArray(), symbols.ToArray()));
     }
 
     /// <summary>
     /// The set the compiler reads: the project's assembly, the projects it references emitted in memory too, and the folders of the assemblies it references, where
-    /// the compiler finds the bodies of what a program calls, but not the framework's, as a build leaves them out.
+    /// the compiler finds the bodies of what a program calls. The framework's folder is left out, as a build leaves the framework's references out, unless an
+    /// assembly of Nbpf's is in it too (the playground keeps all its references in one).
     /// </summary>
     private static AssemblySet Open(Compilation compilation, Image image, CancellationToken token, out LoadedAssembly? assembly)
     {
@@ -270,7 +279,8 @@ internal static class LiveCompiler
                     References(project);
                 }
                 else if (reference is PortableExecutableReference { FilePath: { } path } && Path.GetDirectoryName(path) is { Length: > 0 } directory
-                         && directories.Add(directory) && !File.Exists(Path.Combine(directory, "System.Runtime.dll")))
+                         && (Path.GetFileName(path).StartsWith("Nbpf.", StringComparison.Ordinal) || !File.Exists(Path.Combine(directory, "System.Runtime.dll")))
+                         && directories.Add(directory))
                     set.AddSearchDirectory(directory);
             }
         }

@@ -67,7 +67,7 @@ public sealed class ProgramAnalyzer : DiagnosticAnalyzer
                 }
             }
 
-            if (build is not null)
+            if (build is { Errors.IsEmpty: true })
                 Report(compilation, build, model);
         });
     }
