@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     The skeleton generator: a Roslyn incremental source generator that gives a host application a typed class for each BPF object it embeds (Nbpf.Core.targets), so
-    the object's programs, maps and read-only globals are C# members, not strings. A build-time tool: the package has the generator and the two parsers it reads an
-    object with, in analyzers/dotnet/cs, and nothing to reference. netstandard2.0, because a generator runs inside the C# compiler (docs/design-time/verifier-analyzer-and-pinned-btf.md).
+    the object's programs, maps and read-only globals are C# members, not strings. A build-time tool: the package has the generator and what it reads objects with,
+    and what compiles a referenced project's programs in an editor (Nbpf.Live and the compiler), in analyzers/dotnet/cs, and nothing to reference. net10.0, as the
+    compiler is: every supported C# host runs it (docs/compiler/editor-diagnostics-and-live-skeletons.md).
   -->
   <PropertyGroup>
     <Description>Generates a typed skeleton class for each BPF object a project embeds: its programs, maps and read-only globals as C# members. A build-time tool, run by the C# compiler.</Description>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Nbpf.SourceGen</RootNamespace>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeSymbols>false</IncludeSymbols>
@@ -16,13 +17,12 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
-    <!-- Release tracking is for analyzers that ship rule sets and change them between versions; this has one warning. -->
-    <NoWarn>$(NoWarn);RS2008</NoWarn>
-    <!-- The generator and what it reads objects with travel together: the compiler loads analyzers from one folder. -->
-    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <IsAotCompatible>false</IsAotCompatible>
+    <!-- Release tracking is for analyzers that ship rule sets and change them between versions; this has a few warnings.
+         RS1038 and RS1041: an analyzer for older compiler hosts would be netstandard2.0 and reference no workspaces; the hosts this one is for are not those. -->
+    <NoWarn>$(NoWarn);RS2008;RS1038;RS1041</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Shared/IsExternalInit.cs" Link="Shared/IsExternalInit.cs" />
     <Compile Include="../Shared/BtfRecords.cs" Link="Shared/BtfRecords.cs" />
     <Compile Include="../Shared/BtfDatasecFixup.cs" Link="Shared/BtfDatasecFixup.cs" />
     <Compile Include="../Shared/GlobalDataSections.cs" Link="Shared/GlobalDataSections.cs" />
@@ -31,16 +31,16 @@
   <ItemGroup>
     <ProjectReference Include="../Nbpf.Btf/Nbpf.Btf.csproj" />
     <ProjectReference Include="../Nbpf.Elf/Nbpf.Elf.csproj" />
+    <ProjectReference Include="../Nbpf.Live/Nbpf.Live.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Nbpf.Compiler.Tests" />
   </ItemGroup>
-  <!-- The generator and its two parsers, where the C# compiler looks for analyzers in a package. -->
+  <!-- The generator and what it loads, where the C# compiler looks for analyzers in a package. -->
   <Target Name="IncludeAnalyzerFiles" BeforeTargets="_GetPackageFiles" DependsOnTargets="Build">
     <ItemGroup>
-      <None Include="$(OutputPath)Nbpf.SourceGen.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
-      <None Include="$(OutputPath)Nbpf.Btf.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
-      <None Include="$(OutputPath)Nbpf.Elf.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
+      <None Include="$(OutputPath)Nbpf.SourceGen.dll;$(OutputPath)Nbpf.Live.dll;$(OutputPath)Nbpf.Compiler.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
+      <None Include="$(OutputPath)Nbpf.Core.dll;$(OutputPath)Nbpf.Kernel.dll;$(OutputPath)Nbpf.Btf.dll;$(OutputPath)Nbpf.Elf.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
     </ItemGroup>
   </Target>
 </Project>

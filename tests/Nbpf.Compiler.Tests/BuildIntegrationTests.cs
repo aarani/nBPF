@@ -356,11 +356,10 @@ public sealed class BuildIntegrationTests : IDisposable
 
     /// <summary>A library that references the program's project and has the loader's targets, built as Debug like an application.</summary>
     /// <summary>
-    /// The generator as a project reference, which is what a package's <c>analyzers/dotnet/cs</c> folder is to NuGet: the compiler loads an analyzer's dependencies only from the
-    /// analyzers it is given, so the two parsers it reads an object with are given too.
+    /// The generator as built, which is what a package's <c>analyzers/dotnet/cs</c> folder is to NuGet: the compiler loads an analyzer's dependencies only from the
+    /// analyzers it is given, so what the generator reads objects and compiles programs with is given too.
     /// </summary>
-    private string AnalyzerReferences => string.Concat(new[] { "Nbpf.SourceGen", "Nbpf.Btf", "Nbpf.Elf" }.Select(name =>
-        $"""<ProjectReference Include="{Path.Combine(Root, "src", name, name + ".csproj")}" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />"""));
+    private string AnalyzerReferences => $"""<Analyzer Include="{Path.Combine(Root, "src", "Nbpf.SourceGen", "bin", Configuration, "net10.0", "*.dll")}" />""";
 
     private void WriteHost(bool skeleton = false)
     {
@@ -703,6 +702,7 @@ public sealed class BuildIntegrationTests : IDisposable
         Assert.Contains("public ushort? Limit { get; init; }", source);
         Assert.Contains("public const ushort Limit = 5;", source);
         Assert.Contains("public ulong Calls", source);
+        // A build takes nothing from the referenced project's source: the classes are of the objects it wrote.
         // The event is the program's own struct, which the host references: used as it is, not written a second time into the class.
         Assert.Contains("BpfRingBuf<global::PacketEvent> Events", source);
         Assert.DoesNotContain("public struct PacketEvent", source);

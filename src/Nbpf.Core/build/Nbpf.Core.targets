@@ -31,7 +31,11 @@
     <_NbpfHostProject>true</_NbpfHostProject>
   </PropertyGroup>
 
-  <!-- What the skeleton generator (Nbpf.SourceGen, when the project has it) may read: where to put the classes it writes, and which project each object came from. -->
+  <!-- What the skeleton generator (Nbpf.SourceGen, when the project has it) may read: where to put the classes it writes, and which project each object came from.
+       NbpfEmbedObjects also says that an editor, which has each referenced project's source, is to have the classes of what that source says now. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="NbpfEmbedObjects" />
+  </ItemGroup>
   <ItemGroup Condition="'$(NbpfEmbedObjects)' == 'true'">
     <CompilerVisibleProperty Include="RootNamespace" />
     <CompilerVisibleProperty Include="NbpfSkeletonNamespace" />

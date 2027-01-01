@@ -41,6 +41,15 @@
     <NbpfVerify Condition="'$(NbpfVerify)' == ''">false</NbpfVerify>
   </PropertyGroup>
 
+  <!-- Said on the assembly for an editor, whose host projects see this project's source and not its objects: a build of it writes objects for them, so the
+       skeleton generator there makes their classes from the source. -->
+  <ItemGroup Condition="'$(_NbpfRequested)' != 'false'">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>NbpfObjects</_Parameter1>
+      <_Parameter2>true</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <!-- In an editor, what the compiler says follows the source, with no build: the analyzer of this package (Nbpf.Analyzers) compiles the project as it is being
        written, in the editor's C# host, with these properties. A build does not run it, the targets below report instead: an editor's background build is what
        hands the analyzer over to the editor, and a real one takes it off the compiler's command line. -->
@@ -54,7 +63,7 @@
 
   <Target Name="_NbpfEditorAnalyzersOnly" BeforeTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
     <ItemGroup>
-      <_NbpfEditorAnalyzer Include="@(Analyzer)" Condition="'%(Filename)' == 'Nbpf.Analyzers'" />
+      <_NbpfEditorAnalyzer Include="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'Nbpf.Analyzers'" />
       <Analyzer Remove="@(_NbpfEditorAnalyzer)" />
     </ItemGroup>
   </Target>
