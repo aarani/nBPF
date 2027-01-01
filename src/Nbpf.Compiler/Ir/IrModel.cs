@@ -293,6 +293,12 @@ public sealed class IrFunction(string name, ClrMethod method)
     /// <summary>Whether the function is compiled to cost less where that changes nothing it does (<c>CompilerOptions.Optimize</c>); false for the plain translation.</summary>
     public bool Optimize { get; internal init; } = true;
 
+    /// <summary>
+    /// True for a function the kernel calls back (<c>bpf_loop</c>, <c>bpf_for_each_map_elem</c>, a timer, a comparison of tree nodes). The verifier walks such a
+    /// function round by round and, from Linux 6.8, forgets between rounds what it knew of a scalar it did not need exactly.
+    /// </summary>
+    public bool IsCallback { get; internal set; }
+
     /// <summary>The register (from 0) the first parameter arrives in: not 0 for a callback whose kernel signature passes something first.</summary>
     public int FirstParameterRegister { get; internal init; }
 

@@ -700,7 +700,10 @@ internal sealed partial class Selector
             // Where the verifier works the bound out for itself (a byte, a masked value, such a value times four plus a constant), the comparison is not made.
             var variable = Reg(offset);
             Mov(pointer, cursor[0], false);
-            if (!_fn.Optimize || _verifierRanges.Max(offset) > MaxPacketOffset - size)
+            // Not in a function the kernel calls back: there a newer verifier widens what it knew of a scalar between rounds, so the comparison stays.
+            // (No program can get a cursor into a callback today: a callback's context is an unmanaged struct, and a cursor and every program context are
+            // ref structs. This is for the day one can.)
+            if (!_fn.Optimize || _fn.IsCallback || _verifierRanges.Max(offset) > MaxPacketOffset - size)
                 FailJump(Isa.Jmp(Isa.JGT, Isa.K, true), variable, imm: MaxPacketOffset - size);
             var wide = _m.NewVirtual();
             Mov(wide, variable, true);
