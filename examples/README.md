@@ -15,6 +15,7 @@ The code of the [tutorial on nbpf.io](https://nbpf.io/learn/tutorial/setup), whi
 `[BpfObject]` class for each chapter, and each `Host.<Chapter>/` is that chapter's application: its `Program.cs` is what the page tells the reader to put
 in their own `Host/Program.cs`. `Tests/` is an xunit project that tests the firewall with `Nbpf.Testing`, the code of the how-to page on testing a program.
 The pages show these files, and the website's build fails if a page and its file differ.
+Chapter 8 shows the message of a refused load as the release after `0.1.0-preview.6` writes it, with the line of C# it is about.
 
 | Chapter | Object | What it teaches |
 |---|---|---|

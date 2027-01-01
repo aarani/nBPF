@@ -13,7 +13,7 @@ There are three moments at which things go wrong, and each has its own kind of m
 | When | Who says no | What you see |
 |---|---|---|
 | `dotnet build` | The nBPF compiler | A build error `NBPF....` at a line of your C# |
-| `Load()` | The kernel | An exception: the verifier refused, or you lack permission |
+| `Load()` | The kernel | An exception: the verifier refused a line of your C#, or you lack permission |
 | `Attach()` | The kernel | An exception: the hook is not there |
 
 ## At build time: NBPF errors
@@ -51,8 +51,9 @@ To see them without installing anything, open a program that makes the mistake, 
 
 ## At load time: the verifier
 
-A program that builds can still be refused by the kernel, because the real verifier checks more than the compiler can predict.
-`Load()` then throws a `BpfVerifierException` that carries the kernel's own explanation. The other exception you will meet early is
+A program that builds can still be refused by the kernel, because the real verifier checks more than the compiler can predict, and
+the machine you deploy to can run another kernel than yours. `Load()` then throws a `BpfVerifierException` whose message begins with
+the line of your C# where the kernel stopped and what to change there. The other exception you will meet early is
 `BpfPermissionException`: you are not root.
 
 <!-- sample: examples/Tutorial/Host.Debugging/Program.cs -->
@@ -72,9 +73,10 @@ try
 }
 catch (BpfVerifierException e)
 {
-    // The kernel refused the program. Its log says which instruction, and why.
+    // The kernel refused the program. The message begins with the line of your C# and what to change there;
+    // the kernel's own log follows it.
     Console.WriteLine($"The verifier refused {e.ProgramName}:");
-    Console.WriteLine(e.VerifierLog);
+    Console.WriteLine(e.Message);
 }
 catch (BpfPermissionException)
 {
@@ -82,8 +84,26 @@ catch (BpfPermissionException)
 }
 ```
 
-The verifier's log is a listing of BPF instructions with the state of every register, and its last lines say what was wrong. It
-is not easy reading. nBPF can read it for you: build with verification turned on, on a Linux machine as root, and the build
+To see one, change `License = "GPL"` to `License = "Proprietary"` in `Kernel/Debugging.cs` (shown below) and run again:
+`Bpf.TracePrintk` is only for GPL programs, which the compiler does not check and the kernel does.
+
+```text
+The verifier refused OnExec:
+/home/you/nbpf-tutorial/Kernel/Debugging.cs(12,9): 'bpf_trace_printk' may only be called from a GPL-licensed program, and this
+object's license is 'Proprietary'. Declare [BpfObject(License = "GPL")] on the class, or avoid the helper (the kernel said: cannot
+call GPL-restricted function from non-GPL compatible program).
+The BPF verifier rejected the program.
+--- verifier log ---
+...
+```
+
+The first line is what to read. The verifier's log under it is a listing of BPF instructions with the state of every register, and it
+is there for when the first line is not enough. The exception has the parts on their own too: `SourceFile`, `SourceLine`,
+`SourceColumn`, `Explanation` and `VerifierLog`. A kernel that lacks something a program uses throws
+`BpfFeatureUnsupportedException`, and a program too large to verify `BpfProgramTooLargeException`; their messages begin the same
+way. The line and the advice come with the release after `0.1.0-preview.6`: with that one, the message has the log alone.
+
+The same check can run before your application does: build with verification turned on, on a Linux machine as root, and the build
 itself loads each program into the kernel and reports a refusal as an `NBPF7...` error at the C# line it came from.
 
 ```bash
