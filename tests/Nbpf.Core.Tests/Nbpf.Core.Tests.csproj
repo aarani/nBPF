@@ -22,6 +22,15 @@
     <ProjectReference Include="../../src/Nbpf.Testing/Nbpf.Testing.csproj" />
     <ProjectReference Include="../../src/Nbpf.Elf/Nbpf.Elf.csproj" />
     <ProjectReference Include="../../src/Nbpf.Btf/Nbpf.Btf.csproj" />
+    <!-- RefusedProgramTests: C# programs the kernel refuses, their objects embedded and their skeletons written by what an application has (the targets
+         imported below), and `nbpf-compiler verify` to compare with. -->
+    <ProjectReference Include="../Nbpf.Core.Tests.Programs/Nbpf.Core.Tests.Programs.csproj" />
+    <ProjectReference Include="../../src/Nbpf.Compiler/Nbpf.Compiler.csproj" />
+    <!-- The generator, built first, with the two parsers it loads: a project reference alone would hand the C# compiler its assembly and not theirs. -->
+    <ProjectReference Include="../../src/Nbpf.SourceGen/Nbpf.SourceGen.csproj" ReferenceOutputAssembly="false" />
+    <Analyzer Include="../../src/Nbpf.SourceGen/bin/$(Configuration)/netstandard2.0/Nbpf.SourceGen.dll" />
+    <Analyzer Include="../../src/Nbpf.SourceGen/bin/$(Configuration)/netstandard2.0/Nbpf.Btf.dll" />
+    <Analyzer Include="../../src/Nbpf.SourceGen/bin/$(Configuration)/netstandard2.0/Nbpf.Elf.dll" />
   </ItemGroup>
   <ItemGroup>
     <!-- Linked, not copied: eng/gen-fixtures.sh regenerates a single .o and the
@@ -35,6 +44,8 @@
     <None Include="../Nbpf.Elf.Tests/Fixtures/extern.bpf.o"
           Link="Fixtures/extern.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/module-*.bpf.o" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/refused.bpf.o"
+          Link="Fixtures/refused.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/sample.bpf.o"
           Link="Fixtures/sample.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o"
@@ -114,4 +125,5 @@
     <None Include="../Nbpf.Btf.Tests/Fixtures/vmlinux-*.min.btf"
           LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Import Project="../../src/Nbpf.Core/build/Nbpf.Core.targets" />
 </Project>

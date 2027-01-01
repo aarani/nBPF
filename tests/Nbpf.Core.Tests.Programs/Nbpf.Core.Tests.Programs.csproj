@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Programs in C# that a kernel refuses, for Nbpf.Core.Tests: built into objects as any project of programs is (Nbpf.Compiler.targets), which the tests
+       embed and get skeletons of, as any application does (Nbpf.Core.targets). -->
+  <Import Project="../../src/PinnedCompiler.props" />
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <DebugType>portable</DebugType>
+    <!-- Globals are static fields with no initializer. -->
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
+    <!-- One of these calls a helper its program type may not, which is for the kernel to say. -->
+    <NbpfCheckHelpers>false</NbpfCheckHelpers>
+    <NbpfCompilerPath>$(MSBuildThisFileDirectory)../../src/Nbpf.Compiler/bin/$(Configuration)/net10.0/Nbpf.Compiler.dll</NbpfCompilerPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Nbpf.Kernel/Nbpf.Kernel.csproj" />
+    <!-- Built before this project, whose build runs it; not referenced. -->
+    <ProjectReference Include="../../src/Nbpf.Compiler/Nbpf.Compiler.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Import Project="../../src/Nbpf.Compiler/build/Nbpf.Compiler.targets" />
+</Project>

@@ -27,6 +27,7 @@
 #   tests/Nbpf.Elf.Tests/Fixtures/test-run*.bpf.o         programs Nbpf.Testing's test runs are tested with, by the kernel each object needs
 #   tests/Nbpf.Elf.Tests/Fixtures/cgroup-unix.bpf.o       cgroup programs of the unix socket hooks
 #   tests/Nbpf.Elf.Tests/Fixtures/pinning.bpf.o           a map pinned by name, for the pinning tests
+#   tests/Nbpf.Elf.Tests/Fixtures/refused.bpf.o           a program every kernel refuses, for what the loader says of a refusal
 #   tests/Nbpf.Elf.Tests/Fixtures/struct-ops.bpf.o        a TCP congestion control, for the struct_ops tests
 #   tests/Nbpf.Elf.Tests/Fixtures/iter-walk.bpf.o         cgroup and task iterators, for the iterator options tests
 #   tests/Nbpf.Elf.Tests/Fixtures/replace-target.bpf.o    XDP and tc programs with global functions to replace and trace
@@ -202,6 +203,9 @@ calls_src="$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.c"
 # Its line info names the source relative to the checkout, so the object is the same wherever it is built.
 compile "$calls_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
 
+# The refused fixture, -mcpu=v2 so that a kernel as old as 5.4 gets as far as refusing it for what it is there for.
+compile "$root/tests/Nbpf.Elf.Tests/Fixtures/refused.bpf.c" "$root/tests/Nbpf.Elf.Tests/Fixtures/refused.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
+
 # The global-data sections fixture, -mcpu=v2 so that it loads on 5.4.
 sections_src="$root/tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.c"
 compile "$sections_src" "$root/tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" -mcpu=v2 -fdebug-prefix-map="$root/"= -fdebug-compilation-dir=.
@@ -258,6 +262,7 @@ for f in "$root/tests/Nbpf.Btf.Tests/Fixtures/sample.btf" \
          "$root"/tests/Nbpf.Elf.Tests/Fixtures/{net-attach,lwt,lwt-seg6local}.bpf.o \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" \
+         "$root/tests/Nbpf.Elf.Tests/Fixtures/refused.bpf.o" \
          "$root/tests/Nbpf.Elf.Tests/Fixtures/core-kernels.bpf.o" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf" \
          "$root/tests/Nbpf.Btf.Tests/Fixtures/core-kernels.btf.ext" \

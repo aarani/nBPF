@@ -18,6 +18,8 @@
   <ItemGroup>
     <None Include="Machine/objdump-forms.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- A clang object with several globals in a section, whose offsets its BTF leaves to the symbol table. -->
+    <!-- And one every kernel refuses, for what the loader says of it. -->
+    <None Include="../Nbpf.Elf.Tests/Fixtures/refused.bpf.o" Link="Fixtures/refused.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o" Link="Fixtures/subprog-calls.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/global-sections.bpf.o" Link="Fixtures/global-sections.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <!-- The USDT and uprobe target the loader's tests use, and the libbpf programs whose reading of its arguments the compiled ones are compared with. -->

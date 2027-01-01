@@ -52,12 +52,17 @@ public class LoaderExplanationTests
         return exception;
     }
 
-    private static int MarkedLine()
+    private static string Root()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(root.FullName, "nBPF.sln")))
             root = root.Parent!;
-        var path = Path.Combine(root.FullName, "tests", "Nbpf.Compiler.NegativeFixtures", "RefusedHelper.cs");
+        return root.FullName;
+    }
+
+    private static int MarkedLine()
+    {
+        var path = Path.Combine(Root(), "tests", "Nbpf.Compiler.NegativeFixtures", "RefusedHelper.cs");
         return File.ReadAllLines(path).Select((text, i) => (text, line: i + 1)).Single(p => p.text.Contains("// verifier NBPF7002")).line;
     }
 
@@ -76,6 +81,25 @@ public class LoaderExplanationTests
         Assert.StartsWith($"{location.File}({location.Line},{location.Column}): {exception.Explanation}\nThe BPF verifier rejected the program.", exception.Message);
         Assert.Contains(RefusedLog, exception.Message);
         Assert.Equal(RefusedLog, exception.VerifierLog);
+    }
+
+    [Fact]
+    public void An_object_clang_built_has_its_C_line_and_the_kernels_reason()
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "refused.bpf.o"));
+        var program = Assert.Single(BpfLinker.Link(ElfReader.Read(bytes), new Dictionary<string, int>()));
+        const string log = "func#0 @0\n0: R1=ctx() R10=fp0\n0: (b7) r0 = 4                       ; R0_w=4\n1: (95) exit\n" +
+            "At program exit the register R0 has smin=4 smax=4 should have been in [0, 1]\nprocessed 2 insns (limit 1000000)\n";
+
+        var exception = Loaded(log, bytes, program.Segments);
+
+        var source = File.ReadAllLines(Path.Combine(Root(), "tests", "Nbpf.Elf.Tests", "Fixtures", "refused.bpf.c"));
+        var line = Array.FindIndex(source, text => text.Contains("// the verifier refuses this", StringComparison.Ordinal)) + 1;
+        Assert.EndsWith("refused.bpf.c", exception.SourceFile);
+        Assert.Equal(line, exception.SourceLine);
+        Assert.Equal("the kernel's verifier refused the program here: At program exit the register R0 has smin=4 smax=4 should have been in [0, 1].", exception.Explanation);
+        Assert.StartsWith($"{exception.SourceFile}({line},{exception.SourceColumn}): {exception.Explanation}\n", exception.Message);
+        Assert.Contains(log, exception.Message);
     }
 
     [Fact]

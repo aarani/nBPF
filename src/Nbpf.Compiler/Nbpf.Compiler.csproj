@@ -24,6 +24,8 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Nbpf.Compiler.Tests" />
+    <!-- The loader's tests compare what its exceptions say with what `verify` says. -->
+    <InternalsVisibleTo Include="Nbpf.Core.Tests" />
     <InternalsVisibleTo Include="nbpf-compiler" />
   </ItemGroup>
   <ItemGroup>
