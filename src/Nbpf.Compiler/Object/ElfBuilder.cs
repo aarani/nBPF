@@ -19,6 +19,9 @@ internal sealed class ElfSym(string name, ElfSymbolKind kind, bool global, int s
     internal ElfSymbolKind Kind { get; } = kind;
     internal bool Global { get; } = global;
 
+    /// <summary>A global that yields to another definition of its name, as <c>__weak</c> does in C. Only for a <see cref="Global"/> symbol.</summary>
+    internal bool Weak { get; init; }
+
     /// <summary>The index of the section the symbol is in (0 for undefined).</summary>
     internal int Section { get; } = section;
 
@@ -114,7 +117,7 @@ internal sealed class ElfBuilder
             var symbol = ordered[i];
             var entry = symtab.AsSpan((i + 1) * 24);
             BinaryPrimitives.WriteUInt32LittleEndian(entry, symbolNames.Add(symbol.Name));
-            entry[4] = (byte)(((symbol.Global ? 1 : 0) << 4) | (byte)symbol.Kind);
+            entry[4] = (byte)(((symbol.Weak ? 2 : symbol.Global ? 1 : 0) << 4) | (byte)symbol.Kind); // STB_WEAK, STB_GLOBAL, STB_LOCAL
             BinaryPrimitives.WriteUInt16LittleEndian(entry[6..], (ushort)symbol.Section);
             BinaryPrimitives.WriteUInt64LittleEndian(entry[8..], symbol.Value);
             BinaryPrimitives.WriteUInt64LittleEndian(entry[16..], symbol.Size);

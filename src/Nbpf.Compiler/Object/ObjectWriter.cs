@@ -186,7 +186,8 @@ public static partial class ObjectWriter
 
         foreach (var (global, section, offset, size) in placedGlobals)
         {
-            globalSymbols[global] = elf.AddSymbol(new ElfSym(global.Name, ElfSymbolKind.Object, true, dataIndex[section], (ulong)offset, (ulong)size));
+            // A string literal is the object's own, as in C: every object with one has a __str0, and a static linker would take two global ones for one name.
+            globalSymbols[global] = elf.AddSymbol(new ElfSym(global.Name, ElfSymbolKind.Object, global.Literal is null, dataIndex[section], (ulong)offset, (ulong)size));
         }
 
         // ---- maps
@@ -197,7 +198,7 @@ public static partial class ObjectWriter
             var index = elf.Add(maps);
             for (var i = 0; i < obj.Maps.Count; i++)
             {
-                mapSymbols[obj.Maps[i]] = elf.AddSymbol(new ElfSym(obj.Maps[i].Name, ElfSymbolKind.Object, true, index, (ulong)DefinitionOffset(obj.Maps, i), (ulong)DefinitionSize(obj.Maps[i])));
+                mapSymbols[obj.Maps[i]] = elf.AddSymbol(new ElfSym(obj.Maps[i].Name, ElfSymbolKind.Object, true, index, (ulong)DefinitionOffset(obj.Maps, i), (ulong)DefinitionSize(obj.Maps[i])) { Weak = obj.Maps[i].Weak });
             }
         }
 
@@ -352,7 +353,7 @@ public static partial class ObjectWriter
             foreach (var (global, _, offset, size) in section)
             {
                 var type = global.Literal is { } text ? btf.Array(btf.Int("char", 1, signed: true), btf.Int("__ARRAY_SIZE_TYPE__", 4, signed: false), text.Length) : types.For(global.Type!);
-                variables.Add(new BtfSectionVar(btf.Var(global.Name, global.ReadOnly ? btf.Const(type) : type, global: true), offset, size));
+                variables.Add(new BtfSectionVar(btf.Var(global.Name, global.ReadOnly ? btf.Const(type) : type, global: global.Literal is null), offset, size));
             }
 
             btf.Datasec(section.Key, section.Max(p => p.Offset + p.Size), variables);
