@@ -36,6 +36,7 @@ public class QemuTests
     [InlineData(nameof(GuestArchitecture.Arm64), nameof(Accelerator.Tcg), "-machine virt -accel tcg,thread=multi -cpu cortex-a72")]
     [InlineData(nameof(GuestArchitecture.X64), nameof(Accelerator.Tcg), "-machine q35 -accel tcg,thread=multi -cpu max")]
     [InlineData(nameof(GuestArchitecture.X64), nameof(Accelerator.Whpx), "-machine q35 -accel whpx,kernel-irqchip=off -cpu max")]
+    [InlineData(nameof(GuestArchitecture.Arm64), nameof(Accelerator.Whpx), "-machine virt -accel whpx -cpu host")]
     public void Each_accelerator_gets_its_processor(string architecture, string accelerator, string expected)
     {
         var machine = Machine(Enum.Parse<GuestArchitecture>(architecture), Enum.Parse<Accelerator>(accelerator));

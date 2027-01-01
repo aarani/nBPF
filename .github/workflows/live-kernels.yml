@@ -4,7 +4,7 @@ name: Live kernels
 #
 #   test           the Linux test suite on x86_64, booted with KVM: phase 2's live exit criterion, including kernels Apple's `container` can't run (5.4).
 #   arm64 kernel   the same series built for arm64, for the tool.
-#   dotnet nbpf    the tool on a Linux, a macOS and a Windows runner: examples/Tutorial on every series and on the target alone, and NbpfVerify.
+#   dotnet nbpf    the tool on Linux, macOS and Windows runners, x86_64 and arm64: examples/Tutorial on every series and on the target alone, and NbpfVerify.
 #
 # Each kernel is built by eng/build-kernel.sh's qemu flavor and cached under a key over everything that shapes it, so it is only rebuilt when the build script
 # or a fragment changes. Runs of main and of release tags publish the kernels to ghcr.io/<owner>/nbpf-kernels, where the tool fetches them; runs of this
@@ -405,6 +405,7 @@ jobs:
           - os: macos-15
           - os: macos-15-intel
           - os: windows-2025
+          - os: windows-11-arm
     steps:
       - uses: actions/checkout@v4
 
@@ -442,8 +443,20 @@ jobs:
 
       - name: Install QEMU (Windows)
         timeout-minutes: 15
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && runner.arch == 'X64'
         run: choco install qemu -y --no-progress
+
+      # Chocolatey's QEMU is an x86_64 build, which cannot use the Windows Hypervisor Platform of an arm64 machine: this is the arm64 one, of the same site.
+      - name: Install QEMU (Windows on arm64)
+        timeout-minutes: 15
+        if: runner.os == 'Windows' && runner.arch == 'ARM64'
+        shell: pwsh
+        run: |
+          $installer = "$env:RUNNER_TEMP\qemu-setup.exe"
+          Invoke-WebRequest https://qemu.weilnetz.de/aarch64/2026/qemu-arm-setup-20261218.exe -OutFile $installer
+          $pinned = '99186d68e96f8924fcab15f33695ba87e2fa3eee0b4e9f9cf1be8e89b81650dfb823aad302e3764e606d490b5a3e2802b8290ca6825c46845b50a9f054b967da'
+          if ((Get-FileHash $installer -Algorithm SHA512).Hash -ne $pinned) { throw 'the installer is not the pinned one' }
+          Start-Process $installer -ArgumentList '/S' -Wait
 
       - uses: actions/download-artifact@v4
         with:

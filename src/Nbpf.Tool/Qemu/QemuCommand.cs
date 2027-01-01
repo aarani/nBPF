@@ -52,12 +52,13 @@ internal static class QemuCommand
 
     private static string MachineType(GuestArchitecture architecture) => architecture == GuestArchitecture.X64 ? "q35" : "virt";
 
-    private static string AcceleratorOption(Accelerator accelerator) => accelerator switch
+    private static string AcceleratorOption(GuestArchitecture architecture, Accelerator accelerator) => accelerator switch
     {
         Accelerator.Kvm => "kvm",
         Accelerator.Hvf => "hvf",
-        // The Windows platform's own interrupt controller is what QEMU's default does not work with on every release of it.
-        Accelerator.Whpx => "whpx,kernel-irqchip=off",
+        // On x86_64, the Windows platform's own interrupt controller is what QEMU's default does not work with on every release of it; on arm64 there is none
+        // to turn off.
+        Accelerator.Whpx => architecture == GuestArchitecture.X64 ? "whpx,kernel-irqchip=off" : "whpx",
         // One translation thread for each vCPU, where the host's memory model is at least as strong as the guest's; QEMU says so and ignores it where not.
         _ => "tcg,thread=multi",
     };
@@ -65,7 +66,8 @@ internal static class QemuCommand
     private static string Cpu(GuestArchitecture architecture, Accelerator accelerator) => accelerator switch
     {
         Accelerator.Kvm or Accelerator.Hvf => "host",
-        Accelerator.Whpx => "max",
+        // WHPX on arm64 runs the host's processor (QEMU's docs/system/whpx.rst); on x86_64 it ignores most of the choice.
+        Accelerator.Whpx => architecture == GuestArchitecture.X64 ? "max" : "host",
         // A CPU every arm64 kernel from 5.4 on boots on: "max" brings pointer authentication and other features that are very slow to emulate.
         _ => architecture == GuestArchitecture.X64 ? "max" : "cortex-a72",
     };
@@ -74,7 +76,7 @@ internal static class QemuCommand
     public static IReadOnlyList<string> Processor(GuestArchitecture architecture, Accelerator accelerator) =>
     [
         "-machine", MachineType(architecture),
-        "-accel", AcceleratorOption(accelerator),
+        "-accel", AcceleratorOption(architecture, accelerator),
         "-cpu", Cpu(architecture, accelerator),
     ];
 

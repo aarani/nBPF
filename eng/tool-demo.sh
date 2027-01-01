@@ -41,14 +41,14 @@ packages_of_this_checkout="$(native "$PWD/$dir/.packages")"
 # (a directory's trailing backslash escaped the quote that closed it on the command line), so there it is built from this checkout's packages.
 tutorial=examples/Tutorial
 platform=examples/TestingPlatform
-case "$(uname -s)" in
-    MINGW* | MSYS* | CYGWIN*)
-        # Beside each other as in examples/, since the test projects reference the tutorial's programs by a relative path.
-        tutorial="$dir/Tutorial"
-        platform="$dir/TestingPlatform"
-        export NUGET_PACKAGES="$packages_of_this_checkout"
-        # The tests also need a test framework, which only nuget.org has.
-        cat > "$dir/nuget.tests.config" <<XML
+# Git's bash on Windows has cygpath; what uname says there differs between the x86_64 and the arm64 build of it.
+if command -v cygpath > /dev/null; then
+    # Beside each other as in examples/, since the test projects reference the tutorial's programs by a relative path.
+    tutorial="$dir/Tutorial"
+    platform="$dir/TestingPlatform"
+    export NUGET_PACKAGES="$packages_of_this_checkout"
+    # The tests also need a test framework, which only nuget.org has.
+    cat > "$dir/nuget.tests.config" <<XML
 <configuration>
   <packageSources>
     <clear />
@@ -61,16 +61,15 @@ case "$(uname -s)" in
   </packageSourceMapping>
 </configuration>
 XML
-        for project in examples/Tutorial/*/ examples/TestingPlatform/*/; do
-            copy="$dir/${project#examples/}"
-            mkdir -p "$copy"
-            cp "$project"*.cs "$copy"
-            with_these_packages "$project"*.csproj "$copy$(basename "$project"*.csproj)"
-        done
-        cp "$dir/nuget.tests.config" "$tutorial/nuget.config"
-        cp "$dir/nuget.tests.config" "$platform/nuget.config"
-        ;;
-esac
+    for project in examples/Tutorial/*/ examples/TestingPlatform/*/; do
+        copy="$dir/${project#examples/}"
+        mkdir -p "$copy"
+        cp "$project"*.cs "$copy"
+        with_these_packages "$project"*.csproj "$copy$(basename "$project"*.csproj)"
+    done
+    cp "$dir/nuget.tests.config" "$tutorial/nuget.config"
+    cp "$dir/nuget.tests.config" "$platform/nuget.config"
+fi
 
 echo "=== every supported kernel"
 dotnet nbpf test "$tutorial" --results "$dir/results-all"
