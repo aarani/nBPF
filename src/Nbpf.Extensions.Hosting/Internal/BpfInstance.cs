@@ -10,6 +10,10 @@ internal interface IBpfInstance
 {
     void Start(CancellationToken cancellationToken);
 
+    /// <summary>Every object of the host has started: what a failed start would put back is let go of.</summary>
+    void Commit();
+
+    /// <summary>Detaches and unloads. Before <see cref="Commit"/> it undoes the start, whatever the options say of pins.</summary>
     void Stop();
 }
 
@@ -36,15 +40,21 @@ internal sealed class BpfInstance<TSkeleton>(
         public Func<bool>? OnTarget { get; init; }
 
         public string? LinkPin { get; set; }
+
+        /// <summary>For a taken-over link: the program it ran, for a start that fails to put back. Null once the start is done.</summary>
+        public BpfProgram? Previous { get; set; }
     }
 
     // Held while the object is loaded, attached or unloaded, and while anything reads it for the host: unloading unmaps memory a read would touch.
     private readonly Lock _gate = new();
     private readonly ILogger _logger = loggers.CreateLogger(Log.Category);
     private readonly List<Hosted> _hosted = [];
+    // The program pins, of the options and made by the host once the object is attached: what an earlier run pinned stays until then.
+    private readonly List<(string Name, string Path, string Key)> _programPins = [];
+    private readonly List<string> _pinned = [];
     private TSkeleton? _skeleton;
     private BpfOptions? _options;
-    private bool _started, _stopped;
+    private bool _started, _committed, _stopped;
 
     public string ObjectName => TSkeleton.ObjectName;
 
@@ -72,6 +82,7 @@ internal sealed class BpfInstance<TSkeleton>(
             {
                 Load();
                 Attach(cancellationToken);
+                PinPrograms();
                 foreach (var counter in registration.Counters)
                     counter(this, meter);
                 _started = true;
@@ -80,6 +91,19 @@ internal sealed class BpfInstance<TSkeleton>(
             {
                 Stop();
                 throw;
+            }
+        }
+    }
+
+    public void Commit()
+    {
+        lock (_gate)
+        {
+            _committed = true;
+            foreach (var hosted in _hosted)
+            {
+                hosted.Previous?.Dispose();
+                hosted.Previous = null;
             }
         }
     }
@@ -167,11 +191,11 @@ internal sealed class BpfInstance<TSkeleton>(
         // Every pin the options ask for, with the key that asks for it.
         var pins = new List<(string Name, string Path, string Key)>();
         var mapPins = new Dictionary<string, string>(StringComparer.Ordinal);
-        var programPins = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (name, path) in given?.MapPinPaths ?? new Dictionary<string, string>())
             mapPins[name] = path;
+        _programPins.Clear();
         foreach (var (name, path) in given?.ProgramPinPaths ?? new Dictionary<string, string>())
-            programPins[name] = path;
+            _programPins.Add((name, path, $"{Key}:Programs:{name}:PinPath"));
         foreach (var (name, map) in options.Maps)
         {
             if (map.PinPath is not { } path)
@@ -183,14 +207,11 @@ internal sealed class BpfInstance<TSkeleton>(
         {
             if (program.PinPath is not { } path)
                 continue;
-            programPins[name] = path;
-            pins.Add((name, RequireBpfFs($"{Key}:Programs:{name}:PinPath", path), $"{Key}:Programs:{name}:PinPath"));
+            _programPins.RemoveAll(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            _programPins.Add((name, RequireBpfFs($"{Key}:Programs:{name}:PinPath", path), $"{Key}:Programs:{name}:PinPath"));
         }
         if (options.PinRootPath is { } root)
             pins.Add(("", RequireBpfFs($"{Key}:PinRootPath", root), $"{Key}:PinRootPath"));
-
-        foreach (var (name, path) in programPins)
-            RemoveEarlierProgramPin(name, path);
 
         var load = new BpfLoadOptions
         {
@@ -200,7 +221,6 @@ internal sealed class BpfInstance<TSkeleton>(
             Constants = constants,
             PinRootPath = options.PinRootPath ?? given?.PinRootPath,
             MapPinPaths = mapPins,
-            ProgramPinPaths = programPins,
             OnFallback = fallback =>
             {
                 given?.OnFallback?.Invoke(fallback);
@@ -255,25 +275,47 @@ internal sealed class BpfInstance<TSkeleton>(
     /// <summary>The name the kernel has for a program: its first 15 characters.</summary>
     private static string KernelName(string name) => name.Length > 15 ? name[..15] : name;
 
-    /// <summary>A program pin an earlier run left would fail the load: it goes, when what is pinned is a program of that name.</summary>
+    // ------------------------------------------------------------ program pins
+
+    private void PinPrograms()
+    {
+        var programs = _skeleton!.Loaded.Programs;
+        foreach (var (name, path, key) in _programPins)
+        {
+            var match = Match(programs.Keys, name)
+                ?? throw new BpfStartException(key, $"{ObjectName} has no program '{name}'; it has {string.Join(", ", programs.Keys.Order(StringComparer.Ordinal))}.");
+            try
+            {
+                RemoveEarlierProgramPin(match, path);
+                programs[match].Pin(path);
+            }
+            catch (Exception e) when (e is BpfException or ArgumentException or InvalidOperationException)
+            {
+                throw new BpfStartException(key, e.Message, e);
+            }
+            _pinned.Add(path);
+        }
+    }
+
+    /// <summary>A program pin an earlier run left would fail the new one: it goes, when what is pinned is a program of that name.</summary>
     private void RemoveEarlierProgramPin(string name, string path)
     {
         if (!File.Exists(path))
             return;
-        try
+        using (var pinned = BpfProgram.Open(path))
         {
-            using (var pinned = BpfProgram.Open(path))
-            {
-                if (pinned.GetInfo().Name != KernelName(name))
-                    return;
-            }
-            BpfFs.Unpin(path);
-            Log.PinRemoved(_logger, path);
+            if (pinned.GetInfo().Name != KernelName(name))
+                return; // another program's: pinning there then says that the place is taken
         }
-        catch (BpfException)
-        {
-            // Not a program, or not ours to open: the load says what is there.
-        }
+        BpfFs.Unpin(path);
+        Log.PinRemoved(_logger, path);
+    }
+
+    /// <summary>The object's name for what the options call <paramref name="name"/>, in which case may differ, or null.</summary>
+    private static string? Match(IEnumerable<string> names, string name)
+    {
+        var all = names.ToArray();
+        return all.Contains(name) ? name : all.FirstOrDefault(n => n.Equals(name, StringComparison.OrdinalIgnoreCase));
     }
 
     // ------------------------------------------------------------ attaching
@@ -287,14 +329,13 @@ internal sealed class BpfInstance<TSkeleton>(
         var programs = new List<(string Name, BpfProgram Program, BpfProgramOptions Options)>();
         foreach (var (name, entry) in options.Programs)
         {
-            var match = loaded.Programs.ContainsKey(name) ? name : loaded.Programs.Keys.FirstOrDefault(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
-            if (match is null)
+            if (Match(loaded.Programs.Keys, name) is not { } match)
                 throw new BpfStartException($"{Key}:Programs:{name}",
                     $"{ObjectName} has no program '{name}'; it has {string.Join(", ", loaded.Programs.Keys.Order(StringComparer.Ordinal))}.");
             programs.Add((match, loaded.Programs[match], entry));
         }
         foreach (var name in options.Maps.Keys)
-            if (!loaded.Maps.Keys.Any(k => k.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            if (Match(loaded.Maps.Keys, name) is null)
                 throw new BpfStartException($"{Key}:Maps:{name}",
                     $"{ObjectName} has no map '{name}'; it has {string.Join(", ", loaded.Maps.Keys.Order(StringComparer.Ordinal))}.");
 
@@ -338,7 +379,8 @@ internal sealed class BpfInstance<TSkeleton>(
     {
         var pinKey = $"{key}:LinkPinPath";
         var pin = options.LinkPinPath is { } configured ? RequireBpfFs(pinKey, configured) : null;
-        if (pin is not null && File.Exists(pin) && TakeOver(name, program, options, pin, pinKey))
+        var earlier = pin is not null && File.Exists(pin);
+        if (earlier && TakeOver(name, program, options, pin!, pinKey))
             return;
 
         var attachment = BpfAttaching.Attach(name, program, options, key);
@@ -349,6 +391,12 @@ internal sealed class BpfInstance<TSkeleton>(
         {
             try
             {
+                // What an earlier run left on another target goes only now that this run's attachment is made.
+                if (earlier)
+                {
+                    BpfFs.Unpin(pin);
+                    Log.PinRemoved(_logger, pin);
+                }
                 attachment.Pin(pin);
             }
             catch (Exception e) when (e is BpfException or InvalidOperationException or ArgumentException)
@@ -362,7 +410,7 @@ internal sealed class BpfInstance<TSkeleton>(
 
     /// <summary>
     /// The link an earlier run left pinned. When it is on the target the options name, its program is replaced in one step and it is this run's attachment;
-    /// otherwise the pin is removed, and the caller attaches anew.
+    /// otherwise the caller attaches anew and then removes the pin.
     /// </summary>
     private bool TakeOver(string name, BpfProgram program, BpfProgramOptions options, string pin, string key)
     {
@@ -377,9 +425,10 @@ internal sealed class BpfInstance<TSkeleton>(
         }
 
         var keep = false;
+        BpfProgram? previous = null;
         try
         {
-            RequireOurs(link, name, pin, key);
+            previous = RequireOurs(link, name, pin, key);
             if (IsOnTarget(link, program, options, out var target))
             {
                 try
@@ -394,7 +443,7 @@ internal sealed class BpfInstance<TSkeleton>(
                 keep = true;
                 _hosted.Add(new Hosted
                 {
-                    Program = name, Target = target, Link = link, LinkPin = pin,
+                    Program = name, Target = target, Link = link, LinkPin = pin, Previous = previous,
                     OnTarget = () => IsOnTarget(link, program, options, out _),
                 });
                 Log.TookOver(_logger, pin, name, ObjectName, target);
@@ -404,33 +453,43 @@ internal sealed class BpfInstance<TSkeleton>(
         finally
         {
             if (!keep)
+            {
+                previous?.Dispose();
                 link.Dispose();
+            }
         }
 
-        BpfFs.Unpin(pin);
-        Log.PinRemoved(_logger, pin);
         return false;
     }
 
-    /// <summary>Refuses to touch a pinned link that runs another program than the one the options pin there.</summary>
-    private static void RequireOurs(BpfLink link, string name, string pin, string key)
+    /// <summary>
+    /// Refuses to touch a pinned link that runs another program than the one the options pin there. Returns the program it runs, which a start that fails
+    /// puts back; null where this process may not open programs by id (<c>CAP_SYS_ADMIN</c>), and the path is taken to be this service's.
+    /// </summary>
+    private static BpfProgram? RequireOurs(BpfLink link, string name, string pin, string key)
     {
         var id = link.ProgramId;
         if (id == 0)
-            return;
+            return null;
+        BpfProgram? current = null;
         string running;
         try
         {
-            using var current = BpfProgram.OpenById(id);
+            current = BpfProgram.OpenById(id);
             running = current.GetInfo().Name;
         }
         catch (BpfException)
         {
-            return; // opening a program by id needs CAP_SYS_ADMIN: without it, the path the options name is taken to be this service's
+            current?.Dispose();
+            return null;
         }
 
         if (running.Length > 0 && running != KernelName(name))
+        {
+            current.Dispose();
             throw new BpfStartException(key, $"what is pinned at '{pin}' runs program '{running}', not '{name}': remove the pin, or pin somewhere else.");
+        }
+        return current;
     }
 
     private static bool IsOnTarget(BpfLink link, BpfProgram program, BpfProgramOptions options, out string target)
@@ -493,8 +552,8 @@ internal sealed class BpfInstance<TSkeleton>(
             if (_stopped)
                 return;
             _stopped = true;
-            // A start that did not finish leaves nothing behind, whatever the options say of pins.
-            var keep = _started && _options?.KeepPins == true;
+            // A start that did not finish, of this object or of one after it, leaves nothing it made, whatever the options say of pins.
+            var keep = _committed && _options?.KeepPins == true;
 
             for (var i = _hosted.Count - 1; i >= 0; i--)
                 Detach(_hosted[i], keep);
@@ -502,12 +561,13 @@ internal sealed class BpfInstance<TSkeleton>(
 
             if (_skeleton is not { } skeleton)
                 return;
-            var created = skeleton.Loaded.CreatedPins;
+            string[] created = [.. skeleton.Loaded.CreatedPins, .. _pinned];
+            _pinned.Clear();
             _skeleton = null;
             Try("the object", skeleton.Dispose);
             if (!keep)
             {
-                for (var i = created.Count - 1; i >= 0; i--)
+                for (var i = created.Length - 1; i >= 0; i--)
                 {
                     var path = created[i];
                     Try($"the pin {path}", () =>
@@ -525,7 +585,14 @@ internal sealed class BpfInstance<TSkeleton>(
     {
         Try($"the attachment of {hosted.Program} to {hosted.Target}", () =>
         {
-            var stays = keep && hosted.LinkPin is not null;
+            // A link taken over from an earlier run was not made by a start that now fails: it goes back to the program it ran, and stays.
+            var putBack = !_committed && hosted.Link is not null;
+            if (putBack && hosted.Previous is { } previous)
+            {
+                Try($"the program of the link at {hosted.LinkPin}", () => hosted.Link!.Update(previous));
+                previous.Dispose();
+            }
+            var stays = putBack || (keep && hosted.LinkPin is not null);
             if (!stays && hosted.LinkPin is { } pin)
                 BpfFs.Unpin(pin);
             hosted.Attachment?.Dispose();

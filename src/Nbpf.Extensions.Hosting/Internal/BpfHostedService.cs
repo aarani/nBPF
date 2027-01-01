@@ -16,6 +16,8 @@ internal sealed class BpfHostedService(IEnumerable<IBpfInstance> instances) : IH
         {
             foreach (var instance in _instances)
                 instance.Start(cancellationToken);
+            foreach (var instance in _instances)
+                instance.Commit();
         }
         catch
         {

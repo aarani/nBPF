@@ -114,9 +114,12 @@ public class HostingKernelTests
     public async Task A_failure_in_a_second_object_takes_down_the_first()
     {
         using var veth = TestVethPair.Create();
+        using var pins = new PinDirectory();
         var (host, _) = TestHost.Build(services =>
         {
-            services.AddBpf<HostingSkeleton>(TestHost.Configuration("Hosting", ("Programs:drop_udp:Interface", veth.Name)));
+            services.AddBpf<HostingSkeleton>(TestHost.Configuration("Hosting",
+                ("Programs:drop_udp:Interface", veth.Name), ("Maps:calls:PinPath", pins["calls"]), ("Programs:drop_udp:PinPath", pins["program"]),
+                ("KeepPins", "true")));
             services.AddBpf<HostingRingSkeleton>(TestHost.Configuration("Ring", ("Programs:on_getpgid:Interface", veth.Name)));
         });
         using var __ = host;
@@ -125,7 +128,36 @@ public class HostingKernelTests
 
         Assert.Equal("Ring:Programs:on_getpgid:Interface", error.ConfigurationKey);
         Assert.Empty(XdpPrograms(veth));
+        // The first object started, but the host did not: what it pinned for this start goes, kept pins or not.
+        Assert.False(File.Exists(pins["calls"]));
+        Assert.False(File.Exists(pins["program"]));
         await TestHost.Until(() => !BpfProgram.List().Any(p => ProgramNames.Contains(p.Name)), "the programs to be freed");
+    }
+
+    // XDP bpf_links are from 5.9.
+    [HostingKernelFact(MinKernel = "5.9")]
+    public async Task A_start_that_fails_after_taking_over_a_link_leaves_the_earlier_runs_program_in_it()
+    {
+        using var veth = TestVethPair.Create();
+        using var pins = new PinDirectory();
+        (string, string?)[] configuration =
+            [("Programs:drop_udp:Interface", veth.Name), ("Programs:drop_udp:LinkPinPath", pins["link"]), ("KeepPins", "true")];
+        var (first, _) = TestHost.Build(services => services.AddBpf<HostingSkeleton>(TestHost.Configuration("Hosting", configuration)));
+        await first.StartAsync();
+        await first.StopAsync();
+        first.Dispose();
+        var earlier = Assert.Single(XdpPrograms(veth));
+
+        // The new version takes the link over, and then fails: on_getpgid comes after drop_udp.
+        var (second, log) = TestHost.Build(services => services.AddBpf<HostingSkeleton>(
+            TestHost.Configuration("Hosting", [.. configuration, ("Programs:on_getpgid:Interface", veth.Name)])));
+        using var _ = second;
+        await Assert.ThrowsAsync<BpfStartException>(() => second.StartAsync());
+
+        Assert.Contains(log.Bpf, e => e.Id == 5);
+        Assert.Equal([earlier], XdpPrograms(veth));
+        Assert.True(File.Exists(pins["link"]));
+        BpfFs.Unpin(pins["link"]);
     }
 
     /// <summary>A hosted service that takes the skeleton in its constructor, and looks at the interface as it starts.</summary>
