@@ -4,7 +4,8 @@ name: Live kernels
 #
 #   test           the Linux test suite on x86_64, booted with KVM: phase 2's live exit criterion, including kernels Apple's `container` can't run (5.4).
 #   arm64 kernel   the same series built for arm64, for the tool.
-#   dotnet nbpf    the tool on Linux, macOS and Windows runners, x86_64 and arm64: examples/Tutorial on every series and on the target alone, and NbpfVerify.
+#   dotnet nbpf    the tool on Linux, macOS and Windows runners, x86_64 and arm64: examples/Tutorial on every series and on the target alone,
+#                  examples/Network on every series, and NbpfVerify; and the same in RHEL's rebuilds, with their qemu-kvm.
 #
 # Each kernel is built by eng/build-kernel.sh's qemu flavor and cached under a key over everything that shapes it, so it is only rebuilt when the build script
 # or a fragment changes. Runs of main and of release tags publish the kernels to ghcr.io/<owner>/nbpf-kernels, where the tool fetches them; runs of this
@@ -488,3 +489,43 @@ jobs:
           path: artifacts/tool-demo/results-*/
           retention-days: 14
           if-no-files-found: ignore
+
+  # RHEL and its rebuilds have no qemu-system-x86_64: their QEMU is /usr/libexec/qemu-kvm, built with KVM alone and fewer machines and devices, which the tool
+  # looks for. The same demo as above, in a container with the runner's /dev/kvm.
+  rhel:
+    name: dotnet nbpf (Rocky Linux ${{ matrix.release }}, qemu-kvm)
+    needs: [packages, test, arm64-kernel]
+    if: >-
+      !cancelled() && needs.packages.result == 'success'
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: rockylinux/rockylinux:${{ matrix.release }}
+      options: --device /dev/kvm
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ["9", "10"]
+    steps:
+      - name: Install .NET and QEMU
+        timeout-minutes: 15
+        run: |
+          dnf install -y -q dotnet-sdk-10.0 qemu-kvm git tar gzip findutils
+          test -x /usr/libexec/qemu-kvm
+
+      - uses: actions/checkout@v4
+
+      # Into the workspace: in a container job, runner.temp names a directory of the host.
+      - uses: actions/download-artifact@v4
+        with:
+          name: tool-packages
+          path: tool-packages
+
+      - name: dotnet nbpf
+        shell: bash
+        run: |
+          eng/tool-demo.sh tool-packages 2>&1 | tee demo.log
+          grep -qF '(x86_64, KVM)' demo.log || { echo 'error: no kernel ran under KVM' >&2; exit 1; }

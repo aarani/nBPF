@@ -1,6 +1,6 @@
 name: Guest pins
 
-# Monthly: moves the two pins of the guest `dotnet nbpf` boots, the .NET runtime image and vstest (eng/bump-guest-pins.cs), runs the tool with what it found,
+# Monthly: moves the pins of the guest `dotnet nbpf` boots, the .NET runtime image, vstest and the network tools (eng/bump-guest-pins.cs), runs the tool with what it found,
 # and opens a pull request from the branch bump/guest-pins (or moves the one that is open). It tries them before it opens one because GitHub runs no workflows
 # on a pull request its own token opened. docs/guest-image-and-test-runner-pins.md says who merges it and what has to follow. On a pull request that changes
 # this file or the script, the looking and the trying run, and nothing is proposed.
@@ -39,6 +39,10 @@ jobs:
       version: ${{ steps.pins.outputs.version }}
       sha512: ${{ steps.pins.outputs.sha512 }}
       title: ${{ steps.pins.outputs.title }}
+      snapshot: ${{ steps.pins.outputs.snapshot }}
+      bpftool: ${{ steps.pins.outputs.bpftool }}
+      bpftool_amd64: ${{ steps.pins.outputs.bpftool_amd64 }}
+      bpftool_arm64: ${{ steps.pins.outputs.bpftool_arm64 }}
       open: ${{ steps.pins.outputs.changed == 'true' && steps.proposed.outputs.found != 'true' }}
     env:
       # The kernels main published; a pull request tries with those its own repository's runs publish.
@@ -53,6 +57,8 @@ jobs:
 
       - name: Look for newer pins
         id: pins
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: dotnet run eng/bump-guest-pins.cs
 
       - name: Look for a pull request that proposes them
@@ -78,12 +84,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # The tutorial's test project is vstest's and TestingPlatform's are not: both ways the guest runs tests, on one kernel.
+      # The tutorial's test project is vstest's and TestingPlatform's are not: both ways the guest runs tests, on one kernel. Network runs the guest's tools.
       - name: Run the tool with them
         if: github.event_name == 'pull_request' || (steps.pins.outputs.changed == 'true' && steps.proposed.outputs.found != 'true')
         run: |
           dotnet run --project src/Nbpf.Tool -c Release -- test examples/Tutorial --kernels target
           dotnet run --project src/Nbpf.Tool -c Release -- test examples/TestingPlatform --kernels target
+          dotnet run --project src/Nbpf.Tool -c Release -- test examples/Network --kernels target
 
   # The only job that can write: it writes the pins it was told of into the two files and opens the pull request.
   open:
@@ -109,8 +116,12 @@ jobs:
           VERSION: ${{ needs.try.outputs.version }}
           SHA512: ${{ needs.try.outputs.sha512 }}
           TITLE: ${{ needs.try.outputs.title }}
+          SNAPSHOT: ${{ needs.try.outputs.snapshot }}
+          BPFTOOL: ${{ needs.try.outputs.bpftool }}
+          BPFTOOL_AMD64: ${{ needs.try.outputs.bpftool_amd64 }}
+          BPFTOOL_ARM64: ${{ needs.try.outputs.bpftool_arm64 }}
         run: |
-          dotnet run eng/bump-guest-pins.cs -- apply "$DIGEST" "$VERSION" "$SHA512"
+          dotnet run eng/bump-guest-pins.cs -- apply "$DIGEST" "$VERSION" "$SHA512" "$SNAPSHOT" "$BPFTOOL" "$BPFTOOL_AMD64" "$BPFTOOL_ARM64"
           body="Moves the pins of the guest \`dotnet nbpf\` boots. The workflow that opened this ran the tool with them: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n'"Users get them with the next release (docs/guest-image-and-test-runner-pins.md)."
           if [ "$OWN_TOKEN" != true ]; then
             body="$body"$'\n\n'"GitHub starts no checks on a pull request its own token opened or pushed to: close this one and reopen it to start them."
@@ -119,7 +130,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # One branch for every proposal: an older one that was never merged is replaced, not left open beside this one.
           git switch -c bump/guest-pins
-          git commit -m "$TITLE" src/Nbpf.Tool/Registry/GuestImage.cs src/Nbpf.Tool/Registry/TestRunner.cs
+          git commit -m "$TITLE" src/Nbpf.Tool/Registry/GuestImage.cs src/Nbpf.Tool/Registry/TestRunner.cs src/Nbpf.Tool/Registry/guest-packages.tsv
           git push --force origin bump/guest-pins
           number="$(gh pr list --head bump/guest-pins --state open --json number --jq '.[].number' | head -n 1)"
           if [ -n "$number" ]; then
