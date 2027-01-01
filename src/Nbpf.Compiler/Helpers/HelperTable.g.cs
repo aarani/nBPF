@@ -7,223 +7,220 @@ namespace Nbpf.Compiler.Helpers;
 
 internal static partial class HelperTable
 {
-    /// <summary>The newest release the table was built from.</summary>
-    internal static readonly KernelVersion NewestRelease = new(6, 18);
-
-    /// <summary>Every helper, indexed by id minus one.</summary>
+    /// <summary>Every helper, indexed by id minus one. Its name and first release are <c>Nbpf.Core</c>'s (<c>KernelHelpers.g.cs</c>).</summary>
     internal static readonly HelperInfo[] All =
     [
-        new(1, "map_lookup_elem", new(3, 19), "void *", ["struct bpf_map *map", "const void *key"]),
-        new(2, "map_update_elem", new(3, 19), "long", ["struct bpf_map *map", "const void *key", "const void *value", "u64 flags"]),
-        new(3, "map_delete_elem", new(3, 19), "long", ["struct bpf_map *map", "const void *key"]),
-        new(4, "probe_read", new(4, 1), "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]),
-        new(5, "ktime_get_ns", new(4, 1), "u64", []),
-        new(6, "trace_printk", new(4, 1), "long", ["const char *fmt", "u32 fmt_size", "..."]),
-        new(7, "get_prandom_u32", new(4, 1), "u32", []),
-        new(8, "get_smp_processor_id", new(4, 1), "u32", []),
-        new(9, "skb_store_bytes", new(4, 1), "long", ["struct sk_buff *skb", "u32 offset", "const void *from", "u32 len", "u64 flags"]),
-        new(10, "l3_csum_replace", new(4, 1), "long", ["struct sk_buff *skb", "u32 offset", "u64 from", "u64 to", "u64 size"]),
-        new(11, "l4_csum_replace", new(4, 1), "long", ["struct sk_buff *skb", "u32 offset", "u64 from", "u64 to", "u64 flags"]),
-        new(12, "tail_call", new(4, 2), "long", ["void *ctx", "struct bpf_map *prog_array_map", "u32 index"]),
-        new(13, "clone_redirect", new(4, 2), "long", ["struct sk_buff *skb", "u32 ifindex", "u64 flags"]),
-        new(14, "get_current_pid_tgid", new(4, 2), "u64", []),
-        new(15, "get_current_uid_gid", new(4, 2), "u64", []),
-        new(16, "get_current_comm", new(4, 2), "long", ["void *buf", "u32 size_of_buf"]),
-        new(17, "get_cgroup_classid", new(4, 3), "u32", ["struct sk_buff *skb"]),
-        new(18, "skb_vlan_push", new(4, 3), "long", ["struct sk_buff *skb", "__be16 vlan_proto", "u16 vlan_tci"]),
-        new(19, "skb_vlan_pop", new(4, 3), "long", ["struct sk_buff *skb"]),
-        new(20, "skb_get_tunnel_key", new(4, 3), "long", ["struct sk_buff *skb", "struct bpf_tunnel_key *key", "u32 size", "u64 flags"]),
-        new(21, "skb_set_tunnel_key", new(4, 3), "long", ["struct sk_buff *skb", "struct bpf_tunnel_key *key", "u32 size", "u64 flags"]),
-        new(22, "perf_event_read", new(4, 3), "u64", ["struct bpf_map *map", "u64 flags"]),
-        new(23, "redirect", new(4, 4), "long", ["u32 ifindex", "u64 flags"]),
-        new(24, "get_route_realm", new(4, 4), "u32", ["struct sk_buff *skb"]),
-        new(25, "perf_event_output", new(4, 4), "long", ["void *ctx", "struct bpf_map *map", "u64 flags", "void *data", "u64 size"]),
-        new(26, "skb_load_bytes", new(4, 5), "long", ["const void *skb", "u32 offset", "void *to", "u32 len"]),
-        new(27, "get_stackid", new(4, 6), "long", ["void *ctx", "struct bpf_map *map", "u64 flags"]),
-        new(28, "csum_diff", new(4, 6), "s64", ["__be32 *from", "u32 from_size", "__be32 *to", "u32 to_size", "__wsum seed"]),
-        new(29, "skb_get_tunnel_opt", new(4, 6), "long", ["struct sk_buff *skb", "void *opt", "u32 size"]),
-        new(30, "skb_set_tunnel_opt", new(4, 6), "long", ["struct sk_buff *skb", "void *opt", "u32 size"]),
-        new(31, "skb_change_proto", new(4, 8), "long", ["struct sk_buff *skb", "__be16 proto", "u64 flags"]),
-        new(32, "skb_change_type", new(4, 8), "long", ["struct sk_buff *skb", "u32 type"]),
-        new(33, "skb_under_cgroup", new(4, 8), "long", ["struct sk_buff *skb", "struct bpf_map *map", "u32 index"]),
-        new(34, "get_hash_recalc", new(4, 8), "u32", ["struct sk_buff *skb"]),
-        new(35, "get_current_task", new(4, 8), "u64", []),
-        new(36, "probe_write_user", new(4, 8), "long", ["void *dst", "const void *src", "u32 len"]),
-        new(37, "current_task_under_cgroup", new(4, 9), "long", ["struct bpf_map *map", "u32 index"]),
-        new(38, "skb_change_tail", new(4, 9), "long", ["struct sk_buff *skb", "u32 len", "u64 flags"]),
-        new(39, "skb_pull_data", new(4, 9), "long", ["struct sk_buff *skb", "u32 len"]),
-        new(40, "csum_update", new(4, 9), "s64", ["struct sk_buff *skb", "__wsum csum"]),
-        new(41, "set_hash_invalid", new(4, 9), "void", ["struct sk_buff *skb"]),
-        new(42, "get_numa_node_id", new(4, 10), "long", []),
-        new(43, "skb_change_head", new(4, 10), "long", ["struct sk_buff *skb", "u32 len", "u64 flags"]),
-        new(44, "xdp_adjust_head", new(4, 10), "long", ["struct xdp_buff *xdp_md", "int delta"]),
-        new(45, "probe_read_str", new(4, 11), "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]),
-        new(46, "get_socket_cookie", new(4, 12), "u64", ["struct sk_buff *skb"]) { OtherForms = [["struct bpf_sock_addr *ctx"], ["struct bpf_sock_ops *ctx"], ["struct sock *sk"]] },
-        new(47, "get_socket_uid", new(4, 12), "u32", ["struct sk_buff *skb"]),
-        new(48, "set_hash", new(4, 13), "long", ["struct sk_buff *skb", "u32 hash"]),
-        new(49, "setsockopt", new(4, 13), "long", ["void *bpf_socket", "int level", "int optname", "void *optval", "int optlen"]),
-        new(50, "skb_adjust_room", new(4, 13), "long", ["struct sk_buff *skb", "s32 len_diff", "u32 mode", "u64 flags"]),
-        new(51, "redirect_map", new(4, 14), "long", ["struct bpf_map *map", "u64 key", "u64 flags"]),
-        new(52, "sk_redirect_map", new(4, 14), "long", ["struct sk_buff *skb", "struct bpf_map *map", "u32 key", "u64 flags"]),
-        new(53, "sock_map_update", new(4, 14), "long", ["struct bpf_sock_ops *skops", "struct bpf_map *map", "void *key", "u64 flags"]),
-        new(54, "xdp_adjust_meta", new(4, 15), "long", ["struct xdp_buff *xdp_md", "int delta"]),
-        new(55, "perf_event_read_value", new(4, 15), "long", ["struct bpf_map *map", "u64 flags", "struct bpf_perf_event_value *buf", "u32 buf_size"]),
-        new(56, "perf_prog_read_value", new(4, 15), "long", ["struct bpf_perf_event_data *ctx", "struct bpf_perf_event_value *buf", "u32 buf_size"]),
-        new(57, "getsockopt", new(4, 15), "long", ["void *bpf_socket", "int level", "int optname", "void *optval", "int optlen"]),
-        new(58, "override_return", new(4, 16), "long", ["struct pt_regs *regs", "u64 rc"]),
-        new(59, "sock_ops_cb_flags_set", new(4, 16), "long", ["struct bpf_sock_ops *bpf_sock", "int argval"]),
-        new(60, "msg_redirect_map", new(4, 17), "long", ["struct sk_msg_buff *msg", "struct bpf_map *map", "u32 key", "u64 flags"]),
-        new(61, "msg_apply_bytes", new(4, 17), "long", ["struct sk_msg_buff *msg", "u32 bytes"]),
-        new(62, "msg_cork_bytes", new(4, 17), "long", ["struct sk_msg_buff *msg", "u32 bytes"]),
-        new(63, "msg_pull_data", new(4, 17), "long", ["struct sk_msg_buff *msg", "u32 start", "u32 end", "u64 flags"]),
-        new(64, "bind", new(4, 17), "long", ["struct bpf_sock_addr *ctx", "struct sockaddr *addr", "int addr_len"]),
-        new(65, "xdp_adjust_tail", new(4, 18), "long", ["struct xdp_buff *xdp_md", "int delta"]),
-        new(66, "skb_get_xfrm_state", new(4, 18), "long", ["struct sk_buff *skb", "u32 index", "struct bpf_xfrm_state *xfrm_state", "u32 size", "u64 flags"]),
-        new(67, "get_stack", new(4, 18), "long", ["void *ctx", "void *buf", "u32 size", "u64 flags"]),
-        new(68, "skb_load_bytes_relative", new(4, 18), "long", ["const void *skb", "u32 offset", "void *to", "u32 len", "u32 start_header"]),
-        new(69, "fib_lookup", new(4, 18), "long", ["void *ctx", "struct bpf_fib_lookup *params", "int plen", "u32 flags"]),
-        new(70, "sock_hash_update", new(4, 18), "long", ["struct bpf_sock_ops *skops", "struct bpf_map *map", "void *key", "u64 flags"]),
-        new(71, "msg_redirect_hash", new(4, 18), "long", ["struct sk_msg_buff *msg", "struct bpf_map *map", "void *key", "u64 flags"]),
-        new(72, "sk_redirect_hash", new(4, 18), "long", ["struct sk_buff *skb", "struct bpf_map *map", "void *key", "u64 flags"]),
-        new(73, "lwt_push_encap", new(4, 18), "long", ["struct sk_buff *skb", "u32 type", "void *hdr", "u32 len"]),
-        new(74, "lwt_seg6_store_bytes", new(4, 18), "long", ["struct sk_buff *skb", "u32 offset", "const void *from", "u32 len"]),
-        new(75, "lwt_seg6_adjust_srh", new(4, 18), "long", ["struct sk_buff *skb", "u32 offset", "s32 delta"]),
-        new(76, "lwt_seg6_action", new(4, 18), "long", ["struct sk_buff *skb", "u32 action", "void *param", "u32 param_len"]),
-        new(77, "rc_repeat", new(4, 18), "long", ["void *ctx"]),
-        new(78, "rc_keydown", new(4, 18), "long", ["void *ctx", "u32 protocol", "u64 scancode", "u32 toggle"]),
-        new(79, "skb_cgroup_id", new(4, 18), "u64", ["struct sk_buff *skb"]),
-        new(80, "get_current_cgroup_id", new(4, 18), "u64", []),
-        new(81, "get_local_storage", new(4, 19), "void *", ["void *map", "u64 flags"]),
-        new(82, "sk_select_reuseport", new(4, 19), "long", ["struct sk_reuseport_md *reuse", "struct bpf_map *map", "void *key", "u64 flags"]),
-        new(83, "skb_ancestor_cgroup_id", new(4, 19), "u64", ["struct sk_buff *skb", "int ancestor_level"]),
-        new(84, "sk_lookup_tcp", new(4, 20), "struct bpf_sock *", ["void *ctx", "struct bpf_sock_tuple *tuple", "u32 tuple_size", "u64 netns", "u64 flags"]),
-        new(85, "sk_lookup_udp", new(4, 20), "struct bpf_sock *", ["void *ctx", "struct bpf_sock_tuple *tuple", "u32 tuple_size", "u64 netns", "u64 flags"]),
-        new(86, "sk_release", new(4, 20), "long", ["void *sock"]),
-        new(87, "map_push_elem", new(4, 20), "long", ["struct bpf_map *map", "const void *value", "u64 flags"]),
-        new(88, "map_pop_elem", new(4, 20), "long", ["struct bpf_map *map", "void *value"]),
-        new(89, "map_peek_elem", new(4, 20), "long", ["struct bpf_map *map", "void *value"]),
-        new(90, "msg_push_data", new(4, 20), "long", ["struct sk_msg_buff *msg", "u32 start", "u32 len", "u64 flags"]),
-        new(91, "msg_pop_data", new(5, 0), "long", ["struct sk_msg_buff *msg", "u32 start", "u32 len", "u64 flags"]),
-        new(92, "rc_pointer_rel", new(5, 0), "long", ["void *ctx", "s32 rel_x", "s32 rel_y"]),
-        new(93, "spin_lock", new(5, 1), "long", ["struct bpf_spin_lock *lock"]),
-        new(94, "spin_unlock", new(5, 1), "long", ["struct bpf_spin_lock *lock"]),
-        new(95, "sk_fullsock", new(5, 1), "struct bpf_sock *", ["struct bpf_sock *sk"]),
-        new(96, "tcp_sock", new(5, 1), "struct bpf_tcp_sock *", ["struct bpf_sock *sk"]),
-        new(97, "skb_ecn_set_ce", new(5, 1), "long", ["struct sk_buff *skb"]),
-        new(98, "get_listener_sock", new(5, 1), "struct bpf_sock *", ["struct bpf_sock *sk"]),
-        new(99, "skc_lookup_tcp", new(5, 2), "struct bpf_sock *", ["void *ctx", "struct bpf_sock_tuple *tuple", "u32 tuple_size", "u64 netns", "u64 flags"]),
-        new(100, "tcp_check_syncookie", new(5, 2), "long", ["void *sk", "void *iph", "u32 iph_len", "struct tcphdr *th", "u32 th_len"]),
-        new(101, "sysctl_get_name", new(5, 2), "long", ["struct bpf_sysctl *ctx", "char *buf", "size_t buf_len", "u64 flags"]),
-        new(102, "sysctl_get_current_value", new(5, 2), "long", ["struct bpf_sysctl *ctx", "char *buf", "size_t buf_len"]),
-        new(103, "sysctl_get_new_value", new(5, 2), "long", ["struct bpf_sysctl *ctx", "char *buf", "size_t buf_len"]),
-        new(104, "sysctl_set_new_value", new(5, 2), "long", ["struct bpf_sysctl *ctx", "const char *buf", "size_t buf_len"]),
-        new(105, "strtol", new(5, 2), "long", ["const char *buf", "size_t buf_len", "u64 flags", "long *res"]),
-        new(106, "strtoul", new(5, 2), "long", ["const char *buf", "size_t buf_len", "u64 flags", "unsigned long *res"]),
-        new(107, "sk_storage_get", new(5, 2), "void *", ["struct bpf_map *map", "void *sk", "void *value", "u64 flags"]),
-        new(108, "sk_storage_delete", new(5, 2), "long", ["struct bpf_map *map", "void *sk"]),
-        new(109, "send_signal", new(5, 3), "long", ["u32 sig"]),
-        new(110, "tcp_gen_syncookie", new(5, 4), "s64", ["void *sk", "void *iph", "u32 iph_len", "struct tcphdr *th", "u32 th_len"]),
-        new(111, "skb_output", new(5, 5), "long", ["void *ctx", "struct bpf_map *map", "u64 flags", "void *data", "u64 size"]),
-        new(112, "probe_read_user", new(5, 5), "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]),
-        new(113, "probe_read_kernel", new(5, 5), "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]),
-        new(114, "probe_read_user_str", new(5, 5), "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]),
-        new(115, "probe_read_kernel_str", new(5, 5), "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]),
-        new(116, "tcp_send_ack", new(5, 6), "long", ["void *tp", "u32 rcv_nxt"]),
-        new(117, "send_signal_thread", new(5, 6), "long", ["u32 sig"]),
-        new(118, "jiffies64", new(5, 6), "u64", []),
-        new(119, "read_branch_records", new(5, 7), "long", ["struct bpf_perf_event_data *ctx", "void *buf", "u32 size", "u64 flags"]),
-        new(120, "get_ns_current_pid_tgid", new(5, 7), "long", ["u64 dev", "u64 ino", "struct bpf_pidns_info *nsdata", "u32 size"]),
-        new(121, "xdp_output", new(5, 7), "long", ["void *ctx", "struct bpf_map *map", "u64 flags", "void *data", "u64 size"]),
-        new(122, "get_netns_cookie", new(5, 7), "u64", ["void *ctx"]),
-        new(123, "get_current_ancestor_cgroup_id", new(5, 7), "u64", ["int ancestor_level"]),
-        new(124, "sk_assign", new(5, 7), "long", ["struct sk_buff *skb", "void *sk", "u64 flags"]) { OtherForms = [["struct bpf_sk_lookup *ctx", "struct bpf_sock *sk", "u64 flags"]] },
-        new(125, "ktime_get_boot_ns", new(5, 8), "u64", []),
-        new(126, "seq_printf", new(5, 8), "long", ["struct seq_file *m", "const char *fmt", "u32 fmt_size", "const void *data", "u32 data_len"]),
-        new(127, "seq_write", new(5, 8), "long", ["struct seq_file *m", "const void *data", "u32 len"]),
-        new(128, "sk_cgroup_id", new(5, 8), "u64", ["void *sk"]),
-        new(129, "sk_ancestor_cgroup_id", new(5, 8), "u64", ["void *sk", "int ancestor_level"]),
-        new(130, "ringbuf_output", new(5, 8), "long", ["void *ringbuf", "void *data", "u64 size", "u64 flags"]),
-        new(131, "ringbuf_reserve", new(5, 8), "void *", ["void *ringbuf", "u64 size", "u64 flags"]),
-        new(132, "ringbuf_submit", new(5, 8), "void", ["void *data", "u64 flags"]),
-        new(133, "ringbuf_discard", new(5, 8), "void", ["void *data", "u64 flags"]),
-        new(134, "ringbuf_query", new(5, 8), "u64", ["void *ringbuf", "u64 flags"]),
-        new(135, "csum_level", new(5, 8), "long", ["struct sk_buff *skb", "u64 level"]),
-        new(136, "skc_to_tcp6_sock", new(5, 9), "struct tcp6_sock *", ["void *sk"]),
-        new(137, "skc_to_tcp_sock", new(5, 9), "struct tcp_sock *", ["void *sk"]),
-        new(138, "skc_to_tcp_timewait_sock", new(5, 9), "struct tcp_timewait_sock *", ["void *sk"]),
-        new(139, "skc_to_tcp_request_sock", new(5, 9), "struct tcp_request_sock *", ["void *sk"]),
-        new(140, "skc_to_udp6_sock", new(5, 9), "struct udp6_sock *", ["void *sk"]),
-        new(141, "get_task_stack", new(5, 9), "long", ["struct task_struct *task", "void *buf", "u32 size", "u64 flags"]),
-        new(142, "load_hdr_opt", new(5, 10), "long", ["struct bpf_sock_ops *skops", "void *searchby_res", "u32 len", "u64 flags"]),
-        new(143, "store_hdr_opt", new(5, 10), "long", ["struct bpf_sock_ops *skops", "const void *from", "u32 len", "u64 flags"]),
-        new(144, "reserve_hdr_opt", new(5, 10), "long", ["struct bpf_sock_ops *skops", "u32 len", "u64 flags"]),
-        new(145, "inode_storage_get", new(5, 10), "void *", ["struct bpf_map *map", "void *inode", "void *value", "u64 flags"]),
-        new(146, "inode_storage_delete", new(5, 10), "int", ["struct bpf_map *map", "void *inode"]),
-        new(147, "d_path", new(5, 10), "long", ["const struct path *path", "char *buf", "u32 sz"]),
-        new(148, "copy_from_user", new(5, 10), "long", ["void *dst", "u32 size", "const void *user_ptr"]),
-        new(149, "snprintf_btf", new(5, 10), "long", ["char *str", "u32 str_size", "struct btf_ptr *ptr", "u32 btf_ptr_size", "u64 flags"]),
-        new(150, "seq_printf_btf", new(5, 10), "long", ["struct seq_file *m", "struct btf_ptr *ptr", "u32 ptr_size", "u64 flags"]),
-        new(151, "skb_cgroup_classid", new(5, 10), "u64", ["struct sk_buff *skb"]),
-        new(152, "redirect_neigh", new(5, 10), "long", ["u32 ifindex", "struct bpf_redir_neigh *params", "int plen", "u64 flags"]),
-        new(153, "per_cpu_ptr", new(5, 10), "void *", ["const void *percpu_ptr", "u32 cpu"]),
-        new(154, "this_cpu_ptr", new(5, 10), "void *", ["const void *percpu_ptr"]),
-        new(155, "redirect_peer", new(5, 10), "long", ["u32 ifindex", "u64 flags"]),
-        new(156, "task_storage_get", new(5, 11), "void *", ["struct bpf_map *map", "struct task_struct *task", "void *value", "u64 flags"]),
-        new(157, "task_storage_delete", new(5, 11), "long", ["struct bpf_map *map", "struct task_struct *task"]),
-        new(158, "get_current_task_btf", new(5, 11), "struct task_struct *", []),
-        new(159, "bprm_opts_set", new(5, 11), "long", ["struct linux_binprm *bprm", "u64 flags"]),
-        new(160, "ktime_get_coarse_ns", new(5, 11), "u64", []),
-        new(161, "ima_inode_hash", new(5, 11), "long", ["struct inode *inode", "void *dst", "u32 size"]),
-        new(162, "sock_from_file", new(5, 11), "struct socket *", ["struct file *file"]),
-        new(163, "check_mtu", new(5, 12), "long", ["void *ctx", "u32 ifindex", "u32 *mtu_len", "s32 len_diff", "u64 flags"]),
-        new(164, "for_each_map_elem", new(5, 13), "long", ["struct bpf_map *map", "void *callback_fn", "void *callback_ctx", "u64 flags"]),
-        new(165, "snprintf", new(5, 13), "long", ["char *str", "u32 str_size", "const char *fmt", "u64 *data", "u32 data_len"]),
-        new(166, "sys_bpf", new(5, 14), "long", ["u32 cmd", "void *attr", "u32 attr_size"]),
-        new(167, "btf_find_by_name_kind", new(5, 14), "long", ["char *name", "int name_sz", "u32 kind", "int flags"]),
-        new(168, "sys_close", new(5, 14), "long", ["u32 fd"]),
-        new(169, "timer_init", new(5, 15), "long", ["struct bpf_timer *timer", "struct bpf_map *map", "u64 flags"]),
-        new(170, "timer_set_callback", new(5, 15), "long", ["struct bpf_timer *timer", "void *callback_fn"]),
-        new(171, "timer_start", new(5, 15), "long", ["struct bpf_timer *timer", "u64 nsecs", "u64 flags"]),
-        new(172, "timer_cancel", new(5, 15), "long", ["struct bpf_timer *timer"]),
-        new(173, "get_func_ip", new(5, 15), "u64", ["void *ctx"]),
-        new(174, "get_attach_cookie", new(5, 15), "u64", ["void *ctx"]),
-        new(175, "task_pt_regs", new(5, 15), "long", ["struct task_struct *task"]),
-        new(176, "get_branch_snapshot", new(5, 16), "long", ["void *entries", "u32 size", "u64 flags"]),
-        new(177, "trace_vprintk", new(5, 16), "long", ["const char *fmt", "u32 fmt_size", "const void *data", "u32 data_len"]),
-        new(178, "skc_to_unix_sock", new(5, 16), "struct unix_sock *", ["void *sk"]),
-        new(179, "kallsyms_lookup_name", new(5, 16), "long", ["const char *name", "int name_sz", "int flags", "u64 *res"]),
-        new(180, "find_vma", new(5, 17), "long", ["struct task_struct *task", "u64 addr", "void *callback_fn", "void *callback_ctx", "u64 flags"]),
-        new(181, "loop", new(5, 17), "long", ["u32 nr_loops", "void *callback_fn", "void *callback_ctx", "u64 flags"]),
-        new(182, "strncmp", new(5, 17), "long", ["const char *s1", "u32 s1_sz", "const char *s2"]),
-        new(183, "get_func_arg", new(5, 17), "long", ["void *ctx", "u32 n", "u64 *value"]),
-        new(184, "get_func_ret", new(5, 17), "long", ["void *ctx", "u64 *value"]),
-        new(185, "get_func_arg_cnt", new(5, 17), "long", ["void *ctx"]),
-        new(186, "get_retval", new(5, 18), "int", []),
-        new(187, "set_retval", new(5, 18), "int", ["int retval"]),
-        new(188, "xdp_get_buff_len", new(5, 18), "u64", ["struct xdp_buff *xdp_md"]),
-        new(189, "xdp_load_bytes", new(5, 18), "long", ["struct xdp_buff *xdp_md", "u32 offset", "void *buf", "u32 len"]),
-        new(190, "xdp_store_bytes", new(5, 18), "long", ["struct xdp_buff *xdp_md", "u32 offset", "void *buf", "u32 len"]),
-        new(191, "copy_from_user_task", new(5, 18), "long", ["void *dst", "u32 size", "const void *user_ptr", "struct task_struct *tsk", "u64 flags"]),
-        new(192, "skb_set_tstamp", new(5, 18), "long", ["struct sk_buff *skb", "u64 tstamp", "u32 tstamp_type"]),
-        new(193, "ima_file_hash", new(5, 18), "long", ["struct file *file", "void *dst", "u32 size"]),
-        new(194, "kptr_xchg", new(5, 19), "void *", ["void *dst", "void *ptr"]),
-        new(195, "map_lookup_percpu_elem", new(5, 19), "void *", ["struct bpf_map *map", "const void *key", "u32 cpu"]),
-        new(196, "skc_to_mptcp_sock", new(5, 19), "struct mptcp_sock *", ["void *sk"]),
-        new(197, "dynptr_from_mem", new(5, 19), "long", ["void *data", "u32 size", "u64 flags", "struct bpf_dynptr *ptr"]),
-        new(198, "ringbuf_reserve_dynptr", new(5, 19), "long", ["void *ringbuf", "u32 size", "u64 flags", "struct bpf_dynptr *ptr"]),
-        new(199, "ringbuf_submit_dynptr", new(5, 19), "void", ["struct bpf_dynptr *ptr", "u64 flags"]),
-        new(200, "ringbuf_discard_dynptr", new(5, 19), "void", ["struct bpf_dynptr *ptr", "u64 flags"]),
-        new(201, "dynptr_read", new(5, 19), "long", ["void *dst", "u32 len", "const struct bpf_dynptr *src", "u32 offset", "u64 flags"]),
-        new(202, "dynptr_write", new(5, 19), "long", ["const struct bpf_dynptr *dst", "u32 offset", "void *src", "u32 len", "u64 flags"]),
-        new(203, "dynptr_data", new(5, 19), "void *", ["const struct bpf_dynptr *ptr", "u32 offset", "u32 len"]),
-        new(204, "tcp_raw_gen_syncookie_ipv4", new(6, 0), "s64", ["struct iphdr *iph", "struct tcphdr *th", "u32 th_len"]),
-        new(205, "tcp_raw_gen_syncookie_ipv6", new(6, 0), "s64", ["struct ipv6hdr *iph", "struct tcphdr *th", "u32 th_len"]),
-        new(206, "tcp_raw_check_syncookie_ipv4", new(6, 0), "long", ["struct iphdr *iph", "struct tcphdr *th"]),
-        new(207, "tcp_raw_check_syncookie_ipv6", new(6, 0), "long", ["struct ipv6hdr *iph", "struct tcphdr *th"]),
-        new(208, "ktime_get_tai_ns", new(6, 1), "u64", []),
-        new(209, "user_ringbuf_drain", new(6, 1), "long", ["struct bpf_map *map", "void *callback_fn", "void *ctx", "u64 flags"]),
-        new(210, "cgrp_storage_get", new(6, 2), "void *", ["struct bpf_map *map", "struct cgroup *cgroup", "void *value", "u64 flags"]),
-        new(211, "cgrp_storage_delete", new(6, 2), "long", ["struct bpf_map *map", "struct cgroup *cgroup"]),
+        Of(1, "void *", ["struct bpf_map *map", "const void *key"]), // map_lookup_elem
+        Of(2, "long", ["struct bpf_map *map", "const void *key", "const void *value", "u64 flags"]), // map_update_elem
+        Of(3, "long", ["struct bpf_map *map", "const void *key"]), // map_delete_elem
+        Of(4, "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]), // probe_read
+        Of(5, "u64", []), // ktime_get_ns
+        Of(6, "long", ["const char *fmt", "u32 fmt_size", "..."]), // trace_printk
+        Of(7, "u32", []), // get_prandom_u32
+        Of(8, "u32", []), // get_smp_processor_id
+        Of(9, "long", ["struct sk_buff *skb", "u32 offset", "const void *from", "u32 len", "u64 flags"]), // skb_store_bytes
+        Of(10, "long", ["struct sk_buff *skb", "u32 offset", "u64 from", "u64 to", "u64 size"]), // l3_csum_replace
+        Of(11, "long", ["struct sk_buff *skb", "u32 offset", "u64 from", "u64 to", "u64 flags"]), // l4_csum_replace
+        Of(12, "long", ["void *ctx", "struct bpf_map *prog_array_map", "u32 index"]), // tail_call
+        Of(13, "long", ["struct sk_buff *skb", "u32 ifindex", "u64 flags"]), // clone_redirect
+        Of(14, "u64", []), // get_current_pid_tgid
+        Of(15, "u64", []), // get_current_uid_gid
+        Of(16, "long", ["void *buf", "u32 size_of_buf"]), // get_current_comm
+        Of(17, "u32", ["struct sk_buff *skb"]), // get_cgroup_classid
+        Of(18, "long", ["struct sk_buff *skb", "__be16 vlan_proto", "u16 vlan_tci"]), // skb_vlan_push
+        Of(19, "long", ["struct sk_buff *skb"]), // skb_vlan_pop
+        Of(20, "long", ["struct sk_buff *skb", "struct bpf_tunnel_key *key", "u32 size", "u64 flags"]), // skb_get_tunnel_key
+        Of(21, "long", ["struct sk_buff *skb", "struct bpf_tunnel_key *key", "u32 size", "u64 flags"]), // skb_set_tunnel_key
+        Of(22, "u64", ["struct bpf_map *map", "u64 flags"]), // perf_event_read
+        Of(23, "long", ["u32 ifindex", "u64 flags"]), // redirect
+        Of(24, "u32", ["struct sk_buff *skb"]), // get_route_realm
+        Of(25, "long", ["void *ctx", "struct bpf_map *map", "u64 flags", "void *data", "u64 size"]), // perf_event_output
+        Of(26, "long", ["const void *skb", "u32 offset", "void *to", "u32 len"]), // skb_load_bytes
+        Of(27, "long", ["void *ctx", "struct bpf_map *map", "u64 flags"]), // get_stackid
+        Of(28, "s64", ["__be32 *from", "u32 from_size", "__be32 *to", "u32 to_size", "__wsum seed"]), // csum_diff
+        Of(29, "long", ["struct sk_buff *skb", "void *opt", "u32 size"]), // skb_get_tunnel_opt
+        Of(30, "long", ["struct sk_buff *skb", "void *opt", "u32 size"]), // skb_set_tunnel_opt
+        Of(31, "long", ["struct sk_buff *skb", "__be16 proto", "u64 flags"]), // skb_change_proto
+        Of(32, "long", ["struct sk_buff *skb", "u32 type"]), // skb_change_type
+        Of(33, "long", ["struct sk_buff *skb", "struct bpf_map *map", "u32 index"]), // skb_under_cgroup
+        Of(34, "u32", ["struct sk_buff *skb"]), // get_hash_recalc
+        Of(35, "u64", []), // get_current_task
+        Of(36, "long", ["void *dst", "const void *src", "u32 len"]), // probe_write_user
+        Of(37, "long", ["struct bpf_map *map", "u32 index"]), // current_task_under_cgroup
+        Of(38, "long", ["struct sk_buff *skb", "u32 len", "u64 flags"]), // skb_change_tail
+        Of(39, "long", ["struct sk_buff *skb", "u32 len"]), // skb_pull_data
+        Of(40, "s64", ["struct sk_buff *skb", "__wsum csum"]), // csum_update
+        Of(41, "void", ["struct sk_buff *skb"]), // set_hash_invalid
+        Of(42, "long", []), // get_numa_node_id
+        Of(43, "long", ["struct sk_buff *skb", "u32 len", "u64 flags"]), // skb_change_head
+        Of(44, "long", ["struct xdp_buff *xdp_md", "int delta"]), // xdp_adjust_head
+        Of(45, "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]), // probe_read_str
+        Of(46, "u64", ["struct sk_buff *skb"]) with { OtherForms = [["struct bpf_sock_addr *ctx"], ["struct bpf_sock_ops *ctx"], ["struct sock *sk"]] }, // get_socket_cookie
+        Of(47, "u32", ["struct sk_buff *skb"]), // get_socket_uid
+        Of(48, "long", ["struct sk_buff *skb", "u32 hash"]), // set_hash
+        Of(49, "long", ["void *bpf_socket", "int level", "int optname", "void *optval", "int optlen"]), // setsockopt
+        Of(50, "long", ["struct sk_buff *skb", "s32 len_diff", "u32 mode", "u64 flags"]), // skb_adjust_room
+        Of(51, "long", ["struct bpf_map *map", "u64 key", "u64 flags"]), // redirect_map
+        Of(52, "long", ["struct sk_buff *skb", "struct bpf_map *map", "u32 key", "u64 flags"]), // sk_redirect_map
+        Of(53, "long", ["struct bpf_sock_ops *skops", "struct bpf_map *map", "void *key", "u64 flags"]), // sock_map_update
+        Of(54, "long", ["struct xdp_buff *xdp_md", "int delta"]), // xdp_adjust_meta
+        Of(55, "long", ["struct bpf_map *map", "u64 flags", "struct bpf_perf_event_value *buf", "u32 buf_size"]), // perf_event_read_value
+        Of(56, "long", ["struct bpf_perf_event_data *ctx", "struct bpf_perf_event_value *buf", "u32 buf_size"]), // perf_prog_read_value
+        Of(57, "long", ["void *bpf_socket", "int level", "int optname", "void *optval", "int optlen"]), // getsockopt
+        Of(58, "long", ["struct pt_regs *regs", "u64 rc"]), // override_return
+        Of(59, "long", ["struct bpf_sock_ops *bpf_sock", "int argval"]), // sock_ops_cb_flags_set
+        Of(60, "long", ["struct sk_msg_buff *msg", "struct bpf_map *map", "u32 key", "u64 flags"]), // msg_redirect_map
+        Of(61, "long", ["struct sk_msg_buff *msg", "u32 bytes"]), // msg_apply_bytes
+        Of(62, "long", ["struct sk_msg_buff *msg", "u32 bytes"]), // msg_cork_bytes
+        Of(63, "long", ["struct sk_msg_buff *msg", "u32 start", "u32 end", "u64 flags"]), // msg_pull_data
+        Of(64, "long", ["struct bpf_sock_addr *ctx", "struct sockaddr *addr", "int addr_len"]), // bind
+        Of(65, "long", ["struct xdp_buff *xdp_md", "int delta"]), // xdp_adjust_tail
+        Of(66, "long", ["struct sk_buff *skb", "u32 index", "struct bpf_xfrm_state *xfrm_state", "u32 size", "u64 flags"]), // skb_get_xfrm_state
+        Of(67, "long", ["void *ctx", "void *buf", "u32 size", "u64 flags"]), // get_stack
+        Of(68, "long", ["const void *skb", "u32 offset", "void *to", "u32 len", "u32 start_header"]), // skb_load_bytes_relative
+        Of(69, "long", ["void *ctx", "struct bpf_fib_lookup *params", "int plen", "u32 flags"]), // fib_lookup
+        Of(70, "long", ["struct bpf_sock_ops *skops", "struct bpf_map *map", "void *key", "u64 flags"]), // sock_hash_update
+        Of(71, "long", ["struct sk_msg_buff *msg", "struct bpf_map *map", "void *key", "u64 flags"]), // msg_redirect_hash
+        Of(72, "long", ["struct sk_buff *skb", "struct bpf_map *map", "void *key", "u64 flags"]), // sk_redirect_hash
+        Of(73, "long", ["struct sk_buff *skb", "u32 type", "void *hdr", "u32 len"]), // lwt_push_encap
+        Of(74, "long", ["struct sk_buff *skb", "u32 offset", "const void *from", "u32 len"]), // lwt_seg6_store_bytes
+        Of(75, "long", ["struct sk_buff *skb", "u32 offset", "s32 delta"]), // lwt_seg6_adjust_srh
+        Of(76, "long", ["struct sk_buff *skb", "u32 action", "void *param", "u32 param_len"]), // lwt_seg6_action
+        Of(77, "long", ["void *ctx"]), // rc_repeat
+        Of(78, "long", ["void *ctx", "u32 protocol", "u64 scancode", "u32 toggle"]), // rc_keydown
+        Of(79, "u64", ["struct sk_buff *skb"]), // skb_cgroup_id
+        Of(80, "u64", []), // get_current_cgroup_id
+        Of(81, "void *", ["void *map", "u64 flags"]), // get_local_storage
+        Of(82, "long", ["struct sk_reuseport_md *reuse", "struct bpf_map *map", "void *key", "u64 flags"]), // sk_select_reuseport
+        Of(83, "u64", ["struct sk_buff *skb", "int ancestor_level"]), // skb_ancestor_cgroup_id
+        Of(84, "struct bpf_sock *", ["void *ctx", "struct bpf_sock_tuple *tuple", "u32 tuple_size", "u64 netns", "u64 flags"]), // sk_lookup_tcp
+        Of(85, "struct bpf_sock *", ["void *ctx", "struct bpf_sock_tuple *tuple", "u32 tuple_size", "u64 netns", "u64 flags"]), // sk_lookup_udp
+        Of(86, "long", ["void *sock"]), // sk_release
+        Of(87, "long", ["struct bpf_map *map", "const void *value", "u64 flags"]), // map_push_elem
+        Of(88, "long", ["struct bpf_map *map", "void *value"]), // map_pop_elem
+        Of(89, "long", ["struct bpf_map *map", "void *value"]), // map_peek_elem
+        Of(90, "long", ["struct sk_msg_buff *msg", "u32 start", "u32 len", "u64 flags"]), // msg_push_data
+        Of(91, "long", ["struct sk_msg_buff *msg", "u32 start", "u32 len", "u64 flags"]), // msg_pop_data
+        Of(92, "long", ["void *ctx", "s32 rel_x", "s32 rel_y"]), // rc_pointer_rel
+        Of(93, "long", ["struct bpf_spin_lock *lock"]), // spin_lock
+        Of(94, "long", ["struct bpf_spin_lock *lock"]), // spin_unlock
+        Of(95, "struct bpf_sock *", ["struct bpf_sock *sk"]), // sk_fullsock
+        Of(96, "struct bpf_tcp_sock *", ["struct bpf_sock *sk"]), // tcp_sock
+        Of(97, "long", ["struct sk_buff *skb"]), // skb_ecn_set_ce
+        Of(98, "struct bpf_sock *", ["struct bpf_sock *sk"]), // get_listener_sock
+        Of(99, "struct bpf_sock *", ["void *ctx", "struct bpf_sock_tuple *tuple", "u32 tuple_size", "u64 netns", "u64 flags"]), // skc_lookup_tcp
+        Of(100, "long", ["void *sk", "void *iph", "u32 iph_len", "struct tcphdr *th", "u32 th_len"]), // tcp_check_syncookie
+        Of(101, "long", ["struct bpf_sysctl *ctx", "char *buf", "size_t buf_len", "u64 flags"]), // sysctl_get_name
+        Of(102, "long", ["struct bpf_sysctl *ctx", "char *buf", "size_t buf_len"]), // sysctl_get_current_value
+        Of(103, "long", ["struct bpf_sysctl *ctx", "char *buf", "size_t buf_len"]), // sysctl_get_new_value
+        Of(104, "long", ["struct bpf_sysctl *ctx", "const char *buf", "size_t buf_len"]), // sysctl_set_new_value
+        Of(105, "long", ["const char *buf", "size_t buf_len", "u64 flags", "long *res"]), // strtol
+        Of(106, "long", ["const char *buf", "size_t buf_len", "u64 flags", "unsigned long *res"]), // strtoul
+        Of(107, "void *", ["struct bpf_map *map", "void *sk", "void *value", "u64 flags"]), // sk_storage_get
+        Of(108, "long", ["struct bpf_map *map", "void *sk"]), // sk_storage_delete
+        Of(109, "long", ["u32 sig"]), // send_signal
+        Of(110, "s64", ["void *sk", "void *iph", "u32 iph_len", "struct tcphdr *th", "u32 th_len"]), // tcp_gen_syncookie
+        Of(111, "long", ["void *ctx", "struct bpf_map *map", "u64 flags", "void *data", "u64 size"]), // skb_output
+        Of(112, "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]), // probe_read_user
+        Of(113, "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]), // probe_read_kernel
+        Of(114, "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]), // probe_read_user_str
+        Of(115, "long", ["void *dst", "u32 size", "const void *unsafe_ptr"]), // probe_read_kernel_str
+        Of(116, "long", ["void *tp", "u32 rcv_nxt"]), // tcp_send_ack
+        Of(117, "long", ["u32 sig"]), // send_signal_thread
+        Of(118, "u64", []), // jiffies64
+        Of(119, "long", ["struct bpf_perf_event_data *ctx", "void *buf", "u32 size", "u64 flags"]), // read_branch_records
+        Of(120, "long", ["u64 dev", "u64 ino", "struct bpf_pidns_info *nsdata", "u32 size"]), // get_ns_current_pid_tgid
+        Of(121, "long", ["void *ctx", "struct bpf_map *map", "u64 flags", "void *data", "u64 size"]), // xdp_output
+        Of(122, "u64", ["void *ctx"]), // get_netns_cookie
+        Of(123, "u64", ["int ancestor_level"]), // get_current_ancestor_cgroup_id
+        Of(124, "long", ["struct sk_buff *skb", "void *sk", "u64 flags"]) with { OtherForms = [["struct bpf_sk_lookup *ctx", "struct bpf_sock *sk", "u64 flags"]] }, // sk_assign
+        Of(125, "u64", []), // ktime_get_boot_ns
+        Of(126, "long", ["struct seq_file *m", "const char *fmt", "u32 fmt_size", "const void *data", "u32 data_len"]), // seq_printf
+        Of(127, "long", ["struct seq_file *m", "const void *data", "u32 len"]), // seq_write
+        Of(128, "u64", ["void *sk"]), // sk_cgroup_id
+        Of(129, "u64", ["void *sk", "int ancestor_level"]), // sk_ancestor_cgroup_id
+        Of(130, "long", ["void *ringbuf", "void *data", "u64 size", "u64 flags"]), // ringbuf_output
+        Of(131, "void *", ["void *ringbuf", "u64 size", "u64 flags"]), // ringbuf_reserve
+        Of(132, "void", ["void *data", "u64 flags"]), // ringbuf_submit
+        Of(133, "void", ["void *data", "u64 flags"]), // ringbuf_discard
+        Of(134, "u64", ["void *ringbuf", "u64 flags"]), // ringbuf_query
+        Of(135, "long", ["struct sk_buff *skb", "u64 level"]), // csum_level
+        Of(136, "struct tcp6_sock *", ["void *sk"]), // skc_to_tcp6_sock
+        Of(137, "struct tcp_sock *", ["void *sk"]), // skc_to_tcp_sock
+        Of(138, "struct tcp_timewait_sock *", ["void *sk"]), // skc_to_tcp_timewait_sock
+        Of(139, "struct tcp_request_sock *", ["void *sk"]), // skc_to_tcp_request_sock
+        Of(140, "struct udp6_sock *", ["void *sk"]), // skc_to_udp6_sock
+        Of(141, "long", ["struct task_struct *task", "void *buf", "u32 size", "u64 flags"]), // get_task_stack
+        Of(142, "long", ["struct bpf_sock_ops *skops", "void *searchby_res", "u32 len", "u64 flags"]), // load_hdr_opt
+        Of(143, "long", ["struct bpf_sock_ops *skops", "const void *from", "u32 len", "u64 flags"]), // store_hdr_opt
+        Of(144, "long", ["struct bpf_sock_ops *skops", "u32 len", "u64 flags"]), // reserve_hdr_opt
+        Of(145, "void *", ["struct bpf_map *map", "void *inode", "void *value", "u64 flags"]), // inode_storage_get
+        Of(146, "int", ["struct bpf_map *map", "void *inode"]), // inode_storage_delete
+        Of(147, "long", ["const struct path *path", "char *buf", "u32 sz"]), // d_path
+        Of(148, "long", ["void *dst", "u32 size", "const void *user_ptr"]), // copy_from_user
+        Of(149, "long", ["char *str", "u32 str_size", "struct btf_ptr *ptr", "u32 btf_ptr_size", "u64 flags"]), // snprintf_btf
+        Of(150, "long", ["struct seq_file *m", "struct btf_ptr *ptr", "u32 ptr_size", "u64 flags"]), // seq_printf_btf
+        Of(151, "u64", ["struct sk_buff *skb"]), // skb_cgroup_classid
+        Of(152, "long", ["u32 ifindex", "struct bpf_redir_neigh *params", "int plen", "u64 flags"]), // redirect_neigh
+        Of(153, "void *", ["const void *percpu_ptr", "u32 cpu"]), // per_cpu_ptr
+        Of(154, "void *", ["const void *percpu_ptr"]), // this_cpu_ptr
+        Of(155, "long", ["u32 ifindex", "u64 flags"]), // redirect_peer
+        Of(156, "void *", ["struct bpf_map *map", "struct task_struct *task", "void *value", "u64 flags"]), // task_storage_get
+        Of(157, "long", ["struct bpf_map *map", "struct task_struct *task"]), // task_storage_delete
+        Of(158, "struct task_struct *", []), // get_current_task_btf
+        Of(159, "long", ["struct linux_binprm *bprm", "u64 flags"]), // bprm_opts_set
+        Of(160, "u64", []), // ktime_get_coarse_ns
+        Of(161, "long", ["struct inode *inode", "void *dst", "u32 size"]), // ima_inode_hash
+        Of(162, "struct socket *", ["struct file *file"]), // sock_from_file
+        Of(163, "long", ["void *ctx", "u32 ifindex", "u32 *mtu_len", "s32 len_diff", "u64 flags"]), // check_mtu
+        Of(164, "long", ["struct bpf_map *map", "void *callback_fn", "void *callback_ctx", "u64 flags"]), // for_each_map_elem
+        Of(165, "long", ["char *str", "u32 str_size", "const char *fmt", "u64 *data", "u32 data_len"]), // snprintf
+        Of(166, "long", ["u32 cmd", "void *attr", "u32 attr_size"]), // sys_bpf
+        Of(167, "long", ["char *name", "int name_sz", "u32 kind", "int flags"]), // btf_find_by_name_kind
+        Of(168, "long", ["u32 fd"]), // sys_close
+        Of(169, "long", ["struct bpf_timer *timer", "struct bpf_map *map", "u64 flags"]), // timer_init
+        Of(170, "long", ["struct bpf_timer *timer", "void *callback_fn"]), // timer_set_callback
+        Of(171, "long", ["struct bpf_timer *timer", "u64 nsecs", "u64 flags"]), // timer_start
+        Of(172, "long", ["struct bpf_timer *timer"]), // timer_cancel
+        Of(173, "u64", ["void *ctx"]), // get_func_ip
+        Of(174, "u64", ["void *ctx"]), // get_attach_cookie
+        Of(175, "long", ["struct task_struct *task"]), // task_pt_regs
+        Of(176, "long", ["void *entries", "u32 size", "u64 flags"]), // get_branch_snapshot
+        Of(177, "long", ["const char *fmt", "u32 fmt_size", "const void *data", "u32 data_len"]), // trace_vprintk
+        Of(178, "struct unix_sock *", ["void *sk"]), // skc_to_unix_sock
+        Of(179, "long", ["const char *name", "int name_sz", "int flags", "u64 *res"]), // kallsyms_lookup_name
+        Of(180, "long", ["struct task_struct *task", "u64 addr", "void *callback_fn", "void *callback_ctx", "u64 flags"]), // find_vma
+        Of(181, "long", ["u32 nr_loops", "void *callback_fn", "void *callback_ctx", "u64 flags"]), // loop
+        Of(182, "long", ["const char *s1", "u32 s1_sz", "const char *s2"]), // strncmp
+        Of(183, "long", ["void *ctx", "u32 n", "u64 *value"]), // get_func_arg
+        Of(184, "long", ["void *ctx", "u64 *value"]), // get_func_ret
+        Of(185, "long", ["void *ctx"]), // get_func_arg_cnt
+        Of(186, "int", []), // get_retval
+        Of(187, "int", ["int retval"]), // set_retval
+        Of(188, "u64", ["struct xdp_buff *xdp_md"]), // xdp_get_buff_len
+        Of(189, "long", ["struct xdp_buff *xdp_md", "u32 offset", "void *buf", "u32 len"]), // xdp_load_bytes
+        Of(190, "long", ["struct xdp_buff *xdp_md", "u32 offset", "void *buf", "u32 len"]), // xdp_store_bytes
+        Of(191, "long", ["void *dst", "u32 size", "const void *user_ptr", "struct task_struct *tsk", "u64 flags"]), // copy_from_user_task
+        Of(192, "long", ["struct sk_buff *skb", "u64 tstamp", "u32 tstamp_type"]), // skb_set_tstamp
+        Of(193, "long", ["struct file *file", "void *dst", "u32 size"]), // ima_file_hash
+        Of(194, "void *", ["void *dst", "void *ptr"]), // kptr_xchg
+        Of(195, "void *", ["struct bpf_map *map", "const void *key", "u32 cpu"]), // map_lookup_percpu_elem
+        Of(196, "struct mptcp_sock *", ["void *sk"]), // skc_to_mptcp_sock
+        Of(197, "long", ["void *data", "u32 size", "u64 flags", "struct bpf_dynptr *ptr"]), // dynptr_from_mem
+        Of(198, "long", ["void *ringbuf", "u32 size", "u64 flags", "struct bpf_dynptr *ptr"]), // ringbuf_reserve_dynptr
+        Of(199, "void", ["struct bpf_dynptr *ptr", "u64 flags"]), // ringbuf_submit_dynptr
+        Of(200, "void", ["struct bpf_dynptr *ptr", "u64 flags"]), // ringbuf_discard_dynptr
+        Of(201, "long", ["void *dst", "u32 len", "const struct bpf_dynptr *src", "u32 offset", "u64 flags"]), // dynptr_read
+        Of(202, "long", ["const struct bpf_dynptr *dst", "u32 offset", "void *src", "u32 len", "u64 flags"]), // dynptr_write
+        Of(203, "void *", ["const struct bpf_dynptr *ptr", "u32 offset", "u32 len"]), // dynptr_data
+        Of(204, "s64", ["struct iphdr *iph", "struct tcphdr *th", "u32 th_len"]), // tcp_raw_gen_syncookie_ipv4
+        Of(205, "s64", ["struct ipv6hdr *iph", "struct tcphdr *th", "u32 th_len"]), // tcp_raw_gen_syncookie_ipv6
+        Of(206, "long", ["struct iphdr *iph", "struct tcphdr *th"]), // tcp_raw_check_syncookie_ipv4
+        Of(207, "long", ["struct ipv6hdr *iph", "struct tcphdr *th"]), // tcp_raw_check_syncookie_ipv6
+        Of(208, "u64", []), // ktime_get_tai_ns
+        Of(209, "long", ["struct bpf_map *map", "void *callback_fn", "void *ctx", "u64 flags"]), // user_ringbuf_drain
+        Of(210, "void *", ["struct bpf_map *map", "struct cgroup *cgroup", "void *value", "u64 flags"]), // cgrp_storage_get
+        Of(211, "long", ["struct bpf_map *map", "struct cgroup *cgroup"]), // cgrp_storage_delete
     ];
 
     /// <summary>The helpers that change the packet (the kernel's <c>bpf_helper_changes_pkt_data</c>), so that every packet pointer taken before a call to one is invalid after it.</summary>

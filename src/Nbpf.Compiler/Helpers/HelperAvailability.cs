@@ -1,4 +1,5 @@
 using Nbpf.Compiler.Frontend;
+using Nbpf.Core.Verifier;
 
 namespace Nbpf.Compiler.Helpers;
 
@@ -101,25 +102,6 @@ internal static class HelperAvailability
 /// <summary>Reads the text form of one probe file: <c>Type: 1-3,5,7-9</c> per program type.</summary>
 internal static class ProbeFile
 {
-    internal static ProbedKernel Parse(string release, KernelVersion version, string text)
-    {
-        var available = new Dictionary<string, IReadOnlySet<int>>();
-        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var colon = line.IndexOf(':');
-            var ids = new HashSet<int>();
-            foreach (var part in line[(colon + 1)..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                var range = part.Split('-');
-                var first = int.Parse(range[0]);
-                var last = range.Length > 1 ? int.Parse(range[1]) : first;
-                for (var id = first; id <= last; id++)
-                    ids.Add(id);
-            }
-
-            available[line[..colon]] = ids;
-        }
-
-        return new ProbedKernel(release, version, available);
-    }
+    internal static ProbedKernel Parse(string release, KernelVersion version, string text) =>
+        new(release, version, MeasuredKernel.ParseAvailable(text));
 }
