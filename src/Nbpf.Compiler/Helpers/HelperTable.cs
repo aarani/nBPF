@@ -54,6 +54,13 @@ public sealed record CompilerOptions
     /// </summary>
     public bool CheckHelpers { get; init; } = true;
 
+    /// <summary>
+    /// Whether the compiler makes the program smaller and cheaper where that changes nothing it does (docs/compiler/optimization.md): a header read where
+    /// it lies in the packet instead of copied to the stack, for one. On by default. Turn it off to see the plain translation, when a verifier refusal or a
+    /// wrong answer has to be told apart from what the optimizer did.
+    /// </summary>
+    public bool Optimize { get; init; } = true;
+
     /// <summary>Whether map key and value sizes are checked against what the kernel creates maps with. The tests turn it off to hear from the kernel itself.</summary>
     internal bool CheckMapSizes { get; init; } = true;
 

@@ -7,7 +7,8 @@
 - **The targets** (`src/Nbpf.Compiler/build/Nbpf.Compiler.targets`, copied next to the compiler on build) are imported at the end
   of a project that references `Nbpf.Kernel`. `NbpfCompile` runs after the assembly is copied to the output directory and writes
   `<Type>.bpf.o` next to it (`NbpfObjectDirectory` to change that). Properties: `NbpfEnabled`, `NbpfCompilerPath`,
-  `NbpfTargetKernel`, `NbpfCheckLoopBounds`, `NbpfVerify`, `NbpfVerifyCommand`.
+  `NbpfTargetKernel`, `NbpfCheckLoopBounds`, `NbpfOptimizePrograms` (false for the plain translation, without the
+  [optimizer](optimization.md)), `NbpfVerify`, `NbpfVerifyCommand`.
 - **Incremental.** The target's inputs are the assembly, its pdb when there is one, the compiler and a small file of the
   options; its output is a stamp. Because the objects it writes depend on the program (one per `[BpfObject]` class),
   `obj --list` writes their paths to a manifest, and a build first checks that every object named there still exists: a

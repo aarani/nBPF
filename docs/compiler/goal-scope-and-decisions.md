@@ -25,13 +25,13 @@ passes the verifier on the supported kernels, with verifier errors reported agai
 - Compile-time diagnostics for every restricted construct, at the C# line.
 - MSBuild integration.
 - Differential testing against clang-built oracles, using the existing CI.
+- Optimization that changes nothing a program does ([what is optimized](optimization.md), and what is not).
 
 **Out, by decision**
-- Optimization passes.
 - Heap abstractions (`Dictionary`, `new`, arenas, `bpf_obj_new` lowering).
 
-The design must not preclude either. In practice: keep the IR clean and the
-pass pipeline shaped so passes can be added later.
+The design must not preclude them. In practice: keep the IR clean and the
+pass pipeline shaped so passes can be added.
 
 **Non-goals:** Windows eBPF backend, an IDE analyzer (that stays phase 6, P4),
 a generic .NET-to-BPF translator (this is a restricted subset, by design).

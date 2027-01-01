@@ -23,8 +23,11 @@ internal sealed partial class Selector
     private readonly Dictionary<IrInst, IrInst> _fusedChecks = [];
     private readonly HashSet<IrInst> _branchesDone = [];
 
-    /// <summary>The register that holds the pointer each packet check compared, for a <c>RefAt</c> it covers.</summary>
-    private readonly Dictionary<IrInst, int> _checked = [];
+    /// <summary>
+    /// The pointer each packet check compared, for a <c>RefAt</c> it covers: a register and an offset from it. At a constant offset that is the cursor's own
+    /// register, which the verifier gives the range to along with every pointer made from it; at a variable one, the register the sum was made in.
+    /// </summary>
+    private readonly Dictionary<IrInst, (int Reg, int Off)> _checked = [];
     private readonly HashSet<IrSlot> _zeroed;
     private MBlock _cur = null!;
     private SourceLocation? _loc;

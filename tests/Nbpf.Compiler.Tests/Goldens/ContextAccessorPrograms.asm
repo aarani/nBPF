@@ -53,7 +53,7 @@ ContextAccessorPrograms.Connect6:  ; 30 slots, stack 0 bytes (0 spilled)
         ; insn 7: Call ContextAccessorPrograms.Set
         ; insn 12: Call ContextAccessorPrograms.Set
 
-ContextAccessorPrograms.Established:  ; 49 slots, stack 8 bytes (0 spilled)
+ContextAccessorPrograms.Established:  ; 45 slots, stack 0 bytes (0 spilled)
     0: r6 = r1
     1: w1 = *(u32 *)(r6 + 0x0)
     2: if w1 == 0x4 goto +0x2
@@ -63,51 +63,47 @@ ContextAccessorPrograms.Established:  ; 49 slots, stack 8 bytes (0 spilled)
     6: r2 = *(u64 *)(r6 + 0xc8)
     7: r3 = r1
     8: r3 += 0x2
-    9: if r3 > r2 goto +0x25
+    9: if r3 > r2 goto +0x7
    10: w1 = *(u16 *)(r1 + 0x0)
-   11: *(u16 *)(r10 - 0x8) = w1
-   12: w1 = *(u16 *)(r10 - 0x8)
+   11: w1 = w1
+   12: r1 = be16 r1
    13: w1 = w1
-   14: r1 = be16 r1
-   15: w1 = w1
-   16: r2 = r1
-   17: r1 = 0x4
-   18: call ContextAccessorPrograms.Set
-   19: r1 = *(u64 *)(r6 + 0xb8)
-   20: if r1 == 0x0 goto +0x5
-   21: w1 = *(u32 *)(r1 + 0x4)
-   22: w1 = w1
-   23: r2 = r1
-   24: r1 = 0x5
-   25: call ContextAccessorPrograms.Set
-   26: w1 = 0x1234
-   27: *(u32 *)(r6 + 0x4) = w1
-   28: w1 = *(u32 *)(r6 + 0x4)
-   29: w1 = w1
-   30: r2 = r1
-   31: r1 = 0x6
-   32: call ContextAccessorPrograms.Set
-   33: w1 = *(u32 *)(r6 + 0x4)
-   34: w1 = w1
-   35: r2 = r1
-   36: r1 = 0x7
-   37: call ContextAccessorPrograms.Set
-   38: w1 = *(u32 *)(r6 + 0x10)
-   39: w2 = *(u32 *)(r6 + 0x8)
-   40: w1 += w2
-   41: w1 = w1
-   42: r2 = r1
-   43: r1 = 0x8
-   44: call ContextAccessorPrograms.Set
-   45: w0 = 0x1
-   46: exit
-   47: *(u16 *)(r10 - 0x8) = 0x0
-   48: goto -0x1e
-        ; insn 18: Call ContextAccessorPrograms.Set
-        ; insn 25: Call ContextAccessorPrograms.Set
-        ; insn 32: Call ContextAccessorPrograms.Set
-        ; insn 37: Call ContextAccessorPrograms.Set
-        ; insn 44: Call ContextAccessorPrograms.Set
+   14: r2 = r1
+   15: r1 = 0x4
+   16: call ContextAccessorPrograms.Set
+   17: r1 = *(u64 *)(r6 + 0xb8)
+   18: if r1 == 0x0 goto +0x5
+   19: w1 = *(u32 *)(r1 + 0x4)
+   20: w1 = w1
+   21: r2 = r1
+   22: r1 = 0x5
+   23: call ContextAccessorPrograms.Set
+   24: w1 = 0x1234
+   25: *(u32 *)(r6 + 0x4) = w1
+   26: w1 = *(u32 *)(r6 + 0x4)
+   27: w1 = w1
+   28: r2 = r1
+   29: r1 = 0x6
+   30: call ContextAccessorPrograms.Set
+   31: w1 = *(u32 *)(r6 + 0x4)
+   32: w1 = w1
+   33: r2 = r1
+   34: r1 = 0x7
+   35: call ContextAccessorPrograms.Set
+   36: w1 = *(u32 *)(r6 + 0x10)
+   37: w2 = *(u32 *)(r6 + 0x8)
+   38: w1 += w2
+   39: w1 = w1
+   40: r2 = r1
+   41: r1 = 0x8
+   42: call ContextAccessorPrograms.Set
+   43: w0 = 0x1
+   44: exit
+        ; insn 16: Call ContextAccessorPrograms.Set
+        ; insn 23: Call ContextAccessorPrograms.Set
+        ; insn 30: Call ContextAccessorPrograms.Set
+        ; insn 35: Call ContextAccessorPrograms.Set
+        ; insn 42: Call ContextAccessorPrograms.Set
 
 ContextAccessorPrograms.Message:  ; 9 slots, stack 0 bytes (0 spilled)
     0: r1 = *(u64 *)(r1 + 0x48)

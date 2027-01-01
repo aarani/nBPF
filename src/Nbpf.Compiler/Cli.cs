@@ -14,14 +14,14 @@ internal static class Cli
         usage: nbpf-compiler <command> [options]
 
         commands:
-          ir <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check]
+          ir <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check] [--no-optimize]
               Compile every [BpfObject] class in the assembly to IR and print it, with the
               pointer kind of every pointer. Errors are reported as file(line,col): error
               NBPFnnnn: message, and the exit code is 1 if there were any.
-          asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check]
+          asm <assembly> [--ref <dir>]... [--type <text>] [--method <text>] [--lines] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check] [--no-optimize]
               Compile every [BpfObject] class all the way to BPF instructions and print them in
               llvm-objdump style, with --lines the C# line of each. Errors as for ir.
-          obj <assembly> [--out <dir>] [--list <file>] [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check]
+          obj <assembly> [--out <dir>] [--list <file>] [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check] [--no-optimize]
               Compile every [BpfObject] class to a BPF object file, <Type>.bpf.o in the output directory
               (the current one by default): what a loader such as Nbpf.Core, libbpf or cilium/ebpf opens.
               --list writes the paths of the files it wrote, one per line, for a build to keep track of.
@@ -31,7 +31,9 @@ internal static class Cli
               A loop the compiler cannot prove bounded, or whose iterations are more than the verifier's
               budget, is a compile error too; --no-loop-check turns that check off, to see what the verifier says.
               So is an access to packet memory that is not proved to be inside the packet; --no-packet-check turns that off.
-          verify <assembly | file.bpf.o...> [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check]
+              --no-optimize writes the plain translation: what the compiler does to make a program smaller and cheaper
+              is left out (a header is copied to the stack where it is read, for one), to tell its work from the program's.
+          verify <assembly | file.bpf.o...> [--ref <dir>]... [--type <text>] [--target-kernel <x.y>] [--no-loop-check] [--no-helper-check] [--no-packet-check] [--no-optimize]
               Compile every [BpfObject] class (or take the given object files) and load it into the running kernel
               (Linux, with BPF privileges), so the kernel's verifier reads it. A program the verifier refuses is reported as file(line,col): error
               NBPF7nnn: advice, at the C# line the refusal points to; the exit code is 1 if any was refused.
@@ -142,6 +144,9 @@ internal static class Cli
                 case "--no-packet-check":
                     options = options with { CheckPacketBounds = false };
                     break;
+                case "--no-optimize":
+                    options = options with { Optimize = false };
+                    break;
                 case "--no-helper-check":
                     options = options with { CheckHelpers = false };
                     break;
@@ -232,6 +237,9 @@ internal static class Cli
                     break;
                 case "--no-packet-check":
                     options = options with { CheckPacketBounds = false };
+                    break;
+                case "--no-optimize":
+                    options = options with { Optimize = false };
                     break;
                 case "--no-helper-check":
                     options = options with { CheckHelpers = false };
@@ -336,6 +344,9 @@ internal static class Cli
                     break;
                 case "--no-packet-check":
                     options = options with { CheckPacketBounds = false };
+                    break;
+                case "--no-optimize":
+                    options = options with { Optimize = false };
                     break;
                 case "--no-helper-check":
                     options = options with { CheckHelpers = false };

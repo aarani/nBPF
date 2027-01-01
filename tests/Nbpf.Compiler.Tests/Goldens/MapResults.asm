@@ -1,102 +1,87 @@
 object Nbpf.Compiler.Fixtures.MapResults
 
-MapResults.Insert:  ; 55 slots, stack 40 bytes (0 spilled)
-    0: w2 = *(u32 *)(r1 + 0x0)
-    1: w3 = *(u32 *)(r1 + 0x4)
-    2: r4 = r2
-    3: r6 = r4
-    4: r6 += 0x1
-    5: if r6 > r3 goto +0x2d
-    6: w3 = *(u8 *)(r4 + 0x0)
-    7: *(u8 *)(r10 - 0x8) = w3
-    8: w1 = *(u32 *)(r1 + 0x4)
-    9: r2 += 0x1
-   10: r3 = r2
-   11: r3 += 0x1
-   12: if r3 > r1 goto +0x28
-   13: w1 = *(u8 *)(r2 + 0x0)
-   14: *(u8 *)(r10 - 0x10) = w1
-   15: goto +0x2
-   16: w0 = 0x2
-   17: exit
-   18: *(u32 *)(r10 - 0x28) = 0x0
-   19: r1 = map[seen] ll
-   21: r2 = r10
-   22: r2 += -0x28
-   23: call 0x1
-   24: r6 = r0
-   25: if r6 == 0x0 goto +0x17
-   26: *(u32 *)(r6 + 0x0) = 0x1
-   27: w1 = *(u8 *)(r10 - 0x8)
-   28: *(u32 *)(r10 - 0x18) = w1
-   29: *(u32 *)(r10 - 0x20) = 0x1
-   30: w1 = *(u8 *)(r10 - 0x10)
-   31: if w1 == 0x1 goto +0x2
-   32: r1 = 0x0
-   33: goto +0x2
-   34: r2 = 0x1
-   35: r1 = r2
-   36: r4 = r1
-   37: r1 = map[counts] ll
-   39: r2 = r10
-   40: r2 += -0x18
-   41: r3 = r10
-   42: r3 += -0x20
-   43: call 0x2
-   44: r1 = r0
-   45: if w1 == 0x0 goto +0x1
-   46: *(u32 *)(r6 + 0x0) = 0x0
-   47: w0 = 0x1
-   48: exit
-   49: w0 = 0x0
-   50: exit
-   51: *(u8 *)(r10 - 0x8) = 0x0
-   52: goto -0x25
-   53: *(u8 *)(r10 - 0x10) = 0x0
-   54: goto -0x27
-        ; insn 19: MapFd seen
-        ; insn 37: MapFd counts
-
-MapResults.Remove:  ; 39 slots, stack 24 bytes (0 spilled)
-    0: w2 = *(u32 *)(r1 + 0x0)
-    1: w1 = *(u32 *)(r1 + 0x4)
-    2: r3 = r2
+MapResults.Insert:  ; 45 slots, stack 24 bytes (0 spilled)
+    0: w6 = *(u32 *)(r1 + 0x0)
+    1: w2 = *(u32 *)(r1 + 0x4)
+    2: r3 = r6
     3: r3 += 0x1
-    4: if r3 > r1 goto +0x20
-    5: w1 = *(u8 *)(r2 + 0x0)
-    6: *(u8 *)(r10 - 0x8) = w1
-    7: goto +0x2
-    8: w0 = 0x2
-    9: exit
-   10: *(u32 *)(r10 - 0x18) = 0x0
-   11: r1 = map[seen] ll
-   13: r2 = r10
-   14: r2 += -0x18
-   15: call 0x1
-   16: r6 = r0
-   17: if r6 == 0x0 goto +0x11
-   18: w1 = *(u8 *)(r10 - 0x8)
-   19: *(u32 *)(r10 - 0x10) = w1
-   20: r1 = map[counts] ll
-   22: r2 = r10
-   23: r2 += -0x10
-   24: call 0x3
-   25: r1 = r0
-   26: w2 = 0x1
-   27: if w1 == 0x0 goto +0x1
-   28: w2 = 0x0
-   29: w1 = 0x1
-   30: if w2 > 0x0 goto +0x1
-   31: w1 = 0x0
-   32: *(u32 *)(r6 + 0x0) = w1
-   33: w0 = 0x1
-   34: exit
-   35: w0 = 0x0
-   36: exit
-   37: *(u8 *)(r10 - 0x8) = 0x0
-   38: goto -0x1f
-        ; insn 11: MapFd seen
-        ; insn 20: MapFd counts
+    4: if r3 > r2 goto +0x5
+    5: r7 = r6
+    6: w1 = *(u32 *)(r1 + 0x4)
+    7: r2 = r7
+    8: r2 += 0x2
+    9: if r2 <= r1 goto +0x2
+   10: w0 = 0x2
+   11: exit
+   12: *(u32 *)(r10 - 0x18) = 0x0
+   13: r1 = map[seen] ll
+   15: r2 = r10
+   16: r2 += -0x18
+   17: call 0x1
+   18: r8 = r0
+   19: if r8 == 0x0 goto +0x17
+   20: *(u32 *)(r8 + 0x0) = 0x1
+   21: w1 = *(u8 *)(r6 + 0x0)
+   22: *(u32 *)(r10 - 0x8) = w1
+   23: *(u32 *)(r10 - 0x10) = 0x1
+   24: w1 = *(u8 *)(r7 + 0x1)
+   25: if w1 == 0x1 goto +0x2
+   26: r1 = 0x0
+   27: goto +0x2
+   28: r2 = 0x1
+   29: r1 = r2
+   30: r4 = r1
+   31: r1 = map[counts] ll
+   33: r2 = r10
+   34: r2 += -0x8
+   35: r3 = r10
+   36: r3 += -0x10
+   37: call 0x2
+   38: r1 = r0
+   39: if w1 == 0x0 goto +0x1
+   40: *(u32 *)(r8 + 0x0) = 0x0
+   41: w0 = 0x1
+   42: exit
+   43: w0 = 0x0
+   44: exit
+        ; insn 13: MapFd seen
+        ; insn 31: MapFd counts
+
+MapResults.Remove:  ; 34 slots, stack 16 bytes (0 spilled)
+    0: w6 = *(u32 *)(r1 + 0x0)
+    1: w1 = *(u32 *)(r1 + 0x4)
+    2: r2 = r6
+    3: r2 += 0x1
+    4: if r2 <= r1 goto +0x2
+    5: w0 = 0x2
+    6: exit
+    7: *(u32 *)(r10 - 0x10) = 0x0
+    8: r1 = map[seen] ll
+   10: r2 = r10
+   11: r2 += -0x10
+   12: call 0x1
+   13: r7 = r0
+   14: if r7 == 0x0 goto +0x11
+   15: w1 = *(u8 *)(r6 + 0x0)
+   16: *(u32 *)(r10 - 0x8) = w1
+   17: r1 = map[counts] ll
+   19: r2 = r10
+   20: r2 += -0x8
+   21: call 0x3
+   22: r1 = r0
+   23: w2 = 0x1
+   24: if w1 == 0x0 goto +0x1
+   25: w2 = 0x0
+   26: w1 = 0x1
+   27: if w2 > 0x0 goto +0x1
+   28: w1 = 0x0
+   29: *(u32 *)(r7 + 0x0) = w1
+   30: w0 = 0x1
+   31: exit
+   32: w0 = 0x0
+   33: exit
+        ; insn 8: MapFd seen
+        ; insn 17: MapFd counts
 
 MapResults.Forget:  ; 18 slots, stack 16 bytes (0 spilled)
     0: *(u32 *)(r10 - 0x8) = 0x1

@@ -94,188 +94,137 @@ WideKeys.Route:  ; 37 slots, stack 32 bytes (0 spilled)
         ; insn 16: Call WideKeys.PrefixOf
         ; insn 21: MapFd routes
 
-WideKeys.Add:  ; 46 slots, stack 48 bytes (0 spilled)
-    0: w2 = *(u32 *)(r1 + 0x0)
-    1: w3 = *(u32 *)(r1 + 0x4)
-    2: r4 = r2
-    3: r6 = r4
-    4: r6 += 0x1
-    5: if r6 > r3 goto +0x24
-    6: w3 = *(u8 *)(r4 + 0x0)
-    7: *(u8 *)(r10 - 0x8) = w3
-    8: w3 = *(u32 *)(r1 + 0x4)
-    9: r2 += 0x1
-   10: r4 = r2
-   11: r4 += 0x1
-   12: if r4 > r3 goto +0x1f
-   13: w2 = *(u8 *)(r2 + 0x0)
-   14: *(u8 *)(r10 - 0x10) = w2
-   15: goto +0x2
-   16: w0 = 0x2
-   17: exit
-   18: *(u64 *)(r10 - 0x28) = 0x0
-   19: *(u64 *)(r10 - 0x20) = 0x0
-   20: *(u32 *)(r10 - 0x18) = 0x0
-   21: w2 = *(u8 *)(r10 - 0x8)
-   22: r3 = r10
-   23: r3 += -0x28
-   24: call WideKeys.PrefixOf
-   25: r1 = r0
-   26: if w1 != 0x0 goto +0x2
-   27: w0 = 0x2
-   28: exit
-   29: w1 = *(u8 *)(r10 - 0x10)
-   30: *(u32 *)(r10 - 0x30) = w1
-   31: r1 = 0x0
-   32: r4 = r1
-   33: r1 = map[routes] ll
-   35: r2 = r10
-   36: r2 += -0x28
-   37: r3 = r10
-   38: r3 += -0x30
-   39: call 0x2
-   40: w0 = 0x1
-   41: exit
-   42: *(u8 *)(r10 - 0x8) = 0x0
-   43: goto -0x1c
-   44: *(u8 *)(r10 - 0x10) = 0x0
-   45: goto -0x1e
-        ; insn 24: Call WideKeys.PrefixOf
-        ; insn 33: MapFd routes
-
-WideKeys.Remove:  ; 30 slots, stack 32 bytes (0 spilled)
+WideKeys.Add:  ; 36 slots, stack 32 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x0)
     1: w3 = *(u32 *)(r1 + 0x4)
     2: r4 = r2
     3: r4 += 0x1
-    4: if r4 > r3 goto +0x17
-    5: w2 = *(u8 *)(r2 + 0x0)
-    6: *(u8 *)(r10 - 0x8) = w2
-    7: goto +0x2
-    8: w0 = 0x2
-    9: exit
-   10: *(u64 *)(r10 - 0x20) = 0x0
-   11: *(u64 *)(r10 - 0x18) = 0x0
-   12: *(u32 *)(r10 - 0x10) = 0x0
-   13: w2 = *(u8 *)(r10 - 0x8)
-   14: r3 = r10
-   15: r3 += -0x20
-   16: call WideKeys.PrefixOf
-   17: r1 = r0
-   18: if w1 != 0x0 goto +0x2
-   19: w0 = 0x2
-   20: exit
-   21: r1 = map[routes] ll
-   23: r2 = r10
-   24: r2 += -0x20
-   25: call 0x3
-   26: w0 = 0x1
-   27: exit
-   28: *(u8 *)(r10 - 0x8) = 0x0
-   29: goto -0x16
-        ; insn 16: Call WideKeys.PrefixOf
-        ; insn 21: MapFd routes
+    4: if r4 > r3 goto +0x5
+    5: r6 = r2
+    6: w3 = *(u32 *)(r1 + 0x4)
+    7: r4 = r6
+    8: r4 += 0x2
+    9: if r4 <= r3 goto +0x2
+   10: w0 = 0x2
+   11: exit
+   12: *(u64 *)(r10 - 0x18) = 0x0
+   13: *(u64 *)(r10 - 0x10) = 0x0
+   14: *(u32 *)(r10 - 0x8) = 0x0
+   15: w2 = *(u8 *)(r2 + 0x0)
+   16: r3 = r10
+   17: r3 += -0x18
+   18: call WideKeys.PrefixOf
+   19: r1 = r0
+   20: if w1 != 0x0 goto +0x2
+   21: w0 = 0x2
+   22: exit
+   23: w1 = *(u8 *)(r6 + 0x1)
+   24: *(u32 *)(r10 - 0x20) = w1
+   25: r1 = 0x0
+   26: r4 = r1
+   27: r1 = map[routes] ll
+   29: r2 = r10
+   30: r2 += -0x18
+   31: r3 = r10
+   32: r3 += -0x20
+   33: call 0x2
+   34: w0 = 0x1
+   35: exit
+        ; insn 18: Call WideKeys.PrefixOf
+        ; insn 27: MapFd routes
 
-WideKeys.TupleOf:  ; 64 slots, stack 40 bytes (0 spilled)
+WideKeys.Remove:  ; 25 slots, stack 24 bytes (0 spilled)
+    0: w2 = *(u32 *)(r1 + 0x0)
+    1: w3 = *(u32 *)(r1 + 0x4)
+    2: r4 = r2
+    3: r4 += 0x1
+    4: if r4 <= r3 goto +0x2
+    5: w0 = 0x2
+    6: exit
+    7: *(u64 *)(r10 - 0x18) = 0x0
+    8: *(u64 *)(r10 - 0x10) = 0x0
+    9: *(u32 *)(r10 - 0x8) = 0x0
+   10: w2 = *(u8 *)(r2 + 0x0)
+   11: r3 = r10
+   12: r3 += -0x18
+   13: call WideKeys.PrefixOf
+   14: r1 = r0
+   15: if w1 != 0x0 goto +0x2
+   16: w0 = 0x2
+   17: exit
+   18: r1 = map[routes] ll
+   20: r2 = r10
+   21: r2 += -0x18
+   22: call 0x3
+   23: w0 = 0x1
+   24: exit
+        ; insn 13: Call WideKeys.PrefixOf
+        ; insn 18: MapFd routes
+
+WideKeys.TupleOf:  ; 39 slots, stack 0 bytes (0 spilled)
     0: w3 = *(u32 *)(r1 + 0x0)
     1: w4 = *(u32 *)(r1 + 0x4)
     2: r6 = r3
-    3: r7 = r6
-    4: r7 += 0x4
-    5: if r7 > r4 goto +0x30
-    6: w4 = *(u32 *)(r6 + 0x0)
-    7: *(u32 *)(r10 - 0x8) = w4
-    8: r4 = r3
-    9: w6 = *(u32 *)(r1 + 0x4)
-   10: r4 += 0x4
-   11: r7 = r4
-   12: r7 += 0x4
-   13: if r7 > r6 goto +0x2a
-   14: w4 = *(u32 *)(r4 + 0x0)
-   15: *(u32 *)(r10 - 0x10) = w4
-   16: r4 = r3
-   17: w6 = *(u32 *)(r1 + 0x4)
-   18: r4 += 0x8
-   19: r7 = r4
-   20: r7 += 0x2
-   21: if r7 > r6 goto +0x24
-   22: w4 = *(u16 *)(r4 + 0x0)
-   23: *(u16 *)(r10 - 0x18) = w4
-   24: r4 = r3
-   25: w6 = *(u32 *)(r1 + 0x4)
-   26: r4 += 0xa
-   27: r7 = r4
-   28: r7 += 0x2
-   29: if r7 > r6 goto +0x1e
-   30: w4 = *(u16 *)(r4 + 0x0)
-   31: *(u16 *)(r10 - 0x20) = w4
-   32: w1 = *(u32 *)(r1 + 0x4)
-   33: r3 += 0xc
-   34: r4 = r3
-   35: r4 += 0x1
-   36: if r4 > r1 goto +0x19
-   37: w1 = *(u8 *)(r3 + 0x0)
-   38: *(u8 *)(r10 - 0x28) = w1
-   39: goto +0x2
-   40: w0 = 0x0
-   41: exit
-   42: w1 = *(u32 *)(r10 - 0x8)
-   43: *(u32 *)(r2 + 0x0) = w1
-   44: w1 = *(u32 *)(r10 - 0x10)
-   45: *(u32 *)(r2 + 0x4) = w1
-   46: w1 = *(u16 *)(r10 - 0x18)
-   47: *(u16 *)(r2 + 0x8) = w1
-   48: w1 = *(u16 *)(r10 - 0x20)
-   49: *(u16 *)(r2 + 0xa) = w1
-   50: w1 = *(u8 *)(r10 - 0x28)
-   51: *(u8 *)(r2 + 0xc) = w1
-   52: w0 = 0x1
-   53: exit
-   54: *(u32 *)(r10 - 0x8) = 0x0
-   55: goto -0x10
-   56: *(u32 *)(r10 - 0x10) = 0x0
-   57: goto -0x12
-   58: *(u16 *)(r10 - 0x18) = 0x0
-   59: goto -0x14
-   60: *(u16 *)(r10 - 0x20) = 0x0
-   61: goto -0x16
-   62: *(u8 *)(r10 - 0x28) = 0x0
-   63: goto -0x18
+    3: r6 += 0x4
+    4: if r6 > r4 goto +0x14
+    5: r4 = r3
+    6: w6 = *(u32 *)(r1 + 0x4)
+    7: r7 = r4
+    8: r7 += 0x8
+    9: if r7 > r6 goto +0xf
+   10: r6 = r3
+   11: w7 = *(u32 *)(r1 + 0x4)
+   12: r8 = r6
+   13: r8 += 0xa
+   14: if r8 > r7 goto +0xa
+   15: r7 = r3
+   16: w8 = *(u32 *)(r1 + 0x4)
+   17: r9 = r7
+   18: r9 += 0xc
+   19: if r9 > r8 goto +0x5
+   20: r8 = r3
+   21: w1 = *(u32 *)(r1 + 0x4)
+   22: r9 = r8
+   23: r9 += 0xd
+   24: if r9 <= r1 goto +0x2
+   25: w0 = 0x0
+   26: exit
+   27: w1 = *(u32 *)(r3 + 0x0)
+   28: *(u32 *)(r2 + 0x0) = w1
+   29: w1 = *(u32 *)(r4 + 0x4)
+   30: *(u32 *)(r2 + 0x4) = w1
+   31: w1 = *(u16 *)(r6 + 0x8)
+   32: *(u16 *)(r2 + 0x8) = w1
+   33: w1 = *(u16 *)(r7 + 0xa)
+   34: *(u16 *)(r2 + 0xa) = w1
+   35: w1 = *(u8 *)(r8 + 0xc)
+   36: *(u8 *)(r2 + 0xc) = w1
+   37: w0 = 0x1
+   38: exit
 
-WideKeys.PrefixOf:  ; 36 slots, stack 16 bytes (0 spilled)
+WideKeys.PrefixOf:  ; 25 slots, stack 0 bytes (0 spilled)
     0: w4 = *(u32 *)(r1 + 0x0)
     1: w6 = *(u32 *)(r1 + 0x4)
     2: r7 = r4
-    3: r7 += 0x26
-    4: r8 = r7
-    5: r8 += 0x8
-    6: if r8 > r6 goto +0x19
-    7: r6 = *(u64 *)(r7 + 0x0)
-    8: *(u64 *)(r10 - 0x8) = r6
-    9: w1 = *(u32 *)(r1 + 0x4)
-   10: r4 += 0x2e
-   11: r6 = r4
-   12: r6 += 0x8
-   13: if r6 > r1 goto +0x14
-   14: r1 = *(u64 *)(r4 + 0x0)
-   15: *(u64 *)(r10 - 0x10) = r1
-   16: goto +0x2
-   17: w0 = 0x0
-   18: exit
-   19: *(u32 *)(r3 + 0x0) = w2
-   20: r1 = *(u64 *)(r10 - 0x8)
-   21: r2 = r1
-   22: r2 >>= 0x20
-   23: *(u32 *)(r3 + 0x4) = w1
-   24: *(u32 *)(r3 + 0x8) = w2
-   25: r1 = *(u64 *)(r10 - 0x10)
-   26: r2 = r1
-   27: r2 >>= 0x20
-   28: *(u32 *)(r3 + 0xc) = w1
-   29: *(u32 *)(r3 + 0x10) = w2
-   30: w0 = 0x1
-   31: exit
-   32: *(u64 *)(r10 - 0x8) = 0x0
-   33: goto -0x11
-   34: *(u64 *)(r10 - 0x10) = 0x0
-   35: goto -0x13
+    3: r7 += 0x2e
+    4: if r7 > r6 goto +0x5
+    5: r6 = r4
+    6: w1 = *(u32 *)(r1 + 0x4)
+    7: r7 = r6
+    8: r7 += 0x36
+    9: if r7 <= r1 goto +0x2
+   10: w0 = 0x0
+   11: exit
+   12: *(u32 *)(r3 + 0x0) = w2
+   13: r1 = *(u64 *)(r4 + 0x26)
+   14: r2 = r1
+   15: r2 >>= 0x20
+   16: *(u32 *)(r3 + 0x4) = w1
+   17: *(u32 *)(r3 + 0x8) = w2
+   18: r1 = *(u64 *)(r6 + 0x2e)
+   19: r2 = r1
+   20: r2 >>= 0x20
+   21: *(u32 *)(r3 + 0xc) = w1
+   22: *(u32 *)(r3 + 0x10) = w2
+   23: w0 = 0x1
+   24: exit

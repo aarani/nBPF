@@ -140,23 +140,18 @@ StackArithmetic.Answer:  ; 3 slots, stack 0 bytes (0 spilled)
     1: w0 = w1
     2: exit
 
-StackArithmetic.Back:  ; 16 slots, stack 8 bytes (0 spilled)
+StackArithmetic.Back:  ; 11 slots, stack 0 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x0)
     1: w1 = *(u32 *)(r1 + 0x4)
     2: r3 = r2
     3: r3 += 0x1
-    4: if r3 > r1 goto +0x9
-    5: w1 = *(u8 *)(r2 + 0x0)
-    6: *(u8 *)(r10 - 0x8) = w1
-    7: goto +0x2
-    8: w0 = 0x0
-    9: exit
-   10: w1 = *(u8 *)(r10 - 0x8)
-   11: w1 &= 0x3
-   12: w0 = w1
-   13: exit
-   14: *(u8 *)(r10 - 0x8) = 0x0
-   15: goto -0x8
+    4: if r3 <= r1 goto +0x2
+    5: w0 = 0x0
+    6: exit
+    7: w1 = *(u8 *)(r2 + 0x0)
+    8: w1 &= 0x3
+    9: w0 = w1
+   10: exit
 
 StackArithmetic.Before:  ; 12 slots, stack 0 bytes (0 spilled)
     0: r0 = r2
