@@ -18,12 +18,12 @@ An MSBuild task then:
    The `-g` is **mandatory** — no debug info means no BTF means no CO-RE and no codegen.
 4. **Emits `compile_commands.json`** so clangd / VS Code gives IntelliSense *inside the
    `.bpf.c` files*. Small effort, disproportionate delight.
-5. **Adds the `.bpf.o`** as both an `EmbeddedResource` and an `AdditionalFiles` entry.
+5. **Adds the `.bpf.o`** as an `EmbeddedResource`, and its text form as an `AdditionalFiles`
+   entry ([generator constraints](verifier-analyzer-and-pinned-btf.md#generator-constraints)).
 
-The incremental source generator then reads the `.bpf.o` from `AdditionalFiles`, parses
-its BTF, and emits the partial class. Generator rather than a plain task **because IDEs
-re-run generators on file change** — you edit a struct in C and the C# type updates
-without a rebuild.
+The incremental source generator then reads the object from that text, parses its BTF,
+and emits the class. Generator rather than a plain task **because IDEs re-run generators
+when an additional file changes** — the object is built again and the C# type follows.
 
 This pipeline is for programs written in C. Programs written in C# will take the
 compiler route of [Roadmap and phases](../roadmap-and-phases.md#the-parallel-track-compiling-c-to-bpf), which emits the

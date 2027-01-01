@@ -2,24 +2,23 @@
 
 ## What is generated
 
-Built, first slice; experimental. `src/Nbpf.SourceGen` reads each object a host embeds (the targets also hand the
-objects to the C# compiler as additional files) with the loader's own parsers, and writes `<Type>Skeleton` into the
-host's root namespace (or `NbpfSkeletonNamespace`; a name that is not C# is mapped part by part, `my-app` to `my_app`,
-`3d` to `_3d`, `class` to `@class`, and empty parts are dropped).
+Built, first slice; experimental. `src/Nbpf.SourceGen` reads each object a host embeds
+([how it gets them](#how-the-generator-gets-the-objects)) with the loader's own parsers, and writes `<Type>Skeleton`
+into the host's root namespace (or `NbpfSkeletonNamespace`; a name that is not C# is mapped part by part, `my-app` to
+`my_app`, `3d` to `_3d`, `class` to `@class`, and empty parts are dropped).
 
 The class has:
 
 - the programs, as `BpfProgram` members ([typed by kind](#typed-attaching))
 - the maps, typed: `BpfMap<K,V>`, per-CPU and sequence maps and the typed views of the other map types; the map itself
   for an untyped ring buffer, a perf event array or a program array
-- for a struct that is a key or a value, the host's own type when it has a public one of that name whose members are laid
-  out as the object's (same size, each member at its offset with its size), and otherwise a struct written into the class
-  at the object's offsets. One with the name and members but another layout is the error NBPFGEN002, unless a type that
-  does match exists
+- for a struct that is a key or a value, [the host's own type](#shared-types) when it has one that is that struct, and
+  otherwise a struct written into the class at the object's offsets
 - the read-only integer globals, as nullable `Options` properties (set before the verifier sees them) with their
   compiled-in values in `Defaults`
 - the [writable integer globals](#writable-globals), as get and set properties
 - `Load(options)`, which reads the object back from the resource the build embedded
+
 `XdpDropSkeleton.Load(new() { BlockedPort = 9999 })`, `skeleton.Filter`, `skeleton.Drops[0u]`. It is a package of its
 own, `Nbpf.SourceGen`, an analyzer that carries the two parsers beside it, and a dependency of `Nbpf.Userspace.All`, so
 it reaches an application the way the loader does (`eng/pack-smoke.sh` builds a Debug application from the packages and
@@ -30,10 +29,25 @@ members; renaming the program's global is a compile error at the host's line tha
 (6.18), a test that loads the generated class, runs the program, reads the typed map and sets the global before load (it
 needs the container's 4 GB: `CONTAINER_MEMORY=4G eng/test-linux.sh`; the default 1 GB hangs a build inside it).
 
+## Names
+
+- **The class** of `[BpfObject] class Counter` is `CounterSkeleton`. When more than one object would be called that, as
+  when two referenced projects each have a `Counter`, each of those gets its project's name first
+  (`FirewallCounterSkeleton`, `MonitorCounterSkeleton`), and a number if that is still taken. The names follow from
+  which objects there are, not from their order, and a name only one object has is never changed by the others.
+- **Every other name** is the object's, made one that compiles: PascalCase for members, a number for two that come to
+  one, a suffix for one the class needs itself (`LoadMap`, and `AdvancedGlobal` in `Options`), `@` for a keyword, and
+  `NameStruct` for a struct named as a member. Two structs are one generated type only when they are written the same.
+- The characters a symbol or a section may have are escaped where they go into a string or a comment.
+
 ## How the generator gets the objects
 
 The generator does not read the program's assembly: the object has the names, types and defaults, and a reference
-assembly drops the program's private fields. The compiler loads an analyzer's dependencies only from the analyzers it is
+assembly drops the program's private fields. It reads no file either: `Nbpf.Core.targets` writes each object in base64
+and that is the additional file ([why](../design-time/verifier-analyzer-and-pinned-btf.md#generator-constraints)). It is
+incremental: an edit elsewhere in the application writes no class again.
+
+The compiler loads an analyzer's dependencies only from the analyzers it is
 given, so the package ships the two parsers beside the generator in `analyzers/dotnet/cs`, and a project that uses the
 generator by project reference has to pass `Nbpf.Btf` and `Nbpf.Elf` as analyzers too (`OutputItemType="Analyzer"`).
 
@@ -95,6 +109,12 @@ every section name, and an XDP program attached to loopback through the wrapper 
 Not done: a load-time check of members and offsets, and the host-side use of the class under CI's kernels.
 
 ## Shared types
+
+The host's type is used for an object's struct when it is public and of that name, has a field (public or not) for each
+of the object's members, is laid out as the object's (same size, each member at its offset with its size) and can be
+named by the class: not generic or in a generic type, not a `ref struct`, not obsolete as an error, and not a name two
+references both declare. One with the name and fields but another layout is the error NBPFGEN002, unless a type that
+does match exists.
 
 A struct that is a map's value, a longest-prefix key or an
 event can be declared in a third project, or in a package, that both the program and the host reference: the compiler
