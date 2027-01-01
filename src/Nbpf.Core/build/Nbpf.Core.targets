@@ -66,9 +66,10 @@
          written by the targets below, before the compiler needs it. -->
     <ItemGroup>
       <_NbpfObject Include="@(NbpfReferencedObject)">
-        <NbpfText>$(IntermediateOutputPath)nbpf/%(AssemblyName)/%(Filename)%(Extension).base64</NbpfText>
+        <NbpfText>$(IntermediateOutputPath)nbpf/%(NbpfReferencedObject.AssemblyName)/%(NbpfReferencedObject.Filename)%(NbpfReferencedObject.Extension).base64</NbpfText>
       </_NbpfObject>
-      <AdditionalFiles Include="@(_NbpfObject->'%(NbpfText)')" NbpfAssembly="%(AssemblyName)" />
+      <!-- Named with its list: unqualified, the metadata is asked of every item the list being added to has already, which a host may have of its own. -->
+      <AdditionalFiles Include="@(_NbpfObject->'%(NbpfText)')" NbpfAssembly="%(_NbpfObject.AssemblyName)" />
       <FileWrites Include="@(_NbpfObject->'%(NbpfText)');@(_NbpfObject->'%(NbpfText).sha256')" />
     </ItemGroup>
 
