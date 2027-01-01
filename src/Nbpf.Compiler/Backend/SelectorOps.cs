@@ -254,6 +254,9 @@ internal sealed partial class Selector
 
         var dst = Reg(inst);
         LoadOperand(dst, a, is32, zeroExtend: false);
+        if (op == Isa.AND && is32 && b.Op == Op.Const && KeptWhole(a, inst.Block, (uint)(int)b.Imm))
+            return; // a comparison the program made left nothing for the mask to clear
+
         if (op == Isa.SUB && inst is { Shape: IrShape.Ptr, Kind: PtrKind.Stack or PtrKind.Mixed })
         {
             MoveBack(dst, b);
@@ -352,7 +355,8 @@ internal sealed partial class Selector
                 break;
             default:
                 LoadOperand(dst, source, true, zeroExtend: !_fn.Optimize);
-                AluImm(Isa.AND, dst, inst.ConvKind == ConvKind.ZExt8 ? 0xFF : 0xFFFF, true);
+                if (!KeptWhole(source, inst.Block, inst.ConvKind == ConvKind.ZExt8 ? 0xFFu : 0xFFFFu))
+                    AluImm(Isa.AND, dst, inst.ConvKind == ConvKind.ZExt8 ? 0xFF : 0xFFFF, true);
                 break;
         }
     }
@@ -383,6 +387,21 @@ internal sealed partial class Selector
         AluImm(Isa.RSH, bias, width - shift, is32);
         AluReg(Isa.ADD, dst, bias, is32);
         AluImm(Isa.ARSH, dst, shift, is32);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="mask"/> clears no bit <paramref name="value"/> can have where <paramref name="at"/> runs, by what the verifier knows there too
+    /// (a mask is often written for the verifier, so it goes only where the verifier has the bound without it).
+    /// </summary>
+    private bool KeptWhole(IrInst value, IrBlock at, uint mask)
+    {
+        if (!_fn.Optimize || _fn.IsCallback || value.Shape != IrShape.I32)
+            return false;
+        var max = _verifierRanges.Max(value, at);
+        if (max == uint.MaxValue)
+            return false;
+        var bits = max == 0 ? 0 : uint.MaxValue >> System.Numerics.BitOperations.LeadingZeroCount(max);
+        return (mask & bits) == bits;
     }
 
     // ------------------------------------------------------------------ comparisons and branches
@@ -421,6 +440,7 @@ internal sealed partial class Selector
 
         inst.Target = block;
         inst.LabelId = label;
+        _compareJumps[compare] = inst;
     }
 
     private void SelectCompareValue(IrInst compare)
@@ -703,7 +723,7 @@ internal sealed partial class Selector
             // Not in a function the kernel calls back: there a newer verifier widens what it knew of a scalar between rounds, so the comparison stays.
             // (No program can get a cursor into a callback today: a callback's context is an unmanaged struct, and a cursor and every program context are
             // ref structs. This is for the day one can.)
-            if (!_fn.Optimize || _fn.IsCallback || _verifierRanges.Max(offset) > MaxPacketOffset - size)
+            if (!_fn.Optimize || _fn.IsCallback || _verifierRanges.Max(offset, block) > MaxPacketOffset - size)
                 FailJump(Isa.Jmp(Isa.JGT, Isa.K, true), variable, imm: MaxPacketOffset - size);
             var wide = _m.NewVirtual();
             Mov(wide, variable, true);

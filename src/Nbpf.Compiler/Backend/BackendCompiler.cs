@@ -33,18 +33,35 @@ public static class BackendCompiler
         if (function.FrameBytes < 0)
             Analysis.StackAccounting.Frame(function);
 
-        var machine = new Selector(function, diagnostics).Select();
-        if (machine is null)
-            return null;
-
-        if (function.Optimize)
+        // What the selector leaves out because a comparison of the program's bounded a value holds while the compared value is in a register. Whether it is
+        // is known after allocation, so a function where one was spilled is selected again without that comparison's word, until none is.
+        var distrusted = new HashSet<IrInst>();
+        MFunction? machine;
+        int spills;
+        while (true)
         {
-            Coalescer.WidenCleanMoves(machine);
-            Coalescer.WidenMovesReadAsHalves(machine);
-            Coalescer.Run(machine);
+            var selector = new Selector(function, diagnostics, distrusted);
+            machine = selector.Select();
+            if (machine is null)
+                return null;
+
+            if (function.Optimize)
+            {
+                Coalescer.WidenCleanMoves(machine);
+                Coalescer.WidenMovesReadAsHalves(machine);
+                Coalescer.Run(machine);
+            }
+
+            // The registers as they are named now, after coalescing and before the allocator writes machine registers over them.
+            var relied = selector.Relied().Select(r => (r.Compare, Register: r.Jump?.Dst)).ToList();
+            var allocator = new RegisterAllocator(machine, relied.Where(r => r.Register is not null).Select(r => r.Register!.Value).ToHashSet());
+            spills = allocator.Allocate();
+            var lost = relied.Where(r => r.Register is not { } register || allocator.OnStack(register)).Select(r => r.Compare).ToList();
+            if (lost.Count == 0)
+                break;
+            distrusted.UnionWith(lost);
         }
 
-        var spills = new RegisterAllocator(machine).Allocate();
         if (function.Optimize)
         {
             spills = SpillReloads.Run(machine, machine.FixedFrameBytes);

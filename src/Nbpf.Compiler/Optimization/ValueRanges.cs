@@ -6,13 +6,35 @@ namespace Nbpf.Compiler.Optimization;
 /// The most a 32-bit value can be, read as unsigned, from how it is computed: a byte loaded is at most 255, a value masked with 15 at most 15, that times
 /// four at most 60. <see cref="uint.MaxValue"/> where nothing is known. It is what says a mask cannot change a value, and that an offset into a packet is
 /// within the range the verifier allows without a comparison to prove it.
-/// <para>Nothing is concluded from a comparison the program made, and a value that a loop feeds back into itself is unknown.</para>
+/// <para>Without a function to look at, nothing is concluded from a comparison the program made, and a value that a loop feeds back into itself is unknown.
+/// With one (<paramref name="function"/>), a value is also at most what a comparison with a constant left it where that was decided on every way to the
+/// place asked about, and a value that grows round a counted loop at most its start and the loop's rounds of growth (<see cref="FlowFacts"/> says which
+/// comparisons and which loops, and why those are what a verifier follows). The value of an operand is taken where the instruction that uses it is, so a sum
+/// made before a comparison of its operand learns nothing from it, as the verifier's copy of it does not.</para>
 /// <para>There are two uses, and the second is stricter. A mask is dropped on what is true of the value. A comparison the verifier needs is dropped only on
 /// what every supported verifier works out for itself (<paramref name="asTheVerifier"/>): it knows the range of a load, a mask, a shift, a sum, and of a
 /// product of two values of 16 bits or less; but it knows nothing of a remainder or a quotient, and until Linux 6.8 nothing of a byte swap's result.</para>
 /// </summary>
-internal sealed class ValueRanges(bool asTheVerifier = false)
+internal sealed class ValueRanges(bool asTheVerifier = false, IrFunction? function = null, IReadOnlySet<IrInst>? distrusted = null)
 {
+    private readonly FlowFacts? _flow = function is null ? null : new FlowFacts(function);
+
+    /// <summary>
+    /// The comparisons an answer given so far was narrowed by. Each holds for the register it compared: a caller that skips, on such an answer, what the
+    /// verifier needs has to see that the compared value stayed in a register, and ask again without the comparison (<c>distrusted</c>) when it did not.
+    /// </summary>
+    internal HashSet<IrInst> Relied { get; } = [];
+
+    /// <summary>The largest value <paramref name="value"/> can have in its low 32 bits where <paramref name="at"/> runs.</summary>
+    internal uint Max(IrInst value, IrBlock at)
+    {
+        var max = Max(value);
+        return _flow is null || value.Shape != IrShape.I32 ? max : _flow.Narrow(value, at, max, Relied, distrusted);
+    }
+
+    /// <summary>An operand's value where the instruction that reads it is.</summary>
+    private uint Operand(IrInst user, int index) => Max(user.Operands[index], user.Block);
+
     private const uint Unknown = uint.MaxValue;
     private readonly Dictionary<IrInst, uint> _max = [];
     private readonly HashSet<IrInst> _computing = [];
@@ -55,10 +77,10 @@ internal sealed class ValueRanges(bool asTheVerifier = false)
             case Op.Bswap:
                 return value.Imm == 16 && !asTheVerifier ? 0xFFFF : Unknown;
             case Op.Phi:
-                return value.Operands.Select(Max).DefaultIfEmpty(Unknown).Max();
+                return Phi(value);
             case Op.Convert:
             {
-                var inner = Max(value.Operands[0]);
+                var inner = Operand(value, 0);
                 return value.ConvKind switch
                 {
                     ConvKind.ZExt8 => Math.Min(inner, 0xFF),
@@ -67,14 +89,14 @@ internal sealed class ValueRanges(bool asTheVerifier = false)
                     ConvKind.SExt8 => inner < 0x80 && !asTheVerifier ? inner : Unknown,
                     ConvKind.SExt16 => inner < 0x8000 && !asTheVerifier ? inner : Unknown,
                     // The low half of a 32-bit value that was widened.
-                    ConvKind.ToI32 when value.Operands[0] is { Op: Op.Convert, ConvKind: ConvKind.ZExt64 or ConvKind.SExt64 } widened => Max(widened.Operands[0]),
+                    ConvKind.ToI32 when value.Operands[0] is { Op: Op.Convert, ConvKind: ConvKind.ZExt64 or ConvKind.SExt64 } widened => Operand(widened, 0),
                     _ => Unknown,
                 };
             }
 
             case Op.Binary:
             {
-                var (left, right) = (Max(value.Operands[0]), Max(value.Operands[1]));
+                var (left, right) = (Operand(value, 0), Operand(value, 1));
                 var by = Constant(value.Operands[1]);
                 switch (value.BinOp)
                 {
@@ -107,6 +129,97 @@ internal sealed class ValueRanges(bool asTheVerifier = false)
 
             default:
                 return Unknown;
+        }
+    }
+
+    /// <summary>A phi is at most the largest of what comes in, each taken where it comes from; the phi of a counted loop is worked out from the loop.</summary>
+    private uint Phi(IrInst phi)
+    {
+        if (phi.Operands.Count == 0)
+            return Unknown;
+        if (_flow is null)
+            return phi.Operands.Select(Max).Max();
+        if (_flow.LoopAt(phi.Block) is { } loop)
+            return RoundLoop(phi, loop);
+
+        var most = 0u;
+        for (var i = 0; i < phi.Operands.Count && most != Unknown; i++)
+            most = Math.Max(most, Incoming(phi, i));
+        return most;
+    }
+
+    private uint Incoming(IrInst phi, int index)
+    {
+        var from = phi.Block.Preds[index];
+        return _flow!.NarrowOnEdge(phi.Operands[index], from, phi.Block, Max(phi.Operands[index], from), Relied, distrusted);
+    }
+
+    /// <summary>
+    /// The phi at the head of a loop: where it starts, and the most it grows on a way round, times the rounds the verifier walks (it walks as many as the
+    /// program makes when the loop's exit test compares an exact counter with a constant). A counter itself is walked.
+    /// </summary>
+    private uint RoundLoop(IrInst phi, FlowFacts.Loop loop)
+    {
+        if (loop.Rounds is not { } rounds)
+            return Unknown;
+        if (_flow!.Counter(phi, loop) is { } counter)
+            return FlowFacts.MostOf(counter.Start, counter.Step, rounds);
+
+        ulong start = 0, growth = 0;
+        var seen = new Dictionary<IrInst, ulong?>();
+        for (var i = 0; i < phi.Operands.Count; i++)
+        {
+            if (!loop.Blocks.Contains(phi.Block.Preds[i]))
+                start = Math.Max(start, Incoming(phi, i));
+            else if (Growth(phi.Operands[i], phi, loop, seen) is { } grown)
+                growth = Math.Max(growth, grown);
+            else
+                return Unknown;
+        }
+
+        return start >= Unknown ? Unknown : Fits(start + growth * (ulong)rounds);
+    }
+
+    /// <summary>How much more than <paramref name="phi"/> a value is at most, when it is the phi with bounded amounts added on the way round the loop.</summary>
+    private ulong? Growth(IrInst value, IrInst phi, FlowFacts.Loop loop, Dictionary<IrInst, ulong?> seen)
+    {
+        if (value == phi)
+            return 0;
+        if (seen.TryGetValue(value, out var known))
+            return known;
+        seen[value] = null; // while it is worked out, and for a chain that comes back to itself
+        return seen[value] = GrowthOf(value, phi, loop, seen);
+    }
+
+    private ulong? GrowthOf(IrInst value, IrInst phi, FlowFacts.Loop loop, Dictionary<IrInst, ulong?> seen)
+    {
+        if (value.Shape != IrShape.I32 || !loop.Blocks.Contains(value.Block))
+            return null;
+
+        switch (value.Op)
+        {
+            case Op.Binary when value.BinOp == BinOp.Add:
+                for (var side = 0; side < 2; side++)
+                {
+                    // The other side is an amount of its own: if it is made from the phi, asking for it finds the phi still open, and it is unknown.
+                    if (Growth(value.Operands[side], phi, loop, seen) is { } below && Operand(value, 1 - side) is var amount && amount != Unknown)
+                        return below + amount;
+                }
+
+                return null;
+            // The ways round meet: the most of them. Not the head of a loop inside this one, which goes round by itself.
+            case Op.Phi when value.Block != loop.Header && _flow!.LoopAt(value.Block) is null:
+                ulong most = 0;
+                foreach (var operand in value.Operands)
+                {
+                    if (Growth(operand, phi, loop, seen) is not { } one)
+                        return null;
+                    most = Math.Max(most, one);
+                }
+
+                return most;
+            default:
+                return null;
         }
     }
 }

@@ -31,6 +31,13 @@ CgroupPrograms.Egress	37	24	-	-
 CgroupPrograms.SetOption	19	0	-	-
 CgroupPrograms.Sysctl	20	8	-	-
 CgroupStorageCounts.Count	37	8	-	-
+CheckedOffsets.AfterAComparison	21	0	-	-
+CheckedOffsets.AgainstAValue	26	0	-	-
+CheckedOffsets.KeptAcrossACall	97	32	-	-
+CheckedOffsets.MaskedAfterAComparison	21	0	-	-
+CheckedOffsets.SignedComparison	21	0	-	-
+CheckedOffsets.SumMadeFirst	23	0	-	-
+CheckedOffsets.Unbounded	21	0	-	-
 ChecksumRewrite.Errors	122	8	-	-
 ChecksumRewrite.Nat	571	224	-	-
 ChecksumRewrite.NatByDiff	526	208	-	-
@@ -116,6 +123,7 @@ Events.HidDeviceEvent	10	0	-	-
 InodeChecks.OnOpen	40	24	-	-
 KernelPointerFields.Look	37	8	-	-
 KfuncCasts.Cast	89	40	-	-
+KfuncCountedLoop.OnTest	22	8	-	-
 KfuncMemory.OnTest	58	32	-	-
 KfuncObjects.Lists	85	16	-	-
 KfuncObjects.References	32	8	-	-
@@ -143,7 +151,7 @@ LoopCounted.Run	20	8	-	-
 LoopDoWhile.Run	45	8	-	-
 LoopDownCount.Run	29	8	-	-
 LoopNested.Run	34	8	-	-
-LoopOverPacket.Run	29	8	115	4
+LoopOverPacket.Run	28	8	115	4
 LoopPressure.Run	63	24	-	-
 LoopRelookup.Run	28	8	-	-
 LoopSignedLimit.Run	53	8	-	-
@@ -193,10 +201,10 @@ PackedFields.AddsToAThirtyTwoBitValue	18	8	-	-
 PackedFields.FetchesTheOldValue	16	8	-	-
 PackedFields.FillsAStructFieldByField	19	8	-	-
 PackedFields.FoldsOddFields	28	8	-	-
-PacketParse.Parse	211	8	161	4
+PacketParse.Parse	204	8	161	4
 PacketParse.ParseRaw	194	8	-	-
 PacketParse.ParseRawTc	194	8	-	-
-PacketParse.ParseTc	211	8	171	4
+PacketParse.ParseTc	204	8	171	4
 PacketProgramTypes.Dissect	13	0	-	-
 PacketProgramTypes.Filter	14	8	-	-
 PacketProgramTypes.Transmit	17	8	-	-
@@ -249,7 +257,7 @@ SegmentRoutingHelpers.Pad	36	16	-	-
 SegmentRoutingHelpers.Tag	22	16	-	-
 SelftestGetStack.Collect	42	8	-	-
 SelftestLoop1.NestedLoops	20	0	-	-
-SelftestLoop4.Combinations	13	0	-	-
+SelftestLoop4.Combinations	11	0	-	-
 SelftestPktAccess.TestPktAccess	227	400	-	-
 SelftestRingbuf.TestRingbuf	111	16	-	-
 SelftestSkLookup.Simple	13	16	-	-
@@ -410,7 +418,7 @@ NewTask.Tgid	9	8
 NewTaskTracepoints.IsTheTest	21	16
 NewTaskTracepoints.Store	11	8
 PackedFields.Weigh	7	0
-PacketParse.Read	187	0
+PacketParse.Read	180	0
 PacketParse.ReadRaw	170	0
 RedirectMaps.Add	11	8
 RedirectMaps.Store	11	8

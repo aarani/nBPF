@@ -51,7 +51,20 @@ internal sealed class RegisterAllocator
         internal int CopyOf { get; set; } = -1;
     }
 
-    internal RegisterAllocator(MFunction m) => _m = m;
+    /// <summary>
+    /// Registers to keep off the stack where that can be helped: each was compared by the program, and something the verifier needs was left out on the
+    /// strength of that, which only holds while the value is in a register. A spill of one costs a second selection that puts back what was left out.
+    /// </summary>
+    private readonly IReadOnlySet<int> _keep;
+
+    internal RegisterAllocator(MFunction m, IReadOnlySet<int>? keep = null)
+    {
+        _m = m;
+        _keep = keep ?? new HashSet<int>();
+    }
+
+    /// <summary>Whether a virtual register was given a slot of the stack and no machine register.</summary>
+    internal bool OnStack(int vreg) => _place.TryGetValue(vreg, out var place) && place.Reg < 0;
 
     /// <returns>The bytes of stack the spills need.</returns>
     internal int Allocate()
@@ -144,6 +157,11 @@ internal sealed class RegisterAllocator
             foreach (var v in reads.Concat(writes).Where(MFunction.IsVirtual).Distinct())
                 ranges[v].Uses++;
         }
+        // What was left out for a compared value were instructions that read it: they count as the reads they were, and one more, so that it is
+        // not the first to go to the stack for having fewer reads than before.
+        foreach (var v in _keep)
+            if (ranges.TryGetValue(v, out var kept))
+                kept.Uses += 2;
 
         foreach (var block in _m.Blocks)
         {

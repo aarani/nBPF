@@ -31,19 +31,31 @@ internal sealed partial class Selector
     private readonly HashSet<IrSlot> _zeroed;
 
     /// <summary>What the verifier will know of a value's range without being shown a comparison.</summary>
-    private readonly Optimization.ValueRanges _verifierRanges = new(asTheVerifier: true);
+    private readonly Optimization.ValueRanges _verifierRanges;
+    private readonly Dictionary<IrInst, MInst> _compareJumps = [];
     private MBlock _cur = null!;
     private SourceLocation? _loc;
     private bool _failed;
     private bool _arenaReferenced;
 
-    internal Selector(IrFunction fn, DiagnosticBag diagnostics)
+    /// <param name="distrusted">Comparisons of the function to learn no range from: those whose compared value an earlier attempt could not keep in a register.</param>
+    internal Selector(IrFunction fn, DiagnosticBag diagnostics, IReadOnlySet<IrInst>? distrusted = null)
     {
         _fn = fn;
         _diagnostics = diagnostics;
         _m = new MFunction(fn);
         _zeroed = SlotInitialization.SlotsNeedingZero(fn);
+        // Not in a function the kernel calls back, where a verifier forgets ranges between rounds.
+        _verifierRanges = new(asTheVerifier: true, fn.Optimize && !fn.IsCallback ? fn : null, distrusted);
     }
+
+    /// <summary>
+    /// The comparisons of the program that something was left out on the strength of (a packet offset's comparison, a mask), each with the jump it became. The
+    /// verifier narrows the register that jump compares, so what was left out is only sound while that register is one: a value kept on the stack is compared
+    /// in a scratch register, and its slot stays as wide as it was. A comparison with no jump of its own cannot be relied on at all.
+    /// </summary>
+    internal IReadOnlyList<(IrInst Compare, MInst? Jump)> Relied() =>
+        [.. _verifierRanges.Relied.Select(compare => (compare, _compareJumps.GetValueOrDefault(compare)))];
 
     /// <returns>Null when something could not be lowered; the reasons are in the diagnostics.</returns>
     internal MFunction? Select()
