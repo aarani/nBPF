@@ -12,6 +12,7 @@ Generated from the XML documentation of the libraries, so it is always the code'
 | Library | What it is | Package |
 |---|---|---|
 | [Nbpf.Core](Nbpf.Core/Nbpf.Core.md) | The loader: `BpfObject`, maps, ring buffers, programs and every way of attaching them. Code that runs in your program. | [`Nbpf.Core`](https://www.nuget.org/packages/Nbpf.Core) |
+| [Nbpf.Extensions.Hosting](Nbpf.Extensions.Hosting/Nbpf.Extensions.Hosting.md) | Programs as hosted services of a .NET host: dependency injection, events, logging, metrics and a health check. | [`Nbpf.Extensions.Hosting`](https://www.nuget.org/packages/Nbpf.Extensions.Hosting) |
 | [Nbpf.Kernel](Nbpf.Kernel/Nbpf.Kernel.md) | What C# programs that run in the kernel are written against: attributes, typed maps, helper stubs, XDP and tc contexts, the packet cursor. Compiled to BPF by `Nbpf.Compiler`. | [`Nbpf.Kernel`](https://www.nuget.org/packages/Nbpf.Kernel) |
 | [Nbpf.Btf](Nbpf.Btf/Nbpf.Btf.md) | A BTF reader and the CO-RE relocation resolver. | [`Nbpf.Btf`](https://www.nuget.org/packages/Nbpf.Btf) |
 | [Nbpf.Elf](Nbpf.Elf/Nbpf.Elf.md) | An ELF reader, for BPF objects. | [`Nbpf.Elf`](https://www.nuget.org/packages/Nbpf.Elf) |
