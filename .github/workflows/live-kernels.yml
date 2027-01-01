@@ -515,7 +515,8 @@ jobs:
       - name: Install .NET and QEMU
         timeout-minutes: 15
         run: |
-          # A mirror list that comes back empty now and then fails the whole job before it has tried anything.
+          # From Rocky's own server, not through its mirror list, which has answered with no URL at all, for every repository of a release, for minutes on end.
+          sed -i -e 's|^mirrorlist=|#mirrorlist=|' -e 's|^#baseurl=|baseurl=|' /etc/yum.repos.d/rocky*.repo
           for attempt in 1 2 3 4 5; do
             dnf install -y -q dotnet-sdk-10.0 qemu-kvm git tar gzip findutils && break
             [ "$attempt" != 5 ] || exit 1
