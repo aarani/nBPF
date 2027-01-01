@@ -18,7 +18,8 @@
   Atomics use the `BPF_ATOMIC` encoding; `Atomic.Add` is a plain `lock ... +=` and `FetchAdd` the fetching form. A
   helper call's id comes from the generated helper table by name; the map operations use 1 to 3. A name that is not in
   the table is NBPF4002, which no C# program can reach now that every stub is a table entry.
-- **Registers.** R1 to R4 for values that do not live across a call, R6 to R9 for those that do, R0 and R5 never
+- **Registers.** (As M4 built them, which is the plain translation's allocation still; [what is optimized](optimization.md)
+  says what the optimizer does differently.) R1 to R4 for values that do not live across a call, R6 to R9 for those that do, R0 and R5 never
   allocated: they are the scratch that spilled values are reloaded into and where a parallel move parks a value. Linear
   scan over one live range per value (from block liveness, so loops extend it); a value that does not get a register is
   spilled for its whole life, to an 8-byte slot below the rest of the frame.

@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.CgroupPrograms
 
-CgroupPrograms.Egress:  ; 27 slots, stack 16 bytes (0 spilled)
+CgroupPrograms.Egress:  ; 25 slots, stack 16 bytes (0 spilled)
     0: r6 = r1
     1: r1 = 0x0
     2: call CgroupPrograms.Count
@@ -19,15 +19,13 @@ CgroupPrograms.Egress:  ; 27 slots, stack 16 bytes (0 spilled)
    15: r4 = 0x2
    16: call 0x1a
    17: w1 = *(u8 *)(r10 - 0x8)
-   18: if w1 != 0x11 goto +0x6
+   18: if w1 != 0x11 goto +0x4
    19: w1 = *(u16 *)(r10 - 0x10)
-   20: w1 = w1
-   21: r1 = be16 r1
-   22: if w1 != 0x9 goto +0x2
-   23: w0 = 0x0
+   20: if w1 != 0x900 goto +0x2
+   21: w0 = 0x0
+   22: exit
+   23: w0 = 0x1
    24: exit
-   25: w0 = 0x1
-   26: exit
         ; insn 2: Call CgroupPrograms.Count
 
 CgroupPrograms.Create:  ; 9 slots, stack 0 bytes (0 spilled)
@@ -42,28 +40,22 @@ CgroupPrograms.Create:  ; 9 slots, stack 0 bytes (0 spilled)
     8: exit
         ; insn 2: Call CgroupPrograms.Count
 
-CgroupPrograms.Connect:  ; 21 slots, stack 0 bytes (0 spilled)
+CgroupPrograms.Connect:  ; 15 slots, stack 0 bytes (0 spilled)
     0: r6 = r1
     1: r1 = 0x2
     2: call CgroupPrograms.Count
     3: w1 = *(u32 *)(r6 + 0x18)
-    4: w1 = w1
-    5: w1 &= 0xffff
-    6: w1 = w1
-    7: r1 = be16 r1
-    8: if w1 != 0xfa0 goto +0x4
-    9: w2 = 0xfa1
-   10: w2 = w2
-   11: r2 = be16 r2
-   12: *(u32 *)(r6 + 0x18) = w2
-   13: w2 = 0x1
-   14: if w1 == 0xfa2 goto +0x1
-   15: w2 = 0x0
-   16: w1 = 0x1
-   17: if w2 == 0x0 goto +0x1
-   18: w1 = 0x0
-   19: w0 = w1
-   20: exit
+    4: w1 &= 0xffff
+    5: if w1 != 0xa00f goto +0x2
+    6: w2 = 0xa10f
+    7: *(u32 *)(r6 + 0x18) = w2
+    8: w2 = 0x1
+    9: if w1 == 0xa20f goto +0x1
+   10: w2 = 0x0
+   11: w0 = 0x1
+   12: if w2 == 0x0 goto +0x1
+   13: w0 = 0x0
+   14: exit
         ; insn 2: Call CgroupPrograms.Count
 
 CgroupPrograms.Device:  ; 11 slots, stack 0 bytes (0 spilled)
@@ -90,42 +82,37 @@ CgroupPrograms.Sysctl:  ; 8 slots, stack 0 bytes (0 spilled)
     7: exit
         ; insn 3: Call CgroupPrograms.Count
 
-CgroupPrograms.SetOption:  ; 22 slots, stack 0 bytes (0 spilled)
+CgroupPrograms.SetOption:  ; 19 slots, stack 0 bytes (0 spilled)
     0: w2 = *(u32 *)(r1 + 0x18)
-    1: if w2 != 0x1 goto +0x12
+    1: if w2 != 0x1 goto +0xf
     2: w2 = *(u32 *)(r1 + 0x1c)
-    3: if w2 != 0x24 goto +0x10
+    3: if w2 != 0x24 goto +0xd
     4: r2 = *(u64 *)(r1 + 0x8)
     5: r1 = *(u64 *)(r1 + 0x10)
     6: r3 = r2
     7: r3 += 0x4
-    8: if r3 <= r1 goto +0x2
-    9: w0 = 0x1
-   10: exit
-   11: w1 = *(u32 *)(r2 + 0x0)
-   12: w2 = 0x1
-   13: if w1 == 0xbad goto +0x1
-   14: w2 = 0x0
-   15: w1 = 0x1
-   16: if w2 == 0x0 goto +0x1
-   17: w1 = 0x0
-   18: w0 = w1
-   19: exit
-   20: w0 = 0x1
-   21: exit
+    8: if r3 > r1 goto +0x8
+    9: w1 = *(u32 *)(r2 + 0x0)
+   10: w2 = 0x1
+   11: if w1 == 0xbad goto +0x1
+   12: w2 = 0x0
+   13: w0 = 0x1
+   14: if w2 == 0x0 goto +0x1
+   15: w0 = 0x0
+   16: exit
+   17: w0 = 0x1
+   18: exit
 
-CgroupPrograms.Count:  ; 14 slots, stack 8 bytes (0 spilled)
+CgroupPrograms.Count:  ; 12 slots, stack 8 bytes (0 spilled)
     0: *(u32 *)(r10 - 0x8) = w1
     1: r1 = map[seen] ll
     3: r2 = r10
     4: r2 += -0x8
     5: call 0x1
-    6: r1 = r0
-    7: if r1 == 0x0 goto +0x4
-    8: r2 = *(u64 *)(r1 + 0x0)
-    9: r3 = 0x1
-   10: r2 += r3
-   11: *(u64 *)(r1 + 0x0) = r2
-   12: r0 = 0x0
-   13: exit
+    6: if r0 == 0x0 goto +0x3
+    7: r1 = *(u64 *)(r0 + 0x0)
+    8: r1 += 0x1
+    9: *(u64 *)(r0 + 0x0) = r1
+   10: r0 = 0x0
+   11: exit
         ; insn 1: MapFd seen

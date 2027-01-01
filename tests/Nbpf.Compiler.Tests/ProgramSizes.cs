@@ -20,13 +20,14 @@ internal readonly record struct CodeSize(int Slots, int Stack)
 internal static class ProgramSizes
 {
     /// <summary>Every function of every fixture, compiled: the object's class name, and its functions with the programs first.</summary>
-    internal static SortedDictionary<string, CompiledModule> CompileFixtures()
+    /// <param name="optimize">False for the plain translation.</param>
+    internal static SortedDictionary<string, CompiledModule> CompileFixtures(bool optimize = true)
     {
         var diagnostics = new DiagnosticBag();
         var modules = new SortedDictionary<string, CompiledModule>(StringComparer.Ordinal);
         foreach (var model in ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics))
         {
-            var module = new IlToIr(model, diagnostics).BuildModule();
+            var module = new IlToIr(model, diagnostics, new Nbpf.Compiler.Helpers.CompilerOptions { Optimize = optimize }).BuildModule();
             modules.Add(model.Type.FullName.Split('.', '+')[^1], BackendCompiler.Compile(module, diagnostics));
         }
 

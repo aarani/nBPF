@@ -1,64 +1,63 @@
 object Nbpf.Compiler.Fixtures.FailedTakes
 
-FailedTakes.OverAnAssignedLocal:  ; 15 slots, stack 8 bytes (0 spilled)
+FailedTakes.OverAnAssignedLocal:  ; 14 slots, stack 8 bytes (0 spilled)
     0: *(u32 *)(r10 - 0x8) = 0x7
     1: r1 = map[queue] ll
     3: r2 = r10
     4: r2 += -0x8
     5: call 0x58
-    6: r1 = r0
-    7: if r1 == 0x0 goto +0x1
-    8: *(u32 *)(r10 - 0x8) = 0x0
-    9: w1 = *(u32 *)(r10 - 0x8)
-   10: if w1 != 0x0 goto +0x2
-   11: w0 = 0x1
-   12: exit
-   13: w0 = 0x2
-   14: exit
+    6: if r0 == 0x0 goto +0x1
+    7: *(u32 *)(r10 - 0x8) = 0x0
+    8: w1 = *(u32 *)(r10 - 0x8)
+    9: if w1 != 0x0 goto +0x2
+   10: w0 = 0x1
+   11: exit
+   12: w0 = 0x2
+   13: exit
         ; insn 1: MapFd queue
 
-FailedTakes.IntoAStruct:  ; 134 slots, stack 16 bytes (0 spilled)
+FailedTakes.IntoAStruct:  ; 130 slots, stack 16 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x10) = 0x0
     1: *(u32 *)(r10 - 0x8) = 0x0
     2: *(u16 *)(r10 - 0x4) = 0x0
     3: *(u8 *)(r10 - 0x2) = 0x0
     4: *(u8 *)(r10 - 0x10) = 0x1
     5: w1 = 0x2
-    6: w2 = w1
+    6: r2 = r1
     7: w2 >>= 0x8
     8: *(u8 *)(r10 - 0xf) = w1
     9: *(u8 *)(r10 - 0xe) = w2
    10: w1 = 0x3
-   11: w2 = w1
+   11: r2 = r1
    12: w2 >>= 0x10
-   13: w3 = w1
+   13: r3 = r1
    14: w3 >>= 0x8
    15: *(u8 *)(r10 - 0xd) = w1
    16: *(u8 *)(r10 - 0xc) = w3
-   17: w1 = w2
+   17: r1 = r2
    18: w1 >>= 0x8
    19: *(u8 *)(r10 - 0xb) = w2
    20: *(u8 *)(r10 - 0xa) = w1
    21: r1 = 0x4
    22: r2 = r1
    23: r2 >>= 0x20
-   24: w3 = w1
+   24: r3 = r1
    25: w3 >>= 0x10
-   26: w4 = w1
+   26: r4 = r1
    27: w4 >>= 0x8
    28: *(u8 *)(r10 - 0x9) = w1
    29: *(u8 *)(r10 - 0x8) = w4
-   30: w1 = w3
+   30: r1 = r3
    31: w1 >>= 0x8
    32: *(u8 *)(r10 - 0x7) = w3
    33: *(u8 *)(r10 - 0x6) = w1
-   34: w1 = w2
+   34: r1 = r2
    35: w1 >>= 0x10
-   36: w3 = w2
+   36: r3 = r2
    37: w3 >>= 0x8
    38: *(u8 *)(r10 - 0x5) = w2
    39: *(u8 *)(r10 - 0x4) = w3
-   40: w2 = w1
+   40: r2 = r1
    41: w2 >>= 0x8
    42: *(u8 *)(r10 - 0x3) = w1
    43: *(u8 *)(r10 - 0x2) = w2
@@ -66,94 +65,90 @@ FailedTakes.IntoAStruct:  ; 134 slots, stack 16 bytes (0 spilled)
    46: r2 = r10
    47: r2 += -0x10
    48: call 0x59
-   49: r1 = r0
-   50: w2 = 0x1
-   51: if r1 == 0x0 goto +0x1
-   52: w2 = 0x0
-   53: if w2 != 0x0 goto +0x4
-   54: *(u64 *)(r10 - 0x10) = 0x0
-   55: *(u32 *)(r10 - 0x8) = 0x0
-   56: *(u16 *)(r10 - 0x4) = 0x0
-   57: *(u8 *)(r10 - 0x2) = 0x0
-   58: if w2 != 0x0 goto +0x2d
-   59: w1 = *(u8 *)(r10 - 0x10)
-   60: if w1 != 0x0 goto +0x29
-   61: w1 = *(u8 *)(r10 - 0xf)
-   62: w2 = *(u8 *)(r10 - 0xe)
-   63: w2 <<= 0x8
-   64: w1 |= w2
-   65: if w1 != 0x0 goto +0x24
-   66: w1 = *(u8 *)(r10 - 0xd)
-   67: w2 = *(u8 *)(r10 - 0xc)
-   68: w2 <<= 0x8
-   69: w1 |= w2
-   70: w2 = *(u8 *)(r10 - 0xb)
-   71: w3 = *(u8 *)(r10 - 0xa)
-   72: w3 <<= 0x8
-   73: w2 |= w3
-   74: w2 <<= 0x10
-   75: w1 |= w2
-   76: if w1 != 0x0 goto +0x19
-   77: w1 = *(u8 *)(r10 - 0x9)
-   78: w2 = *(u8 *)(r10 - 0x8)
-   79: w2 <<= 0x8
-   80: w1 |= w2
-   81: w2 = *(u8 *)(r10 - 0x7)
-   82: w3 = *(u8 *)(r10 - 0x6)
-   83: w3 <<= 0x8
-   84: w2 |= w3
-   85: w2 <<= 0x10
-   86: w1 |= w2
-   87: w2 = *(u8 *)(r10 - 0x5)
-   88: w3 = *(u8 *)(r10 - 0x4)
-   89: w3 <<= 0x8
-   90: w2 |= w3
-   91: w3 = *(u8 *)(r10 - 0x3)
-   92: w4 = *(u8 *)(r10 - 0x2)
-   93: w4 <<= 0x8
-   94: w3 |= w4
-   95: w3 <<= 0x10
-   96: w2 |= w3
-   97: r2 <<= 0x20
-   98: r1 |= r2
-   99: if r1 != 0x0 goto +0x2
-  100: w0 = 0x1
-  101: exit
-  102: w0 = 0x2
-  103: exit
-  104: w1 = *(u8 *)(r10 - 0x10)
-  105: if w1 != 0x1 goto +0x1a
-  106: w1 = *(u8 *)(r10 - 0x9)
-  107: w2 = *(u8 *)(r10 - 0x8)
-  108: w2 <<= 0x8
-  109: w1 |= w2
-  110: w2 = *(u8 *)(r10 - 0x7)
-  111: w3 = *(u8 *)(r10 - 0x6)
-  112: w3 <<= 0x8
-  113: w2 |= w3
-  114: w2 <<= 0x10
-  115: w1 |= w2
-  116: w2 = *(u8 *)(r10 - 0x5)
-  117: w3 = *(u8 *)(r10 - 0x4)
-  118: w3 <<= 0x8
-  119: w2 |= w3
-  120: w3 = *(u8 *)(r10 - 0x3)
-  121: w4 = *(u8 *)(r10 - 0x2)
-  122: w4 <<= 0x8
-  123: w3 |= w4
-  124: w3 <<= 0x10
-  125: w2 |= w3
-  126: r2 <<= 0x20
-  127: r1 |= r2
-  128: r2 = 0x4
-  129: if r1 != r2 goto +0x2
-  130: w0 = 0x2
-  131: exit
-  132: w0 = 0x0
-  133: exit
+   49: w1 = 0x1
+   50: if r0 == 0x0 goto +0x1
+   51: w1 = 0x0
+   52: if w1 != 0x0 goto +0x4
+   53: *(u64 *)(r10 - 0x10) = 0x0
+   54: *(u32 *)(r10 - 0x8) = 0x0
+   55: *(u16 *)(r10 - 0x4) = 0x0
+   56: *(u8 *)(r10 - 0x2) = 0x0
+   57: if w1 != 0x0 goto +0x2b
+   58: w1 = *(u8 *)(r10 - 0x10)
+   59: if w1 != 0x0 goto +0x42
+   60: w1 = *(u8 *)(r10 - 0xf)
+   61: w2 = *(u8 *)(r10 - 0xe)
+   62: w2 <<= 0x8
+   63: w1 |= w2
+   64: if w1 != 0x0 goto +0x3d
+   65: w1 = *(u8 *)(r10 - 0xd)
+   66: w2 = *(u8 *)(r10 - 0xc)
+   67: w2 <<= 0x8
+   68: w1 |= w2
+   69: w2 = *(u8 *)(r10 - 0xb)
+   70: w3 = *(u8 *)(r10 - 0xa)
+   71: w3 <<= 0x8
+   72: w2 |= w3
+   73: w2 <<= 0x10
+   74: w1 |= w2
+   75: if w1 != 0x0 goto +0x32
+   76: w1 = *(u8 *)(r10 - 0x9)
+   77: w2 = *(u8 *)(r10 - 0x8)
+   78: w2 <<= 0x8
+   79: w1 |= w2
+   80: w2 = *(u8 *)(r10 - 0x7)
+   81: w3 = *(u8 *)(r10 - 0x6)
+   82: w3 <<= 0x8
+   83: w2 |= w3
+   84: w2 <<= 0x10
+   85: w1 |= w2
+   86: w2 = *(u8 *)(r10 - 0x5)
+   87: w3 = *(u8 *)(r10 - 0x4)
+   88: w3 <<= 0x8
+   89: w2 |= w3
+   90: w3 = *(u8 *)(r10 - 0x3)
+   91: w4 = *(u8 *)(r10 - 0x2)
+   92: w4 <<= 0x8
+   93: w3 |= w4
+   94: w3 <<= 0x10
+   95: w2 |= w3
+   96: r2 <<= 0x20
+   97: r1 |= r2
+   98: if r1 != 0x0 goto +0x1b
+   99: w0 = 0x1
+  100: exit
+  101: w1 = *(u8 *)(r10 - 0x10)
+  102: if w1 != 0x1 goto +0x19
+  103: w1 = *(u8 *)(r10 - 0x9)
+  104: w2 = *(u8 *)(r10 - 0x8)
+  105: w2 <<= 0x8
+  106: w1 |= w2
+  107: w2 = *(u8 *)(r10 - 0x7)
+  108: w3 = *(u8 *)(r10 - 0x6)
+  109: w3 <<= 0x8
+  110: w2 |= w3
+  111: w2 <<= 0x10
+  112: w1 |= w2
+  113: w2 = *(u8 *)(r10 - 0x5)
+  114: w3 = *(u8 *)(r10 - 0x4)
+  115: w3 <<= 0x8
+  116: w2 |= w3
+  117: w3 = *(u8 *)(r10 - 0x3)
+  118: w4 = *(u8 *)(r10 - 0x2)
+  119: w4 <<= 0x8
+  120: w3 |= w4
+  121: w3 <<= 0x10
+  122: w2 |= w3
+  123: r2 <<= 0x20
+  124: r1 |= r2
+  125: if r1 != 0x4 goto +0x2
+  126: w0 = 0x2
+  127: exit
+  128: w0 = 0x0
+  129: exit
         ; insn 44: MapFd stack
 
-FailedTakes.IntoAField:  ; 23 slots, stack 16 bytes (0 spilled)
+FailedTakes.IntoAField:  ; 22 slots, stack 16 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x10) = 0x0
     1: *(u64 *)(r10 - 0x8) = 0x0
     2: *(u32 *)(r10 - 0x10) = 0x1
@@ -163,48 +158,46 @@ FailedTakes.IntoAField:  ; 23 slots, stack 16 bytes (0 spilled)
     7: r2 = r10
     8: r2 += -0xc
     9: call 0x59
-   10: r1 = r0
-   11: if r1 == 0x0 goto +0x1
-   12: *(u32 *)(r10 - 0xc) = 0x0
-   13: w1 = *(u32 *)(r10 - 0x10)
-   14: if w1 != 0x1 goto +0x6
-   15: w1 = *(u32 *)(r10 - 0xc)
-   16: if w1 != 0x0 goto +0x4
-   17: w1 = *(u32 *)(r10 - 0x8)
-   18: if w1 != 0x3 goto +0x2
-   19: w0 = 0x1
-   20: exit
-   21: w0 = 0x2
-   22: exit
+   10: if r0 == 0x0 goto +0x1
+   11: *(u32 *)(r10 - 0xc) = 0x0
+   12: w1 = *(u32 *)(r10 - 0x10)
+   13: if w1 != 0x1 goto +0x6
+   14: w1 = *(u32 *)(r10 - 0xc)
+   15: if w1 != 0x0 goto +0x4
+   16: w1 = *(u32 *)(r10 - 0x8)
+   17: if w1 != 0x3 goto +0x2
+   18: w0 = 0x1
+   19: exit
+   20: w0 = 0x2
+   21: exit
         ; insn 5: MapFd queue
 
-FailedTakes.IntoAMapValue:  ; 24 slots, stack 8 bytes (0 spilled)
+FailedTakes.IntoAMapValue:  ; 23 slots, stack 8 bytes (0 spilled)
     0: *(u32 *)(r10 - 0x8) = 0x0
     1: r1 = map[kept] ll
     3: r2 = r10
     4: r2 += -0x8
     5: call 0x1
     6: r6 = r0
-    7: if r6 == 0x0 goto +0xe
+    7: if r6 == 0x0 goto +0xd
     8: *(u32 *)(r6 + 0x0) = 0x7
     9: r2 = r6
    10: r1 = map[queue] ll
    12: call 0x58
-   13: r1 = r0
-   14: if r1 == 0x0 goto +0x1
-   15: *(u32 *)(r6 + 0x0) = 0x0
-   16: w1 = *(u32 *)(r6 + 0x0)
-   17: if w1 != 0x0 goto +0x2
-   18: w0 = 0x1
-   19: exit
-   20: w0 = 0x2
-   21: exit
-   22: w0 = 0x0
-   23: exit
+   13: if r0 == 0x0 goto +0x1
+   14: *(u32 *)(r6 + 0x0) = 0x0
+   15: w1 = *(u32 *)(r6 + 0x0)
+   16: if w1 != 0x0 goto +0x2
+   17: w0 = 0x1
+   18: exit
+   19: w0 = 0x2
+   20: exit
+   21: w0 = 0x0
+   22: exit
         ; insn 1: MapFd kept
         ; insn 10: MapFd queue
 
-FailedTakes.AcrossAPop:  ; 23 slots, stack 16 bytes (0 spilled)
+FailedTakes.AcrossAPop:  ; 22 slots, stack 16 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x8) = 0x0
     1: *(u32 *)(r10 - 0x10) = 0x0
     2: r1 = map[kept] ll
@@ -216,48 +209,40 @@ FailedTakes.AcrossAPop:  ; 23 slots, stack 16 bytes (0 spilled)
    10: r2 = r10
    11: r2 += -0x8
    12: call 0x58
-   13: r1 = r0
-   14: if r1 == 0x0 goto +0x1
-   15: *(u32 *)(r10 - 0x8) = 0x0
-   16: if r6 == 0x0 goto +0x4
-   17: w1 = *(u32 *)(r10 - 0x8)
-   18: *(u32 *)(r6 + 0x0) = w1
-   19: w0 = 0x1
-   20: exit
-   21: w0 = 0x0
-   22: exit
+   13: if r0 == 0x0 goto +0x1
+   14: *(u32 *)(r10 - 0x8) = 0x0
+   15: if r6 == 0x0 goto +0x4
+   16: w1 = *(u32 *)(r10 - 0x8)
+   17: *(u32 *)(r6 + 0x0) = w1
+   18: w0 = 0x1
+   19: exit
+   20: w0 = 0x0
+   21: exit
         ; insn 2: MapFd kept
         ; insn 8: MapFd queue
 
-FailedTakes.Drain:  ; 31 slots, stack 8 bytes (0 spilled)
+FailedTakes.Drain:  ; 24 slots, stack 8 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x8) = 0x0
-    1: w1 = 0x0
-    2: w2 = 0x0
-    3: r6 = r2
-    4: r7 = r1
-    5: if w6 s>= 0x10 goto +0xc
-    6: r1 = map[queue] ll
-    8: r2 = r10
-    9: r2 += -0x8
-   10: call 0x58
-   11: r1 = r0
-   12: w2 = 0x1
-   13: if r1 == 0x0 goto +0x1
-   14: w2 = 0x0
-   15: if w2 != 0x0 goto +0x1
-   16: *(u32 *)(r10 - 0x8) = 0x0
-   17: if w2 != 0x0 goto +0x5
-   18: if w7 != 0x0 goto +0x2
-   19: w0 = 0x1
-   20: exit
-   21: w0 = 0x2
-   22: exit
-   23: w1 = *(u32 *)(r10 - 0x8)
-   24: r2 = r7
-   25: w2 += w1
-   26: r1 = r6
-   27: w1 += 0x1
-   28: r6 = r1
-   29: r7 = r2
-   30: goto -0x1a
-        ; insn 6: MapFd queue
+    1: w6 = 0x0
+    2: w7 = 0x0
+    3: if w7 s>= 0x10 goto +0xb
+    4: r1 = map[queue] ll
+    6: r2 = r10
+    7: r2 += -0x8
+    8: call 0x58
+    9: w1 = 0x1
+   10: if r0 == 0x0 goto +0x1
+   11: w1 = 0x0
+   12: if w1 != 0x0 goto +0x1
+   13: *(u32 *)(r10 - 0x8) = 0x0
+   14: if w1 != 0x0 goto +0x5
+   15: if w6 != 0x0 goto +0x2
+   16: w0 = 0x1
+   17: exit
+   18: w0 = 0x2
+   19: exit
+   20: w1 = *(u32 *)(r10 - 0x8)
+   21: w6 += w1
+   22: w7 += 0x1
+   23: goto -0x15
+        ; insn 4: MapFd queue

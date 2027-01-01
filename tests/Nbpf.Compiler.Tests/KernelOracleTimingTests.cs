@@ -21,10 +21,14 @@ public class KernelOracleTimingTests(ITestOutputHelper output)
     private const uint Repeat = 500_000;
     private const int Rounds = 7;
 
-    /// <summary>The builds of a program that are timed, with the name of each for the table: clang's first, which the others are compared with.</summary>
+    /// <summary>
+    /// The builds of a program that are timed, with the name of each for the table: clang's first, which the others are compared with; then this compiler's
+    /// plain translation (<c>--no-optimize</c>), which is what the optimizer starts from; then what it writes by default.
+    /// </summary>
     private static IReadOnlyList<(string Name, Func<OraclePair, byte[]> Object)> Builds { get; } =
     [
         ("clang", pair => pair.ClangObject()),
+        ("nBPF plain", pair => pair.CompiledObject(optimize: false)),
         ("nBPF", pair => pair.CompiledObject()),
     ];
 
@@ -96,7 +100,7 @@ public class KernelOracleTimingTests(ITestOutputHelper output)
     {
         var invariant = CultureInfo.InvariantCulture;
         var table = new StringBuilder();
-        table.AppendLine(invariant, $"### clang against nBPF, BPF_PROG_TEST_RUN on Linux {Environment.OSVersion.Version}");
+        table.AppendLine(invariant, $"### clang against nBPF (the plain translation, and optimized), BPF_PROG_TEST_RUN on Linux {Environment.OSVersion.Version}");
         table.AppendLine();
         table.AppendLine(invariant, $"Mean nanoseconds of one run, the least of {Rounds} rounds of {Repeat} runs, the builds taking turns: as the kernel reports it (whole");
         table.AppendLine("nanoseconds), and in brackets the call's time over the runs, which has the fraction and the cost of running a program at all. The last");

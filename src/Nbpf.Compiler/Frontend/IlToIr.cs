@@ -59,8 +59,8 @@ public sealed class IlToIr
             HeaderReads.Run(callersFirst);
             foreach (var function in module.Functions)
             {
-                if (IrVerifier.Verify(function) is { Count: > 0 } problems)
-                    throw new InvalidOperationException($"internal compiler error: optimizing '{function.Name}' left malformed IR:\n  " + string.Join("\n  ", problems) + "\n" + IrPrinter.Print(function));
+                DeadStores.Run(function);
+                Verified(function);
             }
         }
 
@@ -68,7 +68,24 @@ public sealed class IlToIr
         if (Options.CheckHelpers)
             HelperChecker.Run(module, Options.TargetKernel, Diagnostics);
         LoopChecker.Run(module, Options, Diagnostics);
+        if (Options.Optimize && !Diagnostics.HasErrors)
+        {
+            // Last, when nothing is left to read the program as it was written: the loop check reads a bound off the very mask this may remove.
+            foreach (var function in module.Functions)
+            {
+                Simplify.Run(function);
+                Verified(function);
+            }
+        }
+
         return module;
+    }
+
+    /// <summary>The optimizer's output is checked as the builder's is: malformed IR is the compiler's bug, and is not handed on.</summary>
+    private static void Verified(IrFunction function)
+    {
+        if (IrVerifier.Verify(function) is { Count: > 0 } problems)
+            throw new InvalidOperationException($"internal compiler error: optimizing '{function.Name}' left malformed IR:\n  " + string.Join("\n  ", problems) + "\n" + IrPrinter.Print(function));
     }
 
     /// <summary>
@@ -142,7 +159,7 @@ public sealed class IlToIr
 
         var typeName = method.DeclaringType.FullName.Split('.', '+')[^1];
         var suffix = (firstRegister == 0 ? "" : $"#{firstRegister}") + (nodeOffset == 0 ? "" : $"@{nodeOffset}");
-        var function = new IrFunction($"{typeName}.{method.Name}{suffix}", method) { Program = program, FirstParameterRegister = firstRegister, NodeOffset = nodeOffset };
+        var function = new IrFunction($"{typeName}.{method.Name}{suffix}", method) { Program = program, FirstParameterRegister = firstRegister, NodeOffset = nodeOffset, Optimize = Options.Optimize };
         _functions[(method, firstRegister, nodeOffset)] = function; // registered first, so a recursive call finds it
         var ok = new FunctionBuilder(this, function).Build();
         if (!ok)

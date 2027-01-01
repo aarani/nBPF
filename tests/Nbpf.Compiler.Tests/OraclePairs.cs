@@ -45,7 +45,17 @@ internal sealed record OraclePair(string Object, string Program, BpfProgType Typ
 
     internal byte[] ClangObject() => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Oracles", Object + ".bpf.o"));
 
-    internal byte[] CompiledObject() => ObjectWriterTests.WriteObject(Object);
+    /// <param name="optimize">False for the plain translation.</param>
+    internal byte[] CompiledObject(bool optimize = true)
+    {
+        if (optimize)
+            return ObjectWriterTests.WriteObject(Object);
+
+        var diagnostics = new DiagnosticBag();
+        var model = Xunit.Assert.Single(Frontend.ObjectModelReader.Read(IlCorpus.Fixtures, diagnostics, t => t.FullName.EndsWith("." + Object, StringComparison.Ordinal)));
+        var module = new Frontend.IlToIr(model, diagnostics, new Helpers.CompilerOptions { Optimize = false }).BuildModule();
+        return Nbpf.Compiler.Object.ObjectWriter.Write(Backend.BackendCompiler.Compile(module, diagnostics), model, diagnostics)!;
+    }
 
     /// <summary>Loads one of the two objects; the pinned maps go under a directory of the load's own, which <paramref name="pins"/> names so that it can be removed.</summary>
     internal static BpfObject Load(byte[] bytes, out string? pins)

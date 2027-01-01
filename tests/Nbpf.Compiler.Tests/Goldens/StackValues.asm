@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.StackValues
 
-StackValues.Store:  ; 56 slots, stack 328 bytes (0 spilled)
+StackValues.Store:  ; 53 slots, stack 328 bytes (0 spilled)
     0: *(u64 *)(r10 - 0x140) = 0x0
     1: *(u64 *)(r10 - 0x138) = 0x0
     2: *(u64 *)(r10 - 0x130) = 0x0
@@ -41,19 +41,16 @@ StackValues.Store:  ; 56 slots, stack 328 bytes (0 spilled)
    37: *(u64 *)(r10 - 0x18) = 0x0
    38: *(u64 *)(r10 - 0x10) = 0x0
    39: *(u64 *)(r10 - 0x8) = 0x0
-   40: r1 = 0x29
-   41: *(u64 *)(r10 - 0x140) = r1
-   42: r1 = 0x2a
-   43: *(u64 *)(r10 - 0x8) = r1
-   44: r1 = 0x0
-   45: *(u32 *)(r10 - 0x148) = 0x0
-   46: r4 = r1
-   47: r1 = map[values] ll
-   49: r2 = r10
-   50: r2 += -0x148
-   51: r3 = r10
-   52: r3 += -0x140
-   53: call 0x2
-   54: w0 = 0x2
-   55: exit
-        ; insn 47: MapFd values
+   40: *(u64 *)(r10 - 0x140) = 0x29
+   41: *(u64 *)(r10 - 0x8) = 0x2a
+   42: *(u32 *)(r10 - 0x148) = 0x0
+   43: r1 = map[values] ll
+   45: r2 = r10
+   46: r2 += -0x148
+   47: r3 = r10
+   48: r3 += -0x140
+   49: r4 = 0x0
+   50: call 0x2
+   51: w0 = 0x2
+   52: exit
+        ; insn 43: MapFd values

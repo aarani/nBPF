@@ -234,7 +234,7 @@ public class BackendUnitTests
         Assert.Contains("XdpDrop.Filter:  ; ", text);
         Assert.Contains("r1 = map[drops] ll", text);
         Assert.Contains("r2 = global[BlockedPort] ll", text);
-        Assert.Contains("lock *(u64 *)(r1 + 0x0) += r2", text);
+        Assert.Contains("lock *(u64 *)(r0 + 0x0) += r1", text); // on what the lookup returned, where it was returned
         Assert.Contains("; XdpDrop.cs:", text);
         Assert.Contains("; insn", text);
     }

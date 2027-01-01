@@ -108,8 +108,8 @@ public class HelperFlagTests
         Assert.Equal(2, output.Split('\n').Count(l => l.Contains("call 0x32"))); // skb_adjust_room is helper 50 (0x32)
         // skb_adjust_room(skb, len_diff, mode, flags): the mode is r3 and the flags r4.
         Assert.Contains("r3 = 0x1", output);                    // AdjRoomMode.Mac
-        Assert.Matches(@"r1 = 0x1\r?\n\s*\d+: r4 = r1", output);  // SkbAdjustRoomFlags.FixedGso
-        Assert.Contains("r1 = 0x80000000 ll", output);          // the undefined bit
+        Assert.Contains("r4 = 0x1", output);                    // SkbAdjustRoomFlags.FixedGso
+        Assert.Contains("r4 = 0x80000000 ll", output);          // the undefined bit
     }
 
     [KernelFact(ProgType = Nbpf.Core.Native.BpfProgType.SchedCls)]

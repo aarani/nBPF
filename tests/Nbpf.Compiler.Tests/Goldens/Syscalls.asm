@@ -1,6 +1,6 @@
 object Nbpf.Compiler.Fixtures.Syscalls
 
-Syscalls.Add:  ; 25 slots, stack 16 bytes (0 spilled)
+Syscalls.Add:  ; 23 slots, stack 16 bytes (0 spilled)
     0: r6 = r1
     1: r1 = *(u64 *)(r6 + 0x0)
     2: r2 = *(u64 *)(r6 + 0x8)
@@ -21,11 +21,9 @@ Syscalls.Add:  ; 25 slots, stack 16 bytes (0 spilled)
    17: r2 += -0x10
    18: r3 = 0x10
    19: call 0xa6
-   20: r1 = r0
-   21: w1 = w1
-   22: *(u32 *)(r6 + 0x20) = w1
-   23: w0 = 0x7
-   24: exit
+   20: *(u32 *)(r6 + 0x20) = w0
+   21: w0 = 0x7
+   22: exit
 
 Syscalls.Nothing:  ; 2 slots, stack 0 bytes (0 spilled)
     0: w0 = 0x3

@@ -138,11 +138,11 @@ public class HeaderReadTests
     {
         var optimized = Function(Optimized.Value, "WhenTheReadFails");
 
-        // ip.Saddr + 7 and ip.Ttl + 9 on the path where the read failed: nothing is loaded for them.
+        // ip.Saddr + 7 and ip.Ttl + 9 on the path where the read failed: nothing is loaded for them, and with the fields 0 the sums are the constants.
         var check = Assert.Single(optimized.Instructions, i => i.Op == Op.PacketHas);
         var failed = optimized.Blocks.Single(b => b.Preds.Count == 1 && b.Preds[0] == check.Block && b != check.Block.Terminator!.Targets[0]);
         Assert.DoesNotContain(failed.Insts, i => i.Op == Op.Load);
-        Assert.Contains(failed.Insts, i => i is { Op: Op.Const, Imm: 0, Shape: IrShape.I32 });
+        Assert.Equal([7L, 9L, 2L], failed.Insts.Where(i => i.Op == Op.Store).Select(s => { Assert.Equal(Op.Const, s.Operands[1].Op); return s.Operands[1].Imm; }));
     }
 
     [Fact]

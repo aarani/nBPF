@@ -1,19 +1,16 @@
 object Nbpf.Compiler.Fixtures.SelftestTailCallInSubprogram
 
-SelftestTailCallInSubprogram.Classifier0:  ; 12 slots, stack 0 bytes (0 spilled)
+SelftestTailCallInSubprogram.Classifier0:  ; 9 slots, stack 0 bytes (0 spilled)
     0: r2 = global[count] ll
     2: r2 = *(u64 *)(r2 + 0x0)
-    3: r3 = 0x1
-    4: r2 += r3
-    5: r3 = global[count] ll
-    7: *(u64 *)(r3 + 0x0) = r2
-    8: call SelftestTailCallInSubprogram.SubprogTail
-    9: r1 = r0
-   10: w0 = w1
-   11: exit
+    3: r2 += 0x1
+    4: r3 = global[count] ll
+    6: *(u64 *)(r3 + 0x0) = r2
+    7: call SelftestTailCallInSubprogram.SubprogTail
+    8: exit
         ; insn 0: GlobalData count
-        ; insn 5: GlobalData count
-        ; insn 8: Call SelftestTailCallInSubprogram.SubprogTail
+        ; insn 4: GlobalData count
+        ; insn 7: Call SelftestTailCallInSubprogram.SubprogTail
 
 SelftestTailCallInSubprogram.Entry:  ; 6 slots, stack 0 bytes (0 spilled)
     0: r2 = map[jmpTable] ll

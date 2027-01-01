@@ -1,55 +1,45 @@
 object Nbpf.Compiler.Fixtures.MapCreation
 
-MapCreation.Count:  ; 52 slots, stack 16 bytes (0 spilled)
-    0: r1 = 0x1
-    1: *(u64 *)(r10 - 0x8) = r1
-    2: *(u32 *)(r10 - 0x10) = 0x1
-    3: r1 = 0x0
-    4: r4 = r1
-    5: r1 = map[sparse] ll
-    7: r2 = r10
-    8: r2 += -0x10
-    9: r3 = r10
-   10: r3 += -0x8
-   11: call 0x2
-   12: *(u32 *)(r10 - 0x10) = 0x1
-   13: r1 = 0x0
-   14: r4 = r1
-   15: r1 = map[plain] ll
-   17: r2 = r10
-   18: r2 += -0x10
-   19: r3 = r10
-   20: r3 += -0x8
-   21: call 0x2
-   22: r1 = 0x0
-   23: r3 = r1
-   24: r1 = map[queue] ll
-   26: r2 = r10
-   27: r2 += -0x8
-   28: call 0x57
-   29: r1 = r0
-   30: if r1 == 0x0 goto +0x0
-   31: r1 = 0x0
-   32: r3 = r1
-   33: r1 = map[stack] ll
-   35: r2 = r10
-   36: r2 += -0x8
-   37: call 0x57
-   38: r1 = r0
-   39: if r1 == 0x0 goto +0x0
-   40: *(u32 *)(r10 - 0x10) = 0x1
-   41: r1 = map[locked] ll
-   43: r2 = r10
-   44: r2 += -0x10
-   45: call 0x1
-   46: r1 = r0
-   47: if r1 == 0x0 goto +0x2
-   48: w0 = 0x2
-   49: exit
-   50: w0 = 0x1
-   51: exit
-        ; insn 5: MapFd sparse
-        ; insn 15: MapFd plain
-        ; insn 24: MapFd queue
-        ; insn 33: MapFd stack
-        ; insn 41: MapFd locked
+MapCreation.Count:  ; 42 slots, stack 16 bytes (0 spilled)
+    0: *(u64 *)(r10 - 0x8) = 0x1
+    1: *(u32 *)(r10 - 0x10) = 0x1
+    2: r1 = map[sparse] ll
+    4: r2 = r10
+    5: r2 += -0x10
+    6: r3 = r10
+    7: r3 += -0x8
+    8: r4 = 0x0
+    9: call 0x2
+   10: *(u32 *)(r10 - 0x10) = 0x1
+   11: r1 = map[plain] ll
+   13: r2 = r10
+   14: r2 += -0x10
+   15: r3 = r10
+   16: r3 += -0x8
+   17: r4 = 0x0
+   18: call 0x2
+   19: r1 = map[queue] ll
+   21: r2 = r10
+   22: r2 += -0x8
+   23: r3 = 0x0
+   24: call 0x57
+   25: r1 = map[stack] ll
+   27: r2 = r10
+   28: r2 += -0x8
+   29: r3 = 0x0
+   30: call 0x57
+   31: *(u32 *)(r10 - 0x10) = 0x1
+   32: r1 = map[locked] ll
+   34: r2 = r10
+   35: r2 += -0x10
+   36: call 0x1
+   37: if r0 == 0x0 goto +0x2
+   38: w0 = 0x2
+   39: exit
+   40: w0 = 0x1
+   41: exit
+        ; insn 2: MapFd sparse
+        ; insn 11: MapFd plain
+        ; insn 19: MapFd queue
+        ; insn 25: MapFd stack
+        ; insn 32: MapFd locked

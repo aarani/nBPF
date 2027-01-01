@@ -64,19 +64,16 @@ SegmentRoutingHelpers.CrossConnect:  ; 20 slots, stack 16 bytes (0 spilled)
    19: exit
         ; insn 14: Call SegmentRoutingHelpers.Note
 
-SegmentRoutingHelpers.Note:  ; 15 slots, stack 8 bytes (0 spilled)
+SegmentRoutingHelpers.Note:  ; 12 slots, stack 8 bytes (0 spilled)
     0: r6 = r1
     1: *(u32 *)(r10 - 0x8) = 0x0
     2: r1 = map[seen] ll
     4: r2 = r10
     5: r2 += -0x8
     6: call 0x1
-    7: r1 = r0
-    8: if r1 == 0x0 goto +0x4
-    9: r2 = 0x1
-   10: r3 = r6
-   11: r3 += r2
-   12: *(u64 *)(r1 + 0x0) = r3
-   13: r0 = 0x0
-   14: exit
+    7: if r0 == 0x0 goto +0x2
+    8: r6 += 0x1
+    9: *(u64 *)(r0 + 0x0) = r6
+   10: r0 = 0x0
+   11: exit
         ; insn 2: MapFd seen

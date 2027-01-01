@@ -1,12 +1,12 @@
 object Nbpf.Compiler.Fixtures.XdpFragsHeaderRead
 
-XdpFragsHeaderRead.AfterBytesWereStored:  ; 58 slots, stack 40 bytes (0 spilled)
+XdpFragsHeaderRead.AfterBytesWereStored:  ; 45 slots, stack 40 bytes (0 spilled)
     0: r6 = r1
     1: w7 = *(u32 *)(r6 + 0x0)
     2: w1 = *(u32 *)(r6 + 0x4)
     3: r2 = r7
     4: r2 += 0x22
-    5: if r2 > r1 goto +0x30
+    5: if r2 > r1 goto +0x7
     6: r1 = *(u64 *)(r7 + 0xe)
     7: *(u64 *)(r10 - 0x18) = r1
     8: r1 = *(u64 *)(r7 + 0x16)
@@ -22,40 +22,27 @@ XdpFragsHeaderRead.AfterBytesWereStored:  ; 58 slots, stack 40 bytes (0 spilled)
    19: r2 += -0x28
    20: call 0x1
    21: r8 = r0
-   22: if r8 == 0x0 goto +0x1d
+   22: if r8 == 0x0 goto +0x14
    23: w1 = *(u32 *)(r10 - 0xc)
-   24: w1 = w1
-   25: r1 = be32 r1
-   26: *(u32 *)(r8 + 0x0) = w1
-   27: w1 = 0x1020304
-   28: w1 = w1
-   29: r1 = be32 r1
-   30: *(u32 *)(r10 - 0x20) = w1
-   31: r1 = r6
-   32: r2 = 0x1a
-   33: r3 = r10
-   34: r3 += -0x20
-   35: r4 = 0x4
-   36: call 0xbe
-   37: r1 = r0
-   38: if r1 != 0x0 goto +0xb
-   39: w1 = *(u32 *)(r10 - 0xc)
-   40: w1 = w1
-   41: r1 = be32 r1
-   42: *(u32 *)(r8 + 0x4) = w1
-   43: w1 = *(u32 *)(r7 + 0x1a)
-   44: w1 = w1
-   45: r1 = be32 r1
-   46: *(u32 *)(r8 + 0x8) = w1
-   47: *(u32 *)(r8 + 0xc) = 0x1
-   48: w0 = 0x1
-   49: exit
-   50: w0 = 0x0
-   51: exit
-   52: w0 = 0x0
-   53: exit
-   54: *(u64 *)(r10 - 0x18) = 0x0
-   55: *(u64 *)(r10 - 0x10) = 0x0
-   56: *(u32 *)(r10 - 0x8) = 0x0
-   57: goto -0x2d
+   24: r1 = be32 r1
+   25: *(u32 *)(r8 + 0x0) = w1
+   26: *(u32 *)(r10 - 0x20) = 0x4030201
+   27: r1 = r6
+   28: r2 = 0x1a
+   29: r3 = r10
+   30: r3 += -0x20
+   31: r4 = 0x4
+   32: call 0xbe
+   33: if r0 != 0x0 goto +0x9
+   34: w1 = *(u32 *)(r10 - 0xc)
+   35: r1 = be32 r1
+   36: *(u32 *)(r8 + 0x4) = w1
+   37: w1 = *(u32 *)(r7 + 0x1a)
+   38: r1 = be32 r1
+   39: *(u32 *)(r8 + 0x8) = w1
+   40: *(u32 *)(r8 + 0xc) = 0x1
+   41: w0 = 0x1
+   42: exit
+   43: w0 = 0x0
+   44: exit
         ; insn 16: MapFd seen
