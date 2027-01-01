@@ -55,7 +55,7 @@ it is built and run on every change to nBPF.
 
 It is early software, and nothing has a stable API yet. The loader is the mature part. Writing programs in C# is experimental: it
 covers XDP, tc, tracepoint, kprobe and fentry/fexit programs, and needs Linux 5.15 or newer. The
-[project pages](/guide/overview) say exactly what works and what does not.
+[overview](/guide/overview) lists what does not work yet.
 
 ## Thanks
 
