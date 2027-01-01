@@ -9,9 +9,9 @@ namespace Nbpf.Tool.Registry;
 /// </summary>
 internal static class TestRunner
 {
-    public const string Version = "18.0.1";
+    public const string Version = "18.13.0";
 
-    private const string Sha512 = "d915ee261f56ad7e73e4080381ad9588473c905576c7fb7222edbd098e68e506a3513ad14b64846813ff768dca12c38bf49a8151c28d7160703fc278fb7aed0f";
+    private const string Sha512 = "7a75c1e10ed6fed4d6e01e528b8f3f7d7d28c4024f5af17366231bc07c8eb9dcdfdd07a2a5a2c02f63a6268697b94dc074adb40b6f420d88e14bb46b5941c1d2";
 
     private static readonly Uri Package =
         new($"https://api.nuget.org/v3-flatcontainer/microsoft.testplatform.cli/{Version}/microsoft.testplatform.cli.{Version}.nupkg");
