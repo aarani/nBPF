@@ -17,6 +17,8 @@
 #                      + eng/kernel/qemu-x86.config    what the tool's guest needs
 #     config, arm64  = eng/kernel/kata-<ver>.config    as the container flavor's
 #                      + eng/kernel/qemu-arm64.config  what the tool's guest needs
+#     and, either architecture, eng/kernel/qemu-net.config  the networking a test sets up with the
+#                      guest's ip, tc, nft and iptables (before 5.17, qemu-net-pre-5.17.config too)
 #
 #   either + eng/kernel/nbpf.config          the BPF/tracing options on top
 #          + eng/kernel/nbpf-since-<x.y>.config  the options that exist from x.y on
@@ -135,6 +137,14 @@ case "$flavor/$kernel_arch" in
         exit 1
         ;;
 esac
+
+# The networking the tool's guest sets up with its commands; nf_tables' counter was an option of its own before 5.17.
+if [ "$flavor" = qemu ]; then
+    extra_fragments="$extra_fragments qemu-net.config"
+    if [ "$(printf '%s\n' 5.17 "$kernel_version" | sort -V | head -n1)" != 5.17 ]; then
+        extra_fragments="$extra_fragments qemu-net-pre-5.17.config"
+    fi
+fi
 
 out_dir="${OUT_DIR:-$root/artifacts/kernel}"
 mkdir -p "$out_dir"
