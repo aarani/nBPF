@@ -4,6 +4,7 @@ name: Live kernels
 #
 #   test           the Linux test suite on x86_64, booted with KVM: phase 2's live exit criterion, including kernels Apple's `container` can't run (5.4).
 #   arm64 kernel   the same series built for arm64, for the tool.
+#   dotnet nbpf    the tool on a Linux, a macOS and a Windows runner: examples/Tutorial on every series and on the target alone, and NbpfVerify.
 #
 # Each kernel is built by eng/build-kernel.sh's qemu flavor and cached under a key over everything that shapes it, so it is only rebuilt when the build script
 # or a fragment changes. Runs of main and of release tags publish the kernels to ghcr.io/<owner>/nbpf-kernels, where the tool fetches them; runs of this
@@ -28,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  KERNEL_REGISTRY: ghcr.io/${{ github.repository_owner }}/nbpf-kernels${{ github.event_name == 'pull_request' && '-ci' || '' }}
+  NBPF_KERNEL_REGISTRY: ghcr.io/${{ github.repository_owner }}/nbpf-kernels${{ github.event_name == 'pull_request' && '-ci' || '' }}
 
 jobs:
   # The tests and the tool are built once, here, and handed to the matrix as an artifact of this run. Only bin/ goes: a kernel job runs the built test
@@ -171,7 +172,9 @@ jobs:
           path: artifacts/kernel
           key: ${{ steps.kernel-cache.outputs.cache-primary-key }}
 
+      # A package mirror that stops answering fails the job in minutes, not at its own two hours.
       - name: Install QEMU and enable KVM
+        timeout-minutes: 15
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 >/dev/null
@@ -275,7 +278,7 @@ jobs:
           || (success() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))))
         env:
           NBPF_KERNEL_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: dotnet run eng/publish-kernels.cs -- "$KERNEL_REGISTRY" artifacts/kernel
+        run: dotnet run eng/publish-kernels.cs -- "$NBPF_KERNEL_REGISTRY" artifacts/kernel
 
   arm64-kernel:
     name: arm64 kernel (${{ matrix.arm64 }})
@@ -352,4 +355,123 @@ jobs:
           || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         env:
           NBPF_KERNEL_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: dotnet run eng/publish-kernels.cs -- "$KERNEL_REGISTRY" artifacts/kernel
+        run: dotnet run eng/publish-kernels.cs -- "$NBPF_KERNEL_REGISTRY" artifacts/kernel
+
+  # The packages the tool's jobs install it from, made once.
+  packages:
+    name: build packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # The whole history and every tag: the version is worked out from them (eng/version.sh).
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Make the packages
+        run: eng/pack.sh Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tool-packages
+          path: |
+            artifacts/packages/*.nupkg
+            artifacts/version.txt
+          retention-days: 7
+          overwrite: true
+
+  # `dotnet nbpf` on each system a user may have, as eng/tool-demo.sh says. Each runner boots kernels of its own architecture: with its accelerator where it
+  # has one that works, else emulated, which the tool says. A fork's pull request publishes no kernels, so there is nothing of its own to boot.
+  tool:
+    name: dotnet nbpf (${{ matrix.os }})
+    needs: [packages, test, arm64-kernel]
+    if: >-
+      !cancelled() && needs.packages.result == 'success'
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    # No token: the registry is public, and the tool's jobs download from it the way a user does.
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            other-arch: arm64
+          - os: ubuntu-24.04-arm
+            other-arch: x86_64
+          - os: macos-15
+          - os: macos-15-intel
+          - os: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install QEMU (Linux)
+        timeout-minutes: 15
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-system-arm ipxe-qemu seabios >/dev/null
+          # Where the runner has KVM, /dev/kvm isn't open to the runner user.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+
+      - name: Install QEMU (macOS on Apple silicon)
+        timeout-minutes: 15
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
+        run: brew install qemu
+
+      # Homebrew builds no bottles for Intel Macs any more, so `brew install qemu` would compile QEMU and everything it needs on every run. MacPorts has it built,
+      # and -b makes it fail rather than compile if that ever stops being so.
+      - name: Install QEMU (macOS on Intel)
+        timeout-minutes: 15
+        if: runner.os == 'macOS' && runner.arch == 'X64'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/macports.pkg" https://github.com/macports/macports-base/releases/download/v2.12.7/MacPorts-2.12.7-15-Sequoia.pkg
+          echo "87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63  $RUNNER_TEMP/macports.pkg" | shasum -a 256 -c -
+          sudo installer -pkg "$RUNNER_TEMP/macports.pkg" -target /
+          sudo /opt/local/bin/port -N -b install qemu
+
+      - name: Install QEMU (Windows)
+        timeout-minutes: 15
+        if: runner.os == 'Windows'
+        run: choco install qemu -y --no-progress
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tool-packages
+          path: ${{ runner.temp }}/tool-packages
+
+      # What the tool writes and decides, on each system's paths and line ends.
+      - name: Unit tests of the tool
+        run: dotnet test tests/Nbpf.Tool.Tests -c Release
+
+      - name: dotnet nbpf
+        shell: bash
+        run: eng/tool-demo.sh "$RUNNER_TEMP/tool-packages"
+
+      # What emulation costs: the target's kernel of the other architecture, and of this one without the accelerator.
+      - name: A kernel of another architecture, emulated
+        if: matrix.other-arch
+        shell: bash
+        run: |
+          export PATH="$PWD/artifacts/tool-demo/tools:$PATH"
+          dotnet nbpf test examples/Tutorial --kernels target --arch ${{ matrix.other-arch }}
+          dotnet nbpf test examples/Tutorial --kernels target --accel tcg
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nbpf-results-${{ matrix.os }}
+          path: artifacts/tool-demo/results-*/
+          retention-days: 14
+          if-no-files-found: ignore
