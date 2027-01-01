@@ -128,6 +128,67 @@ public class FallbackReportTests
         Assert.Equal("output_map", report.Subject);
     }
 
+    // XDP_FLAGS_REPLACE is from 5.7, BPF_F_REPLACE from 5.6.
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
+    public void A_netlink_replace_the_kernel_does_not_check_is_said()
+    {
+        using var veth = TestVethPair.Create();
+        var (obj, reports) = Load("xdp-drop");
+        using var _ = obj;
+        var program = obj.Programs["xdp_bad_udp"];
+        using var attachment = program.AttachXdp(veth.Index, XdpAttachMode.Generic, XdpAttachMechanism.Netlink);
+
+        attachment.Update(program);
+
+        Reported(reports, BpfFallbackKind.UncheckedReplace, "xdp_bad_udp", Environment.OSVersion.Version < new Version(5, 7));
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.CgroupSkb, Cgroup2 = true)]
+    public void A_cgroup_replace_without_BPF_F_REPLACE_is_said()
+    {
+        using var cgroup = TestCgroup.Create();
+        var (obj, reports) = Load("cgroup-drop");
+        using var _ = obj;
+        using var attachment = obj.Programs["drop_egress"].AttachCgroup(cgroup.Path, CgroupAttachType.InetEgress, CgroupAttachMechanism.ProgAttach);
+
+        attachment.Update(obj.Programs["drop_ingress"]);
+
+        Reported(reports, BpfFallbackKind.UncheckedReplace, "drop_ingress", Environment.OSVersion.Version < new Version(5, 6));
+    }
+
+    [StructOpsCallsFact]
+    public void A_struct_ops_registration_without_a_link_is_said()
+    {
+        var (obj, reports) = Load("struct-ops");
+        using var _ = obj;
+
+        using var attachment = obj.StructOps["by_map"].Attach();
+
+        Reported(reports, BpfFallbackKind.StructOpsWithoutLink, "by_map", attachment.Mechanism == StructOpsAttachMechanism.Map);
+    }
+
+    [AttachFeatureFact(UsdtTarget = true)]
+    public void A_USDT_probe_found_without_cookies_is_said()
+    {
+        _ = UsdtTarget.Function<UsdtTarget.Arguments>("nbpf_usdt_args"); // loads the library
+        var (obj, reports) = Load("usdt");
+        using var owned = obj;
+
+        using var attachment = obj.Programs["read_args"].AttachUsdt(UsdtTarget.Path, "nbpf", "args", processId: Environment.ProcessId);
+
+        Reported(reports, BpfFallbackKind.UsdtWithoutCookies, "read_args", !KernelFeatures.Running.HasAttachFeature(BpfAttachFeature.PerfLinkCookie));
+    }
+
+    // Arenas are from 6.9, and an offset of 512 MiB or more into one from 7.0.
+    [KernelFeatureFact(MapType = BpfMapType.Arena, ProgType = BpfProgType.SchedCls)]
+    public void Arena_globals_put_at_the_start_are_said()
+    {
+        var (obj, reports) = Load("arena");
+        using var _ = obj;
+
+        Assert.Equal(Environment.OSVersion.Version < new Version(7, 0), reports.Any(r => r.Kind == BpfFallbackKind.ArenaDataAtStart));
+    }
+
     [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
     public void Globals_that_cannot_be_mapped_are_said()
     {
