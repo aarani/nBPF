@@ -1,6 +1,6 @@
 # The website
 
-`website/` is a [Docusaurus](https://docusaurus.io) site (Node 20 or newer). Its API reference comes from the XML documentation of `Nbpf.Core`, `Nbpf.Kernel`, `Nbpf.Btf`, `Nbpf.Elf` and
+`website/` is a [Docusaurus](https://docusaurus.io) site (Node 20 or newer). Its API reference comes from the XML documentation of `Nbpf.Core`, `Nbpf.Extensions.Hosting`, `Nbpf.Kernel`, `Nbpf.Btf`, `Nbpf.Elf` and
 `Nbpf.Kernel.Types`, and its "Project" section from `README.md`, `examples/README.md` and every file under `docs/`; the
 [availability page](src/pages/availability.js) shows what the repository records for each kernel (`eng/helper-probes`, the helper table, the kernel versions CI runs). None
 of the generated pages is checked in, so generate them before the site is built or started.

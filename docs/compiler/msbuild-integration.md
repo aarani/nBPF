@@ -63,13 +63,18 @@
   would mean rewriting the assembly's metadata. `BpfObject.Load(Type)` is the reader. It takes a `Type` because a
   `[BpfObject]` class is static, and C# refuses a static class as a type argument (CS0718).
 
+  It does not ask which assembly called it, which NativeAOT cannot say. The loaded assemblies of the load context the
+  program's assembly is in are searched first, then those of the others; among either, the entry assembly's copy is taken
+  when it has one, and otherwise the copies have to be the same (copies that differ are refused).
+
   The host gets `Nbpf.Compiler.targets` too (`buildTransitive`, through the program's project), so `Nbpf.Core.targets`
   sets `_NbpfHostProject`, which keeps `NbpfOptimize` off the host: an application stays a Debug application, and the
   compiler's own NBPF3005 still refuses a Debug assembly that has a `[BpfObject]`, so a project that is both host and
   program is stopped there, not let through.
 
   `eng/pack-smoke.sh` found the first form of this (the old guard stopping a Debug application over the packages), the
-  build tests had not; a test now gives the host both targets.
+  build tests had not; a test now gives the host both targets. It also publishes that application with NativeAOT and,
+  with `--run`, loads a program in it by type and through the generated class.
 - **Packaging** (the command line is also `Nbpf.Compiler.Tool`, a `dotnet tool` giving `nbpf-compiler`; a tool package
   has its own package type, so it cannot also carry the build targets and is a second package over the same code)
   (built; published to nuget.org by a `v*` tag through `ci.yml` and trusted publishing, see [releasing](../releasing.md)): `Nbpf.Compiler`

@@ -52,7 +52,8 @@ and the other tracing and interface program types.
 ([MSBuild integration](compiler/msbuild-integration.md)), and the first slice of the
 [skeleton generator](compiler/skeleton-classes.md) is built. The [attach surface](design-time/type-provider-surfaces.md)
 (every tracepoint and kprobe target as a type) is separate and not started. For programs written in C# its input can be
-the embedded object itself: the names, kinds, types and defaults of the globals are in its BTF and `.rodata`.
+the embedded object itself: the names, kinds, types and defaults of the globals are in its BTF and `.rodata`. A generated
+class runs as a hosted service of a .NET host with `Nbpf.Extensions.Hosting` ([hosting](hosting.md)).
 
 ## Phase 5
 

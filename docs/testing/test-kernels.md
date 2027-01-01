@@ -9,7 +9,8 @@ container instead:
 eng/test-linux.sh
 ```
 
-This runs `dotnet test` inside `mcr.microsoft.com/dotnet/sdk:10.0`, with NuGet packages cached in a named volume. On
+This runs `dotnet test`, of the loader's tests and then the hosting package's, inside `mcr.microsoft.com/dotnet/sdk:10.0`,
+with NuGet packages cached in a named volume. On
 macOS it uses Apple's `container` CLI (`--cap-add ALL`; every container is its own VM, and `container system start` must
 have run). Elsewhere, including CI, it uses `docker run --privileged`. Set `CONTAINER_RUNTIME=docker|container` to
 choose.
@@ -131,7 +132,8 @@ Bring-up lessons, each also a comment in the scripts:
 ## Options of both scripts
 
 `TEST_PROJECT=<path>` makes `eng/test-linux.sh` and `eng/qemu-test.sh` run another test project (the
-compiler's kernel tests, `tests/Nbpf.Compiler.Tests`) instead of `tests/Nbpf.Core.Tests`. `eng/qemu-test.sh` also takes
+compiler's kernel tests, `tests/Nbpf.Compiler.Tests`) instead of `tests/Nbpf.Core.Tests` (and, for `eng/test-linux.sh`,
+instead of the hosting package's tests after them). `eng/qemu-test.sh` also takes
 a built test DLL there, which `dotnet test` runs without evaluating a project (CI's kernel jobs do this). A DLL needs at
 least one extra argument (`--nologo` will do): given none, the script passes an empty one, which only a project tolerates.
 

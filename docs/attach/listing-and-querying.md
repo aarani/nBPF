@@ -29,3 +29,11 @@ last program), and link ids for TCX and netkit, the only hooks the kernel gives 
 `cls_bpf` filters of a netlink dump (`RTM_GETTFILTER`; a plain `ingress` qdisc has no egress hook, which the qdisc dump
 tells), XDP's program ids per mode from the link's netlink attributes, and both ends of a netkit pair. A netkit pair is
 asked through its primary device, so a peer whose primary is in another namespace has no answer.
+
+## Whether an attachment is still there
+
+`BpfAttachment.QueryState` asks the kernel whether the program is still where the attachment put it, and
+`BpfAttachment.ProgramId` says which program it is. A link is asked what it holds (`BPF_OBJ_GET_INFO_BY_FD`: the program,
+and the interface, cgroup or namespace, which is zeroed once the link is detached or its target gone). What is no link is
+looked for where it is: XDP and tc filters over netlink, a cgroup's hook, a route, a struct_ops map's state. A socket's
+program cannot be asked about (`Unknown`).

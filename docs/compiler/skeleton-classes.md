@@ -30,6 +30,12 @@ members; renaming the program's global is a compile error at the host's line tha
 (6.18), a test that loads the generated class, runs the program, reads the typed map and sets the global before load (it
 needs the container's 4 GB: `CONTAINER_MEMORY=4G eng/test-linux.sh`; the default 1 GB hangs a build inside it).
 
+## Code that works with any generated class
+
+Without reflection, it does so through `IBpfSkeleton<TSelf>` of `Nbpf.Core`, which the class implements explicitly, so
+that it takes no name from the object's members: the object's name, the read-only globals with their types, and `Load`
+from the loader's options. The [hosting package](../hosting.md) is what it is there for.
+
 ## How the generator gets the objects
 
 The generator does not read the program's assembly: the object has the names, types and defaults, and a reference

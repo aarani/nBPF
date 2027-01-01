@@ -86,6 +86,11 @@ and nBPF makes directories 0700). How little privilege the service then needs de
   included, passed descriptors too. There the split only narrows the service to `CAP_BPF` on 5.8 and newer, and gives it
   nothing before that unless the sysctl is 0.
 
+## A load that fails over a pin
+
+Whatever the exception's type, `BpfPinFailure.Of(exception)` says which pin it is about: the path, and the map's or
+program's name.
+
 ## Capabilities
 
 A load or attach that lacks a capability says which: `CAP_BPF` with `CAP_PERFMON` (5.8+), `CAP_NET_ADMIN` for network
@@ -102,5 +107,9 @@ to false to manage the limit yourself.
 A failed raise turns the resulting `EPERM` into a memlock message, which keeps the capability advice unless the probe
 showed an old kernel. The live 5.4 run checks the raise with an 8 MiB map against the guest's 64 KiB default.
 
-The libraries aim to be NativeAOT-clean: no reflection, no dynamic codegen, trim-safe. `BpfObject.Load(typeof(T))` is not
-yet ([#61](https://github.com/aarani/nBPF/issues/61)).
+## NativeAOT
+
+The libraries are NativeAOT-clean: no reflection, no dynamic codegen, trim-safe. They are built with the analyzers
+(`IsAotCompatible`, warnings as errors), and CI publishes applications on them with NativeAOT, every trim and AOT warning
+an error, and runs them: the tutorial's [hosted service](../hosting.md) (`eng/tutorial-smoke.sh`), and one that loads a
+program by type (`BpfObject.Load(typeof(T))`) and through its generated class (`eng/pack-smoke.sh --run`).
