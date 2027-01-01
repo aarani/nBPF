@@ -9,13 +9,13 @@ and QEMU builds that have never run, with what stands in the way of each, are in
 
 | Runner | What runs the guest | One kernel takes |
 |---|---|---|
-| `ubuntu-24.04` (x86_64) | KVM | 3 to 4 s |
+| `ubuntu-24.04` (x86_64) | KVM | 3 to 5 s |
 | `ubuntu-24.04-arm` (arm64) | TCG: there is no `/dev/kvm` | 36 to 41 s |
-| `macos-15` (Apple silicon) | TCG: HVF answers `HV_UNSUPPORTED`, with no nested virtualisation | 31 to 47 s |
+| `macos-15` (Apple silicon) | TCG: HVF answers `HV_UNSUPPORTED`, with no nested virtualisation | 25 to 47 s |
 | `macos-15-intel` (x86_64) | HVF, the runner being a virtual machine itself | 25 to 50 s |
 | `windows-2025` (x86_64) | WHPX | 9 to 15 s (54 to 60 s emulated) |
 | `windows-11-arm` (arm64) | TCG: WHPX finds no hypervisor | 43 to 57 s |
-| Rocky Linux 9 and 10 containers with `/dev/kvm` | RHEL's `qemu-kvm`, which is KVM only | |
+| Rocky Linux 9 and 10 containers with `/dev/kvm` | RHEL's `qemu-kvm`, which is KVM only | 4 to 5 s |
 
 A time is from boot to report, with the tutorial's eight objects and three tests.
 
