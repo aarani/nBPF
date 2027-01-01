@@ -212,7 +212,7 @@ public partial class KernelTracingProgramTests
         var digest = obj.Maps["digests"].AsTyped<uint, FileDigest>()[0u];
         var answer = obj.Maps["answers"].AsTyped<uint, long>()[0u];
         var measured = File.ReadLines(ImaMeasurements).Any(line => line.EndsWith(name, StringComparison.Ordinal));
-        // eng/qemu-init.sh gives its guest a policy that measures what is executed from /tmp, and says so here.
+        // Live kernels has its guest's policy measure what is executed from tmpfs, /tmp among it, and says so here.
         if (Environment.GetEnvironmentVariable("NBPF_IMA_MEASURES_TMPFS") is not null)
             Assert.True(measured, $"IMA did not measure {name}");
         // bpf_ima_inode_hash computes nothing: it gives what IMA has, and without a policy that measured the file there is nothing.

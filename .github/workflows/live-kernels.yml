@@ -1,10 +1,11 @@
 name: Live kernels
 
-# Runs the Linux test suite on the supported LTS kernels (and 7.4), booted in QEMU/KVM on the
-# runner (eng/qemu-test.sh): phase 2's live exit criterion, including kernels Apple's `container`
-# can't run (5.4). Each kernel is built by eng/build-kernel.sh's qemu flavor and
-# cached under a key over everything that shapes it, so it is only rebuilt when the
-# build script or a fragment changes.
+# Boots the supported kernel series (eng/supported-kernels.tsv, KERNELS.md) in QEMU with `dotnet nbpf` (src/Nbpf.Tool), which is what a user's project does:
+#
+#   test           the Linux test suite on x86_64, booted with KVM: phase 2's live exit criterion, including kernels Apple's `container` can't run (5.4).
+#
+# Each kernel is built by eng/build-kernel.sh's qemu flavor and cached under a key over everything that shapes it, so it is only rebuilt when the build script
+# or a fragment changes.
 
 on:
   workflow_dispatch:
@@ -25,8 +26,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The tests are built once, here, and handed to the matrix as an artifact of this run. Only bin/ goes: a kernel job runs
-  # the built test assemblies, for which dotnet test evaluates no project and so needs no obj/ and no NuGet packages.
+  # The tests and the tool are built once, here, and handed to the matrix as an artifact of this run. Only bin/ goes: a kernel job runs the built test
+  # assemblies, which `dotnet nbpf` takes as they are, so it needs no obj/ and no NuGet packages.
   build:
     name: build tests
     runs-on: ubuntu-24.04
@@ -44,12 +45,13 @@ jobs:
         run: |
           dotnet build tests/Nbpf.Core.Tests -c Release
           dotnet build tests/Nbpf.Compiler.Tests -c Release
+          dotnet build src/Nbpf.Tool -c Release
 
       # In a tar, since upload-artifact drops file modes.
       - name: Pack tests
         id: pack
         run: |
-          tar -czf "$RUNNER_TEMP/kernel-tests.tar.gz" tests/Nbpf.Core.Tests/bin/Release tests/Nbpf.Compiler.Tests/bin/Release
+          tar -czf "$RUNNER_TEMP/kernel-tests.tar.gz" tests/Nbpf.Core.Tests/bin/Release tests/Nbpf.Compiler.Tests/bin/Release src/Nbpf.Tool/bin/Release
           echo "workspace=$PWD" >> "$GITHUB_OUTPUT"
 
       - name: Upload tests
@@ -72,7 +74,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each needs a line, with its pinned sha256, in eng/kernel/versions.tsv. 5.4 and 5.10 are
+        # The pinned release (eng/kernel/versions.tsv) of each series of eng/supported-kernels.tsv, which tests/Nbpf.Tool.Tests checks. 5.4 and 5.10 are
         # older than the C# to BPF compiler's floor (5.15, docs/compiler/goal-scope-and-decisions.md), so they run
         # the loader suite and, of the compiled programs, only the checksum rewrites and the tunnel
         # keys. The rest run all the compiled-program tests and record which helpers each program type
@@ -187,24 +189,37 @@ jobs:
           fi
           tar -xzf "$RUNNER_TEMP/kernel-tests.tar.gz"
 
-      # --nologo: given no arguments for dotnet test, eng/qemu-test.sh passes it an empty one, which a project tolerates
-      # and a built DLL does not.
+      # What every run of the tool on this kernel gets. The guest has the sources and fixtures the tests open, at the paths they are built with. Its IMA policy
+      # measures what is executed from tmpfs, so that an LSM program has a digest of a script to ask for. From 6.1 on the tests' module, built beside the
+      # kernel, is loaded, and the tests that need it run, and fail if it did not load, rather than skip.
+      - name: Options for dotnet nbpf
+        env:
+          KERNEL: ${{ matrix.kernel }}
+        run: |
+          options=(--kernels "$KERNEL" --kernel-dir artifacts/kernel --memory 4096 --timeout 30 --accel kvm --verbose
+                   --include tests --include src --include eng --include nBPF.sln
+                   --ima-policy "measure func=BPRM_CHECK fsmagic=0x01021994" --env NBPF_IMA_MEASURES_TMPFS=1)
+          if [ "$(printf '%s\n' 6.1 "$KERNEL" | sort -V | head -n1)" = 6.1 ]; then
+            options+=(--module "artifacts/kernel/nbpf_testmod-$KERNEL-nbpf.ko" --env NBPF_EXPECT_MODULES=nbpf_testmod)
+          fi
+          printf '%s\n' "${options[@]}" > "$RUNNER_TEMP/nbpf-options"
+
       - name: Run tests on ${{ matrix.kernel }}
-        run: >-
-          TEST_PROJECT=tests/Nbpf.Core.Tests/bin/Release/net10.0/Nbpf.Core.Tests.dll
-          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf --nologo
+        run: |
+          mapfile -t options < "$RUNNER_TEMP/nbpf-options"
+          dotnet src/Nbpf.Tool/bin/Release/net10.0/dotnet-nbpf.dll test tests/Nbpf.Core.Tests/bin/Release/net10.0/Nbpf.Core.Tests.dll "${options[@]}"
 
       # The compiled programs: each fixture is compiled by the C# compiler, loaded (so the
       # verifier reads it) and run with BPF_PROG_TEST_RUN against clang's object or a C# model.
       # The checked-in oracles are used as they are: CI's own job rebuilds them.
       # Category=Kernel is every [KernelFact] and [KernelTheory]. BuildIntegrationTests run `dotnet build`,
-      # which the guest (read-only root, no network) cannot.
+      # which the guest (no SDK, no network) cannot.
       - name: Run compiled-program tests on ${{ matrix.kernel }}
         if: always() && matrix.compiler-tests
-        run: >-
-          TEST_PROJECT=tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
-          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
-          --filter "(Category=Kernel&FullyQualifiedName!~BuildIntegrationTests)|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests"
+        run: |
+          mapfile -t options < "$RUNNER_TEMP/nbpf-options"
+          dotnet src/Nbpf.Tool/bin/Release/net10.0/dotnet-nbpf.dll test tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll "${options[@]}" \
+            --filter "(Category=Kernel&FullyQualifiedName!~BuildIntegrationTests)|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests"
 
       # Below the compiler's floor, two classes of the compiled-program tests. What bpf_l3_csum_replace
       # and bpf_l4_csum_replace do to a packet is the kernel's doing, and a NAT that runs on an older
@@ -212,21 +227,22 @@ jobs:
       # is what a program that gives the tunnel helpers its first 28 bytes relies on.
       - name: Run checksum and tunnel key tests on ${{ matrix.kernel }}
         if: always() && !matrix.compiler-tests
-        run: >-
-          TEST_PROJECT=tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
-          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
-          --filter "FullyQualifiedName~KernelChecksumTests|FullyQualifiedName~KernelTunnelKeyTests"
+        run: |
+          mapfile -t options < "$RUNNER_TEMP/nbpf-options"
+          dotnet src/Nbpf.Tool/bin/Release/net10.0/dotnet-nbpf.dll test tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll "${options[@]}" \
+            --filter "FullyQualifiedName~KernelChecksumTests|FullyQualifiedName~KernelTunnelKeyTests"
 
       # What this kernel lets each program type call, as eng/gen-helper-probes.sh writes it for the
       # local kernels (eng/helper-probes). Not a check: download the artifact and commit the file to add
-      # this kernel's data to the compiler's helper table.
+      # this kernel's data to the compiler's helper table. What the guest leaves in /nbpf/results comes back with --results.
       - name: Record helper probes on ${{ matrix.kernel }}
         if: always() && matrix.compiler-tests
-        run: >-
-          NBPF_DUMP_HELPER_PROBES=$PWD/artifacts/helper-probes
-          TEST_PROJECT=tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
-          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
-          --filter "FullyQualifiedName~HelperProbeTests.Dump"
+        run: |
+          mapfile -t options < "$RUNNER_TEMP/nbpf-options"
+          dotnet src/Nbpf.Tool/bin/Release/net10.0/dotnet-nbpf.dll test tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll "${options[@]}" \
+            --filter "FullyQualifiedName~HelperProbeTests.Dump" --env NBPF_DUMP_HELPER_PROBES=/nbpf/results/helper-probes --results "$RUNNER_TEMP/probe-run"
+          mkdir -p artifacts/helper-probes
+          cp "$RUNNER_TEMP"/probe-run/*/files/helper-probes/*.txt artifacts/helper-probes/
 
       # Also in the log, so the numbers can be read without downloading the artifact.
       - name: Show helper probes

@@ -243,8 +243,8 @@ public partial class UnprivilegedPinTests
         }
     }
 
-    /// <summary>eng/qemu-test.sh boots its guest with the checkout's path on the kernel command line.</summary>
-    private static bool InQemuGuest => File.ReadAllText("/proc/cmdline").Contains("NBPF_ROOT=", StringComparison.Ordinal);
+    /// <summary>`dotnet nbpf` (src/Nbpf.Tool) names its guest on the kernel command line.</summary>
+    private static bool InQemuGuest => File.ReadAllText("/proc/cmdline").Contains("nbpf.guest", StringComparison.Ordinal);
 
     [LibraryImport("libc", EntryPoint = "mount", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int Mount(string source, string target, string type, nuint flags, IntPtr data);

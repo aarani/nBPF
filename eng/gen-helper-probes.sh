@@ -8,6 +8,9 @@
 #
 # The result depends on the privileges of the process (an unprivileged one is refused more), and the
 # container runs it with every capability, which is what a program is loaded with in practice.
+#
+# For the kernels booted in QEMU, the Live kernels workflow writes the same files with `dotnet nbpf`
+# (src/Nbpf.Tool, its "Record helper probes" step) and uploads them as helper-probes-<release>.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

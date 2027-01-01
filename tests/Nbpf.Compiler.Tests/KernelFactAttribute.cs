@@ -40,7 +40,7 @@ public sealed class KernelFactAttribute : FactAttribute, ITraitAttribute
     /// <summary>The oldest kernel the test can run on, such as "5.17".</summary>
     public string? MinKernel { get; set; }
 
-    /// <summary>The test attaches LSM programs, which only run where "bpf" is among the active LSMs (securityfs, mounted by eng/qemu-init.sh, says).</summary>
+    /// <summary>The test attaches LSM programs, which only run where "bpf" is among the active LSMs (securityfs, which src/Nbpf.Tool/Guest/init.sh mounts, says).</summary>
     public bool BpfLsm { get; set; }
 
     /// <summary>The test attaches a sched_ext scheduler, so the kernel needs <c>CONFIG_SCHED_CLASS_EXT</c>.</summary>
