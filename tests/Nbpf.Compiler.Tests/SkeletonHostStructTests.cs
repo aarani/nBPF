@@ -11,11 +11,8 @@ using DiagnosticSeverity = Microsoft.CodeAnalysis.DiagnosticSeverity;
 /// The skeleton generator run over a compilation: a host struct is used for the object's struct only when it lies in memory as that one does. The host's struct is
 /// declared in the compilation, or read from an assembly it references, where <c>StructLayout</c> is not an attribute.
 /// </summary>
-public sealed class SkeletonHostStructTests : IDisposable
+public sealed class SkeletonHostStructTests
 {
-    private readonly SkeletonHarness _harness = new();
-
-    public void Dispose() => _harness.Dispose();
 
     private static CSharpCompilation Compile(string assembly, string source, params MetadataReference[] references) =>
         SkeletonCompile.Compilation(assembly, source, references);
@@ -34,7 +31,7 @@ public sealed class SkeletonHostStructTests : IDisposable
 
     /// <summary>The object's <c>FlowKey</c> is two <c>uint</c>s, <c>Source</c> then <c>Destination</c>; its <c>OddFields</c> is packed.</summary>
     private SkeletonHarness.Run WithHost(string declaration, bool referenced, string fixture = "FlowCounts") =>
-        _harness.Generate(referenced ? Host("", Library("Library", Shared(declaration))) : Host(Shared(declaration)), fixture);
+        SkeletonHarness.Generate(referenced ? Host("", Library("Library", Shared(declaration))) : Host(Shared(declaration)), fixture);
 
     [Theory]
     [InlineData("public struct FlowKey { public ulong Source; public uint Destination; }", "field 'Source' is 8 bytes at offset 0 in the host and 4 bytes at offset 0 in the object")]
@@ -116,14 +113,14 @@ public sealed class SkeletonHostStructTests : IDisposable
 
         foreach (var references in new[] { new[] { Library("One", declaration), Library("Two", declaration) }, [aliased] })
         {
-            var run = _harness.Generate(Host("", references), "FlowCounts");
+            var run = SkeletonHarness.Generate(Host("", references), "FlowCounts");
 
             Assert.Contains("public struct FlowKey", run.Text);
             SkeletonCompile.AssertCompiles(run.Compilation);
         }
 
         // Declared in the project itself, the name is the project's, whatever a reference has.
-        var own = _harness.Generate(Host(declaration, Library("One", declaration)), "FlowCounts");
+        var own = SkeletonHarness.Generate(Host(declaration, Library("One", declaration)), "FlowCounts");
         Assert.Contains("global::Shared.FlowKey", own.Text);
         SkeletonCompile.AssertCompiles(own.Compilation);
     }
@@ -160,7 +157,7 @@ public sealed class SkeletonHostStructTests : IDisposable
         // Declared in the host, and declared in the program's own project, which the host references.
         foreach (var compilation in new[] { Host(Shared(Sample)), Host("", Padded.Value.Reference), Host("", Library("Library", Shared(Sample))) })
         {
-            var run = _harness.Generate(compilation, ("Samples", Padded.Value.Object));
+            var run = SkeletonHarness.Generate(compilation, ("Samples", Padded.Value.Object));
 
             Assert.Empty(run.Diagnostics);
             Assert.Contains("BpfMap<uint, global::Shared.Sample> Samples", run.Text);
@@ -189,7 +186,7 @@ public sealed class SkeletonHostStructTests : IDisposable
 
         foreach (var compilation in new[] { Host(Shared(Sample)), Host("", Library("Library", Shared(Sample))) })
         {
-            var run = _harness.Generate(compilation, ("Samples", program.Object));
+            var run = SkeletonHarness.Generate(compilation, ("Samples", program.Object));
 
             Assert.Empty(run.Diagnostics);
             Assert.Contains("BpfMap<uint, global::Shared.Sample> Samples", run.Text);
@@ -237,7 +234,7 @@ public sealed class SkeletonHostStructTests : IDisposable
         var references = new[] { IlCorpus.FixturesPath, IlCorpus.KernelPath, typeof(Nbpf.Kernel.Structs.Iphdr).Assembly.Location, typeof(Nbpf.Kernel.Structs.Ipv6hdr).Assembly.Location }
             .Distinct().Select(p => (MetadataReference)MetadataReference.CreateFromFile(p)).ToArray();
 
-        var run = _harness.Generate(Host("", references), fixtures);
+        var run = SkeletonHarness.Generate(Host("", references), fixtures);
 
         Assert.Empty(run.Diagnostics);
         foreach (var shared in new[] { "Compiler.Fixtures.FlowKey", "Compiler.Fixtures.ParsedPacket", "Compiler.Fixtures.Containers", "Compiler.Fixtures.TimerState", "Kernel.Structs.Iphdr", "Kernel.Structs.Ipv6hdr" })

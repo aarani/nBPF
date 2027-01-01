@@ -9,8 +9,9 @@ namespace Nbpf.SourceGen;
 
 /// <summary>
 /// For every BPF object the build gives the compiler as an additional file (<c>Nbpf.Core.targets</c> does, for each object of a referenced project), writes the skeleton class
-/// of it: <c>XdpDrop.bpf.o</c> is <c>XdpDropSkeleton</c>, in the project's root namespace (or <c>NbpfSkeletonNamespace</c>). The object is read from the file the build wrote, and the class
-/// reads it back from the resource the same build embedded.
+/// of it: <c>XdpDrop.bpf.o</c> is <c>XdpDropSkeleton</c>, in the project's root namespace (or <c>NbpfSkeletonNamespace</c>). The generator reads no file: the additional file is
+/// the object's bytes in base64 (<c>XdpDrop.bpf.o.base64</c>), which the build writes beside its other intermediate files, and the class reads the object back from the
+/// resource the same build embedded.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class SkeletonGenerator : IIncrementalGenerator
@@ -22,14 +23,18 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
         "NBPFGEN002", "A host struct is not laid out as the object's", "'{0}' has the name and fields of the struct '{1}' of {2}.bpf.o but not its layout: {3}. Lay it out as the object does, or rename it and the class writes its own.",
         "Nbpf", DiagnosticSeverity.Error, isEnabledByDefault: true);
 
-    private sealed record Input(string Path, string Assembly, byte[]? Bytes, string? Error);
+    /// <summary>What follows an object's file name in the name of its text form (<c>Nbpf.Core.targets</c> writes it).</summary>
+    internal const string TextSuffix = ".base64";
+
+    private sealed record Input(string Path, string Assembly, string? Text);
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        // An object given as it is has no text the compiler could hand over; it is still looked for, so that a build whose targets are older than the generator says so.
         var objects = context.AdditionalTextsProvider
-            .Where(text => text.Path.EndsWith(".bpf.o", StringComparison.OrdinalIgnoreCase))
+            .Where(text => text.Path.EndsWith(".bpf.o" + TextSuffix, StringComparison.OrdinalIgnoreCase) || text.Path.EndsWith(".bpf.o", StringComparison.OrdinalIgnoreCase))
             .Combine(context.AnalyzerConfigOptionsProvider)
-            .Select((pair, _) => Read(pair.Left, pair.Right));
+            .Select((pair, token) => Read(pair.Left, pair.Right, token));
 
         var namespaces = context.AnalyzerConfigOptionsProvider.Select((options, _) =>
             options.GlobalOptions.TryGetValue("build_property.NbpfSkeletonNamespace", out var chosen) && chosen.Length > 0 ? chosen
@@ -40,18 +45,20 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
         {
             var ((file, rootNamespace), compilation) = input;
             var name = FileName(file.Path);
-            if (file.Bytes is null)
+            if (file.Text is null)
             {
-                output.ReportDiagnostic(Diagnostic.Create(Unreadable, Location.None, name, file.Error));
+                output.ReportDiagnostic(Diagnostic.Create(Unreadable, Location.None, name,
+                    $"it is not the base64 form of the object that Nbpf.Core's build targets write ({name}{TextSuffix}): use the same version of Nbpf.Core and Nbpf.SourceGen"));
                 return;
             }
 
+            name = name.Substring(0, name.Length - TextSuffix.Length);
             ObjectDescription description;
             try
             {
-                description = ObjectDescription.Read(name.Substring(0, name.Length - ".bpf.o".Length), file.Bytes);
+                description = ObjectDescription.Read(name.Substring(0, name.Length - ".bpf.o".Length), Convert.FromBase64String(file.Text));
             }
-            catch (Exception e) when (e is ElfFormatException or BtfFormatException or NotSupportedException)
+            catch (Exception e) when (e is ElfFormatException or BtfFormatException or NotSupportedException or FormatException)
             {
                 output.ReportDiagnostic(Diagnostic.Create(Unreadable, Location.None, name, e.Message));
                 return;
@@ -62,23 +69,13 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
         });
     }
 
-    private static Input Read(AdditionalText text, AnalyzerConfigOptionsProvider options)
+    private static Input Read(AdditionalText text, AnalyzerConfigOptionsProvider options, CancellationToken token)
     {
         var assembly = options.GetOptions(text).TryGetValue("build_metadata.AdditionalFiles.NbpfAssembly", out var value) && value.Length > 0
             ? value
             : System.IO.Path.GetFileNameWithoutExtension(text.Path);
-        try
-        {
-            // The bytes, not the text: an object is binary, and the compiler's text of it would not be. Reading the file is what the extended analyzer rules ban, and the
-            // one thing this has to do: the build wrote the object where the compiler can read it, and passed it as an additional file for this.
-#pragma warning disable RS1035
-            return new Input(text.Path, assembly, System.IO.File.ReadAllBytes(text.Path), null);
-#pragma warning restore RS1035
-        }
-        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
-        {
-            return new Input(text.Path, assembly, null, e.Message);
-        }
+        var content = text.Path.EndsWith(TextSuffix, StringComparison.OrdinalIgnoreCase) ? text.GetText(token)?.ToString() : null;
+        return new Input(text.Path, assembly, content);
     }
 
     private static string FileName(string path)

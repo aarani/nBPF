@@ -427,6 +427,9 @@ public sealed class BuildIntegrationTests : IDisposable
         Assert.Equal(["Nbpf/Sample/Counter.bpf.o"], resources.Keys);
         Assert.Equal(File.ReadAllBytes(KernelObject), resources["Nbpf/Sample/Counter.bpf.o"]);
         Assert.False(File.Exists(Path.Combine(HostDirectory, "bin", "Debug", "net10.0", "Counter.bpf.o")), "the object is in the assembly, not next to it");
+        // And as the text a generator is handed, which is the object too.
+        var text = Path.Combine(HostDirectory, "obj", "Debug", "net10.0", "nbpf", "Sample", "Counter.bpf.o.base64");
+        Assert.Equal(File.ReadAllBytes(KernelObject), Convert.FromBase64String(File.ReadAllText(text)));
 
         // A changed program reaches the host's assembly with the next build of the host.
         Thread.Sleep(1100);
@@ -436,6 +439,15 @@ public sealed class BuildIntegrationTests : IDisposable
         var changed = HostResources()["Nbpf/Sample/Counter.bpf.o"];
         Assert.Equal(File.ReadAllBytes(KernelObject), changed);
         Assert.NotEqual(resources["Nbpf/Sample/Counter.bpf.o"], changed);
+        Assert.Equal(changed, Convert.FromBase64String(File.ReadAllText(text)));
+
+        // An object written again with what it had leaves the text alone, so the compiler has no new input.
+        var written = File.GetLastWriteTimeUtc(text);
+        Thread.Sleep(1100);
+        File.SetLastWriteTimeUtc(KernelObject, DateTime.UtcNow);
+        var (unchanged, third) = DotnetIn(HostDirectory, "build");
+        Assert.True(unchanged == 0, third);
+        Assert.Equal(written, File.GetLastWriteTimeUtc(text));
     }
 
     [Fact]
@@ -755,7 +767,7 @@ public sealed class BuildIntegrationTests : IDisposable
         var (exit, output) = DotnetIn(HostDirectory, "msbuild", "-t:ResolveReferences", "-p:DesignTimeBuild=true", "-getItem:AdditionalFiles");
 
         Assert.True(exit == 0, output);
-        Assert.Contains("Counter.bpf.o", output);
+        Assert.Contains("Counter.bpf.o.base64", output);
         Assert.Contains("\"NbpfAssembly\": \"Sample\"", output);
     }
 
