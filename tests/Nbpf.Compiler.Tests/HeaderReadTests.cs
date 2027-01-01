@@ -9,25 +9,39 @@ using Xunit;
 
 namespace Nbpf.Compiler.Tests;
 
+/// <summary>What the optimizer leaves of the local a header was read into.</summary>
+public enum HeaderLocal
+{
+    /// <summary>Nothing: every read of it is a read of the packet.</summary>
+    Gone,
+
+    /// <summary>The fields that are read after the packet may have changed, each saved in a local of its own; the header is not copied.</summary>
+    FieldsSaved,
+
+    /// <summary>The whole copy: the local's address is handed on, or the read's result is kept for later.</summary>
+    Copied,
+}
+
 /// <summary>What each program of the <see cref="HeaderReads"/> fixture has to leave in <c>seen</c> and return, worked out from the frame: the copy's answers.</summary>
 internal static class HeaderReadModel
 {
     internal const uint Written = 0x01020304;
 
-    /// <summary>The programs that can be run with nothing but a packet and array maps, and whether the header's local keeps its copy.</summary>
-    internal static readonly (string Program, bool KeepsCopy)[] Plain =
+    /// <summary>The programs that can be run with nothing but a packet and array maps, and what is left of the header's local.</summary>
+    internal static readonly (string Program, HeaderLocal Local)[] Plain =
     [
-        ("OnlyFields", false),
-        ("AfterAWrite", true),
-        ("AfterARawWrite", true),
-        ("AfterACallThatWrites", true),
-        ("AcrossACallThatLeavesThePacketAlone", false),
-        ("WhenTheReadFails", false),
-        ("WhenTheHeaderIsHandedOn", true),
-        ("WhenTheResultsAreCombined", true),
+        ("OnlyFields", HeaderLocal.Gone),
+        ("SavedOrZero", HeaderLocal.FieldsSaved),
+        ("AfterAWrite", HeaderLocal.FieldsSaved),
+        ("AfterARawWrite", HeaderLocal.FieldsSaved),
+        ("AfterACallThatWrites", HeaderLocal.FieldsSaved),
+        ("AcrossACallThatLeavesThePacketAlone", HeaderLocal.Gone),
+        ("WhenTheReadFails", HeaderLocal.Gone),
+        ("WhenTheHeaderIsHandedOn", HeaderLocal.Copied),
+        ("WhenTheResultsAreCombined", HeaderLocal.Copied),
     ];
 
-    /// <summary>The programs that call a helper on the packet, which only a kernel runs. All of them keep the copy.</summary>
+    /// <summary>The programs that call a helper on the packet, which only a kernel runs. All of them read the local after it, and save the field they read.</summary>
     internal static readonly string[] WithHelpers = ["AfterTheHeadMoved", "AfterACallThatMoves", "AfterTcBytesWereStored"];
 
     private static uint Big32(byte[] frame, int at) => BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(at));
@@ -42,6 +56,13 @@ internal static class HeaderReadModel
             return whole
                 ? (1u, new HeaderSeen { Before = Big32(frame, 26), After = Big32(frame, 26), Now = proto, Done = 1 })
                 : (1u, new HeaderSeen { Now = proto, Done = 2 });
+        }
+
+        if (program == "SavedOrZero")
+        {
+            return whole
+                ? (1u, new HeaderSeen { After = Big32(frame, 26), Now = Big32(frame, 30), Done = 1 })
+                : (1u, new HeaderSeen { Done = 2 });
         }
 
         if (!whole)
@@ -87,33 +108,65 @@ public class HeaderReadTests
 
     private static int HeaderSlots(IrFunction function) => function.Slots.Count(s => s.Type?.ToString().EndsWith("hdr", StringComparison.Ordinal) == true);
 
-    public static TheoryData<string, bool> Programs()
+    /// <summary>The locals that hold one field of a header, saved when the header was read: the four bytes of the source address, in these programs.</summary>
+    private static int SavedFields(IrFunction function) => function.Slots.Count(s => s.Type is null && s.Size == 4);
+
+    public static TheoryData<string, HeaderLocal> Programs()
     {
-        var data = new TheoryData<string, bool>();
-        foreach (var (program, keeps) in HeaderReadModel.Plain)
-            data.Add(program, keeps);
+        var data = new TheoryData<string, HeaderLocal>();
+        foreach (var (program, local) in HeaderReadModel.Plain)
+            data.Add(program, local);
         foreach (var program in HeaderReadModel.WithHelpers)
-            data.Add(program, true);
+            data.Add(program, HeaderLocal.FieldsSaved);
         return data;
     }
 
     [Theory]
     [MemberData(nameof(Programs))]
-    public void A_header_is_copied_only_where_the_packet_may_have_changed_before_a_read_of_it(string program, bool keepsCopy)
+    public void A_header_is_copied_only_where_its_address_is_needed_and_a_field_saved_where_the_packet_may_have_changed(string program, HeaderLocal local)
     {
         var plain = Function(Unoptimized.Value, program);
         var optimized = Function(Optimized.Value, program);
 
         // The plain translation copies every header it reads.
         Assert.Equal(plain.Instructions.Count(i => i.Op == Op.PacketTryRead), HeaderSlots(plain));
-        // The header the program reads twice, around what it does in between: its local is there still, or gone.
-        Assert.Equal(keepsCopy, HeaderSlots(optimized) > 0);
-        if (!keepsCopy)
+        // The header the program reads twice, around what it does in between.
+        if (local == HeaderLocal.Copied)
         {
-            Assert.Equal(0, HeaderSlots(optimized));
-            Assert.DoesNotContain(optimized.Instructions, i => i.Op == Op.PacketTryRead);
-            Assert.True(optimized.FrameBytes < plain.FrameBytes, $"{optimized.FrameBytes} bytes of stack against {plain.FrameBytes}");
+            Assert.True(HeaderSlots(optimized) > 0);
+            Assert.Contains(optimized.Instructions, i => i.Op == Op.PacketTryRead);
+            return;
         }
+
+        // No header is copied: the reads are checks, and what is left on the stack is the one field read after the packet may have changed, or nothing.
+        Assert.Equal(0, HeaderSlots(optimized));
+        Assert.DoesNotContain(optimized.Instructions, i => i.Op == Op.PacketTryRead);
+        // One field in these programs, kept on the stack across the map lookup between the read and its use. Where no call is in the way the saved
+        // fields stay in registers and take no stack either (SavedOrZero).
+        Assert.Equal(local == HeaderLocal.Gone || program == "SavedOrZero" ? 0 : 1, SavedFields(optimized));
+        Assert.True(optimized.FrameBytes < plain.FrameBytes, $"{optimized.FrameBytes} bytes of stack against {plain.FrameBytes}");
+    }
+
+    [Fact]
+    public void A_saved_field_is_read_from_the_packet_where_the_read_succeeded_and_is_zero_where_it_failed()
+    {
+        var optimized = Function(Optimized.Value, "AfterAWrite");
+        var saved = Assert.Single(optimized.Slots, s => s.Type is null && s.Size == 4);
+        bool Into(IrInst store) => store.Op == Op.Store && store.Operands[0] is { Op: Op.StackAddr } address && address.Aux == saved;
+
+        // The source address, loaded from the packet through the check, on the side of the check's branch where it held.
+        var check = Assert.Single(optimized.Instructions, i => i.Op == Op.PacketHas);
+        var branch = check.Block.Terminator!;
+        var kept = Assert.Single(branch.Targets[0].Insts, Into);
+        Assert.Equal((Op.Load, 12L), (kept.Operands[1].Op, kept.Operands[1].Imm));
+        Assert.Same(check, ((Analysis.PacketCover)kept.Operands[1].Operands[0].Aux!).Check);
+        // Nothing reads it where the check failed (the program returns there), so the zero a failed read leaves is not written.
+        Assert.DoesNotContain(branch.Targets[1].Insts, Into);
+
+        // Before the write the field is read from the packet, after it from what was saved.
+        var loads = optimized.Instructions.Where(i => i.Op == Op.Load && i.Shape == IrShape.I32 && i.MemType == MemType.U32).ToList();
+        Assert.Contains(loads, l => l.Operands[0].Op == Op.PacketRefAt && l.Imm == 12 && l != kept.Operands[1]);
+        Assert.Contains(loads, l => l.Operands[0] is { Op: Op.StackAddr } address && address.Aux == saved);
     }
 
     [Fact]
@@ -146,23 +199,44 @@ public class HeaderReadTests
     }
 
     [Fact]
-    public void Only_the_local_that_is_read_after_the_packet_moved_keeps_its_copy()
+    public void A_saved_field_is_zero_where_the_read_failed_and_the_program_went_on()
     {
-        var optimized = Function(Optimized.Value, "AfterTheHeadMoved");
+        var optimized = Function(Optimized.Value, "SavedOrZero");
 
-        // `ip` is read after the helper; `moved` is read after nothing.
-        Assert.Equal(1, HeaderSlots(optimized));
-        Assert.Single(optimized.Instructions, i => i.Op == Op.PacketTryRead);
-        Assert.Single(optimized.Instructions, i => i.Op == Op.PacketHas);
+        // The two fields read after the write, each what the packet held where the header was there and zero where it was not. Nothing is in the way of
+        // keeping them in registers, so that is a phi of the two for each, and the program's only stack is its map key.
+        var either = optimized.Instructions.Where(i => i.Op == Op.Phi && i.Shape == IrShape.I32).ToList();
+        Assert.Equal(2, either.Count);
+        Assert.All(either, phi =>
+        {
+            Assert.Single(phi.Operands, o => o is { Op: Op.Load } load && load.Operands[0].Op == Op.PacketRefAt);
+            Assert.Single(phi.Operands, o => o is { Op: Op.Const, Imm: 0 });
+        });
+        Assert.Equal([12L, 16L], either.Select(phi => phi.Operands.Single(o => o.Op == Op.Load).Imm).Order());
+        Assert.Empty(optimized.Slots);
+        Assert.DoesNotContain(optimized.Instructions, i => i.Op == Op.PacketTryRead);
     }
 
     [Fact]
-    public void A_helper_that_writes_the_packet_where_it_is_keeps_the_copy_too()
+    public void Only_the_local_that_is_read_after_the_packet_moved_has_a_field_saved()
+    {
+        var optimized = Function(Optimized.Value, "AfterTheHeadMoved");
+
+        // `ip` is read after the helper, and its source address is saved when it is read; `moved` is read after nothing. Neither is copied.
+        Assert.Equal(0, HeaderSlots(optimized));
+        Assert.Equal(1, SavedFields(optimized));
+        Assert.DoesNotContain(optimized.Instructions, i => i.Op == Op.PacketTryRead);
+        Assert.Equal(2, optimized.Instructions.Count(i => i.Op == Op.PacketHas));
+    }
+
+    [Fact]
+    public void A_helper_that_writes_the_packet_where_it_is_has_the_field_saved_too()
     {
         var optimized = Module(optimize: true, "XdpFragsHeaderRead").Functions.Single();
 
-        Assert.Equal(1, HeaderSlots(optimized));
-        Assert.Single(optimized.Instructions, i => i.Op == Op.PacketTryRead);
+        Assert.Equal(0, HeaderSlots(optimized));
+        Assert.Equal(1, SavedFields(optimized));
+        Assert.DoesNotContain(optimized.Instructions, i => i.Op == Op.PacketTryRead);
     }
 
     private static (long Action, HeaderSeen Seen) Run(IrModule module, string program, byte[] frame)

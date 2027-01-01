@@ -52,6 +52,29 @@ public static partial class HeaderReads
         return XdpAction.Drop;
     }
 
+    /// <summary>
+    /// Two fields read after the packet was written, whether the header was there or not: where it was, they are what it held when it was read, and where
+    /// it was not, zero. The program goes on either way, so both come to the same reads.
+    /// </summary>
+    [Xdp]
+    public static XdpAction SavedOrZero(XdpContext ctx)
+    {
+        var p = ctx.Packet;
+        var slot = seen.Lookup(0);
+        if (slot.IsNull) return XdpAction.Aborted;
+        ref var r = ref slot.Value;
+        if (!p.TryRead(14, out Iphdr ip))
+            r.Done = 2;
+        else
+            r.Done = 1;
+        // The first byte of the frame, which is there whenever anything is: written, so that the packet is no longer what was read.
+        if (p.Has<byte>(0))
+            p.RefAt<byte>(0) = 0x5a;
+        r.After = ip.Saddr;
+        r.Now = ip.Daddr;
+        return XdpAction.Drop;
+    }
+
     /// <summary>The program writes the field in the packet, through <c>RefAt</c>, between the two reads of the local.</summary>
     [Xdp]
     public static XdpAction AfterAWrite(XdpContext ctx)
