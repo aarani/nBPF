@@ -1,3 +1,5 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Nbpf.SourceGen;
 using Xunit;
 
@@ -22,6 +24,107 @@ public class SkeletonGeneratorTests
         Assert.Contains("public sealed class XdpDropSkeleton", run.Text);
         Assert.Contains("GetManifestResourceStream(\"Nbpf/Programs/XdpDrop.bpf.o\")", run.Text);
         SkeletonCompile.AssertCompiles(run.Compilation);
+    }
+
+    // ------------------------------------------------------------ what runs again
+
+    private static readonly string[] Objects = ["XdpDrop", "FlowCounts"];
+
+    /// <summary>The host's sources: one that declares the struct FlowCounts shares with it, and one that has nothing to do with any object.</summary>
+    private static CSharpCompilation Application(string shared, string unrelated) =>
+        SkeletonCompile.Compilation("Host", "", SkeletonCompile.Loader).RemoveAllSyntaxTrees().AddSyntaxTrees(
+            CSharpSyntaxTree.ParseText("namespace Shared;\n" + shared, path: "Shared.cs"), CSharpSyntaxTree.ParseText(unrelated, path: "Unrelated.cs"));
+
+    private const string Key = "public struct FlowKey { public uint Source; public uint Destination; }";
+
+    private static CSharpCompilation Edit(CSharpCompilation compilation, string path, string text) =>
+        compilation.ReplaceSyntaxTree(compilation.SyntaxTrees.Single(t => t.FilePath == path), CSharpSyntaxTree.ParseText(text, path: path));
+
+    private static IReadOnlyList<SkeletonHarness.File> Files() => Objects.Select(o => SkeletonHarness.Object(o, ObjectWriterTests.WriteObject(o))).ToList();
+
+    private static GeneratorRunResult Results(GeneratorDriver driver) => Assert.Single(driver.GetRunResult().Results);
+
+    private static IEnumerable<IncrementalStepRunReason> Reasons(GeneratorRunResult result, string step) =>
+        result.TrackedSteps[step].SelectMany(s => s.Outputs).Select(o => o.Reason);
+
+    /// <summary>What the outputs that wrote the classes did.</summary>
+    private static IEnumerable<IncrementalStepRunReason> OutputReasons(GeneratorRunResult result) =>
+        result.TrackedOutputSteps.SelectMany(step => step.Value).SelectMany(s => s.Outputs).Select(o => o.Reason);
+
+    private static void AssertNothingRanAgain(GeneratorRunResult result)
+    {
+        Assert.NotEmpty(OutputReasons(result));
+        Assert.All(OutputReasons(result), reason => Assert.Contains(reason, new[] { IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged }));
+        Assert.All(Reasons(result, SkeletonGenerator.SkeletonsStep), reason => Assert.Contains(reason, new[] { IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged }));
+    }
+
+    [Theory]
+    [InlineData("public class Unrelated { public int Edited; }")]
+    [InlineData("public struct Unrelated { public uint Source; public uint Destination; }")]
+    [InlineData("")]
+    public void An_edit_to_an_unrelated_file_writes_no_class_again(string edited)
+    {
+        var files = Files();
+        var compilation = Application(Key, "public class Unrelated { }");
+        var driver = SkeletonHarness.Driver(files, compilation, trackSteps: true).RunGenerators(compilation);
+        var first = Results(driver);
+        Assert.Contains("global::Shared.FlowKey", string.Concat(first.GeneratedSources.Select(s => s.SourceText.ToString())));
+
+        var again = Results(driver.RunGenerators(Edit(compilation, "Unrelated.cs", edited)));
+
+        AssertNothingRanAgain(again);
+        Assert.All(Reasons(again, SkeletonGenerator.ObjectsStep), reason => Assert.Equal(IncrementalStepRunReason.Cached, reason));
+        Assert.All(Reasons(again, SkeletonGenerator.HostsStep), reason => Assert.Equal(IncrementalStepRunReason.Unchanged, reason));
+    }
+
+    [Fact]
+    public void An_edit_to_the_shared_struct_writes_again_the_classes_that_use_it_and_no_other()
+    {
+        var files = Files();
+        var compilation = Application(Key, "");
+        var driver = SkeletonHarness.Driver(files, compilation, trackSteps: true).RunGenerators(compilation);
+
+        // Its name changes, so FlowCounts's class writes its own struct; XdpDrop's has nothing to do with it.
+        var again = Results(driver.RunGenerators(Edit(compilation, "Shared.cs", "namespace Shared;\npublic struct Renamed { public uint Source; public uint Destination; }")));
+
+        var reasons = Reasons(again, SkeletonGenerator.SkeletonsStep).ToList();
+        Assert.Equal([IncrementalStepRunReason.Unchanged, IncrementalStepRunReason.Modified], reasons);
+        Assert.Contains("public struct FlowKey", again.GeneratedSources.Single(s => s.HintName.Contains("FlowCounts")).SourceText.ToString());
+    }
+
+    [Fact]
+    public void A_changed_object_writes_its_class_again_and_no_other()
+    {
+        var files = Files();
+        var compilation = Application(Key, "");
+        var driver = SkeletonHarness.Driver(files, compilation, trackSteps: true).RunGenerators(compilation);
+
+        // XdpDrop's file now holds another object, under the same name.
+        var changed = SkeletonHarness.Object("XdpDrop", ObjectWriterTests.WriteObject("Events"));
+        var again = Results(driver.ReplaceAdditionalText(files[0], changed).RunGenerators(compilation));
+
+        Assert.Equal([IncrementalStepRunReason.Modified, IncrementalStepRunReason.Cached], Reasons(again, SkeletonGenerator.ObjectsStep));
+        Assert.Equal([IncrementalStepRunReason.Modified, IncrementalStepRunReason.Cached], Reasons(again, SkeletonGenerator.SkeletonsStep));
+        Assert.Contains("MinFirst", again.GeneratedSources.Single(s => s.HintName.Contains("XdpDrop")).SourceText.ToString());
+    }
+
+    [Fact]
+    public void An_object_written_again_with_other_instructions_and_the_same_description_writes_no_class()
+    {
+        var files = Files();
+        var compilation = Application(Key, "");
+        var driver = SkeletonHarness.Driver(files, compilation, trackSteps: true).RunGenerators(compilation);
+
+        // A symbol table entry's size is no part of what the object says: other bytes, the same description.
+        var bytes = ObjectWriterTests.WriteObject("XdpDrop");
+        var elf = Nbpf.Elf.ElfReader.Read(bytes);
+        var program = elf.Symbols.Single(s => s.Name == "Filter");
+        var symbols = elf.Sections.Single(s => s.Type == Nbpf.Elf.ElfSectionType.SymTab);
+        bytes[(int)symbols.Offset + program.Index * 24 + 16] ^= 8;
+        var again = Results(driver.ReplaceAdditionalText(files[0], SkeletonHarness.Object("XdpDrop", bytes)).RunGenerators(compilation));
+
+        Assert.Equal([IncrementalStepRunReason.Unchanged, IncrementalStepRunReason.Cached], Reasons(again, SkeletonGenerator.ObjectsStep));
+        AssertNothingRanAgain(again);
     }
 
     [Theory]
