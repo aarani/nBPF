@@ -1,5 +1,4 @@
 using Microsoft.CodeAnalysis.CSharp;
-using Nbpf.Btf;
 using Nbpf.SourceGen;
 using Xunit;
 
@@ -13,7 +12,7 @@ public class SkeletonNameTests
 {
     private static ObjectDescription XdpDrop() => ObjectDescription.Read("XdpDrop", ObjectWriterTests.WriteObject("XdpDrop"));
 
-    private static MapDescription Queue(string name, IBtfType value) => new(name, ObjectDescription.MapQueue, 0, 8, 1, null, value);
+    private static MapDescription Queue(string name, TypeShape value) => new(name, ObjectDescription.MapQueue, 0, 8, 1, null, value);
 
     /// <summary>Every keyword of the pinned C#, reserved and contextual, and the words with a meaning of their own that are not listed as keywords.</summary>
     private static readonly string[] Words = SyntaxFacts.GetReservedKeywordKinds().Concat(SyntaxFacts.GetContextualKeywordKinds())
@@ -26,10 +25,9 @@ public class SkeletonNameTests
     public void A_struct_named_as_any_keyword_is_a_type_the_class_can_use()
     {
         var description = XdpDrop();
-        var scalar = description.Globals[0].Type;
-        var maps = Words.Select(word => Queue("map of " + word, SyntheticStruct.Of(word, ("x", scalar)))).ToList();
+        var maps = Words.Select(word => Queue("map of " + word, Synthetic.Struct(word, ("x", Synthetic.UInt32)))).ToList();
         // And every keyword as a member's name, and as the name of a program, a map and a global.
-        maps.Add(Queue("members", SyntheticStruct.Of("AllWords", Words.Select(word => (word, scalar)).ToArray())));
+        maps.Add(Queue("members", Synthetic.Struct("AllWords", Words.Select(word => (word, Synthetic.UInt32)).ToArray())));
         var programs = Words.Select(word => new ProgramDescription(word, "xdp")).Append(new ProgramDescription("ops", "struct_ops/ops")).ToList();
         var globals = Words.SelectMany(word => new[] { description.Globals[0] with { Name = word }, description.Globals[0] with { Name = word, Kind = GlobalKind.Data } }).ToList();
 
@@ -69,7 +67,6 @@ public class SkeletonNameTests
     {
         var description = XdpDrop();
         var readOnly = description.Globals.Single(g => g.Name == "BlockedPort");
-        var scalar = readOnly.Type;
         string[] names =
         [
             "Options", "Defaults", "Load", "Loaded", "ReadObject", "Dispose", "Equals", "GetHashCode", "GetType", "ToString", "Finalize", "MemberwiseClone",
@@ -77,7 +74,7 @@ public class SkeletonNameTests
         ];
         var programs = names.Select(name => new ProgramDescription(name, "xdp")).ToList();
         // A struct of each name as a map's value, so that the generated types meet the members of every kind.
-        var maps = names.Select(name => Queue(name, SyntheticStruct.Of(name, (name, scalar)))).ToList();
+        var maps = names.Select(name => Queue(name, Synthetic.Struct(name, (name, Synthetic.UInt32)))).ToList();
         var globals = names.SelectMany(name => new[] { readOnly with { Name = name }, readOnly with { Name = name, Kind = GlobalKind.Data } }).ToList();
 
         SkeletonCompile.AssertCompiles(SkeletonWriter.Write(description.WithPrograms(programs).WithMaps(maps).WithGlobals(globals), "Host", "Programs"));
@@ -86,8 +83,7 @@ public class SkeletonNameTests
     [Fact]
     public void Structs_of_one_name_are_one_type_only_when_they_are_laid_out_alike()
     {
-        var scalar = XdpDrop().Globals[0].Type;
-        SyntheticStruct Pair(int size, string field, uint offset) => new("pair", size, [new BtfMember(field, scalar, offset * 8, 0)]);
+        static StructShape Pair(int size, string field, int offset) => Synthetic.Struct("pair", size, (field, Synthetic.UInt32, offset));
         MapDescription[] maps = [Queue("one", Pair(8, "a", 0)), Queue("two", Pair(8, "a", 4)), Queue("three", Pair(12, "a", 0)), Queue("four", Pair(8, "b", 0)), Queue("again", Pair(8, "a", 4))];
 
         var text = SkeletonWriter.Write(XdpDrop().WithMaps(maps), "Host", "Programs");
@@ -103,9 +99,9 @@ public class SkeletonNameTests
     [Fact]
     public void Fields_whose_names_are_made_the_same_identifier_are_numbered()
     {
-        var scalar = XdpDrop().Globals[0].Type;
+        var named = Synthetic.Struct("s", ("a.b", Synthetic.UInt32), ("a_b", Synthetic.UInt32), ("a-b", Synthetic.UInt32));
 
-        var text = SkeletonWriter.Write(XdpDrop().WithMaps([Queue("m", SyntheticStruct.Of("s", ("a.b", scalar), ("a_b", scalar), ("a-b", scalar)))]), "Host", "Programs");
+        var text = SkeletonWriter.Write(XdpDrop().WithMaps([Queue("m", named)]), "Host", "Programs");
 
         Assert.Contains(" a_b;", text);
         Assert.Contains(" a_b2;", text);

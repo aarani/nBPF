@@ -25,6 +25,50 @@ public class SkeletonGeneratorTests
     }
 
     [Theory]
+    [InlineData("XdpDrop")]
+    [InlineData("Events")]
+    [InlineData("TypedEvents")]
+    [InlineData("FlowCounts")]
+    [InlineData("RedirectMaps")]
+    [InlineData("CongestionControl")]
+    public void Two_readings_of_one_object_are_equal(string fixture)
+    {
+        var bytes = ObjectWriterTests.WriteObject(fixture);
+
+        var once = ObjectDescription.Read(fixture, bytes);
+        var again = ObjectDescription.Read(fixture, bytes.ToArray());
+
+        Assert.NotSame(once, again);
+        Assert.Equal(once, again);
+        Assert.Equal(once.GetHashCode(), again.GetHashCode());
+    }
+
+    [Fact]
+    public void An_object_that_says_the_same_with_other_instructions_is_equal_and_one_that_says_something_else_is_not()
+    {
+        static ObjectDescription Read(string body, string key = "uint") => ObjectDescription.Read("Counter", TestProgram.Compile("Kernel", "Counter", $$"""
+            using Nbpf.Kernel;
+
+            public struct Seen { public uint Source; public ulong Count; }
+
+            [BpfObject]
+            public static partial class Counter
+            {
+                [MaxEntries(4)] static HashMap<{{key}}, Seen> seen;
+
+                [Xdp]
+                public static XdpAction Count(XdpContext ctx) => {{body}};
+            }
+            """).Object);
+
+        var first = Read("XdpAction.Pass");
+
+        Assert.Equal(first, Read("ctx.Packet.TryRead(0, out ushort type) && type == 8 ? XdpAction.Drop : XdpAction.Pass"));
+        Assert.NotEqual(first, Read("XdpAction.Pass", key: "ulong"));
+        Assert.NotEqual(first, first.WithPrograms([.. first.Programs, new ProgramDescription("Another", "xdp")]));
+    }
+
+    [Theory]
     [InlineData("XdpDrop.bpf.o.base64", "not base64!", "XdpDrop.bpf.o", "Base-64")]
     [InlineData("Nothing.bpf.o.base64", "AAAA", "Nothing.bpf.o", "")]
     // The object itself, as targets older than the generator give it: there is no text of it to read.

@@ -34,7 +34,7 @@ internal sealed record TestProgram(byte[] Assembly, byte[] Object)
             using (var set = new AssemblySet())
             {
                 set.AddSearchDirectory(Path.GetDirectoryName(typeof(ArrayMap<,>).Assembly.Location)!);
-                var model = Assert.Single(ObjectModelReader.Read(set.Open(path), diagnostics), m => m.Name.EndsWith("." + name, StringComparison.Ordinal));
+                var model = Assert.Single(ObjectModelReader.Read(set.Open(path), diagnostics), m => m.Name == name || m.Name.EndsWith("." + name, StringComparison.Ordinal));
                 var result = BpfCompiler.Compile(model, diagnostics);
                 Assert.True(result.ObjectFile is not null, string.Join("\n", diagnostics));
                 bytes = result.ObjectFile!;

@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Nbpf.Btf;
 
 namespace Nbpf.SourceGen;
 
@@ -311,18 +310,13 @@ internal static class SkeletonWriter
         _ => $" ({map.MaxEntries} entries)",
     };
 
-    private static string? Scalar(IBtfType type) => TypeMap.Peel(type) switch
-    {
-        IBtfInt integer => TypeMap.Integer(integer.SizeBytes, integer.IsSigned, integer.IsBool),
-        IBtfEnum enumeration => TypeMap.Integer(enumeration.SizeBytes, enumeration.IsSigned, false),
-        _ => null,
-    };
+    private static string? Scalar(TypeShape? type) => type is IntegerShape integer ? TypeMap.Integer(integer.Size, integer.IsSigned, integer.IsBool) : null;
 
     /// <summary>The value's bytes, little-endian, as a C# literal of the type.</summary>
-    private static string Literal(string type, byte[] bytes)
+    private static string Literal(string type, IReadOnlyList<byte> bytes)
     {
         ulong raw = 0;
-        for (var i = bytes.Length - 1; i >= 0; i--)
+        for (var i = bytes.Count - 1; i >= 0; i--)
             raw = (raw << 8) | bytes[i];
 
         string Signed(long value) => value.ToString(CultureInfo.InvariantCulture);

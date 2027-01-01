@@ -100,7 +100,7 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
         var assemblies = new[] { compilation.Assembly }.Concat(compilation.SourceModule.ReferencedAssemblySymbols.Where(a => !Skipped(a.Name)));
         foreach (var type in assemblies.SelectMany(a => Search(a.GlobalNamespace, shape)).Where(type => Nameable(compilation, type)))
         {
-            if (layouts.Difference(type, shape.Btf) is not { } difference)
+            if (layouts.Difference(type, shape) is not { } difference)
                 return type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             // Only a place in this compilation can be pointed at.
             var location = type.Locations.FirstOrDefault(l => l.SourceTree is { } tree && compilation.ContainsSyntaxTree(tree)) ?? Location.None;
@@ -129,8 +129,8 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
 
         var fields = new HashSet<string>(type.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && f.DeclaredAccessibility == Accessibility.Public).Select(f => f.Name), StringComparer.Ordinal);
         var properties = new HashSet<string>(type.GetMembers().OfType<IPropertySymbol>().Where(p => p.DeclaredAccessibility == Accessibility.Public).Select(p => p.Name), StringComparer.Ordinal);
-        var same = shape.Members.All(m => fields.Contains(m) || m.StartsWith("_bits", StringComparison.Ordinal) || (m.StartsWith("_", StringComparison.Ordinal) && properties.Contains(m.Substring(1))));
-        return same && layouts.Difference(type, shape.Btf) is null ? type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) : null;
+        var same = shape.MemberNames.All(m => fields.Contains(m) || m.StartsWith("_bits", StringComparison.Ordinal) || (m.StartsWith("_", StringComparison.Ordinal) && properties.Contains(m.Substring(1))));
+        return same && layouts.Difference(type, shape) is null ? type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) : null;
     }
 
     private static IEnumerable<INamedTypeSymbol> Search(INamespaceOrTypeSymbol container, StructShape shape)
@@ -188,6 +188,6 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
         foreach (var member in type.GetMembers())
             if (member is IFieldSymbol { IsStatic: false } field)
                 fields.Add(field.Name);
-        return shape.Members.All(fields.Contains);
+        return shape.MemberNames.All(fields.Contains);
     }
 }

@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Nbpf.Btf;
+using Nbpf.SourceGen;
 using Xunit;
 
 namespace Nbpf.Compiler.Tests;
@@ -35,13 +35,16 @@ internal static class SkeletonCompile
     }
 }
 
-/// <summary>A struct of BTF made by a test, for names and shapes no fixture has.</summary>
-internal sealed record SyntheticStruct(string Name, int SizeBytes, IReadOnlyList<BtfMember> Members) : IBtfStruct
+/// <summary>Types made by a test, for names and layouts no fixture has.</summary>
+internal static class Synthetic
 {
-    public int Id => 0;
-    public BtfKind Kind => BtfKind.Struct;
+    internal static readonly TypeShape UInt32 = new IntegerShape(4, IsSigned: false, IsBool: false);
 
-    /// <summary>A struct of 4-byte members, one after another.</summary>
-    internal static SyntheticStruct Of(string name, params (string Name, IBtfType Type)[] members) =>
-        new(name, Math.Max(8, members.Length * 4), members.Select((m, i) => new BtfMember(m.Name, m.Type, (uint)i * 32, 0)).ToList());
+    /// <summary>A struct of members at these byte offsets.</summary>
+    internal static StructShape Struct(string name, int size, params (string Name, TypeShape Type, int Offset)[] members) =>
+        new(name, size, members.Select(m => new MemberShape(m.Name, m.Type, m.Offset * 8, 0)).ToEquatableArray());
+
+    /// <summary>A struct of 4-byte members, one after another, and at least 8 bytes.</summary>
+    internal static StructShape Struct(string name, params (string Name, TypeShape Type)[] members) =>
+        Struct(name, Math.Max(8, members.Length * 4), members.Select((m, i) => (m.Name, m.Type, i * 4)).ToArray());
 }

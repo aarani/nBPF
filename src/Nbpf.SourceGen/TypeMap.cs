@@ -1,10 +1,6 @@
 using System.Text;
-using Nbpf.Btf;
 
 namespace Nbpf.SourceGen;
-
-/// <summary>A struct of the object's BTF, as a host type could be told apart from another: its name, its size and the names of its members, and the struct itself for its layout.</summary>
-internal sealed record StructShape(string Name, int Size, IReadOnlyList<string> Members, IBtfStruct Btf);
 
 /// <summary>
 /// Turns BTF types into C# types for the generated class. An integer is the C# integer of its size and sign, a struct is the host's own type of that name when it has one
@@ -20,39 +16,27 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType, ICollecti
     private readonly List<string> _sources = new();                                         // their C#
     private readonly HashSet<string> _used = new(StringComparer.Ordinal);                   // those names
     private readonly HashSet<string> _objects = new(StringComparer.Ordinal);                // the object's own, which a suffixed name must not be
-    private readonly Dictionary<IBtfStruct, string?> _host = new(); // asked once each, so a refusal is reported once
+    private readonly Dictionary<StructShape, string?> _host = new(); // asked once each, so a refusal is reported once
 
     /// <summary>The structs written into the class, in the order they were asked for: their C# source.</summary>
     public IReadOnlyList<string> GeneratedStructs => _sources;
 
     /// <summary>Keeps the names of these types' structs, and of the structs in them, from being given to another struct with a suffix, whichever is written first.</summary>
-    public void Reserve(IEnumerable<IBtfType?> types)
+    public void Reserve(IEnumerable<TypeShape?> types)
     {
         foreach (var type in types)
-            if (Peel(type) is IBtfStruct structure && _objects.Add(Names.Identifier(structure.Name)))
-                Reserve(structure.Members.Select(m => (IBtfType?)m.Type));
+            if (type is StructShape structure && _objects.Add(Names.Identifier(structure.Name)))
+                Reserve(structure.Members.Select(m => m.Type));
     }
 
     /// <summary>The C# type of <paramref name="type"/>, or null when it has none.</summary>
-    public string? Describe(IBtfType? type)
+    public string? Describe(TypeShape? type) => type switch
     {
-        type = Peel(type);
-        switch (type)
-        {
-            case IBtfInt integer:
-                return Integer(integer.SizeBytes, integer.IsSigned, integer.IsBool);
-            case IBtfEnum enumeration:
-                return Integer(enumeration.SizeBytes, enumeration.IsSigned, false);
-            case IBtfEnum64 wide:
-                return Integer(wide.SizeBytes, wide.IsSigned, false);
-            case IBtfFloat real:
-                return real.SizeBytes switch { 4 => "float", 8 => "double", _ => null };
-            case IBtfStruct structure when structure.Name.Length > 0:
-                return Struct(structure);
-            default:
-                return null;
-        }
-    }
+        IntegerShape integer => Integer(integer.Size, integer.IsSigned, integer.IsBool),
+        FloatShape real => real.Size switch { 4 => "float", 8 => "double", _ => null },
+        StructShape structure when structure.Name.Length > 0 => Struct(structure),
+        _ => null,
+    };
 
     internal static string? Integer(int size, bool signed, bool isBool) => size switch
     {
@@ -63,16 +47,13 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType, ICollecti
         _ => null,
     };
 
-    private string? Struct(IBtfStruct structure)
+    private string Struct(StructShape structure)
     {
         var name = structure.Name;
 
         // The host's own type, when it has one that is this: the same name, every member of the object's by name, and the same layout.
         if (!_host.TryGetValue(structure, out var host))
-        {
-            var shape = new StructShape(name, structure.SizeBytes, structure.Members.Where(m => m.Name.Length > 0).Select(m => m.Name).ToList(), structure);
-            _host.Add(structure, host = findHostType(shape));
-        }
+            _host.Add(structure, host = findHostType(structure));
         if (host is not null)
             return host;
 
@@ -87,14 +68,14 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType, ICollecti
                 members.Add((Names.Numbered(Names.Identifier(member.Name), fields), type, (int)(member.BitOffset / 8)));
         }
 
-        var written = $"{name}\n{structure.SizeBytes}\n{string.Join("\n", members.Select(m => $"{m.Offset} {m.Type} {m.Name}"))}";
+        var written = $"{name}\n{structure.Size}\n{string.Join("\n", members.Select(m => $"{m.Offset} {m.Type} {m.Name}"))}";
         if (_generated.TryGetValue(written, out var known))
             return known;
 
         var identifier = Names.TypeName(Identifier(name, fields));
         var text = new StringBuilder();
-        text.AppendLine($"        /// <summary>The object's <c>{name}</c>: {structure.SizeBytes} bytes, laid out as the object has it.</summary>");
-        text.AppendLine($"        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = {structure.SizeBytes})]");
+        text.AppendLine($"        /// <summary>The object's <c>{name}</c>: {structure.Size} bytes, laid out as the object has it.</summary>");
+        text.AppendLine($"        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit, Size = {structure.Size})]");
         text.AppendLine($"        public struct {identifier}");
         text.AppendLine("        {");
         foreach (var (memberName, type, offset) in members)
@@ -123,19 +104,5 @@ internal sealed class TypeMap(Func<StructShape, string?> findHostType, ICollecti
         }
         _used.Add(result);
         return result;
-    }
-
-    internal static IBtfType? Peel(IBtfType? type)
-    {
-        while (true)
-        {
-            switch (type)
-            {
-                case IBtfTypedef typedef: type = typedef.Target; break;
-                case IBtfQualifier qualifier: type = qualifier.Target; break;
-                case IBtfTypeTag tag: type = tag.Target; break;
-                default: return type;
-            }
-        }
     }
 }

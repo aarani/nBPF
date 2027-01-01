@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using Microsoft.CodeAnalysis;
-using Nbpf.Btf;
 
 namespace Nbpf.SourceGen;
 
@@ -18,15 +17,15 @@ internal sealed class HostLayouts(Compilation compilation)
     private sealed record Layout(int Size, int Align, Dictionary<string, Field>? Fields = null);
 
     /// <summary>Null when <paramref name="type"/> can stand for <paramref name="structure"/>, else the first thing that keeps it from doing so.</summary>
-    internal string? Difference(INamedTypeSymbol type, IBtfStruct structure)
+    internal string? Difference(INamedTypeSymbol type, StructShape structure)
     {
         if (Of(type, 0, out var why) is not { } layout)
             return why;
         return Members(layout, structure, "")
-            ?? (layout.Size == structure.SizeBytes ? null : $"it is {layout.Size} bytes in the host and {structure.SizeBytes} in the object");
+            ?? (layout.Size == structure.Size ? null : $"it is {layout.Size} bytes in the host and {structure.Size} in the object");
     }
 
-    private string? Members(Layout host, IBtfStruct structure, string prefix)
+    private string? Members(Layout host, StructShape structure, string prefix)
     {
         foreach (var member in structure.Members)
         {
@@ -38,15 +37,15 @@ internal sealed class HostLayouts(Compilation compilation)
             if (member.BitfieldSize != 0 || member.BitOffset % 8 != 0)
                 return $"'{name}' is a bit-field in the object, which a field cannot be";
 
-            var offset = (int)(member.BitOffset / 8);
-            var type = TypeMap.Peel(member.Type);
-            var size = SizeOf(type);
+            var offset = member.BitOffset / 8;
+            var type = member.Type;
+            var size = type?.ByteSize ?? -1;
             if (field.Offset != offset || (size >= 0 && field.Size != size))
                 return $"field '{name}' is {field.Size} bytes at offset {field.Offset} in the host and {(size >= 0 ? size + " bytes " : "")}at offset {offset} in the object";
 
             var real = field.Type.SpecialType is SpecialType.System_Single or SpecialType.System_Double;
-            var integer = type is IBtfInt or IBtfEnum or IBtfEnum64;
-            if ((real && integer) || (type is IBtfFloat && !real && Scalar(field.Type) is not null))
+            var integer = type is IntegerShape;
+            if ((real && integer) || (type is FloatShape && !real && Scalar(field.Type) is not null))
                 return $"field '{name}' is {(real ? "a floating-point number" : "an integer")} in the host and {(real ? "an integer" : "a floating-point number")} in the object";
 
             if (Nested(field.Type, type, name) is { } inner)
@@ -57,32 +56,19 @@ internal sealed class HostLayouts(Compilation compilation)
     }
 
     /// <summary>A struct inside, or an array of them, is compared member by member too: the same size says nothing about the order within.</summary>
-    private string? Nested(ITypeSymbol host, IBtfType? type, string name)
+    private string? Nested(ITypeSymbol host, TypeShape? type, string name)
     {
-        if (type is IBtfArray array)
+        if (type is ArrayShape array)
         {
             return host is INamedTypeSymbol named && InlineArrayLength(named) is not null && InstanceFields(named) is { Count: 1 } elements
-                ? Nested(elements[0].Type, TypeMap.Peel(array.ElementType), name)
+                ? Nested(elements[0].Type, array.Element, name)
                 : null;
         }
 
-        if (type is not IBtfStruct structure || Of(host, 0, out _) is not { Fields: not null } layout)
+        if (type is not StructShape structure || Of(host, 0, out _) is not { Fields: not null } layout)
             return null;
         return Members(layout, structure, name + ".");
     }
-
-    private static int SizeOf(IBtfType? type) => TypeMap.Peel(type) switch
-    {
-        IBtfInt i => i.SizeBytes,
-        IBtfEnum e => e.SizeBytes,
-        IBtfEnum64 e => e.SizeBytes,
-        IBtfFloat f => f.SizeBytes,
-        IBtfStruct s => s.SizeBytes,
-        IBtfUnion u => u.SizeBytes,
-        IBtfPtr => 8,
-        IBtfArray a => SizeOf(a.ElementType) is var each && each >= 0 ? each * (int)a.Length : -1,
-        _ => -1,
-    };
 
     private static int? Scalar(ITypeSymbol type) => type.SpecialType switch
     {
