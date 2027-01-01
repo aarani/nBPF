@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
 
 namespace Nbpf.Compiler.IL;
 
@@ -77,9 +78,14 @@ public sealed class LoadedAssembly : IDisposable
 
     internal SignatureProvider Signatures { get; }
 
-    internal static LoadedAssembly Open(string path, AssemblySet set)
+    internal static LoadedAssembly Open(string path, AssemblySet set) => Open(path, new PEReader(File.OpenRead(path)), null, set);
+
+    /// <summary>An assembly that is in memory, with its portable PDB beside it; <paramref name="path"/> is what to call it.</summary>
+    internal static LoadedAssembly Open(string path, byte[] image, byte[]? symbols, AssemblySet set) =>
+        Open(path, new PEReader(ImmutableCollectionsMarshal.AsImmutableArray(image)), symbols, set);
+
+    private static LoadedAssembly Open(string path, PEReader pe, byte[]? symbols, AssemblySet set)
     {
-        var pe = new PEReader(File.OpenRead(path));
         try
         {
             if (!pe.HasMetadata)
@@ -89,8 +95,11 @@ public sealed class LoadedAssembly : IDisposable
             if (!metadata.IsAssembly)
                 throw new BadImageFormatException($"{path} is a module, not an assembly.");
 
-            pe.TryOpenAssociatedPortablePdb(path, pdbPath => File.Exists(pdbPath) ? File.OpenRead(pdbPath) : null,
-                out var pdbProvider, out _);
+            MetadataReaderProvider? pdbProvider;
+            if (symbols is not null)
+                pdbProvider = MetadataReaderProvider.FromPortablePdbImage(ImmutableCollectionsMarshal.AsImmutableArray(symbols));
+            else
+                pe.TryOpenAssociatedPortablePdb(path, pdbPath => File.Exists(pdbPath) ? File.OpenRead(pdbPath) : null, out pdbProvider, out _);
             return new LoadedAssembly(path, pe, metadata, pdbProvider, set);
         }
         catch
@@ -154,6 +163,23 @@ public sealed class AssemblySet : IDisposable
     private readonly object _lock = new();
     private readonly List<string> _searchDirectories = [];
     private readonly Dictionary<string, LoadedAssembly?> _byName = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _references = new(StringComparer.OrdinalIgnoreCase); // the files named one by one, by assembly name
+
+    /// <summary>
+    /// What reads a source file a PDB names, for the line text an object quotes: the file, unless this says otherwise. An editor gives the text it has, which the
+    /// file may not be yet.
+    /// </summary>
+    public Func<string, string[]?> Sources { get; init; } = path => File.Exists(path) ? File.ReadAllLines(path) : null;
+
+    /// <summary>
+    /// Names the file of one referenced assembly, <c>Name.dll</c>, opened when something in it is looked for: for a caller that knows which assemblies are
+    /// referenced, and has no folder to be searched.
+    /// </summary>
+    public void AddReference(string path)
+    {
+        lock (_lock)
+            _references[System.IO.Path.GetFileNameWithoutExtension(path)] = path;
+    }
 
     /// <summary>Adds a directory in which referenced assemblies (<c>Name.dll</c>) are looked for.</summary>
     public void AddSearchDirectory(string directory)
@@ -176,6 +202,20 @@ public sealed class AssemblySet : IDisposable
         }
     }
 
+    /// <summary>
+    /// Registers an assembly that is in memory under its own name, to compile it or for a reference to it to find: what an editor has of a project, which is
+    /// no file. Its portable PDB, when given, is where its lines are read from.
+    /// </summary>
+    public LoadedAssembly Add(byte[] image, byte[]? symbols = null)
+    {
+        lock (_lock)
+        {
+            var assembly = LoadedAssembly.Open("(in memory)", image, symbols, this);
+            _byName[assembly.Name] = assembly;
+            return assembly;
+        }
+    }
+
     /// <summary>The loaded assembly of that simple name, loading it from the search directories on first use; null if it isn't there.</summary>
     public LoadedAssembly? Find(string name)
     {
@@ -189,9 +229,11 @@ public sealed class AssemblySet : IDisposable
             return cached;
 
         LoadedAssembly? found = null;
-        foreach (var directory in _searchDirectories)
+        var candidates = _references.TryGetValue(name, out var reference)
+            ? [reference]
+            : _searchDirectories.Select(directory => System.IO.Path.Combine(directory, name + ".dll"));
+        foreach (var candidate in candidates)
         {
-            var candidate = System.IO.Path.Combine(directory, name + ".dll");
             if (!File.Exists(candidate))
                 continue;
 

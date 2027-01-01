@@ -15,6 +15,9 @@
 
   The objects, the stamp and the manifest are registered as build outputs on every build, skipped or not, so `dotnet
   clean` removes them and the incremental clean at the end of a build does not take them for leftovers.
+- **In an editor** nothing here compiles: the [analyzer and the generator](editor-diagnostics-and-live-skeletons.md) do.
+  The targets take `Nbpf.Analyzers` off a real build's compiler, so an editor's background build is what hands it to the
+  editor, and say on a program's assembly that a build of it writes objects.
 - **Optional kernel verify.** `NbpfVerify=true` runs `verify` on the objects the build just wrote (`verify` takes `.bpf.o` files, so
   it checks exactly what is emitted). On Linux that is the compiler's own command and needs BPF privileges. Elsewhere it is an
   error that says to set `NbpfVerifyCommand`, and `eng/verify-linux.sh` is the command that uses the Linux container (honouring

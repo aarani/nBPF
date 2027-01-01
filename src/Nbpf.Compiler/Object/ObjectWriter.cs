@@ -81,7 +81,7 @@ public static partial class ObjectWriter
         var btf = new BtfBuilder();
         var ext = new BtfExtBuilder(btf);
         var types = new BtfTypes(btf);
-        var sources = new SourceText();
+        var sources = new SourceText(obj.Type.Assembly.Set.Sources);
 
         // ---- code sections: programs by section name, then .text for whatever they call
         var groups = module.Functions
@@ -609,15 +609,15 @@ public static partial class ObjectWriter
         }
     }
 
-    /// <summary>The text of source lines, for <c>line_info</c>, read from the files the PDB names.</summary>
-    private sealed class SourceText
+    /// <summary>The text of source lines, for <c>line_info</c>, of the files the PDB names (<see cref="IL.AssemblySet.Sources"/>).</summary>
+    private sealed class SourceText(Func<string, string[]?> read)
     {
         private readonly Dictionary<string, string[]?> _files = [];
 
         internal string Line(SourceLocation location)
         {
             if (!_files.TryGetValue(location.File, out var lines))
-                _files[location.File] = lines = File.Exists(location.File) ? File.ReadAllLines(location.File) : null;
+                _files[location.File] = lines = read(location.File);
 
             return lines is not null && location.Line >= 1 && location.Line <= lines.Length ? lines[location.Line - 1].Trim() : "<source not available>";
         }

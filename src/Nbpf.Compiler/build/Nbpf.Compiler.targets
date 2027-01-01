@@ -27,17 +27,51 @@
     target, and embeds them in its own assembly: BpfObject.Load(typeof(Counter)). The program's project is built optimized in every configuration by itself (NbpfOptimize), so a Debug application
     that references it needs nothing set.
 
+    In an editor nothing here compiles, and nothing has to: this package's analyzer shows the compiler's diagnostics as the program is written, and the skeleton
+    generator writes a referencing project's classes from the program's source (docs/compiler/editor-diagnostics-and-live-skeletons.md).
+
     Incremental: the target is skipped when the assembly, the compiler and the options are unchanged and every object it
     wrote last time is still there. Its outputs are registered so `dotnet clean` removes them.
   -->
 
   <PropertyGroup>
+    <!-- Whether the project wants the compiler at all, which the editor's analyzer asks (below) and the next line would hide from it. -->
+    <_NbpfRequested>$(NbpfEnabled)</_NbpfRequested>
     <!-- An editor's background build is not a build of the program: nothing here runs for it. -->
     <NbpfEnabled Condition="'$(DesignTimeBuild)' == 'true'">false</NbpfEnabled>
     <NbpfEnabled Condition="'$(NbpfEnabled)' == ''">true</NbpfEnabled>
     <NbpfCheckLoopBounds Condition="'$(NbpfCheckLoopBounds)' == ''">true</NbpfCheckLoopBounds>
     <NbpfVerify Condition="'$(NbpfVerify)' == ''">false</NbpfVerify>
   </PropertyGroup>
+
+  <!-- Said on the assembly for an editor, whose host projects see this project's source and not its objects: a build of it writes objects for them, so the
+       skeleton generator there makes their classes from the source. Not of an application, which these targets reach too (buildTransitive) and which writes none:
+       a project that has the loader's targets (Nbpf.Core.targets sets _NbpfHostProject, a property, so it is set by the time items are read, whatever was
+       imported first). -->
+  <ItemGroup Condition="'$(_NbpfRequested)' != 'false' And '$(_NbpfHostProject)' != 'true'">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>NbpfObjects</_Parameter1>
+      <_Parameter2>true</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <!-- In an editor, what the compiler says follows the source, with no build: the analyzer of this package (Nbpf.Analyzers) compiles the project as it is being
+       written, in the editor's C# host, with these properties. A build does not run it, the targets below report instead: an editor's background build is what
+       hands the analyzer over to the editor, and a real one takes it off the compiler's command line. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="_NbpfRequested" />
+    <CompilerVisibleProperty Include="NbpfTargetKernel" />
+    <CompilerVisibleProperty Include="NbpfCheckLoopBounds" />
+    <CompilerVisibleProperty Include="NbpfCheckHelpers" />
+    <CompilerVisibleProperty Include="NbpfCheckPacketBounds" />
+  </ItemGroup>
+
+  <Target Name="_NbpfEditorAnalyzersOnly" BeforeTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_NbpfEditorAnalyzer Include="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'Nbpf.Analyzers'" />
+      <Analyzer Remove="@(_NbpfEditorAnalyzer)" />
+    </ItemGroup>
+  </Target>
 
   <!-- Only optimized IL is compiled to BPF: a Debug build keeps temporaries and branches that hide the patterns the compiler relies on, and gives errors that are not real. So a project that
        has programs is built optimized in every configuration, with nothing to set in it and nothing in an application that references it (which builds the projects it references as
@@ -133,9 +167,9 @@
 
   <!-- What a project that references this one asks for (Nbpf.Core.targets, in the loader's package): the objects this build wrote, each with the name of the assembly they were
        compiled from, which is what makes their resource names unique when a program references several kernel projects. Empty when the target is off or nothing was built.
-       An editor's background build compiles nothing (above) but still asks: what the host's skeleton classes are made from is these files, and without them the editor has no
-       LoopsSkeleton to show, only errors where the program uses it. So a design-time build answers with the objects the last real build wrote, which its manifest lists (the ones
-       that are still there). Before the first real build there are none, and the editor has nothing until it. -->
+       An editor's background build compiles nothing (above) but still asks: the host's generator there writes a program's class from its source, and needs these files for
+       what the source cannot give, a class whose declarations do not compile just now. So a design-time build answers with the objects the last real build wrote, which its
+       manifest lists (the ones that are still there). -->
   <Target Name="NbpfGetObjects" DependsOnTargets="_NbpfPrepare;NbpfRegisterOutputs" Returns="@(NbpfExportedObject)">
     <ReadLinesFromFile File="$(IntermediateOutputPath)nbpf-objects.txt" Condition="'$(DesignTimeBuild)' == 'true' And '$(NbpfEnabled)' != 'true' And Exists('$(IntermediateOutputPath)nbpf-objects.txt')">
       <Output TaskParameter="Lines" ItemName="_NbpfDesignTimeListed" />

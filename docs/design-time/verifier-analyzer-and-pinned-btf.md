@@ -49,15 +49,22 @@ connection there is safe and in fact the whole point.
 
 These bite hard and are worth planning for rather than discovering:
 
-- **netstandard2.0.** The BTF parser lives in both the runtime library and the
-  generator. Factor it as a source-only package or a netstandard2.0 slice — the
-  generator cannot reference a net10.0+ `Nbpf.Core`. *Do not discover this in phase 4.*
+- **net10.0, not netstandard2.0.** A generator is netstandard2.0 to run in every Roslyn
+  host, Visual Studio's .NET Framework one among them. Visual Studio is not supported
+  ([decision 6](../compiler/goal-scope-and-decisions.md)), every supported host runs
+  .NET 10, and [in an editor](../compiler/editor-diagnostics-and-live-skeletons.md) the
+  generator calls the compiler, which is net10.0. The first slice was netstandard2.0, and
+  `Nbpf.Btf` and `Nbpf.Elf` still are.
 - **No arbitrary NuGet references** in analyzers without ILMerge/ILRepack. Transitive
-  dependency conflicts inside the Roslyn load context are a known misery. Keep the
-  generator's dependency graph at **zero**.
+  dependency conflicts inside the Roslyn load context are a known misery. The analyzers
+  ship with this repository's own assemblies and use the host's Roslyn, **nothing else**.
 - **All input through `AdditionalFiles`.** A generator that calls `File.ReadAllBytes`
   gets no change tracking, so the IDE will not re-run it and the incremental cache goes
   stale. The extended analyzer rules ban it (RS1035), and the generator suppresses none.
+  In an editor it also compiles referenced projects, and the compiler it calls reads the
+  assemblies they reference, which is outside what that rule sees:
+  [what an editor reads](../compiler/editor-diagnostics-and-live-skeletons.md#what-is-read-from-disk)
+  says what, why, and what keeps it current.
 
   **Decided:** Roslyn hands an additional file over as text, which a BPF object is not, so
   the build writes each object's bytes in base64 (`Nbpf.Core.targets`,

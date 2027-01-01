@@ -34,6 +34,22 @@
     <!-- The targets are imported by NuGet from build/ for a project that references the package, and from buildTransitive/ for one that gets it through another. -->
     <None Include="build/Nbpf.Compiler.targets" Pack="true" PackagePath="build;buildTransitive" />
   </ItemGroup>
+  <!-- The analyzer an editor runs (Nbpf.Analyzers) and what it loads, where the C# compiler looks for analyzers in a package. That project references this one,
+       so it is built from here and not referenced, and restored from here too, since restoring this one does not reach it. The restore has a property of its own
+       so that the build after it reads the project again. -->
+  <Target Name="IncludeAnalyzerFiles" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="../Nbpf.Analyzers/Nbpf.Analyzers.csproj" Targets="Restore" Properties="Configuration=$(Configuration);Version=$(Version);_NbpfRestoring=true" />
+    <MSBuild Projects="../Nbpf.Analyzers/Nbpf.Analyzers.csproj" Targets="Build" Properties="Configuration=$(Configuration);Version=$(Version)">
+      <Output TaskParameter="TargetOutputs" ItemName="_NbpfAnalyzerAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <_NbpfAnalyzerFile Include="@(_NbpfAnalyzerAssembly->'%(RootDir)%(Directory)%(Filename).dll')" />
+      <_NbpfAnalyzerFile Include="@(_NbpfAnalyzerAssembly->'%(RootDir)%(Directory)Nbpf.Live.dll');@(_NbpfAnalyzerAssembly->'%(RootDir)%(Directory)Nbpf.Compiler.dll')" />
+      <_NbpfAnalyzerFile Include="@(_NbpfAnalyzerAssembly->'%(RootDir)%(Directory)Nbpf.Core.dll');@(_NbpfAnalyzerAssembly->'%(RootDir)%(Directory)Nbpf.Kernel.dll')" />
+      <_NbpfAnalyzerFile Include="@(_NbpfAnalyzerAssembly->'%(RootDir)%(Directory)Nbpf.Btf.dll');@(_NbpfAnalyzerAssembly->'%(RootDir)%(Directory)Nbpf.Elf.dll')" />
+      <None Include="@(_NbpfAnalyzerFile)" Pack="true" PackagePath="analyzers/dotnet/cs" />
+    </ItemGroup>
+  </Target>
   <!-- The compiler itself, as a published (framework-dependent) set of files: what `dotnet Nbpf.Compiler.dll` needs. The targets find it in build/tools. -->
   <Target Name="IncludeCompilerTools" BeforeTargets="_GetPackageFiles" DependsOnTargets="Publish">
     <ItemGroup>

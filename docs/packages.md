@@ -26,13 +26,19 @@
 
 **Contents:** incremental generator — P1, P2, P3. **Built (first slice of P1, the skeleton).**
 
-**TFM:** netstandard2.0
+**TFM:** net10.0
 
 ## `Nbpf.Analyzers`
 
-**Contents:** design-time verifier — P4. Not built (#59).
+**Contents:** analyzers. **Built:** the compiler's diagnostics [in an editor](compiler/editor-diagnostics-and-live-skeletons.md), in `Nbpf.Compiler`'s package. The design-time verifier (P4) is not built (#59).
 
-**TFM:** netstandard2.0
+**TFM:** net10.0
+
+## `Nbpf.Live`
+
+**Contents:** the compiler over a program project that is not built, for an editor and the playground. **Built.** Not a package: it ships beside the analyzers.
+
+**TFM:** net10.0
 
 ## `Nbpf.Testing`
 

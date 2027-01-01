@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    What an editor shows of the compiler while a program is written: an analyzer that compiles the project it is in and reports what a build would. It ships in
+    Nbpf.Compiler's analyzers/dotnet/cs with what it needs, and Nbpf.Compiler.targets takes it off a real build's compiler, where the build itself reports. net10.0,
+    as the compiler is: every supported editor's C# host runs it (docs/compiler/editor-diagnostics-and-live-skeletons.md).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsAotCompatible>false</IsAotCompatible>
+    <!-- RS1038 and RS1041: an analyzer for older compiler hosts would be netstandard2.0 and reference no workspaces; the hosts this one is for are not those.
+         RS2008: release tracking is for analyzers that version their rules, and these are the compiler's. -->
+    <NoWarn>$(NoWarn);RS1038;RS1041;RS2008</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" PrivateAssets="all" />
+    <ProjectReference Include="../Nbpf.Live/Nbpf.Live.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nbpf.Compiler.Tests" />
+  </ItemGroup>
+</Project>

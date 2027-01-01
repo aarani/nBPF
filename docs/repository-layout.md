@@ -23,7 +23,9 @@ src/Nbpf.Testing/     For a program's tests: packet builders, a packet reader, t
                       (net10.0; no test framework). The repository's own test attributes are built on the checks
 src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinned BTF by eng/gen-vmlinux.cs): every structure's marker type and the
                       curated accessors, its own assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
-src/Nbpf.SourceGen/   A Roslyn incremental generator (netstandard2.0) that writes a typed skeleton class for each BPF object a host embeds (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All)
+src/Nbpf.Live/        The compiler over a program project that is not built, for an editor and the playground; ships beside the analyzers (net10.0)
+src/Nbpf.Analyzers/   The analyzer that shows the compiler's diagnostics in an editor, in Nbpf.Compiler's package (net10.0)
+src/Nbpf.SourceGen/   A Roslyn incremental generator (net10.0) that writes a typed skeleton class for each BPF object a host embeds (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All)
 src/Nbpf.Compiler.Tool/ The compiler's command line as a .NET tool, nbpf-compiler (Nbpf.Compiler.Tool; a few lines over Nbpf.Compiler's Cli)
 src/Nbpf.Kernel.All/    Meta package, the kernel side: Nbpf.Kernel, Nbpf.Compiler and every kernel types package (dependencies only)
 src/Nbpf.Userspace.All/ Meta package, the userspace side: Nbpf.Core, Nbpf.Btf, Nbpf.Elf and Nbpf.SourceGen (dependencies only)
@@ -33,7 +35,7 @@ src/Nbpf.Kernel.Types.Groups/  The same generator's other accessors, one package
 src/Nbpf.Compiler/    The C# to BPF compiler: command line, IL reader (IL/), IR front end (Frontend/, Ir/, Analysis/),
                       backend to BPF instructions (Backend/), object writer (Object/), verifier log translation
                       (Verify/), helper table (Helpers/), and the MSBuild targets (build/) (net10.0)
-src/Shared/           Small source files linked into the netstandard2.0 projects (the raw BTF passes also into Nbpf.Core)
+src/Shared/           Small source files linked into several projects (the raw BTF passes into the generator and Nbpf.Core)
 examples/              Programs that use the published nuget.org packages, as an outside user would (not in nBPF.sln); its own
                       Directory.Build.props and nuget.config keep the repository's settings and local feeds out. examples/Playground: Kernel/ is a library
                       of four C# BPF objects (Loops, Wire, Sched, Hypervisor: XDP, tracepoints, a kprobe and a kretprobe); Host/ is the application that
@@ -64,11 +66,10 @@ tests/Nbpf.Compiler.NegativeFixtures/  C# programs that are wrong on purpose (an
 tests/Nbpf.Compiler.Tests/     xUnit tests for the authoring surface, the IL reader, the fixtures and the oracles (run on any host)
 
 ```
-`Nbpf.Btf` and `Nbpf.Elf` target netstandard2.0 rather than net10.0 on purpose.
-The Roslyn source generator (`src/Nbpf.SourceGen`, constraints in
-[the verifier analyzer, pinned BTF and generator rules](design-time/verifier-analyzer-and-pinned-btf.md#generator-constraints)) needs both —
-it reads a `.bpf.o` and parses the BTF inside it — and a generator cannot
-reference a net10.0 assembly. Note this puts the ELF reader in its own package
+`Nbpf.Btf` and `Nbpf.Elf` target netstandard2.0 rather than net10.0, from when the
+Roslyn source generator that parses objects with them was netstandard2.0; it is
+net10.0 now ([generator constraints](design-time/verifier-analyzer-and-pinned-btf.md#generator-constraints)).
+Note this puts the ELF reader in its own package
 rather than in `Nbpf.Core` as
 [Packages](packages.md) originally sketched; `Nbpf.Core`
 references both and hosts the relocation engine on top of them.

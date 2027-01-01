@@ -30,7 +30,7 @@ The reader reads either byte order; the [loader](object-loading.md) takes little
 
 ## Why it is its own assembly
 
-It targets netstandard2.0 and is not part of `Nbpf.Core`, as [Packages](../packages.md) first sketched it. The
+It is not part of `Nbpf.Core`, as [Packages](../packages.md) first sketched it. The
 [skeleton generator](../compiler/skeleton-classes.md) reads a `.bpf.o` from `AdditionalFiles` and parses the BTF inside
-it, so it needs this reader as well as the [BTF parser](btf-parser.md), and a
-[generator cannot reference a net10.0 assembly](../design-time/verifier-analyzer-and-pinned-btf.md#generator-constraints).
+it, so it needs this reader as well as the [BTF parser](btf-parser.md). Both target netstandard2.0, from when the
+[generator did](../design-time/verifier-analyzer-and-pinned-btf.md#generator-constraints).

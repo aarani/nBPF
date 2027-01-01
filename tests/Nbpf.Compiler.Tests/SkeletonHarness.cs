@@ -30,9 +30,9 @@ internal static class SkeletonHarness
     }
 
     /// <summary>What the targets make the compiler see: the project's root namespace, and the project each object is from (its folder here).</summary>
-    internal sealed class Configuration(string rootNamespace) : AnalyzerConfigOptionsProvider
+    internal sealed class Configuration(string rootNamespace, Dictionary<string, string>? properties = null) : AnalyzerConfigOptionsProvider
     {
-        public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(new() { ["build_property.RootNamespace"] = rootNamespace });
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(new(properties ?? []) { ["build_property.RootNamespace"] = rootNamespace });
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
         public override AnalyzerConfigOptions GetOptions(AdditionalText text) => new Options(new()
         {
@@ -41,9 +41,14 @@ internal static class SkeletonHarness
     }
 
     /// <summary>A driver with the generator and these additional files.</summary>
-    internal static GeneratorDriver Driver(IEnumerable<AdditionalText> files, CSharpCompilation compilation, string rootNamespace = "App", bool trackSteps = false) =>
+    internal static GeneratorDriver Driver(IEnumerable<AdditionalText> files, CSharpCompilation compilation, string rootNamespace = "App", bool trackSteps = false,
+        Dictionary<string, string>? properties = null) =>
         CSharpGeneratorDriver.Create([new SkeletonGenerator().AsSourceGenerator()], files, (CSharpParseOptions?)compilation.SyntaxTrees.FirstOrDefault()?.Options,
-            new Configuration(rootNamespace), new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: trackSteps));
+            new Configuration(rootNamespace, properties), new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: trackSteps));
+
+    /// <summary>What the driver wrote compiles in the project it wrote it for.</summary>
+    internal static void AssertGeneratedCompiles(GeneratorDriver driver, CSharpCompilation compilation) => SkeletonCompile.AssertCompiles(compilation.AddSyntaxTrees(
+        driver.GetRunResult().GeneratedTrees.Select(tree => CSharpSyntaxTree.ParseText(tree.ToString(), (CSharpParseOptions?)compilation.SyntaxTrees.FirstOrDefault()?.Options))));
 
     internal static Run Generate(CSharpCompilation compilation, params AdditionalText[] files)
     {

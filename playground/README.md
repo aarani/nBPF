@@ -5,7 +5,7 @@ tutorial's chapters, each with its kernel project and its application, and the d
 
 | Folder | What it is |
 |---|---|
-| `Session/` | The language service: Roslyn, `Nbpf.Compiler` and `Nbpf.SourceGen` over an in-memory workspace. Plain .NET, tested natively. |
+| `Session/` | The language service: Roslyn, `Nbpf.Live` (the compiler as a desktop editor runs it) and `Nbpf.SourceGen` over an in-memory workspace. Plain .NET, tested natively. |
 | `Wasm/` | The same, compiled to WebAssembly, with the calls the extension makes. |
 | `extension/` | The VS Code extension: it serves the sample workspaces and passes the editor's questions to a worker. JavaScript, because VS Code requires it; no logic beyond that. |
 | `Tests/` | Every tutorial chapter builds with its application, completion works across the two projects, and each mistake raises exactly the errors it is marked with. |

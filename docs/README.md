@@ -59,6 +59,7 @@ Design and reference documents of nBPF, one topic to a file. The user guides and
 - [compiler/verifier-messages.md](compiler/verifier-messages.md): how the kernel verifier's log becomes an NBPF7 diagnostic.
 - [compiler/msbuild-integration.md](compiler/msbuild-integration.md): the targets, incremental builds, the optimized-IL rule, embedding objects in the host and the packages.
 - [compiler/skeleton-classes.md](compiler/skeleton-classes.md): the typed class generated for each embedded object, writable globals, typed ring buffers and shared structs.
+- [compiler/editor-diagnostics-and-live-skeletons.md](compiler/editor-diagnostics-and-live-skeletons.md): the compiler's diagnostics and the skeleton classes following the source in an editor, with no build.
 - [compiler/packet-access.md](compiler/packet-access.md): header types, the packet cursor and what is refused at compile time.
 - [compiler/program-types-and-contexts.md](compiler/program-types-and-contexts.md): the generated context types and the attribute of each program type.
 - [compiler/tracing-programs.md](compiler/tracing-programs.md): typed arguments of fentry, kprobes, uprobes, USDT, LSM and struct_ops programs, and tracepoint fields.

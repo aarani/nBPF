@@ -17,7 +17,8 @@
     With Nbpf.SourceGen (it comes with Nbpf.Userspace.All) each object also gets a typed class, <Type>Skeleton, in this project's root namespace: its programs, maps and
     read-only globals as members, and Load() to load it. The objects are handed to the generator as additional files, which is what the AdditionalFiles items are for.
     A generator is given an additional file as text and reads no file itself, and an object is binary: so the build writes each object's bytes in base64, to
-    $(IntermediateOutputPath)nbpf/<AssemblyName>/<Type>.bpf.o.base64, and that is the additional file.
+    $(IntermediateOutputPath)nbpf/<AssemblyName>/<Type>.bpf.o.base64, and that is the additional file. In an editor, where a referenced project is its source and
+    not an assembly, the generator makes that project's classes from the source, with no build (docs/compiler/editor-diagnostics-and-live-skeletons.md).
 
     Properties (optional):
       NbpfEmbedObjects        true   set to false to embed nothing (and to generate nothing)
@@ -31,7 +32,11 @@
     <_NbpfHostProject>true</_NbpfHostProject>
   </PropertyGroup>
 
-  <!-- What the skeleton generator (Nbpf.SourceGen, when the project has it) may read: where to put the classes it writes, and which project each object came from. -->
+  <!-- What the skeleton generator (Nbpf.SourceGen, when the project has it) may read: where to put the classes it writes, and which project each object came from.
+       NbpfEmbedObjects also says that an editor, which has each referenced project's source, is to have the classes of what that source says now. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="NbpfEmbedObjects" />
+  </ItemGroup>
   <ItemGroup Condition="'$(NbpfEmbedObjects)' == 'true'">
     <CompilerVisibleProperty Include="RootNamespace" />
     <CompilerVisibleProperty Include="NbpfSkeletonNamespace" />

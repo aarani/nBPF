@@ -12,6 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Nbpf.Compiler/Nbpf.Compiler.csproj" />
     <ProjectReference Include="../../src/Nbpf.SourceGen/Nbpf.SourceGen.csproj" />
+    <ProjectReference Include="../../src/Nbpf.Live/Nbpf.Live.csproj" />
+    <ProjectReference Include="../../src/Nbpf.Live/Nbpf.Live.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Nbpf.Playground.Tests" />

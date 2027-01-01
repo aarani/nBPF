@@ -1,6 +1,7 @@
 using Nbpf.Compiler.Backend;
 using Nbpf.Compiler.Frontend;
 using Nbpf.Compiler.Helpers;
+using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
 using Nbpf.Compiler.Object;
 
@@ -26,11 +27,60 @@ public enum CompileStage
 public sealed record ObjectCompilation(BpfObjectModel Model, CompiledModule? Code, byte[]? ObjectFile);
 
 /// <summary>
+/// One object compiled on its own, with what it reports kept apart by stage, which is what <see cref="BpfCompiler.CompileAll"/> takes to put an assembly's
+/// objects together again: what the front end reports always stands, and what the backend reports only when no object before it had an error.
+/// </summary>
+public sealed record IsolatedCompilation(IReadOnlyList<Diagnostic> FrontEnd, IReadOnlyList<Diagnostic> BackEnd, ObjectCompilation Result);
+
+/// <summary>
 /// The compiler's pipeline over the objects <see cref="ObjectModelReader"/> finds, as the command line runs it: one <see cref="DiagnosticBag"/> serves
 /// every object of an assembly, and once it holds an error nothing further is lowered or written.
 /// </summary>
 public static class BpfCompiler
 {
+    /// <summary>
+    /// Compiles every object of an assembly, as <c>nbpf-compiler obj</c> does and as an editor does, so the two report the same. The results are in the
+    /// order of the objects; once an object has had an error, no later one has code or an object file.
+    /// </summary>
+    /// <param name="wanted">Which types to read, all of them when null.</param>
+    /// <param name="compile">
+    /// What compiles one object, <see cref="CompileAlone"/> when null. An editor, which compiles on every edit, returns what it had for an object that has not changed.
+    /// </param>
+    public static IReadOnlyList<ObjectCompilation> CompileAll(LoadedAssembly assembly, DiagnosticBag diagnostics, CompilerOptions? options = null,
+        Func<ClrType, bool>? wanted = null, Func<BpfObjectModel, IsolatedCompilation>? compile = null)
+    {
+        var models = ObjectModelReader.Read(assembly, diagnostics, wanted);
+        CheckObjectNames(models, diagnostics);
+
+        var results = new List<ObjectCompilation>();
+        foreach (var model in models)
+        {
+            var isolated = compile?.Invoke(model) ?? CompileAlone(model, options);
+            foreach (var diagnostic in isolated.FrontEnd)
+                diagnostics.Add(diagnostic);
+            if (diagnostics.HasErrors)
+            {
+                results.Add(new ObjectCompilation(model, null, null));
+                continue;
+            }
+
+            foreach (var diagnostic in isolated.BackEnd)
+                diagnostics.Add(diagnostic);
+            results.Add(diagnostics.HasErrors ? new ObjectCompilation(model, null, null) : isolated.Result);
+        }
+
+        return results;
+    }
+
+    /// <summary>Compiles one object as though it were the only one.</summary>
+    public static IsolatedCompilation CompileAlone(BpfObjectModel model, CompilerOptions? options = null)
+    {
+        var diagnostics = new DiagnosticBag();
+        var frontEnd = 0;
+        var result = Compile(model, diagnostics, options, onIr: _ => frontEnd = diagnostics.Count);
+        return new(diagnostics.Take(frontEnd).ToList(), diagnostics.Skip(frontEnd).ToList(), result);
+    }
+
     /// <summary>The name of the file an object is written to: its class's name alone.</summary>
     public static string FileName(BpfObjectModel model) => model.Type.FullName.Split('.', '+')[^1] + ".bpf.o";
 

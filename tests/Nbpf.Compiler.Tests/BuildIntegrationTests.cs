@@ -317,15 +317,27 @@ public sealed class BuildIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void An_editors_background_build_makes_no_objects()
+    public void An_editors_background_build_writes_no_object_and_gives_the_editor_the_analyzer_a_build_leaves_out()
     {
-        WriteProject(Counter);
+        var analyzer = Path.Combine(Root, "src", "Nbpf.Analyzers", "bin", Configuration, "net10.0", "Nbpf.Analyzers.dll");
+        WriteProject(Counter, extraReferences: $"""<Analyzer Include="{analyzer}" />""");
 
         // Design-time builds are what an IDE runs in Debug to feed its analyzers and completion.
-        var (exit, output) = Build("-p:Optimize=false", "-p:DesignTimeBuild=true");
-
+        var (_, output) = Build("-p:Optimize=false", "-p:DesignTimeBuild=true"); // whatever the build itself does with a design-time build is the SDK's business
         Assert.False(File.Exists(ObjectPath), "a background build should not write BPF objects");
-        _ = exit; // whatever the build itself does with a design-time build is the SDK's business
+
+        // What the editor reads its analyzers from: the compiler's command line, which is asked for and not run.
+        var (exit, editor) = Dotnet("msbuild", "-restore", "-t:Compile", "-p:DesignTimeBuild=true", "-p:SkipCompilerExecution=true", "-p:ProvideCommandLineArgs=true",
+            "-getItem:CscCommandLineArgs");
+        Assert.True(exit == 0, editor);
+        Assert.Matches(@"/analyzer:[^""]*Nbpf\.Analyzers\.dll", editor);
+        Assert.False(File.Exists(ObjectPath));
+
+        // A real build compiles the program itself, and its C# compiler is not given the analyzer.
+        var (built, real) = Build("-p:ProvideCommandLineArgs=true", "--no-incremental", "-getItem:CscCommandLineArgs");
+        Assert.True(built == 0, real);
+        Assert.DoesNotContain("Nbpf.Analyzers.dll", real[real.IndexOf("\"CscCommandLineArgs\"", StringComparison.Ordinal)..]);
+        Assert.True(File.Exists(ObjectPath));
     }
 
     private static Nbpf.Compiler.IL.LoadedAssembly ReadAssembly(string path)
@@ -356,11 +368,10 @@ public sealed class BuildIntegrationTests : IDisposable
 
     /// <summary>A library that references the program's project and has the loader's targets, built as Debug like an application.</summary>
     /// <summary>
-    /// The generator as a project reference, which is what a package's <c>analyzers/dotnet/cs</c> folder is to NuGet: the compiler loads an analyzer's dependencies only from the
-    /// analyzers it is given, so the two parsers it reads an object with are given too.
+    /// The generator as built, which is what a package's <c>analyzers/dotnet/cs</c> folder is to NuGet: the compiler loads an analyzer's dependencies only from the
+    /// analyzers it is given, so what the generator reads objects and compiles programs with is given too.
     /// </summary>
-    private string AnalyzerReferences => string.Concat(new[] { "Nbpf.SourceGen", "Nbpf.Btf", "Nbpf.Elf" }.Select(name =>
-        $"""<ProjectReference Include="{Path.Combine(Root, "src", name, name + ".csproj")}" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />"""));
+    private string AnalyzerReferences => $"""<Analyzer Include="{Path.Combine(Root, "src", "Nbpf.SourceGen", "bin", Configuration, "net10.0", "*.dll")}" />""";
 
     private void WriteHost(bool skeleton = false)
     {
@@ -388,6 +399,22 @@ public sealed class BuildIntegrationTests : IDisposable
             </Project>
             """);
         File.WriteAllText(Path.Combine(HostDirectory, "Host.cs"), "public static class Host;");
+    }
+
+    /// <summary>The keys of the <c>AssemblyMetadata</c> attributes of a built assembly.</summary>
+    private static string[] MetadataKeys(string path)
+    {
+        var context = new AssemblyLoadContext("metadata", isCollectible: true);
+        try
+        {
+            return context.LoadFromStream(new MemoryStream(File.ReadAllBytes(path))).GetCustomAttributesData()
+                .Where(a => a.AttributeType.FullName == typeof(System.Reflection.AssemblyMetadataAttribute).FullName)
+                .Select(a => (string)a.ConstructorArguments[0].Value!).ToArray();
+        }
+        finally
+        {
+            context.Unload();
+        }
     }
 
     /// <summary>The resources the built host assembly carries, by name, read in an assembly context of their own.</summary>
@@ -426,6 +453,10 @@ public sealed class BuildIntegrationTests : IDisposable
         var resources = HostResources();
         Assert.Equal(["Nbpf/Sample/Counter.bpf.o"], resources.Keys);
         Assert.Equal(File.ReadAllBytes(KernelObject), resources["Nbpf/Sample/Counter.bpf.o"]);
+        // The program's assembly says that a build of it writes objects, which is what an editor's generator goes by; the host's, which writes none, does not,
+        // though the compiler's targets reach it too.
+        Assert.Contains("NbpfObjects", MetadataKeys(Path.Combine(KernelDirectory, "bin", "Debug", "net10.0", "Sample.dll")));
+        Assert.DoesNotContain("NbpfObjects", MetadataKeys(Path.Combine(HostDirectory, "bin", "Debug", "net10.0", "Host.dll")));
         Assert.False(File.Exists(Path.Combine(HostDirectory, "bin", "Debug", "net10.0", "Counter.bpf.o")), "the object is in the assembly, not next to it");
         // And as the text a generator is handed, which is the object too.
         var text = Path.Combine(HostDirectory, "obj", "Debug", "net10.0", "nbpf", "Sample", "Counter.bpf.o.base64");
@@ -703,6 +734,7 @@ public sealed class BuildIntegrationTests : IDisposable
         Assert.Contains("public ushort? Limit { get; init; }", source);
         Assert.Contains("public const ushort Limit = 5;", source);
         Assert.Contains("public ulong Calls", source);
+        // A build takes nothing from the referenced project's source: the classes are of the objects it wrote.
         // The event is the program's own struct, which the host references: used as it is, not written a second time into the class.
         Assert.Contains("BpfRingBuf<global::PacketEvent> Events", source);
         Assert.DoesNotContain("public struct PacketEvent", source);
@@ -758,12 +790,12 @@ public sealed class BuildIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void An_editors_background_build_of_a_host_hands_the_generator_the_objects_the_last_build_wrote()
+    public void An_editors_background_build_of_a_host_hands_the_generator_the_last_builds_objects_for_what_its_source_cannot_give()
     {
         BuildSkeletonHost();
 
-        // The background build of an editor compiles nothing, but the host's skeleton classes are made from the objects, so it must still say where they are:
-        // without them the editor shows no CounterSkeleton and an error at every use of it, though `dotnet build` is fine.
+        // The background build of an editor compiles nothing. The generator there compiles the referenced program from its source, but a package's objects are
+        // all there is of it, and so are the last build's of a program whose declarations do not compile just now: the build must still say where they are.
         var (exit, output) = DotnetIn(HostDirectory, "msbuild", "-t:ResolveReferences", "-p:DesignTimeBuild=true", "-getItem:AdditionalFiles");
 
         Assert.True(exit == 0, output);

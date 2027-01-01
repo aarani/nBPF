@@ -3,7 +3,7 @@
 #
 #   eng/pack.sh [Debug|Release]
 #
-# The libraries (Nbpf.Btf, .Elf, .Core, .Kernel, .Kernel.Types), the skeleton generator (Nbpf.SourceGen: an analyzer, with the two parsers it reads objects with), the compiler (Nbpf.Compiler: the tool and its MSBuild targets), Nbpf.Testing (for a program's tests), one package for each group of
+# The libraries (Nbpf.Btf, .Elf, .Core, .Kernel, .Kernel.Types), the skeleton generator (Nbpf.SourceGen: an analyzer, with what it reads objects and compiles programs with), the compiler (Nbpf.Compiler: the tool and its MSBuild targets), Nbpf.Testing (for a program's tests), one package for each group of
 # generated kernel types (Nbpf.Kernel.Types.Net, ... : their source is generated here from the pinned BTF), and the two meta packages, which only depend on others:
 #
 #   Nbpf.Kernel.All      the kernel side, code that runs in the kernel: Nbpf.Kernel, Nbpf.Compiler and every kernel types package

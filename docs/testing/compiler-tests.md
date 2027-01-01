@@ -24,6 +24,16 @@ kernels they run on are in [testing strategy](testing-strategy.md).
   verifier reject the XDP object (`invalid access to packet, off=12 size=2`), so the tests are not passing
   vacuously.
 
+## In an editor
+
+The [editor path](../compiler/editor-diagnostics-and-live-skeletons.md) is held to the build: over every negative fixture
+and `examples/Mistakes`, a compilation of the sources reports the strings `obj` reports for the built assembly, and each
+fixture has one description whether a build, the sources or the sources with bodies stubbed compiled it. Tests with step
+tracking and counts say what an edit compiles again.
+
+`eng/editor-smoke.cs`, in CI's `packages` job, runs the C# extension's language server over the tutorial, restored from
+the packed packages and not built.
+
 ## Goldens, fuzzing, selftests, negative tests
 
 - **Golden outputs.** `tests/Nbpf.Compiler.Tests/Goldens` holds what the `asm` command prints for the fixtures, one file
