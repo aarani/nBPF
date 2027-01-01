@@ -121,11 +121,12 @@ check Timing '^[1-9][0-9]* processes, '
 check Debugging '^Attached\. '
 
 # The hosted firewall reads appsettings.json from the directory it runs in, so it runs in its output directory: what the package logs, what the application's
-# handler logs of an event, the metrics and the health as the application writes them, and on Ctrl-C the detaching.
+# handler logs of an event, the metrics and the health as the application writes them, and on being stopped the detaching. It is stopped with SIGTERM, as a
+# service manager stops a service, which the host takes as it takes Ctrl-C (and the timeout of uutils coreutils does not stop a .NET process with SIGINT).
 service() {
     local name="$1" from="$2" out="$dir/$1.log"
     shift 2
-    ( cd "$from" && sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" timeout --signal=INT --kill-after=10 12 "$@" ) > "$out" 2>&1 || true
+    ( cd "$from" && sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" timeout --signal=TERM --kill-after=10 12 "$@" ) > "$out" 2>&1 || true
     local pattern
     for pattern in \
         'Attached Filter of ReportingFirewall to interface lo \(XDP\)' \
