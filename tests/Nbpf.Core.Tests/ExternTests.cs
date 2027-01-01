@@ -48,6 +48,8 @@ public class ExternTests
         var resolved = Externs.KernelFunction(declared, new KernelTypes(() => kernel, _ => new([], null)), weak: false);
 
         Assert.Equal(found, kernel[resolved.BtfId].Name);
+        // What makes the load report that it called a function by its name before 7.0.
+        Assert.Equal(found.EndsWith("_impl", StringComparison.Ordinal), resolved.ByImplName);
     }
 
     // bpf_task_from_pid and bpf_rcu_read_lock are kfuncs from 6.2.
@@ -57,9 +59,15 @@ public class ExternTests
         if (Environment.OSVersion.Version < new Version(6, 2))
             return;
 
-        using var obj = BpfObject.Load(Fixture);
+        var reports = new List<BpfFallback>();
+        using var obj = BpfObject.Load(Fixture, new BpfLoadOptions { OnFallback = reports.Add });
         var program = obj.Programs["externs"];
         using var link = program.AttachTracing();
+
+        // The fixture's three weak symbols that no kernel has.
+        Assert.Equal(
+            ["CONFIG_NO_SUCH_OPTION", "bpf_no_such_kfunc", "no_such_symbol"],
+            reports.Where(r => r.Kind == BpfFallbackKind.WeakSymbolMissing).Select(r => r.Subject).Where(s => s!.Contains("no_such", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal));
 
         program.TestRunTracing();
         Assert.True(obj.BtfError is null, obj.BtfError);

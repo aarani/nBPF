@@ -144,6 +144,38 @@ public class BindingTests
         Assert.Contains(log.Bpf, e => e is { Id: 13, Level: Microsoft.Extensions.Logging.LogLevel.Information } && e.Message.Contains("another helper"));
     }
 
+    /// <summary>A skeleton whose load the verifier refuses.</summary>
+    private sealed class Refused : IBpfSkeleton<Refused>
+    {
+        static string IBpfSkeleton<Refused>.ObjectName => "Refused";
+
+        static IReadOnlyList<BpfConstant> IBpfSkeleton<Refused>.Constants { get; } = [];
+
+        static Refused IBpfSkeleton<Refused>.Load(BpfLoadOptions options) =>
+            throw new Nbpf.Core.Native.BpfVerifierException("R0 !read_ok\nprocessed 1 insns", 13) { ProgramName = "drop_udp" };
+
+        public BpfObject Loaded => throw new NotSupportedException();
+
+        public void Dispose()
+        {
+        }
+    }
+
+    [Fact]
+    public async Task A_verifier_refusal_is_logged_with_the_program_and_the_whole_message_and_comes_out_as_thrown()
+    {
+        var (host, log) = TestHost.Build(services => services.AddBpf<Refused>());
+        using (host)
+        {
+            var refused = await Assert.ThrowsAsync<Nbpf.Core.Native.BpfVerifierException>(() => host.StartAsync());
+
+            var logged = Assert.Single(log.Bpf, e => e.Id == 2);
+            Assert.Equal(Microsoft.Extensions.Logging.LogLevel.Error, logged.Level);
+            Assert.Equal($"The kernel refused program drop_udp of Refused: {refused.Message}", logged.Message);
+            Assert.Contains("processed 1 insns", logged.Message);
+        }
+    }
+
     [Fact]
     public void An_object_is_added_to_a_host_once()
     {

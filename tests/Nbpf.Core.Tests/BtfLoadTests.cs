@@ -85,7 +85,9 @@ public class BtfLoadTests
     [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
     public void A_kernel_without_the_newer_btf_is_given_the_older_form()
     {
-        using var obj = BpfObject.Load(SubprogFixture.Bytes, new BpfLoadOptions { Features = new WithoutNewerBtf() });
+        var reports = new List<BpfFallback>();
+        using var obj = BpfObject.Load(SubprogFixture.Bytes, new BpfLoadOptions { Features = new WithoutNewerBtf(), OnFallback = reports.Add });
+        Assert.Contains(reports, r => r.Kind == BpfFallbackKind.BtfRewritten);
 
         Assert.Null(obj.BtfError);
         Assert.Equal(4u, ProgramInfo(obj.Programs["subprog_calls"]).Functions);
@@ -95,8 +97,10 @@ public class BtfLoadTests
     [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
     public void Btf_the_kernel_refuses_is_left_out_and_said_on_the_object()
     {
-        using var obj = BpfObject.Load(WithABadName(SubprogFixture.Bytes));
+        var reports = new List<BpfFallback>();
+        using var obj = BpfObject.Load(WithABadName(SubprogFixture.Bytes), new BpfLoadOptions { OnFallback = reports.Add });
 
+        Assert.Contains("BPF_BTF_LOAD", Assert.Single(reports, r => r.Kind == BpfFallbackKind.BtfNotLoaded).Message);
         Assert.Null(obj.BtfHandle);
         Assert.Contains("BPF_BTF_LOAD", obj.BtfError);
         Assert.Equal((0u, 0u, 0u), ProgramInfo(obj.Programs["subprog_calls"]));

@@ -198,10 +198,12 @@ public class DataSectionTests
     [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
     public void Without_per_CPU_data_only_a_program_that_reaches_it_is_refused()
     {
-        var options = new BpfLoadOptions { Features = new WithoutPerCpuData() };
+        var reports = new List<BpfFallback>();
+        var options = new BpfLoadOptions { Features = new WithoutPerCpuData(), OnFallback = reports.Add };
 
         using (var loaded = BpfObject.Load(PerCpuObject("guarded", "pass"), options))
         {
+            Assert.Contains(reports, r => r is { Kind: BpfFallbackKind.PerCpuDataNotCreated, Subject: ".percpu" });
             Assert.False(loaded.Maps.ContainsKey(".percpu"));
             Assert.Equal(2u, loaded.Programs["pass"].TestRun(new byte[64]));
             Assert.Contains("per-CPU", Assert.Throws<InvalidOperationException>(() => loaded.Global<int>("counter")).Message);

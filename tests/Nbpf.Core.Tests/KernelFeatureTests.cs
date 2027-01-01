@@ -113,14 +113,17 @@ public class KernelFeatureTests
         // 5.4 does), the loader must switch to bpf_probe_read — and the real verifier
         // must accept the result.
         var pre55 = new WithoutHelpers(Kernel, ProbeReadKernel);
+        var reports = new List<BpfFallback>();
 
         using var obj = BpfObject.Load(CoreSample, new BpfLoadOptions
         {
             TargetBtf = CoreSampleBtf, // identity relocations; this test is about helpers
             Features = pre55,
+            OnFallback = reports.Add,
         });
 
         Assert.Contains("handle_exec", obj.Programs.Keys);
+        Assert.Contains(reports, r => r is { Kind: BpfFallbackKind.HelperReplaced, Subject: "handle_exec" });
         Assert.Contains((BpfProgType.Tracepoint, ProbeReadKernel), pre55.Asked);
     }
 
