@@ -102,6 +102,95 @@ public class LoaderExplanationTests
         Assert.Contains(log, exception.Message);
     }
 
+    [Theory]
+    [InlineData("refused-license", "0: (85) call bpf_trace_printk#6", "cannot call GPL-restricted function from non-GPL compatible program",
+        "'bpf_trace_printk' may only be called from a GPL-licensed program, and this object's license is 'Proprietary'. Give the object a GPL-compatible license (its \"license\" section), or avoid the helper")]
+    [InlineData("refused-null", "7: (79) r1 = *(u64 *)(r0 +0)", "R0 invalid mem access 'map_value_or_null'",
+        "a pointer that can be null is used here. Check what the lookup (or reservation) returned against null before using it")]
+    public void An_object_clang_built_is_advised_in_words_that_fit_C(string name, string instruction, string reason, string advice)
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", name + ".bpf.o"));
+        var elf = ElfReader.Read(bytes);
+        var maps = elf.FindSection(".maps") is null ? [] : new Dictionary<string, int> { ["counts"] = 100 };
+        var program = Assert.Single(BpfLinker.Link(elf, maps));
+        // The instruction the log stops at, at its place in the object.
+        var at = int.Parse(instruction[..instruction.IndexOf(':')]);
+        if (name == "refused-license")
+            at = Array.FindIndex(program.Insns, i => i.OpCode == 0x85);
+        var log = $"{at}{instruction[instruction.IndexOf(':')..]}\n{reason}\nprocessed {at + 1} insns (limit 1000000)\n";
+
+        var exception = Loaded(log, bytes, program.Segments);
+
+        var source = File.ReadAllLines(Path.Combine(Root(), "tests", "Nbpf.Elf.Tests", "Fixtures", name + ".bpf.c"));
+        var line = Array.FindIndex(source, text => text.Contains("// the verifier refuses this", StringComparison.Ordinal)) + 1;
+        Assert.EndsWith(name + ".bpf.c", exception.SourceFile);
+        Assert.Equal(line, exception.SourceLine);
+        Assert.Equal($"{advice} (the kernel said: {reason}).", exception.Explanation);
+        Assert.Equal(exception.Explanation, VerifierDiagnostics.Translate(exception, bytes, Release)!.Message);
+    }
+
+    /// <summary>Every rule, on an object the compiler did not write: the same diagnosis, with nothing of C# or of its compiler.</summary>
+    [Theory]
+    [InlineData("cannot call GPL-restricted function from non-GPL compatible program", "Give the object a GPL-compatible license")]
+    [InlineData("Unreleased reference id=2 alloc_insn=1", "what is acquired here is not given back")]
+    [InlineData("reference leak", "something acquired earlier")]
+    [InlineData("infinite loop detected at insn 1", "cannot see this loop end")]
+    [InlineData("BPF program is too large. Processed 1000001 insn", "the verifier gave up here")]
+    [InlineData("tail_calls are not allowed when call stack of previous frames is 320 bytes", "a tail call is refused")]
+    [InlineData("invalid write to stack R10 off=-600 size=8", "Keep accesses inside the stack")]
+    [InlineData("R0 invalid mem access 'map_value_or_null'", "returned against null")]
+    [InlineData("invalid bpf_context access off=1000 size=8", "the program's context")]
+    [InlineData("R2 !read_ok", "every register has to be set before it is read")]
+    [InlineData("invalid access to packet, off=12 size=2, R3(id=0,off=12,r=13)", "the end of the packet (data_end)")]
+    [InlineData("invalid func unknown#9999", "the newest known here is")]
+    [InlineData("invalid func unknown#208", "was added in Linux 6.1")]
+    [InlineData("unknown func bpf_redirect_peer#155", "cannot be called from xdp programs")]
+    [InlineData("invalid func unknown#195896080", "the loader could not relocate")]
+    [InlineData("invalid func unknown#2001000000", "per-CPU global data")]
+    [InlineData("something no rule has advice for", "refused the program here")]
+    public void Advice_for_an_object_of_another_compiler_names_nothing_of_CSharp(string reason, string words)
+    {
+        var verdict = VerifierLog.Parse($"3: (95) exit\n{reason}\nprocessed 3 insns (limit 1000000)\n");
+
+        var advice = VerifierAdvice.Explain(verdict, new AdviceContext("xdp", "Proprietary", "5.15.227-nbpf", FromNbpfCompiler: false));
+
+        Assert.Contains(words, advice.Message);
+        foreach (var word in new[] { "C#", "[BpfObject", "IsNull", "Reserve)", "Submit", "Discard", "SkRelease", "Packet.", "RefAt", "NBPF", "compiler", "compile with", "--target-kernel", "report it" })
+            Assert.DoesNotContain(word, advice.Message);
+        // The same rule as for the compiler's objects.
+        Assert.Equal(VerifierAdvice.Explain(verdict, new AdviceContext("xdp", "Proprietary", "5.15.227-nbpf")).Code, advice.Code);
+    }
+
+    [Theory]
+    [InlineData("call bpf_ringbuf_reserve#131", "Call bpf_ringbuf_submit or bpf_ringbuf_discard")]
+    [InlineData("call bpf_skc_lookup_tcp#99", "Call bpf_sk_release on it")]
+    public void A_reference_not_given_back_names_the_helpers_that_give_it_back(string takenBy, string words)
+    {
+        var verdict = VerifierLog.Parse($"1: (85) {takenBy}\n3: (95) exit\nUnreleased reference id=2 alloc_insn=1\n");
+
+        var advice = VerifierAdvice.Explain(verdict, new AdviceContext("xdp", "GPL", Release, FromNbpfCompiler: false));
+
+        Assert.Contains(words, advice.Message);
+    }
+
+    [Fact]
+    public void Only_the_compilers_objects_are_taken_for_the_compilers()
+    {
+        Assert.True(VerifierRefusals.WrittenByNbpfCompiler(ElfReader.Read(Refused.Value.Object)));
+        Assert.True(VerifierRefusals.WrittenByNbpfCompiler(ElfReader.Read(ObjectWriterTests.XdpDropObject.Value)));
+        Assert.False(VerifierRefusals.WrittenByNbpfCompiler(ElfReader.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "refused.bpf.o")))));
+
+        // The compiler's object without its mark, as one written by an older compiler: the words for any source.
+        var unmarked = Refused.Value.Object.ToArray();
+        var at = unmarked.AsSpan().IndexOf(Encoding.ASCII.GetBytes(VerifierRefusals.CompilerIdent + "\0"));
+        unmarked[at] = (byte)'x';
+        var exception = Loaded(LogAt(Refused.Value.Call, "cannot call GPL-restricted function from non-GPL compatible program"), unmarked);
+
+        Assert.Contains("Give the object a GPL-compatible license", exception.Explanation);
+        Assert.Contains("Declare [BpfObject(License = \"GPL\")]",
+            Loaded(LogAt(Refused.Value.Call, "cannot call GPL-restricted function from non-GPL compatible program")).Explanation);
+    }
+
     [Fact]
     public void A_missing_helper_and_a_program_too_large_are_headed_the_same_way_and_keep_what_they_said()
     {

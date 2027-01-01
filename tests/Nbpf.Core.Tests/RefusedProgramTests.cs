@@ -90,6 +90,43 @@ public class RefusedProgramTests(ITestOutputHelper output)
         Assert.Contains("does not support", refused.Message);
     }
 
+    /// <summary>Loads a clang-built object that a rule has advice for: the C line, the advice in words that fit C, and what <c>verify</c> says of it too.</summary>
+    private BpfVerifierException RefusedByARule(string name)
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", name + ".bpf.o"));
+
+        var refused = Assert.Throws<BpfVerifierException>(() => BpfObject.Load(bytes).Dispose());
+        output.WriteLine(refused.Message);
+
+        var line = MarkedLine($"Nbpf.Elf.Tests/Fixtures/{name}.bpf.c", "// the verifier refuses this");
+        Assert.EndsWith(name + ".bpf.c", refused.SourceFile);
+        Assert.Equal(line, refused.SourceLine);
+        Assert.StartsWith($"{refused.SourceFile}({line},{refused.SourceColumn}): {refused.Explanation}\n", refused.Message);
+        Assert.Contains("(the kernel said: ", refused.Explanation);
+        // Nothing of C# or of its compiler, which wrote none of this.
+        foreach (var word in new[] { "[BpfObject", "IsNull", "Packet.", "NBPF", "compiler", "--target-kernel", "report it" })
+            Assert.DoesNotContain(word, refused.Explanation);
+        Assert.Equal(Verify(bytes), new Verified(refused.SourceFile!, line, refused.SourceColumn!.Value, refused.Explanation!));
+        return refused;
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
+    public void A_GPL_helper_in_a_clang_object_of_another_license_says_so_in_words_that_fit_C()
+    {
+        var refused = RefusedByARule("refused-license");
+
+        Assert.StartsWith("'bpf_trace_printk' may only be called from a GPL-licensed program, and this object's license is 'Proprietary'. " +
+            "Give the object a GPL-compatible license (its \"license\" section), or avoid the helper", refused.Explanation);
+    }
+
+    [KernelFeatureFact(ProgType = BpfProgType.Xdp)]
+    public void A_map_value_used_unchecked_in_a_clang_object_says_so_in_words_that_fit_C()
+    {
+        var refused = RefusedByARule("refused-null");
+
+        Assert.StartsWith("a pointer that can be null is used here. Check what the lookup (or reservation) returned against null before using it", refused.Explanation);
+    }
+
     [KernelFeatureFact(ProgType = BpfProgType.CgroupSkb)]
     public void A_refused_object_of_clang_names_the_C_line_and_gives_the_kernels_reason()
     {

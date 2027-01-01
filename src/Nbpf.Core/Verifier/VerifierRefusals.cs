@@ -18,6 +18,20 @@ internal sealed record Refusal(string Code, string Message, SourceLine? Location
 internal static class VerifierRefusals
 {
     /// <summary>
+    /// The section by which the nBPF compiler's objects are known, which holds <see cref="CompilerIdent"/>; a refusal of such an object is worded for C#
+    /// (<see cref="AdviceContext.FromNbpfCompiler"/>). It is a string table: libbpf passes over one without a word, and leaves it out of an object it links
+    /// from several, which is then no longer taken for the compiler's.
+    /// </summary>
+    internal const string IdentSection = ".nbpf.ident";
+
+    /// <summary>What <see cref="IdentSection"/> holds, NUL-terminated.</summary>
+    internal const string CompilerIdent = "nbpf-compiler";
+
+    /// <summary>Whether the nBPF compiler wrote the object. Any other, and one an older compiler wrote, is advised in words that fit any source.</summary>
+    internal static bool WrittenByNbpfCompiler(IElfObject elf) =>
+        elf.FindSection(IdentSection) is { } ident && System.Text.Encoding.ASCII.GetString(ident.Data) == CompilerIdent + "\0";
+
+    /// <summary>
     /// The refusal explained for the loader to put on its exception, or null when there is no log to explain. It throws nothing: what the caller gets is the
     /// kernel's refusal, with its log, whatever becomes of the explanation.
     /// </summary>
@@ -46,7 +60,10 @@ internal static class VerifierRefusals
     /// <param name="kernelRelease">The release of the kernel that refused it, when known.</param>
     internal static Refusal Explain(BpfException refused, string log, IReadOnlyList<BpfInsnSegment> segments, byte[] objectFile, string? kernelRelease)
     {
-        var context = new AdviceContext(segments.Count > 0 ? segments[0].Section : "", OrNull(() => LicenseOf(objectFile)), kernelRelease);
+        // An object that cannot be read again has no license to name, and is not taken for the compiler's.
+        var elf = OrNull(() => ElfReader.Read(objectFile));
+        var context = new AdviceContext(segments.Count > 0 ? segments[0].Section : "", elf is null ? null : OrNull(() => LicenseOf(elf)), kernelRelease,
+            elf is not null && WrittenByNbpfCompiler(elf));
 
         var verdict = VerifierLog.Parse(log);
 
@@ -93,6 +110,6 @@ internal static class VerifierRefusals
         }
     }
 
-    private static string? LicenseOf(byte[] objectFile) =>
-        ElfReader.Read(objectFile).FindSection("license") is { } section ? System.Text.Encoding.ASCII.GetString(section.Data).TrimEnd('\0') : null;
+    private static string? LicenseOf(IElfObject elf) =>
+        elf.FindSection("license") is { } section ? System.Text.Encoding.ASCII.GetString(section.Data).TrimEnd('\0') : null;
 }

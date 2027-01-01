@@ -14,7 +14,8 @@ refuses, at the C# line ([verifier refusals](../compiler/verifier-messages.md)).
   program that verifies where it was built and is refused where it is deployed. `BpfObject.Load` explains the refusal
   from the verifier's log and the object's `.BTF.ext` line info, for objects the compiler or clang built, with the rules
   `nbpf-compiler verify` uses (`src/Nbpf.Core/Verifier`); the exception's message begins with `file(line,col)` and the
-  advice, and the log stays on it.
+  advice, and the log stays on it. The advice speaks of C# only for the compiler's own objects, which
+  [say so](../compiler/verifier-messages.md).
 - **A project's programs verified and tested in QEMU on every supported kernel**, or the target's alone, from Linux,
   macOS and Windows (#247).
 

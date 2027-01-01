@@ -79,8 +79,8 @@
   One `AX` section per program section name (`xdp`), holding every program that names it, each with its own `GLOBAL
   FUNC` symbol; `.text` for the functions they call (`LOCAL FUNC`, named `Type_Method`); `.rodata`, `.data` and `.bss`
   (`NOBITS`) for the object's globals, in declaration order, each aligned to its size, with a `GLOBAL OBJECT` symbol at
-  its offset; `.maps` with one 32-byte slot per map and a symbol on each; `license`; `.BTF`, `.BTF.ext`; and a
-  `.rel<section>` for each section with relocations.
+  its offset; `.maps` with one 32-byte slot per map and a symbol on each; `license`; `.nbpf.ident`, which names the
+  compiler ([why](verifier-messages.md)); `.BTF`, `.BTF.ext`; and a `.rel<section>` for each section with relocations.
 
   A map or a global is an `R_BPF_64_64` on its `LD_IMM64` against the symbol, and a call is an `R_BPF_64_32` against the
   callee's symbol with the instruction's imm left at -1: what the loader's linker and libbpf both expect. A readonly

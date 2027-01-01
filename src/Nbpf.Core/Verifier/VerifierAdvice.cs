@@ -22,8 +22,15 @@ internal static class VerifierCodes
 /// <param name="Section">The section the program was in (<c>xdp</c>): its program type.</param>
 /// <param name="License">The object's license, which GPL-only helpers check.</param>
 /// <param name="Release">The running kernel's release string (<c>6.8.12-nbpf</c>), when known.</param>
-internal sealed record AdviceContext(string Section, string? License, string? Release)
+/// <param name="FromNbpfCompiler">
+/// Whether the nBPF compiler wrote the object, and so the program is C#: advice may then name what C# has (<c>IsNull</c>, <c>[BpfObject]</c>), the compiler's
+/// diagnostics and its options. For any other object it is put in words that fit a program in any language.
+/// </param>
+internal sealed record AdviceContext(string Section, string? License, string? Release, bool FromNbpfCompiler = true)
 {
+    /// <summary>The words for the object's source: <paramref name="cSharp"/> for the compiler's objects, <paramref name="any"/> for the rest.</summary>
+    internal string Words(string cSharp, string any) => FromNbpfCompiler ? cSharp : any;
+
     /// <summary>The release's major and minor, which is what a helper's first release is compared with.</summary>
     internal Version? Running =>
         Release?.Split('.') is [var major, var minor, ..] && int.TryParse(major, out var first) && int.TryParse(minor, out var second) && first >= 0 && second >= 0
@@ -38,7 +45,8 @@ internal sealed record AdviceContext(string Section, string? License, string? Re
 internal sealed record Advice(string Code, string Message, int? Insn = null);
 
 /// <summary>
-/// Turns the verifier's reason for refusing a program into advice about the C# that caused it. The rules are the
+/// Turns the verifier's reason for refusing a program into advice about the code that caused it: C#, or, for an object the compiler did not write, whatever
+/// it was (<see cref="AdviceContext.FromNbpfCompiler"/>). The rules are the
 /// refusals the compiler's own output can reach or a user can provoke; anything else is reported with the kernel's
 /// words and the line they point to. The wording the rules match was read from real logs on 6.8 and 6.18 (and
 /// differs between them: <c>unknown func</c> became <c>program of this type cannot use helper</c>).
@@ -72,11 +80,12 @@ internal static partial class VerifierAdvice
             var name = CalledHelper().Match(verdict.InsnText) is { Success: true } called ? $"'{called.Groups["name"].Value}'" : "this helper";
             return new Advice(VerifierCodes.License,
                 $"{name} may only be called from a GPL-licensed program, and this object's license is '{context.License ?? "unknown"}'. " +
-                $"Declare [BpfObject(License = \"GPL\")] on the class, or avoid the helper{kernel}.");
+                context.Words("Declare [BpfObject(License = \"GPL\")] on the class", "Give the object a GPL-compatible license (its \"license\" section)") +
+                $", or avoid the helper{kernel}.");
         }
 
         if (Unreleased().Match(reason) is { Success: true } leaked)
-            return new Advice(VerifierCodes.Reference, ExplainLeak(verdict.TakenBy) + kernel + ".", int.Parse(leaked.Groups["insn"].Value));
+            return new Advice(VerifierCodes.Reference, ExplainLeak(verdict.TakenBy, context) + kernel + ".", int.Parse(leaked.Groups["insn"].Value));
 
         if (reason.Contains("reference leak", StringComparison.Ordinal))
             return new Advice(VerifierCodes.Reference,
@@ -102,11 +111,14 @@ internal static partial class VerifierAdvice
         if (StackReason().IsMatch(reason))
             return new Advice(VerifierCodes.Stack,
                 "this function reads or writes the stack out of range, or the call chain uses more stack than BPF allows in all (512 bytes; from Linux 7.4, more for some programs). " +
-                $"The compiler counts locals and map scratch (NBPF2009), so this may be spills: use fewer live values here{kernel}.");
+                context.Words("The compiler counts locals and map scratch (NBPF2009), so this may be spills: use fewer live values here",
+                    "Keep accesses inside the stack, and put large values in a map or use fewer of them at once") + $"{kernel}.");
 
         if (NullDereference().IsMatch(reason))
             return new Advice(VerifierCodes.Null,
-                $"a pointer that can be null is used here. Check IsNull on the lookup (or Reserve) result first; the compiler normally reports this as NBPF1001{kernel}.");
+                "a pointer that can be null is used here. " +
+                context.Words("Check IsNull on the lookup (or Reserve) result first; the compiler normally reports this as NBPF1001",
+                    "Check what the lookup (or reservation) returned against null before using it") + $"{kernel}.");
 
         if (reason.Contains("invalid bpf_context access", StringComparison.Ordinal))
             return new Advice(VerifierCodes.Context,
@@ -114,12 +126,15 @@ internal static partial class VerifierAdvice
 
         if (Uninitialized().IsMatch(reason))
             return new Advice(VerifierCodes.Uninitialized,
-                $"a register is read here before anything set it. The compiler should not produce this: please report it with the program{kernel}.");
+                "a register is read here before anything set it" +
+                context.Words(". The compiler should not produce this: please report it with the program",
+                    ": every register has to be set before it is read, and R0, the return value, before the program returns") + $"{kernel}.");
 
         if (reason.Contains("invalid access to packet", StringComparison.Ordinal) || reason.Contains("math between pkt pointer", StringComparison.Ordinal))
             return new Advice(VerifierCodes.Packet,
-                "the verifier could not prove this packet access is inside the packet. Packet.TryRead, Has and RefAt emit the check it needs; " +
-                $"if this came from them, please report it with the program{kernel}.");
+                "the verifier could not prove this packet access is inside the packet. " +
+                context.Words("Packet.TryRead, Has and RefAt emit the check it needs; if this came from them, please report it with the program",
+                    "Compare the pointer plus the size of the access with the end of the packet (data_end) first, on the same path") + $"{kernel}.");
 
         return Unexplained(reason);
     }
@@ -129,18 +144,19 @@ internal static partial class VerifierAdvice
         new(VerifierCodes.Refused, $"the kernel's verifier refused the program here: {(reason.Length > 0 ? reason : "no reason in its log")}.");
 
     /// <summary>What was not given back, by the call that took it.</summary>
-    private static string ExplainLeak(string takenBy)
+    private static string ExplainLeak(string takenBy, AdviceContext context)
     {
         var call = CalledHelper().Match(takenBy) is { Success: true } called ? called.Groups["name"].Value : "";
         return call switch
         {
             "bpf_ringbuf_reserve" or "bpf_ringbuf_reserve_dynptr" =>
                 "this ring buffer record is reserved here and not submitted or discarded on every path before the program ends. " +
-                "Call Submit or Discard on it before every return after the null check",
+                context.Words("Call Submit or Discard on it before every return after the null check",
+                    "Call bpf_ringbuf_submit or bpf_ringbuf_discard (or their dynptr forms) on it before every return after the null check"),
             // The lookup helpers, and a lookup in a socket map, which is the one map lookup that hands out a reference.
             "bpf_sk_lookup_tcp" or "bpf_sk_lookup_udp" or "bpf_skc_lookup_tcp" or "bpf_map_lookup_elem" =>
                 "this socket is looked up here and not released on every path before the program ends. " +
-                "Call Bpf.SkRelease on it before every return after the null check",
+                context.Words("Call Bpf.SkRelease", "Call bpf_sk_release") + " on it before every return after the null check",
             _ => "what is acquired here is not given back on every path before the program ends. Release it before every return after the null check",
         };
     }
@@ -150,12 +166,12 @@ internal static partial class VerifierAdvice
         var type = context.Section.Split('/')[0];
         if (KernelHelpers.Find(id) is not { } helper)
             return new Advice(VerifierCodes.Helper,
-                $"helper #{id} does not exist: the newest the compiler knows is #{KernelHelpers.All.Length} (Linux {KernelHelpers.NewestRelease}){kernel}.");
+                $"helper #{id} does not exist: the newest {context.Words("the compiler knows", "known here")} is #{KernelHelpers.All.Length} (Linux {KernelHelpers.NewestRelease}){kernel}.");
 
         if (context.Running is { } running && helper.Since > running)
             return new Advice(VerifierCodes.Helper,
                 $"'{helper.KernelName}' was added in Linux {helper.Since}, and this kernel is {context.Release}. Run on Linux {helper.Since} or later, " +
-                $"or avoid the helper (compile with --target-kernel {helper.Since} to have the compiler say so earlier){kernel}.");
+                $"or avoid the helper{context.Words($" (compile with --target-kernel {helper.Since} to have the compiler say so earlier)", "")}{kernel}.");
 
         // Which program types the measured kernels let call it, from the newest kernel measured.
         var newest = KernelHelpers.Measured.OrderBy(k => k.Version).LastOrDefault();

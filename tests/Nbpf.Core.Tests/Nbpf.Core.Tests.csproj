@@ -44,8 +44,8 @@
     <None Include="../Nbpf.Elf.Tests/Fixtures/extern.bpf.o"
           Link="Fixtures/extern.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/module-*.bpf.o" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../Nbpf.Elf.Tests/Fixtures/refused.bpf.o"
-          Link="Fixtures/refused.bpf.o" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Nbpf.Elf.Tests/Fixtures/refused*.bpf.o"
+          LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/sample.bpf.o"
           Link="Fixtures/sample.bpf.o" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Nbpf.Elf.Tests/Fixtures/subprog-calls.bpf.o"

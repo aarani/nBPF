@@ -7,7 +7,8 @@
   `BpfObject.Load` explains a refusal with them, so a program that builds on one kernel and is refused on another says so
   at its line: the `Message` of `BpfVerifierException`, `BpfFeatureUnsupportedException` and
   `BpfProgramTooLargeException` begins with `file(line,col): advice`, and `Explanation`, `SourceFile`, `SourceLine` and
-  `SourceColumn` have the parts. An object clang built is explained the same way, from its own line info.
+  `SourceColumn` have the parts. An object clang built is explained the same way, from its own line info, in other words
+  (below).
 
   It is worked out on the failure path only, and a part that cannot be (no line info, a log cut off, a rule that fails)
   is left out: the exception is still the kernel's refusal, with its log.
@@ -32,6 +33,16 @@
   kernel, and prints a refusal as `file(line,col): error NBPF7nnn: advice (the kernel said: ...)`, exit 1; an accepted
   object prints `verified X: N program(s) accepted by kernel R`. It accepts `--target-kernel` and `--no-loop-check`.
   M13 builds on it for the optional verify step, and `verify` also takes `.bpf.o` files (what the build emits).
+- **Words for the source.** Some advice names what only a C# program has: `[BpfObject]`, `IsNull`, the packet methods,
+  `--target-kernel`, the compiler's diagnostics, and, where the compiler should have prevented the refusal, a request to
+  report it. The loader loads anyone's objects, so that advice is for the compiler's alone.
+
+  The compiler names itself in each object it writes, in a section `.nbpf.ident` holding `nbpf-compiler`
+  (`VerifierRefusals`), and every other object gets the same diagnosis in words that fit any language, with the kernel's
+  reason kept: nothing is guessed from file names. The section is a string table, which libbpf passes over without a
+  word; an object `bpftool gen object` links no longer has it, and one written by a compiler older than the mark never
+  had it, so both are advised in the general words. `verify` uses the same rules, so it says of another compiler's
+  `.bpf.o` what the loader says.
 - **The advice** (`VerifierAdvice`, from wording read on real logs) has ten codes: NBPF7001 a refusal with no advice of
   its own, 7002 a helper this kernel or program type does not have (named, with its release, and the program types the
   measured kernels let call it), 7003 a loop the verifier could not finish (infinite, over the budget, or a long run of

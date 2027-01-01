@@ -7,13 +7,14 @@ using Nbpf.Compiler.IL;
 using Nbpf.Compiler.Ir;
 using Nbpf.Core;
 using Nbpf.Core.Insns;
+using Nbpf.Core.Verifier;
 
 namespace Nbpf.Compiler.Object;
 
 /// <summary>
 /// Assembles compiled functions into a BPF object file the loader can read: program sections, <c>.text</c>
 /// for the functions they call, <c>.maps</c> with BTF map definitions, <c>.rodata</c>/<c>.data</c>/<c>.bss</c>,
-/// <c>license</c>, <c>.BTF</c> and <c>.BTF.ext</c>, symbols, and the relocations that name maps, globals
+/// <c>license</c>, <c>.nbpf.ident</c> (which names the compiler), <c>.BTF</c> and <c>.BTF.ext</c>, symbols, and the relocations that name maps, globals
 /// and call targets. The shape follows clang's, which is the shape the loader (and libbpf) expects.
 /// </summary>
 public static partial class ObjectWriter
@@ -271,6 +272,9 @@ public static partial class ObjectWriter
             diagnostics.Error(DiagnosticCodes.BackendLimit, $"cannot describe the object in BTF: {e.Message}", null, obj.Name);
             return null;
         }
+
+        // Who wrote the object: the loader words its advice about a refusal for C# by it (VerifierRefusals.WrittenByNbpfCompiler).
+        elf.Add(new ElfSection(VerifierRefusals.IdentSection, ElfBuilder.ShtStrTab, 0, 1, Encoding.ASCII.GetBytes(VerifierRefusals.CompilerIdent + "\0")));
 
         // .BTF.ext names its strings in .BTF's table, so it is built first: building it adds them.
         var extBytes = ext.Build();
