@@ -93,8 +93,8 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
         || name.StartsWith("Nbpf.Kernel.Types", StringComparison.Ordinal) || name is "Nbpf.Core" or "Nbpf.Btf" or "Nbpf.Elf";
 
     /// <summary>
-    /// A public struct of the compilation or of what it references that is the object's: the same name, a field for each member the object names, and the same
-    /// layout. One with the name and fields but another layout is an error, unless a later one is right: reading the object's bytes as it would give wrong data.
+    /// A public struct of the compilation or of what it references that is the object's: the same name, a field (public or not) for each member the object names,
+    /// and the same layout. One with the name and fields but another layout is an error, unless a later one is right: reading the object's bytes as it would give wrong data.
     /// </summary>
     private static string? FindHostType(Compilation compilation, StructShape shape, string objectName, Action<Diagnostic> report)
     {
@@ -184,11 +184,12 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
             && SymbolEqualityComparer.Default.Equals(compilation.GetTypeByMetadataName(name), type);
     }
 
+    // A field of any accessibility: a struct shared with the program has its private padding in the object too, and the layout is what decides.
     private static bool Matches(INamedTypeSymbol type, StructShape shape)
     {
         var fields = new HashSet<string>(StringComparer.Ordinal);
         foreach (var member in type.GetMembers())
-            if (member is IFieldSymbol { IsStatic: false, DeclaredAccessibility: Accessibility.Public } field)
+            if (member is IFieldSymbol { IsStatic: false } field)
                 fields.Add(field.Name);
         return shape.Members.All(fields.Contains);
     }

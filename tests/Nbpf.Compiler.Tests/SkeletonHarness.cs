@@ -30,9 +30,12 @@ internal sealed class SkeletonHarness : IDisposable
         return new ObjectText(path);
     }
 
-    internal Run Generate(CSharpCompilation compilation, params string[] fixtures)
+    internal Run Generate(CSharpCompilation compilation, params string[] fixtures) =>
+        Generate(compilation, fixtures.Select(fixture => (fixture, ObjectWriterTests.WriteObject(fixture))).ToArray());
+
+    internal Run Generate(CSharpCompilation compilation, params (string Name, byte[] Bytes)[] built)
     {
-        var objects = fixtures.Select(fixture => Object(fixture, ObjectWriterTests.WriteObject(fixture))).ToList();
+        var objects = built.Select(o => Object(o.Name, o.Bytes)).ToList();
         var driver = CSharpGeneratorDriver.Create([new SkeletonGenerator().AsSourceGenerator()], objects, (CSharpParseOptions?)compilation.SyntaxTrees.FirstOrDefault()?.Options)
             .RunGeneratorsAndUpdateCompilation(compilation, out var updated, out _);
         var result = driver.GetRunResult();

@@ -136,6 +136,86 @@ public sealed class SkeletonHostStructTests : IDisposable
         Assert.Contains("field 'B' is 2 bytes at offset 2 in the host and 2 bytes at offset 1 in the object", Assert.Single(run.Diagnostics).GetMessage());
     }
 
+    private const string Sample = "public struct Sample { public uint Id; private uint _padding; public ulong Value; }";
+
+    private static readonly Lazy<TestProgram> Padded = new(() => TestProgram.Compile("Padded", "Samples", "namespace Shared;\n" + Sample + """
+
+        [Nbpf.Kernel.BpfObject]
+        public static partial class Samples
+        {
+            [Nbpf.Kernel.MaxEntries(1)] static Nbpf.Kernel.ArrayMap<uint, Sample> samples;
+
+            [Nbpf.Kernel.Xdp]
+            public static Nbpf.Kernel.XdpAction Count(Nbpf.Kernel.XdpContext ctx) => Nbpf.Kernel.XdpAction.Pass;
+        }
+        """));
+
+    /// <summary>The program's struct has a private field that pads it, which its object has as a member: the host's is the same struct, wherever the host gets it from.</summary>
+    [Fact]
+    public void A_shared_struct_with_a_private_padding_field_is_the_hosts_own()
+    {
+        var btf = Nbpf.Btf.BtfReader.Read(Nbpf.Elf.ElfReader.Read(Padded.Value.Object).FindSection(".BTF")!.Data);
+        Assert.Equal(["Id", "_padding", "Value"], btf.Types.OfType<Nbpf.Btf.IBtfStruct>().Single(t => t.Name == "Sample").Members.Select(m => m.Name).ToArray());
+
+        // Declared in the host, and declared in the program's own project, which the host references.
+        foreach (var compilation in new[] { Host(Shared(Sample)), Host("", Padded.Value.Reference), Host("", Library("Library", Shared(Sample))) })
+        {
+            var run = _harness.Generate(compilation, ("Samples", Padded.Value.Object));
+
+            Assert.Empty(run.Diagnostics);
+            Assert.Contains("BpfMap<uint, global::Shared.Sample> Samples", run.Text);
+            Assert.DoesNotContain("public struct Sample", run.Text);
+            SkeletonCompile.AssertCompiles(run.Compilation);
+        }
+    }
+
+    /// <summary>Padding the object has no member for, which a host struct may spell out where the program's leaves it to the alignment.</summary>
+    [Fact]
+    public void A_host_struct_with_padding_the_object_has_no_member_for_is_used()
+    {
+        var program = TestProgram.Compile("Aligned", "Samples", """
+            namespace Shared;
+            public struct Sample { public uint Id; public ulong Value; }
+
+            [Nbpf.Kernel.BpfObject]
+            public static partial class Samples
+            {
+                [Nbpf.Kernel.MaxEntries(1)] static Nbpf.Kernel.ArrayMap<uint, Sample> samples;
+
+                [Nbpf.Kernel.Xdp]
+                public static Nbpf.Kernel.XdpAction Count(Nbpf.Kernel.XdpContext ctx) => Nbpf.Kernel.XdpAction.Pass;
+            }
+            """);
+
+        foreach (var compilation in new[] { Host(Shared(Sample)), Host("", Library("Library", Shared(Sample))) })
+        {
+            var run = _harness.Generate(compilation, ("Samples", program.Object));
+
+            Assert.Empty(run.Diagnostics);
+            Assert.Contains("BpfMap<uint, global::Shared.Sample> Samples", run.Text);
+            SkeletonCompile.AssertCompiles(run.Compilation);
+        }
+    }
+
+    /// <summary>A private field where the object has a member changes nothing about the layout, and one too many does: that is still an error.</summary>
+    [Fact]
+    public void A_private_field_is_part_of_the_layout_that_must_be_the_objects()
+    {
+        foreach (var referenced in new[] { false, true })
+        {
+            var same = WithHost("public struct FlowKey { public uint Source; private uint Destination; }", referenced);
+            Assert.Empty(same.Diagnostics);
+            Assert.Contains("global::Shared.FlowKey", same.Text);
+            SkeletonCompile.AssertCompiles(same.Compilation);
+
+            var other = WithHost("public struct FlowKey { public uint Source; private uint _padding; public uint Destination; }", referenced);
+            var error = Assert.Single(other.Diagnostics);
+            Assert.Equal("NBPFGEN002", error.Id);
+            Assert.Contains("field 'Destination' is 4 bytes at offset 8 in the host and 4 bytes at offset 4 in the object", error.GetMessage());
+            Assert.DoesNotContain("global::Shared.FlowKey", other.Text);
+        }
+    }
+
     [Fact]
     public void A_struct_that_matches_is_taken_over_one_of_the_same_name_that_does_not()
     {
