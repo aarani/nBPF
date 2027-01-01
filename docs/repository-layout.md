@@ -5,6 +5,7 @@ src/Nbpf.Core/        Core library: syscalls, program/map wrappers, ring buffer
   build/                 Nbpf.Core.targets: embeds the objects of referenced projects in the host's assembly (BpfObject.Load(Type))
   Native/                bpf(2) syscall layer, bpf_attr structs, errno mapping
   Insns/                 BPF instruction/assembler types
+  Verifier/              Why a refused program was refused: the log parser, the line map and the advice (the compiler uses them too)
   Maps/                  Map CRUD wrappers and the typed views of the other map types
   RingBuf/               Ring buffer consumer (mmap + epoll) and user ring buffer producer
   PerfBuf/               Perf buffer consumer (bpf_perf_event_output)
@@ -54,6 +55,8 @@ website/               The documentation site (https://nbpf.io): a Docusaurus (R
                       helpers, program types and map types by kernel, and the API reference. The project and API pages are generated, not checked in
 tests/Nbpf.Core.Tests/ xUnit tests (require a Linux kernel with BPF support)
 tests/Nbpf.Core.Tests.Programs/ C# programs a kernel refuses, which Nbpf.Core.Tests embeds and loads
+tests/Interop/        C programs built as libbpf programs are, which the loader runs (CI's interop job); link/ has the object that job links
+                      with each of the compiler's
 tests/Nbpf.Btf.Tests/  xUnit tests for the BTF parser (run on any host)
 tests/Nbpf.Elf.Tests/  xUnit tests for the ELF reader (run on any host)
 tests/Nbpf.Testing.Tests/ xUnit tests for the packet builders and reader, against bytes tcpdump reads (run on any host; the test runs are tested in

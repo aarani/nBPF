@@ -79,7 +79,7 @@
   One `AX` section per program section name (`xdp`), holding every program that names it, each with its own `GLOBAL
   FUNC` symbol; `.text` for the functions they call (`LOCAL FUNC`, named `Type_Method`); `.rodata`, `.data` and `.bss`
   (`NOBITS`) for the object's globals, in declaration order, each aligned to its size, with a `GLOBAL OBJECT` symbol at
-  its offset; `.maps` with one 32-byte slot per map and a symbol on each; `license`; `.nbpf.ident`, which names the
+  its offset (a `LOCAL` one for a string literal, as clang's is); `.maps` with one 32-byte slot per map and a symbol on each; `license`; `.nbpf.ident`, which names the
   compiler ([why](verifier-messages.md)); `.BTF`, `.BTF.ext`; and a `.rel<section>` for each section with relocations.
 
   A map or a global is an `R_BPF_64_64` on its `LD_IMM64` against the symbol, and a call is an `R_BPF_64_32` against the
@@ -88,7 +88,8 @@
   names that clang writes differently from us are ours to choose; none matters to a loader.
 - **BTF.** Maps use libbpf's idiom: a struct of `type`, `key`, `value`, `max_entries` pointers whose types carry the
   attributes (`type` and `max_entries` as pointer to array, the length being the value), a `VAR`, and a `.maps`
-  `DATASEC`. Globals are `VAR`s in a `DATASEC` per section, readonly ones `const`.
+  `DATASEC`. Globals are `VAR`s in a `DATASEC` per section, readonly ones `const`, and a string literal's is static. The
+  license is a `VAR` of a `license` `DATASEC`.
 
   C# integers map to the matching C integers, enums to their underlying integer (an enum's constants are not in the
   model), structs to `STRUCT`s by layout. Every function gets a `FUNC_PROTO` and a `FUNC`; an XDP program's `ctx` is a
@@ -116,10 +117,28 @@
     LLVM's `llvm-readelf` and `llvm-objdump` read the files (checked by hand: the repository's
     tests do not need LLVM). Mutations that make a test fail: the wrong relocation type for calls, globals before
     locals in the symbol table, a different map-definition member order.
-- **Not claimed.** No kernel and no libbpf has read these files: `bpftool` and `pahole` are not installed
-  here, so the BTF is checked only against this repository's strict reader. The kernel's BTF validator
-  and verifier read the programs in M6. The loader passed no BTF to the kernel then; it does since
-  [#42](https://github.com/aarani/nBPF/issues/42), and every fixture loads with its BTF.
+- **Read by others too.** Kernels load every fixture with its BTF (since
+  [#42](https://github.com/aarani/nBPF/issues/42)), and CI has libbpf load and link every one ([below](#static-linking)).
+
+## Static linking
+
+libbpf's static linker (`bpftool gen object`) links an object the compiler wrote, on its own or with clang's
+([#262](https://github.com/aarani/nBPF/issues/262)). What it asks, and how the object meets it:
+
+- **Every global or weak symbol has a variable or function of its name in the BTF**, not a static one. This is why the
+  license is described, which nothing else needs.
+- **A name is defined once**, unless all but one definition is weak. What the compiler makes up is therefore not
+  global: a string literal (`__str0`) is each object's own, and the USDT spec map, which every object on a USDT probe
+  has, is weak, as libbpf's `usdt.bpf.h` declares it. Names you choose clash as they do in C: two programs, maps or
+  globals of one name do not link. To share a map with a C object, declare it `__weak` there, with the same definition.
+- **Two declarations of one kernel function or variable agree.** A variable's type is compared member by member with
+  what it holds by value, so a `[Ksym]` structure is written from the pinned BTF as clang writes it from `vmlinux.h`
+  (`KernelVariableTypes`): in full what is held, by name what is pointed at. As between two C objects, it links with a
+  declaration whose `vmlinux.h` has the structure as the pinned kernel does.
+- **`license` sections are byte for byte the same**, as between any two objects: link objects of one license.
+
+What is linked has no `.nbpf.ident`: the linker leaves string tables out, so a refusal of a linked object is advised
+in [the general words](verifier-messages.md).
 
 ## Backend notes
 

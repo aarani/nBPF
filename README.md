@@ -39,7 +39,7 @@
   as members.
 - **Tests without traffic.** [`Nbpf.Testing`](https://nbpf.io/learn/how-to/test-a-program) builds packets and runs your
   program on them in the kernel.
-- **Run on real kernels.** CI boots nine of them, from 5.4 to 7.4, and has libbpf load what the compiler writes.
+- **Run on real kernels.** CI boots nine of them, from 5.4 to 7.4, and has libbpf load and link what the compiler writes.
 
 Curious first? The [playground](https://nbpf.io/playground) compiles C# programs in your browser.
 

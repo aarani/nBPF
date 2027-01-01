@@ -48,7 +48,7 @@ Design and reference documents of nBPF, one topic to a file. The user guides and
 - [compiler/kernel-pointers.md](compiler/kernel-pointers.md): KPtr<T>, how a program follows kernel pointers, and which reads are direct or probe reads.
 - [compiler/pipeline-il-reader-and-ir.md](compiler/pipeline-il-reader-and-ir.md): from Roslyn's IL to SSA IR, and the null-check analysis.
 - [compiler/restriction-checker.md](compiler/restriction-checker.md): the C# that BPF cannot express, its diagnostics and the stack accounting.
-- [compiler/backend-and-object-writer.md](compiler/backend-and-object-writer.md): instruction selection, register allocation, and the ELF, BTF and BTF.ext it writes.
+- [compiler/backend-and-object-writer.md](compiler/backend-and-object-writer.md): instruction selection, register allocation, the ELF, BTF and BTF.ext it writes, and linking them with bpftool.
 - [compiler/command-line.md](compiler/command-line.md): dump, ir, asm, obj and verify, run from the repository.
 - [compiler/helpers.md](compiler/helpers.md): the generated helper table, which program types may call what, and helpers that take more than integers.
 - [compiler/map-types.md](compiler/map-types.md): every map type beyond the array and hash tables, as C# declarations.
