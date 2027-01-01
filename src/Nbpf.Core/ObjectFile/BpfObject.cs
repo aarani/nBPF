@@ -5,6 +5,7 @@ using Nbpf.Btf;
 using Nbpf.Core.Insns;
 using Nbpf.Core.Maps;
 using Nbpf.Core.Native;
+using Nbpf.Core.Verifier;
 using Nbpf.Elf;
 using Nbpf.Shared;
 
@@ -277,18 +278,21 @@ public sealed class BpfObject : IDisposable
                     // The log counts instructions of the linked program: say which program, and how it was put together.
                     refused.ProgramName = linked.Name;
                     refused.Segments = linked.Segments;
+                    refused.Explain(VerifierRefusals.TryExplain(refused, refused.VerifierLog, linked.Segments, objectFile));
                     throw;
                 }
                 catch (BpfFeatureUnsupportedException missing)
                 {
                     missing.ProgramName = linked.Name;
                     missing.Segments = linked.Segments;
+                    missing.Explain(VerifierRefusals.TryExplain(missing, missing.VerifierLog, linked.Segments, objectFile));
                     throw;
                 }
                 catch (BpfProgramTooLargeException tooBig)
                 {
                     tooBig.ProgramName = linked.Name;
                     tooBig.Segments = linked.Segments;
+                    tooBig.Explain(VerifierRefusals.TryExplain(tooBig, tooBig.VerifierLog, linked.Segments, objectFile));
                     throw;
                 }
                 finally

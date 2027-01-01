@@ -17,6 +17,28 @@ internal sealed record Refusal(string Code, string Message, SourceLine? Location
 /// </summary>
 internal static class VerifierRefusals
 {
+    /// <summary>
+    /// The refusal explained for the loader to put on its exception, or null when there is no log to explain. It throws nothing: what the caller gets is the
+    /// kernel's refusal, with its log, whatever becomes of the explanation.
+    /// </summary>
+    internal static Refusal? TryExplain(BpfException refused, string log, IReadOnlyList<BpfInsnSegment> segments, byte[] objectFile, string? kernelRelease = null)
+    {
+        if (log.Length == 0)
+            return null;
+        try
+        {
+            return Explain(refused, log, segments, objectFile, kernelRelease ?? RunningRelease());
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The refusal explained. A part that cannot be worked out (an object that cannot be read again, a rule that fails on what the log says) is left out,
+    /// and what remains is the kernel's reason.
+    /// </summary>
     /// <param name="refused">The loader's exception, which tells an <c>E2BIG</c> and a log that filled from other refusals.</param>
     /// <param name="log">The verifier's log, which is not empty.</param>
     /// <param name="segments">Where the refused program's instructions came from in the object.</param>
@@ -24,7 +46,7 @@ internal static class VerifierRefusals
     /// <param name="kernelRelease">The release of the kernel that refused it, when known.</param>
     internal static Refusal Explain(BpfException refused, string log, IReadOnlyList<BpfInsnSegment> segments, byte[] objectFile, string? kernelRelease)
     {
-        var context = new AdviceContext(segments.Count > 0 ? segments[0].Section : "", LicenseOf(objectFile), kernelRelease);
+        var context = new AdviceContext(segments.Count > 0 ? segments[0].Section : "", OrNull(() => LicenseOf(objectFile)), kernelRelease);
 
         var verdict = VerifierLog.Parse(log);
 
@@ -36,16 +58,40 @@ internal static class VerifierRefusals
         // stopped. For a program refused after a log that filled, the likeliest cause is a walk too long to log: a loop.
         else if (refused is BpfVerifierException { Errno: 28 })
             verdict = verdict with { Reason = ["the verifier's log filled up before it said why (ENOSPC): the program was refused after a very long walk", .. verdict.Reason] };
-        var advice = VerifierAdvice.Explain(verdict, context);
+        var advice = OrNull(() => VerifierAdvice.Explain(verdict, context)) ?? VerifierAdvice.Unexplained(verdict.ReasonText);
 
         var insn = advice.Insn ?? verdict.Insn;
-        var location = insn is { } at && segments.Count > 0 ? new LineMap(objectFile).Find(segments, at) : null;
+        SourceLine? location = null;
+        if (insn is { } at && segments.Count > 0)
+        {
+            try
+            {
+                location = new LineMap(objectFile).Find(segments, at);
+            }
+            catch (Exception)
+            {
+                // An object whose line info cannot be read says no line.
+            }
+        }
+
         return new Refusal(advice.Code, advice.Message, location);
     }
 
     /// <summary>The release of the kernel this process runs on, or null off Linux.</summary>
     internal static string? RunningRelease() =>
         OperatingSystem.IsLinux() && File.Exists("/proc/sys/kernel/osrelease") ? File.ReadAllText("/proc/sys/kernel/osrelease").Trim() : null;
+
+    private static T? OrNull<T>(Func<T?> read) where T : class
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
     private static string? LicenseOf(byte[] objectFile) =>
         ElfReader.Read(objectFile).FindSection("license") is { } section ? System.Text.Encoding.ASCII.GetString(section.Data).TrimEnd('\0') : null;

@@ -106,9 +106,12 @@ internal static partial class VerifierAdvice
                 "the verifier could not prove this packet access is inside the packet. Packet.TryRead, Has and RefAt emit the check it needs; " +
                 $"if this came from them, please report it with the program{kernel}.");
 
-        return new Advice(VerifierCodes.Refused,
-            $"the kernel's verifier refused the program here: {(reason.Length > 0 ? reason : "no reason in its log")}.");
+        return Unexplained(reason);
     }
+
+    /// <summary>A refusal no rule has advice for: the kernel's words and the line they point to.</summary>
+    internal static Advice Unexplained(string reason) =>
+        new(VerifierCodes.Refused, $"the kernel's verifier refused the program here: {(reason.Length > 0 ? reason : "no reason in its log")}.");
 
     /// <summary>What was not given back, by the call that took it.</summary>
     private static string ExplainLeak(string takenBy)
