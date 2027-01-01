@@ -101,7 +101,7 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
         var layouts = new HostLayouts(compilation);
         Diagnostic? refused = null;
         var assemblies = new[] { compilation.Assembly }.Concat(compilation.SourceModule.ReferencedAssemblySymbols.Where(a => !Skipped(a.Name)));
-        foreach (var type in assemblies.SelectMany(a => Search(a.GlobalNamespace, shape)))
+        foreach (var type in assemblies.SelectMany(a => Search(a.GlobalNamespace, shape)).Where(type => Nameable(compilation, type)))
         {
             if (layouts.Difference(type, shape.Btf) is not { } difference)
                 return type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
@@ -147,7 +147,7 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
                         yield return inNamespace;
                     break;
                 case INamedTypeSymbol type:
-                    if (type.TypeKind == TypeKind.Struct && type.Name == shape.Name && type.DeclaredAccessibility == Accessibility.Public && type.TypeParameters.Length == 0 && Matches(type, shape))
+                    if (type.TypeKind == TypeKind.Struct && type.Name == shape.Name && type.DeclaredAccessibility == Accessibility.Public && Matches(type, shape))
                         yield return type;
                     if (type.DeclaredAccessibility == Accessibility.Public)
                         foreach (var inType in Search(type, shape))
@@ -155,6 +155,33 @@ public sealed class SkeletonGenerator : IIncrementalGenerator
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// Whether the generated class could write this type's name and give it to a map: it is not a <c>ref struct</c> (which is no type argument), neither it nor a type
+    /// it is in is generic (its name would need their arguments) or obsolete as an error, and its full name reaches it: one two references both declare does not, and
+    /// neither does a reference that only an <c>extern alias</c> names.
+    /// </summary>
+    private static bool Nameable(Compilation compilation, INamedTypeSymbol type)
+    {
+        if (type.IsRefLikeType)
+            return false;
+
+        var name = type.MetadataName;
+        for (var at = type; at is not null; at = at.ContainingType)
+        {
+            if (at.TypeParameters.Length > 0 || at.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.ObsoleteAttribute"
+                    && a.ConstructorArguments.Length == 2 && a.ConstructorArguments[1].Value is true))
+                return false;
+            if (!SymbolEqualityComparer.Default.Equals(at, type))
+                name = at.MetadataName + "+" + name;
+        }
+        for (var space = type.ContainingNamespace; space is { IsGlobalNamespace: false }; space = space.ContainingNamespace)
+            name = space.MetadataName + "." + name;
+
+        var aliases = compilation.GetMetadataReference(type.ContainingAssembly)?.Properties.Aliases ?? default;
+        return (aliases.IsDefaultOrEmpty || aliases.Contains(MetadataReferenceProperties.GlobalAlias))
+            && SymbolEqualityComparer.Default.Equals(compilation.GetTypeByMetadataName(name), type);
     }
 
     private static bool Matches(INamedTypeSymbol type, StructShape shape)
