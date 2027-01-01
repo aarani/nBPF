@@ -20,7 +20,8 @@ sudo=""
 
 compiler=src/Nbpf.Compiler/bin/Release/net10.0/Nbpf.Compiler.dll
 fixtures=tests/Nbpf.Compiler.Fixtures/bin/Release/net10.0/Nbpf.Compiler.Fixtures.dll
-[ -f "$compiler" ] && [ -f "$fixtures" ] || { echo "error: build the solution in Release first" >&2; exit 2; }
+negative=tests/Nbpf.Compiler.NegativeFixtures/bin/Release/net10.0/Nbpf.Compiler.NegativeFixtures.dll
+[ -f "$compiler" ] && [ -f "$fixtures" ] && [ -f "$negative" ] || { echo "error: build the solution in Release first" >&2; exit 2; }
 
 mountpoint -q /sys/fs/bpf || $sudo mount -t bpf bpf /sys/fs/bpf
 refs=(--ref src/Nbpf.Kernel/bin/Release/net10.0 --ref src/Nbpf.Kernel.Types/bin/Release/net10.0 --ref artifacts/kernel-types)
@@ -94,6 +95,13 @@ for pair in "MapIterators TaskIterator" "NamedProbes UsdtProbes"; do
     read -r first second <<< "$pair"
     link "$first+$second" "$out/$first.bpf.o" "$out/$second.bpf.o" && load "$first+$second" "$out/linked/$first+$second.o" "$first" "$second"
 done
+
+# A kernel variable of a structure's type, which the linker compares member by member with the partner's. No fixture has one: NewerKsyms needs Linux 6.8, and is among
+# the negative fixtures, which are mostly wrong on purpose.
+dotnet "$compiler" obj "$negative" --type NewerKsyms --target-kernel 6.8 --out "$out/ksym" "${refs[@]}" > "$out/compile-ksym.log" 2>&1 \
+    || { cat "$out/compile-ksym.log"; echo "error: the compiler failed" >&2; exit 2; }
+load NewerKsyms "$out/ksym/NewerKsyms.bpf.o" NewerKsyms
+link NewerKsyms.partner "$out/ksym/NewerKsyms.bpf.o" "$partner/partner.bpf.o" && load NewerKsyms.partner "$out/linked/NewerKsyms.partner.o" NewerKsyms
 $sudo rm -rf "$pins"
 
 echo "$checked objects, $((checked - failed)) loaded by libbpf, $((failed - unexpected)) refused as expected, $unexpected unexpected, $unlinked not linked"

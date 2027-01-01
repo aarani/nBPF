@@ -69,6 +69,23 @@ public class StaticLinkerTests
     }
 
     [Fact]
+    public void A_kernel_variable_has_the_type_the_pinned_kernel_gives_it_as_clang_writes_it()
+    {
+        // The linker compares this with another object's declaration of the variable, member by member.
+        var btf = BtfReader.Read(ElfReader.Read(KernelHelperTests.NewerKernel("NewerKsyms")).FindSection(".BTF")!.Data);
+        var variables = btf.Types.OfType<IBtfVar>().ToDictionary(v => v.Name);
+
+        var queue = Assert.IsAssignableFrom<IBtfStruct>(variables["runqueues"].Type);
+        Assert.Equal("rq", queue.Name);
+        Assert.True(queue.Members.Count > 50, $"struct rq has {queue.Members.Count} members");
+        Assert.Contains(queue.Members, m => m.Name == "cfs" && m.Type is IBtfStruct { Name: "cfs_rq", Members.Count: > 0 }); // held by value: in full
+        var idle = Assert.Single(queue.Members, m => m.Name == "idle"); // struct task_struct *: what it points at is there by name alone
+        Assert.IsAssignableFrom<IBtfStruct>(Assert.IsAssignableFrom<IBtfPtr>(idle.Type).Pointee);
+        Assert.Empty(((IBtfStruct)((IBtfPtr)idle.Type).Pointee!).Members);
+        Assert.IsAssignableFrom<IBtfInt>(variables["bpf_prog_active"].Type);
+    }
+
+    [Fact]
     public void A_string_literal_is_the_objects_own()
     {
         var literals = Fixtures.Value.SelectMany(f => f.Elf.Symbols.Where(s => s.Name.StartsWith("__str", StringComparison.Ordinal)).Select(s => (f.Btf, Symbol: s))).ToList();

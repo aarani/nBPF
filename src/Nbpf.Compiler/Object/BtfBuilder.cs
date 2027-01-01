@@ -116,11 +116,19 @@ internal sealed class BtfBuilder
         return _enums[(name, bytes)] = Add(String(Identifier(name)), KindEnum, 1, (uint)bytes, tail: [String(Identifier(name + "_none")), 0u]);
     }
 
+    /// <summary>A named 64-bit enum with one value, for one a kernel structure holds: a matcher compares its name and size.</summary>
+    internal int NamedEnum64(string name, int bytes) => Add(String(Identifier(name)), KindEnum64, 1, (uint)bytes, tail: [String(Identifier(name + "_none")), 0u, 0u]);
+
     /// <summary>An anonymous unsigned 64-bit enum with one value, which is libbpf's <c>__ulong</c>: how a map definition says a number wider than 32 bits.</summary>
     internal int Enum64(string valueName, ulong value) => Add(0, KindEnum64, 1, 8, tail: [String(valueName), (uint)value, (uint)(value >> 32)]);
 
     /// <summary>A struct. Members must be listed in order of offset.</summary>
-    internal int Struct(string name, int sizeBytes, IReadOnlyList<BtfMemberSpec> members)
+    internal int Struct(string name, int sizeBytes, IReadOnlyList<BtfMemberSpec> members) => Aggregate(KindStruct, name, sizeBytes, members);
+
+    /// <summary>A union.</summary>
+    internal int Union(string name, int sizeBytes, IReadOnlyList<BtfMemberSpec> members) => Aggregate(KindUnion, name, sizeBytes, members);
+
+    private int Aggregate(int kind, string name, int sizeBytes, IReadOnlyList<BtfMemberSpec> members)
     {
         // With a bit-field in it a struct is written with the kind flag: every member's offset word carries its bit-field size in the top byte.
         var kindFlag = members.Any(m => m.BitfieldSize > 0);
@@ -133,7 +141,7 @@ internal sealed class BtfBuilder
         }
 
         var start = _types.Count;
-        var id = Add(name.Length == 0 ? 0 : String(Identifier(name)), KindStruct, members.Count, (uint)sizeBytes, kindFlag, tail: [.. tail]);
+        var id = Add(name.Length == 0 ? 0 : String(Identifier(name)), kind, members.Count, (uint)sizeBytes, kindFlag, tail: [.. tail]);
         _structAt[id] = start;
         return id;
     }

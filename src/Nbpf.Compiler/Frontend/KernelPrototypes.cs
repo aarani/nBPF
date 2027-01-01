@@ -74,6 +74,9 @@ internal static class KernelPrototypes
 
     internal static bool HasStructure(string name) => FindType(name, BtfKind.Struct) is not null;
 
+    /// <summary>The structure or else the union of this name in the pinned kernel or a module of it, or null.</summary>
+    internal static IBtfType? Aggregate(string name) => FindType(name, BtfKind.Struct) ?? FindType(name, BtfKind.Union);
+
     /// <summary>A structure of the pinned kernel.</summary>
     internal static IBtfStruct Structure(string name) => (IBtfStruct)(FindType(name, BtfKind.Struct)
         ?? throw new InvalidOperationException($"internal compiler error: the pinned kernel BTF has no struct {name}"));
