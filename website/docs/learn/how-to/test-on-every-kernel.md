@@ -61,8 +61,18 @@ You can also give it one project, `dotnet nbpf test Tests/Tests.csproj`, and pas
 Test projects of both kinds that `dotnet test` knows work: those with `Microsoft.NET.Test.Sdk` (VSTest), and those of Microsoft.Testing.Platform, such as
 [MSTest's and xunit v3's](https://github.com/aarani/nBPF/tree/main/examples/TestingPlatform), which are programs of their own.
 
-The virtual machine has .NET, a shell and the basic commands of Microsoft's Ubuntu runtime image. It has no `ip`, `tc`, `ping` or `bpftool`, so a test that
-runs one of them fails there. Tests that use [`Nbpf.Testing`](test-a-program.md) need none of them.
+### Tests that set up a network
+
+The virtual machine has .NET, a shell, the basic commands of Microsoft's Ubuntu runtime image, and `ip`, `tc`, `ss`, `bridge`, `ping`, `nft`, `iptables`,
+`ethtool`, `bpftool` and `modprobe`. Your tests run as root in it, so one can make a network namespace and a veth pair, attach your program to it and send
+real packets through. [`examples/Network`](https://github.com/aarani/nBPF/tree/main/examples/Network) does that with the tutorial's firewall:
+
+```bash
+dotnet nbpf test examples/Network
+```
+
+`iptables` there is the one that writes nftables rules, as on Ubuntu. To try a program on a single packet without any of this, use
+[`Nbpf.Testing`](test-a-program.md).
 
 ## 4. Read the report
 
