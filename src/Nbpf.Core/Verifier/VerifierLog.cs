@@ -76,7 +76,12 @@ internal static partial class VerifierLog
     [GeneratedRegex(@"^(\d+: )?;( |$)")]
     private static partial Regex SourceLine();
 
-    [GeneratedRegex(@"^(processed \d+ insns|cur state:|old state:|verification time|max_states_per_insn|stack depth)")]
+    /// <summary>
+    /// Where the reason ends: the summary, a dump of states, or the report that from 7.3 follows the kernel's one-line reason (<c>Verification failed: Policy:
+    /// ...</c>, then why, the source and instructions around it, and a suggestion). The report says the reason again, at length, and prints kernel addresses,
+    /// which differ from load to load; it stays in the log.
+    /// </summary>
+    [GeneratedRegex(@"^(processed \d+ insns|cur state:|old state:|verification time|max_states_per_insn|stack depth|Verification failed:)")]
     private static partial Regex Stop();
 
     /// <summary>

@@ -46,6 +46,10 @@
   register state is `R1_w=` or `R1=`), so each rule matches both. A loop on packet data is refused on both with "The
   sequence of 8193 jumps is too complex", a limit I did not know of, and an uninitialized stack read is accepted for a
   privileged loader, so it is not a refusal to explain.
+
+  From 7.3 a report of several lines follows the reason (`Verification failed: ...`, with the source, the instructions and
+  a suggestion). The reason ends where it begins, since it says the same at length and prints kernel addresses, and it
+  stays in `VerifierLog`.
 - **How 5.15 words a refusal.** A walk that runs out of budget leaves precision-backtracking lines and register-state dumps
   after its last instruction, not a reason, and a log that fills up makes the kernel return **ENOSPC in place of whatever
   it refused with**. The translation ignores those lines, takes an E2BIG as "the verifier gave up", and takes an ENOSPC
