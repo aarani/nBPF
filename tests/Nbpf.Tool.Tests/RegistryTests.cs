@@ -175,3 +175,50 @@ public class PublisherTests
         Assert.Equal("https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.1.196.tar.xz", KernelPublisher.SourceUrl("6.1.196").ToString());
     }
 }
+
+public class TestRunnerTests
+{
+    private static byte[] Package(params string[] entries)
+    {
+        var bytes = new MemoryStream();
+        using (var zip = new ZipArchive(bytes, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var name in entries)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                writer.Write(name);
+            }
+        }
+
+        return bytes.ToArray();
+    }
+
+    [Theory]
+    [InlineData("net9.0")]
+    [InlineData("net10.0")]
+    public void The_console_runner_is_taken_from_the_folder_that_holds_it(string framework)
+    {
+        using var directory = new TemporaryDirectory();
+        var folder = $"contentFiles/any/{framework}/";
+
+        Registry.TestRunner.Extract(
+            Package(
+                folder + "vstest.console.dll", folder + "Extensions/logger.dll", folder + "de/x.resources.dll", folder + "TestHostNetFramework/testhost.exe",
+                "lib/net462/other.dll"),
+            directory.Path);
+
+        Assert.Equal(
+            ["Extensions/logger.dll", "vstest.console.dll"],
+            Directory.GetFiles(directory.Path, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(directory.Path, f).Replace('\\', '/')).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void A_package_without_the_runner_or_with_a_path_above_its_directory_is_refused()
+    {
+        using var directory = new TemporaryDirectory();
+
+        Assert.Throws<ToolException>(() => Registry.TestRunner.Extract(Package("lib/net10.0/other.dll"), directory.Path));
+        Assert.Throws<ToolException>(() => Registry.TestRunner.Extract(
+            Package("contentFiles/any/net10.0/vstest.console.dll", "contentFiles/any/net10.0/../../../escape"), Path.Combine(directory.Path, "inside")));
+    }
+}

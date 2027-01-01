@@ -12,7 +12,6 @@ internal static class TestRunner
     public const string Version = "18.0.1";
 
     private const string Sha512 = "d915ee261f56ad7e73e4080381ad9588473c905576c7fb7222edbd098e68e506a3513ad14b64846813ff768dca12c38bf49a8151c28d7160703fc278fb7aed0f";
-    private const string Folder = "contentFiles/any/net9.0/";
 
     private static readonly Uri Package =
         new($"https://api.nuget.org/v3-flatcontainer/microsoft.testplatform.cli/{Version}/microsoft.testplatform.cli.{Version}.nupkg");
@@ -60,16 +59,20 @@ internal static class TestRunner
         return directory;
     }
 
-    private static void Extract(byte[] package, string directory)
+    /// <summary>The console runner's files, from the folder of the package that holds it, whichever .NET that is built for.</summary>
+    internal static void Extract(byte[] package, string directory)
     {
         using var archive = new ZipArchive(new MemoryStream(package), ZipArchiveMode.Read);
+        var console = archive.Entries.FirstOrDefault(e => e.FullName.StartsWith("contentFiles/any/net", StringComparison.Ordinal) && e.FullName.EndsWith("/vstest.console.dll", StringComparison.Ordinal))
+            ?? throw new ToolException("The test runner's package has no vstest.console.dll.");
+        var folder = console.FullName[..^"vstest.console.dll".Length];
         var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
         foreach (var entry in archive.Entries)
         {
             // Only the console runner: the package also has .NET Framework's test host and translations of every message.
-            if (!entry.FullName.StartsWith(Folder, StringComparison.Ordinal) || entry.FullName.EndsWith('/'))
+            if (!entry.FullName.StartsWith(folder, StringComparison.Ordinal) || entry.FullName.EndsWith('/'))
                 continue;
-            var name = entry.FullName[Folder.Length..];
+            var name = entry.FullName[folder.Length..];
             if (name.StartsWith("TestHostNetFramework/", StringComparison.Ordinal) || name.EndsWith(".resources.dll", StringComparison.Ordinal))
                 continue;
             var path = Path.GetFullPath(Path.Combine(directory, name));
