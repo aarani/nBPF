@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Nbpf.Live;
@@ -15,6 +16,19 @@ internal sealed record LiveObjects(
     EquatableArray<(string Assembly, string Error)> Failed)
 {
     internal static readonly LiveObjects None = new(default, default, default, default);
+
+    /// <summary>How many compiled objects have been parsed since the process started, which the tests of what runs again count.</summary>
+    internal static long Parsed;
+
+    // The description of each compiled object, by its bytes: the live compiler hands back the same ones for an object that has not changed, and this stage
+    // runs on every edit of the host.
+    private static readonly ConditionalWeakTable<byte[], ObjectDescription> Descriptions = new();
+
+    private static ObjectDescription Describe(string name, byte[] bytes) => Descriptions.GetValue(bytes, read =>
+    {
+        Interlocked.Increment(ref Parsed);
+        return ObjectDescription.Read(name, read);
+    });
 
     /// <summary>
     /// Whether a build of that project would write objects for the host, which <c>Nbpf.Compiler.targets</c> says on its assembly: a project it is turned off in, or
@@ -44,7 +58,7 @@ internal sealed record LiveObjects(
                 var unbuilt = new List<(string, string)>();
                 foreach (var shape in LiveCompiler.Shapes(project, token).OrderBy(s => s.Name, StringComparer.Ordinal))
                     if (shape.ObjectFile is { } bytes)
-                        built.Add((assembly, ObjectDescription.Read(shape.Name, bytes)));
+                        built.Add((assembly, Describe(shape.Name, bytes)));
                     else
                         unbuilt.Add((assembly, shape.Name));
                 projects.Add(assembly);

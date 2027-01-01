@@ -133,11 +133,11 @@ public class LiveSkeletonTests
         Assert.Empty(Text(Driver(Host(Program("NotMade", marker: "")))));
     }
 
-    private static (long Compiled, long Emitted) Counted(Action action)
+    private static (long Compiled, long Emitted, long Parsed) Counted(Action action)
     {
-        var (compiled, emitted) = (LiveCompiler.Compiled, LiveCompiler.Emitted);
+        var (compiled, emitted, parsed) = (LiveCompiler.Compiled, LiveCompiler.Emitted, LiveObjects.Parsed);
         action();
-        return (LiveCompiler.Compiled - compiled, LiveCompiler.Emitted - emitted);
+        return (LiveCompiler.Compiled - compiled, LiveCompiler.Emitted - emitted, LiveObjects.Parsed - parsed);
     }
 
     private static IEnumerable<IncrementalStepRunReason> Reasons(GeneratorDriver driver, string step) =>
@@ -152,17 +152,18 @@ public class LiveSkeletonTests
         var program = Program("Unrelated");
         var host = Host(program);
         GeneratorDriver driver = null!;
-        Assert.Equal(2, Counted(() => driver = Driver(host)).Compiled);
+        var first = Counted(() => driver = Driver(host));
+        Assert.Equal((2, 2), (first.Compiled, first.Parsed));
 
-        // In the host, and in the program's project.
+        // In the host, and in the program's project: nothing is compiled, emitted or parsed.
         var edited = host.ReplaceSyntaxTree(host.SyntaxTrees.Single(), CSharpSyntaxTree.ParseText("public class Application { int x; }"));
         GeneratorDriver again = null!;
-        Assert.Equal((0, 0), Counted(() => again = driver.RunGenerators(edited)));
+        Assert.Equal((0, 0, 0), Counted(() => again = driver.RunGenerators(edited)));
         AssertUnchanged(again, SkeletonGenerator.LiveStep);
         AssertUnchanged(again, SkeletonGenerator.SkeletonsStep);
 
         var other = program.AddSyntaxTrees(SourceProject.Tree("/k/Other.cs", "public static class Other { }"));
-        Assert.Equal((0, 0), Counted(() => again = driver.RunGenerators(Host(other))));
+        Assert.Equal((0, 0, 0), Counted(() => again = driver.RunGenerators(Host(other))));
         AssertUnchanged(again, SkeletonGenerator.LiveStep);
         AssertUnchanged(again, SkeletonGenerator.SkeletonsStep);
     }
@@ -176,12 +177,12 @@ public class LiveSkeletonTests
         // Its body only: the object says the same, and no class is written.
         var body = Edit(program, "/k/Second.cs", text => text.Replace("seen += 1", "seen += 2"));
         GeneratorDriver again = null!;
-        Assert.Equal((1, 1), Counted(() => again = driver.RunGenerators(Host(body))));
+        Assert.Equal((1, 1, 1), Counted(() => again = driver.RunGenerators(Host(body))));
         AssertUnchanged(again, SkeletonGenerator.SkeletonsStep);
 
         // A global added to it: that class is written, and the other is not.
         var declared = Edit(program, "/k/Second.cs", text => text.Replace("static ulong seen;", "static ulong seen;\n    static ulong dropped;"));
-        Assert.Equal((1, 1), Counted(() => again = driver.RunGenerators(Host(declared))));
+        Assert.Equal((1, 1, 1), Counted(() => again = driver.RunGenerators(Host(declared))));
         var reasons = Reasons(again, SkeletonGenerator.SkeletonsStep).ToList();
         Assert.Contains(reasons[0], new[] { IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged });
         Assert.Equal(IncrementalStepRunReason.Modified, reasons[1]);
