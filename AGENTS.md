@@ -5,31 +5,34 @@ Instructions for AI agents (and contributors) working in this repository.
 ## Hard rule: keep docs in sync
 
 After **any** change to this repository — code, build files, tests, phasing,
-whatever — update [STATUS.md](STATUS.md), [DESIGN.md](DESIGN.md) and, when a
-newcomer would notice, [README.md](README.md) if the change makes anything in them outdated. This is not optional and not
-best-effort; treat it as part of the change itself, not a follow-up.
+whatever — update the documents it makes outdated: the ones under
+[docs/](docs/README.md) and, when a newcomer would notice, [README.md](README.md).
+This is not optional and not best-effort; treat it as part of the change itself,
+not a follow-up.
 
 Specifically:
 
-- **STATUS.md** describes what exists and works *today*: build/test
-  instructions, repo layout, requirements, and the "Current status" section.
-  If you add, remove, or move a project/directory, change how tests are run,
-  change the target framework, or complete/start a phase, update STATUS.md
-  in the same change.
+- **docs/** is one topic to a file. [docs/README.md](docs/README.md) lists every
+  file with a line saying what is in it: read that first and open what the change
+  touches. Put new material in the file of its topic. A topic with no file gets
+  a new one, named for what is in it, and a line in the index. Keep files small
+  and paragraphs short; split a file that has grown to cover two topics. Do not
+  start a catch-all status file, and do not write run results or test counts into
+  these documents.
+- **docs/roadmap-and-phases.md** is the plan. If a change completes a phase,
+  alters the architecture the documents describe, or contradicts a decision
+  recorded there, revise the document — or, if the plan itself changed, say so
+  explicitly rather than leaving stale text.
+- Scripts in `eng/` are described in `eng/README.md`, directories in
+  `docs/repository-layout.md`, how tests are run in `docs/testing/`.
 - **README.md** is the short introduction a newcomer reads first: what the
   project is, why use it, a quick start, whether it is ready and what does not
   work yet, how to build and test. Keep it short and its code samples working
   (build them when you change what they use). Update it when the "Why nBPF"
   list, the quick start, the requirements, the "Is it ready?" section or the
-  layout list changes; the detail belongs in STATUS.md. It does not list what
+  layout list changes; the detail belongs in docs/. It does not list what
   works: a change that fills a gap deletes that gap's line under "What does not
   work yet", and one that leaves a user-visible gap adds a line with its issue.
-- **DESIGN.md** is the plan: goals, architecture, phasing, and the
-  `Status`/`Target` line at the top. If a change completes a phase, alters
-  the architecture it describes, or contradicts a decision recorded there,
-  update DESIGN.md — either revise the section or, if the plan itself
-  changed, say so explicitly rather than leaving stale text.
-
 - **KERNELS.md** is the kernel support policy: which series are supported, and how one stops being. If you add or
   remove a kernel in `.github/workflows/live-kernels.yml`, or move a floor, update KERNELS.md in the same change.
 

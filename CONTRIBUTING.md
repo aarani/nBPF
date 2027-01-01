@@ -5,8 +5,8 @@ first saves you work.
 
 ## Build and test
 
-You need the .NET 10 SDK. [README.md](README.md#building-and-testing) has the commands, and [STATUS.md](STATUS.md#testing) says more about each
-kind of test.
+You need the .NET 10 SDK. [README.md](README.md#building-and-testing) has the commands, and [running the tests](docs/testing/running-tests.md) says
+more about each kind of test.
 
 ```bash
 dotnet build

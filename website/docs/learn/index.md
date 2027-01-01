@@ -49,7 +49,7 @@ it is built and run on every change to nBPF.
 - [Load an object file you already have](how-to/load-an-object.md), with no libbpf
 - [See what the compiler made](how-to/inspect.md)
 - The [API reference](/api) and [which kernel has what](/availability)
-- [What works today](/guide/status), in full detail
+- The [project documents](/guide/docs), one topic to a page
 
 ## Is nBPF ready?
 
