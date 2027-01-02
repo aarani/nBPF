@@ -32,12 +32,17 @@ FROM base
 LABEL org.opencontainers.image.source=https://github.com/aarani/nBPF
 ARG SNAPSHOT=20270101T000000Z
 # apt reads Ubuntu's archive as it was at SNAPSHOT, so that this file gives the same packages whenever it is built, and checks it with the archive's signature.
+# snapshot.ubuntu.com answers with 503 for minutes at a time now and then, longer than apt's own retries last.
 RUN set -eu; \
     . /etc/os-release; \
     rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*; \
     printf 'Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/%s\nSuites: %s %s-updates %s-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
         "$SNAPSHOT" "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" > /etc/apt/sources.list.d/ubuntu.sources; \
-    apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=5 update; \
-    DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends ethtool iproute2 iptables iputils-ping kmod nftables; \
+    for attempt in 1 2 3 4 5; do \
+        apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=5 -o APT::Update::Error-Mode=any update \
+            && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends ethtool iproute2 iptables iputils-ping kmod nftables && break; \
+        [ "$attempt" != 5 ] || exit 1; \
+        sleep $((attempt * 30)); \
+    done; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /var/log/apt /var/log/dpkg.log
 COPY --from=bpftool /out/bpftool /usr/sbin/bpftool
