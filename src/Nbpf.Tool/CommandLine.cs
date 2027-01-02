@@ -53,6 +53,8 @@ internal static class CommandLine
           --offline               fetch nothing: everything must be cached
           --registry <repository> where kernels are published (ghcr.io/aarani/nbpf-kernels, or NBPF_KERNEL_REGISTRY)
           --kernel-dir <dir>      take kernels from eng/build-kernel.sh's output instead (or NBPF_KERNEL_DIR)
+          --guest-registry <repository>  where the guest's image is published (ghcr.io/aarani/nbpf-guest, or NBPF_GUEST_REGISTRY)
+          --guest-root <tar>      boot this root file system instead (or NBPF_GUEST_ROOT): eng/guest-image.cs -- root writes one
           --plan                  say what would be booted and run, and stop
           --verbose               print the guest's output as it comes
 
@@ -159,6 +161,12 @@ internal static class CommandLine
                     break;
                 case "--registry":
                     options.Registry = Value();
+                    break;
+                case "--guest-registry":
+                    options.GuestRegistry = Value();
+                    break;
+                case "--guest-root":
+                    options.GuestRoot = Value();
                     break;
                 case "--kernel-dir":
                     options.KernelDirectory = Value();

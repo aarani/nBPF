@@ -22,12 +22,9 @@
     <ProjectReference Include="../Nbpf.Compiler/Nbpf.Compiler.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Ubuntu's packages are zstd-compressed, which .NET 10 has no reader for (MIT). -->
-    <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
-  </ItemGroup>
-  <ItemGroup>
     <InternalsVisibleTo Include="Nbpf.Tool.Tests" />
     <InternalsVisibleTo Include="publish-kernels" />
+    <InternalsVisibleTo Include="guest-image" />
   </ItemGroup>
   <ItemGroup>
     <!-- Which series are supported, which releases are pinned, and what shapes a kernel: its published tag is a hash of these (Kernels/Recipe.cs), so the tool asks
@@ -36,8 +33,8 @@
     <EmbeddedResource Include="../../eng/kernel/versions.tsv" LogicalName="recipe/eng/kernel/versions.tsv" />
     <EmbeddedResource Include="../../eng/kernel/*.config" LogicalName="recipe/eng/kernel/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../eng/build-kernel.sh" LogicalName="recipe/eng/build-kernel.sh" />
-    <!-- What is added to the guest's image. -->
-    <EmbeddedResource Include="Registry/guest-packages.tsv" LogicalName="guest-packages.tsv" />
+    <!-- What the guest's userland is built from; the tool asks for the image published under a hash of it. -->
+    <EmbeddedResource Include="Guest/Dockerfile" LogicalName="Dockerfile" />
     <!-- The guest's init: the mounts, then the guest half of this tool. -->
     <EmbeddedResource Include="Guest/init.sh" LogicalName="init.sh" />
   </ItemGroup>

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using Nbpf.Tool.Kernels;
 using Nbpf.Tool.Registry;
 
@@ -125,6 +126,73 @@ public class RegistryTests
 
         Assert.Equal("sha256:b", GuestImage.Platform(list, GuestArchitecture.Arm64));
         Assert.Throws<ToolException>(() => GuestImage.Platform("{}"u8.ToArray(), GuestArchitecture.X64));
+    }
+
+    [Fact]
+    public async Task The_guest_is_the_image_tagged_for_this_Dockerfile_written_as_an_initramfs()
+    {
+        var registry = new FakeRegistry();
+        var layer = Gzip(Archives.Tar(("usr/", null, null), ("usr/marker", "from the image", null)).ToArray());
+        var blob = registry.AddBlob(layer);
+        var manifest = KernelArtifact.Manifest(
+            KernelArtifact.ArtifactType, [new Descriptor("application/vnd.oci.image.layer.v1.tar+gzip", blob, layer.Length)], new Dictionary<string, string>());
+        var digest = OciClient.Digest(manifest);
+        registry.Manifests[digest] = manifest;
+        registry.Manifests[GuestImage.Tag] = Encoding.UTF8.GetBytes(
+            "{\"manifests\":[{\"digest\":\"" + digest + "\",\"platform\":{\"os\":\"linux\",\"architecture\":\"amd64\"}}]}");
+        using var directory = new TemporaryDirectory();
+        var cache = new Cache(directory.Path);
+
+        var image = await GuestImage.GetAsync(cache, GuestArchitecture.X64, () => registry.Client(), null, offline: false, _ => { });
+
+        Assert.Equal("from the image", Entries(image).Single(e => e.Name == "usr/marker").Text);
+        // Cached: nothing is asked of a registry again.
+        Assert.Equal(image, await GuestImage.GetAsync(cache, GuestArchitecture.X64, () => throw new InvalidOperationException(), null, offline: true, _ => { }));
+        var missing = await Assert.ThrowsAsync<ToolException>(
+            () => GuestImage.GetAsync(new Cache(directory.Path + "-other"), GuestArchitecture.X64, () => new FakeRegistry().Client(), null, offline: false, _ => { }));
+        Assert.Contains("--guest-root", missing.Message);
+    }
+
+    [Fact]
+    public async Task A_root_file_system_given_as_a_tar_is_booted_without_a_registry_and_anew_when_it_changes()
+    {
+        using var directory = new TemporaryDirectory();
+        var tar = Path.Combine(directory.Path, "root.tar");
+        var cache = new Cache(directory.Path);
+        async Task<string> Read(string content)
+        {
+            File.WriteAllBytes(tar, Archives.Tar(("marker", content, null)).ToArray());
+            var image = await GuestImage.GetAsync(cache, GuestArchitecture.X64, () => throw new InvalidOperationException(), tar, offline: true, _ => { });
+            return Entries(image).Single(e => e.Name == "marker").Text;
+        }
+
+        Assert.Equal("first", await Read("first"));
+        Assert.Equal("second", await Read("second"));
+        await Assert.ThrowsAsync<ToolException>(
+            () => GuestImage.GetAsync(cache, GuestArchitecture.X64, () => throw new InvalidOperationException(), tar + ".none", offline: true, _ => { }));
+    }
+
+    [Fact]
+    public void The_guests_tag_is_of_the_Dockerfile_whatever_its_line_ends_and_its_pins_are_where_the_scripts_look()
+    {
+        var dockerfile = Repository.Text("src/Nbpf.Tool/Guest/Dockerfile");
+
+        Assert.Equal(GuestImage.Tag, GuestImage.TagOf(Encoding.UTF8.GetBytes(dockerfile)));
+        Assert.Equal(GuestImage.Tag, GuestImage.TagOf(Encoding.UTF8.GetBytes(dockerfile.Replace("\n", "\r\n"))));
+        Assert.NotEqual(GuestImage.Tag, GuestImage.TagOf(Encoding.UTF8.GetBytes(dockerfile + "RUN true\n")));
+        Assert.Matches($"(?m)^FROM mcr\\.microsoft\\.com/dotnet/aspnet:{GuestImage.DotNetMajor}\\.0@sha256:[0-9a-f]{{64}} AS base$", dockerfile);
+        foreach (var pin in (string[])[@"SNAPSHOT=\d{8}T\d{6}Z", @"BPFTOOL_VERSION=\d+\.\d+\.\d+", "BPFTOOL_SHA256_AMD64=[0-9a-f]{64}", "BPFTOOL_SHA256_ARM64=[0-9a-f]{64}"])
+            Assert.Single(Regex.Matches(dockerfile, $"(?m)^ARG {pin}$"));
+        foreach (var package in (string[])["ethtool", "iproute2", "iptables", "iputils-ping", "kmod", "nftables"])
+            Assert.Matches($@"apt-get .*install .* {package}[ ;]", dockerfile);
+    }
+
+    private static List<CpioEntry> Entries(string initramfs)
+    {
+        var plain = new MemoryStream();
+        using (var gzip = new GZipStream(File.OpenRead(initramfs), CompressionMode.Decompress))
+            gzip.CopyTo(plain);
+        return Archives.ReadCpio(plain.ToArray());
     }
 
     [Theory]

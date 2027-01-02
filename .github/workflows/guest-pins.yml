@@ -1,8 +1,9 @@
 name: Guest pins
 
-# Monthly: moves the pins of the guest `dotnet nbpf` boots, the .NET runtime image, vstest and the network tools (eng/bump-guest-pins.cs), runs the tool with what it found,
-# and opens a pull request from the branch bump/guest-pins (or moves the one that is open). It tries them before it opens one because GitHub runs no workflows
-# on a pull request its own token opened. docs/guest-image-and-test-runner-pins.md says who merges it and what has to follow. On a pull request that changes
+# Monthly: moves the pins of the guest `dotnet nbpf` boots, those of its Dockerfile (the .NET runtime image, Ubuntu's archive, bpftool) and vstest's
+# (eng/bump-guest-pins.cs), runs the tool with what it found, and opens a pull request from the branch bump/guest-pins (or moves the one that is open). It tries
+# them before it opens one because GitHub runs no workflows on a pull request its own token opened. The image of the new pins is built here and published by
+# Live kernels, once a pull request proposes it. docs/guest-image-and-test-runner-pins.md says who merges it and what has to follow. On a pull request that changes
 # this file or the script, it looks, writes what it found a second time as the job that proposes does, and proposes nothing: the tool boots that pull request's
 # pins in Live kernels, which is also what builds the kernels they are to run on.
 #
@@ -70,10 +71,10 @@ jobs:
           BPFTOOL_AMD64: ${{ steps.pins.outputs.bpftool_amd64 }}
           BPFTOOL_ARM64: ${{ steps.pins.outputs.bpftool_arm64 }}
         run: |
-          cp -r src/Nbpf.Tool/Registry "$RUNNER_TEMP/looked"
-          git checkout --quiet src/Nbpf.Tool/Registry
+          git diff > "$RUNNER_TEMP/looked.diff"
+          git checkout --quiet src/Nbpf.Tool
           dotnet run eng/bump-guest-pins.cs -- apply "$DIGEST" "$VERSION" "$SHA512" "$SNAPSHOT" "$BPFTOOL" "$BPFTOOL_AMD64" "$BPFTOOL_ARM64"
-          diff -r "$RUNNER_TEMP/looked" src/Nbpf.Tool/Registry
+          git diff | diff "$RUNNER_TEMP/looked.diff" -
 
       - name: Look for a pull request that proposes them
         id: proposed
@@ -102,11 +103,13 @@ jobs:
       - name: Run the tool with them
         if: github.event_name != 'pull_request' && steps.pins.outputs.changed == 'true' && steps.proposed.outputs.found != 'true'
         run: |
+          dotnet run eng/guest-image.cs -- root "$RUNNER_TEMP/guest.tar"
+          export NBPF_GUEST_ROOT="$RUNNER_TEMP/guest.tar"
           dotnet run --project src/Nbpf.Tool -c Release -- test examples/Tutorial --kernels target
           dotnet run --project src/Nbpf.Tool -c Release -- test examples/TestingPlatform --kernels target
           dotnet run --project src/Nbpf.Tool -c Release -- test examples/Network --kernels target
 
-  # The only job that can write: it writes the pins it was told of into the three files and opens the pull request.
+  # The only job that can write: it writes the pins it was told of into the two files and opens the pull request.
   open:
     name: open the pull request
     needs: try
@@ -144,7 +147,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # One branch for every proposal: an older one that was never merged is replaced, not left open beside this one.
           git switch -c bump/guest-pins
-          git commit -m "$TITLE" src/Nbpf.Tool/Registry/GuestImage.cs src/Nbpf.Tool/Registry/TestRunner.cs src/Nbpf.Tool/Registry/guest-packages.tsv
+          git commit -m "$TITLE" src/Nbpf.Tool/Guest/Dockerfile src/Nbpf.Tool/Registry/TestRunner.cs
           git push --force origin bump/guest-pins
           number="$(gh pr list --head bump/guest-pins --state open --json number --jq '.[].number' | head -n 1)"
           if [ -n "$number" ]; then

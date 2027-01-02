@@ -7,9 +7,13 @@ name: Live kernels
 #   dotnet nbpf    the tool on Linux, macOS and Windows runners, x86_64 and arm64: examples/Tutorial on every series and on the target alone,
 #                  examples/Network on every series, and NbpfVerify; and the same in RHEL's rebuilds, with their qemu-kvm.
 #
+#   guest image    the userland every one of them boots (src/Nbpf.Tool/Guest/Dockerfile), built for x86_64 and arm64.
+#
 # Each kernel is built by eng/build-kernel.sh's qemu flavor and cached under a key over everything that shapes it, so it is only rebuilt when the build script
 # or a fragment changes. Runs of main and of release tags publish the kernels to ghcr.io/<owner>/nbpf-kernels, where the tool fetches them; runs of this
 # repository's own pull requests publish to nbpf-kernels-ci, so that the tool's own download is what is tested. A fork's pull request publishes nothing.
+# The guest's image goes the same way, to nbpf-guest and nbpf-guest-ci, under a tag that is a hash of its Dockerfile; it is published before anything boots,
+# since everything that boots needs it.
 
 on:
   workflow_dispatch:
@@ -31,6 +35,7 @@ concurrency:
 
 env:
   NBPF_KERNEL_REGISTRY: ghcr.io/${{ github.repository_owner }}/nbpf-kernels${{ github.event_name == 'pull_request' && '-ci' || '' }}
+  NBPF_GUEST_REGISTRY: ghcr.io/${{ github.repository_owner }}/nbpf-guest${{ github.event_name == 'pull_request' && '-ci' || '' }}
 
 jobs:
   # The tests and the tool are built once, here, and handed to the matrix as an artifact of this run. Only bin/ goes: a kernel job runs the built test
@@ -70,11 +75,64 @@ jobs:
           retention-days: 7
           overwrite: true
 
+  # Each architecture's image is built natively, then both are listed under the one tag the tool asks for. What is published already is left as it is.
+  guest-image-platforms:
+    name: guest image (${{ matrix.architecture }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and publish
+        env:
+          NBPF_GUEST_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet run eng/guest-image.cs -- push "$NBPF_GUEST_REGISTRY" ${{ matrix.architecture }}
+
+  guest-image:
+    name: guest image
+    needs: guest-image-platforms
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publish the list of both
+        env:
+          NBPF_GUEST_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet run eng/guest-image.cs -- list "$NBPF_GUEST_REGISTRY"
+
   test:
     name: test (${{ matrix.kernel }})
-    needs: build
-    # Also when the build failed, so that the nine checks appear under their names and fail (at the download) rather than
-    # being skipped.
+    needs: [build, guest-image]
+    # Also when the build or the guest's image failed, so that the nine checks appear under their names and fail (at the download) rather than
+    # being skipped; and on a fork's pull request, which publishes no image.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -201,6 +259,12 @@ jobs:
             exit 1
           fi
           tar -xzf "$RUNNER_TEMP/kernel-tests.tar.gz"
+
+      - name: Build the guest's userland (a fork's pull request publishes none)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          dotnet run eng/guest-image.cs -- root "$RUNNER_TEMP/guest.tar"
+          echo "NBPF_GUEST_ROOT=$RUNNER_TEMP/guest.tar" >> "$GITHUB_ENV"
 
       # What every run of the tool on this kernel gets. The guest has the sources and fixtures the tests open, at the paths they are built with. Its IMA policy
       # measures what is executed from tmpfs, so that an LSM program has a digest of a script to ask for. From 6.1 on the tests' module, built beside the
@@ -386,7 +450,7 @@ jobs:
   # has one that works, else emulated, which the tool says. A fork's pull request publishes no kernels, so there is nothing of its own to boot.
   tool:
     name: dotnet nbpf (${{ matrix.os }})
-    needs: [packages, test, arm64-kernel]
+    needs: [packages, test, arm64-kernel, guest-image]
     if: >-
       !cancelled() && needs.packages.result == 'success'
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -504,7 +568,7 @@ jobs:
   # looks for. The same demo as above, in a container with the runner's /dev/kvm.
   rhel:
     name: dotnet nbpf (Rocky Linux ${{ matrix.release }}, qemu-kvm)
-    needs: [packages, test, arm64-kernel]
+    needs: [packages, test, arm64-kernel, guest-image]
     if: >-
       !cancelled() && needs.packages.result == 'success'
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)

@@ -60,7 +60,9 @@ internal sealed class Session(RunOptions options, TextWriter output)
         var images = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var kernel in kernels)
             images[kernel.Release] = await store.GetAsync(kernel.Release, architecture, cancellationToken);
-        var guest = await GuestImage.GetAsync(cache, architecture, () => new OciClient(http, GuestImage.Repository), http, options.Offline, output.WriteLine, cancellationToken);
+        var guestRoot = options.GuestRoot ?? Environment.GetEnvironmentVariable("NBPF_GUEST_ROOT");
+        var guest = await GuestImage.GetAsync(cache, architecture, () => GuestImage.Registry(http, options.GuestRegistry),
+            string.IsNullOrEmpty(guestRoot) ? null : guestRoot, options.Offline, output.WriteLine, cancellationToken);
         var runner = tests.Any(t => !t.TestingPlatform)
             ? await Registry.TestRunner.GetAsync(cache, http, options.Offline, output.WriteLine, cancellationToken)
             : tests.Count > 0 ? AppContext.BaseDirectory : null;

@@ -264,10 +264,3 @@ if ( cd "$dir" && NBPF_QEMU="$root/$dir/no-qemu" dotnet build Smoke.csproj -c Re
 fi
 grep -q 'error NBPFQEMU0: There is no QEMU at' "$dir/verify.log" || { echo "error: the build did not get as far as dotnet nbpf looking for QEMU:" >&2; cat "$dir/verify.log" >&2; exit 1; }
 echo "ok: NbpfVerify runs the dotnet nbpf of the compiler's package"
-
-# The host refuses to start an application that lacks one of the assemblies its deps.json names, wherever in it the assembly is first used.
-tools="$NUGET_PACKAGES/nbpf.compiler/$version/build/tools"
-for assembly in $(grep -oE '"[^"]+\.dll": \{' "$tools/dotnet-nbpf.deps.json" | sed -E 's/": \{$//; s/^"//; s#.*/##' | sort -u); do
-    [ -n "$(find "$tools" -name "$assembly")" ] || { echo "error: the compiler's package has no $assembly, which dotnet nbpf needs" >&2; exit 1; }
-done
-echo "ok: the compiler's package has every assembly dotnet nbpf needs"

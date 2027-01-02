@@ -7,8 +7,8 @@ using System.Text.Json;
 namespace Nbpf.Tool.Registry;
 
 /// <summary>
-/// The little of the OCI distribution API that is needed: read and write manifests and blobs of one repository of a registry (ghcr.io, where the kernels are, and
-/// mcr.microsoft.com, where the .NET image of the guest is). Everything read is checked against its sha256 digest.
+/// The little of the OCI distribution API that is needed: read and write manifests and blobs of one repository of a registry (ghcr.io, where the kernels and the
+/// guest's image are). Everything read by digest is checked against its sha256.
 /// </summary>
 internal sealed class OciClient(HttpClient http, string reference, string? credential = null, bool push = false)
 {
@@ -132,7 +132,7 @@ internal sealed class OciClient(HttpClient http, string reference, string? crede
         if (response.StatusCode == expected)
             return;
         var hint = response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
-            ? " The repository is private or does not exist; for a private one set NBPF_KERNEL_REGISTRY_TOKEN."
+            ? " The repository is private or does not exist; for a private one set NBPF_KERNEL_REGISTRY_TOKEN or NBPF_GUEST_REGISTRY_TOKEN."
             : "";
         throw new ToolException($"{Host}/{Repository}: {what}: {(int)response.StatusCode} {response.ReasonPhrase}.{hint}");
     }

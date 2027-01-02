@@ -36,8 +36,8 @@
     <None Include="build/Nbpf.Compiler.targets" Pack="true" PackagePath="build;buildTransitive" />
   </ItemGroup>
   <!-- The compiler itself, as a published (framework-dependent) set of files: what `dotnet Nbpf.Compiler.dll` needs. The targets find it in build/tools. Beside
-       it, `dotnet nbpf` (src/Nbpf.Tool), which NbpfVerify runs where there is no Linux kernel. The tool references this project, so what is added is its own
-       assembly, what says how to run it and the one library only it uses (ZstdSharp), which eng/pack-smoke.sh checks. It is built, not referenced: a reference would go round in a circle. -->
+       it, `dotnet nbpf` (src/Nbpf.Tool), which NbpfVerify runs where there is no Linux kernel. The tool references this project and everything else it loads is
+       here already, so what is added is its own assembly and what says how to run it. It is built, not referenced: a reference would go round in a circle. -->
   <Target Name="IncludeCompilerTools" BeforeTargets="_GetPackageFiles" DependsOnTargets="Publish">
     <!-- Nothing restored it: it is not in this project's graph. The session id keeps the evaluation of the restore, made before there were assets, from being used again. -->
     <MSBuild Projects="../Nbpf.Tool/Nbpf.Tool.csproj" Targets="Restore" Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
@@ -45,7 +45,7 @@
       <Output TaskParameter="TargetOutputs" ItemName="_NbpfToolAssembly" />
     </MSBuild>
     <ItemGroup>
-      <_NbpfToolFile Include="@(_NbpfToolAssembly->'%(RootDir)%(Directory)%(Filename).dll');@(_NbpfToolAssembly->'%(RootDir)%(Directory)%(Filename).deps.json');@(_NbpfToolAssembly->'%(RootDir)%(Directory)%(Filename).runtimeconfig.json');@(_NbpfToolAssembly->'%(RootDir)%(Directory)ZstdSharp.dll')" />
+      <_NbpfToolFile Include="@(_NbpfToolAssembly->'%(RootDir)%(Directory)%(Filename).dll');@(_NbpfToolAssembly->'%(RootDir)%(Directory)%(Filename).deps.json');@(_NbpfToolAssembly->'%(RootDir)%(Directory)%(Filename).runtimeconfig.json')" />
       <None Include="$(PublishDir)**" Exclude="$(PublishDir)build/**" Pack="true" PackagePath="build/tools" />
       <None Include="@(_NbpfToolFile)" Pack="true" PackagePath="build/tools" />
     </ItemGroup>

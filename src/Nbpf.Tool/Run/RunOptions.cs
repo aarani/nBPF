@@ -45,6 +45,12 @@ internal sealed record RunOptions
 
     public string? KernelDirectory { get; set; }
 
+    /// <summary>The registry the guest's image is published in, when named.</summary>
+    public string? GuestRegistry { get; set; }
+
+    /// <summary>A tar of a root file system to boot instead of the published image.</summary>
+    public string? GuestRoot { get; set; }
+
     public Accelerator? Accelerator { get; set; }
 
     public string? Qemu { get; set; }

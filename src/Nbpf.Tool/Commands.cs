@@ -70,7 +70,7 @@ internal static class Commands
         var store = new KernelStore(cache, null, () => new OciClient(http, registry, token), options.Offline, output.WriteLine);
         foreach (var kernel in KernelSelection.Select(KernelList.Default, options.Kernels ?? "all", compiled: false, options.TargetKernel))
             await store.GetAsync(kernel.Release, architecture, cancellationToken);
-        await GuestImage.GetAsync(cache, architecture, () => new OciClient(http, GuestImage.Repository), http, options.Offline, output.WriteLine, cancellationToken);
+        await GuestImage.GetAsync(cache, architecture, () => GuestImage.Registry(http, options.GuestRegistry), null, options.Offline, output.WriteLine, cancellationToken);
         await Registry.TestRunner.GetAsync(cache, http, options.Offline, output.WriteLine, cancellationToken);
         output.WriteLine($"cached in {cache.Root}");
         return 0;
