@@ -259,7 +259,7 @@ internal static class Cli
         if (!objectFiles && inputs.Count > 1)
             return Fail(error, "verify takes one assembly, or any number of .bpf.o object files, not both");
         if (!OperatingSystem.IsLinux())
-            return Fail(error, "verify loads programs into the running kernel, which needs Linux: run it in the Linux container (eng/verify-linux.sh, or eng/test-linux.sh).");
+            return Fail(error, "verify loads programs into the running kernel, which needs Linux: run `dotnet nbpf verify`, which boots one in QEMU, or eng/test-linux.sh.");
 
         var release = Nbpf.Compiler.Verify.VerifierDiagnostics.RunningRelease();
         var refused = false;

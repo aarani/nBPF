@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Tests on a real link: a network namespace on the other end of a veth pair, set up with ip, tc, nft and iptables, and the tutorial's firewall attached to it.
+    `dotnet nbpf test examples/Network` runs them on every supported kernel its programs load on, from Linux, macOS or Windows; run directly, they need Linux
+    and root.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Tutorial/Kernel/Kernel.csproj" />
+    <PackageReference Include="Nbpf.Userspace.All" Version="0.1.0-preview.6" />
+    <PackageReference Include="Nbpf.Testing" Version="0.1.0-preview.6" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+</Project>

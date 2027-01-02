@@ -10,12 +10,16 @@ more about each kind of test.
 
 ```bash
 dotnet build
-for t in Btf Elf Testing Compiler; do dotnet test "tests/Nbpf.$t.Tests"; done   # these need no kernel
+for t in Btf Elf Testing Compiler Tool; do dotnet test "tests/Nbpf.$t.Tests"; done   # these need no kernel
 eng/test-linux.sh                                  # the loader tests, in a privileged Linux container
 ```
 
 CI runs everything on your pull request, on the [supported kernels](KERNELS.md) booted in QEMU, so a
-pull request does not need a kernel of your own.
+pull request does not need a kernel of your own. To run a test project on one of them yourself, from Linux, macOS or
+Windows, use `dotnet nbpf` from the checkout ([test kernels](docs/testing/test-kernels.md#older-kernels-in-qemu)).
+
+Maintainers: the pins of `dotnet nbpf`'s guest are moved by a monthly workflow, which someone has to merge and release
+([docs/guest-image-and-test-runner-pins.md](docs/guest-image-and-test-runner-pins.md)).
 
 ## What a pull request needs
 

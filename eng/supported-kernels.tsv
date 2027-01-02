@@ -1,0 +1,16 @@
+# The kernel series that are supported: the one list KERNELS.md, .github/workflows/live-kernels.yml and `dotnet nbpf` (src/Nbpf.Tool) agree on, which
+# tests/Nbpf.Tool.Tests checks. eng/kernel/versions.tsv pins the release of each series that is built; the newest pinned release of a series is the one.
+#
+#   series   the kernel series
+#   what     loader: the loader is supported on it; compiled: the loader and programs compiled from C#
+#
+# series  what
+5.4       loader
+5.10      loader
+5.15      compiled
+6.1       compiled
+6.6       compiled
+6.12      compiled
+6.18      compiled
+7.3       compiled
+7.4       compiled

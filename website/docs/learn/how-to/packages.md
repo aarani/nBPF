@@ -52,6 +52,10 @@ dotnet tool install -g Nbpf.Compiler.Tool --prerelease
 
 See [what the compiler made](inspect.md).
 
+`Nbpf.Tool` is `dotnet nbpf`, which runs your programs and tests on Linux kernels booted in QEMU, from Linux, macOS or
+Windows; see [test on every kernel](test-on-every-kernel.md). You need it installed to type its commands, not for
+`NbpfVerify`: `Nbpf.Compiler` carries it.
+
 ## Licence
 
 nBPF is GPL-2.0-only. The `Nbpf.Kernel.Types` packages are generated from the Linux kernel's type information, and the kernel is

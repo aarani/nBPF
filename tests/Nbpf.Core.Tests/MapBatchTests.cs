@@ -475,9 +475,18 @@ public class MapBatchTests
         var all = new List<KeyValuePair<uint, uint>>();
         while (!cursor.IsComplete)
         {
-            var count = maps.LookupBatch(cursor, read, ids);
-            for (var i = 0; i < count; i++)
-                all.Add(new(read[i], ids[i]));
+            try
+            {
+                var count = maps.LookupBatch(cursor, read, ids);
+                for (var i = 0; i < count; i++)
+                    all.Add(new(read[i], ids[i]));
+            }
+            catch (BpfException small) when (small.Errno == ENOSPC)
+            {
+                // A bucket of a hash of maps holds more than this: which keys share one depends on the map's random seed.
+                read = new uint[read.Length * 2];
+                ids = new uint[read.Length];
+            }
         }
 
         AssertSame(expected, all);

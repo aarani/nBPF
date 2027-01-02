@@ -1,7 +1,10 @@
 # Supported kernels
 
 Supported means tested: the kernel series the **Live kernels** workflow
-([.github/workflows/live-kernels.yml](.github/workflows/live-kernels.yml)) boots in QEMU on every pull request, on x86_64.
+([.github/workflows/live-kernels.yml](.github/workflows/live-kernels.yml)) boots in QEMU on every pull request, on x86_64,
+and runs the test suite in. The list is [eng/supported-kernels.tsv](eng/supported-kernels.tsv), which this table, the
+workflow and `dotnet nbpf` agree with (a test fails when they do not); the release booted of a series is the one pinned in
+[eng/kernel/versions.tsv](eng/kernel/versions.tsv).
 
 | Series | The loader | Programs compiled from C# |
 |---|---|---|
@@ -13,6 +16,11 @@ Supported means tested: the kernel series the **Live kernels** workflow
   `struct bpf_tunnel_key` grew after those kernels. It does not make compiled programs supported there.
 - Any other kernel from 5.4 on (a series in between, a newer one, a distribution's patched kernel) and any other
   architecture is best effort: expected to work, and not tested by CI.
+- arm64 included. The same series are built for arm64 too and published, so that `dotnet nbpf` boots its host's own
+  architecture on an arm64 machine, and CI boots them with the tool on the tutorial's programs and tests. The test suite
+  does not run on them.
+- To run your own programs and tests on every supported series, from Linux, macOS or Windows:
+  [`dotnet nbpf test`](https://nbpf.io/learn/how-to/test-on-every-kernel).
 - 7.4 is not a longterm series: it is the newest stable release, booted so that what only it has is tested.
 - 7.0 is no longer supported: it was dropped when 7.3 and 7.4 were added, being no longterm series and no longer
   listed by kernel.org. It is best effort, like any other kernel. CI still runs some jobs on a 7.0 kernel, that of

@@ -25,6 +25,7 @@ src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinn
                       curated accessors, its own assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
 src/Nbpf.SourceGen/   A Roslyn incremental generator (netstandard2.0) that writes a typed skeleton class for each BPF object a host embeds (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All)
 src/Nbpf.Compiler.Tool/ The compiler's command line as a .NET tool, nbpf-compiler (Nbpf.Compiler.Tool; a few lines over Nbpf.Compiler's Cli)
+src/Nbpf.Tool/         `dotnet nbpf` (Nbpf.Tool): boots kernels in QEMU and runs a project's programs and tests on them; also packed into Nbpf.Compiler, for NbpfVerify. Guest/Dockerfile is the guest's userland
 src/Nbpf.Kernel.All/    Meta package, the kernel side: Nbpf.Kernel, Nbpf.Compiler and every kernel types package (dependencies only)
 src/Nbpf.Userspace.All/ Meta package, the userspace side: Nbpf.Core, Nbpf.Btf, Nbpf.Elf and Nbpf.SourceGen (dependencies only)
 src/Nbpf.Kernel.Types.Groups/  The same generator's other accessors, one package per group named for what is in it (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...),
@@ -41,6 +42,8 @@ examples/              Programs that use the published nuget.org packages, as an
                       examples/Tutorial: the code of the website's tutorial, a Kernel/ library with one small object for each chapter and one
                       application for each (Host.Hello, Host.Counter, ...), and Tests/, the xunit tests of the website's page on testing a program; CI builds and
                       runs it from the packed packages (eng/tutorial-smoke.sh).
+                      examples/TestingPlatform: the firewall tests again as Microsoft.Testing.Platform applications (MSTest/, Xunit/), which dotnet nbpf runs in CI.
+                      examples/Network: tests on a veth pair set up with ip, tc, nft and iptables, the firewall attached to it; dotnet nbpf runs them in CI on every series.
                       examples/Mistakes: one C# file for each mistake the compiler catches (an unbounded loop, a lookup used before its null check, ...),
                       with the errors marked on their lines; they have no project and are not meant to build: the browser playground opens them, and
                       its tests check that each raises exactly the errors it is marked with

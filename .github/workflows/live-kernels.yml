@@ -1,10 +1,19 @@
 name: Live kernels
 
-# Runs the Linux test suite on the supported LTS kernels (and 7.4), booted in QEMU/KVM on the
-# runner (eng/qemu-test.sh): phase 2's live exit criterion, including kernels Apple's `container`
-# can't run (5.4). Each kernel is built by eng/build-kernel.sh's qemu flavor and
-# cached under a key over everything that shapes it, so it is only rebuilt when the
-# build script or a fragment changes.
+# Boots the supported kernel series (eng/supported-kernels.tsv, KERNELS.md) in QEMU with `dotnet nbpf` (src/Nbpf.Tool), which is what a user's project does:
+#
+#   test           the Linux test suite on x86_64, booted with KVM: phase 2's live exit criterion, including kernels Apple's `container` can't run (5.4).
+#   arm64 kernel   the same series built for arm64, for the tool.
+#   dotnet nbpf    the tool on Linux, macOS and Windows runners, x86_64 and arm64: examples/Tutorial on every series and on the target alone,
+#                  examples/Network on every series, and NbpfVerify; and the same in RHEL's rebuilds, with their qemu-kvm.
+#
+#   guest image    the userland every one of them boots (src/Nbpf.Tool/Guest/Dockerfile), built for x86_64 and arm64.
+#
+# Each kernel is built by eng/build-kernel.sh's qemu flavor and cached under a key over everything that shapes it, so it is only rebuilt when the build script
+# or a fragment changes. Runs of main and of release tags publish the kernels to ghcr.io/<owner>/nbpf-kernels, where the tool fetches them; runs of this
+# repository's own pull requests publish to nbpf-kernels-ci, so that the tool's own download is what is tested. A fork's pull request publishes nothing.
+# The guest's image goes the same way, to nbpf-guest and nbpf-guest-ci, under a tag that is a hash of its Dockerfile; it is published before anything boots,
+# since everything that boots needs it.
 
 on:
   workflow_dispatch:
@@ -24,9 +33,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
+env:
+  NBPF_KERNEL_REGISTRY: ghcr.io/${{ github.repository_owner }}/nbpf-kernels${{ github.event_name == 'pull_request' && '-ci' || '' }}
+  NBPF_GUEST_REGISTRY: ghcr.io/${{ github.repository_owner }}/nbpf-guest${{ github.event_name == 'pull_request' && '-ci' || '' }}
+
 jobs:
-  # The tests are built once, here, and handed to the matrix as an artifact of this run. Only bin/ goes: a kernel job runs
-  # the built test assemblies, for which dotnet test evaluates no project and so needs no obj/ and no NuGet packages.
+  # The tests and the tool are built once, here, and handed to the matrix as an artifact of this run. Only bin/ goes: a kernel job runs the built test
+  # assemblies, which `dotnet nbpf` takes as they are, so it needs no obj/ and no NuGet packages.
   build:
     name: build tests
     runs-on: ubuntu-24.04
@@ -44,12 +57,13 @@ jobs:
         run: |
           dotnet build tests/Nbpf.Core.Tests -c Release
           dotnet build tests/Nbpf.Compiler.Tests -c Release
+          dotnet build src/Nbpf.Tool -c Release
 
       # In a tar, since upload-artifact drops file modes.
       - name: Pack tests
         id: pack
         run: |
-          tar -czf "$RUNNER_TEMP/kernel-tests.tar.gz" tests/Nbpf.Core.Tests/bin/Release tests/Nbpf.Compiler.Tests/bin/Release
+          tar -czf "$RUNNER_TEMP/kernel-tests.tar.gz" tests/Nbpf.Core.Tests/bin/Release tests/Nbpf.Compiler.Tests/bin/Release src/Nbpf.Tool/bin/Release
           echo "workspace=$PWD" >> "$GITHUB_OUTPUT"
 
       - name: Upload tests
@@ -61,18 +75,75 @@ jobs:
           retention-days: 7
           overwrite: true
 
-  test:
-    name: test (${{ matrix.kernel }})
-    needs: build
-    # Also when the build failed, so that the nine checks appear under their names and fail (at the download) rather than
-    # being skipped.
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
+  # Each architecture's image is built natively, then both are listed under the one tag the tool asks for. What is published already is left as it is.
+  guest-image-platforms:
+    name: guest image (${{ matrix.architecture }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
-        # Each needs a line, with its pinned sha256, in eng/kernel/versions.tsv. 5.4 and 5.10 are
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and publish
+        env:
+          NBPF_GUEST_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet run eng/guest-image.cs -- push "$NBPF_GUEST_REGISTRY" ${{ matrix.architecture }}
+
+  guest-image:
+    name: guest image
+    needs: guest-image-platforms
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publish the list of both
+        env:
+          NBPF_GUEST_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet run eng/guest-image.cs -- list "$NBPF_GUEST_REGISTRY"
+
+  test:
+    name: test (${{ matrix.kernel }})
+    needs: [build, guest-image]
+    # Also when the build or the guest's image failed, so that the nine checks appear under their names and fail (at the download) rather than
+    # being skipped; and on a fork's pull request, which publishes no image.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # The pinned release (eng/kernel/versions.tsv) of each series of eng/supported-kernels.tsv, which tests/Nbpf.Tool.Tests checks. 5.4 and 5.10 are
         # older than the C# to BPF compiler's floor (5.15, docs/compiler/goal-scope-and-decisions.md), so they run
         # the loader suite and, of the compiled programs, only the checksum rewrites and the tunnel
         # keys. The rest run all the compiled-program tests and record which helpers each program type
@@ -160,7 +231,9 @@ jobs:
           path: artifacts/kernel
           key: ${{ steps.kernel-cache.outputs.cache-primary-key }}
 
+      # A package mirror that stops answering fails the job in minutes, not at its own two hours.
       - name: Install QEMU and enable KVM
+        timeout-minutes: 15
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 >/dev/null
@@ -187,24 +260,43 @@ jobs:
           fi
           tar -xzf "$RUNNER_TEMP/kernel-tests.tar.gz"
 
-      # --nologo: given no arguments for dotnet test, eng/qemu-test.sh passes it an empty one, which a project tolerates
-      # and a built DLL does not.
+      - name: Build the guest's userland (a fork's pull request publishes none)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          dotnet run eng/guest-image.cs -- root "$RUNNER_TEMP/guest.tar"
+          echo "NBPF_GUEST_ROOT=$RUNNER_TEMP/guest.tar" >> "$GITHUB_ENV"
+
+      # What every run of the tool on this kernel gets. The guest has the sources and fixtures the tests open, at the paths they are built with. Its IMA policy
+      # measures what is executed from tmpfs, so that an LSM program has a digest of a script to ask for. From 6.1 on the tests' module, built beside the
+      # kernel, is loaded, and the tests that need it run, and fail if it did not load, rather than skip.
+      - name: Options for dotnet nbpf
+        env:
+          KERNEL: ${{ matrix.kernel }}
+        run: |
+          options=(--kernels "$KERNEL" --kernel-dir artifacts/kernel --memory 4096 --timeout 30 --accel kvm --verbose
+                   --include tests --include src --include eng --include nBPF.sln
+                   --ima-policy "measure func=BPRM_CHECK fsmagic=0x01021994" --env NBPF_IMA_MEASURES_TMPFS=1)
+          if [ "$(printf '%s\n' 6.1 "$KERNEL" | sort -V | head -n1)" = 6.1 ]; then
+            options+=(--module "artifacts/kernel/nbpf_testmod-$KERNEL-nbpf.ko" --env NBPF_EXPECT_MODULES=nbpf_testmod)
+          fi
+          printf '%s\n' "${options[@]}" > "$RUNNER_TEMP/nbpf-options"
+
       - name: Run tests on ${{ matrix.kernel }}
-        run: >-
-          TEST_PROJECT=tests/Nbpf.Core.Tests/bin/Release/net10.0/Nbpf.Core.Tests.dll
-          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf --nologo
+        run: |
+          mapfile -t options < "$RUNNER_TEMP/nbpf-options"
+          dotnet src/Nbpf.Tool/bin/Release/net10.0/dotnet-nbpf.dll test tests/Nbpf.Core.Tests/bin/Release/net10.0/Nbpf.Core.Tests.dll "${options[@]}"
 
       # The compiled programs: each fixture is compiled by the C# compiler, loaded (so the
       # verifier reads it) and run with BPF_PROG_TEST_RUN against clang's object or a C# model.
       # The checked-in oracles are used as they are: CI's own job rebuilds them.
       # Category=Kernel is every [KernelFact] and [KernelTheory]. BuildIntegrationTests run `dotnet build`,
-      # which the guest (read-only root, no network) cannot.
+      # which the guest (no SDK, no network) cannot.
       - name: Run compiled-program tests on ${{ matrix.kernel }}
         if: always() && matrix.compiler-tests
-        run: >-
-          TEST_PROJECT=tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
-          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
-          --filter "(Category=Kernel&FullyQualifiedName!~BuildIntegrationTests)|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests"
+        run: |
+          mapfile -t options < "$RUNNER_TEMP/nbpf-options"
+          dotnet src/Nbpf.Tool/bin/Release/net10.0/dotnet-nbpf.dll test tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll "${options[@]}" \
+            --filter "(Category=Kernel&FullyQualifiedName!~BuildIntegrationTests)|FullyQualifiedName~HelperProbeTests|FullyQualifiedName~VerifierDiagnosticsTests"
 
       # Below the compiler's floor, two classes of the compiled-program tests. What bpf_l3_csum_replace
       # and bpf_l4_csum_replace do to a packet is the kernel's doing, and a NAT that runs on an older
@@ -212,21 +304,22 @@ jobs:
       # is what a program that gives the tunnel helpers its first 28 bytes relies on.
       - name: Run checksum and tunnel key tests on ${{ matrix.kernel }}
         if: always() && !matrix.compiler-tests
-        run: >-
-          TEST_PROJECT=tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
-          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
-          --filter "FullyQualifiedName~KernelChecksumTests|FullyQualifiedName~KernelTunnelKeyTests"
+        run: |
+          mapfile -t options < "$RUNNER_TEMP/nbpf-options"
+          dotnet src/Nbpf.Tool/bin/Release/net10.0/dotnet-nbpf.dll test tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll "${options[@]}" \
+            --filter "FullyQualifiedName~KernelChecksumTests|FullyQualifiedName~KernelTunnelKeyTests"
 
       # What this kernel lets each program type call, as eng/gen-helper-probes.sh writes it for the
       # local kernels (eng/helper-probes). Not a check: download the artifact and commit the file to add
-      # this kernel's data to the compiler's helper table.
+      # this kernel's data to the compiler's helper table. What the guest leaves in /nbpf/results comes back with --results.
       - name: Record helper probes on ${{ matrix.kernel }}
         if: always() && matrix.compiler-tests
-        run: >-
-          NBPF_DUMP_HELPER_PROBES=$PWD/artifacts/helper-probes
-          TEST_PROJECT=tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll
-          ./eng/qemu-test.sh artifacts/kernel/bzImage-${{ matrix.kernel }}-nbpf
-          --filter "FullyQualifiedName~HelperProbeTests.Dump"
+        run: |
+          mapfile -t options < "$RUNNER_TEMP/nbpf-options"
+          dotnet src/Nbpf.Tool/bin/Release/net10.0/dotnet-nbpf.dll test tests/Nbpf.Compiler.Tests/bin/Release/net10.0/Nbpf.Compiler.Tests.dll "${options[@]}" \
+            --filter "FullyQualifiedName~HelperProbeTests.Dump" --env NBPF_DUMP_HELPER_PROBES=/nbpf/results/helper-probes --results "$RUNNER_TEMP/probe-run"
+          mkdir -p artifacts/helper-probes
+          cp "$RUNNER_TEMP"/probe-run/*/files/helper-probes/*.txt artifacts/helper-probes/
 
       # Also in the log, so the numbers can be read without downloading the artifact.
       - name: Show helper probes
@@ -241,3 +334,278 @@ jobs:
           name: helper-probes-${{ matrix.kernel }}
           path: artifacts/helper-probes/
           retention-days: 90
+
+      # A run of main or of a tag publishes a kernel that passed; a pull request's own registry gets it whatever the tests said, so that the tool's jobs can
+      # run. What is published already is left as it is.
+      - name: Publish kernel
+        if: >-
+          !cancelled() && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+          || (success() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))))
+        env:
+          NBPF_KERNEL_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet run eng/publish-kernels.cs -- "$NBPF_KERNEL_REGISTRY" artifacts/kernel
+
+  arm64-kernel:
+    name: arm64 kernel (${{ matrix.arm64 }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # The releases of the test matrix, which tests/Nbpf.Tool.Tests checks.
+        arm64: [5.4.302, 5.10.276, 5.15.227, 6.1.196, 6.6.166, 6.12.123, 6.18.64, 7.3.11, "7.4"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore kernel
+        id: kernel-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: artifacts/kernel
+          key: qemu-kernel-arm64-${{ matrix.arm64 }}-${{ hashFiles('eng/build-kernel.sh', 'eng/kernel/**') }}
+
+      - name: Find the kernel another run uploaded
+        id: kernel-artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: qemu-kernel-arm64-${{ matrix.arm64 }}-${{ hashFiles('eng/build-kernel.sh', 'eng/kernel/**') }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=100" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty')
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: Download kernel
+        if: steps.kernel-cache.outputs.cache-hit != 'true' && steps.kernel-artifact.outputs.run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh run download "${{ steps.kernel-artifact.outputs.run }}" -R "$GITHUB_REPOSITORY"
+          -n "${{ steps.kernel-artifact.outputs.name }}" -D artifacts/kernel
+
+      - name: Build kernel
+        if: steps.kernel-cache.outputs.cache-hit != 'true' && steps.kernel-artifact.outputs.run == ''
+        run: ./eng/build-kernel.sh
+        env:
+          KERNEL_FLAVOR: qemu
+          KERNEL_ARCH: arm64
+          KERNEL_VERSION: ${{ matrix.arm64 }}
+
+      - name: Upload kernel
+        if: steps.kernel-artifact.outputs.run == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.kernel-artifact.outputs.name }}
+          path: artifacts/kernel/
+          retention-days: 90
+
+      - name: Save kernel
+        if: steps.kernel-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: artifacts/kernel
+          key: ${{ steps.kernel-cache.outputs.cache-primary-key }}
+
+      - name: Publish kernel
+        if: >-
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+          || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          NBPF_KERNEL_REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet run eng/publish-kernels.cs -- "$NBPF_KERNEL_REGISTRY" artifacts/kernel
+
+  # The packages the tool's jobs install it from, made once.
+  packages:
+    name: build packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # The whole history and every tag: the version is worked out from them (eng/version.sh).
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Make the packages
+        run: eng/pack.sh Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tool-packages
+          path: |
+            artifacts/packages/*.nupkg
+            artifacts/version.txt
+          retention-days: 7
+          overwrite: true
+
+  # `dotnet nbpf` on each system a user may have, as eng/tool-demo.sh says. Each runner boots kernels of its own architecture: with its accelerator where it
+  # has one that works, else emulated, which the tool says. A fork's pull request publishes no kernels, so there is nothing of its own to boot.
+  tool:
+    name: dotnet nbpf (${{ matrix.os }})
+    needs: [packages, test, arm64-kernel, guest-image]
+    if: >-
+      !cancelled() && needs.packages.result == 'success'
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    # No token: the registry is public, and the tool's jobs download from it the way a user does.
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            other-arch: arm64
+          - os: ubuntu-24.04-arm
+            other-arch: x86_64
+          - os: macos-15
+          - os: macos-15-intel
+          - os: windows-2025
+          - os: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install QEMU (Linux)
+        timeout-minutes: 15
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-system-arm ipxe-qemu seabios >/dev/null
+          # Where the runner has KVM, /dev/kvm isn't open to the runner user.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+
+      - name: Install QEMU (macOS on Apple silicon)
+        timeout-minutes: 15
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
+        run: brew install qemu
+
+      # Homebrew builds no bottles for Intel Macs any more, so `brew install qemu` would compile QEMU and everything it needs on every run. MacPorts has it built,
+      # and -b makes it fail rather than compile if that ever stops being so.
+      - name: Install QEMU (macOS on Intel)
+        timeout-minutes: 15
+        if: runner.os == 'macOS' && runner.arch == 'X64'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/macports.pkg" https://github.com/macports/macports-base/releases/download/v2.12.7/MacPorts-2.12.7-15-Sequoia.pkg
+          echo "87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63  $RUNNER_TEMP/macports.pkg" | shasum -a 256 -c -
+          sudo installer -pkg "$RUNNER_TEMP/macports.pkg" -target /
+          sudo /opt/local/bin/port -N -b install qemu
+
+      - name: Install QEMU (Windows)
+        timeout-minutes: 15
+        if: runner.os == 'Windows' && runner.arch == 'X64'
+        run: choco install qemu -y --no-progress
+
+      # Chocolatey's QEMU is an x86_64 build, which cannot use the Windows Hypervisor Platform of an arm64 machine: this is the arm64 one, of the same site.
+      - name: Install QEMU (Windows on arm64)
+        timeout-minutes: 15
+        if: runner.os == 'Windows' && runner.arch == 'ARM64'
+        shell: pwsh
+        run: |
+          $installer = "$env:RUNNER_TEMP\qemu-setup.exe"
+          Invoke-WebRequest https://qemu.weilnetz.de/aarch64/2026/qemu-arm-setup-20261218.exe -OutFile $installer
+          $pinned = '99186d68e96f8924fcab15f33695ba87e2fa3eee0b4e9f9cf1be8e89b81650dfb823aad302e3764e606d490b5a3e2802b8290ca6825c46845b50a9f054b967da'
+          if ((Get-FileHash $installer -Algorithm SHA512).Hash -ne $pinned) { throw 'the installer is not the pinned one' }
+          Start-Process $installer -ArgumentList '/S' -Wait
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tool-packages
+          path: ${{ runner.temp }}/tool-packages
+
+      # What the tool writes and decides, on each system's paths and line ends.
+      - name: Unit tests of the tool
+        run: dotnet test tests/Nbpf.Tool.Tests -c Release
+
+      # It takes 5 to 30 minutes. A limit of its own, so that one that hangs fails with a log rather than with the job.
+      - name: dotnet nbpf
+        timeout-minutes: 60
+        shell: bash
+        run: eng/tool-demo.sh "$RUNNER_TEMP/tool-packages"
+
+      # The runner is a virtual machine, where the tool emulates unless asked: HVF there stops the machine after a couple of dozen guests. One, asked for.
+      - name: HVF, asked for
+        if: matrix.os == 'macos-15-intel'
+        shell: bash
+        run: |
+          export PATH="$PWD/artifacts/tool-demo/tools:$PATH"
+          dotnet nbpf test examples/Tutorial --kernels target --accel hvf
+
+      # What emulation costs: the target's kernel of the other architecture, and of this one without the accelerator.
+      - name: A kernel of another architecture, emulated
+        if: matrix.other-arch
+        shell: bash
+        run: |
+          export PATH="$PWD/artifacts/tool-demo/tools:$PATH"
+          dotnet nbpf test examples/Tutorial --kernels target --arch ${{ matrix.other-arch }}
+          dotnet nbpf test examples/Tutorial --kernels target --accel tcg
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nbpf-results-${{ matrix.os }}
+          path: artifacts/tool-demo/results-*/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # RHEL and its rebuilds have no qemu-system-x86_64: their QEMU is /usr/libexec/qemu-kvm, built with KVM alone and fewer machines and devices, which the tool
+  # looks for. The same demo as above, in a container with the runner's /dev/kvm.
+  rhel:
+    name: dotnet nbpf (Rocky Linux ${{ matrix.release }}, qemu-kvm)
+    needs: [packages, test, arm64-kernel, guest-image]
+    if: >-
+      !cancelled() && needs.packages.result == 'success'
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: rockylinux/rockylinux:${{ matrix.release }}
+      options: --device /dev/kvm
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ["9", "10"]
+    steps:
+      - name: Install .NET and QEMU
+        timeout-minutes: 15
+        run: |
+          # From Rocky's own server, not through its mirror list, which has answered with no URL at all, for every repository of a release, for minutes on end.
+          sed -i -e 's|^mirrorlist=|#mirrorlist=|' -e 's|^#baseurl=|baseurl=|' /etc/yum.repos.d/rocky*.repo
+          for attempt in 1 2 3 4 5; do
+            dnf install -y -q dotnet-sdk-10.0 qemu-kvm git tar gzip findutils && break
+            [ "$attempt" != 5 ] || exit 1
+            sleep $((attempt * 15))
+          done
+          test -x /usr/libexec/qemu-kvm
+
+      - uses: actions/checkout@v4
+
+      # Into the workspace: in a container job, runner.temp names a directory of the host.
+      - uses: actions/download-artifact@v4
+        with:
+          name: tool-packages
+          path: tool-packages
+
+      - name: dotnet nbpf
+        shell: bash
+        run: |
+          eng/tool-demo.sh tool-packages 2>&1 | tee demo.log
+          grep -qF '(x86_64, KVM)' demo.log || { echo 'error: no kernel ran under KVM' >&2; exit 1; }

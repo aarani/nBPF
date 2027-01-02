@@ -1,0 +1,157 @@
+name: Guest pins
+
+# Monthly: moves the pins of the guest `dotnet nbpf` boots, those of its Dockerfile (the .NET runtime image, Ubuntu's archive, bpftool) and vstest's
+# (eng/bump-guest-pins.cs), runs the tool with what it found, and opens a pull request from the branch bump/guest-pins (or moves the one that is open). It tries
+# them before it opens one because GitHub runs no workflows on a pull request its own token opened. The image of the new pins is built here and published by
+# Live kernels, once a pull request proposes it. docs/guest-image-and-test-runner-pins.md says who merges it and what has to follow. On a pull request that changes
+# this file or the script, it looks, writes what it found a second time as the job that proposes does, and proposes nothing: the tool boots that pull request's
+# pins in Live kernels, which is also what builds the kernels they are to run on.
+#
+# The repository setting "Allow GitHub Actions to create and approve pull requests" (Actions) lets it open one. With a secret VSCODE_BUMP_TOKEN, the token of
+# the VS Code bump, the pull request gets its checks like any other; without it, it says how to start them.
+on:
+  schedule:
+    # After the second Tuesday of the month, which is when .NET's servicing releases come out.
+    - cron: '23 5 16 * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - eng/bump-guest-pins.cs
+      - .github/workflows/guest-pins.yml
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request supersedes the run in flight. A scheduled run or one started by hand has a group of its own and is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  # Nothing here can write to the repository.
+  try:
+    name: try the newest pins
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      digest: ${{ steps.pins.outputs.digest }}
+      version: ${{ steps.pins.outputs.version }}
+      sha512: ${{ steps.pins.outputs.sha512 }}
+      title: ${{ steps.pins.outputs.title }}
+      snapshot: ${{ steps.pins.outputs.snapshot }}
+      bpftool: ${{ steps.pins.outputs.bpftool }}
+      bpftool_amd64: ${{ steps.pins.outputs.bpftool_amd64 }}
+      bpftool_arm64: ${{ steps.pins.outputs.bpftool_arm64 }}
+      open: ${{ steps.pins.outputs.changed == 'true' && steps.proposed.outputs.found != 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Look for newer pins
+        id: pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: dotnet run eng/bump-guest-pins.cs
+
+      # The two jobs write the pins apart: the second from what the first says it found, and it has to write the same.
+      - name: Write what it found again, from its outputs
+        env:
+          DIGEST: ${{ steps.pins.outputs.digest }}
+          VERSION: ${{ steps.pins.outputs.version }}
+          SHA512: ${{ steps.pins.outputs.sha512 }}
+          SNAPSHOT: ${{ steps.pins.outputs.snapshot }}
+          BPFTOOL: ${{ steps.pins.outputs.bpftool }}
+          BPFTOOL_AMD64: ${{ steps.pins.outputs.bpftool_amd64 }}
+          BPFTOOL_ARM64: ${{ steps.pins.outputs.bpftool_arm64 }}
+        run: |
+          git diff > "$RUNNER_TEMP/looked.diff"
+          git checkout --quiet src/Nbpf.Tool
+          dotnet run eng/bump-guest-pins.cs -- apply "$DIGEST" "$VERSION" "$SHA512" "$SNAPSHOT" "$BPFTOOL" "$BPFTOOL_AMD64" "$BPFTOOL_ARM64"
+          git diff | diff "$RUNNER_TEMP/looked.diff" -
+
+      - name: Look for a pull request that proposes them
+        id: proposed
+        if: steps.pins.outputs.changed == 'true' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ steps.pins.outputs.title }}
+        run: |
+          if gh pr list --head bump/guest-pins --state open --json title --jq '.[].title' | grep -qxF "$TITLE"; then
+            echo "a pull request for these pins is open already"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install QEMU and enable KVM
+        if: github.event_name != 'pull_request' && steps.pins.outputs.changed == 'true' && steps.proposed.outputs.found != 'true'
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The tutorial's test project is vstest's and TestingPlatform's are not: both ways the guest runs tests, on one kernel. Network runs the guest's tools.
+      - name: Run the tool with them
+        if: github.event_name != 'pull_request' && steps.pins.outputs.changed == 'true' && steps.proposed.outputs.found != 'true'
+        run: |
+          dotnet run eng/guest-image.cs -- root "$RUNNER_TEMP/guest.tar"
+          export NBPF_GUEST_ROOT="$RUNNER_TEMP/guest.tar"
+          dotnet run --project src/Nbpf.Tool -c Release -- test examples/Tutorial --kernels target
+          dotnet run --project src/Nbpf.Tool -c Release -- test examples/TestingPlatform --kernels target
+          dotnet run --project src/Nbpf.Tool -c Release -- test examples/Network --kernels target
+
+  # The only job that can write: it writes the pins it was told of into the two files and opens the pull request.
+  open:
+    name: open the pull request
+    needs: try
+    if: needs.try.outputs.open == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.VSCODE_BUMP_TOKEN || github.token }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Open the pull request, or move the open one
+        env:
+          GH_TOKEN: ${{ secrets.VSCODE_BUMP_TOKEN || github.token }}
+          OWN_TOKEN: ${{ secrets.VSCODE_BUMP_TOKEN != '' }}
+          DIGEST: ${{ needs.try.outputs.digest }}
+          VERSION: ${{ needs.try.outputs.version }}
+          SHA512: ${{ needs.try.outputs.sha512 }}
+          TITLE: ${{ needs.try.outputs.title }}
+          SNAPSHOT: ${{ needs.try.outputs.snapshot }}
+          BPFTOOL: ${{ needs.try.outputs.bpftool }}
+          BPFTOOL_AMD64: ${{ needs.try.outputs.bpftool_amd64 }}
+          BPFTOOL_ARM64: ${{ needs.try.outputs.bpftool_arm64 }}
+        run: |
+          dotnet run eng/bump-guest-pins.cs -- apply "$DIGEST" "$VERSION" "$SHA512" "$SNAPSHOT" "$BPFTOOL" "$BPFTOOL_AMD64" "$BPFTOOL_ARM64"
+          body="Moves the pins of the guest \`dotnet nbpf\` boots. The workflow that opened this ran the tool with them: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n'"Users get them with the next release (docs/guest-image-and-test-runner-pins.md)."
+          if [ "$OWN_TOKEN" != true ]; then
+            body="$body"$'\n\n'"GitHub starts no checks on a pull request its own token opened or pushed to: close this one and reopen it to start them."
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # One branch for every proposal: an older one that was never merged is replaced, not left open beside this one.
+          git switch -c bump/guest-pins
+          git commit -m "$TITLE" src/Nbpf.Tool/Guest/Dockerfile src/Nbpf.Tool/Registry/TestRunner.cs
+          git push --force origin bump/guest-pins
+          number="$(gh pr list --head bump/guest-pins --state open --json number --jq '.[].number' | head -n 1)"
+          if [ -n "$number" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$number" -f title="$TITLE" -f body="$body" --silent
+          else
+            gh pr create --base "$GITHUB_REF_NAME" --head bump/guest-pins --title "$TITLE" --body "$body"
+          fi

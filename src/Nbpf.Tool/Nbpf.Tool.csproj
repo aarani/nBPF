@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    `dotnet nbpf`: boots Linux kernels in QEMU, on Linux, macOS and Windows, and runs a project's programs on them (the verify step and its tests). It is a .NET
+    tool, and the same files are in the Nbpf.Compiler package, whose NbpfVerify runs it on a host that has no Linux kernel. The half that runs inside the guest is
+    this assembly too (the hidden `guest` command).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Nbpf.Tool</RootNamespace>
+    <AssemblyName>dotnet-nbpf</AssemblyName>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>dotnet-nbpf</ToolCommandName>
+    <PackageId>Nbpf.Tool</PackageId>
+    <Description>dotnet nbpf: verifies an eBPF project's programs and runs its tests on Linux kernels booted in QEMU, every supported series or the ones you name, from Linux, macOS and Windows.</Description>
+    <IncludeSymbols>false</IncludeSymbols>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- A tool that runs on whatever .NET the machine has from 10 on. -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Nbpf.Compiler/Nbpf.Compiler.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nbpf.Tool.Tests" />
+    <InternalsVisibleTo Include="publish-kernels" />
+    <InternalsVisibleTo Include="guest-image" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Which series are supported, which releases are pinned, and what shapes a kernel: its published tag is a hash of these (Kernels/Recipe.cs), so the tool asks
+         for exactly the kernels that were built from the sources it was built from. -->
+    <EmbeddedResource Include="../../eng/supported-kernels.tsv" LogicalName="supported-kernels.tsv" />
+    <EmbeddedResource Include="../../eng/kernel/versions.tsv" LogicalName="recipe/eng/kernel/versions.tsv" />
+    <EmbeddedResource Include="../../eng/kernel/*.config" LogicalName="recipe/eng/kernel/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../eng/build-kernel.sh" LogicalName="recipe/eng/build-kernel.sh" />
+    <!-- What the guest's userland is built from; the tool asks for the image published under a hash of it. -->
+    <EmbeddedResource Include="Guest/Dockerfile" LogicalName="Dockerfile" />
+    <!-- The guest's init: the mounts, then the guest half of this tool. -->
+    <EmbeddedResource Include="Guest/init.sh" LogicalName="init.sh" />
+  </ItemGroup>
+</Project>

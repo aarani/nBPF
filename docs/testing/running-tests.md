@@ -19,14 +19,15 @@ tests/Nbpf.Compiler.Fixtures/  Programs written in C# for the compiler, each wit
 tests/Nbpf.Compiler.NegativeFixtures/  C# programs that are wrong on purpose (an unchecked map lookup, a
                       float), with the expected error lines marked in comments
 tests/Nbpf.Compiler.Tests/     xUnit tests for the authoring surface, the IL reader, the fixtures and the oracles (run on any host)
+tests/Nbpf.Tool.Tests/  xUnit tests for dotnet nbpf: what it writes and decides, with nothing booted (run on any host)
 ```
 
 ## Tests that need no kernel
 
-The BTF and ELF tests are pure parsing with no syscalls, and the packet builder tests are pure bytes, so they run anywhere:
+The BTF and ELF tests are pure parsing with no syscalls, the packet builder tests are pure bytes, and the tool tests boot nothing, so they run anywhere:
 
 ```bash
-for t in Btf Elf Testing; do dotnet test "tests/Nbpf.$t.Tests"; done
+for t in Btf Elf Testing Tool; do dotnet test "tests/Nbpf.$t.Tests"; done
 ```
 
 The CO-RE portability matrix is among them and is skipped until the kernels' BTF is there:

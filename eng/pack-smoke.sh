@@ -17,7 +17,11 @@
 # Nbpf.Testing is what a program's tests reference: a third project, with that package alone (which has to bring the loader), builds a packet with it, reads it
 # back, asks a requirement and compiles against a test run.
 #
-# Last, Nbpf.Compiler.Tool is installed as a .NET tool from the same feed, and its nbpf-compiler compiles the first project's assembly too.
+# Then Nbpf.Compiler.Tool is installed as a .NET tool from the same feed, and its nbpf-compiler compiles the first project's assembly too.
+#
+# Last, Nbpf.Tool: installed the same way, dotnet nbpf finds the first project's programs and the supported kernels (--plan boots nothing), and the Nbpf.Compiler
+# package carries it: NbpfVerify asked for in QEMU runs it. No QEMU is needed here: the build has to fail at the tool's looking for it. Booting is the business
+# of the Live kernels workflow.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -243,3 +247,20 @@ for object in Counter Inspect Trace; do
     [ -s "$dir/tool-objects/$object.bpf.o" ] || { echo "error: the tool did not write $object.bpf.o" >&2; exit 1; }
 done
 echo "ok: the tool package runs"
+
+# `dotnet nbpf`, from its package.
+dotnet tool install Nbpf.Tool --version "$version" --tool-path "$dir/nbpf-tool" --configfile "$dir/nuget.config"
+plan="$("$dir/nbpf-tool/dotnet-nbpf" test "$dir/Smoke.csproj" --plan --arch x86_64)"
+echo "$plan"
+for pattern in '^kernels \(x86_64\): 5\.15\.' '^verify: .*/Counter\.bpf\.o \(from Linux 5\.15\)$' '^verify: .*/Trace\.bpf\.o '; do
+    echo "$plan" | grep -Eq "$pattern" || { echo "error: dotnet nbpf did not print a line matching '$pattern'" >&2; exit 1; }
+done
+echo "ok: the dotnet nbpf package runs"
+
+# And from the compiler's, which NbpfVerify runs it from.
+if ( cd "$dir" && NBPF_QEMU="$root/$dir/no-qemu" dotnet build Smoke.csproj -c Release --configfile nuget.config -nologo -v:m -p:NbpfVerify=true -p:NbpfVerifyKernels=target ) > "$dir/verify.log" 2>&1; then
+    echo "error: a build that verified in QEMU passed without a QEMU" >&2
+    exit 1
+fi
+grep -q 'error NBPFQEMU0: There is no QEMU at' "$dir/verify.log" || { echo "error: the build did not get as far as dotnet nbpf looking for QEMU:" >&2; cat "$dir/verify.log" >&2; exit 1; }
+echo "ok: NbpfVerify runs the dotnet nbpf of the compiler's package"

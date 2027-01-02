@@ -3,9 +3,9 @@
 Programs that use nBPF the way anyone outside this repository would: from the packages on nuget.org, with no project
 reference into `src/`. `examples/Directory.Build.props` is empty on purpose, so the repository's own build settings do not
 reach them, and `examples/nuget.config` restores from nuget.org alone. They are not part of `nBPF.sln`. CI does not build the
-Playground; it builds and runs the Tutorial, from the packages it has just packed.
+Playground; it builds and runs the Tutorial, from the packages it has just packed, and `dotnet nbpf` runs the Tutorial, TestingPlatform and Network.
 
-Both ask for `0.1.0-preview.6`.
+All ask for `0.1.0-preview.6`.
 
 `Mistakes/` is the exception: programs that are wrong on purpose, with no project to build them. See [Mistakes](#mistakes).
 
@@ -35,6 +35,29 @@ sudo dotnet bin/Debug/net10.0/Host.dll
 
 `eng/tutorial-smoke.sh` builds all of it from `artifacts/packages`; with `--run` it runs each application for a few seconds as root and checks its output, and
 runs the tests, which is what CI does.
+
+## TestingPlatform
+
+The tutorial's firewall again, tested by test projects of Microsoft.Testing.Platform, which are executables of their own and need no
+`Microsoft.NET.Test.Sdk`: `MSTest/` and `Xunit/` (xunit v3), over `Tutorial/Kernel/`. `eng/tool-demo.sh` runs them in QEMU on the target kernel,
+on Linux, macOS and Windows:
+
+```bash
+dotnet nbpf test examples/TestingPlatform --kernels target
+```
+
+## Network
+
+Tests on a real link: a network namespace on the other end of a veth pair, set up with `ip`, `tc`, `nft` and `iptables`, with the tutorial's firewall
+attached to it and a datagram sent at it. They need root, and `eng/tool-demo.sh` runs them in QEMU on every supported kernel (the one that attaches the
+program skips below 5.15):
+
+```bash
+dotnet nbpf test examples/Network
+```
+
+Run directly on Linux (`sudo -E dotnet test examples/Network`) they make their namespace on your machine, and delete it; the firewall rules they write are
+inside it.
 
 ## Mistakes
 

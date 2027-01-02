@@ -15,7 +15,7 @@ have run). Elsewhere, including CI, it uses `docker run --privileged`. Set `CONT
 choose.
 
 Containers start without tracefs or bpffs, so the script mounts them at `/sys/kernel/tracing` and `/sys/fs/bpf` before
-running the tests (the QEMU guest mounts them too). Where that isn't possible, the tracepoint attach and pinning tests
+running the tests (`dotnet nbpf`'s guest mounts them too). Where that isn't possible, the tracepoint attach and pinning tests
 skip with the reason.
 
 Apple's default kernel has `bpf(2)` but no `CONFIG_FTRACE`/`KPROBES` and no
@@ -50,7 +50,7 @@ Each kernel is Apple's default kernel config (`eng/kernel/kata-6.18.15.config`) 
 
 Options that exist only from a release on are in `eng/kernel/nbpf-since-<version>.config`, merged for that version and
 newer ones (LSM programs, HID-BPF, sched_ext, the BPF qdisc), and those whose first release depends on the architecture
-in `eng/kernel/nbpf-<flavor>-since-<version>.config`, merged for that flavor only (fprobe: x86_64 from 5.18, arm64 from
+in `eng/kernel/nbpf-<arch>-since-<version>.config`, merged for that architecture only (fprobe: x86_64 from 5.18, arm64 from
 6.14, so the 6.8 container kernel has none).
 
 Kernels before 6.10 also merge `eng/kernel/nbpf-pre-6.10.config`, which turns on module support: until then, `BPF_JIT`
@@ -75,65 +75,56 @@ picks the version; output in `artifacts/kernel/`, git-ignored). After editing a
 fragment, `CONFIG_ONLY=1 eng/build-kernel.sh` checks in about a minute, without
 compiling, that every option in it survives `make olddefconfig`.
 
-## Older kernels, in QEMU (CI)
+## Older kernels, in QEMU
 
 Apple's `container` can't run processes on kernels before 5.6: a 5.4 kernel builds and boots, but its in-VM agent
-fails with `ENOSYS`, most likely on `openat2`. So the **Live kernels** workflow (`.github/workflows/live-kernels.yml`) runs the Linux suite on those in
-QEMU/KVM on a GitHub runner, on every push to `main` and every PR, and on a release tag before anything is published.
+fails with `ENOSYS`, most likely on `openat2`. So the **Live kernels** workflow (`.github/workflows/live-kernels.yml`)
+runs the Linux suite on those in QEMU/KVM on a GitHub runner, on every push to `main` and every PR, and on a release tag
+before anything is published.
 
 It covers nine kernels: 5.4.302 and 5.10.276 (the loader suite and, of the compiled programs, the checksum rewrites of
 `KernelChecksumTests` and the tunnel keys of `KernelTunnelKeyTests`), and 5.15.227, the C# compiler's floor, 6.1.196,
 6.6.166, 6.12.123, 6.18.64, 7.3.11 and 7.4 (the loader suite and the compiled-program tests).
 
 The test projects are built once, by a job of their own, and each kernel job downloads their `bin/` as an artifact of
-the run and gives `eng/qemu-test.sh` the built test DLLs.
+the run and gives the built test DLLs to [`dotnet nbpf`](../design-time/running-on-other-kernels.md) (`src/Nbpf.Tool`),
+the tool a user's project runs on the same kernels. The guest gets the sources and fixtures the tests open at the paths
+they were built with (`--include`).
 
 Each kernel comes from `KERNEL_FLAVOR=qemu eng/build-kernel.sh`: an x86_64 bzImage from the kernel's own defconfig and
-KVM guest config, plus `eng/kernel/qemu-x86.config` and the same BPF fragments. 5.4 builds in a Debian bullseye
-container (gcc 10, pahole 1.20) and fetches bullseye from `archive.debian.org`, now that its security updates are gone
-from the regular mirrors.
+KVM guest config, plus `eng/kernel/qemu-x86.config`, `eng/kernel/qemu-net.config` (the networking a test sets up with
+the guest's commands) and the same BPF fragments. 5.4 builds in a Debian bullseye container (gcc 10, pahole 1.20) and
+fetches bullseye from `archive.debian.org`, now that its security updates are gone from the regular mirrors.
 
 The kernel is cached on the build script and fragments, so it's only rebuilt when they change. From 6.1 the build also
 makes the tests' module, `nbpf_testmod` (`eng/kernel/testmod`: kfuncs, a function and a tracepoint to trace, a per-CPU
-variable and, from 6.12, a struct_ops), which the guest loads before the tests, so that the module BTF cases run on
-kernels with no distribution modules.
+variable and, from 6.12, a struct_ops), which the guest loads before the tests (`--module`), so that the module BTF cases
+run on kernels with no distribution modules.
 
 The workflow also uploads it as a workflow artifact, `qemu-kernel-<version>-<hash of the script and fragments>`, which a
 later run (another pull request, whose cache can't see this one's) downloads instead of building.
 
-To boot one on a Linux machine with KVM, download it from the latest run that
-uploaded it and hand it to `eng/qemu-test.sh`, after building the test project:
+The same workflow builds the series for arm64 (`KERNEL_ARCH=arm64`), publishes both architectures to `ghcr.io`, where
+`dotnet nbpf` fetches them (`eng/publish-kernels.cs`), and [runs the tool on each system](tool-on-each-system.md).
+
+To run the suite on one of them on a Linux, macOS or Windows machine with QEMU, build the test project and give the
+tool its DLL (the tool fetches the published kernel of this checkout's sources):
 
 ```bash
-gh api 'repos/aarani/nBPF/actions/artifacts?per_page=100' \
-  --jq '.artifacts[] | select((.name | startswith("qemu-kernel-7.3.11-")) and (.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id) | "\(.workflow_run.id) \(.name)"' | head -1
-gh run download <run> -R aarani/nBPF -n <name> -D artifacts/kernel
 dotnet build tests/Nbpf.Core.Tests -c Release
-eng/qemu-test.sh artifacts/kernel/bzImage-7.3.11-nbpf
+dotnet run --project src/Nbpf.Tool -- test tests/Nbpf.Core.Tests/bin/Release/net10.0/Nbpf.Core.Tests.dll \
+  --kernels 7.3 --include tests --include src --include eng --include nBPF.sln
 ```
 
-`eng/qemu-test.sh <bzImage>` boots it with no disk image. The guest's root filesystem is the runner's own, shared
-read-only over 9p, so the same .NET SDK and paths are there. The checkout is shared writable at its own path.
+`--kernel-dir artifacts/kernel` boots a kernel `eng/build-kernel.sh` built instead.
 
-`eng/qemu-init.sh`, the guest's init, mounts `/proc`, `/sys`, `/dev`, tracefs, cgroup v2 and tmpfs, brings up loopback
-(`dotnet test` talks to its test host over localhost), loads the tests' module where the build made one, gives IMA a
-policy that measures what is executed from tmpfs (for the LSM test that asks for a digest), runs the prebuilt tests with
-`--no-build`, and powers off. The output is written to `artifacts/qemu/output.log`, which the script prints, and the
-test exit code becomes the script's.
+Lessons of booting them: `dotnet test` needs loopback up, and results must not go only through the slow serial console,
+where what is still buffered at power-off is lost.
 
-Bring-up lessons, each also a comment in the scripts:
+## Options of the container script
 
-- The guest's mounts over 9p directories vanish unless the root share uses the default cache mode and
-  `multidevs=remap`.
-- `dotnet test` needs loopback up.
-- Output must go to a file, not only the slow serial console.
-
-## Options of both scripts
-
-`TEST_PROJECT=<path>` makes `eng/test-linux.sh` and `eng/qemu-test.sh` run another test project (the
-compiler's kernel tests, `tests/Nbpf.Compiler.Tests`) instead of `tests/Nbpf.Core.Tests`. `eng/qemu-test.sh` also takes
-a built test DLL there, which `dotnet test` runs without evaluating a project (CI's kernel jobs do this). A DLL needs at
-least one extra argument (`--nologo` will do): given none, the script passes an empty one, which only a project tolerates.
+`TEST_PROJECT=<path>` makes `eng/test-linux.sh` run another test project (the compiler's kernel tests,
+`tests/Nbpf.Compiler.Tests`) instead of `tests/Nbpf.Core.Tests`.
 
 Extra arguments are forwarded to `dotnet test`, e.g.:
 

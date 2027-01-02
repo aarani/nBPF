@@ -7,7 +7,7 @@
 - **The targets** (`src/Nbpf.Compiler/build/Nbpf.Compiler.targets`, copied next to the compiler on build) are imported at the end
   of a project that references `Nbpf.Kernel`. `NbpfCompile` runs after the assembly is copied to the output directory and writes
   `<Type>.bpf.o` next to it (`NbpfObjectDirectory` to change that). Properties: `NbpfEnabled`, `NbpfCompilerPath`,
-  `NbpfTargetKernel`, `NbpfCheckLoopBounds`, `NbpfVerify`, `NbpfVerifyCommand`.
+  `NbpfTargetKernel`, `NbpfCheckLoopBounds`, `NbpfVerify`, `NbpfVerifyKernels`, `NbpfVerifyCommand`.
 - **Incremental.** The target's inputs are the assembly, its pdb when there is one, the compiler and a small file of the
   options; its output is a stamp. Because the objects it writes depend on the program (one per `[BpfObject]` class),
   `obj --list` writes their paths to a manifest, and a build first checks that every object named there still exists: a
@@ -16,9 +16,11 @@
   The objects, the stamp and the manifest are registered as build outputs on every build, skipped or not, so `dotnet
   clean` removes them and the incremental clean at the end of a build does not take them for leftovers.
 - **Optional kernel verify.** `NbpfVerify=true` runs `verify` on the objects the build just wrote (`verify` takes `.bpf.o` files, so
-  it checks exactly what is emitted). On Linux that is the compiler's own command and needs BPF privileges. Elsewhere it is an
-  error that says to set `NbpfVerifyCommand`, and `eng/verify-linux.sh` is the command that uses the Linux container (honouring
-  `CONTAINER_KERNEL`, so the kernel can be 5.15 or 6.8). A refusal fails the build at the C# line.
+  it checks exactly what is emitted). On Linux that is the compiler's own command and needs BPF privileges. Elsewhere it is
+  `dotnet nbpf verify` (`src/Nbpf.Tool`, in the compiler's package), which boots a kernel in QEMU and runs the compiler's
+  `verify` in it: the target's series by default, or those `NbpfVerifyKernels` names, which also takes that route on Linux
+  ([the tool's commands](../design-time/build-pipeline-and-cli.md#72-dotnet-nbpf-global-tool)). A refusal fails the build at
+  the C# line, naming the kernel. `NbpfVerifyCommand` replaces the command.
 - **How it is checked.**
 
   Eight tests run real `dotnet build` invocations on a temporary project: the object appears next to the assembly and is
@@ -28,7 +30,7 @@
   build at its line; the target can be turned off and a missing compiler says so; and, in the kernel containers,
   `NbpfVerify` accepts a good program and fails the build at the line of a refusal.
 
-  By hand on a Mac the same refusal came back through `eng/verify-linux.sh`. Mutations that make a test fail: the
+  Two more check the QEMU route: its command line, and the error without the tool beside the compiler. Mutations that make a test fail: the
   missing-object check removed, the options not an input, the objects not registered as outputs, and the assembly not an
   input.
 - **Always optimized, and refused otherwise.** Debug IL is not compiled: measured on the fixtures, it compiled for 16 of

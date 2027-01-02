@@ -31,14 +31,20 @@ object itself with no clang.
 
 ## 7.2 `dotnet nbpf` global tool
 
-| Command | Purpose |
-|---|---|
-| `verify` | load every program, close the fds, report verifier output. Works in CI with `CAP_BPF`. |
-| `dump btf` | human-readable BTF type graph |
-| `dump asm` | managed BPF disassembler — a weekend of work, pays for itself the first time someone asks "what did the verifier actually see?" |
-| `explain` | pattern-match common verifier errors to explanations and fixes |
-| `pin-kernel` | write a BTF blob into the repo |
-| `new` | templates: `nbpf-tracepoint`, `nbpf-xdp`, `nbpf-tc` |
+`Nbpf.Tool` (`src/Nbpf.Tool`), a .NET tool that works on any project or object:
+
+| Command | Purpose | State |
+|---|---|---|
+| `test` | build a project, verify its programs and run its tests on every supported kernel, the target alone or the ones named, booted in QEMU; a report for each | **built** |
+| `verify` | load object files into those kernels and report refusals at the C# line | **built** (QEMU only: on the machine's own kernel `nbpf-compiler verify` does it) |
+| `kernels` | list the supported kernels, or download them for use without a network | **built** |
+| `dump btf` | human-readable BTF type graph | [#51](https://github.com/aarani/nBPF/issues/51) |
+| `dump asm` | managed BPF disassembler, which pays for itself the first time someone asks "what did the verifier actually see?" | #51 |
+| `explain` | pattern-match common verifier errors to explanations and fixes | #51 (a refusal of a compiled program is explained already, by the compiler's `verify`) |
+| `pin-kernel` | write a BTF blob into the repo | #51 |
+| `new` | templates: `nbpf-tracepoint`, `nbpf-xdp`, `nbpf-tc` | #51 |
+
+How `test` and `verify` work is in [running on other kernels](running-on-other-kernels.md).
 
 `explain` deserves emphasis. Verifier messages are the single biggest source of eBPF
 frustration; mapping `"invalid mem access 'scalar'"` or

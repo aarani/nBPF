@@ -35,7 +35,6 @@ eng/build-kernel-types.sh  Builds the group packages (Nbpf.Kernel.Types.Net, ...
 eng/fetch-ubuntu-btf.sh  Writes the pinned kernel BTF, and that of the modules with kfuncs or a struct_ops structure of their own (every module package of Ubuntu's release, verified by apt and the hashes in eng/vmlinux/packages.sha256, which --pin rewrites), to eng/vmlinux/
 eng/scan-module-btf.cs Finds those modules, by the BTF of every module in the packages; the script above runs it, and nothing names a module
 eng/extract-vmlinux-btf.cs  Cuts the .BTF section out of a kernel boot image or a module (`dotnet run eng/extract-vmlinux-btf.cs -- <vmlinuz or .ko.zst> <out.btf>`); eng/fetch-ubuntu-btf.sh and eng/gen-kernel-btf.sh run it in the .NET SDK container
-eng/verify-linux.sh    Loads BPF object files into the Linux container's kernel and reports refusals at the C# line
 eng/gen-helper-probes.sh  Records which helpers each program type may call, on the running kernel
 eng/kernel/versions.tsv  The kernels eng/build-kernel.sh can build (sha256, builder image, config fragments); Live kernels boots nine of them
 eng/helper-probes/     The recorded results per kernel
@@ -43,9 +42,13 @@ eng/gen-kernel-btf.sh  Regenerates the minimized 5.4/6.8 kernel BTF fixtures
 eng/btf-matrix.tsv     The distribution kernels of the CO-RE portability matrix (docs/testing/testing-strategy.md): where their BTF is downloaded from, pinned by sha256
 eng/btf-matrix-expected-failures.txt  The CO-RE relocations of the fixtures a kernel of the matrix cannot satisfy, and why
 eng/fetch-btf-matrix.sh  Downloads that BTF to artifacts/btf-matrix (CI caches it)
-eng/build-kernel.sh    Builds BPF-capable kernels: arm64 for Apple `container`, x86_64 for QEMU
+eng/build-kernel.sh    Builds BPF-capable kernels: arm64 for Apple `container`, x86_64 and arm64 for QEMU
 eng/kernel/            Their base config (Apple's default kernel) and config fragments
 eng/kernel/testmod/    The module the module BTF tests load (C), which eng/build-kernel.sh builds for the QEMU kernels from 6.1 on
-eng/qemu-test.sh       Boots a kernel in QEMU and runs the Linux tests inside it (CI)
-eng/qemu-init.sh       The QEMU guest's init: mounts, runs the tests, powers off
+eng/supported-kernels.tsv  The supported kernel series: the one list KERNELS.md, Live kernels and dotnet nbpf agree on
+eng/publish-kernels.cs Publishes built kernels, and their sources, to the registry dotnet nbpf fetches them from
+eng/guest-image.cs     Builds the image of dotnet nbpf's guest (src/Nbpf.Tool/Guest/Dockerfile) and publishes it to ghcr.io; `-- root <tar>` builds it for --guest-root
+eng/bump-guest-pins.cs Moves the pins of dotnet nbpf's guest (those of its Dockerfile, and vstest's); the Guest pins workflow runs it monthly
+                       (docs/guest-image-and-test-runner-pins.md)
+eng/tool-demo.sh       Runs dotnet nbpf on the examples as a user would, on Linux, macOS and Windows (CI)
 ```

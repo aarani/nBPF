@@ -9,8 +9,8 @@ kernels they run on are in [testing strategy](testing-strategy.md).
 
 - **Where the tests live.** `tests/Nbpf.Compiler.Tests`, in `KernelXdpTests` and `KernelProgramTests`, with
   `[KernelFact]` and `[KernelTheory]` (skipped, not failed, off Linux, without BPF privileges or without the
-  program type). It compiles the fixtures and sees `Nbpf.Core`'s internals. `eng/test-linux.sh` takes `TEST_PROJECT` to run them in the container, and `eng/qemu-test.sh` the
-  same, so one script serves both kernels.
+  program type). It compiles the fixtures and sees `Nbpf.Core`'s internals. `eng/test-linux.sh` takes `TEST_PROJECT` to run them in the container, and `dotnet nbpf` takes the
+  built test assembly to run it in QEMU (`src/Nbpf.Tool`).
 - **What is compared.** Every fixture object is compiled, loaded by `BpfObject.Load` (so the verifier reads it) and run
   with `BPF_PROG_TEST_RUN`. The XDP counter is compared with clang's object of the same program on 11 frames and on
   every truncation from 14 bytes of three frames (the kernel's floor for test-run input), with the same action and the

@@ -93,6 +93,7 @@ public sealed class BuildIntegrationTests : IDisposable
 
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "nbpf-build-" + Guid.NewGuid().ToString("N"));
     private string? _packageCache; // set by a test that restores packages of its own, so the user's cache is left alone
+    private string? _qemu; // what NBPF_QEMU names to the builds of a test
 
     public BuildIntegrationTests() => Directory.CreateDirectory(_directory);
 
@@ -145,6 +146,8 @@ public sealed class BuildIntegrationTests : IDisposable
             start.ArgumentList.Add(argument);
         start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        if (_qemu is not null)
+            start.Environment["NBPF_QEMU"] = _qemu;
         if (_packageCache is not null)
             start.Environment["NUGET_PACKAGES"] = _packageCache;
 
@@ -792,17 +795,30 @@ public sealed class BuildIntegrationTests : IDisposable
     // ------------------------------------------------------------ the optional verify step
 
     [Fact]
-    public void Without_Linux_and_without_a_command_asking_to_verify_is_an_error_that_says_what_to_set()
+    public void Asking_to_verify_in_QEMU_without_the_tool_beside_the_compiler_is_an_error_that_says_what_to_set()
     {
-        if (OperatingSystem.IsLinux())
-            return; // here the default command works: the kernel tests below cover it
-
         WriteProject(Counter);
-        var (exit, output) = Build("-p:NbpfVerify=true");
+        // Asking for kernels takes the QEMU route on Linux too; elsewhere it is the route without asking. The compiler here is a checkout's, with no tool beside it.
+        var (exit, output) = Build("-p:NbpfVerify=true", "-p:NbpfVerifyKernels=target");
 
         Assert.NotEqual(0, exit);
-        Assert.Contains("error NBPFBUILD2: NbpfVerify loads the objects into the running kernel, which needs Linux", output);
-        Assert.Contains("eng/verify-linux.sh", output);
+        Assert.Contains("error NBPFBUILD2: NbpfVerify boots a kernel in QEMU with dotnet nbpf here", output);
+        Assert.Contains("NbpfToolPath", output);
+    }
+
+    [Fact]
+    public void Verifying_in_QEMU_runs_the_tool_with_the_objects_the_kernels_and_the_target()
+    {
+        WriteProject(Counter);
+        var tool = Path.Combine(Root, "src", "Nbpf.Tool", "bin", Configuration, "net10.0", "dotnet-nbpf.dll");
+        // No QEMU: the tool gets as far as looking for it, which is past everything the build hands it.
+        _qemu = Path.Combine(_directory, "no-qemu");
+
+        var (exit, output) = Build("-p:NbpfVerify=true", "-p:NbpfVerifyKernels=\"6.1,6.12\"", "-p:NbpfTargetKernel=6.1", $"-p:NbpfToolPath={tool}");
+
+        Assert.NotEqual(0, exit);
+        Assert.Contains($"\"{tool}\" verify --kernels \"6.1,6.12\" --target-kernel 6.1 ", output);
+        Assert.Contains("error NBPFQEMU0: There is no QEMU at", output);
     }
 
     [Fact]
