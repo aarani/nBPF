@@ -21,6 +21,8 @@ A time is from boot to report, with the tutorial's eight objects and three tests
 
 What the hosts taught:
 
+- Some `windows-2025` runners show a guest under WHPX an XSAVE layout that contradicts itself, and 6.18 and newer panic
+  in `fpu__init_system_xstate`; which runner a job lands on is chance. The tool boots x86 guests under WHPX with `noxsave`.
 - HVF in the Intel Mac runner takes the whole runner down after some seventeen to thirty-five VMs, which leaves no log.
   Thirty emulated boots in a row run there, no slower than nested HVF, so the tool emulates on such a machine.
 - QEMU for Intel Macs is MacPorts': Homebrew builds no bottles for them any more, and `brew install qemu` compiles for

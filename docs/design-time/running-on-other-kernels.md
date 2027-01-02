@@ -44,6 +44,10 @@ One accelerator works and is still not chosen: HVF on an Intel Mac that is itsel
 that holds them stops answering altogether. It does so whatever the kernel and however many processors the guest has,
 and emulation costs about the same there. `--accel hvf` uses it anyway.
 
+An x86_64 guest under WHPX boots with `noxsave`. On some hosts WHPX describes the processor's extended state to the guest
+with sizes that contradict each other (seen on an Intel host that shows AMX), and kernels from 6.18 on crash while turning
+XSAVE off on finding that out. The guest's userland has no AVX there.
+
 ## Where the kernels come from
 
 Kernels are published as OCI artifacts on ghcr.io, which anyone can download without an account: a package the workflow

@@ -46,6 +46,18 @@ public class QemuTests
             Assert.Contains("console=ttyAMA0", Line(machine));
     }
 
+    [Theory]
+    [InlineData(nameof(GuestArchitecture.X64), nameof(Accelerator.Whpx), true)]
+    [InlineData(nameof(GuestArchitecture.X64), nameof(Accelerator.Kvm), false)]
+    [InlineData(nameof(GuestArchitecture.X64), nameof(Accelerator.Tcg), false)]
+    [InlineData(nameof(GuestArchitecture.Arm64), nameof(Accelerator.Whpx), false)]
+    public void An_x86_64_guest_under_WHPX_alone_never_turns_XSAVE_on(string architecture, string accelerator, bool expected)
+    {
+        var line = Line(Machine(Enum.Parse<GuestArchitecture>(architecture), Enum.Parse<Accelerator>(accelerator)));
+
+        Assert.Equal(expected, line.Contains(" noxsave ", StringComparison.Ordinal));
+    }
+
     private static Acceleration Choose(HostSystem system, GuestArchitecture guest, string? failure, Accelerator? requested = null) =>
         AcceleratorProbe.Choose(system, GuestArchitecture.X64, guest, requested, _ => failure, () => false);
 

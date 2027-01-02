@@ -85,6 +85,10 @@ internal static class QemuCommand
         // no_timer_check: an x86 kernel counts the timer's interrupts over a few milliseconds at boot and panics ("IO-APIC + timer doesn't work") when too few
         // came, which happens to an emulated timer under a busy hypervisor. Kernels under KVM skip the check by themselves.
         var console = machine.Architecture == GuestArchitecture.X64 ? "ttyS0 no_timer_check" : "ttyAMA0";
+        // noxsave: on some hosts (seen with AMX, on Intel's Emerald Rapids) WHPX describes the extended processor state to an x86 guest with sizes that contradict
+        // each other, and a kernel from 6.18 on crashes while turning XSAVE off on finding that out. Never turned on, there is nothing to find. A test that
+        // needs AVX has none there.
+        var processor = machine is { Architecture: GuestArchitecture.X64, Accelerator: Accelerator.Whpx } ? " noxsave" : "";
         return
         [
             .. Processor(machine.Architecture, machine.Accelerator),
@@ -97,7 +101,7 @@ internal static class QemuCommand
             "-kernel", machine.Kernel,
             "-initrd", machine.Initramfs,
             // nbpf.guest is how a test knows it runs in this machine; panic=-1 with -no-reboot turns a panic into an exit.
-            "-append", $"console={console} panic=-1 rdinit=/init nbpf.guest",
+            "-append", $"console={console}{processor} panic=-1 rdinit=/init nbpf.guest",
             "-chardev", $"file,id=console,path={Escape(machine.ConsoleLog)}",
             "-serial", "chardev:console",
             "-device", "virtio-serial-pci",
