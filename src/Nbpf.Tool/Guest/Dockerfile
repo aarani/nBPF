@@ -13,9 +13,9 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:482bca7e7729e4a3231f67968b91a9a
 # libbpf's own build of bpftool, which is static; Ubuntu ships bpftool only inside a kernel's tools package.
 FROM base AS bpftool
 ARG TARGETARCH
-ARG BPFTOOL_VERSION=7.8.1
-ARG BPFTOOL_SHA256_AMD64=112026bbdf48d0d00ccfc4926e59878d47943f97c197f959f110abe29c898ddc
-ARG BPFTOOL_SHA256_ARM64=678cc6fdc545f6baf9fc80bbca3ab4cb0efcd3f4d814c6fada00ca0987a4c6b0
+ARG BPFTOOL_VERSION=7.7.0
+ARG BPFTOOL_SHA256_AMD64=09150596f09356b0ff632dd7f9856e0ea86bf96b269e9bc94278d9a9432a268c
+ARG BPFTOOL_SHA256_ARM64=d68443d945c146080151eb215bebaa400294ab7ada22af4f5d0a940f5992b9d9
 ADD https://github.com/libbpf/bpftool/releases/download/v${BPFTOOL_VERSION}/bpftool-v${BPFTOOL_VERSION}-${TARGETARCH}.tar.gz /tmp/bpftool.tar.gz
 RUN set -eu; \
     case "$TARGETARCH" in \
