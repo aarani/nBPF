@@ -47,7 +47,8 @@ eng/kernel/            Their base config (Apple's default kernel) and config fra
 eng/kernel/testmod/    The module the module BTF tests load (C), which eng/build-kernel.sh builds for the QEMU kernels from 6.1 on
 eng/supported-kernels.tsv  The supported kernel series: the one list KERNELS.md, Live kernels and dotnet nbpf agree on
 eng/publish-kernels.cs Publishes built kernels, and their sources, to the registry dotnet nbpf fetches them from
-eng/bump-guest-pins.cs Moves the pins of dotnet nbpf's guest (the .NET image, vstest, the network tools); the Guest pins workflow runs it monthly
+eng/guest-image.cs     Builds the image of dotnet nbpf's guest (src/Nbpf.Tool/Guest/Dockerfile) and publishes it to ghcr.io; `-- root <tar>` builds it for --guest-root
+eng/bump-guest-pins.cs Moves the pins of dotnet nbpf's guest (those of its Dockerfile, and vstest's); the Guest pins workflow runs it monthly
                        (docs/guest-image-and-test-runner-pins.md)
 eng/tool-demo.sh       Runs dotnet nbpf on the examples as a user would, on Linux, macOS and Windows (CI)
 ```

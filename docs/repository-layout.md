@@ -25,7 +25,7 @@ src/Nbpf.Kernel.Types/ The generated kernel structures (Vmlinux.*, from the pinn
                       curated accessors, its own assembly so that nothing in Nbpf.Kernel is derived from the kernel's internals (net10.0; NOTICE.md)
 src/Nbpf.SourceGen/   A Roslyn incremental generator (netstandard2.0) that writes a typed skeleton class for each BPF object a host embeds (Nbpf.SourceGen, a dependency of Nbpf.Userspace.All)
 src/Nbpf.Compiler.Tool/ The compiler's command line as a .NET tool, nbpf-compiler (Nbpf.Compiler.Tool; a few lines over Nbpf.Compiler's Cli)
-src/Nbpf.Tool/         `dotnet nbpf` (Nbpf.Tool): boots kernels in QEMU and runs a project's programs and tests on them; also packed into Nbpf.Compiler, for NbpfVerify
+src/Nbpf.Tool/         `dotnet nbpf` (Nbpf.Tool): boots kernels in QEMU and runs a project's programs and tests on them; also packed into Nbpf.Compiler, for NbpfVerify. Guest/Dockerfile is the guest's userland
 src/Nbpf.Kernel.All/    Meta package, the kernel side: Nbpf.Kernel, Nbpf.Compiler and every kernel types package (dependencies only)
 src/Nbpf.Userspace.All/ Meta package, the userspace side: Nbpf.Core, Nbpf.Btf, Nbpf.Elf and Nbpf.SourceGen (dependencies only)
 src/Nbpf.Kernel.Types.Groups/  The same generator's other accessors, one package per group named for what is in it (Nbpf.Kernel.Types.Net, .Fs, .Mm, ...),

@@ -10,7 +10,7 @@ Design and reference documents of nBPF, one topic to a file. The user guides and
 - [risks.md](risks.md): what could go wrong with the plan (CO-RE, the kernel's API surface, verifier messages, generator speed) and what is done about it.
 - [prior-art-and-glossary.md](prior-art-and-glossary.md): libbpf, cilium/ebpf, Aya, BCC and bpftool, and what the eBPF terms mean.
 - [packages.md](packages.md): every NuGet package, what is in it and its target framework.
-- [guest-image-and-test-runner-pins.md](guest-image-and-test-runner-pins.md): what `dotnet nbpf`'s guest downloads, how each is pinned, and who moves the pins.
+- [guest-image-and-test-runner-pins.md](guest-image-and-test-runner-pins.md): what `dotnet nbpf`'s guest is built from, how each part is pinned, and who moves the pins.
 - [releasing.md](releasing.md): how versions come from git tags, and how a tag publishes the packages to nuget.org.
 - [repository-layout.md](repository-layout.md): what is in every directory of src/, tests/ and examples/.
 
@@ -74,7 +74,7 @@ Design and reference documents of nBPF, one topic to a file. The user guides and
 - [design-time/verifier-analyzer-and-pinned-btf.md](design-time/verifier-analyzer-and-pinned-btf.md): the planned editor-time verifier (P4), why generation uses a checked-in BTF, and what a generator may not do.
 - [design-time/build-pipeline-and-cli.md](design-time/build-pipeline-and-cli.md): the plan for clang-built programs in a .NET build, and the dotnet nbpf tool.
 - [design-time/running-on-other-kernels.md](design-time/running-on-other-kernels.md): what a run of dotnet nbpf does, which kernels, acceleration and where the kernels come from.
-- [design-time/guest-image.md](design-time/guest-image.md): the initramfs the tool writes, the network tools in it, and what was rejected.
+- [design-time/guest-image.md](design-time/guest-image.md): the guest's image and initramfs: what is in them, who publishes the image, what the tool trusts, and what was rejected.
 
 ## Testing
 

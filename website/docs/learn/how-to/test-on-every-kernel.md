@@ -45,8 +45,8 @@ dotnet nbpf test
 ```
 
 It builds your projects, finds the ones with [programs](../tutorial/hello.md) and the ones with [tests](test-a-program.md), and then, for each kernel, starts
-a virtual machine, loads every program into it and runs the tests there. The first run downloads the kernels (11 to 19 MB each) and a .NET image for the virtual
-machine (about 100 MB), some 225 MB for all the series, and keeps them; later runs download nothing.
+a virtual machine, loads every program into it and runs the tests there. The first run downloads the kernels (11 to 19 MB each) and the virtual machine's image, .NET and the
+network commands (about 110 MB), some 270 MB for all the series, and keeps them; later runs download nothing.
 
 You choose the kernels:
 

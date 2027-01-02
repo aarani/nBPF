@@ -53,6 +53,9 @@ fragments and the pinned releases. The tool is built with a copy of those, so it
 sources, and a published tag is never written again. The tool checks the sha256 digest of what it downloads and caches
 it for the user.
 
+The guest's image comes from `ghcr.io/aarani/nbpf-guest` ([the guest](guest-image.md#where-it-is-published)). Apart from
+the registry, a run downloads only the test runner, from nuget.org.
+
 Beside them are the kernels' sources (`source-<release>`), kernel.org's tarballs unchanged, which the GPL asks to be
 offered where the binaries are.
 

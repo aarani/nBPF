@@ -49,8 +49,8 @@ No runner has hardware acceleration for arm64.
 
 ## Sizes
 
-A kernel, compressed, is 11.9 to 19.6 MB for x86_64 and 8.0 to 11.5 MB for arm64. The guest's .NET image (93 MB, 90 MB
-for arm64), its network tools (15 MB) and the test runner (10 MB) are fetched once.
+A kernel, compressed, is 11.9 to 19.6 MB for x86_64 and 8.0 to 11.5 MB for arm64. The guest's image (about 110 MB) and the test
+runner (10 MB) are fetched once.
 
 ## arm64
 
